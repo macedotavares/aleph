@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, splitWrittenMark } from '@aleph/org'
 import { hostTimeZone, present } from '@aleph/shared'
@@ -26,6 +27,7 @@ import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { openWorkspaceIndex } from './open-workspace.js'
 import { removeIndex } from './db/index.js'
+import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
 import { LABELS_NOTE_FILE, readLabelsNote } from './labels-note.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { addPropertyValue } from './services/block-properties.js'
@@ -306,6 +308,36 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
       kept.db.close()
       fresh.db.close()
     }
+  })
+
+  // The build behind the window waits for a rename's catch-up before it starts, and the swap reads one made meanwhile
+  // off the node's own heading. Of two it knew the first name alone: the holders' files held the second, which the swap
+  // read as a label of your own on every one of them (#2082).
+  it('an index built behind the window is swapped in once a second rename made meanwhile is caught up', { timeout: 30_000 }, async () => {
+    let s = start()
+    await settled(s)
+    s.close()
+    const index = new Sqlite(join(workspaceIndexDir(app(), folder()), 'index.db'))
+    index.prepare("UPDATE org_file_state SET build = 'load:0'").run()
+    index.close()
+    let go: () => void = () => {}
+    const gate = new Promise<void>(r => (go = r))
+    const build = (job: RebuildJob): RebuildBehind => ({ done: gate.then(() => rebuildHere(job).done), stop: () => {} })
+    s = createWorkspaceSession(app(), 'build-2', undefined, undefined, undefined, GIT, undefined, build)
+    s.open({ path: join(folder(), 'home.org'), dir: folder(), status: 'ready' })
+    session = s
+    const kept = present(s.getCtx()).db
+    await settle(s)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(behind(s)).toBe(0)
+    updateBlock(present(s.getCtx()), NODE, 'Phase one', null)
+    go()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(present(s.getCtx()).db).not.toBe(kept)
+    expect(stored(s)).toEqual(new Set(['']))
+    expect(behind(s)).toBe(0)
+    expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase one']])))
   })
 
   // Case B (EA15b part 2d): a quit mid-catch-up leaves files whose holders

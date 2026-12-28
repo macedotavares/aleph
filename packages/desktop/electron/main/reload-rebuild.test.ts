@@ -345,3 +345,45 @@ describe('the save after a swap, whose reload of a new file is refused (#2083)',
     expect(contentsOf(s)).toEqual(expect.arrayContaining(['First row of the month', 'Water the ferns', 'Typed after the swap']))
   })
 })
+
+// The index built behind the window waits for the save that holds a pending edit. That save meets a file changed outside
+// and can build the index again on the spot, by this version's load: the one built behind then has nothing to stand in
+// for, and it was swapped in over it (#2081).
+it('the index a reload builds inside the swap’s own save stays, and the one built behind the window goes', async () => {
+  createdByAnotherLoad()
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const start = (job: RebuildJob): RebuildBehind => {
+    const run = rebuildHere(job)
+    return {
+      // Both edits land as the build ends, so the swap's own save is the first to meet them.
+      done: run.done.then((result) => {
+        updateBlock(ctxOf(s), OTHER, 'Typed in Aleph', null)
+        dropHomeOutside()
+        return result
+      }),
+      stop: run.stop,
+    }
+  }
+  const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, (r) => heard.push(r), undefined, null, undefined, start)
+  session = s
+  s.open({ path: org, dir: folder, status: 'ready' })
+  await until(() => heard.length > 0)
+  const rebuilt = ctxOf(s).db
+  await sleep(300)
+  expect(ctxOf(s).db).toBe(rebuilt)
+  expect(log.mock.calls.filter((call) => String(call[0]).includes('took over'))).toEqual([])
+  expect(contentsOf(s)).toContain('A row typed in another editor')
+  expect(contentOf(s, OTHER)).toBe('Typed in Aleph')
+  expect(existsSync(join(workspaceIndexDir(join(root, 'app'), folder), 'index.db.behind'))).toBe(false)
+})
+
+/** A workspace whose index another version of the load built. */
+function createdByAnotherLoad(): void {
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+  s.open({ path: org, dir: folder, status: 'ready' })
+  s.close()
+  const db = new Sqlite(join(workspaceIndexDir(join(root, 'app'), folder), 'index.db'))
+  db.prepare("UPDATE org_file_state SET build = 'load:0'").run()
+  db.close()
+}
