@@ -1,10 +1,11 @@
 import type { BlockWithPlacement, ChildPlace } from '@aleph/shared'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const service = vi.hoisted(() => ({ createBlock: vi.fn(), childPlaces: vi.fn() }))
 vi.mock('../services/local-data-service.js', () => ({ localDataService: service }))
 
-import { createRowAt, keysAt, placeOfDrop } from './new-row.js'
+import { dropDrawnTemplate, takeDrawnTemplate } from './drawn-rows.js'
+import { createRowAt, dropInFile, keysAt, placeOfDrop } from './new-row.js'
 
 const places: ChildPlace[] = ['a0', 'a1', 'a2'].map((position, i) => ({ placementId: `p${i}`, blockId: `b${i}`, position }))
 const row = (id: string, view?: BlockWithPlacement['view']): BlockWithPlacement => ({
@@ -59,5 +60,31 @@ describe('where a drop goes in the file', () => {
   it('is never beside a row being dragged, and is last with no row below', () => {
     expect(placeOfDrop(at, sorted, ['p-above'])).toEqual({ before: 'p-below' })
     expect(placeOfDrop({ insertBeforePlacementId: null }, sorted, [])).toEqual({ end: 'last' })
+  })
+})
+
+describe('beside a row a day draws from its Template', () => {
+  // Drawn between a0 and a1, where the main process holds no row.
+  const drawn = { ...row('source'), placement: { ...row('source').placement, position: 'a0V' } }
+  let id = ''
+
+  beforeEach(() => {
+    const [mine] = takeDrawnTemplate('home', { nodeId: 'home', rows: [{ sourceId: 'source', row: drawn }], reads: { blocks: [], lists: [] } })
+    id = mine?.placement.id ?? ''
+  })
+  afterEach(() => {
+    dropDrawnTemplate('home')
+  })
+
+  it('a moved row takes a key right before or after it', async () => {
+    const [above] = await keysAt('home', { before: id }, 1)
+    const [below] = await keysAt('home', { after: id }, 1)
+    expect(['a0', above, 'a0V', below, 'a1']).toEqual(['a0', above, 'a0V', below, 'a1'].sort())
+  })
+
+  it('a drop at the key goes before it, among the rows of the list', () => {
+    const { list, before } = dropInFile({ newParentId: 'home', insertBeforePlacementId: id }, [row('a')], undefined, [])
+    expect(before).toBe(id)
+    expect(list?.map((r) => r.placement.id)).toEqual(['p-a', id])
   })
 })

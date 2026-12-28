@@ -11,7 +11,7 @@ import type { Page } from 'playwright'
 import { dayBlockId, present } from '@aleph/shared'
 import { fileHolding, gotoSection, launchOn, workspaceText } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
-import { editorWithText } from './rows.js'
+import { editorWithText, rowWithText } from './rows.js'
 import { chooseDayTag } from './day-tag.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -171,6 +171,59 @@ test('a drawn row takes Enter, a tick and a delete: each writes the day, and the
     await page.keyboard.press('Escape')
     await expect(page.locator('.settings-pane')).toHaveCount(0)
     await expect.poll(() => rowTexts(page)).toEqual(['written today'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row dropped or cloned right above a drawn row stays there, the rows around it written', async () => {
+  const ws = await launch(ORG.replace('****** written today\n', '****** written today\n******* a row under it\n'))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Calendar')
+    await expect(editorWithText(page, 'written today')).toBeVisible()
+    const before = workspaceText(ws.dir)
+    await chooseDayTag(page, 'entry')
+    await expect.poll(() => rowTexts(page)).toEqual(['Highlights', 'Tomorrow', 'written today'])
+    const dragAbove = async (text: string, above: string, copy = false) => {
+      const from = present(await rowWithText(page, text).locator('.outline-item-bullet').first().boundingBox())
+      const bullet = present(await rowWithText(page, above).locator('.outline-item-bullet').first().boundingBox())
+      const row = present(await rowWithText(page, above).boundingBox())
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      if (copy) await page.keyboard.down('Alt')
+      await page.mouse.move(bullet.x + bullet.width / 2, row.y + 3, { steps: 12 })
+      await page.mouse.up()
+      if (copy) await page.keyboard.up('Alt')
+    }
+    /** Which of the rows its file writes, in their order there. */
+    const written = () => {
+      const text = readFileSync(fileHolding(ws.dir, today()), 'utf8')
+      const at = (row: string) => text.search(new RegExp(`^\\*+ (\\[\\[id:[^\\]]+\\]\\[)?${row}(\\]\\])?$`, 'm'))
+      return ['Highlights', 'Tomorrow', 'written today', 'a row under it'].filter((row) => at(row) !== -1).sort((x, y) => at(x) - at(y))
+    }
+
+    await dragAbove('written today', 'Tomorrow')
+    await expect.poll(() => rowTexts(page)).toEqual(['Highlights', 'written today', 'Tomorrow'])
+    await expect.poll(written).toEqual(['Highlights', 'written today', 'a row under it', 'Tomorrow'])
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => workspaceText(ws.dir)).toBe(before)
+    await expect.poll(() => rowTexts(page)).toEqual(['Highlights', 'Tomorrow', 'written today'])
+
+    // Option held places a clone there, which asks the main process for its key.
+    await rowWithText(page, 'written today').locator('.outline-item-bullet').first().click()
+    await expect(rowWithText(page, 'a row under it')).toBeVisible()
+    await dragAbove('a row under it', 'Tomorrow', true)
+    await expect
+      .poll(async () =>
+        (await page.locator('.app-main .outline-item-row').locator('.block-editor-input, .clone-pill').allInnerTexts()).map((t) =>
+          t.replace('\u200b', '').trim(),
+        ),
+      )
+      .toEqual(['Highlights', 'a row under it', 'Tomorrow', 'written today', 'a row under it'])
+    await expect.poll(written).toEqual(['Highlights', 'a row under it', 'Tomorrow', 'written today'])
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => workspaceText(ws.dir)).toBe(before)
   } finally {
     await ws.close()
   }

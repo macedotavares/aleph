@@ -96,6 +96,17 @@ export function drawnUnder(parentId: string): DrawnEntry[] {
 }
 
 /**
+ * The drawn rows of `parentId` that no row of `placements` is the copy of.
+ * A row placed beside one finds its place by it: the main process, and the
+ * lists the window holds, know only the rows written (backlog #2179).
+ */
+export function drawnBeyond(parentId: string, placements: Iterable<string>): BlockWithPlacement[] {
+  if (byId.size === 0) return []
+  const held = new Set(placements)
+  return drawnUnder(parentId).flatMap((e) => (held.has(e.row.placement.id) ? [] : [e.row]))
+}
+
+/**
  * `stored`, the rows a list holds, with the rows `drawn` draws under
  * `parentId` each where its copy would stand. A drawn row the list holds
  * already (its copy, made at the key) is the list's. A list a view orders
