@@ -3,6 +3,7 @@ import { beforeWritingModeChange, useWritingMode } from '../contexts/WritingMode
 import { caretRect } from '../lib/caret-lines.js'
 import { tokenMs } from '../lib/css-tokens.js'
 import { scrollOutlineTo, settleOutline } from '../lib/outline-scroll.js'
+import { glideStep, gliding, restingGlide, type PageGlide } from '../lib/page-glide.js'
 
 // Writing mode's typewriter scrolling (docs/plans/writing-mode.md, part 2).
 // The line with the caret sits at 45% of the window's height, and the page
@@ -13,15 +14,20 @@ import { scrollOutlineTo, settleOutline } from '../lib/outline-scroll.js'
 // below in the mode (styles/writing-mode.css), so its first line and its last
 // row reach that height too.
 //
-// The move lands in the frame of the change, with no slide: a measure is
-// asked for once the code that moved the caret has run (a microtask, then a
-// frame), so it reads the caret after a row's landing and the drawn caret's
-// own measure, both asked for earlier in that frame; and the page's column
-// changing size (a row made or gone) measures again after that frame's
-// layout, before it paints. It reads the caret's box, and
-// moves the scroll through `scrollOutlineTo`, so a row window on the page
-// keeps the move in its own corrections. The window's corrections come first
-// (`settleOutline`): two answers to one shift moved the line twice.
+// The page glides to the line on the row spring (`lib/page-glide.ts`, backlog
+// #2140), starting in the frame of the change: a measure is asked for once
+// the code that moved the caret has run (a microtask, then a frame), so it
+// reads the caret after a row's landing and the drawn caret's own measure,
+// both asked for earlier in that frame; and the page's column changing size
+// (a row made or gone) measures again after that frame's layout, before it
+// paints. Only a move of the caret glides. A shift of the rows around a caret
+// that stays on its line (a row window's rows taking their real heights, rows
+// wrapping again) is answered in the frame it happens, so the line holds
+// still through it. Under reduced motion every move lands at once. It reads
+// the caret's box, and moves the scroll through `scrollOutlineTo`, so a row
+// window on the page keeps the move in its own corrections. The window's
+// corrections come first (`settleOutline`): two answers to one shift moved
+// the line twice.
 
 /** How far down the window the caret's line sits, as a share of its height. */
 export const TYPEWRITER_LINE = 0.45
@@ -53,6 +59,12 @@ interface LineBox {
   height: number
 }
 
+/** The caret's line, and the text it is in with that text's top: a line read again in the same text and the same place in it is the same line. */
+interface CaretLine extends LineBox {
+  el: HTMLElement
+  elTop: number
+}
+
 /** The page's scroller: the main column, never the side pane's. */
 function pageScroller(): HTMLElement | null {
   return document.querySelector<HTMLElement>('.app-main:not(.app-main--side)')
@@ -64,22 +76,90 @@ function pageScroller(): HTMLElement | null {
  * wrapped row's own line, not its first); a row that takes the caret with no
  * text (a pill row, the add row) is one line.
  */
-function caretLineIn(scroller: HTMLElement): LineBox | null {
+function caretLineIn(scroller: HTMLElement): CaretLine | null {
   const el = document.activeElement
   if (!(el instanceof HTMLElement) || !scroller.contains(el)) return null
   if (el.isContentEditable) {
     const sel = window.getSelection()
     const node = sel?.focusNode
     if (!sel || !node || !el.contains(node)) return null
+    const own = el.getBoundingClientRect()
     // An empty row has no character on either side: its box is its one line.
-    const box = caretRect(el, node, sel.focusOffset) ?? el.getBoundingClientRect()
-    return { top: box.top, height: box.height }
+    const box = caretRect(el, node, sel.focusOffset) ?? own
+    return { top: box.top, height: box.height, el, elTop: own.top }
   }
   if (el.matches('.pill-widget, .outline-item-add-row')) {
     const box = el.getBoundingClientRect()
-    return { top: box.top, height: box.height }
+    return { top: box.top, height: box.height, el, elTop: box.top }
   }
   return null
+}
+
+/** Whether the page glides: not under reduced motion, where the row spring's token is 0. */
+function pageGlides(): boolean {
+  return tokenMs('--motion-travel') > 0
+}
+
+/**
+ * What the hold carries from frame to frame: its glide, the caret's line it
+ * last read (its text, and its top in that text), and the page's scroll when
+ * the last key in the page went down (null for a key elsewhere, such as the
+ * palette's), until a glide starts.
+ */
+interface Following {
+  glide: PageGlide
+  last: { el: HTMLElement; within: number } | null
+  keyScroll: number | null
+}
+
+/**
+ * Where a glide that starts now starts, as the line's distance from its
+ * height `y`: where the line stands, and from no further than the window's
+ * edge. A key can scroll the page itself before the hold reads it: Chromium
+ * brings a caret it moved out of view to the window's middle, and the outline
+ * takes the caret to a row far away. When the scroll since the key (`sinceKey`)
+ * carried a line that would stand outside the window, the glide starts from
+ * that side's edge, so the page never jumps there in one frame. A scroll
+ * since the key that leaves the line inside the window (a row window's
+ * correction) is left alone: the line starts where it is seen.
+ */
+function glideStart(mid: number, sinceKey: number, y: number, height: number): number {
+  const was = mid + sinceKey
+  const from = was < 0 || was > height ? was : mid
+  return Math.min(Math.max(from - y, -y), height - y)
+}
+
+/**
+ * Put the caret's line where the hold wants it in this frame: at its height,
+ * or, while the page glides, the glide's way from it. A move of the caret, to
+ * another text or to another line of its own, starts the glide from where the
+ * line stands, though from no further than the window's edge, so a far move
+ * glides over its last screen. Read again on the same line, the line keeps the
+ * glide's place, so a shift of the rows around it moves the page with it in
+ * this frame. Returns whether the glide goes on.
+ */
+function placeLine(scroller: HTMLElement, following: Following): boolean {
+  settleOutline(scroller)
+  const line = caretLineIn(scroller)
+  if (line === null) return false
+  const height = window.innerHeight
+  const y = typewriterY(height)
+  const within = line.top - line.elTop
+  const { glide, last } = following
+  const moved = last?.el !== line.el || Math.abs(within - last.within) >= line.height / 2
+  following.last = { el: line.el, within }
+  if (!pageGlides()) Object.assign(glide, restingGlide())
+  else {
+    if (moved) {
+      const sinceKey = following.keyScroll === null ? 0 : scroller.scrollTop - following.keyScroll
+      glide.off = glideStart(line.top + line.height / 2, sinceKey, y, height)
+      following.keyScroll = null
+    }
+    glideStep(glide, performance.now())
+  }
+  const top = scrollToPlace(scroller.scrollTop, line, y + glide.off)
+  if (top !== null) scrollOutlineTo(scroller, top)
+  return gliding(glide)
 }
 
 /** Where a line's middle has to be, in client pixels, in a window `windowHeight` tall. */
@@ -172,19 +252,15 @@ function holdTheLine(): () => void {
   let frame = 0
   let asking = false
   let recheckUntil = 0
+  const following: Following = { glide: restingGlide(), last: null, keyScroll: null }
 
   const measure = () => {
     frame = 0
     if (!follow) return
     const scroller = pageScroller()
     if (scroller === null) return
-    settleOutline(scroller)
-    const line = caretLineIn(scroller)
-    if (line !== null) {
-      const top = scrollToPlace(scroller.scrollTop, line, typewriterY(window.innerHeight))
-      if (top !== null) scrollOutlineTo(scroller, top)
-    }
-    if (performance.now() < recheckUntil) frame = requestAnimationFrame(measure)
+    const going = placeLine(scroller, following)
+    if (going || performance.now() < recheckUntil) frame = requestAnimationFrame(measure)
   }
   const schedule = () => {
     if (!follow) return
@@ -208,6 +284,8 @@ function holdTheLine(): () => void {
     if (MODIFIERS.has(e.key)) return
     follow = true
     drop()
+    const scroller = pageScroller()
+    following.keyScroll = scroller !== null && e.target instanceof Node && scroller.contains(e.target) ? scroller.scrollTop : null
     for (const fn of holdListeners) fn('key', e)
   }
   // After the key's handlers: a key that moved no caret (after a scroll by
@@ -215,9 +293,13 @@ function holdTheLine(): () => void {
   const onKeyDone = (e: KeyboardEvent) => {
     if (!MODIFIERS.has(e.key)) schedule()
   }
+  // The glide stops where the hand takes the page, and the next key glides
+  // the line back from where it stands then.
   const leave = (e: Event) => {
     follow = false
     drop()
+    following.glide = restingGlide()
+    following.last = null
     for (const fn of holdListeners) fn(e.type === 'wheel' ? 'wheel' : 'pointer', e)
   }
   // The page's column changing size moves the caret's line with no key: a
@@ -260,9 +342,9 @@ function holdTheLine(): () => void {
 
 /**
  * Writing mode's typewriter scrolling, mounted once for the window. Going in
- * brings the caret's line to its height; going out keeps it where it stands
- * on screen, if the page can scroll there. With no caret in the page, the row
- * at the caret's height stays where it was.
+ * glides the caret's line to its height from where it stood; going out keeps
+ * it where it stands on screen, if the page can scroll there. With no caret in
+ * the page, the row at the caret's height stays where it was.
  */
 export function useTypewriterScroll(): void {
   const { on } = useWritingMode()
@@ -285,8 +367,14 @@ export function useTypewriterScroll(): void {
     if (scroller === null) return
     const line = caretLineIn(scroller)
     if (on && line !== null) {
-      // In the frame the mode comes in; the hold keeps it there as the column travels.
-      const top = scrollToPlace(scroller.scrollTop, line, typewriterY(window.innerHeight))
+      // In the frame the mode comes in, the line keeps its place on screen
+      // (inside the window) through the room the mode adds above the rows,
+      // and the hold glides it to its height from there. Under reduced
+      // motion it lands at its height now.
+      const height = window.innerHeight
+      const kept = pageGlides() && before !== null && before.el === null
+      const y = kept ? Math.min(Math.max(before.y, 0), height) : typewriterY(height)
+      const top = scrollToPlace(scroller.scrollTop, line, y)
       if (top !== null) scrollOutlineTo(scroller, top)
       return
     }

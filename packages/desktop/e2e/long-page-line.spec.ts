@@ -1,7 +1,10 @@
 // The line you are on holds still on a page of 1,200 rows (backlog #2021), read
 // in every painted frame. In writing mode an arrow up brings in a row the
 // window has never measured, above the view: the hold and the window each moved
-// the page for it, so the line stood 4 px off for a frame. An Enter's row stays
+// the page for it, so the line stood 4 px off for a frame. That case runs under
+// reduced motion, where the line lands in each change's own frame and any
+// frame off its height is a fault; with motion the page glides (#2140,
+// writing-mode-glide.spec.ts). An Enter's row stays
 // from the frame it is made: a key pressed as a list read landed took it away
 // for a few frames, with the caret, and letters or a stray row went to the
 // page's end. A scroll with no writing mode moves the rows by what it scrolled:
@@ -56,11 +59,12 @@ async function startWriting(page: Page): Promise<void> {
   await expect.poll(() => offNow(page)).toBeLessThanOrEqual(1)
 }
 
-test('in writing mode, forty arrows up from the end of the page keep the line at its height in every painted frame', async () => {
+test('in writing mode under reduced motion, forty arrows up from the end of the page keep the line at its height in every painted frame', async () => {
   test.setTimeout(90_000)
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await openAt(ws, `Row ${N}`, 'end')
     await startWriting(page)
     await startLineFrames(page)
