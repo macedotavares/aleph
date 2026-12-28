@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { WINDOW_CONTROLS_HEIGHT, bundledGit, claudeDesktopFolder, windowControls, windowsClaudeFolder } from './platform.js'
+import { WINDOW_CONTROLS_HEIGHT, bundledGit, claudeDesktopFolder, connectionsSocket, isPipe, windowControls, windowsClaudeFolder } from './platform.js'
 
 describe('windowControls', () => {
   it('asks for none on the Mac, whose traffic lights stay', () => {
@@ -337,5 +337,19 @@ describe('the git the history runs on', () => {
     expect(bundledGit('darwin', at(false))).toBe(join('/a/app', 'node_modules', 'dugite', 'git', 'bin', 'git'))
     expect(bundledGit('linux', at(false))).toBe(join('/a/app', 'node_modules', 'dugite', 'git', 'bin', 'git'))
     expect(bundledGit('win32', at(false))).toBe(join('/a/app', 'node_modules', 'dugite', 'git', 'mingw64', 'bin', 'git.exe'))
+  })
+})
+
+describe('where the MCP’s command reaches Aleph (#1922)', () => {
+  it('is a socket in app data, and on Windows a named pipe of each app data folder’s own', () => {
+    expect(connectionsSocket('/data/Aleph', 'darwin')).toBe(join('/data/Aleph', 'connections.sock'))
+    expect(connectionsSocket('/data/Aleph', 'linux')).toBe(join('/data/Aleph', 'connections.sock'))
+    const folder = String.raw`C:\Users\ana\AppData\Roaming\Aleph`
+    const pipe = connectionsSocket(folder, 'win32')
+    expect(pipe).toMatch(/^\\\\\.\\pipe\\aleph-[0-9a-f]{16}$/)
+    // Windows reads a path in either case.
+    expect(connectionsSocket(folder.toUpperCase(), 'win32')).toBe(pipe)
+    expect(connectionsSocket(`${folder} Dev`, 'win32')).not.toBe(pipe)
+    expect([isPipe(pipe), isPipe('/data/Aleph/connections.sock')]).toEqual([true, false])
   })
 })

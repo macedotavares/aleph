@@ -9,6 +9,7 @@
 // calls say them, a call as Claude making it connected, Aleph's own entry
 // mended at launch and after a new token, and a missing one never added back.
 
+import { spawn } from 'node:child_process'
 import { createConnection, createServer, type Server } from 'node:net'
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,7 +23,8 @@ import type { ActivityLog } from './services/activity-log.js'
 import type { Ctx } from './services/context.js'
 import { runTool } from './services/connection-tools.js'
 import type { PreferenceStore } from './preferences.js'
-import { Connections, SOCKET_FILE, type ConnectionsDeps } from './connections.js'
+import { Connections, type ConnectionsDeps } from './connections.js'
+import { connectionsSocket } from './platform.js'
 import { CONFIG_FILE } from './services/claude-desktop.js'
 import { present } from '@aleph/shared'
 
@@ -52,7 +54,9 @@ function fakePreferences(): PreferenceStore {
   } as unknown as PreferenceStore
 }
 
-function make(deps: Partial<Pick<ConnectionsDeps, 'appDataDir' | 'getCtx' | 'windows' | 'preferences' | 'exePath' | 'claudeDesktopFolder'>> = {}): Connections {
+function make(
+  deps: Partial<Pick<ConnectionsDeps, 'appDataDir' | 'getCtx' | 'windows' | 'preferences' | 'exePath' | 'claudeDesktopFolder' | 'socketPath'>> = {},
+): Connections {
   connections = new Connections({
     appDataDir: deps.appDataDir ?? '/nonexistent',
     preferences: deps.preferences ?? fakePreferences(),
@@ -61,6 +65,7 @@ function make(deps: Partial<Pick<ConnectionsDeps, 'appDataDir' | 'getCtx' | 'win
     exePath: deps.exePath ?? '/aleph',
     scriptPath: '/aleph-mcp.cjs',
     claudeDesktopFolder: deps.claudeDesktopFolder ?? null,
+    ...(deps.socketPath === undefined ? {} : { socketPath: deps.socketPath }),
     appName: 'Aleph',
   })
   return connections
@@ -101,7 +106,7 @@ function withWorkspace(opts: { open?: boolean } = {}) {
   /** The task's status, as the connection's own read gives it. */
   const status = async () =>
     (JSON.parse((await runTool(ctx, 'A test', 'read_node', { id: WRITE })).text) as { properties: Record<string, unknown[]> }).properties['status']
-  return { c, sent, logged, status, socket: join(dir, SOCKET_FILE) }
+  return { c, sent, logged, status, socket: connectionsSocket(dir) }
 }
 
 /** One line to the MCP's socket, as the command sends it, and the line it answers. */
@@ -303,6 +308,57 @@ describe('a new token', () => {
   })
 })
 
+describe('a socket that isn’t in app data, as a pipe on Windows isn’t (#1922)', () => {
+  const COMMAND = join(import.meta.dirname, '..', '..', 'resources', 'aleph-mcp.cjs')
+  let dirs: string[] = []
+  afterEach(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+    dirs = []
+  })
+
+  /** The names of the tools the command lists, run with `env` as an app runs it. */
+  function listed(env: Record<string, string>): Promise<string[]> {
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [COMMAND], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] })
+      let out = ''
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (chunk: string) => {
+        out += chunk
+        if (!out.includes('\n')) return
+        child.kill()
+        resolve((JSON.parse(out) as { result: { tools: Array<{ name: string }> } }).result.tools.map((t) => t.name))
+      })
+      child.on('error', reject)
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
+    })
+  }
+
+  it('is named in the entry with the folder of the tools, which the command lists with Aleph open and closed', async () => {
+    const appDataDir = mkdtempSync(join(tmpdir(), 'aleph-conn-'))
+    const elsewhere = mkdtempSync(join(tmpdir(), 'aleph-pipe-'))
+    dirs.push(appDataDir, elsewhere)
+    const c = make({ appDataDir, socketPath: join(elsewhere, 'pipe') })
+    const { mcpConfig } = await c.set({ mcp: true })
+    const { env } = (JSON.parse(mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph
+    expect(env).toMatchObject({ ALEPH_SOCKET: join(elsewhere, 'pipe'), ALEPH_FILES: appDataDir })
+    const open = await listed(env)
+    expect(open).toHaveLength(22)
+    c.stop()
+    expect(await listed(env)).toEqual(open)
+  })
+
+  it('an entry written before names no folder: the command finds the tools beside the socket', async () => {
+    const appDataDir = mkdtempSync(join(tmpdir(), 'aleph-conn-'))
+    dirs.push(appDataDir)
+    const c = make({ appDataDir, socketPath: join(appDataDir, 'connections.sock') })
+    const { mcpConfig } = await c.set({ mcp: true })
+    const { env } = (JSON.parse(mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph
+    expect(Object.keys(env)).toEqual(['ELECTRON_RUN_AS_NODE', 'ALEPH_SOCKET', 'ALEPH_TOKEN'])
+    c.stop()
+    expect(await listed(env)).toHaveLength(22)
+  })
+})
+
 describe('Claude Desktop', () => {
   let dirs: string[] = []
   afterEach(() => {
@@ -326,7 +382,7 @@ describe('Claude Desktop', () => {
     const file = join(claude, CONFIG_FILE)
     const entry = () =>
       (JSON.parse(readFileSync(file, 'utf8')) as { mcpServers: Record<string, { command: string; env: Record<string, string> }> }).mcpServers['aleph']
-    return { c, appDataDir, claude, preferences, file, entry, socket: join(appDataDir, SOCKET_FILE) }
+    return { c, appDataDir, claude, preferences, file, entry, socket: connectionsSocket(appDataDir) }
   }
 
   const stateOf = (c: Connections) => c.state().claudeDesktop?.state

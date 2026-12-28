@@ -7,7 +7,7 @@
 // the activity log, kept by History.
 //
 // The MCP's command passes each call to this process over a socket in app
-// data, one JSON line a call, with the token Settings shows; the API takes
+// data (a named pipe on Windows), one JSON line a call, with the token Settings shows; the API takes
 // the same token as a bearer. With no workspace open, a call says so.
 //
 // Claude Desktop is set up from here too (docs/plans/claude-desktop-setup.md):
@@ -40,9 +40,9 @@ import {
 } from './services/claude-desktop.js'
 import { present } from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
+import { connectionsSocket, isPipe } from './platform.js'
 
-/** The socket the MCP's command speaks to, and the tools and the guide it gives while Aleph is closed. */
-export const SOCKET_FILE = 'connections.sock'
+/** The tools and the guide the MCP's command gives while Aleph is closed, in app data. */
 const TOOLS_FILE = 'connections-tools.json'
 const GUIDE_FILE = 'connections-guide.txt'
 /** The API's port on localhost. `ALEPH_API_PORT` stands in for it under test, as `ALEPH_PLACES_URL` does for the places' lookup. */
@@ -60,6 +60,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 export interface ConnectionsDeps {
   appDataDir: string
+  /** Where the MCP's command reaches this Aleph, when it isn't where the platform has it (`connectionsSocket`). */
+  socketPath?: string
   preferences: PreferenceStore
   getCtx: () => Ctx | null
   /** The open windows, each sent a write's step for its undo. */
@@ -86,12 +88,13 @@ export class Connections {
   constructor(private readonly deps: ConnectionsDeps) {}
 
   private get socketPath(): string {
-    return join(this.deps.appDataDir, SOCKET_FILE)
+    return this.deps.socketPath ?? connectionsSocket(this.deps.appDataDir)
   }
 
   /** What an MCP app runs to reach this Aleph, with the token now. */
   private ownEntry(): McpEntry {
-    return mcpEntry(this.deps.exePath, this.deps.scriptPath, this.socketPath, this.deps.preferences.get().connections.token ?? '')
+    const { appDataDir, exePath, scriptPath, preferences } = this.deps
+    return mcpEntry(exePath, scriptPath, this.socketPath, preferences.get().connections.token ?? '', appDataDir)
   }
 
   /** What Settings › Connections shows. */
@@ -231,7 +234,7 @@ export class Connections {
   private startSocket(): void {
     const path = this.socketPath
     // A socket left by a crash refuses the listen.
-    if (existsSync(path)) rmSync(path, { force: true })
+    this.clearSocketFile()
     // The tools the command lists, and the guide it gives, while Aleph is closed.
     writeFileSync(join(this.deps.appDataDir, TOOLS_FILE), JSON.stringify(TOOLS), 'utf8')
     writeFileSync(join(this.deps.appDataDir, GUIDE_FILE), GUIDE, 'utf8')
@@ -258,7 +261,12 @@ export class Connections {
   private stopSocket(): void {
     this.socket?.close()
     this.socket = null
-    if (existsSync(this.socketPath)) rmSync(this.socketPath, { force: true })
+    this.clearSocketFile()
+  }
+
+  /** The socket's file, taken away; a pipe has none and goes with the app. */
+  private clearSocketFile(): void {
+    if (!isPipe(this.socketPath)) rmSync(this.socketPath, { force: true })
   }
 
   /** One line from the MCP's command, answered as one line. */
