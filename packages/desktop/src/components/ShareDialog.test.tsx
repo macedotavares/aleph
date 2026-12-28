@@ -30,6 +30,7 @@ const OK: SharingResult = { ok: true }
 function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
   return {
     node: NODE,
+    room: ROOM,
     relay: 'wss://relay.example',
     online: true,
     opened: true,
@@ -132,7 +133,7 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
       call('join', link)
       const answer = fake.answers.join ?? OK
       if (answer.ok) {
-        fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-26T09:00:00Z', state: 'waiting' }]
+        fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-26T09:00:00Z', state: 'waiting', online: true }]
         fake.emit()
       }
       return Promise.resolve(answer)
@@ -154,16 +155,12 @@ const settle = () => wait(0)
 const button = (name: string) => screen.getByRole('button', { name })
 const dialog = () => screen.queryByRole('alertdialog')
 const nameField = () => screen.queryByLabelText('Your name, as others see it')
-const linkField = () => screen.getByPlaceholderText('Paste the link…')
 const UNREACHABLE = 'Aleph can’t reach the relay at relay.example. The link is ready once it does.'
 const KEY_WAITING = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
 const NODE_WAITING = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'
 
 const shareTrip = () => {
   openShare(NODE)
-}
-const join = () => {
-  openJoin()
 }
 
 /** The app's sharing windows mounted, the identity read and the state the main process sends at the load heard, then `open`. */
@@ -458,11 +455,11 @@ describe('Share…', () => {
   })
 })
 
-describe('Open a link to a node…', () => {
-  async function send(link = LINK) {
-    fireEvent.change(linkField(), { target: { value: link } })
-    fireEvent.keyDown(linkField(), { key: 'Enter' })
-    await wait(20)
+describe('A node’s link, opened', () => {
+  const openLink = async () => {
+    await show(() => {
+      openJoin(LINK)
+    })
   }
 
   /** The owner's Aleph answers: the request leaves the list and the node is here. */
@@ -481,35 +478,28 @@ describe('Open a link to a node…', () => {
     await wait(20)
   }
 
-  it('takes a pasted link, and waits for the owner’s Aleph to answer', async () => {
+  it('sends nothing until Open, then waits for the owner’s Aleph to answer', async () => {
     const fake = fakeSharing()
     fake.name = 'Bea Sousa'
-    await show(join)
-    expect(screen.getByRole('alertdialog').textContent).toContain('Open a link')
-    expect(linkField()).toBe(document.activeElement)
-    expect(button('Join')).toHaveProperty('disabled', true)
-    await send()
+    await openLink()
+    expect(screen.getByRole('alertdialog').textContent).toContain('Open a shared node?')
+    expect(fake.calls).toEqual([])
+    fireEvent.click(button('Open'))
+    await wait(20)
     expect(fake.calls).toEqual([['join', LINK]])
-    expect(screen.getByText('Waiting for the other person’s Aleph to answer…')).toBeTruthy()
-    expect(linkField()).toHaveProperty('value', '')
-  })
-
-  it('names who it waits for when it knows', async () => {
-    const fake = fakeSharing()
-    fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-26T09:00:00Z', state: 'waiting', inviter: 'Ana' }]
-    await show(join)
-    expect(screen.getByText('Waiting for Ana’s Aleph to answer…')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Waiting for the other person’s Aleph to answer…')
+    fireEvent.click(button('Done'))
+    expect(dialog()).toBeNull()
   })
 
   it('asks your name first when you have none', async () => {
     const fake = fakeSharing()
     fake.name = null
-    await show(join)
+    await openLink()
     expect(nameField()).toBe(document.activeElement)
-    fireEvent.change(linkField(), { target: { value: LINK } })
-    expect(button('Join')).toHaveProperty('disabled', true)
+    expect(button('Open')).toHaveProperty('disabled', true)
     fireEvent.change(screen.getByLabelText('Your name, as others see it'), { target: { value: 'Bea Sousa' } })
-    fireEvent.click(button('Join'))
+    fireEvent.click(button('Open'))
     await wait(20)
     expect(fake.calls).toEqual([
       ['setName', 'Bea Sousa'],
@@ -517,52 +507,54 @@ describe('Open a link to a node…', () => {
     ])
   })
 
-  it('can be closed, and the request goes on', async () => {
-    const fake = fakeSharing()
-    await show(join)
-    await send()
-    fireEvent.click(button('Close'))
-    expect(dialog()).toBeNull()
-    expect(fake.calls).toEqual([['join', LINK]])
-    act(join)
-    await settle()
-    expect(screen.getByText('Waiting for the other person’s Aleph to answer…')).toBeTruthy()
-  })
-
-  it('says the node joined, and opens it as a page', async () => {
+  it('opens the node as a page once it is here, the window closed or not', async () => {
     const fake = fakeSharing()
     fake.name = 'Bea Sousa'
-    await show(join)
-    await send()
+    await openLink()
+    fireEvent.click(button('Open'))
+    await wait(20)
     await land(fake)
     expect(currentToast()?.text).toBe('Trip plan is in Network, shared by Ana Lima')
     expect(jump).toHaveBeenCalledWith(NODE, 'link')
     expect(dialog()).toBeNull()
-  })
-
-  it('says so when the node lands after the window was closed', async () => {
-    const fake = fakeSharing()
-    await show(join)
-    await send()
-    fireEvent.click(button('Close'))
-    await land(fake)
-    expect(currentToast()?.text).toBe('Trip plan is in Network, shared by Ana Lima')
-    expect(jump).toHaveBeenCalledWith(NODE, 'link')
   })
 
   it('says it too when the owner answers before the request is read back', async () => {
     const fake = fakeSharing()
-    await show(join)
-    fireEvent.change(linkField(), { target: { value: LINK } })
+    fake.name = 'Bea Sousa'
+    await openLink()
     // The node is here before any read saw the request waiting.
     window.aleph.sharingJoin = () => {
       fake.nodes = [node({ you: BEA_PERSON })]
       fake.emit()
       return Promise.resolve(OK)
     }
-    fireEvent.keyDown(linkField(), { key: 'Enter' })
+    fireEvent.click(button('Open'))
     await wait(20)
     expect(currentToast()?.text).toBe('Trip plan is in Network, shared by Ana Lima')
+  })
+
+  it('says why when nobody will let you in', async () => {
+    const fake = fakeSharing()
+    fake.name = 'Bea Sousa'
+    await openLink()
+    fireEvent.click(button('Open'))
+    await wait(20)
+    fake.joins = fake.joins.map((join) => ({ ...join, state: 'used' as const, inviter: 'Ana' }))
+    act(fake.emit)
+    await wait(20)
+    const words = 'This link no longer opens the node. Ask Ana to share it with you.'
+    expect(screen.getByRole('status').textContent).toBe(words)
+    expect(currentToast()?.text).toBe(words)
+  })
+
+  it('goes to a node you have, and asks nobody', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [node({ you: BEA_PERSON })]
+    await openLink()
+    expect(jump).toHaveBeenCalledWith(NODE, 'link')
+    expect(dialog()).toBeNull()
+    expect(fake.calls).toEqual([])
   })
 
   it('says nothing of a node that no request of yours brought', async () => {
@@ -573,51 +565,5 @@ describe('Open a link to a node…', () => {
     await wait(20)
     expect(currentToast()).toBeNull()
     expect(jump).not.toHaveBeenCalled()
-  })
-
-  for (const [state, words] of [
-    ['used', 'This invitation was used already. Ask Ana for a new one.'],
-    ['ended', 'This invitation ended after seven days. Ask Ana for a new one.'],
-  ] as const) {
-    it(`says when the invitation is ${state}, until you dismiss it`, async () => {
-      const fake = fakeSharing()
-      fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-18T09:00:00Z', state, inviter: 'Ana' }]
-      await show(join)
-      expect(screen.getByText(words)).toBeTruthy()
-      fireEvent.click(button('Dismiss'))
-      await settle()
-      expect(fake.calls).toEqual([['dismissJoin', ROOM]])
-      expect(screen.queryByText(words)).toBeNull()
-    })
-  }
-
-  it('asks the person who invited you, when it doesn’t know their name', async () => {
-    const fake = fakeSharing()
-    fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-18T09:00:00Z', state: 'ended' }]
-    await show(join)
-    expect(screen.getByText('This invitation ended after seven days. Ask the person who invited you for a new one.')).toBeTruthy()
-  })
-
-  it('refuses text that is no invitation, and a node you’re in', async () => {
-    const fake = fakeSharing()
-    await show(join)
-    fake.answers.join = { ok: false, reason: 'bad-link' }
-    await send('https://example.org')
-    expect(screen.getByRole('alert').textContent).toBe('That isn’t a link to a shared node.')
-    fake.answers.join = { ok: false, reason: 'already-member' }
-    await send()
-    expect(screen.getByRole('alert').textContent).toBe('You’re in this shared node already.')
-  })
-
-  it('opens with the link filled in when one is opened outside the app', async () => {
-    const fake = fakeSharing()
-    await show()
-    act(() => {
-      fake.openLink(LINK)
-    })
-    await settle()
-    expect(linkField()).toHaveProperty('value', LINK)
-    // Nothing is sent until the person says so.
-    expect(fake.calls).toEqual([])
   })
 })

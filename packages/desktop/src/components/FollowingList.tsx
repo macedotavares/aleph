@@ -40,7 +40,8 @@ interface RowProps {
 /** One public node: its row, and at the row's end what Show would list. */
 function FollowedRow({ row, named, read, unfollow }: RowProps) {
   const { node, person, name } = row
-  const { reference, mark, at } = node
+  const { reference, at, gone = false } = node
+  const mark = gone ? null : node.mark
   const place = `following:${reference.author}:${reference.id}`
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [placing, setPlacing] = useState(false)
@@ -72,7 +73,7 @@ function FollowedRow({ row, named, read, unfollow }: RowProps) {
       <span ref={setFacts} className="network-about following-facts">
         {mark !== null && <span className="network-mark">{mark === 'new' ? 'New' : 'Updated'}</span>}
         {named && <span>{personName(person)}</span>}
-        <span>{releasedAgo(Date.parse(at), now())}</span>
+        <span>{gone ? FOLLOWING_WORDS.gone : releasedAgo(Date.parse(at), now())}</span>
       </span>
       {menu !== null && (
         <ContextMenu
@@ -88,7 +89,7 @@ function FollowedRow({ row, named, read, unfollow }: RowProps) {
               type="button"
               role="menuitem"
               className="app-menu-item"
-              disabled={name === null}
+              disabled={name === null || gone}
               onClick={act(() => {
                 setPlacing(true)
               })}

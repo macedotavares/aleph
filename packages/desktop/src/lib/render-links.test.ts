@@ -352,3 +352,21 @@ describe('a formula in a sentence (FX5)', () => {
     expect(joinContent('say =b ', `{=[[id:${ID_LEFT}][Left]]} more`)).toBe(`say =\u200bb {=[[id:${ID_LEFT}][Left]]} more`)
   })
 })
+
+describe('a link to a node someone shares', () => {
+  const secret = 'e'.repeat(64)
+  const link = `https://pub.example/@ana/7c000000-0000-4000-8000-000000000001#r=wss%3A%2F%2Frelay.example&n=${'c'.repeat(64)}&i=${'d'.repeat(32)}&s=${secret}`
+  const pill = (content: string) => new DOMParser().parseFromString(renderLinksHTML(content), 'text/html').querySelector<HTMLElement>('[data-href]')
+
+  it('says whose node it is over a label that is its address, and hides what opens it in its tooltip', () => {
+    for (const content of [link, `[[${link}]]`, `[[${link}][@ana’s node]]`]) {
+      expect(pill(content)?.dataset['sharedNode']).toBe('@ana’s node')
+      expect(pill(content)?.title).not.toContain(secret)
+    }
+  })
+
+  it('keeps a label the person wrote', () => {
+    expect(pill(`[[${link}][our plan]]`)?.dataset['sharedNode']).toBeUndefined()
+    expect(pill(`[[${link}][our plan]]`)?.textContent).toBe('our plan')
+  })
+})

@@ -8,7 +8,7 @@
 // is written as a CSS escape, and the address in the selector is built from
 // the reference's checked parts and escaped the same way.
 
-import { referenceAddress, type RemoteHead } from '@aleph/shared'
+import { referenceAddress, type RemoteHead, type SharedNodeDetails } from '@aleph/shared'
 
 const PLAIN = /^[A-Za-z0-9]$/u
 
@@ -17,6 +17,25 @@ export function cssString(text: string): string {
   let out = '"'
   for (const char of text) out += PLAIN.test(char) ? char : `\\${(char.codePointAt(0) ?? 0).toString(16)} `
   return `${out}"`
+}
+
+/** A pill's label taken out of the flow and hidden, and `name` as its `::after`, with the label's line under it. */
+const nameRule = (pill: string, name: string): string =>
+  `${pill} > .web-link-label {\n  visibility: hidden;\n  position: absolute;\n}\n` +
+  `${pill}::after {\n  content: ${cssString(name)};\n  border-bottom: 1px solid var(--accent-edge);\n  padding-bottom: 1px;\n}`
+
+/**
+ * The rules drawing the name of each shared node this person has over the
+ * links that open it, which a row inside a shared node keeps
+ * (docs/plans/network.md, rule 16). A link labelled by hand isn't marked
+ * `data-shared-node`, and keeps its label.
+ */
+export function sharedNameRules(nodes: Iterable<Pick<SharedNodeDetails, 'room' | 'title'>>): string {
+  const out: string[] = []
+  for (const { room, title } of nodes) {
+    if (room !== undefined && title !== '') out.push(nameRule(`:is(.web-link, .auto-link)[data-shared-node][data-href*=${cssString(`n=${room}`)}]`, title))
+  }
+  return out.join('\n')
 }
 
 /**
@@ -34,12 +53,6 @@ export function nameRules(heads: Iterable<RemoteHead>): string {
   }
   return [...named]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([address, name]) => {
-      const pill = `.remote-on .web-link[data-href=${cssString(address)}]`
-      return (
-        `${pill} > .web-link-label {\n  visibility: hidden;\n  position: absolute;\n}\n` +
-        `${pill}::after {\n  content: ${cssString(name)};\n  border-bottom: 1px solid var(--accent-edge);\n  padding-bottom: 1px;\n}`
-      )
-    })
+    .map(([address, name]) => nameRule(`.remote-on .web-link[data-href=${cssString(address)}]`, name))
     .join('\n')
 }

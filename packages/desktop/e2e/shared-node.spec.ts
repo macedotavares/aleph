@@ -134,7 +134,7 @@ test.describe('a shared node between two apps', () => {
       // A third person, on a workspace like Bea's, with the link Bea used is told so, with Ana's name.
       const cai = await pair.third(BEA_TREE)
       await askToJoin(cai.page, pair.link, 'Cai Rocha')
-      await expect(dialogOf(cai.page)).toContainText(`This invitation was used already. Ask ${ANA} for a new one.`, { timeout: 30_000 })
+      await expect(dialogOf(cai.page)).toContainText(`This link no longer opens the node. Ask ${ANA} to share it with you.`, { timeout: 30_000 })
     })
   })
 

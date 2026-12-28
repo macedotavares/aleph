@@ -32,6 +32,7 @@ import { ViewChip } from '../ViewChip.js'
 import { RowDetails } from '../RowDetails.js'
 import { CardPicture } from './CardPicture.js'
 import { QuoteBlockTools } from '../QuoteBlockTools.js'
+import { usePastedLinkLine } from '../PastedLinkLine.js'
 import { EntryPath } from '../Crumbs.js'
 import { seenPathFrom } from '../../contexts/NavigationContext.js'
 import { useIsCalendarBlock } from '../../hooks/useIsCalendarBlock.js'
@@ -664,7 +665,8 @@ export function useRowContent(
       </>
     )
   // Another person's node brings its note and its state line, before the reader's own (N5).
-  const remoteUnder = fromStructure.remote?.under ?? null
+  const linkLine = usePastedLinkLine(item.block.id)
+  const remoteUnder = fromStructure.remote?.under ?? linkLine
   const underRowSlot =
     remoteUnder !== null || attachmentSlot !== undefined || noteSlot !== undefined || webPill.keeping !== null ? (
       <>

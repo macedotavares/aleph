@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatInviteLink, isRelayUrl, parseInviteLink } from './shared-node-link.js'
+import { formatInviteLink, formatNodeLink, isRelayUrl, linkPage, parseInviteLink } from './shared-node-link.js'
 import type { InviteLink } from './types/shared-node.js'
 
 // Ana invites Bea to her trip plan. Every key, id and secret is invented.
@@ -96,5 +96,18 @@ describe('isRelayUrl', () => {
     ['wss://relay.example/#top', false],
   ])('%s is %s', (url, ok) => {
     expect(isRelayUrl(url)).toBe(ok)
+  })
+})
+
+describe('linkPage', () => {
+  it('is the page of a node’s link, with nothing of the secret', () => {
+    const address = 'https://pub.example/@ana/7c000000-0000-4000-8000-000000000001'
+    const page = linkPage(formatNodeLink(LINK, address))
+    expect(page).toEqual({ address, domain: 'pub.example', handle: 'ana', id: '7c000000-0000-4000-8000-000000000001' })
+  })
+
+  it('is nothing for an invitation, which names no page, or for other text', () => {
+    expect(linkPage(formatInviteLink(LINK))).toBeNull()
+    expect(linkPage('https://pub.example/@ana/7c000000-0000-4000-8000-000000000001')).toBeNull()
   })
 })

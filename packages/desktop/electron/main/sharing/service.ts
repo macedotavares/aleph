@@ -17,6 +17,7 @@
 import { roleOf } from '@aleph/identity'
 import {
   isRelayUrl,
+  linkPage,
   parseInviteLink,
   type MemberRole,
   type NetworkAction,
@@ -38,6 +39,7 @@ import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { asSharing, sharedNodeOf } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
 import { Joins, landJoin } from './join.js'
+import { linkHeldNode } from './held-links.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
 import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { isPlaced, Network, titleOf, withoutKey } from './network-calls.js'
@@ -151,7 +153,7 @@ interface Attached {
 const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
 
 /** Whether the windows are shown anything of `attached`: a node, or a request to join. A workspace with neither tells them nothing as it opens or closes. */
-const shows = (attached: Attached): boolean => attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0
+const shows = (attached: Attached): boolean => attached.nodes.size > 0 || attached.joins.any() || attached.people.all().length > 0
 
 export class SharingService {
   private attached: Attached | null = null
@@ -534,6 +536,7 @@ export class SharingService {
     const landed = await landJoin(node, ctx, this.deps.asNoWindow)
     if (landed === false) return
     this.watch(attached, node, landed !== 'made')
+    this.deps.asNoWindow(() => linkHeldNode(ctx, node.state.room, node.id, titleOf(ctx.db, node)))
     attached.joins.remove(node.state.room)
     this.deps.announce()
     this.deps.emit({ kind: 'changed' })
@@ -815,7 +818,8 @@ export class SharingService {
     if (this.nodeOfRoom(parsed.node) !== null) return { ok: false, reason: 'already-member' }
     try {
       const request = await attached.actor.joinRequest({ link: { node: parsed.node, invite: parsed.invite, secret: parsed.secret }, card, at: this.clock() })
-      attached.joins.add(parsed.relay, request)
+      const page = linkPage(link)
+      attached.joins.add(parsed.relay, request, page === null ? undefined : `@${page.handle}`)
     } catch {
       // why: a key store that can't sign now; the error's text is dropped, since a request is made from the link's secret.
       return { ok: false, reason: 'failed' }
@@ -899,7 +903,12 @@ export class SharingService {
     // Someone who came by a link is known by their key alone until their instance says their handle.
     for (const { person } of open.flatMap((node) => node.roster()?.members ?? [])) attached.people.learn(person)
     const nodes = open.map((node) => this.details(node, attached, ctx))
-    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all() }
+    return {
+      nodes,
+      joins: attached.joins.list((relay) => this.clients.get(relay)?.client.online ?? false),
+      requests: attached.network.requests(),
+      people: attached.people.all(),
+    }
   }
 
   /**

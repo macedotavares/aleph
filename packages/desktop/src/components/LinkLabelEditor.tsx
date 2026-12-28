@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
+import { withoutLinkSecrets } from '@aleph/shared'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames } from '../hooks/useOtherNames.js'
@@ -30,7 +31,8 @@ export function LinkLabelEditor({
   /** A web link's address: a field of its own under the label. */
   href?: string | undefined
 }) {
-  const [address, setAddress] = useState(href ?? '')
+  // The address of a node someone shares shows without what lets its reader in, which stays unless the address is changed.
+  const [address, setAddress] = useState(withoutLinkSecrets(href ?? ''))
   const addressRef = useRef(address)
   addressRef.current = address
   // A bare address, or a label that is its address, shows no label.
@@ -50,7 +52,8 @@ export function LinkLabelEditor({
   const finish = (save: boolean, asName = false) => {
     if (doneRef.current) return
     doneRef.current = true
-    if (save) onSave(valueRef.current, href === undefined ? { asName } : { asName, href: addressRef.current })
+    if (save)
+      onSave(valueRef.current, href === undefined ? { asName } : { asName, href: addressRef.current === withoutLinkSecrets(href) ? href : addressRef.current })
     onClose()
   }
 

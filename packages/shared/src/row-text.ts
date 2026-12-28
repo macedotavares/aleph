@@ -10,6 +10,7 @@
 // reader counts bracket depth to find where each link ends: a non-greedy
 // regex breaks on the nested `]]`.
 
+import { withoutLinkSecrets } from './link-secrets.js'
 import { codeTitle } from './code-block.js'
 import { dateBlockLabel } from './date-value.js'
 import { plainInlineFormula, storedInlineBody } from './formula/inline.js'
@@ -293,9 +294,9 @@ export function storedInlineText(content: string, options: FormulaOptions): stri
   return writeInline(contentPieces(content).map((p) => (p.kind === 'formula' ? { ...p, body: storedInlineBody(p.body, options) } : p)))
 }
 
-/** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.). */
+/** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.), nothing in it that opens a shared node. */
 export function contentToPlainText(content: string): string {
-  return flattenLabel(content)
+  return withoutLinkSecrets(flattenLabel(content))
 }
 
 /**

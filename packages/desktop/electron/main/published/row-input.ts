@@ -3,11 +3,13 @@
 // that names a node outside the call's public set turned into text, so that no
 // id of a private node leaves the computer, and every link to a file turned
 // into its label, so that no file's name or place in the folder does, until
-// files are published themselves (the roadmap's stage NF). Reads through the
+// files are published themselves (the roadmap's stage NF). A link to a node
+// someone shares keeps its page alone: what follows its # lets its reader in,
+// so it leaves in no text, code or note (`withoutLinkSecrets`). Reads through the
 // workspace's `Ctx` and writes nothing.
 
 import type { publishedBlock } from '@aleph/identity'
-import { CODE_KIND, displayTagName, withoutFileLinks, withoutLinksTo, type BlockProperty, type PublicKeyHex } from '@aleph/shared'
+import { CODE_KIND, displayTagName, withoutFileLinks, withoutLinkSecrets, withoutLinksTo, type BlockProperty, type PublicKeyHex } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { getBlockProperties } from '../services/block-properties.js'
 import { AppError, type Ctx } from '../services/context.js'
@@ -85,10 +87,12 @@ export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
   }
   const files: string[] = []
   const asText = (text: string): string =>
-    withoutFileLinks(withoutLinksTo(text, isPrivate), (label) => {
-      files.push(label)
-    })
-  const content = row.kind === CODE_KIND ? row.content : asText(row.content)
+    withoutLinkSecrets(
+      withoutFileLinks(withoutLinksTo(text, isPrivate), (label) => {
+        files.push(label)
+      }),
+    )
+  const content = row.kind === CODE_KIND ? withoutLinkSecrets(row.content) : asText(row.content)
   const properties = fieldsOf(ctx, getBlockProperties(ctx, id), { isPublic: known.isPublic, asText, labels })
   const input: BlockInput = {
     id,
@@ -97,7 +101,7 @@ export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
     kind: row.kind,
     children: known.children,
     properties,
-    note: row.note,
+    note: withoutLinkSecrets(row.note),
     task: row.task_state,
     tags: tagsOf(ctx, id),
     icon: nodeLookOf(db, id, { icon: row.icon, cover: null }).icon ?? null,

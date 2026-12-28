@@ -85,6 +85,10 @@
   gap: var(--space-2);
 }
 
+.network-row-words > .network-about {
+  flex: none;
+}
+
 .network-actions {
   display: flex;
   gap: var(--space-2);

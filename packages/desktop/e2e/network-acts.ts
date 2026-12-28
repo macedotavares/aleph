@@ -84,6 +84,24 @@ export async function typeAfter(person: Person, holding: string, typed: string):
   await person.page.keyboard.type(typed)
 }
 
+/** Pastes `text` where the caret is, or on the page with none, as ⌘V does, without the system clipboard. */
+export async function paste({ page }: Pick<Person, 'page'>, text: string): Promise<void> {
+  await page.evaluate((pasted) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', pasted)
+    ;(document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+}
+
+/** An empty row after the row of the Notebook holding `after`, the caret in it. */
+export async function emptyRow(person: Person, after: string): Promise<void> {
+  await section(person, 'Notebook')
+  await words(person, after).click()
+  await person.page.keyboard.press(LINE_END)
+  await person.page.keyboard.press('Enter')
+  await expect(person.page.locator('.block-editor-input:focus')).toHaveText(/^\u200b?$/u)
+}
+
 /** Follows whoever has `handle`, from Following. */
 export async function follow(person: Person, handle: string): Promise<void> {
   await section(person, 'Network')

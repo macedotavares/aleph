@@ -26,9 +26,32 @@ test('Done makes a node public, and stopping takes it from whoever follows', asy
     await button(dialog(alice), 'Stop sharing').click()
     await button(dialog(alice), 'Stop sharing').click()
     await button(dialog(alice), 'Done').click()
-    await section(bob, 'Notebook')
-    await section(bob, 'Network')
-    await bob.page.getByText('Following', { exact: true }).click()
+    // Bob's list is open the whole time: the node leaves it by itself.
+    await expect(node(bob, 'Walks to take')).toHaveCount(0, { timeout: 15_000 })
+  })
+})
+
+test('an open Following takes a new release and a new node by itself, and keeps its rows still under the pointer', async () => {
+  await withPeople(2, async (alice, bob) => {
+    const stopSharing = (id: string) => alice.page.evaluate((one) => window.aleph.publishedUnpublish(one), id)
+    await openTo(alice, WALKS, 'everyone')
+    await follow(bob, '@alice')
+    await node(bob, 'Walks to take').locator('.outline-item-row').first().click({ button: 'right' })
+    await bob.page.getByRole('menuitem', { name: 'Mark as read' }).click()
+    await expect(marks(bob)).toHaveCount(0)
+
+    // The pointer is on the open row while Alice makes another node public and stops sharing this one.
+    await node(bob, 'Walks to take').hover()
+    await node(bob, 'Walks to take').locator('.outline-item-toggle').first().click()
+    await expect(row(bob, 'The river path to the mill')).toBeVisible()
+    await openTo(alice, FERMENT, 'everyone')
+    await stopSharing(WALKS)
+    await expect(node(bob, 'Walks to take')).toContainText('No longer public', { timeout: 15_000 })
+    await expect(row(bob, 'The river path to the mill')).toBeVisible()
+    await expect(bob.page.locator('.following-row')).toHaveCount(1)
+
+    await bob.page.locator('.sidebar-item', { hasText: 'Network' }).first().hover()
+    await expect(node(bob, 'Notes on fermentation')).toContainText('New')
     await expect(node(bob, 'Walks to take')).toHaveCount(0)
   })
 })

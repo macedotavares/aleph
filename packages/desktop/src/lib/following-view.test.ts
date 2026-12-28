@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { NetworkPerson } from '@aleph/shared'
-import { arrange, isResting, keepView, keptView, RESTING, type FollowedNode } from './following-view.js'
+import { arrange, heldInPlace, isResting, keepView, keptView, RESTING, type FollowedNode } from './following-view.js'
 
 const person = (key: string, name: string): NetworkPerson => ({
   person: key,
@@ -59,5 +59,23 @@ describe('Following’s view', () => {
     expect(isResting(keptView())).toBe(true)
     localStorage.setItem('aleph.followingView', 'no')
     expect(isResting(keptView())).toBe(true)
+  })
+})
+
+describe('a list the pointer is on', () => {
+  const node = (id: string, day: number, mark: 'new' | 'updated' | null = null) => ({
+    reference: { domain: 'aleph.example', author: 'a', id },
+    at: `2026-12-${String(day)}T10:00:00Z`,
+    mark,
+  })
+
+  it('keeps each row where it is: one that left says so, one released again takes its mark, and a new one waits', () => {
+    const before = new Map([['a', [node('Walks', 27), node('Books', 20)]]])
+    const after = new Map([['a', [node('Maps', 29, 'new'), node('Books', 28, 'updated')]]])
+    expect(heldInPlace(before, after).get('a')).toEqual([{ ...node('Walks', 27), gone: true }, node('Books', 20, 'updated')])
+  })
+
+  it('shows someone just followed at once', () => {
+    expect(heldInPlace(new Map(), new Map([['a', [node('Walks', 27)]]])).get('a')).toEqual([node('Walks', 27)])
   })
 })

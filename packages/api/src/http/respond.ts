@@ -1,5 +1,6 @@
 // Every answer the instance writes, so that the headers all of them carry are set in one place.
 
+import { createHash } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import type { InstanceError } from '@aleph/shared'
 import { ERROR_MESSAGES, ERROR_STATUS } from '@aleph/shared/instance-api'
@@ -24,9 +25,24 @@ function send(response: ServerResponse, status: number, headers: Record<string, 
   response.end(body)
 }
 
-/** JSON that is already text. A successful read may be kept and asked about again, and nothing else is kept. */
+/** A name for exactly these bytes, by which a reader asks whether its copy still holds. */
+const tagOf = (body: string | Uint8Array): string => `"${createHash('sha256').update(body).digest('base64url')}"`
+
+/**
+ * JSON that is already text. A successful read may be kept and asked about again, and nothing else is kept. A reader
+ * whose copy still holds is told so with no body.
+ */
 function sendText(response: ServerResponse, status: number, body: string | Uint8Array): void {
   const read = status === 200 && (response.req.method === 'GET' || response.req.method === 'HEAD')
+  if (read) {
+    const tag = tagOf(body)
+    response.setHeader('etag', tag)
+    if (response.req.headers['if-none-match'] === tag) {
+      response.writeHead(304, { ...EVERY_ANSWER, 'cache-control': 'no-cache' })
+      response.end()
+      return
+    }
+  }
   send(response, status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': read ? 'no-cache' : 'no-store' }, body)
 }
 

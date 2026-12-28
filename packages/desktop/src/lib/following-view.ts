@@ -22,9 +22,31 @@ export interface FollowingView {
 /** Following as it opens: the latest release first. */
 export const RESTING: FollowingView = { sort: 'released', desc: true, group: 'none', only: null }
 
+/** A public node as the list shows it; `gone` once its author stopped sharing it while the pointer was on the list. */
+interface ListedNode extends PublicNode {
+  gone?: true
+}
+
+/** What each person followed made public, by their key. */
+export type FollowedLists = ReadonlyMap<string, readonly ListedNode[]>
+
+/**
+ * `shown` with what `latest` says of each row, and every row where it is, for a list the pointer is on: a node that left
+ * stays, `gone`, and a new one, or a place a new release would give it, waits until the pointer leaves.
+ */
+export function heldInPlace(shown: FollowedLists, latest: FollowedLists): FollowedLists {
+  const inPlace = (nodes: readonly ListedNode[], now: readonly ListedNode[]): ListedNode[] => {
+    const marks = new Map(now.map(({ reference, mark }) => [reference.id, mark]))
+    return nodes.map(({ reference, at, mark }) =>
+      marks.has(reference.id) ? { reference, at, mark: marks.get(reference.id) ?? null } : { reference, at, mark, gone: true },
+    )
+  }
+  return new Map([...latest].map(([person, now]) => [person, inPlace(shown.get(person) ?? now, now)]))
+}
+
 /** A public node with who made it, and its name once it has been read. */
 export interface FollowedNode {
-  node: PublicNode
+  node: ListedNode
   person: NetworkPerson
   name: string | null
 }

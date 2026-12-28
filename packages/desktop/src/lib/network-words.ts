@@ -158,6 +158,7 @@ export const FOLLOWING_WORDS = {
   readAll: 'Mark all as read',
   nobody: 'Follow someone by their handle, and the nodes they make public show here.',
   nothing: 'Nothing public to show.',
+  gone: 'No longer public',
 }
 
 export const PLACE_WORDS = { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' }

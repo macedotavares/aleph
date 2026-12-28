@@ -10,12 +10,12 @@ import { now, type NetworkPerson, type SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useFollowed } from '../hooks/useFollowing.js'
 import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
+import { usePasteLinkHere } from '../hooks/usePasteLinkHere.js'
 import { usePublishedList } from '../hooks/usePublishedList.js'
 import { useTitleMenuAt } from '../hooks/useTitleMenuAt.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { isResting, keepView, keptView } from '../lib/following-view.js'
 import { audienceLine, FOLLOWING_WORDS, fullHandle, personName, publicLine, readersHave, sharedBy } from '../lib/network-words.js'
-import { openJoin } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
@@ -27,6 +27,7 @@ import { Icon } from './Icon.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareButton, SharedNodeActions } from './SharedNodeActions.js'
 import { UnlockLine } from './UnlockLine.js'
+import { WaitingLinks } from './WaitingLinks.js'
 
 type Part = 'shared' | 'following'
 const PARTS: ReadonlyArray<{ id: Part; label: string }> = [
@@ -150,8 +151,11 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
   return (
     <>
       <Requests page={page} onOpen={onOpen} />
+      <WaitingLinks />
       <Group title="With me">
-        {page.withMe.length === 0 && <EmptyState size="list">Nodes people share with you show here.</EmptyState>}
+        {page.withMe.length === 0 && (
+          <EmptyState size="list">Nodes people share with you show here. Were you sent a link? Paste it here, or on an empty row.</EmptyState>
+        )}
         <ul className="network-list">
           {page.withMe.map((node) => (
             <NodeRow key={node.node} node={node} about={sharedBy(node, now())} onOpen={onOpen}>
@@ -216,6 +220,7 @@ export function NetworkView() {
   const [view, setView] = useState(keptView)
   const [options, setOptions] = useState(false)
   const { menuPos, closeMenu, onContextMenu } = useTitleMenuAt(following)
+  usePasteLinkHere()
   const readAll = (): void => {
     followed.read(followed.nodes.map(({ node }) => node))
   }
@@ -228,13 +233,6 @@ export function NetworkView() {
           Network
         </div>
         <div className="network-actions">
-          <Button
-            onClick={() => {
-              openJoin()
-            }}
-          >
-            Open a link…
-          </Button>
           {following && (
             <Button
               variant="ghost"

@@ -34,7 +34,7 @@ function PublicRows({ reference }: { reference: RemoteReference }) {
   )
 }
 
-export interface OpenedPage {
+interface OpenedPage {
   reference: RemoteReference
   name: string
   handle: string

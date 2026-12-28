@@ -14,6 +14,7 @@ import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { drawer, heading } from '../test-support/org-headings.js'
+import { paste } from './network-acts.js'
 import { editorOf, rowOf } from './rows.js'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
@@ -285,7 +286,7 @@ export async function shareTrip(page: Page, name: string | null = ANA): Promise<
   return link
 }
 
-/** ⌘K, Open a link to a node…, the name the first time, the link, and Open. */
+/** The link pasted on Network's page, the name the first time, and Open. */
 export async function askToJoin(page: Page, link: string, name: string | null): Promise<void> {
   await fillJoin(page, link, name)
   await dialogOf(page).getByRole('button', { name: 'Open', exact: true }).click()
@@ -293,13 +294,11 @@ export async function askToJoin(page: Page, link: string, name: string | null): 
 
 /** The Join window opened and filled in, its Open not yet pressed (the budgets' "join a shared node" presses it). */
 export async function fillJoin(page: Page, link: string, name: string | null): Promise<void> {
-  await page.keyboard.press('ControlOrMeta+k')
-  await page.keyboard.type('Open a link to a node')
-  await expect(page.getByText('Open a link to a node…').first()).toBeVisible()
-  await page.keyboard.press('Enter')
-  await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Open a link')
+  await page.locator('.sidebar-item', { hasText: 'Network' }).first().click()
+  await expect(page.locator('.network-view')).toBeVisible()
+  await paste({ page }, link)
+  await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Open a shared node?')
   if (name !== null) await dialogOf(page).getByLabel('Your name, as others see it').fill(name)
-  await dialogOf(page).getByPlaceholder('Paste the link…').fill(link)
 }
 
 /** Bea joins by `link`: the toast, and "Trip plan" open as her page with every row bound. */
