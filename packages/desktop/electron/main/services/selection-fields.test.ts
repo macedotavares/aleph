@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { present, type SetFieldReceipt } from '@aleph/shared'
 import { DONE, HOME, SOURCE, STATUS, TODO } from '../../../test-support/writer-workspace.js'
 import { withIndex } from '../../../test-support/with-index.js'
+import { counted } from '../../../test-support/counted.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { createPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
@@ -57,6 +58,24 @@ describe("a selection's tags and properties", () => {
       expect(mode).toMatchObject({ name: 'Mode', blockIds: w.all, value: { kind: 'mixed' } })
       // Two rows holding the same value read as that value.
       expect(selectionFacts(ctx, [present(w.rows[0])]).fields.find((f) => f.propertyId === w.mode)?.value).toMatchObject({ kind: 'same', label: 'sea' })
+    })
+  })
+
+  it('reads 10 rows and 100 rows of the same tags in the same number of statements', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const made = Array.from({ length: 100 }, (_, i) => {
+        const id = createBlock(ctx, `Crate ${String(i)}`, null, HOME, positionAfterLast(ctx.db, HOME)).block.id
+        addTag(ctx, id, 'trip')
+        addPropertyValue(ctx, { id: fieldRowId(id, w.mode), blockId: id, propertyId: w.mode }, 'sea', null)
+        return id
+      })
+      const read = (n: number) => counted(ctx.db, () => selectionFacts(ctx, made.slice(0, n)))
+      read(100)
+      const [few, many] = [read(10), read(100)]
+      expect(many.result.takers).toEqual(made)
+      expect(many.result.fields.find((f) => f.propertyId === w.mode)?.blockIds).toEqual(made)
+      expect(many.runs).toBe(few.runs)
     })
   })
 

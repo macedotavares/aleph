@@ -32,6 +32,8 @@ export interface SelectionField {
 export interface SelectionFacts {
   tags: SelectionTag[]
   fields: SelectionField[]
+  /** The blocks a property can go on, in the order asked: the main process decides (backlog #2143). */
+  takers: string[]
 }
 
 /**

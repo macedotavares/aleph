@@ -25,6 +25,8 @@ import { bringBackRemovedNode, removeValue } from './value-removal.js'
 import { setDatePropertyValue } from './date-values.js'
 import { ownRef } from './field-from-parent.js'
 import { groupKeys } from './views.js'
+import { propertyTakers } from './property-takers.js'
+import { effectiveFieldIds } from './tag-lineage.js'
 import { stripOrgLinks } from './org-links.js'
 import { boundFieldTags, fieldRowId } from './tag-fields.js'
 import { syncBoxFromFieldRow } from './tag-tasks.js'
@@ -65,69 +67,139 @@ function settableFields(ctx: Ctx, blockId: string): string[] {
   return [...out]
 }
 
-/** A block's values of a field, each by the text it reads as. */
-function valueLabels(ctx: Ctx, blockId: string, propertyId: string): Array<{ label: string; refBlockId: string | null }> {
-  const rows = statement(
-    ctx.db,
-    `SELECT bpv.value AS value, bpv.ref_block_id AS ref, vb.content AS content
-       FROM block_properties bp
-       JOIN block_property_values bpv ON bpv.property_id = bp.id
-       LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
-      WHERE bp.block_id = ? AND bp.property_id = ?
-      ORDER BY bpv.position`,
-  ).all(blockId, propertyId) as Array<{ value: string; ref: string | null; content: string | null }>
-  // A value that follows its node is stored empty (EA15b part 2): its node's text names it.
-  return rows.map((r) => ({ label: r.value !== '' ? r.value : stripOrgLinks(r.content ?? ''), refBlockId: r.ref }))
-}
-
 /** What the blocks that have a field hold, from each one's values read as text. */
-function summary(ctx: Ctx, propertyId: string, having: readonly string[], seen: ReadonlySet<string>): SelectionField['value'] {
+function summary(seen: ReadonlySet<string>, firstRef: string | null): SelectionField['value'] {
   if (seen.size !== 1) return { kind: 'mixed' }
   const only = JSON.parse([...seen][0] ?? '[]') as string[]
   if (only.length === 0) return { kind: 'empty' }
   if (only.length > 1) return { kind: 'mixed' }
-  const first = valueLabels(ctx, having[0] ?? '', propertyId)[0]
-  return { kind: 'same', label: only[0] ?? '', refBlockId: first?.refBlockId ?? null }
+  return { kind: 'same', label: only[0] ?? '', refBlockId: firstRef }
+}
+
+/** One value of a property some selected block holds a row of; `valueId` null for a row with none. */
+interface HeldValue {
+  blockId: string
+  propertyId: string
+  valueId: string | null
+  value: string | null
+  ref: string | null
+  content: string | null
+}
+
+/** Each block's properties it holds a row of, in the order they were made, each with its values' texts and the node the first names. */
+function heldByBlock(ctx: Ctx, asked: string): Map<string, Map<string, { labels: string[]; ref: string | null }>> {
+  const rows = statement(
+    ctx.db,
+    `SELECT bp.block_id AS blockId, bp.property_id AS propertyId, v.id AS valueId, v.value AS value, v.ref_block_id AS ref, vb.content AS content
+       FROM json_each(?) j
+      CROSS JOIN block_properties bp ON bp.block_id = j.value
+       LEFT JOIN block_property_values v ON v.property_id = bp.id
+       LEFT JOIN blocks vb ON vb.id = v.ref_block_id
+      WHERE bp.property_id IS NOT NULL
+      ORDER BY j.key, bp.created_at, bp.rowid, v.position`,
+  ).all(asked) as HeldValue[]
+  const out = new Map<string, Map<string, { labels: string[]; ref: string | null }>>()
+  for (const r of rows) {
+    const block = out.get(r.blockId) ?? new Map<string, { labels: string[]; ref: string | null }>()
+    out.set(r.blockId, block)
+    const field = block.get(r.propertyId) ?? { labels: [], ref: r.ref }
+    block.set(r.propertyId, field)
+    // A value that follows its node is stored empty (EA15b part 2): its node's text names it.
+    if (r.valueId !== null) field.labels.push(r.value !== null && r.value !== '' ? r.value : stripOrgLinks(r.content ?? ''))
+  }
+  return out
+}
+
+/** Each asked block's entries of a two-column read, in the order read. */
+function byBlock(ctx: Ctx, sql: string, asked: string): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const [blockId, entry] of statement(ctx.db, sql, { raw: true }).all(asked) as Array<[string, string]>) {
+    const list = out.get(blockId) ?? []
+    list.push(entry)
+    out.set(blockId, list)
+  }
+  return out
+}
+
+/** The properties among `ids` a value can be set on by hand: live definitions no formula or variable sets. */
+function settableDefinitions(ctx: Ctx, ids: readonly string[]): Map<string, Definition> {
+  const rows = statement(
+    ctx.db,
+    `SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.values_mode AS mode
+       FROM json_each(?) j CROSS JOIN property_definitions pd ON pd.id = j.value CROSS JOIN blocks b ON b.id = pd.id
+      WHERE pd.set_by IS NULL AND pd.id NOT IN (SELECT block_id FROM trash)`,
+  ).all(JSON.stringify(ids)) as Array<{ id: string; name: string; type: PrimitiveType; mode: ValuesMode }>
+  return new Map(rows.map((r) => [r.id, { name: r.name, type: r.type, valuesMode: r.mode, setBy: false }]))
+}
+
+/**
+ * The properties each of `ids` shows that a value can be set on: those its
+ * tags give it and it doesn't hide, then those it holds a row of. The tags'
+ * properties are worked out once for each distinct list of tags.
+ */
+function shownByBlock(
+  ctx: Ctx,
+  ids: readonly string[],
+  tagsOf: ReadonlyMap<string, string[]>,
+  hiddenOf: ReadonlyMap<string, string[]>,
+  held: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+): Map<string, string[]> {
+  const given = new Map<string, string[]>()
+  const fromTags = (tags: readonly string[]): string[] => {
+    const key = JSON.stringify(tags)
+    const known = given.get(key) ?? [...new Set(tags.flatMap((tag) => effectiveFieldIds(ctx.db, tag)))]
+    given.set(key, known)
+    return known
+  }
+  return new Map(
+    ids.map((id) => {
+      const hidden = new Set(hiddenOf.get(id))
+      const shown = fromTags(tagsOf.get(id) ?? []).filter((pid) => !hidden.has(pid))
+      return [id, [...new Set([...shown, ...(held.get(id)?.keys() ?? [])])]]
+    }),
+  )
 }
 
 /**
  * The tags and the fields the selected blocks hold (`selection_facts`): each
- * tag with the blocks that carry it, and each field a value can be set on
- * with the blocks that have it and what they hold, the same value, "mixed",
- * or none.
+ * tag with the blocks that carry it, each field a value can be set on with the
+ * blocks that have it and what they hold, the same value, "mixed", or none,
+ * and the blocks that can take a property (`property-takers.ts`). The
+ * statements it runs don't grow with the blocks.
  */
 export function selectionFacts(ctx: Ctx, blockIds: readonly string[]): SelectionFacts {
   const ids = [...new Set(blockIds)]
+  const asked = JSON.stringify(ids)
+  const tagsOf = byBlock(ctx, 'SELECT bt.block_id, bt.tag FROM json_each(?) j CROSS JOIN block_tags bt ON bt.block_id = j.value ORDER BY j.key, bt.tag', asked)
+  const hiddenOf = byBlock(ctx, 'SELECT h.block_id, h.property_id FROM json_each(?) j CROSS JOIN block_hidden_fields h ON h.block_id = j.value', asked)
+  const held = heldByBlock(ctx, asked)
+  const shownOf = shownByBlock(ctx, ids, tagsOf, hiddenOf, held)
+  const defs = settableDefinitions(ctx, [...new Set([...shownOf.values()].flat())])
   const tags = new Map<string, string[]>()
-  const carried = statement(ctx.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag', { pluck: true })
-  const fields = new Map<string, { def: Definition; blockIds: string[]; seen: Set<string> }>()
-  const defs = new Map<string, Definition | null>()
-  const settable = (pid: string): Definition | null => {
-    if (!defs.has(pid)) defs.set(pid, definition(ctx, pid))
-    const def = defs.get(pid) ?? null
-    return def === null || def.setBy ? null : def
-  }
-  for (const blockId of ids) {
-    for (const tag of carried.all(blockId) as string[]) tags.set(tag, [...(tags.get(tag) ?? []), blockId])
-    for (const pid of settableFields(ctx, blockId)) {
-      const def = settable(pid)
-      if (def === null) continue
-      const field = fields.get(pid) ?? { def, blockIds: [], seen: new Set<string>() }
+  const fields = new Map<string, { def: Definition; blockIds: string[]; seen: Set<string>; ref: string | null }>()
+  for (const [blockId, shown] of shownOf) {
+    for (const tag of tagsOf.get(blockId) ?? []) tags.set(tag, [...(tags.get(tag) ?? []), blockId])
+    for (const pid of shown) {
+      const def = defs.get(pid)
+      if (def === undefined) continue
+      const own = held.get(blockId)?.get(pid)
+      const field = fields.get(pid) ?? { def, blockIds: [], seen: new Set<string>(), ref: own?.ref ?? null }
       field.blockIds.push(blockId)
-      field.seen.add(JSON.stringify(valueLabels(ctx, blockId, pid).map((v) => v.label)))
+      field.seen.add(JSON.stringify(own?.labels ?? []))
       fields.set(pid, field)
     }
   }
   return {
     tags: [...tags].map(([tag, carriers]) => ({ tag, blockIds: carriers })),
-    fields: [...fields].map(([propertyId, { def, blockIds: having, seen }]) => ({
+    fields: [...fields].map(([propertyId, { def, blockIds: having, seen, ref }]) => ({
       propertyId,
       name: def.name,
       type: def.type,
       valuesMode: def.valuesMode,
       blockIds: having,
-      value: summary(ctx, propertyId, having, seen),
+      value: summary(seen, ref),
     })),
+    takers: [...propertyTakers(ctx, ids)],
   }
 }
 
