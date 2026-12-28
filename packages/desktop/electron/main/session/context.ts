@@ -296,6 +296,8 @@ export interface SessionOpen {
   formulas: FormulaKeeper
   later: Set<string>
   laterTimer: NodeJS.Timeout | null
+  /** Names the search nodes waiting in `later`, once the changes pause. */
+  nameSearchesLater: () => void
   midnightTimer: NodeJS.Timeout | null
   armMidnight: () => void
   keeping: (from: ChangeSets) => { drain: () => ChangeSetBody | null }

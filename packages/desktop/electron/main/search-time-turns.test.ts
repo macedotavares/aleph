@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { present } from '@aleph/shared'
 import { writeFolderText } from './org-sync/test-support.js'
 import { createBlock } from './services/block-edits.js'
 import { executeSearchQuery } from './services/search.js'
@@ -120,5 +121,20 @@ describe('the turns of the search nodes bound to a time', () => {
     await vi.advanceTimersByTimeAsync(600)
     expect(sent.results).toEqual([[THIS_WEEK]])
     expect(window.results).toEqual([[], [THIS_WEEK]])
+  })
+
+  // The final save before a rename moves the folder stops the session's timers. When it fails the session stays open,
+  // and a node still waiting for its second was forgotten: its results stayed as they were until its next change (#2113).
+  it('names the node still waiting when a last save leaves the session open', async () => {
+    const ctx = present(session?.getCtx())
+    const query = JSON.parse(String(ctx.db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(THIS_WEEK))) as never
+    await executeSearchQuery(ctx, THIS_WEEK, query)
+    window.heard = true
+    createBlock(ctx, 'Made just now', null, '00000000-0000-0000-0000-000000000008', 'zz')
+    await vi.advanceTimersByTimeAsync(300)
+    session?.flush()
+    expect(sent.results).toEqual([])
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(sent.results).toEqual([[THIS_WEEK]])
   })
 })

@@ -36,6 +36,8 @@ export function installSwap(s: SessionOpen): void {
       console.error('[org] a save could not land before the index was let go:', err)
     }
     s.cancel()
+    // Every window reads everything again on the next index.
+    s.later = new Set()
     // The document takes what the old index's writes left it.
     s.document?.flush()
     s.writer.uninstall()

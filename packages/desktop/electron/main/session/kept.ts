@@ -65,6 +65,16 @@ export function installKept(s: SessionOpen): void {
   // is named once writing pauses, in a change set of its own.
   s.later = new Set<string>()
   s.laterTimer = null
+  s.nameSearchesLater = () => {
+    if (s.later.size === 0) return
+    if (s.laterTimer !== null) clearTimeout(s.laterTimer)
+    s.laterTimer = setTimeout(() => {
+      s.laterTimer = null
+      const nodes = [...s.later]
+      s.later = new Set()
+      if (s.current !== null) sendSearchResults(nodes)
+    }, SEARCHES_SETTLE_MS)
+  }
   // And a query that reads the clock changes at local midnight with
   // nothing written: its nodes are named then.
   s.midnightTimer = null
@@ -143,15 +153,7 @@ export function installKept(s: SessionOpen): void {
       if (formulas.length > 0) body.formulas = formulas
       s.snapshots.searchesChanged([...named.now, ...named.later])
       for (const id of named.later) s.later.add(id)
-      if (s.later.size > 0) {
-        if (s.laterTimer !== null) clearTimeout(s.laterTimer)
-        s.laterTimer = setTimeout(() => {
-          s.laterTimer = null
-          const nodes = [...s.later]
-          s.later = new Set()
-          if (s.current !== null) sendSearchResults(nodes)
-        }, SEARCHES_SETTLE_MS)
-      }
+      s.nameSearchesLater()
       return body
     },
   })
