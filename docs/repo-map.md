@@ -281,10 +281,10 @@ Showing 60 of 2478, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2561, most imported first.
+Showing 60 of 2563, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 75 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 61 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 55 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files

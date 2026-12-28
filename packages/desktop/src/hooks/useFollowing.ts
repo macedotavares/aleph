@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { formatOrgWebLink, referenceAddress, type NetworkPerson, type PublicNode } from '@aleph/shared'
+import { PLACE_WORDS } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -33,16 +34,15 @@ export function usePublicNodes(person: NetworkPerson): { nodes: PublicNode[] | n
   }
 }
 
-/** Puts a public node on today's page: a row that is the node, which follows its author's releases. */
-export async function placePublic(node: PublicNode, name: string): Promise<void> {
-  const today = await localDataService.getOrCreateToday()
-  const last = (await localDataService.getChildren(today.dayId)).at(-1)
+/** Puts a public node under `under`: a row that is the node, which follows its author's releases. */
+export async function placePublic(node: PublicNode, name: string, under: string): Promise<void> {
+  const last = (await localDataService.getChildren(under)).at(-1)
   await localDataService.createBlock(
     formatOrgWebLink(referenceAddress(node.reference), name),
     null,
-    today.dayId,
+    under,
     last?.placement.position ?? 'a0',
     last === undefined ? {} : { after: last.placement.position },
   )
-  showToast('It’s on today’s page, and in your files')
+  showToast(PLACE_WORDS.done)
 }

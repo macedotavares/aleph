@@ -1,14 +1,14 @@
 // Following (docs/plans/network.md, rule 23): the people this person follows,
 // and the nodes each of them made public, the latest first. A node opens in
-// place, read only, and one press puts it on today's page, where it follows
-// its author's releases.
+// place, read only, and Add to outline… puts it where the person picks, where
+// it follows its author's releases.
 
 import { useState } from 'react'
 import { now, type NetworkPerson, type PublicNode } from '@aleph/shared'
 import { placePublic, usePublicNodes } from '../hooks/useFollowing.js'
 import { useRemoteHead } from '../hooks/useRemoteNode.js'
 import type { NetworkPage } from '../hooks/useNetwork.js'
-import { failureWords, fullHandle, HANDLE_PLACEHOLDER, personName, releasedAgo } from '../lib/network-words.js'
+import { failureWords, fullHandle, HANDLE_PLACEHOLDER, PLACE_WORDS, personName, releasedAgo } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { Button } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -16,6 +16,7 @@ import { EmptyState } from './EmptyState.js'
 import { OutlineItem } from './OutlineItem.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
+import { PlaceButton } from './PlaceButton.js'
 import { RemoteRows } from './RemoteRows.js'
 
 /** The node's rows, as its author released them. */
@@ -59,9 +60,12 @@ function PublicRow({ node, onOpen }: { node: PublicNode; onOpen: (node: PublicNo
             {node.mark !== null && <span className="network-mark">{node.mark === 'new' ? 'New' : 'Updated'}</span>} {releasedAgo(Date.parse(node.at), now())}
           </span>
         </button>
-        <Button variant="text" disabled={head?.name == null} onClick={() => void placePublic(node, name)}>
-          Add to today
-        </Button>
+        <PlaceButton
+          label={PLACE_WORDS.button}
+          field={PLACE_WORDS.field}
+          disabled={head?.name == null}
+          onPick={(under) => void placePublic(node, name, under)}
+        />
       </div>
       {open && <OpenNode node={node} />}
     </li>

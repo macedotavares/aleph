@@ -60,6 +60,10 @@ export function releaseWords(plan: PublishPlan): string {
   return `Since readers got it: ${parts.filter((part) => part !== false).join(', ') || 'small changes'}.`
 }
 
+/** Who can open a node beside the people named, in the middle of a line; null for no one. */
+const widerWords = (audience: NodeAudience): string | null =>
+  audience === 'people' ? null : (AUDIENCES.find((one) => one.id === audience)?.label.toLowerCase() ?? null)
+
 /** A node's line in By me: who has it. */
 export function audienceLine(node: SharedNodeDetails): string {
   const others = node.members.filter((member) => member.person !== node.you)
@@ -69,8 +73,7 @@ export function audienceLine(node: SharedNodeDetails): string {
       : others.length < 3
         ? others.map((member) => member.name ?? member.handle ?? 'someone').join(' and ')
         : `${String(others.length)} people`
-  const wider = node.audience === 'people' ? null : (AUDIENCES.find((audience) => audience.id === node.audience)?.label ?? null)
-  return [named, wider?.toLowerCase()].filter((part) => part != null).join(' · ')
+  return [named, widerWords(node.audience)].filter((part) => part !== null).join(' · ')
 }
 
 const AGO = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
@@ -116,12 +119,15 @@ export function readersHave(plan: PublishPlan | null): string | null {
   return plan.state === 'new' ? 'not released yet' : plan.state === 'changed' ? 'changes not released' : 'up to date'
 }
 
-/** Who shared a node with this person, and what they may do in it: "Alice Moreau · Can edit · not in your outline". */
+/** Putting someone's node, shared or public, in the outline. */
+export const PLACE_WORDS = { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' }
+
+/** Who shared a node with this person, what they may do in it and who else can open it (rule 4): "Alice Moreau · Can edit · everyone can view · not in your outline". */
 export function sharedBy(node: SharedNodeDetails): string {
   const owner = node.members.find((member) => member.person === node.owner)
   const standing = node.ended
     ? 'No longer shared'
-    : [ROLE_WORDS[node.role], node.placed ? null : 'not in your outline'].filter((part) => part !== null).join(' · ')
+    : [ROLE_WORDS[node.role], widerWords(node.audience), node.placed ? null : 'not in your outline'].filter((part) => part !== null).join(' · ')
   return `${owner?.name ?? owner?.handle ?? 'Someone'} · ${standing}`
 }
 
