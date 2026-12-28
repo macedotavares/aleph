@@ -31,10 +31,15 @@ ${drawer(CLARA, claraDrawer)}`
 
 const file = (ws: Workspace) => workspaceText(ws.dir)
 
-/** Leave whatever is focused, and give the debounced writer time to save. */
-async function settle(page: Page) {
-  await page.mouse.click(1200, 900)
-  await page.waitForTimeout(1500)
+/** Leaves whatever is focused. */
+const leave = (page: Page) => page.mouse.click(1200, 900)
+
+/** Waits for the save that brings `words` to the files, and answers their text as it holds them. */
+async function savedWith(ws: Workspace, ...words: string[]): Promise<string> {
+  await expect(() => {
+    for (const each of words) expect(file(ws)).toContain(each)
+  }).toPass({ timeout: 10_000 })
+  return file(ws)
 }
 
 test('a rename typed in a row relabels once, and keeps a label typed by hand', async () => {
@@ -46,15 +51,13 @@ test('a rename typed in a row relabels once, and keeps a label typed by hand', a
     await editorOf(page, CLARA).click()
     await page.keyboard.press(lineEndKey)
     for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
-    // Saves land while the name reads "Clara", the hand-made label's words.
+    // A save lands while the name reads "Clara", the hand-made label's words.
     await page.keyboard.type('Clara', { delay: 40 })
-    await page.waitForTimeout(700)
+    await savedWith(ws, '*** Clara\n')
     await page.keyboard.type(' Nogueira', { delay: 40 })
-    await settle(page)
+    await leave(page)
 
-    const text = file(ws)
-    expect(text).toContain('*** Clara Nogueira\n')
-    expect(text).toContain(`*** Jantar com [[id:${CLARA}][Clara Nogueira]] hoje`)
+    const text = await savedWith(ws, '*** Clara Nogueira\n', `*** Jantar com [[id:${CLARA}][Clara Nogueira]] hoje`)
     expect(text).toContain(`*** Liguei à [[id:${CLARA}][Clara]]`)
   } finally {
     await ws.close()
@@ -73,21 +76,17 @@ test('undo of a rename typed to one of her other names puts back every label, an
     await page.keyboard.press(lineEndKey)
     for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
     await page.keyboard.type('Clara', { delay: 40 })
-    await settle(page)
-    expect(file(ws)).toContain(`*** Jantar com [[id:${CLARA}][Clara]] hoje`)
-    expect(file(ws)).not.toContain(':ALIASES:')
+    await leave(page)
+    expect(await savedWith(ws, `*** Jantar com [[id:${CLARA}][Clara]] hoje`)).not.toContain(':ALIASES:')
 
     // Two steps: the typing, then the deleting. The first leaves her name
     // empty for a moment, and no label empties with it.
     await page.keyboard.press('ControlOrMeta+z')
-    await settle(page)
+    await expect(editorOf(page, CLARA)).toHaveText('')
+    await expect.poll(() => file(ws)).not.toContain('*** Clara\n')
     expect(file(ws)).not.toContain(`[[id:${CLARA}][]]`)
     await page.keyboard.press('ControlOrMeta+z')
-    await settle(page)
-    const text = file(ws)
-    expect(text).toContain('*** clara\n')
-    expect(text).toContain(':ALIASES: Clara\n')
-    expect(text).toContain(`*** Jantar com [[id:${CLARA}][clara]] hoje`)
+    const text = await savedWith(ws, '*** clara\n', ':ALIASES: Clara\n', `*** Jantar com [[id:${CLARA}][clara]] hoje`)
     expect(text).toContain(`*** Liguei à [[id:${CLARA}][Clara]]`)
   } finally {
     await ws.close()
@@ -158,6 +157,26 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
   }
 })
 
+test('two names entered one right after the other are both kept', async () => {
+  const ws = await launchWith(org(':ALIASES: Clar\n'))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await editorOf(page, CLARA).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Other names…' }).click()
+    await expect(page.getByLabel('Other name', { exact: true })).toHaveValue('Clar')
+    await expect(page.getByLabel('Add another name')).toBeFocused()
+    await page.keyboard.type('Clara Nogueira')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('CN')
+    await page.keyboard.press('Enter')
+    await expect(page.getByLabel('Other name', { exact: true })).toHaveCount(3)
+    await savedWith(ws, ':ALIASES: Clar "Clara Nogueira" CN\n')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the @ menu lists her once where her own name matches, and finds her by another name and writes that name', async () => {
   const ws = await launchWith(org(':ALIASES: Clar Mãe\n'))
   const { page } = ws
@@ -179,8 +198,8 @@ test('the @ menu lists her once where her own name matches, and finds her by ano
     await expect(page.locator('.mention-autocomplete-item').first().locator('.suggestion-row-title')).toHaveText('clara')
     await aside.click()
     await expect(editorOf(page, TODAY).locator(`.inline-link[data-link-id="${CLARA}"]`)).toHaveText('Mãe')
-    await settle(page)
-    expect(file(ws)).toContain(`*** Hoje com [[id:${CLARA}][Mãe]]`)
+    await leave(page)
+    await savedWith(ws, `*** Hoje com [[id:${CLARA}][Mãe]]`)
   } finally {
     await ws.close()
   }
@@ -201,10 +220,7 @@ test('a link\'s label becomes one of its target\'s names from Edit label', async
     await field.fill('Clar')
     await offer.click()
     await expect(page.locator('.link-label-editor')).toHaveCount(0)
-    await page.waitForTimeout(1500)
-    const text = file(ws)
-    expect(text).toContain(`*** Liguei à [[id:${CLARA}][Clar]]`)
-    expect(text).toMatch(/:ALIASES: Clar\n/)
+    await savedWith(ws, `*** Liguei à [[id:${CLARA}][Clar]]`, ':ALIASES: Clar\n')
 
     // A label that is her name, or one of her names, offers nothing.
     await editorOf(page, DINNER).locator(`.inline-link[data-link-id="${CLARA}"]`).click({ button: 'right' })
