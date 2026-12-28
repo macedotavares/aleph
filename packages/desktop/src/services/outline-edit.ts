@@ -10,7 +10,6 @@ import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit, bridgeShownList } fro
 import { historyStore } from './history/history-store.js'
 import type { Command, ReplayExtras } from './history/types.js'
 import { rawLocalDataService } from './local-data-service.js'
-import { madeUnderParent } from '../lib/viewed-landing.js'
 import { heldRows } from './held-rows.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { drawnAhead, drawnCommand } from './drawn-edits.js'
@@ -59,12 +58,10 @@ function storedText(row: BlockWithPlacement, typed: string): string {
 }
 
 /** The value of the group the rows it makes stand in, given them in the same step (#2153). */
-function groupOps({ edit, hold }: AtKey): OutlineOp[] {
+function groupOps({ edit, hold, overrides, lists }: AtKey): OutlineOp[] {
   if (hold === undefined) return []
-  const ids = madeUnderParent(edit.ops, hold.list)
-  const runs = heldRows.planned(hold.list, ids, hold.beside, bridgeShownList(hold.list) ?? [])
-  const request = runs === null ? null : heldRows.groupTaken(hold.list, ids, runs)
-  return request === null ? [] : [{ kind: 'field', request }]
+  const shownOf = (key: string) => bridgeShownList(key) ?? overrides?.get(key) ?? lists?.get(key)
+  return heldRows.plannedFor(hold, edit.ops, shownOf).taken.map((request) => ({ kind: 'field', request }))
 }
 
 /**

@@ -136,7 +136,7 @@ test.describe('a row gesture at its key', () => {
     })
   })
 
-  test('Tab into a closed row a view sorts lands the row in its sorted place, in the first frame', async () => {
+  test('Tab into a closed row a view sorts lands the row last, where it stays, in the first frame', async () => {
     const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Sorted
@@ -157,14 +157,14 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Sorted
       await ws.page.waitForTimeout(300)
       const { first, after } = await firstFrameAndAfter(ws.page, 'Tab')
       const at = first.indexOf('Sorted')
-      expect(first.slice(at, at + 4)).toEqual(['Sorted', '  Kilo', '  Mike', '  Zulu'])
+      expect(first.slice(at, at + 4)).toEqual(['Sorted', '  Mike', '  Zulu', '  Kilo'])
       expect(after).toEqual(first)
     } finally {
       await ws.close()
     }
   })
 
-  test('Shift+Tab out into a page a view sorts lands the row in its sorted place, in the first frame', async () => {
+  test('Shift+Tab out into a page a view sorts lands the row right after its old parent, where it stays, in the first frame', async () => {
     const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 :PROPERTIES:
@@ -184,7 +184,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
       await caretAtEnd(ws.page, 'alpha')
       await ws.page.waitForTimeout(300)
       const { first, after } = await firstFrameAndAfter(ws.page, 'Shift+Tab')
-      expect(first.filter((l) => l.trim() !== '')).toEqual(['alpha', 'Bravo', 'Delta'])
+      expect(first.filter((l) => l.trim() !== '')).toEqual(['Bravo', 'alpha', 'Delta'])
       expect(after).toEqual(first)
     } finally {
       await ws.close()

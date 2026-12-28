@@ -56,7 +56,7 @@ function withoutTheirOldPlaces(changed: Lists, ops: readonly OutlineOp[], whole:
 }
 
 /** A list as its view shows it: one read whole comes in the file's order, each row with its rank. */
-function byRank(rows: readonly BlockWithPlacement[]): BlockWithPlacement[] {
+export function byRank(rows: readonly BlockWithPlacement[]): BlockWithPlacement[] {
   return rows
     .map((row, i) => [row.view?.rank ?? i, row] as const)
     .sort((a, b) => a[0] - b[0])

@@ -5,8 +5,6 @@ import { LIBRARY_BLOCK_ID,
   ROWS_CLIPBOARD_MIME,
   TAGS_BLOCK_ID,
   generateKeyBetween,
-  indentRunsEdit,
-  outdentRunsEdit,
   type BlockWithPlacement,
   type ClipboardSourceRow,
   type CopiedRows,
@@ -17,7 +15,8 @@ import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { localDataService } from '../../services/local-data-service.js'
-import { keyAt } from '../../lib/new-row.js'
+import { shiftTabSelectionAtKey, tabSelectionAtKey } from '../../lib/moved-rows.js'
+import { holdRowsAt, keyAt } from '../../lib/new-row.js'
 import { shownAbove } from '../../lib/view-rows.js'
 import { chromeInset } from '../../lib/chrome.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
@@ -685,13 +684,14 @@ export function useSelectionActions(
       // At the key, from what the window shows (P4): the moves as one edit,
       // the rows they go under opened in its commit.
       const shown = rowsAtKey(rows)
-      const made = shown === null ? null : indentRunsEdit(shown, selectedIdsRef.current, (key) => heldListRef.current(key), (key) => hiddenInRef.current(key))
+      const made = shown === null ? null : tabSelectionAtKey(shown, selectedIdsRef.current, (key) => heldListRef.current(key), (key) => hiddenInRef.current(key))
       if (made !== null && editAtKey({ label: 'selection-indent', ...made, primaryBlockId: null, bellBlockId: present(present(shown)[0]).block.id })) {
         for (const id of made.open) ensureExpandedRef.current(id)
         return
       }
       const keys = selectedIdsRef.current
       const touched = new Set<string>()
+      const lastHeld = new Map<string, string>()
       const lists = listCache()
       const cloneChecks = new Map<string, Promise<boolean>>()
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
@@ -731,6 +731,10 @@ export function useSelectionActions(
             lists.moved(row, parentId, target.block.id, position)
             ensureExpandedRef.current(target.placement.id)
             touched.add(parentId).add(target.block.id)
+            // One after another, each at the end of its new siblings.
+            const before = lastHeld.get(target.block.id)
+            await holdRowsAt(target.block.id, [own.block.id], before === undefined ? { end: 'last' } : { after: before }, target.block.view)
+            lastHeld.set(target.block.id, own.block.id)
           }
         })
         // The rows they went under open in the commit: their lists are read with it.
@@ -756,13 +760,14 @@ export function useSelectionActions(
         const parents = new Map(rows.map((r, i) => [present(shown[i]).placement.id, parentRow(r)]))
         // A wrapper that stands elsewhere too stays as it is when emptied.
         const wrappers = new Set([...parents.values()].filter((p) => p !== undefined && parseSoleLink(p.block.content) !== null && p.placementCount <= 1).map((p) => present(p).block.id))
-        const made = outdentRunsEdit(shown, (row) => parents.get(row.placement.id), (key) => heldListRef.current(key), wrappers, (key) => hiddenInRef.current(key))
+        const made = shiftTabSelectionAtKey(shown, parents, wrappers, (key) => heldListRef.current(key), (key) => hiddenInRef.current(key))
         if (made !== null && editAtKey({ label: 'selection-outdent', ...made, primaryBlockId: null, bellBlockId: present(shown[0]).block.id })) return
       }
       const touched = new Set<string>()
       // Where the last row taken out of each parent landed, so the next one
       // goes after it and the run keeps its order.
       const lastLanded = new Map<string, string>()
+      const lastHeld = new Map<string, string>()
       const emptied: Array<{ parentId: string; parentPlacementId: string; grandparentId: string }> = []
       const lists = listCache()
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
@@ -788,6 +793,8 @@ export function useSelectionActions(
             if (!own) continue
             await recordMovePlacement(own.placement.id, parentId, own.placement.position, grandparentId, position)
             lists.moved(row, parentId, grandparentId, position)
+            await holdRowsAt(grandparentId, [own.block.id], { after: lastHeld.get(parentId) ?? parentId })
+            lastHeld.set(parentId, own.block.id)
             lastLanded.set(parentId, position)
             touched.add(parentId).add(grandparentId)
             emptied.push({ parentId, parentPlacementId, grandparentId })

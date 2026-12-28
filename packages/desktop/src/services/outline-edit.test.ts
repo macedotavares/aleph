@@ -116,7 +116,7 @@ describe('a gesture made at the key', () => {
     const receipt = { propertyId: 'status', asked: 1, rows: [{ blockId: 'new', valueId: 'v', row: null, values: [], made: null, trashed: [] }] }
     mocks.apply.mockResolvedValue({ receipts: [null, receipt] })
     const create: OutlineOp = { kind: 'create', blockId: 'new', placementId: 'p-new', parentId: 'parent', position: 'a1', content: '', at: AT, task: null }
-    const hold = { list: 'parent', beside: { after: 'a' } }
+    const hold = [{ list: 'parent', beside: { after: 'a' } }]
     editAtKey({ label: 'enter-split', edit: { ops: [create] }, rows: new Map([['p-new', row('new')]]), primaryBlockId: 'a', hold })
     const request = { propertyId: 'status', blockIds: ['new'], value: '', refBlockId: null, group: { key: 'open', like: ['a'] } }
     expect(sent()).toEqual([create, { kind: 'field', request }])

@@ -6,6 +6,7 @@
 // each row's neighbours in the file, which its read names (`ListWindow.hidden`).
 
 import { listKey, madeRow, viewLayout, type Block, type BlockWithPlacement, type KeyEdit, type MadeBeside, type NewRowPlace } from '@aleph/shared'
+import type { HeldAt } from '../services/held-rows.js'
 
 /** A row with nothing a view says of it. */
 export function plainRow(row: BlockWithPlacement): BlockWithPlacement {
@@ -67,7 +68,7 @@ export function lastInFile(rows: readonly BlockWithPlacement[]): BlockWithPlacem
   return rows.reduce<BlockWithPlacement | null>((last, row) => (last === null || row.placement.position > last.placement.position ? row : last), null)
 }
 
-export type Beside<T> = T & { hold: { list: string; beside: MadeBeside } }
+export type Beside<T> = T & { hold: HeldAt[] }
 
 /**
  * An edit made from such a list, for the window to land: in the rows it
@@ -77,5 +78,5 @@ export function madeBeside<T extends KeyEdit>(made: T, parentId: string | null, 
   const list = listKey(parentId)
   const lists = new Map(made.lists)
   if (lists.has(list)) lists.set(list, shown ?? [])
-  return { ...made, lists, hold: { list, beside } }
+  return { ...made, lists, hold: [{ list, beside }] }
 }

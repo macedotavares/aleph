@@ -29,6 +29,7 @@ import {
   type MadeBeside,
 } from '@aleph/shared'
 import { gapAt, inFile, plainRow } from '../../../src/lib/file-order.js'
+import { shiftTabAtKey, tabAtKey } from '../../../src/lib/moved-rows.js'
 import { landViewed } from '../../../src/lib/viewed-landing.js'
 import { DONE, HOME, SOURCE, STATUS, TODO, seeded } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
@@ -195,6 +196,54 @@ describe('rows held in a filtered list', () => {
     setBlockView(ctx, list, { ...NO_VIEW, where: { filter: { kind: 'text', text: 'apple' } } })
     ctx.filters = new ListFilters()
     expect(await shown(held)).toEqual(['apple'])
+  })
+})
+
+describe('a row Tab or Shift+Tab brings into a list a view orders', () => {
+  it.each([
+    ['sorted', byText],
+    ['sorted and grouped', { ...byText, groupPropertyId: STATUS, numbered: true }],
+  ] as const)('%s: stands where the key put it, landed as the next read shows it, one after another', async (_, view) => {
+    ctx = { db, requestOrgSync: () => {} }
+    const random = seeded(2153)
+    for (const text of ['pear', 'fig', 'apple', 'quince', 'date']) setStatus(add(text), random() < 0.5 ? TODO : DONE)
+    setBlockView(ctx, list, view)
+    let runs: HeldRun[] = []
+    const read = async (parentId: string) => {
+      const held: HeldRows[] = runs.length === 0 ? [] : [{ parentId: list, placing: null, runs }]
+      return present((await readListWindows(ctx, [{ parentId, at: { index: 0 }, count: 50, within: parentId }], held))[0]).rows
+    }
+    const asDrawn = (rows: readonly BlockWithPlacement[]) =>
+      rows.map((r) => [r.block.content, r.view?.rank, r.view?.group?.key, r.view?.headed, r.view?.groupAt])
+    for (let step = 0; step < 30; step++) {
+      const shown = await read(list)
+      const out = random() < 0.6
+      const beside = present(shown[Math.floor(random() * shown.length)])
+      const from = out ? beside.block.id : HOME
+      const id = add(`${out ? 'out' : 'in'} ${step}`, from)
+      const source = await read(from)
+      const row = present(source.find((r) => r.block.id === id))
+      const hidden = () => []
+      const target = present((await read(HOME)).find((r) => r.block.id === list))
+      const made = present(
+        out
+          ? shiftTabAtKey(row, beside, { outer: shown, empties: false, unwrap: undefined, ahead: undefined, hidden })
+          : tabAtKey(row, target, { own: shown, wrapper: undefined, ahead: undefined, hidden }),
+      )
+      const before = new Map([
+        [list, shown],
+        [from, source],
+      ])
+      const [held] = made.hold
+      runs = holdRows(runs, present(held?.ids), present(held).beside, shown)
+      const landed = viewPlaces(
+        present(landViewed(applyOutlineOps(before, made.edit.ops), before, made.edit.ops, (key) => (key === list ? runs : [])).get(list)),
+      )
+      applyOutlineEdit(ctx, made.edit)
+      expect(asDrawn(landed)).toEqual(asDrawn(await read(list)))
+      const at = landed.findIndex((r) => r.block.id === id)
+      expect(at).toBe(out ? landed.findIndex((r) => r.block.id === beside.block.id) + 1 : landed.length - 1)
+    }
   })
 })
 

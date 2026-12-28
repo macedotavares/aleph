@@ -9,6 +9,7 @@ import {
   generateNKeysBetween,
   listKey,
   present,
+  type BlockView,
   type BlockWithPlacement,
   type KeyEdit,
   type MadeBeside,
@@ -51,8 +52,11 @@ export function createRowAt(parentId: string, place: RowPlace, content = '', ori
  * (`services/held-rows.ts`). In a list that groups them they take the value
  * of the group, in the open undo step. Said before the bump that lands them.
  */
-export async function holdRowsAt(parentId: string | null, blockIds: readonly string[], beside: MadeBeside): Promise<void> {
-  const taken = heldRows.hold(parentId, blockIds, beside, bridgeShownList(listKey(parentId)))
+export async function holdRowsAt(parentId: string | null, blockIds: readonly string[], beside: MadeBeside, view: BlockView | null = null): Promise<void> {
+  // A closed list with a view (`view`) is read for its rows and their groups.
+  const list = listKey(parentId)
+  const shown = bridgeShownList(list) ?? (view === null || parentId === null ? undefined : await localDataService.getChildren(parentId))
+  const taken = heldRows.hold({ list, beside, ids: blockIds, view }, shown)
   if (taken !== null) await localDataService.setFieldOnBlocks(taken)
 }
 

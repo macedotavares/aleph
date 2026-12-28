@@ -16,8 +16,21 @@ import {
   type ListPlacing,
   type ListWindow,
   type MadeBeside,
+  type OutlineOp,
   type SetFieldRequest,
 } from '@aleph/shared'
+import { byRank, madeUnderParent } from '../lib/viewed-landing.js'
+
+/** Rows an edit brings into a list, which stay beside a row of it. */
+export interface HeldAt {
+  /** The list, by its key. */
+  list: string
+  beside: MadeBeside
+  /** The rows, by block; every row the edit makes or brings there when left out. */
+  ids?: readonly string[]
+  /** The list's view, for one no page has read yet: a closed row's. */
+  view?: BlockView | null
+}
 
 const held = new Map<string, HeldRows>()
 
@@ -37,18 +50,41 @@ let opening = false
 
 const same = (a: ListPlacing, b: ListPlacing): boolean => a.view === b.view && a.filter === b.filter
 
-/** The field a list's view groups by, as its read said. */
-function groupedBy(placing: ListPlacing | null | undefined): string | null {
-  return placing?.view == null ? null : (JSON.parse(placing.view) as BlockView).groupPropertyId
+/** The field a list groups by: as its read said, or by its own view where no page has read it. */
+function groupedBy(key: string, view: BlockView | null | undefined): string | null {
+  const placing = placings.get(key)
+  if (placing == null) return view?.groupPropertyId ?? null
+  return placing.view === null ? null : (JSON.parse(placing.view) as BlockView).groupPropertyId
 }
 
 export const heldRows = {
   runsOf: (key: string): readonly HeldRun[] => held.get(key)?.runs ?? [],
 
   /** The list's runs with `ids` made beside a row of it; null where nothing but your order places its rows. */
-  planned(key: string, ids: readonly string[], beside: MadeBeside, shown: readonly BlockWithPlacement[]): HeldRun[] | null {
-    if (ids.length === 0 || placings.get(key) === null) return null
-    return holdRows(heldRows.runsOf(key), ids, beside, shown)
+  planned(
+    { list, beside, ids = [], view }: HeldAt,
+    shown: readonly BlockWithPlacement[] | undefined,
+    runs: readonly HeldRun[] = heldRows.runsOf(list),
+  ): HeldRun[] | null {
+    if (ids.length === 0 || (placings.get(list) === null && view == null)) return null
+    return holdRows(runs, ids, beside, byRank(shown ?? []))
+  },
+
+  /** What an edit made at the key holds: each list's runs with its rows in them, and the values of the groups they stand in. */
+  plannedFor(
+    holds: readonly HeldAt[],
+    ops: readonly OutlineOp[],
+    shownOf: (key: string) => readonly BlockWithPlacement[] | undefined,
+  ): { runs: Map<string, HeldRun[]>; taken: SetFieldRequest[] } {
+    const out = { runs: new Map<string, HeldRun[]>(), taken: [] as SetFieldRequest[] }
+    for (const { list, beside, view = null, ids = madeUnderParent(ops, list) } of holds) {
+      const runs = heldRows.planned({ list, beside, ids, view }, shownOf(list), out.runs.get(list))
+      if (runs === null) continue
+      out.runs.set(list, runs)
+      const taken = heldRows.groupTaken(list, ids, runs, view)
+      if (taken !== null) out.taken.push(taken)
+    }
+    return out
   },
 
   keep(key: string, runs: readonly HeldRun[]): void {
@@ -56,17 +92,17 @@ export const heldRows = {
   },
 
   /** Rows added beside a row of a list, which stay there; the group's value they take, where the list groups. */
-  hold(parentId: string | null, ids: readonly string[], beside: MadeBeside, shown: readonly BlockWithPlacement[] | undefined): SetFieldRequest | null {
-    const key = listKey(parentId)
-    const runs = heldRows.planned(key, ids, beside, shown ?? [])
+  hold(rows: HeldAt, shown: readonly BlockWithPlacement[] | undefined): SetFieldRequest | null {
+    const { list, ids = [], view } = rows
+    const runs = heldRows.planned(rows, shown)
     if (runs === null) return null
-    heldRows.keep(key, runs)
-    return heldRows.groupTaken(key, ids, runs)
+    heldRows.keep(list, runs)
+    return heldRows.groupTaken(list, ids, runs, view)
   },
 
   /** What gives `ids` the value of the group their run stands in; null in a list with no groups, and among its rows with no value. */
-  groupTaken(key: string, ids: readonly string[], runs: readonly HeldRun[]): SetFieldRequest | null {
-    const propertyId = groupedBy(placings.get(key))
+  groupTaken(key: string, ids: readonly string[], runs: readonly HeldRun[], view?: BlockView | null): SetFieldRequest | null {
+    const propertyId = groupedBy(key, view)
     const run = runs.find((r) => r.ids.some((id) => ids.includes(id)))
     if (propertyId === null || run?.group == null || run.group.key === '') return null
     const like = [...run.above, ...run.below, ...run.ids.filter((id) => !ids.includes(id))]
@@ -75,9 +111,10 @@ export const heldRows = {
 
   /** A row that is another block now, in its place: a clone made a wrapper, a wrapper a clone again. */
   swapped(was: string, now: string): void {
+    const both = (ids: readonly string[]) => (ids.includes(now) ? ids : ids.flatMap((id) => (id === was ? [was, now] : [id])))
     for (const [key, list] of held) {
-      if (!list.runs.some((run) => run.ids.includes(was) && !run.ids.includes(now))) continue
-      held.set(key, { ...list, runs: list.runs.map((run) => ({ ...run, ids: run.ids.flatMap((id) => (id === was ? [was, now] : [id])) })) })
+      if (!list.runs.some((run) => [...run.ids, ...run.above, ...run.below].includes(was))) continue
+      held.set(key, { ...list, runs: list.runs.map((run) => ({ ...run, ids: both(run.ids), above: both(run.above), below: both(run.below) })) })
     }
   },
 

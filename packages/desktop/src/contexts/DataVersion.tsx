@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MadeBeside, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp, present, now as clockNow } from '@aleph/shared'
+import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp, present, now as clockNow } from '@aleph/shared'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
@@ -15,8 +15,8 @@ import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
 import { fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, listsMoved, tickedAway, NO_HELD, readsFor, readsOf, runAt, sameHeld, windowsOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
-import { landViewed, madeUnderParent, placedAgain } from '../lib/viewed-landing.js'
-import { heldRows } from '../services/held-rows.js'
+import { landViewed, placedAgain } from '../lib/viewed-landing.js'
+import { heldRows, type HeldAt } from '../services/held-rows.js'
 import { historyStore } from '../services/history/history-store.js'
 
 /**
@@ -276,7 +276,7 @@ export interface EditLanding {
    */
   overrides?: ReadonlyMap<string, readonly BlockWithPlacement[]>
   /** The rows it makes stay beside a row of a list, by the list's key, whatever its view says of them (#2153). */
-  hold?: { list: string; beside: MadeBeside }
+  hold?: readonly HeldAt[]
 }
 
 const GLOBAL_TOPIC = '*'
@@ -1454,9 +1454,8 @@ export function DataVersionProvider({
     const plain = applyOutlineOps(held, ops, rows)
     for (const [key, list] of options.overrides ?? []) plain.set(key, [...list])
     // The rows it adds beside a row, in a list a view places: they stay there while the page is open (#2153).
-    const { hold } = options
-    const holding = hold === undefined ? null : heldRows.planned(hold.list, madeUnderParent(ops, hold.list), hold.beside, held.get(hold.list) ?? [])
-    const changed = landViewed(plain, held, ops, (key) => (key === hold?.list ? (holding ?? []) : heldRows.runsOf(key)), options.overrides)
+    const holding = heldRows.plannedFor(options.hold ?? [], ops, (key) => held.get(key) ?? options.overrides?.get(key)).runs
+    const changed = landViewed(plain, held, ops, (key) => holding.get(key) ?? heldRows.runsOf(key), options.overrides)
     if (changed.size === 0) return null
     // A task ticked done leaves a list whose view hides it: its position is
     // one the list hides now.
@@ -1488,7 +1487,7 @@ export function DataVersionProvider({
       if (fit === null) return null
       landed.set(key, placedAgain(fit))
     }
-    if (hold !== undefined && holding !== null) heldRows.keep(hold.list, holding)
+    for (const [key, runs] of holding) heldRows.keep(key, runs)
     for (const op of ops) {
       if (op.kind === 'reify') heldRows.swapped(op.canonicalId, op.wrapperId)
       if (op.kind === 'unwrap') heldRows.swapped(op.wrapperId, op.canonicalId)

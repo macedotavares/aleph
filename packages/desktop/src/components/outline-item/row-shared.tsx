@@ -1,6 +1,6 @@
 // What every part of the row shares: its props and the small helpers and constants beside the component.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
-import { ANCHOR_BLOCK_IDS, listKey, type KeyEdit } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
 import type { BlockWithPlacement } from '@aleph/shared'
 import type { BlockKind, Placement } from '@aleph/shared'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -10,7 +10,6 @@ import { catalogAction } from '../../lib/action-catalog.js'
 import { eventMatches } from '../../lib/keymap.js'
 import { readActions } from '../../lib/action-registry.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
-import { type ViewAhead } from '../../contexts/DataVersion.js'
 import { useShownText } from '../../hooks/useShownText.js'
 
 /** The key a tag's Fields list's + row takes the caret under: a field's pick sends it there. */
@@ -239,14 +238,4 @@ export function runAddTagKeys(e: React.KeyboardEvent): boolean {
 
 export function joinNotes(a: string, b: string): string {
   return a !== '' && b !== '' ? `${a}\n\n${b}` : a || b
-}
-
-/**
- * A move into a list a view orders, read ahead (`viewAhead`), as the edit
- * its key makes, that list landed as the main process read it. Null when
- * nothing was read ahead, or the row has moved since.
- */
-export function viewMove(ahead: ViewAhead | undefined, placement: Placement): (KeyEdit & { overrides: Map<string, readonly BlockWithPlacement[]> }) | null {
-  if (ahead?.op.from.parentId !== placement.parentId || ahead.op.from.position !== placement.position) return null
-  return { edit: { ops: [ahead.op] }, lists: new Map(), overrides: new Map([[listKey(ahead.op.to.parentId), ahead.rows]]) }
 }

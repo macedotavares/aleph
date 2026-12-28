@@ -1,6 +1,6 @@
 // The rows held on the pages open in this window (#2153): what lets them go.
 
-import { type BlockWithPlacement, type ListPlacing } from '@aleph/shared'
+import { NO_VIEW, type BlockWithPlacement, type ListPlacing } from '@aleph/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { heldRows, type OpenPage } from './held-rows.js'
 
@@ -32,7 +32,7 @@ let first: OpenPage
 beforeEach(() => {
   first = page('list')
   read(PLACING)
-  heldRows.hold('list', ['new'], { after: 'a' }, shown)
+  heldRows.hold({ list: 'list', ids: ['new'], beside: { after: 'a' } }, shown)
   return () => {
     heldRows.close(first)
   }
@@ -49,31 +49,45 @@ describe('rows held where they were made', () => {
     read({ view: 'by date', filter: null })
     expect(ids()).toEqual([])
     read(PLACING)
-    heldRows.hold('list', ['new'], { after: 'a' }, shown)
+    heldRows.hold({ list: 'list', ids: ['new'], beside: { after: 'a' } }, shown)
     heldRows.viewSet('list')
     expect(ids()).toEqual([])
     read(null)
-    heldRows.hold('list', ['new'], { after: 'a' }, shown)
+    heldRows.hold({ list: 'list', ids: ['new'], beside: { after: 'a' } }, shown)
     expect(ids()).toEqual([])
   })
 
   it('take the value of the group they stand in, by the rows around them, and none among the rows with no value', () => {
     const grouped = (key: string) => shown.map((row) => ({ ...row, view: { rank: 0, sorted: false, group: { key, label: key, nodeId: null } } }))
     read({ view: JSON.stringify({ groupPropertyId: 'status' }), filter: null })
-    expect(heldRows.hold('list', ['one'], { after: 'a' }, grouped('text:Open'))).toEqual({
+    expect(heldRows.hold({ list: 'list', ids: ['one'], beside: { after: 'a' } }, grouped('text:Open'))).toEqual({
       propertyId: 'status',
       blockIds: ['one'],
       value: '',
       refBlockId: null,
       group: { key: 'text:Open', like: ['a', 'b'] },
     })
-    expect(heldRows.hold('list', ['two'], { after: 'one' }, grouped('text:Open'))?.group?.like).toEqual(['a', 'b', 'one'])
+    expect(heldRows.hold({ list: 'list', ids: ['two'], beside: { after: 'one' } }, grouped('text:Open'))?.group?.like).toEqual(['a', 'b', 'one'])
     heldRows.viewSet('list')
     read({ view: JSON.stringify({ groupPropertyId: 'status' }), filter: null })
-    expect(heldRows.hold('list', ['one'], { after: 'a' }, grouped(''))).toBeNull()
+    expect(heldRows.hold({ list: 'list', ids: ['one'], beside: { after: 'a' } }, grouped(''))).toBeNull()
     // A list that groups nothing gives nothing.
     read({ view: JSON.stringify({ groupPropertyId: null }), filter: null })
-    expect(heldRows.hold('list', ['three'], { after: 'a' }, shown)).toBeNull()
+    expect(heldRows.hold({ list: 'list', ids: ['three'], beside: { after: 'a' } }, shown)).toBeNull()
+  })
+
+  it('take the group of a closed list no page has read by its own view, and keep a wrapper turned back into its node', () => {
+    const view = { ...NO_VIEW, groupPropertyId: 'status' }
+    const group = { key: 'open', label: 'Open', nodeId: 'open' }
+    const grouped = shown.map((row, i) => ({ ...row, view: { rank: 1 - i, sorted: false, group } }))
+    const { runs, taken } = heldRows.plannedFor([{ list: 'closed', ids: ['one'], beside: { end: 'last' }, view }], [], () => grouped)
+    expect(taken).toEqual([{ propertyId: 'status', blockIds: ['one'], value: '', refBlockId: null, group: { key: 'open', like: ['a', 'b'] } }])
+    // Last as the view shows them: b, then a.
+    expect(runs.get('closed')?.[0]?.above).toEqual(['a', 'b'])
+    heldRows.keep('closed', runs.get('closed') ?? [])
+    heldRows.swapped('a', 'node')
+    expect(heldRows.runsOf('closed')[0]?.above).toEqual(['a', 'node', 'b'])
+    heldRows.viewSet('closed')
   })
 
   it('go with the last page that shows the list', () => {

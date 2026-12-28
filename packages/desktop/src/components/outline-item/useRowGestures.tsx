@@ -3,19 +3,7 @@
 import { useCallback, useRef } from 'react'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { madeUnderKnown } from '../../lib/child-tags.js'
-import {
-  LIBRARY_BLOCK_ID,
-  TEMPLATE_KIND,
-  generateKeyBetween,
-  newBlockId,
-  indentEdit,
-  outdentEdit,
-  childEdit,
-  removeEdit,
-  mergeEdit,
-  configMoveRefused,
-  now,
-} from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, TEMPLATE_KIND, generateKeyBetween, newBlockId, childEdit, removeEdit, mergeEdit, configMoveRefused, now } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import {
   historyStore,
@@ -27,7 +15,8 @@ import {
 } from '../../services/history/index.js'
 import { localDataService } from '../../services/local-data-service.js'
 import { madeFirst, withOwnRows } from '../../lib/file-order.js'
-import { createRowAt, keyAt } from '../../lib/new-row.js'
+import { shiftTabAtKey, tabAtKey } from '../../lib/moved-rows.js'
+import { createRowAt, holdRowsAt, keyAt } from '../../lib/new-row.js'
 import { materializeSearchAsPlain } from '../../services/search-node.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 import { getCursorOffsetWithin, setCursorAt, serializeEditorDOM, setEditorContent } from '../../lib/editor-dom.js'
@@ -45,7 +34,7 @@ import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 import type { useRowEnter } from './useRowEnter'
 import { useRowMove } from './useRowMove'
-import { PROTECTED_IDS, acrossSettings, joinNotes, typedUnder, viewMove } from './row-shared'
+import { PROTECTED_IDS, acrossSettings, joinNotes, typedUnder } from './row-shared'
 
 /** An outline row's element, from anything inside it. */
 const ROW_SELECTOR = '.outline-item-row'
@@ -663,8 +652,12 @@ export function useRowGestures(
     // with the row in it (`viewAhead`).
     const made = !atKeyRow
       ? null
-      : (indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id, item.block.id) ?? null, wrapper, hiddenIn) ??
-        viewMove(viewAhead(placement.id, prevSibling.block.id), placement))
+      : tabAtKey({ ...item, placement }, prevSibling, {
+          own: heldList(prevSibling.block.id, item.block.id),
+          wrapper,
+          ahead: viewAhead(placement.id, prevSibling.block.id),
+          hidden: hiddenIn,
+        })
     if (made !== null && editAtKey({ label: 'tab-indent', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
       ensureExpanded(prevSibling.placement.id)
       // forcePendingFocus, not requestFocus: the block unmounts from this
@@ -686,6 +679,7 @@ export function useRowGestures(
           }
           const newPosition = await keyAt(target.block.id, { end: 'last' })
           await recordMovePlacement(rowKey, parentBlockId, placement.position, target.block.id, newPosition)
+          await holdRowsAt(target.block.id, [item.block.id], { end: 'last' }, target.block.view)
           // The new parent's row may have been sitting at the default-collapsed
           // initial state (no manual expand toggle since creation). Without
           // this, the freshly-indented child is hidden and the user can't
@@ -793,15 +787,13 @@ export function useRowGestures(
         // A wrapper that stands elsewhere too stays as it is when emptied.
         const emptiesWrapper =
           siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null && parentRow.placementCount <= 1 && !wrapperStays(parentRow.placement.id)
-        const made =
-          outdentEdit(
-            { ...item, placement },
-            parentRow,
-            grandparentRows,
-            emptiesWrapper,
-            emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined,
-            hiddenIn,
-          ) ?? (emptiesWrapper ? null : viewMove(viewAhead(placement.id, parentRow.placement.parentId), placement))
+        const made = shiftTabAtKey({ ...item, placement }, parentRow, {
+          outer: grandparentRows,
+          empties: emptiesWrapper,
+          unwrap: emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined,
+          ahead: viewAhead(placement.id, parentRow.placement.parentId),
+          hidden: hiddenIn,
+        })
         const live = divRef.current ? { blockId: item.block.id, content: serializeEditorDOM(divRef.current) } : undefined
         if (made !== null && editAtKey({ label: 'shift-tab', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
           // Same reasoning as handleTab: block remounts under new parent.
@@ -816,6 +808,7 @@ export function useRowGestures(
         'shift-tab',
         async () => {
           await recordMovePlacement(rowKey, parentBlockId, placement.position, grandparentBlockId, newPosition)
+          await holdRowsAt(grandparentBlockId, [item.block.id], { after: parentBlockId })
           await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
         },
         item.block.id,
