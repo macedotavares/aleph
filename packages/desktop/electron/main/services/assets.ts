@@ -137,12 +137,24 @@ export interface AssetStorageStats {
   held: AssetCleanupHold | null
 }
 
+/** What this computer may tell of the attachments: `held` says why it may not, and a file that arrived after `newSince` waits, listed by nothing (backlog #1957). */
+export interface AssetJudge {
+  held: AssetCleanupHold | null
+  newSince: number | null
+}
+
+const ALONE: AssetJudge = { held: null, newSince: null }
+
 /** What assets/ holds and which of it nothing names (A3, the Storage
  *  section's numbers). An absent assets/ is zero of everything. The index
  *  names a file only once this computer has taken the log that does, so
  *  `held` (the session's `assetHold`) says it may not tell: nothing is
- *  listed unused then (backlog #1353). */
-export function assetStorageStats(workspaceDir: string, db: Database, held: AssetCleanupHold | null = null): AssetStorageStats {
+ *  listed unused then (backlog #1353). A file that arrived after `newSince`
+ *  isn't either: sync can bring it before the log that names it, and nothing
+ *  tells of that log yet (backlog #1957). It arrived when its inode last
+ *  changed: a sync service sets the time it was written to the other
+ *  computer's. */
+export function assetStorageStats(workspaceDir: string, db: Database, { held, newSince }: AssetJudge = ALONE): AssetStorageStats {
   const dir = join(workspaceDir, ASSETS_DIR)
   if (!existsSync(dir)) return { files: 0, bytes: 0, unused: [], held }
   const used = held === null ? usedAssetPaths(db) : new Set<string>()
@@ -151,10 +163,11 @@ export function assetStorageStats(workspaceDir: string, db: Database, held: Asse
   const unused: Array<{ name: string; bytes: number }> = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile()) continue
-    const size = statSync(join(dir, entry.name)).size
+    const { size, ctimeMs } = statSync(join(dir, entry.name))
     files += 1
     bytes += size
-    if (held === null && !used.has(foundAs(`${ASSETS_DIR}/${entry.name}`))) unused.push({ name: entry.name, bytes: size })
+    const waits = held !== null || (newSince !== null && ctimeMs > newSince)
+    if (!waits && !used.has(foundAs(`${ASSETS_DIR}/${entry.name}`))) unused.push({ name: entry.name, bytes: size })
   }
   unused.sort((a, b) => a.name.localeCompare(b.name))
   return { files, bytes, unused, held }
@@ -178,13 +191,13 @@ export async function trashUnusedAssets(
   db: Database,
   trash: (path: string) => Promise<void>,
   chosen: readonly string[],
-  held: AssetCleanupHold | null = null,
+  judge: AssetJudge = ALONE,
 ): Promise<TrashedAssets> {
-  if (held !== null) return { moved: 0, failed: [], held }
+  if (judge.held !== null) return { moved: 0, failed: [], held: judge.held }
   let moved = 0
   const failed: TrashedAssets['failed'] = []
   const ticked = new Set(chosen)
-  for (const { name } of assetStorageStats(workspaceDir, db, null).unused) {
+  for (const { name } of assetStorageStats(workspaceDir, db, judge).unused) {
     if (!ticked.has(name)) continue
     try {
       await trash(join(workspaceDir, ASSETS_DIR, name))

@@ -584,7 +584,7 @@ function bootstrap(): void {
     skipBaseWait: () => {
       current.skipBaseWait()
     },
-    assetHold: () => current.assetHold(),
+    assetJudge: () => ({ held: current.assetHold(), newSince: current.assetsNewSince() }),
     takeLeftOut: () => current.takeLeftOut(),
     takeUnread: () => current.takeUnread(),
     getWorkspaceDir: () => current.getFolder(),

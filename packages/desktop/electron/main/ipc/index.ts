@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { addWorldPlace, nameWhereYouStand } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
-import type { AssetCleanupHold, NameChoice, UnreadFile, WorldPlace } from '@aleph/shared'
+import type { NameChoice, UnreadFile, WorldPlace } from '@aleph/shared'
 import { keepGraph } from '../services/graph-kept.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
@@ -62,7 +62,7 @@ import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
 import { assetArrived } from '../services/asset-arrival.js'
-import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
+import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets, type AssetJudge } from '../services/assets.js'
 import { CARD_THUMBS_DIR, keepCardThumb } from '../services/card-thumbs.js'
 import { isProgram } from '../services/asset-program.js'
 import { relinkAsset } from '../services/asset-links.js'
@@ -94,7 +94,7 @@ export interface IpcDeps {
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
   skipBaseWait: () => void
   /** Why this computer may not tell which attachments nothing names; null when it may (backlog #1353). */
-  assetHold: () => AssetCleanupHold | null
+  assetJudge: () => AssetJudge
   /** The files the load left out that no window has heard of yet (EA12a). */
   takeLeftOut?: () => string[]
   /** The files the session couldn't read that no window has heard of yet (#1362). */
@@ -535,7 +535,7 @@ export function registerIpc(deps: IpcDeps): void {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
       if (dir === null || ctx === null) return { files: 0, bytes: 0, unused: [], held: null }
-      return assetStorageStats(dir, ctx.db, deps.assetHold())
+      return assetStorageStats(dir, ctx.db, deps.assetJudge())
     }),
   )
   handleFromApp('aleph:trash_unused_assets', (_e, names: string[]) =>
@@ -543,7 +543,7 @@ export function registerIpc(deps: IpcDeps): void {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
       if (dir === null || ctx === null) throw noWorkspace()
-      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), names, deps.assetHold())
+      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), names, deps.assetJudge())
     }),
   )
   handleFromApp('aleph:rename_asset', (_e, relPath: string, newName: string) =>
