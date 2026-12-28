@@ -31,8 +31,8 @@ export const view = (person: Person): Locator => person.page.locator('.network-v
 export const dialog = (person: Person): Locator => person.page.locator('.confirm-dialog').last()
 export const button = (within: Page | Locator, name: string): Locator => within.getByRole('button', { name, exact: true })
 export const request = (person: Person, node: string): Locator => person.page.locator('.network-request', { hasText: node })
-/** A row of the outline by its words, as a page or a list shows it. */
-export const row = (person: Person, words: string): Locator => person.page.locator('.outline-item-row', { hasText: words }).first()
+/** A row of the outline by its words, as a page or a list shows it; never the sidebar's. */
+export const row = (person: Person, words: string): Locator => person.page.locator('.app-main .outline-item-row', { hasText: words }).first()
 export const words = (person: Person, holding: string): Locator => row(person, holding).locator('.block-editor-input').first()
 
 /** The person behind a handle, as Share… finds them. */

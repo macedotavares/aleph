@@ -48,6 +48,14 @@ export function useReadsOnly(node: string | undefined, store: SharedNodesStore =
   return useSyncExternalStore(store.subscribe, () => node !== undefined && store.detailsOf(node)?.role === 'view')
 }
 
+/** Whether whoever reads this person's node by its link has an older version than it reads now. */
+export function useReadersBehind(node: string, store: SharedNodesStore = windowSharedNodes()): boolean {
+  return useSyncExternalStore(store.subscribe, () => {
+    const held = store.detailsOf(node)
+    return held !== undefined && held.owner === held.you && held.audience === 'link-view' && (held.released?.changed ?? 0) > 0
+  })
+}
+
 /** The palette's hues a member takes: every tag colour but the neutral one, which reads as the muted ink of a member away. */
 const MEMBER_COLOURS = TAG_COLOR_NAMES.filter((name) => name !== 'neutral')
 

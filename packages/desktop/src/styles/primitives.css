@@ -1020,7 +1020,17 @@
 }
 
 .btn.published-mark.is-changed {
+  width: auto;
+  padding: 0 var(--space-1);
+  gap: var(--space-1);
+  font-size: var(--type-caption-size);
   color: var(--accent);
+}
+
+/* "Release changes…", which comes with the accent and never at rest. */
+.published-mark-words {
+  white-space: nowrap;
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
 }
 
 .btn.published-mark.is-changed:hover:not(:disabled) {
@@ -1309,6 +1319,11 @@
   flex: none;
   align-self: flex-start;
   margin: calc(var(--row-first-line-center) - 10px) 0 0 var(--space-1);
+}
+
+/* Among the row's chips, as a node read by its link has it: on the same line. */
+.block-decoration-chips > .published-mark {
+  margin-top: calc(var(--row-first-line-center) - 10px);
 }
 
 /* On a page, the mark follows the title's text on its first line, centred

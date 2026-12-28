@@ -51,6 +51,8 @@ export const TOASTS = {
 export const MARK = {
   inStep: 'Published',
   changed: 'Published. Your changes since aren’t public yet.',
+  linkChanged: 'Whoever reads it by the link doesn’t have your latest changes.',
+  release: 'Release changes…',
 }
 
 /** "@ana@instance.test". */

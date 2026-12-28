@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
 import { usePublishedState } from '../../hooks/usePublished.js'
+import { useReadersBehind } from '../../hooks/useSharedNode.js'
 import { openPublish } from '../../lib/publish-open.js'
 import { MARK } from '../../lib/published-words.js'
 
@@ -11,8 +12,10 @@ import { MARK } from '../../lib/published-words.js'
 // the node's facts name the instance it is published on. It sits on the
 // row's first line, centred from `--row-first-line-center` as the reference
 // count is, in the secondary ink at the count's rest opacity; the accent's
-// filled globe says the notes changed since. A press opens the publishing
-// flow on the node.
+// filled globe says the notes changed since, with the words "Release
+// changes…" beside it (backlog #2170). A press opens the Share window, which
+// says what readers would get before anything goes out. A node read by its
+// link alone has no globe at rest and takes the same words (`ReleaseMark`).
 //
 // Its motion (design-system, Motion): it arrives over `base` when the node is
 // published on a row already on screen, and leaves over `quick` when it is
@@ -87,15 +90,16 @@ export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkP
   const state = usePublishedState(blockId, domain)
   const changed = state === 'changed'
   const label = changed ? MARK.changed : MARK.inStep
+  // The words show the way; the tooltip says why.
   const look = `published-mark${changed ? ' is-changed' : ''}${PHASE_CLASS[phase]}`
   return (
     <Button
       variant="ghost"
       size="small"
-      iconOnly
+      iconOnly={!changed}
       className={look}
       title={label}
-      aria-label={label}
+      aria-label={changed ? undefined : label}
       tabIndex={phase === 'leave' ? -1 : undefined}
       onMouseDown={(e) => {
         // Focus stays where it is, and the row's own listeners (the marquee, a drag) don't take the press.
@@ -111,6 +115,33 @@ export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkP
       }}
     >
       <Icon name="globe" size={16} filled={changed} />
+      {changed && <ReleaseWords />}
+    </Button>
+  )
+}
+
+const ReleaseWords = () => <span className="published-mark-words">{MARK.release}</span>
+
+/** The same words on a node of yours that people read by its link, while they don't have your latest; nothing for any other. */
+export function ReleaseMark({ blockId }: { blockId: string }) {
+  if (!useReadersBehind(blockId)) return null
+  return (
+    <Button
+      variant="ghost"
+      size="small"
+      className="published-mark is-changed"
+      title={MARK.linkChanged}
+      onMouseDown={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+      onClick={(e) => {
+        e.stopPropagation()
+        openPublish(blockId, 'share')
+      }}
+    >
+      <Icon name="link" size={16} />
+      <ReleaseWords />
     </Button>
   )
 }

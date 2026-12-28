@@ -1,10 +1,11 @@
 // The Share window's one rule (backlog #2172): what is chosen in it holds from
-// Done, a node made public included, and Cancel leaves the node as it was.
+// Done, a node made public included, and Cancel leaves the node as it was. And
+// what a released node says once it has changed (backlog #2170).
 // `pnpm check:network` runs it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
-import { button, dialog, follow, openShare, request, section, WALKS, withPeople } from './network-acts.js'
-import type { Person } from './network-support.js'
+import { button, dialog, follow, openShare, openTo, request, row, section, typeAfter, WALKS, withPeople, words } from './network-acts.js'
+import { FERMENT, type Person } from './network-support.js'
 
 const everyoneElse = (person: Person) => person.page.getByLabel('Everyone else')
 const publicState = (person: Person) =>
@@ -59,5 +60,37 @@ test('Done shares with whoever is still in the People field, someone new after a
     await expect(dialog(alice)).toHaveCount(0)
     await section(bob, 'Network')
     await expect(request(bob, 'Walks to take')).toBeVisible()
+  })
+})
+
+test('a node readers have says Release changes once it has changed, on its row and its page, and stops once they have it', async () => {
+  await withPeople(2, async (alice) => {
+    await openTo(alice, WALKS, 'everyone')
+    await openTo(alice, FERMENT, 'link-view')
+    await section(alice, 'Notebook')
+    const reminder = button(alice.page, 'Release changes…')
+    await expect(row(alice, 'Notes on fermentation')).toBeVisible()
+    await expect(reminder).toHaveCount(0)
+
+    for (const [name, inside] of [
+      ['Walks to take', 'The river path'],
+      ['Notes on fermentation', 'Salt'],
+    ] as const) {
+      await words(alice, name).click()
+      await alice.page.keyboard.press('ControlOrMeta+.')
+      await typeAfter(alice, inside, ', again')
+      await reminder.click()
+      await button(dialog(alice), 'Release changes').click()
+      await expect(dialog(alice)).toContainText('Readers have your latest version.')
+      await button(dialog(alice), 'Done').click()
+      await expect(reminder).toHaveCount(0)
+      await typeAfter(alice, inside, ' and again')
+      await alice.page.locator('nav.breadcrumb-bar .crumb').first().click()
+      await expect(row(alice, name).getByRole('button', { name: 'Release changes…' })).toBeVisible()
+      await row(alice, name).getByRole('button', { name: 'Release changes…' }).click()
+      await button(dialog(alice), 'Release changes').click()
+      await button(dialog(alice), 'Done').click()
+      await expect(reminder).toHaveCount(0)
+    }
   })
 })
