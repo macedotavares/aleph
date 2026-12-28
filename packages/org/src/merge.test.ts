@@ -289,13 +289,27 @@ describe('mergeOrg, the paths the cases above leave', () => {
     expect(text).not.toContain('** First')
   })
 
-  it('writes two blocks each moved under the other once, at the end of the file', () => {
-    const base = small(block(2, 'Alpha', 'alpha'), block(2, 'Beta', 'beta'))
-    const ours = base.replace(block(2, 'Beta', 'beta'), '').replace(block(2, 'Alpha', 'alpha'), block(2, 'Alpha', 'alpha') + block(3, 'Beta', 'beta'))
-    const theirs = base.replace(block(2, 'Alpha', 'alpha'), '').replace(block(2, 'Beta', 'beta'), block(2, 'Beta', 'beta') + block(3, 'Alpha', 'alpha'))
-    const { text } = merge(base, ours, theirs)
-    expect(text.match(/Alpha/g)).toHaveLength(1)
-    expect(text.match(/Beta/g)).toHaveLength(1)
+  // Before #2109 both went to the end of the file, outside the outline, where a load gives them no place.
+  describe('two moves that would leave rows under one another and none under the root', () => {
+    const [garden, seeds, tools] = [block(2, 'Garden', 'garden'), block(2, 'Seeds', 'seeds'), block(2, 'Tools', 'tools')]
+    const under = (stars: number, title: string) => block(stars, title, title.toLowerCase())
+
+    it('keeps both, Aleph’s move standing, whichever row each side moved', () => {
+      const base = small(garden, seeds, tools)
+      const gardenUnder = small(seeds, under(3, 'Garden'), tools)
+      const seedsUnder = small(garden, under(3, 'Seeds'), tools)
+      expect(merge(base, gardenUnder, seedsUnder).text).toBe(gardenUnder)
+      expect(merge(base, seedsUnder, gardenUnder).text).toBe(seedsUnder)
+    })
+
+    it('keeps all three of a longer loop, with a row the file added between them', () => {
+      const base = small(garden, seeds, tools)
+      // Aleph: Garden under Seeds. The file: Seeds under Tools, and Tools under a new row under Garden.
+      const ours = small(seeds, under(3, 'Garden'), tools)
+      const theirs = small(garden, under(3, 'New'), under(4, 'Tools'), under(5, 'Seeds'))
+      const { text } = merge(base, ours, theirs)
+      expect(text).toBe(small(seeds, under(3, 'Garden'), under(4, 'New'), under(5, 'Tools')))
+    })
   })
 
   it('ends the merged text with a newline when either side’s text does, and with none when neither does', () => {
