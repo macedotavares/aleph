@@ -60,7 +60,7 @@ Showing 50 of 1266, most imported first.
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
-- `PublishingResult` (type) packages/shared/src/types/publishing.ts, 14 files
+- `IdentityView` (type) packages/shared/src/types/identity.ts, 14 files
 
 ## packages/look
 
@@ -147,7 +147,7 @@ Showing 25 of 134, most imported first.
 
 ## packages/api
 
-Showing 15 of 65, most imported first.
+Showing 15 of 69, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 9 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 8 files

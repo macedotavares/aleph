@@ -80,4 +80,11 @@ footer {
   margin-top: 3rem;
   font-size: 0.875rem;
 }
+.open {
+  display: inline-block;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.4rem;
+  text-decoration: none;
+}
 `

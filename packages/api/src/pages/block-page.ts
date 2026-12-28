@@ -23,6 +23,7 @@ import type { makeHandles } from '../services/handles.js'
 import type { InstanceSettings } from '../services/settings.js'
 import { html, type Html } from './html.js'
 import { inlineHtml, outwardLink } from './inline.js'
+import { LINK_JS } from './link-js.js'
 import { PAGE_CSS } from './page-css.js'
 import * as words from './words.js'
 
@@ -32,6 +33,9 @@ const TITLE_CHARS = 70
 
 /** Nothing loads but the stylesheet, nothing runs and no other site frames the page. */
 const POLICY = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+/** The one page with a script, where a private link leads. It holds nothing a stranger wrote but a handle, so a page with their text still runs nothing. */
+const LINK_POLICY = POLICY.replace("style-src 'self';", "style-src 'self'; script-src 'self';")
 
 interface Services {
   names: Pick<ReturnType<typeof makeHandles>, 'author' | 'resolve'>
@@ -80,6 +84,19 @@ function state(status: number, sentence: string, after: Html | '' = '', headers:
 }
 
 const noNode = (): PageAnswer => state(404, words.NO_NODE)
+
+/** An address of an author's with nothing public at it. It says the same whether or not they share a node there; what someone who came by a whole link reads is hidden until the script finds the part after its `#`. */
+function notPublic(author: HandleAnswer, domain: string): PageAnswer {
+  const body = html`<p id="none">${words.NO_NODE}</p>
+    <section id="link" hidden>
+      <p>${words.privateLink(words.handleOf(author.current, domain))}</p>
+      <p><a class="open" href="#">${words.OPEN_IN_ALEPH}</a></p>
+      <p class="note">${words.getAleph(outwardLink('https://alephweb.org/', 'alephweb.org'))}</p>
+    </section>
+    <script src="/assets/link.js"></script>`
+  const page = documentOf(words.NO_NODE, html`<meta name="robots" content="noindex" />`, body)
+  return { status: 404, headers: { 'content-security-policy': LINK_POLICY }, body: page }
+}
 
 /** An author who left, and where they went when their release says so. */
 function left(name: string, domain: string, error: Omit<InstanceError, 'message'>): PageAnswer {
@@ -252,7 +269,7 @@ function page(context: Context, name: string, id: string): PageAnswer {
   if (!author.ok) return author.error.code === 'released' ? left(name, domain, author.error) : state(404, words.noName(name, domain))
   if (author.value.current !== name) return moved(name, author.value.current, id, domain)
   const found = services.tree.tree(author.value.author, id, MOST_NODES)
-  if (!found.ok) return refused(found.error)
+  if (!found.ok) return found.error.code === 'not-found' ? notPublic(author.value, domain) : refused(found.error)
   const blocks = found.value.documents.map((document) => documentIn(document) as SignedBlock)
   const [node] = blocks
   return node === undefined ? noNode() : foundPage(context, { node, blocks, truncated: found.value.truncated, author: author.value })
@@ -261,9 +278,11 @@ function page(context: Context, name: string, id: string): PageAnswer {
 export function makePages(services: Services, { domain }: Pick<InstanceSettings, 'domain'>) {
   const context: Context = { services, domain }
   const stylesheet = (): PageAnswer => ({ status: 200, headers: { 'content-type': 'text/css; charset=utf-8' }, body: PAGE_CSS })
+  const script = (): PageAnswer => ({ status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8' }, body: LINK_JS })
   /** The page at a path, or null where there is none. */
   const answer: Pages = (path) => {
     if (path === '/assets/page.css') return stylesheet()
+    if (path === '/assets/link.js') return script()
     const [, name, id] = /^\/@([^/]+)\/([^/]+)$/.exec(path) ?? []
     return name === undefined || id === undefined ? null : page(context, decoded(name), decoded(id))
   }

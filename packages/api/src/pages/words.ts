@@ -34,3 +34,9 @@ export const leadsTo = (current: string, domain: string): string => `This addres
 export const gone = (name: string, domain: string): string => `@${name} is no longer on ${domain}.`
 
 export const movedTo = (place: string | Html): Html => html`They’ve moved to ${place}.`
+
+export const privateLink = (who: string): string => `This link opens a node ${who} shares. Open it in Aleph to read it.`
+
+export const OPEN_IN_ALEPH = 'Open in Aleph'
+
+export const getAleph = (place: string | Html): Html => html`No Aleph on this computer? Get it at ${place}.`

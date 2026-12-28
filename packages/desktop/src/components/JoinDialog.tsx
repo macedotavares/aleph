@@ -3,12 +3,14 @@
 // which go on by themselves once the window is closed. `useJoinDialog` reads
 // and does them; what follows a request is `useJoinLanding`.
 
+import { useState } from 'react'
 import type { SharedJoin } from '@aleph/shared'
 import { useJoinDialog, type JoinWindow } from '../hooks/useJoinDialog.js'
 import { LINK_PLACEHOLDER, NAME_LABEL, endedLine, waitingLine } from '../lib/sharing-words.js'
 import { Button } from './buttons/Button.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { SharingField } from './SharingField.js'
+import { EMPTY_DRAFT, IdentityError, PassphraseFields, draftError, draftReady, type PassphraseDraft } from './settings/PassphraseDialog.js'
 
 function Request({ join, onDismiss }: { join: SharedJoin; onDismiss: () => void }) {
   if (join.state === 'waiting') {
@@ -26,26 +28,29 @@ function Request({ join, onDismiss }: { join: SharedJoin; onDismiss: () => void 
   )
 }
 
-function JoinBody({ join }: { join: JoinWindow }) {
+function JoinBody({
+  join,
+  draft,
+  onDraft,
+  onSend,
+  mismatch,
+}: {
+  join: JoinWindow
+  draft: PassphraseDraft
+  onDraft: (draft: PassphraseDraft) => void
+  onSend: () => void
+  mismatch: string | null
+}) {
+  const error = mismatch ?? join.error
   return (
     <>
       <div className="identity-fields">
         {/* Typing starts in the first field that shows. */}
-        {join.needsName && <SharingField label={NAME_LABEL} value={join.draft} onChange={join.setDraft} onEnter={join.send} autoFocus />}
-        <SharingField
-          label="Invitation link"
-          placeholder={LINK_PLACEHOLDER}
-          value={join.link}
-          onChange={join.setLink}
-          onEnter={join.send}
-          autoFocus={!join.needsName}
-        />
+        {join.needsName && <SharingField label={NAME_LABEL} value={join.draft} onChange={join.setDraft} onEnter={onSend} autoFocus />}
+        <SharingField label="Link" placeholder={LINK_PLACEHOLDER} value={join.link} onChange={join.setLink} onEnter={onSend} autoFocus={!join.needsName} />
+        {join.needsPassphrase && <PassphraseFields mode="choose" draft={draft} onDraft={onDraft} onEnter={onSend} />}
       </div>
-      {join.error !== null && (
-        <p key={join.error} className="identity-error" role="alert">
-          {join.error}
-        </p>
-      )}
+      <IdentityError text={error} />
       {join.line !== null && (
         <p key={join.line} className="share-line" role="status">
           {join.line}
@@ -70,16 +75,26 @@ function JoinBody({ join }: { join: JoinWindow }) {
 
 export function JoinDialog({ link, onClose }: { link: string; onClose: () => void }) {
   const join = useJoinDialog(link)
+  // Someone new, on a computer with no key store: the passphrase that locks the key made for them (rule 26 of docs/plans/network.md).
+  const [draft, setDraft] = useState<PassphraseDraft>(EMPTY_DRAFT)
+  const [mismatch, setMismatch] = useState<string | null>(null)
+  const canSend = join.canSend && (!join.needsPassphrase || draftReady('choose', draft))
+  const send = () => {
+    if (!canSend) return
+    const wrong = join.needsPassphrase ? draftError('choose', draft) : null
+    setMismatch(wrong)
+    if (wrong === null) join.send(join.needsPassphrase ? draft.first : null)
+  }
   if (!join.ready) return null
   return (
     <ConfirmDialog
-      title="Join a shared node"
-      body={<JoinBody join={join} />}
-      confirmLabel="Join"
+      title="Open a link"
+      body={<JoinBody join={join} draft={draft} onDraft={setDraft} onSend={send} mismatch={mismatch} />}
+      confirmLabel="Open"
       cancelLabel="Close"
-      confirmDisabled={!join.canSend}
+      confirmDisabled={!canSend}
       focusConfirm={false}
-      onConfirm={join.send}
+      onConfirm={send}
       onCancel={onClose}
     />
   )
