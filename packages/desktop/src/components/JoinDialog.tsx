@@ -1,4 +1,4 @@
-// Join a shared node… (docs/plans/shared-node.md, step 9, D32 to D34): a field
+// Open a link to a node… (docs/plans/shared-node.md, step 9, D32 to D34): a field
 // for the invitation link, and the requests that wait for their owners' Aleph,
 // which go on by themselves once the window is closed. `useJoinDialog` reads
 // and does them; what follows a request is `useJoinLanding`.
@@ -48,7 +48,7 @@ function JoinBody({
         {/* Typing starts in the first field that shows. */}
         {join.needsName && <SharingField label={NAME_LABEL} value={join.draft} onChange={join.setDraft} onEnter={onSend} autoFocus />}
         <SharingField label="Link" placeholder={LINK_PLACEHOLDER} value={join.link} onChange={join.setLink} onEnter={onSend} autoFocus={!join.needsName} />
-        {join.needsPassphrase && <PassphraseFields mode="choose" draft={draft} onDraft={onDraft} onEnter={onSend} />}
+        {join.needsPassphrase && <PassphraseFields mode="choose" draft={draft} onDraft={onDraft} onEnter={onSend} autoFocus={false} />}
       </div>
       <IdentityError text={error} />
       {join.line !== null && (
@@ -73,8 +73,8 @@ function JoinBody({
   )
 }
 
-export function JoinDialog({ link, onClose }: { link: string; onClose: () => void }) {
-  const join = useJoinDialog(link)
+export function JoinDialog({ link, onHeld, onClose }: { link: string; onHeld?: (link: string) => void; onClose: () => void }) {
+  const join = useJoinDialog(link, onHeld)
   // Someone new, on a computer with no key store: the passphrase that locks the key made for them (rule 26 of docs/plans/network.md).
   const [draft, setDraft] = useState<PassphraseDraft>(EMPTY_DRAFT)
   const [mismatch, setMismatch] = useState<string | null>(null)

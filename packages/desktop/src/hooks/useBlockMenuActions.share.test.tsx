@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, renderHook } from '@testing-library/react'
 import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, type IdentityView } from '@aleph/shared'
 import { READY_VIEW } from '../../test-support/identity-bridge.js'
-import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
+import { onPublishOpen } from '../lib/publish-open.js'
 import { followSharing } from '../services/shared-nodes.js'
 import { identityCalls } from './useIdentity.js'
 import { useBlockMenuActions, type BlockMenuOptions } from './useBlockMenuActions.js'
@@ -39,7 +39,6 @@ vi.mock('../services/local-data-service.js', () => ({
 
 afterEach(() => {
   cleanup()
-  closeSharingDialog()
   vi.unstubAllGlobals()
   facts.calendar = false
   facts.tag = false
@@ -65,14 +64,15 @@ const share = (id: string, kind: string | null = null, opts: BlockMenuOptions = 
   renderHook(() => useBlockMenuActions(id, kind, opts)).result.current.share()
 
 describe('where Share… is offered', () => {
-  it('is offered for a node, and opens its window', async () => {
+  it('is offered for a node, and opens the set-up that ends in its window', async () => {
     await identity()
     const run = share(OUTSIDE)
     expect(run).toBeDefined()
-    const dialog = renderHook(() => useSharingDialog())
+    const opened = vi.fn()
+    const stop = onPublishOpen(opened)
     run?.()
-    dialog.rerender()
-    expect(dialog.result.current).toEqual({ kind: 'share', node: OUTSIDE })
+    stop()
+    expect(opened).toHaveBeenCalledExactlyOnceWith({ blockId: OUTSIDE, at: 'share' })
   })
 
   it('is off inside a shared node, and stays on the shared node itself', async () => {

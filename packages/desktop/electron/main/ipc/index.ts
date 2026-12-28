@@ -25,7 +25,8 @@ import { IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '..
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { app, BrowserWindow, dialog, nativeTheme, net, shell, systemPreferences } from 'electron'
 import { handleFromApp, onFromApp } from './guard.js'
-import { takeOpenUrl } from '../url-scheme.js'
+import { sharingOn } from '../sharing/gate.js'
+import { sendJoinLink, takeOpenUrl } from '../url-scheme.js'
 import { DEFAULT_WORKSPACE_SETTINGS,
   isThemePreference,
   readFeatures,
@@ -477,7 +478,10 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:reveal_startup_log', () => {
     revealStartupLog(deps.appDataDir)
   })
-  handleFromApp('aleph:open_url', (_e, url: string) => openUrl(url))
+  // A shared node's link opens the node here, where sharing is on, and its page in the browser otherwise.
+  handleFromApp('aleph:open_url', async (e, url: string) => {
+    if (!sharingOn(app.getName(), process.env) || !sendJoinLink(url, e.sender)) await openUrl(url)
+  })
   // Attachments (A1, docs/plans/attachments.md): the bytes land in the
   // workspace folder's assets/, and the link the caller inserts is an
   // ordinary text edit, so this writes no SQLite and asks for no sync.

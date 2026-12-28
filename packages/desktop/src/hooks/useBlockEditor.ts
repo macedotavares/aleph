@@ -42,6 +42,7 @@ import { typedFieldPrefix, type TypedField } from '../lib/field-prefix.js'
 import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'
 import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
+import { sharedLinkLabel } from '../lib/sharing-words.js'
 import { isRowHeld } from '../lib/row-hold.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
 import { ROWS_CLIPBOARD_MIME, TEXT_CLIPBOARD_MIME, emptyRowText, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
@@ -65,6 +66,7 @@ import { useDeferredLabels } from './useDeferredLabels.js'
 import { useSaveOnUnmount } from './useSaveOnUnmount.js'
 import { useCompositionRepair } from './useCompositionRepair.js'
 import { usePasteAddress } from './usePasteAddress.js'
+import { usePasteSharedLink } from './usePasteSharedLink.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -1357,6 +1359,7 @@ export function useBlockEditor({
   const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, false) }, [takeSelection])
   const handleCut = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, true) }, [takeSelection])
 
+  const pasteSharedLink = usePasteSharedLink({ closeTypingRun, handlersRef, singleRowRef })
   const { pasteNodeAddress, resolvePasted } = usePasteAddress({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef })
 
   // The `@` list's row for a typed reference (docs/plans/n5-remote-nodes.md,
@@ -1435,6 +1438,7 @@ export function useBlockEditor({
           void pasteNodeAddress(el, text.trim(), nodeId, asClones)
           return
         }
+        if (!inCode && pasteSharedLink(el, text.trim())) return
         // A web address over selected text links the text to it, as in
         // Notion and Obsidian; over a selection inside a link it is the
         // link's new address. A selection a link can't hold takes it as text.
@@ -1455,7 +1459,7 @@ export function useBlockEditor({
         // text as pasted, so the label is edited in place as any labelled
         // link's (your answer, 2026-10-16). In the file it is Org's link,
         // `[[url]]` when the label is the address (`formatOrgWebLink`).
-        const pasted = address !== null ? formatOrgWebLink(address, text.trim()) : text
+        const pasted = address !== null ? formatOrgWebLink(address, sharedLinkLabel(address) ?? text.trim()) : text
         if (!inCode && (pasted.includes('[[id:') || pasted.includes('[[file:') || hasWebLink(pasted))) {
           insertContentAtCursor(el, pasted)
           if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
@@ -1504,7 +1508,7 @@ export function useBlockEditor({
       setEditorContent(el, joinContent(head, textToContent(firstLine, workspaceFormulaOptions())))
       void handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
-    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, resolvePasted, flushPendingSave],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, pasteSharedLink, resolvePasted, flushPendingSave],
   )
 
   // A block holds one line, so contentEditable's own paragraph and line

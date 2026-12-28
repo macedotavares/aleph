@@ -38,8 +38,8 @@ Showing 50 of 1268, most imported first.
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
+- `formatOrgLink` (function) packages/shared/src/org-label.ts, 26 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
-- `formatOrgLink` (function) packages/shared/src/org-label.ts, 25 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 24 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
@@ -216,7 +216,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2477, most imported first.
+Showing 60 of 2478, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 186 files
@@ -281,7 +281,7 @@ Showing 60 of 2477, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2554, most imported first.
+Showing 60 of 2560, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files
@@ -293,8 +293,8 @@ Showing 60 of 2554, most imported first.
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 34 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
+- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 26 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
-- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 25 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 23 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 21 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files

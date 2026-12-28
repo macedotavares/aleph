@@ -11,11 +11,12 @@
 // passphrase too, since the key can't rest there without one.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { parseInviteLink, type IdentityView, type SharedJoin, type SharingProfile } from '@aleph/shared'
+import { parseInviteLink, type IdentityView, type SharedJoin, type SharedNodeDetails, type SharingProfile } from '@aleph/shared'
 import { failureLine as identityFailureLine } from '../lib/identity-words.js'
 import { joinLanding } from '../lib/join-landing.js'
 import { shareIpc } from '../lib/shared-ipc.js'
-import { identityLine, joinFailure, joinedToast } from '../lib/sharing-words.js'
+import { closeSharingDialog, openJoin } from '../lib/sharing-dialogs.js'
+import { WAITING_AT_ROW, identityLine, joinFailure, joinedToast } from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { identityCalls, useIdentity } from './useIdentity.js'
@@ -23,6 +24,54 @@ import { nodeName } from './useShareDialog.js'
 
 /** The rooms this window asked to join, so it is the one that says they landed. */
 const asked = new Set<string>()
+
+/** What a row does with the node its pasted link brings; false when the row is gone. */
+type PlaceNode = (node: string, title: string) => Promise<boolean>
+/** The rows that wait for the node of a room, by the room. */
+const placing = new Map<string, PlaceNode>()
+/** How long a pasted link waits before the row says what it waits for. */
+const SAY_WAITING_MS = 2000
+
+/** The node a link opens, where this person has it already. */
+export function heldNode(link: string): SharedNodeDetails | undefined {
+  const room = parseInviteLink(link)?.node
+  return room === undefined
+    ? undefined
+    : windowSharedNodes()
+        .nodes()
+        .find((node) => node.room === room)
+}
+
+/**
+ * A node's link pasted alone on a row (docs/plans/network.md, rule 16):
+ * `place` puts the node there, at once when this person has it, and once its
+ * owner's Aleph lets them in otherwise. Someone who can't ask yet, with no
+ * name or a locked key, finishes in the window for links.
+ */
+export async function openLinkAtRow(link: string, place: PlaceNode): Promise<void> {
+  const room = parseInviteLink(link)?.node
+  if (room === undefined) return
+  const store = windowSharedNodes()
+  const here = heldNode(link)
+  if (here !== undefined) {
+    await place(here.node, here.title)
+    return
+  }
+  asked.add(room)
+  placing.set(room, place)
+  const sent = await shareIpc.join(link)
+  if (sent.ok) {
+    setTimeout(() => {
+      if (placing.has(room) && store.joins().some((join) => join.room === room && join.state === 'waiting')) showToast(WAITING_AT_ROW)
+    }, SAY_WAITING_MS)
+    return
+  }
+  asked.delete(room)
+  if (sent.reason === 'failed' || sent.reason === 'bad-link' || sent.reason === 'already-member') {
+    placing.delete(room)
+    showToast(joinFailure(sent.reason), [], { failed: true })
+  } else openJoin(link)
+}
 
 export interface JoinWindow {
   ready: boolean
@@ -48,7 +97,7 @@ export interface JoinWindow {
 const isNew = (identity: IdentityView): boolean =>
   identity.available && identity.status === 'none' && identity.folderIdentity === null && identity.request === null
 
-export function useJoinDialog(initialLink: string): JoinWindow {
+export function useJoinDialog(initialLink: string, onHeld: (link: string) => void = openJoin): JoinWindow {
   const identity = useIdentity()
   const [profile, setProfile] = useState<SharingProfile | null>(null)
   const [joins, setJoins] = useState<SharedJoin[] | null>(null)
@@ -98,6 +147,10 @@ export function useJoinDialog(initialLink: string): JoinWindow {
         setError('Aleph couldn’t keep your name. Try again.')
         return
       }
+    }
+    if (heldNode(link.trim()) !== undefined) {
+      onHeld(link.trim())
+      return
     }
     // The room is read before the link is sent: the link is a secret, and only its room's name is kept.
     const room = parseInviteLink(link.trim())?.node
@@ -160,6 +213,14 @@ export function useJoinLanding(on: boolean, onLand: (node: string) => void): voi
       if (!live) return
       for (const node of landed(store.joins(), store.nodes())) {
         const name = await nodeName(node.node)
+        const place = placing.get(node.room ?? '')
+        if (place !== undefined) {
+          placing.delete(node.room ?? '')
+          if (await place(node.node, name)) {
+            closeSharingDialog()
+            continue
+          }
+        }
         showToast(joinedToast(name, node.members.find((member) => member.person === node.owner)?.name))
         landing.current(node.node)
       }

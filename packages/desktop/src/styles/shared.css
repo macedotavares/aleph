@@ -54,6 +54,12 @@
   margin-right: calc(var(--bullet-box) / -3);
 }
 
+/* The sidebar's rows start at its edge, which cuts what stands left of a bullet: one disc shows there. */
+.sidebar .shared-disc + .shared-disc,
+.sidebar .shared-more {
+  display: none;
+}
+
 .shared-more {
   margin-right: var(--space-1);
   color: var(--ink-muted);

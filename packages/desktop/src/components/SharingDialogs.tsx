@@ -1,15 +1,15 @@
 // The sharing windows and what they need that outlives them
 // (docs/plans/shared-node.md, step 9), mounted once in the app: Share…, Join,
-// the palette's "Join a shared node…", an aleph://join link opened outside the
+// the palette's "Open a link to a node…", an aleph://join link opened outside the
 // app, the page a joined node opens as, and the state Share… is offered by.
 // All of it is off where identity is, as sharing is, which the window knows
 // from its start: mounted at the window's open, it asks the main process
 // nothing (the shared nodes and the requests come from the window's store).
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { identityAvailable } from '../hooks/useIdentity.js'
-import { useJoinLanding } from '../hooks/useJoinDialog.js'
+import { heldNode, useJoinLanding } from '../hooks/useJoinDialog.js'
 import { useShareStateUpkeep } from '../hooks/useShareState.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { shareIpc } from '../lib/shared-ipc.js'
@@ -23,12 +23,28 @@ export function SharingDialogs() {
   const dialog = useSharingDialog()
   const { jumpToBlock } = useNavigationContext()
   useShareStateUpkeep(on)
-  useJoinLanding(on, (node) => {
+  const goTo = (node: string) => {
     closeSharingDialog()
     void jumpToBlock(node, 'link')
+  }
+  useJoinLanding(on, goTo)
+  // A link to a node this person has goes to the node; any other asks its owner's Aleph first.
+  const openLink = useRef((link: string) => {
+    openJoin(link)
   })
+  openLink.current = (link) => {
+    const held = heldNode(link)
+    if (held === undefined) openJoin(link)
+    else goTo(held.node)
+  }
   // Heard from the start: a link can arrive before the identity has been read, and waits in the store.
-  useEffect(() => shareIpc.onJoinLink(openJoin), [])
+  useEffect(
+    () =>
+      shareIpc.onJoinLink((link) => {
+        openLink.current(link)
+      }),
+    [],
+  )
   useProvideActions('sharing', () =>
     on
       ? [
@@ -47,6 +63,6 @@ export function SharingDialogs() {
   return dialog.kind === 'share' ? (
     <ShareDialog key={dialog.node} nodeId={dialog.node} onClose={closeSharingDialog} />
   ) : (
-    <JoinDialog key={dialog.link} link={dialog.link} onClose={closeSharingDialog} />
+    <JoinDialog key={dialog.link} link={dialog.link} onHeld={openLink.current} onClose={closeSharingDialog} />
   )
 }

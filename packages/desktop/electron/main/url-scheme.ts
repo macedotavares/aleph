@@ -16,7 +16,7 @@
 // offers to join, and it is a secret: nothing here logs a link. Where sharing
 // is off the link is dropped.
 
-import { app, type BrowserWindow } from 'electron'
+import { app, type BrowserWindow, type WebContents } from 'electron'
 import { isReleaseName } from './channel.js'
 import { parseBlockUrl, parseInviteLink, URL_SCHEME } from '@aleph/shared'
 
@@ -68,6 +68,13 @@ export function openUrl<W extends UrlWindow>(url: string, host: UrlSchemeHost<W>
   host.reveal(win)
   if (blockId !== null) win.webContents.send('aleph:open-block', blockId)
   else win.webContents.send(JOIN_LINK_CHANNEL, url)
+}
+
+/** Hands `window` a shared node's link that was opened in it; false for any other link. */
+export function sendJoinLink(url: string, window: Pick<WebContents, 'send'>): boolean {
+  if (parseInviteLink(url) === null) return false
+  window.send(JOIN_LINK_CHANNEL, url)
+  return true
 }
 
 /** The link kept for a window, once. */

@@ -283,7 +283,7 @@ export async function closeShare(page: Page): Promise<void> {
   await expect(dialogOf(page)).toHaveCount(0)
 }
 
-/** ⌘K, Join a shared node…, the name the first time, the link, and Join. */
+/** ⌘K, Open a link to a node…, the name the first time, the link, and Join. */
 export async function askToJoin(page: Page, link: string, name: string | null): Promise<void> {
   await fillJoin(page, link, name)
   await dialogOf(page).getByRole('button', { name: 'Join', exact: true }).click()
@@ -292,12 +292,12 @@ export async function askToJoin(page: Page, link: string, name: string | null): 
 /** The Join window opened and filled in, its Join not yet pressed (the budgets' "join a shared node" presses it). */
 export async function fillJoin(page: Page, link: string, name: string | null): Promise<void> {
   await page.keyboard.press('ControlOrMeta+k')
-  await page.keyboard.type('Join a shared node')
-  await expect(page.getByText('Join a shared node…').first()).toBeVisible()
+  await page.keyboard.type('Open a link to a node')
+  await expect(page.getByText('Open a link to a node…').first()).toBeVisible()
   await page.keyboard.press('Enter')
-  await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Join a shared node')
+  await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Open a link')
   if (name !== null) await dialogOf(page).getByLabel('Your name, as others see it').fill(name)
-  await dialogOf(page).getByPlaceholder('Paste an invitation link…').fill(link)
+  await dialogOf(page).getByPlaceholder('Paste the link…').fill(link)
 }
 
 /** Bea joins by `link`: the toast, and "Trip plan" open as her page with every row bound. */
@@ -308,7 +308,7 @@ export async function joinTrip(page: Page, link: string, name: string | null = B
 
 /** The join landed: its toast, and "Trip plan" open as the page with every row bound. */
 export async function joined(page: Page): Promise<void> {
-  await expect(page.getByText(`Trip plan is on today’s page, shared with ${ANA}`)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(`Trip plan is in Network, shared by ${ANA}`)).toBeVisible({ timeout: 45_000 })
   await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
   await bound(page)
 }

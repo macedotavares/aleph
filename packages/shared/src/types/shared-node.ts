@@ -386,6 +386,8 @@ export interface SharedInvitation {
 export interface SharedNodeDetails {
   /** The shared node's block id. */
   node: string
+  /** Its room at the relay, which its link names. */
+  room?: PublicKeyHex
   relay: string
   /** This computer is connected to the relay now. */
   online: boolean

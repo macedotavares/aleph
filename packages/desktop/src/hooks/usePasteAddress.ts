@@ -1,5 +1,5 @@
 import { useCallback, type MutableRefObject } from 'react'
-import { formatOrgLink } from '@aleph/shared'
+import { formatOrgLink, parseInviteLink } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { getCursorOffset, getSelectionRange, insertPillAtCursor, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
@@ -11,7 +11,7 @@ import { showToast } from '../lib/toast.js'
 import { publishedDataService } from '../services/published-data-service.js'
 
 /** What the row's editor lends a paste of an address. */
-interface UsePasteAddressProps {
+export interface UsePasteAddressProps {
   blockId: string
   closeTypingRun: () => void
   saveContent: (content: string) => Promise<boolean>
@@ -87,7 +87,7 @@ export function usePasteAddress({ blockId, closeTypingRun, saveContent, saveTime
   // meanwhile keeps the text as it is, and a failure says why in a toast.
   const resolvePasted = useCallback(
     async (el: HTMLElement, text: string) => {
-      if (!publishedDataService.remoteView().on || !mayNameNode(text)) return
+      if (!publishedDataService.remoteView().on || !mayNameNode(text) || parseInviteLink(text) !== null) return
       closeTypingRun()
       const typed = serializeEditorDOM(el)
       // Which time the text stands in the row: the one the caret is after, as the paste or the pick left it.

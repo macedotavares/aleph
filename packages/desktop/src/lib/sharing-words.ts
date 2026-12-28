@@ -2,11 +2,11 @@
 // (docs/plans/shared-node.md, step 9), in one place so the windows, the toast
 // and the tests read them alike.
 
-import type { IdentityView, SharingFailure } from '@aleph/shared'
+import { parseInviteLink, type IdentityView, type SharingFailure } from '@aleph/shared'
 
 export const NAME_LABEL = 'Your name, as others see it'
-export const LINK_PLACEHOLDER = 'Paste an invitation link…'
-export const JOIN_PALETTE = 'Join a shared node…'
+export const LINK_PLACEHOLDER = 'Paste the link…'
+export const JOIN_PALETTE = 'Open a link to a node…'
 const NO_RELAY_LINE = 'Add a relay in Settings › Sharing before you share.'
 export const BAD_RELAY_LINE = 'Aleph can’t use that address. A relay’s address starts with wss://, or with ws:// on this computer or a .local name.'
 
@@ -31,6 +31,9 @@ export function identityLine(view: IdentityView, doing: 'share' | 'join'): strin
 export const waitingLine = (inviter: string | undefined): string =>
   inviter === undefined ? 'Waiting for the other person’s Aleph to answer…' : `Waiting for ${inviter}’s Aleph to answer…`
 
+/** A link pasted alone on a row, while the other person's Aleph hasn't answered. */
+export const WAITING_AT_ROW = 'The node comes to this row once the other person’s Aleph answers'
+
 /** What became of a request nobody will answer. */
 export function endedLine(state: 'used' | 'ended', inviter: string | undefined): string {
   const ask = `Ask ${inviter ?? 'the person who invited you'} for a new one.`
@@ -38,7 +41,7 @@ export function endedLine(state: 'used' | 'ended', inviter: string | undefined):
 }
 
 export const joinedToast = (name: string, owner: string | undefined): string =>
-  `${name === '' ? 'A shared node' : name} is on today’s page, shared with ${owner ?? 'someone'}`
+  `${name === '' ? 'A shared node' : name} is in Network, shared by ${owner ?? 'someone'}`
 
 /** Why sharing a node, or making its link, didn't happen; null where the window says it otherwise, or there is nothing to say. */
 export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'invite' | 'cancel'): string | null {
@@ -57,7 +60,14 @@ export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'i
 
 /** Why a request to join wasn't sent. */
 export function joinFailure(reason: SharingFailure): string {
-  if (reason === 'bad-link') return 'That isn’t an invitation link.'
+  if (reason === 'bad-link') return 'That isn’t a link to a shared node.'
   if (reason === 'already-member') return 'You’re in this shared node already.'
   return 'Aleph couldn’t send your request. Try again.'
+}
+
+/** What a shared node's link reads as in a sentence, in place of an address that holds its secret: "@ana’s node"; null for any other address. */
+export function sharedLinkLabel(address: string): string | null {
+  if (parseInviteLink(address) === null) return null
+  const handle = /\/@([^/#]+)\//u.exec(address)?.[1]
+  return handle === undefined ? 'A shared node' : `@${handle}’s node`
 }

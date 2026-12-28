@@ -862,6 +862,7 @@ export class SharingService {
     const role: MemberRole = roster === null ? state.role : (roleOf(roster, you) ?? 'view')
     return {
       node: state.node,
+      room: state.room,
       title: titleOf(ctx.db, node),
       placed: isPlaced(ctx.db, state.node),
       ended: state.ended !== undefined,

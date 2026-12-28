@@ -154,7 +154,7 @@ const settle = () => wait(0)
 const button = (name: string) => screen.getByRole('button', { name })
 const dialog = () => screen.queryByRole('alertdialog')
 const nameField = () => screen.queryByLabelText('Your name, as others see it')
-const linkField = () => screen.getByPlaceholderText('Paste an invitation link…')
+const linkField = () => screen.getByPlaceholderText('Paste the link…')
 const UNREACHABLE = 'Aleph can’t reach the relay at relay.example. The link is ready once it does.'
 const KEY_WAITING = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
 const NODE_WAITING = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'
@@ -458,7 +458,7 @@ describe('Share…', () => {
   })
 })
 
-describe('Join a shared node…', () => {
+describe('Open a link to a node…', () => {
   async function send(link = LINK) {
     fireEvent.change(linkField(), { target: { value: link } })
     fireEvent.keyDown(linkField(), { key: 'Enter' })
@@ -485,7 +485,7 @@ describe('Join a shared node…', () => {
     const fake = fakeSharing()
     fake.name = 'Bea Sousa'
     await show(join)
-    expect(screen.getByRole('alertdialog').textContent).toContain('Join a shared node')
+    expect(screen.getByRole('alertdialog').textContent).toContain('Open a link')
     expect(linkField()).toBe(document.activeElement)
     expect(button('Join')).toHaveProperty('disabled', true)
     await send()
@@ -535,7 +535,7 @@ describe('Join a shared node…', () => {
     await show(join)
     await send()
     await land(fake)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
+    expect(currentToast()?.text).toBe('Trip plan is in Network, shared by Ana Lima')
     expect(jump).toHaveBeenCalledWith(NODE, 'link')
     expect(dialog()).toBeNull()
   })
@@ -546,7 +546,7 @@ describe('Join a shared node…', () => {
     await send()
     fireEvent.click(button('Close'))
     await land(fake)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
+    expect(currentToast()?.text).toBe('Trip plan is in Network, shared by Ana Lima')
     expect(jump).toHaveBeenCalledWith(NODE, 'link')
   })
 
@@ -562,7 +562,7 @@ describe('Join a shared node…', () => {
     }
     fireEvent.keyDown(linkField(), { key: 'Enter' })
     await wait(20)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
+    expect(currentToast()?.text).toBe('Trip plan is in Network, shared by Ana Lima')
   })
 
   it('says nothing of a node that no request of yours brought', async () => {
@@ -603,7 +603,7 @@ describe('Join a shared node…', () => {
     await show(join)
     fake.answers.join = { ok: false, reason: 'bad-link' }
     await send('https://example.org')
-    expect(screen.getByRole('alert').textContent).toBe('That isn’t an invitation link.')
+    expect(screen.getByRole('alert').textContent).toBe('That isn’t a link to a shared node.')
     fake.answers.join = { ok: false, reason: 'already-member' }
     await send()
     expect(screen.getByRole('alert').textContent).toBe('You’re in this shared node already.')

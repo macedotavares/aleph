@@ -102,7 +102,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   // No key of its own: the person gives it one (docs/plans/writing-mode.md).
   { id: 'app.writing-mode', name: 'Writing mode', group: 'App' },
   // Listed where identity is on alone (`ShortcutsSection`), as `row.share` is.
-  { id: 'app.join-shared', name: 'Join a shared node…', group: 'App' },
+  { id: 'app.join-shared', name: 'Open a link to a node…', group: 'App' },
   { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', fixed: true },
   { id: 'app.new-window', name: 'New window', group: 'App', keys: 'Mod+Shift+N', fixed: true },
   { id: 'app.select-all', name: 'Select all', group: 'App', keys: 'Mod+A', fixed: true },
