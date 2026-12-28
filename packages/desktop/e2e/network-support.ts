@@ -27,6 +27,17 @@ const HOME = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}`
 
+/** A node with every kind of row a public page draws. */
+const WALKS = [
+  heading(3, 'Walks to take  :outdoors:', id(16), ':ICON: 🥾\n:from: the old station\n:when: <2027-04-10 Sat>\n:kilometres: 14\n:dogs: true\n'),
+  heading(4, 'The river path to the mill', id(17)),
+  heading(5, 'DONE Look up the ferry times', id(18)),
+  heading(5, 'TODO Borrow a map of the valley', id(19)),
+  heading(4, 'The ridge, from [[https://example.org/ridge][the car park at the top]]  :steep:', id(20)),
+  heading(5, 'Go *left* at the third gate', id(24)),
+  heading(4, 'There is no bad weather, only the wrong coat', id(25), ':KIND: quote\n'),
+].join('')
+
 const ALICE = `${HOME}${heading(3, 'Notes on fermentation', FERMENT)}${heading(4, 'Salt: two parts in a hundred, by weight', id(11))}${heading(
   4,
   'Kimchi',
@@ -35,7 +46,7 @@ const ALICE = `${HOME}${heading(3, 'Notes on fermentation', FERMENT)}${heading(4
   5,
   'Feed the starter the night before',
   id(15),
-)}${heading(3, 'Walks to take', id(16))}${heading(4, 'The river path to the mill', id(17))}`
+)}${WALKS}`
 
 const BOB = `${HOME}${heading(3, 'Garden jobs', id(21))}${heading(4, 'Prune the fig', id(22))}${heading(3, 'Recipes to try', id(23))}`
 

@@ -1,7 +1,7 @@
 // The Properties of a node or of a row, as the app's table shows them: a glyph by the first
 // value's type, the name as its author wrote it, and dates and yes or no in words.
 
-import { contentToPlainText, fieldValueLabel, type PublishedProperty, type PublishedValue } from '@aleph/shared'
+import { contentToPlainText, dateBlockLabel, fieldValueLabel, type PublishedProperty, type PublishedValue } from '@aleph/shared'
 import { GLYPHS, type GlyphName } from '@aleph/look/glyphs'
 import { boxHtml, chevronHtml, glyphHtml } from './glyph.js'
 import { html, type Html } from './html.js'
@@ -15,11 +15,14 @@ function valueHtml(value: PublishedValue, link: Link): Html | string {
   const path = value.refBlockId === undefined ? null : link(value.refBlockId)
   if (path !== null) return html`<a class="inline-link" href="${path}">${contentToPlainText(value.raw)}</a>`
   if (value.type === 'boolean') return boxHtml(value.raw.trim() === 'true', { yes: words.YES, no: words.NO })
-  return value.type === 'date' ? fieldValueLabel('date', value.raw) : inlineHtml(value.raw, link)
+  // A property with no type of its own holds a date as its file does, `<2026-10-08 Thu>`, which the app shows in words too.
+  return value.type === 'date' ? fieldValueLabel('date', value.raw) : (dateBlockLabel(value.raw) ?? inlineHtml(value.raw, link))
 }
 
 function glyphOf(property: PublishedProperty): GlyphName {
-  const name = `field-${property.values[0]?.type ?? 'free'}`
+  const [first] = property.values
+  if (first?.type === 'free' && dateBlockLabel(first.raw) !== null) return 'field-date'
+  const name = `field-${first?.type ?? 'free'}`
   return Object.hasOwn(GLYPHS, name) ? (name as GlyphName) : 'field-free'
 }
 

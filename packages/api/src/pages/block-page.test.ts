@@ -64,6 +64,7 @@ beforeAll(async () => {
         { name: 'Opened', values: [{ type: 'date', raw: '2026-10-08' }] },
         { name: 'Near', values: [{ type: 'free', raw: 'The shelf', refBlockId: 'shelf' }] },
         { name: 'Far', values: [{ type: 'free', raw: 'Nowhere', refBlockId: 'unsent' }] },
+        { name: 'Closes', values: [{ type: 'free', raw: '<2026-10-09 Fri>' }] },
       ],
     }),
   )
@@ -115,7 +116,7 @@ describe('a published node', () => {
     )
     const row = (name: string, value: string) =>
       `<div class="property-table-row"><dt class="property-table-key">${name}</dt><dd class="property-table-values">${value}</dd></div>`
-    const table = `<dl class="property-table">${row('Opened', 'Thursday, 8 October')}${row('Near', '<a class="inline-link" href="/@ana/shelf">The shelf</a>')}${row('Far', 'Nowhere')}</dl>`
+    const table = `<dl class="property-table">${row('Opened', 'Thursday, 8 October')}${row('Near', '<a class="inline-link" href="/@ana/shelf">The shelf</a>')}${row('Far', 'Nowhere')}${row('Closes', 'Friday, 9 October')}</dl>`
     expect(await drawn('/@ana/harbour')).toContain(table)
     await publish(blockOf('coast', { content: 'The coast', children: ['harbour'] }))
     expect(await drawn('/@ana/coast')).toContain(`<summary aria-label="Under Harbour"></summary><div class="outline-item block-properties-item">`)
