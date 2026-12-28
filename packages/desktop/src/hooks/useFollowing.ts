@@ -18,7 +18,10 @@ export function usePublicNodes(person: NetworkPerson): { nodes: PublicNode[] | n
   const read = useCallback(async () => {
     const answer = await shareIpc.network({ do: 'public', person: key })
     setUnreachable(!answer.ok)
-    setNodes(answer.ok ? (answer.nodes ?? []) : [])
+    const read = answer.ok ? (answer.nodes ?? []) : []
+    setNodes(read)
+    // What this computer kept of a node may be older than the release the list tells of.
+    for (const { reference, mark } of read) if (mark !== null) void publishedCalls.checkRemote(reference)
   }, [key])
   useEffect(() => {
     // Following someone is the yes to reading from their instance.
