@@ -117,11 +117,14 @@ test('a public node added from Following takes a release, and keeps its text whe
     await section(alice, 'Notebook')
     await unfold(alice, 'Walks to take', 'The river path to the mill')
     await typeAfter(alice, 'The river path to the mill', ' and back')
+    await expect(words(alice, 'The river path to the mill')).toHaveText(/^The river path to the mill and back\u200B?$/u)
     await openShare(alice, 'Walks to take')
     await button(dialog(alice), 'Release changes').click()
     await alice.page.keyboard.press('Escape')
 
     await section(bob, 'Notebook')
+    // Following's row of the node leaves as the Notebook comes.
+    await expect(bob.page.locator('.following-row')).toHaveCount(0)
     await unfold(bob, 'Garden jobs', 'Walks to take')
     await row(bob, 'Walks to take').click({ button: 'right' })
     await bob.page.getByText('Check for changes', { exact: true }).first().click()
