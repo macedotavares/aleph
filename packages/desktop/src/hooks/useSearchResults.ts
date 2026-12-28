@@ -5,6 +5,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
 import { useTravelLanding } from '../contexts/RowTravel.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
+import { writesHeard } from '../services/graph-changes.js'
 import { historyScope } from '../lib/history-scope.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -58,11 +59,22 @@ function answeredRun(listKey: string, at: string): BlockWithPlacement[] | undefi
   return last.rows
 }
 
-/** The version a node's results are read at: its search topic's, and for an unkept search the settle that follows a pause in writing too. */
-function useRunVersion(blockId: string, unkept: boolean): number {
+/**
+ * The version a node's results are read at: its search topic's, and for an
+ * unkept search the settle that follows a pause in writing too. `asked` notes
+ * a run as it starts. A settle no write came before since that run reads
+ * nothing: a write to a row the list shows names the node at once, and the
+ * run it brought has that write already (backlog #1630).
+ */
+function useRunVersion(blockId: string, unkept: boolean): { version: number; asked: MutableRefObject<number> } {
   const named = useTopicVersion(`search:${blockId}`)
   const settled = useTopicVersion(unkept ? GRAPH_SETTLED_TOPIC : `search:${blockId}`)
-  return unkept ? named + settled : named
+  const [taken, setTaken] = useState(settled)
+  const asked = useRef(-1)
+  useEffect(() => {
+    if (unkept && asked.current !== writesHeard()) setTaken(settled)
+  }, [unkept, settled])
+  return { version: unkept ? named + taken : named, asked }
 }
 
 /** `name`, the window's check of a kept search, and null for an unkept one. */
@@ -102,7 +114,7 @@ export function useSearchResults(
   query: SearchQuery | null,
   { holdWithin, unkept }: SearchResultsOptions = {},
 ) {
-  const searchVersion = useRunVersion(blockId, unkept === true)
+  const { version: searchVersion, asked } = useRunVersion(blockId, unkept === true)
   // The rows shown, and the list they are for.
   const [list, setList] = useState<{ key: string; items: BlockWithPlacement[] }>({ key: '', items: [] })
   const [loading, setLoading] = useState(query !== null)
@@ -152,6 +164,7 @@ export function useSearchResults(
     const holding = holds && inside.current
     // Every naming of the node moves this.
     const at = searchRunAt(searchVersion, historyScope())
+    asked.current = writesHeard()
     void (async () => {
       try {
         const fresh = await sharedRun(blockId, query, listKey, at)

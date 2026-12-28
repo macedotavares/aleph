@@ -272,6 +272,37 @@ export class SearchKeeper implements SearchesPort {
   }
 
   /**
+   * `query`'s results as if its search stood under `under`, run on the search
+   * thread and kept nowhere: a search a day draws from its tag's Template
+   * (backlog #1630). Null when the thread can't, for the caller's own run.
+   */
+  async unkept(ctx: Ctx, under: string, query: SearchQuery): Promise<string[] | null> {
+    const { runs, generation } = this
+    if (runs === null) return null
+    // As a kept run, it waits for a large write to end (`hold`).
+    while (this.gate.waiting !== null) await this.gate.waiting
+    const compiled = await compileQuery(ctx, structuredClone(query.filter))
+    if (compiled === null) return []
+    const { meaning } = compiled
+    const limit = Math.min(searchLimit(query), meaning?.rootCount ?? Infinity)
+    const above = searchNodeAndAbove(ctx, under)
+    let window = limit + this.margin
+    for (let widened = 0; widened < 3; widened++) {
+      const fetch = meaning === null ? window : Math.max(window, MEANING_POOL_LIMIT)
+      const matches = await runs(compiled.filter, fetch, meaning)
+      if (matches === null || generation !== this.generation) return null
+      const order = orderOf(meaning)
+      const ordered = meaning === null ? matches : [...matches].sort((a, b) => (order(a, b) ? -1 : order(b, a) ? 1 : 0))
+      const candidates = ordered.filter((m) => !above.has(m.id)).map((m) => m.id)
+      const reached = liveAmong(ctx.db, candidates)
+      const ids = candidates.filter((id) => reached.has(id))
+      if (matches.length < fetch || ids.length >= limit) return ids.slice(0, limit)
+      window += limit - ids.length + this.margin
+    }
+    return null
+  }
+
+  /**
    * How many results the node's query holds now, read in memory (FX3,
    * docs/plans/fx3-picking-and-pointing.md 2.3, a search node's count in the
    * formula picker): its matches kept current, less the node and the blocks
