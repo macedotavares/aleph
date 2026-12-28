@@ -154,8 +154,16 @@ export function installSwap(s: SessionOpen): void {
     } else if (s.dirty) {
       s.saveOrMerge()
     }
-    if (s.stopped) {
+    // Or that save met files the reload refused, and built the index again from them by this load: it stays (#2081).
+    if (s.stopped || s.indexLoad === LOAD_STAMP) {
       removeIndex(s.dir, name)
+      return
+    }
+    // A node renamed meanwhile, its holders' files behind: the swap would read a name they still hold as a label of
+    // your own. The built index goes, and another is built once they are caught up (#2082).
+    if (s.writer.labelsBehind()) {
+      removeIndex(s.dir, name)
+      s.rebuildOwed = true
       return
     }
     const swapStart = performance.now()
