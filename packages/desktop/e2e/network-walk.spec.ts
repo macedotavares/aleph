@@ -64,7 +64,7 @@ test('Bob accepts, moves the node into his outline, and History restores a versi
     await section(bob, 'Network')
     await button(request(bob, 'Notes on fermentation'), 'Accept').click()
     await moveTo(bob, bob.page.locator('.hoist-title'), 'Recipes to try')
-    await expect(bob.page.getByText('It’s in your outline, and in your files')).toBeVisible()
+    await expect(bob.page.getByText('Placed in Recipes to try')).toBeVisible()
 
     await openFromNetwork(alice, 'Notes on fermentation', 'Kimchi')
     await typeAfter(bob, 'Sourdough', ', rye')

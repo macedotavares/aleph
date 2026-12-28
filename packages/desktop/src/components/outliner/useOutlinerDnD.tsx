@@ -619,7 +619,7 @@ export function useOutlinerDnD({
         return
       }
       const under = target.newParentId
-      await placeDropped(state.draggedBlockIds, under, placeOfDrop(target, await localDataService.getChildren(under), state.placementIds))
+      await placeDropped(state.draggedBlockIds, under, placeOfDrop(target, await localDataService.getChildren(under), state.placementIds), target.intoCollapsed !== true)
       const opens = hostToOpen(target, target.newParentPlacementId)
       if (opens) collapseRef.current.ensureExpanded(opens)
     }

@@ -4,10 +4,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { formatOrgWebLink, parsePageAddress, referenceAddress, type NetworkPerson, type PublicNode, type RemoteReference } from '@aleph/shared'
 import type { FollowedNode } from '../lib/following-view.js'
-import { PLACE_WORDS } from '../lib/network-words.js'
+import { sayPlaced } from '../lib/place-shared.js'
 import { headOf, headsSnapshot, subscribeRemoteNodes } from '../lib/remote-nodes.js'
 import { shareIpc } from '../lib/shared-ipc.js'
-import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { publishedCalls } from './usePublished.js'
 import { allowInstance } from './useRemoteNode.js'
@@ -80,5 +79,5 @@ export async function placePublic(reference: RemoteReference, name: string, unde
   )
   // Its rows are read now, so the whole of it stays if its author stops sharing it.
   void publishedCalls.remoteUnder(reference, reference.id, 0)
-  showToast(PLACE_WORDS.done)
+  await sayPlaced(under)
 }

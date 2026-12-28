@@ -121,8 +121,11 @@ test('a node shared with Bob takes no button to place it: a drag to the page bes
     await bob.page.mouse.up()
     await expect(side.locator('.outline-item-row', { hasText: 'Notes on fermentation' })).toBeVisible()
     await expect(listed(bob, 'Notes on fermentation')).toBeVisible()
+    // It landed in sight: nothing is said of it.
+    await expect(bob.page.getByText(/^Placed in/)).toHaveCount(0)
 
     await moveTo(bob, listed(bob, 'Walks to take'), 'Recipes to try')
+    await expect(bob.page.getByText('Placed in Recipes to try')).toBeVisible()
     await expect(listed(bob, 'Walks to take')).not.toContainText('not in your outline')
   })
 })
