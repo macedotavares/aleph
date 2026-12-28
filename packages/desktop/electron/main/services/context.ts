@@ -284,6 +284,8 @@ export interface KeptOrder {
   length: number
   /** A row's index, by its placement or by its block's first row; -1 when it isn't in the list. */
   indexOf(id: string, byBlock: boolean): number
+  /** The index of each of `blocks` that is in the list, found in one pass. */
+  places(blocks: ReadonlySet<string>): Map<string, number>
   /** The rows from `start`, `count` of them at most: each one's placement, its group, and whether it heads it. */
   window(start: number, count: number): Array<{ placement: string; group: ViewGroup | null; headed: boolean }>
   /** Where the group holding the row at `index` starts: what a numbered window counts from. */
@@ -334,9 +336,12 @@ export interface FiltersPort {
 }
 
 /** A filtered list as its readers take it. */
-interface KeptFilterView {
-  /** Every row under the list, by its id. */
-  readonly rows: ReadonlyMap<string, { readonly block: string }>
+export interface KeptFilterView {
+  readonly list: string
+  /** The `:FILTER_QUERY:` it was built for. */
+  readonly query: string
+  /** Every row under the list, by its id, with its parent and the rows it stands under there. */
+  readonly rows: ReadonlyMap<string, { readonly block: string; readonly parentBlock: string; readonly parents: Iterable<string | null> }>
   /** The rows the query matches. */
   readonly matchedRows: number
   /** Each list's shown rows, by its block. */

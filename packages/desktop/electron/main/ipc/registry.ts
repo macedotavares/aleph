@@ -397,7 +397,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_children: (c, x) => childRows.getChildren(c, a(x, 'parentId')),
   get_child_under: (c, x) => childRows.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
   get_children_of: (c, x) => childRows.getChildrenOf(c, a(x, 'parentIds')),
-  read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads')),
+  read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads'), a(x, 'held')),
   hold_filter_row: (c, x) => {
     listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row'))
   },

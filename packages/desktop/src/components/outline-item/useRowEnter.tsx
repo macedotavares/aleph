@@ -2,11 +2,24 @@
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { serializeEditorDOM, setEditorContent } from '../../lib/editor-dom.js'
-import { OPTIONS_KIND, newBlockId, splitEdit, linesEdit, pastedOrigins, configSplitEdit, configSplitRefused, slotEdit, type Split, now } from '@aleph/shared'
+import {
+  OPTIONS_KIND,
+  newBlockId,
+  splitEdit,
+  linesEdit,
+  pastedOrigins,
+  configSplitEdit,
+  configSplitRefused,
+  listKey,
+  slotEdit,
+  type Split,
+  now,
+} from '@aleph/shared'
 import { madeUnderKnown } from '../../lib/child-tags.js'
 import { editAtKey } from '../../services/outline-edit.js'
 import { historyStore, recordSetTaskState } from '../../services/history/index.js'
 import { localDataService } from '../../services/local-data-service.js'
+import { inFile, madeBeside, plainRow } from '../../lib/file-order.js'
 import { createRowAt } from '../../lib/new-row.js'
 import { holdEnterTyping } from '../../lib/enter-hold.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
@@ -149,17 +162,17 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         if (under !== null && takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
           const at = now()
           const madeId = newBlockId(at)
+          const own = where === 'first' ? shownList(item.block.id) : undefined
           const split: Split = {
-            row: { ...item, placement },
-            list: siblings,
-            children: where === 'first' ? (shownList(item.block.id) ?? null) : null,
+            row: plainRow({ ...item, placement }),
+            list: inFile(siblings, hiddenIn(listKey(parentBlockId)), parentBlockId),
+            children: own === undefined ? null : inFile(own, hiddenIn(item.block.id), item.block.id),
             head,
             tail,
             before: divRef.current ? serializeEditorDOM(divRef.current) : item.block.content,
             where,
             made: { blockId: madeId, placementId: madePlacementId, at },
             task: taskState !== null ? 'todo' : null,
-            hidden: hiddenIn,
             under: takes,
           }
           const made = configRow === null ? splitEdit(split) : configSplitEdit(configRow, split)
@@ -167,7 +180,12 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
           // it at once, with no fade (lib/row-presence.ts).
           if (
             made !== null &&
-            editAtKey({ label: 'enter-split', ...made, primaryBlockId: item.block.id, ...(tail !== '' && where !== 'above' ? { still: [madeId] } : {}) })
+            editAtKey({
+              label: 'enter-split',
+              ...madeBeside(made, under, where === 'first' ? { end: 'first' } : where === 'after' ? { after: item.block.id } : { before: item.block.id }, own),
+              primaryBlockId: item.block.id,
+              ...(tail !== '' && where !== 'above' ? { still: [madeId] } : {}),
+            })
           ) {
             // The row keeps its tail until the list shows the new row, and
             // drops it in that commit (the layout effect below).
@@ -335,14 +353,13 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         const at = now()
         for (const m of ids) m.blockId = newBlockId(at)
         const made = linesEdit({
-          row: { ...item, placement },
-          list: siblings,
+          row: plainRow({ ...item, placement }),
+          list: inFile(siblings, hiddenIn(listKey(parentBlockId)), parentBlockId),
           content: joinContent(head, textToContent(lines[0] ?? '', workspaceFormulaOptions())),
           before,
           contents,
           made: ids,
           at,
-          hidden: hiddenIn,
           under: takes,
           // Text from outside Aleph: a row it alone wrote is marked pasted (F6).
           pasted: { tail },
@@ -353,7 +370,12 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         if (
           made !== null &&
           last?.kind === 'create' &&
-          editAtKey({ label: 'paste-multi-line', ...made, primaryBlockId: item.block.id, caretBefore: contentToVisibleText(head).length })
+          editAtKey({
+            label: 'paste-multi-line',
+            ...madeBeside(made, parentBlockId, { after: item.block.id }),
+            primaryBlockId: item.block.id,
+            caretBefore: contentToVisibleText(head).length,
+          })
         ) {
           // The caret goes to the end of the last row made.
           ctx.requestFocus(last.blockId)

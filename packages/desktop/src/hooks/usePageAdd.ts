@@ -14,6 +14,7 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { madeUnderKnown, readMadeUnder } from '../lib/child-tags.js'
+import { inFile, lastInFile, madeBeside, plainBlock } from '../lib/file-order.js'
 import { rowAt, type HeldList } from '../lib/held-list.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { editAtKey } from '../services/outline-edit.js'
@@ -70,15 +71,17 @@ function useEndAtKey({ hoistedBlockId, hoistedBlock, hoistStack, tagContext, par
     if (takes === undefined) return false
     const held = heldRef.current
     // A long list's last row, where a window holds it (EA10).
-    const last = partial ? (held.length === 0 ? null : rowAt(held, held.length - 1)) : (pageItems[pageItems.length - 1] ?? null)
+    const shownLast = partial ? (held.length === 0 ? null : rowAt(held, held.length - 1)) : (pageItems[pageItems.length - 1] ?? null)
+    // The page's last row in the file, where a view shows another last, or some rows are left out.
+    const last = shownLast === undefined ? undefined : lastInFile(inFile(pageItems, hiddenIn(hoistedBlockId), hoistedBlockId))
     const at = now()
     const madeId = newBlockId(at)
     const placementId = crypto.randomUUID()
     // A row a tag's Template gives rows to shows them where it opens as it's
     // made: the main process's way, which reads them, as for Enter.
     if (takes !== null && takes.facts.children > 0 && !isCollapsed(placementId)) return false
-    const made = lastChildEdit(hoistedBlock, last, { blockId: madeId, placementId, at }, hiddenIn, takes)
-    if (made === null || !editAtKey({ label: 'createBlock', ...made, primaryBlockId: madeId })) return false
+    const made = lastChildEdit(plainBlock(hoistedBlock), last, { blockId: madeId, placementId, at }, hiddenIn, takes)
+    if (made === null || !editAtKey({ label: 'createBlock', ...madeBeside(made, hoistedBlockId, { end: 'last' }), primaryBlockId: madeId })) return false
     ctx.requestFocus(madeId)
     return true
   }, [atKeyPage, hoistedBlock, hoistedBlockId, heldRef, partial, pageItems, isCollapsed, hiddenIn, ctx])

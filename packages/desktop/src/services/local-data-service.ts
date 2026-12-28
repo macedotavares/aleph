@@ -90,6 +90,8 @@ import { getTagTextBy, setRowBuilding, setTagTextBy } from '../lib/tag-text-ipc.
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
 import { labelsWaitAgain } from '../lib/labels-waiting.js'
+import { historyScope } from '../lib/history-scope.js'
+import { heldRows } from './held-rows.js'
 import { showTextInEditors } from '../lib/show-outside-text.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
@@ -580,7 +582,13 @@ class ElectronLocalDataService implements LocalDataService {
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   getChildUnder(parentId: string, blockId: string) { return ipc.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: Array<string | null>) { return ipc.getChildrenOf(parentIds) }
-  readChildrenWindows(reads: ChildrenWindowRead[]) { return ipc.readChildrenWindows(reads) }
+  async readChildrenWindows(reads: ChildrenWindowRead[]) {
+    // A past version of a node reads as it was: nothing is added there.
+    if (historyScope() !== null) return ipc.readChildrenWindows(reads)
+    const windows = await ipc.readChildrenWindows(reads, heldRows.sent())
+    heldRows.heard(reads, windows)
+    return windows
+  }
   getListCounts(ids: string[]) { return ipc.getListCounts(ids) }
   holdFilterRow(list: string, row: string | null) { return ipc.holdFilterRow(list, row) }
   applyConnectionOps(ops: WorkspaceOp[], app: string | null) { return ipc.applyConnectionOps(ops, app) }
@@ -844,7 +852,10 @@ class ElectronLocalDataService implements LocalDataService {
   fileCapture(draft: CaptureDraft) { return ipc.fileCapture(draft) }
   getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
   viewFieldIds(blockId: string) { return ipc.viewFieldIds(blockId) }
-  setBlockView(blockId: string, view: BlockView | null) { return ipc.setBlockView(blockId, view) }
+  setBlockView(blockId: string, view: BlockView | null) {
+    heldRows.viewSet(blockId)
+    return ipc.setBlockView(blockId, view)
+  }
   executeSearchQuery(blockId: string, query: SearchQuery) {
     return ipc.executeSearchQuery(blockId, query)
   }

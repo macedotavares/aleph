@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1117, most imported first.
+Showing 50 of 1128, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 286 files
+- `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 113 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
@@ -21,7 +21,7 @@ Showing 50 of 1117, most imported first.
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
-- `Block` (interface) packages/shared/src/types/block.ts, 38 files
+- `Block` (interface) packages/shared/src/types/block.ts, 39 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 38 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
@@ -35,7 +35,7 @@ Showing 50 of 1117, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 26 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
@@ -147,10 +147,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2242, most imported first.
+Showing 60 of 2248, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 175 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 174 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 176 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 175 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 64 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -212,7 +212,7 @@ Showing 60 of 2242, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2379, most imported first.
+Showing 60 of 2403, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -243,11 +243,11 @@ Showing 60 of 2379, most imported first.
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
+- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
-- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files

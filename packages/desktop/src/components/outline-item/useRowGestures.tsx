@@ -26,6 +26,7 @@ import {
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
 import { localDataService } from '../../services/local-data-service.js'
+import { madeFirst, withOwnRows } from '../../lib/file-order.js'
 import { createRowAt, keyAt } from '../../lib/new-row.js'
 import { materializeSearchAsPlain } from '../../services/search-node.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
@@ -116,7 +117,10 @@ export function useRowGestures(
       if (takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
         const at = now()
         const madeId = newBlockId(at)
-        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: madePlacementId, at }, wrapper, hiddenIn, takes)
+        // Rows the window holds, or none where its view hides none it could count.
+        const held = heldList(item.block.id)
+        const from = withOwnRows(row, held, hiddenIn(item.block.id))
+        const made = madeFirst(childEdit(from.row, from.own, { blockId: madeId, placementId: madePlacementId, at }, wrapper, hiddenIn, takes), held)
         if (made !== null && editAtKey({ label: 'shift-enter-create-child', ...made, primaryBlockId: item.block.id })) {
           // Forced open so the new row shows, under the row or its wrapper,
           // which keeps the placement.

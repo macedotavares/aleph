@@ -18,6 +18,7 @@ const row = (id: string, view?: BlockWithPlacement['view']): BlockWithPlacement 
 beforeEach(() => {
   vi.clearAllMocks()
   service.childPlaces.mockResolvedValue(places)
+  service.createBlock.mockResolvedValue(row('new'))
 })
 
 describe('a row made beside another', () => {

@@ -3,6 +3,7 @@ import { LIST_FIRST_WINDOW, type BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { DataVersionContext, useTopicVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
+import { useShownOnPage } from '../contexts/OpenPage.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
 import { NO_HELD, readsOf, type HeldList } from '../lib/held-list.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -75,6 +76,8 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
     () => (enabled ? registerChildrenList(key, readOptions) : undefined),
     [key, registerChildrenList, enabled, readOptions],
   )
+
+  useShownOnPage(key, within !== undefined, enabled)
 
   // A bump fetches the lists it touches before notifying them, and a hoist
   // primes the list it opens (`DataVersion`). Read here, in the render the

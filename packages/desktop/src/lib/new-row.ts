@@ -4,7 +4,20 @@
 // held whole, that hides none: a new row's key is worked out by the main
 // process, and a moved row's from every row the parent holds.
 
-import { generateKeyBetween, generateNKeysBetween, present, type BlockWithPlacement, type NewRowPlace, type Placement } from '@aleph/shared'
+import {
+  generateKeyBetween,
+  generateNKeysBetween,
+  listKey,
+  present,
+  type BlockWithPlacement,
+  type KeyEdit,
+  type MadeBeside,
+  type NewRowPlace,
+  type Placement,
+} from '@aleph/shared'
+import { dropBefore, inFile as fileList, madeBeside, type Beside } from './file-order.js'
+import { bridgeShownList } from '../services/data-version-bridge.js'
+import { heldRows } from '../services/held-rows.js'
 import { localDataService } from '../services/local-data-service.js'
 
 /** Where a new row goes: right after or before a row, or first or last under its parent. */
@@ -19,8 +32,19 @@ function inFile(place: RowPlace): NewRowPlace {
 }
 
 /** A row under `parentId` at `place`, holding `content`, recorded in the open undo step. */
-export function createRowAt(parentId: string, place: RowPlace, content = '', origin?: string): Promise<BlockWithPlacement> {
-  return localDataService.createBlock(content, null, parentId, UNUSED_KEY, { ...inFile(place), ...(origin === undefined ? {} : { origin }) })
+export async function createRowAt(parentId: string, place: RowPlace, content = '', origin?: string): Promise<BlockWithPlacement> {
+  const made = await localDataService.createBlock(content, null, parentId, UNUSED_KEY, { ...inFile(place), ...(origin === undefined ? {} : { origin }) })
+  holdRowsAt(parentId, [made.block.id], 'after' in place ? { after: place.after.blockId } : 'before' in place ? { before: place.before.blockId } : place)
+  return made
+}
+
+/**
+ * Rows a gesture put at a place you chose, by block, in a list a view sorts,
+ * groups or filters: they stay there until their page is next opened
+ * (`services/held-rows.ts`). Said before the bump that lands them.
+ */
+export function holdRowsAt(parentId: string | null, blockIds: readonly string[], beside: MadeBeside): void {
+  heldRows.hold(parentId, blockIds, beside, bridgeShownList(listKey(parentId)))
 }
 
 /** Keys for `count` rows moved into `parentId`: right after or right before the row at a placement, or first or last; last when that row is gone. */
@@ -55,4 +79,42 @@ export function placeOfDrop(at: DroppedAt, list: readonly BlockWithPlacement[], 
   const ordered = list.some((row) => row.view?.sorted === true || (row.view?.group ?? null) !== null)
   if (ordered && after !== null && !dragged.includes(after)) return { after }
   return before === null ? { end: 'last' } : { before }
+}
+
+/** A drop into a list as the window holds it (`shown`), for the rule that makes its edit: the list by the file, and the row the moves go before. */
+export function dropInFile(
+  at: DroppedAt & { newParentId: string },
+  shown: readonly BlockWithPlacement[] | undefined,
+  hidden: readonly string[] | undefined,
+  dragged: readonly string[],
+) {
+  if (shown === undefined) return { list: null, before: at.insertBeforePlacementId }
+  const list = fileList(shown, hidden, at.newParentId)
+  return { list, before: dropBefore(list, placeOfDrop(at, shown, dragged)) }
+}
+
+/** The edit of a drop, its rows staying where they were dropped: by the line, or last in the wrapper it made. Null for none. */
+export function madeByDrop(
+  made: KeyEdit | null,
+  at: DroppedAt & { newParentId: string },
+  shown: readonly BlockWithPlacement[] | undefined,
+  dragged: readonly string[],
+): Beside<KeyEdit> | null {
+  const into = made?.edit.ops.at(-1)
+  if (made === null || into?.kind !== 'move') return null
+  return madeBeside(made, into.to.parentId, into.to.parentId === at.newParentId ? besideDrop(at, shown ?? [], dragged) : { end: 'last' }, shown)
+}
+
+/** Rows dropped the main process's way, held where the line was. */
+export function holdDropped(at: DroppedAt, parentId: string, blockIds: readonly string[], dragged: readonly string[]): void {
+  holdRowsAt(parentId, blockIds, besideDrop(at, bridgeShownList(parentId) ?? [], dragged))
+}
+
+/** The row dropped rows stay beside, by block: the one above the line, or the one below it; the list's end when it stood by neither. */
+export function besideDrop(at: DroppedAt, shown: readonly BlockWithPlacement[], dragged: readonly string[]): MadeBeside {
+  const block = (placementId: string | null | undefined) =>
+    placementId == null || dragged.includes(placementId) ? undefined : shown.find((row) => row.placement.id === placementId)?.block.id
+  const [above, below] = [block(at.insertAfterPlacementId), block(at.insertBeforePlacementId)]
+  if (above !== undefined) return { after: above }
+  return below === undefined ? { end: 'last' } : { before: below }
 }

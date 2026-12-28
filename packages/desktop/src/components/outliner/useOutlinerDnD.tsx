@@ -18,7 +18,8 @@ import {
   recordMovePlacement,
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
-import { keyAt, placeOfDrop, type DroppedAt } from '../../lib/new-row.js'
+import { dropInFile, holdDropped, keyAt, madeByDrop, placeOfDrop, type DroppedAt } from '../../lib/new-row.js'
+import { plainRow } from '../../lib/file-order.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
@@ -618,7 +619,8 @@ export function useOutlinerDnD({
     async function performPlacementToPlacement(state: DragState, target: PlacementTarget) {
       // A drag within a sorted list can't show where the rows went: it asks
       // to turn the sort off first (V1, docs/plans/views.md). Rows dragged
-      // in from elsewhere land in their sorted place.
+      // in from elsewhere stay where they were dropped until the page is
+      // next opened (backlog #2153).
       const within = state.startParentBlockIds.every((p) => p === target.newParentId)
       if (within && !(await moveIntoSortedList(target.newParentId))) { forgetDropOrigins(); return }
       // The typing before the drag is its own step, undone after the drop's,
@@ -668,6 +670,7 @@ export function useOutlinerDnD({
         // The next one goes right after it: the run keeps its order.
         place = { after: placementId }
       }
+      holdDropped(at, newParentId, state.draggedBlockIds, state.placementIds)
 
       // The host opens before the lists refresh, so its rows arrive in the
       // same commit as the source list's (DataVersion's one-commit rule):
@@ -698,7 +701,9 @@ export function useOutlinerDnD({
         if (parentRow === undefined) return false
       }
       const wrapper = parentRow?.isClone === true ? wrapperFor(parentRow) : undefined
-      const made = dropEdit(rows as NonNullable<(typeof rows)[number]>[], target.newParentId, parentRow, held(target.newParentId) ?? null, target.insertBeforePlacementId, wrapper, hiddenIn)
+      const shown = held(target.newParentId)
+      const { list, before } = dropInFile(target, shown, hiddenIn(target.newParentId), state.placementIds)
+      const made = madeByDrop(dropEdit(rows as NonNullable<(typeof rows)[number]>[], target.newParentId, parentRow === null || list === null ? parentRow : plainRow(parentRow), list, before, wrapper, hiddenIn), target, shown, state.placementIds)
       if (made === null) return false
       // The typing before the drag is its own step, undone after the drop's.
       flushTextEdit()

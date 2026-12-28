@@ -404,6 +404,11 @@ export class ListKeeper implements ListsPort {
         const entry = byBlock ? list.byBlock.get(id) : undefined
         return byBlock ? (entry === undefined ? -1 : list.entries.indexOf(entry)) : list.entries.findIndex((e) => e.placement === id)
       },
+      places: (blocks) => {
+        const out = new Map<string, number>()
+        if (blocks.size > 0) list.entries.forEach((entry, i) => blocks.has(entry.block) && out.set(entry.block, i))
+        return out
+      },
       window: (start, count) => {
         const from = Math.max(0, start)
         const shown = list.entries.slice(from, Math.max(from, from + count))

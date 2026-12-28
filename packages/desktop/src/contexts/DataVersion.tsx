@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp, present, now as clockNow } from '@aleph/shared'
+import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MadeBeside, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp, present, now as clockNow } from '@aleph/shared'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
@@ -14,7 +14,9 @@ import { forgetMadeUnder } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
-import { fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, NO_HELD, readsFor, readsOf, runAt, sameHeld, windowsOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
+import { fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, listsMoved, tickedAway, NO_HELD, readsFor, readsOf, runAt, sameHeld, windowsOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
+import { landViewed, madeUnderParent, placedAgain } from '../lib/viewed-landing.js'
+import { heldRows } from '../services/held-rows.js'
 import { historyStore } from '../services/history/history-store.js'
 
 /**
@@ -273,6 +275,8 @@ export interface EditLanding {
    * view gives them with them.
    */
   overrides?: ReadonlyMap<string, readonly BlockWithPlacement[]>
+  /** The rows it makes stay beside a row of a list, by the list's key, whatever its view says of them (#2153). */
+  hold?: { list: string; beside: MadeBeside }
 }
 
 const GLOBAL_TOPIC = '*'
@@ -640,17 +644,19 @@ export function DataVersionProvider({
     const held = new Map<string, HeldList>(keys.map((key, i) => [key, present(lists[i])]))
     const current = new Map<string, readonly BlockWithPlacement[]>(keys.map((key, i) => [key, present(lists[i]).rows]))
     for (const e of later) {
-      for (const [key, rows] of applyOutlineOps(current, e.ops, e.rows)) current.set(key, rows)
+      const changed = applyOutlineOps(current, e.ops, e.rows)
       // A list read ahead with the edit made is that list then: nothing
       // changed it since, or the read ahead would have gone.
-      for (const [key, rows] of e.overrides) if (current.has(key)) current.set(key, rows)
+      for (const [key, rows] of e.overrides) if (current.has(key)) changed.set(key, [...rows])
+      for (const [key, rows] of landViewed(changed, current, e.ops, heldRows.runsOf, e.overrides)) if (current.has(key)) current.set(key, rows)
     }
     // A long list takes the edit where its windows can place it, and is
     // left as read where they can't: the edit's own landing reads it again.
     return keys.map((key) => {
       const was = present(held.get(key))
       const rows = present(current.get(key))
-      return rows === was.rows ? was : (fitEdit(was, [...rows]) ?? was)
+      const fit = rows === was.rows ? was : fitEdit(was, [...rows])
+      return fit === null || fit === was ? was : placedAgain(fit)
     })
   }, [])
 
@@ -1445,21 +1451,16 @@ export function DataVersionProvider({
     // A done task put where a view may keep it out of sight is the main
     // process's to place.
     if (movesDoneOutOfSight(held, ops, rows)) return null
-    const changed = applyOutlineOps(held, ops, rows)
-    for (const [key, list] of options.overrides ?? []) changed.set(key, [...list])
+    const plain = applyOutlineOps(held, ops, rows)
+    for (const [key, list] of options.overrides ?? []) plain.set(key, [...list])
+    // The rows it adds beside a row, in a list a view places: they stay there while the page is open (#2153).
+    const { hold } = options
+    const holding = hold === undefined ? null : heldRows.planned(hold.list, madeUnderParent(ops, hold.list), hold.beside, held.get(hold.list) ?? [])
+    const changed = landViewed(plain, held, ops, (key) => (key === hold?.list ? (holding ?? []) : heldRows.runsOf(key)), options.overrides)
     if (changed.size === 0) return null
     // A task ticked done leaves a list whose view hides it: its position is
     // one the list hides now.
-    for (const op of ops) {
-      if (op.kind !== 'task' || op.after !== 'done') continue
-      for (const [key, list] of changed) {
-        const gone = held.get(key)?.find((r) => r.block.id === op.blockId)
-        if (gone === undefined || list.some((r) => r.placement.id === gone.placement.id)) continue
-        const now = hiddenRows.current.get(key) ?? new Set<string>()
-        now.add(gone.placement.position)
-        hiddenRows.current.set(key, now)
-      }
-    }
+    for (const [key, position] of tickedAway(held, changed, ops)) hiddenRows.current.set(key, (hiddenRows.current.get(key) ?? new Set()).add(position))
     const live = options.live
     if (live !== undefined) {
       for (const [key, rows] of changed) {
@@ -1469,15 +1470,7 @@ export function DataVersionProvider({
     }
     // A moved row mounts again under its new parent, and its open lists with
     // it: they mount full, as they were.
-    const under = new Set<string>()
-    const walk = (key: string) => {
-      const rows = held.get(key)
-      if (rows === undefined || under.has(key)) return
-      under.add(key)
-      for (const row of rows) walk(row.block.id)
-    }
-    for (const op of ops) if (op.kind === 'move') walk(op.blockId)
-    for (const key of [...under, ...(options.keep ?? [])]) {
+    for (const key of [...listsMoved(held, ops), ...(options.keep ?? [])]) {
       const rows = held.get(key)
       if (!changed.has(key) && rows !== undefined) changed.set(key, [...rows])
     }
@@ -1488,12 +1481,17 @@ export function DataVersionProvider({
     for (const [key, rows] of changed) {
       const was = partial.get(key)
       if (was === undefined) {
-        landed.set(key, heldWhole(rows))
+        landed.set(key, placedAgain(heldWhole(rows)))
         continue
       }
       const fit = fitEdit(was, rows)
       if (fit === null) return null
-      landed.set(key, fit)
+      landed.set(key, placedAgain(fit))
+    }
+    if (hold !== undefined && holding !== null) heldRows.keep(hold.list, holding)
+    for (const op of ops) {
+      if (op.kind === 'reify') heldRows.swapped(op.canonicalId, op.wrapperId)
+      if (op.kind === 'unwrap') heldRows.swapped(op.wrapperId, op.canonicalId)
     }
     const seq = ++editSeq.current
     const keys = [...changed.keys()]

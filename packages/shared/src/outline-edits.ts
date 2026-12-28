@@ -1308,30 +1308,33 @@ function applyCreate(op: Pick<CreateOp, 'placementId' | 'parentId'>, held: HeldL
  * tags do.
  */
 function applyText(op: TextOp, held: HeldLists): void {
+  changeShown(held, op.blockId, (r) => rowWithText(r, op))
+}
+
+/** A row showing `op`'s block, once its text is written. */
+export function rowWithText(r: BlockWithPlacement, op: TextOp): BlockWithPlacement {
   const linked = idLinks(op.content)
-  changeShown(held, op.blockId, (r) => {
-    const block = { ...r.block, ...landedKind(op, r.block.kind), content: op.content, updatedAt: op.at }
-    if (r.facts === undefined) return { ...r, block }
-    const tints = r.facts.links
-    // In the order the links table lists them, by node.
-    const links: Record<string, string[] | null> = {}
-    for (const id of linked) {
-      const tags = id in tints ? tints[id] : op.links?.[id]
-      if (tags !== undefined) links[id] = tags
-    }
-    // A paste that fills an empty row sets its origin exactly (F6,
-    // `updateBlock`'s `origin` in the main process).
-    if (op.origin !== undefined) {
-      const { changedBy: _app, origin: _was, ...facts } = r.facts
-      return { ...r, block, facts: { ...facts, ...(op.origin.after !== null ? { origin: op.origin.after } : {}), links } }
-    }
-    // Your text edit says so where the row came from elsewhere, and takes
-    // an app's mark away (F6, `markTextEdit` in the main process).
-    if (op.content === op.before) return { ...r, block, facts: { ...r.facts, links } }
-    const { changedBy: _app, ...facts } = r.facts
-    const origin = facts.origin !== undefined && !facts.origin.endsWith(', edited') ? `${facts.origin}, edited` : facts.origin
-    return { ...r, block, facts: { ...facts, ...(origin !== undefined ? { origin } : {}), links } }
-  })
+  const block = { ...r.block, ...landedKind(op, r.block.kind), content: op.content, updatedAt: op.at }
+  if (r.facts === undefined) return { ...r, block }
+  const tints = r.facts.links
+  // In the order the links table lists them, by node.
+  const links: Record<string, string[] | null> = {}
+  for (const id of linked) {
+    const tags = id in tints ? tints[id] : op.links?.[id]
+    if (tags !== undefined) links[id] = tags
+  }
+  // A paste that fills an empty row sets its origin exactly (F6,
+  // `updateBlock`'s `origin` in the main process).
+  if (op.origin !== undefined) {
+    const { changedBy: _app, origin: _was, ...facts } = r.facts
+    return { ...r, block, facts: { ...facts, ...(op.origin.after !== null ? { origin: op.origin.after } : {}), links } }
+  }
+  // Your text edit says so where the row came from elsewhere, and takes
+  // an app's mark away (F6, `markTextEdit` in the main process).
+  if (op.content === op.before) return { ...r, block, facts: { ...r.facts, links } }
+  const { changedBy: _app, ...facts } = r.facts
+  const origin = facts.origin !== undefined && !facts.origin.endsWith(', edited') ? `${facts.origin}, edited` : facts.origin
+  return { ...r, block, facts: { ...facts, ...(origin !== undefined ? { origin } : {}), links } }
 }
 
 /**
