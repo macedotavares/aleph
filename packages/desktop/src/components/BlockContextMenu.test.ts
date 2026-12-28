@@ -123,7 +123,7 @@ describe('the row menu’s publishing entries', () => {
   it('follows Copy link in the see group, in the order the plan gives', () => {
     const { see } = blockMenuLayout({ ...every, ...publishing })
     expect(see.map((group) => group.map((e) => e.id))).toEqual([
-      ['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'publish', 'publish-changes', 'copy-public-link', 'unpublish'],
+      ['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'share', 'publish', 'publish-changes', 'copy-public-link', 'unpublish'],
     ])
   })
 

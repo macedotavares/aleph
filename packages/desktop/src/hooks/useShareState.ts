@@ -37,6 +37,9 @@ export async function refreshShareState(ids: readonly string[]): Promise<void> {
 /** Whether `id` sits inside a shared node, as last read. The shared node itself doesn't. */
 export const insideSharedNode = (id: string): boolean => inside.get(id) === true
 
+/** Whether `id` was made public in the Share window, where it is changed too. */
+export const madePublicByShare = (id: string): boolean => windowSharedNodes().detailsOf(id)?.audience === 'everyone'
+
 /** Keeps what was read in step while `on`. Mounted once, by `SharingDialogs`. */
 export function useShareStateUpkeep(on: boolean): void {
   useEffect(() => {

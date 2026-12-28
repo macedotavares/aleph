@@ -235,7 +235,20 @@ export function useBlockMenuActions(
     !(definitionTypes?.has(blockId) ?? false) &&
     !(blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) &&
     isPublishedId(blockId)
-  const marked = publishingOn && published !== undefined ? published : null
+  // A day can't be shared, and not known yet counts as one: the answer is read as the row mounts.
+  const shareable =
+    identityAvailable() &&
+    !protectedBlock &&
+    !ANCHOR_BLOCK_IDS.has(blockId) &&
+    calendar === false &&
+    !isTag &&
+    !(definitionTypes?.has(blockId) ?? false) &&
+    !CONTAINER_KINDS.includes(blockKind as BlockKind) &&
+    !insideSharedNode(blockId)
+  // One way to make a node public (docs/plans/network.md, rule 1): Share… wherever it is offered. The entries of N4
+  // stay on a day, and on a node that was published before it was shared.
+  const byShare = shareable && (sharedAs !== undefined || published === undefined)
+  const marked = publishingOn && !byShare && published !== undefined ? published : null
   // The tag that builds a stopped row again, by the name its chip shows.
   const buildTextTag = useTagColorsContext().byId.get(buildStopped?.tag ?? '')
 
@@ -258,13 +271,7 @@ export function useBlockMenuActions(
       if (node === null) return undefined
       return () => { navigateToGraphFocused(node ?? blockId) }
     },
-    share: () => {
-      if (!identityAvailable() || protectedBlock || ANCHOR_BLOCK_IDS.has(blockId)) return undefined
-      // Not known yet counts as a day: the answer is read as the row mounts.
-      if (calendar !== false || isTag || (definitionTypes?.has(blockId) ?? false)) return undefined
-      if (CONTAINER_KINDS.includes(blockKind as BlockKind) || insideSharedNode(blockId)) return undefined
-      return () => { openShare(blockId) }
-    },
+    share: () => (shareable ? () => { openShare(blockId) } : undefined),
     // Every block, a section's anchor included: its link opens its page.
     onCopyLink: () => void navigator.clipboard.writeText(blockUrl(blockId)),
     onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,
@@ -275,7 +282,7 @@ export function useBlockMenuActions(
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,
     onBuildText: buildTextTag === undefined ? undefined : () => void localDataService.setRowBuilding(blockId, true, null),
     buildTextTag: buildTextTag === undefined ? undefined : displayTagName(buildTextTag),
-    onPublish: publishable && published === undefined ? () => { openPublish(blockId) } : undefined,
+    onPublish: publishable && !byShare && published === undefined ? () => { openPublish(blockId) } : undefined,
     onPublishChanges: marked !== null && publishedState === 'changed' ? () => { openPublish(blockId, undefined, marked) } : undefined,
     onCopyPublicLink: marked !== null ? () => void copyPublicLink(blockId, marked) : undefined,
     onUnpublish: marked !== null ? () => { openPublish(blockId, 'unpublish', marked) } : undefined,
