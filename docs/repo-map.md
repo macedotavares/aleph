@@ -234,7 +234,7 @@ Showing 60 of 2478, most imported first.
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
-- `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
+- `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 13 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files

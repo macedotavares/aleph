@@ -5,7 +5,7 @@
 // ends leaves behind.
 
 import type { MemberRole, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, NodeAudience, NodesApart, PublicKeyHex } from '@aleph/shared'
-import { originOf, plainInline, withoutLinksTo } from '@aleph/shared'
+import { originOf, plainInline } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
@@ -13,6 +13,7 @@ import type { Ctx } from '../services/context.js'
 import { compactUnwritten } from '../org-sync/compact.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { getOrCreateToday } from '../services/calendar-dates.js'
+import { blockLabel } from '../services/code-blocks.js'
 import { createPlacement } from '../services/placement-edits.js'
 import { pasteRows } from '../services/paste-rows.js'
 import { positionAfterLast } from '../services/positions.js'
@@ -275,7 +276,7 @@ export class Network {
     }
     const theirs = state.owner !== this.host.you
     const out = [...names.values()].filter((content) => !theirs || content === undefined)
-    const labels = out.flatMap((content) => (content === undefined ? [] : [withoutLinksTo(content.split('\n')[0] ?? '', () => true).trim()]))
+    const labels = out.flatMap((content) => (content === undefined ? [] : [blockLabel(content, null)]))
     return { count: out.length, labels: labels.slice(0, 3) }
   }
 
