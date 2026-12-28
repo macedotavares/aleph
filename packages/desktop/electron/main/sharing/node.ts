@@ -28,6 +28,7 @@ import { CheckpointAway } from './checkpoint-away.js'
 import { KeptSeed } from './seed-cut.js'
 import { UnsentChanges } from './unsent.js'
 import type { RelayClient, RelayEvent, Wait } from './relay-client.js'
+import { LastRelease } from './last-release.js'
 import type { SharedDocument } from './shared-document.js'
 import type { Touched } from './touched.js'
 
@@ -111,6 +112,8 @@ export class LiveNode {
   readonly seed: KeptSeed
   /** A later checkpoint's snapshot, while the jobs process cuts it and until it is sent (`checkpoint-away.ts`). */
   readonly away: CheckpointAway
+  /** What someone who came by a view link sees: the last release (`last-release.ts`). */
+  readonly release: LastRelease
   /** This computer's changes that wait for the relay, for the "not yet sent" mark. */
   readonly unsent: UnsentChanges
   private line: Promise<void> = Promise.resolve()
@@ -128,6 +131,7 @@ export class LiveNode {
     this.seen = state.heard.record
     this.seed = new KeptSeed(dir)
     this.away = new CheckpointAway(dir)
+    this.release = new LastRelease(dir, state, document, host.actor.person)
     this.unsent = new UnsentChanges({
       clock: host.clock,
       wait: host.wait,
@@ -392,7 +396,11 @@ export class LiveNode {
     const before = document.version()
     let ids: string[]
     try {
-      ids = document.take(record.bytes)
+      const { at } = this.release
+      const bytes = this.release.pass(record.bytes)
+      ids = bytes === null ? [] : document.take(bytes)
+      // The windows say which release they show, or that this person is in the node now.
+      if (this.release.at !== at) this.host.emit({ kind: 'changed' })
     } catch {
       // why: bytes Loro can't read change nothing; the record is passed over as a refused one is.
       this.host.note('record', 'unreadable')
@@ -477,6 +485,7 @@ export class LiveNode {
     this.host.client(this.state.relay).unfollow(this.state.room)
     this.away.drop()
     this.save()
+    this.release.stop()
     this.document.close()
     for (const key of this.keys.epochs.values()) key.fill(0)
     this.keys.node?.fill(0)

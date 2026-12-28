@@ -413,6 +413,8 @@ export interface SharedNodeDetails {
   ended: boolean
   /** Who gets in beside the people named, as the owner set it. */
   audience: NodeAudience
+  /** The last release for whoever reads by the link, while the link gives that: when it was made, and how many nodes changed since. For the owner, and for a reader, to whom nothing did. */
+  released?: { at: number; changed: number }
   /**
    * This computer holds the node's key, with which the owner invites (D23).
    * False for a member who isn't the owner, and on an owner's other computer

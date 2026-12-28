@@ -12,11 +12,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 1269, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 292 files
-- `now` (function) packages/shared/src/clock.ts, 142 files
+- `now` (function) packages/shared/src/clock.ts, 144 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 109 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 84 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 85 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -216,7 +216,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2489, most imported first.
+Showing 60 of 2492, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 189 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 186 files
@@ -247,6 +247,7 @@ Showing 60 of 2489, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 11 files
+- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 10 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
@@ -254,7 +255,6 @@ Showing 60 of 2489, most imported first.
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 9 files
-- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 9 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 9 files
@@ -281,7 +281,7 @@ Showing 60 of 2489, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2590, most imported first.
+Showing 60 of 2591, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 77 files

@@ -62,6 +62,7 @@ import { LiveNode, type NodeHost, type SharingEvent } from './node.js'
 import { relayClient, type Dial, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode } from './rows.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
+import { releaseShown } from './release-shown.js'
 import { openSharedDocument, peersIn } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
 import { offerVersions } from './versions.js'
@@ -870,6 +871,7 @@ export class SharingService {
       placed: isPlaced(ctx.db, state.node),
       ended: state.ended !== undefined,
       audience: node.document.audience(),
+      ...releaseShown(node),
       relay: state.relay,
       online: this.clients.get(state.relay)?.client.online ?? false,
       opened: state.opened,

@@ -6,7 +6,7 @@
 // A prototype (board note 2152): its words and its look are placeholders.
 
 import { useState, type ReactNode } from 'react'
-import type { NetworkPerson, SharedNodeDetails } from '@aleph/shared'
+import { now, type NetworkPerson, type SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useFollowed } from '../hooks/useFollowing.js'
 import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
@@ -154,7 +154,7 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         {page.withMe.length === 0 && <EmptyState size="list">Nodes people share with you show here.</EmptyState>}
         <ul className="network-list">
           {page.withMe.map((node) => (
-            <NodeRow key={node.node} node={node} about={sharedBy(node)} onOpen={onOpen}>
+            <NodeRow key={node.node} node={node} about={sharedBy(node, now())} onOpen={onOpen}>
               <SharedNodeActions node={node} act={page.act} />
             </NodeRow>
           ))}

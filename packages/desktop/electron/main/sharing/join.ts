@@ -236,6 +236,7 @@ export class Joins {
       since: { records: 0, bytes: 0 },
       seeded: true,
       stage: 'joining',
+      ...(kept === undefined ? {} : { link: true as const }),
     }
     makeNodeDir(dir)
     writeNodeState(dir, state)

@@ -238,6 +238,7 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   state.pending.push(makeMemberGrant(keys.node, { person: check.person, role, at: host.clock() }), forPerson, forDevice)
   const before = document.version()
   document.setMember(check.card)
+  if (invitation.link !== true) document.name(check.person)
   document.save()
   node.save()
   // The card is this computer's own operation, and the member's later edits stand on it: a window without it would hold them back.
@@ -310,7 +311,8 @@ function takePresence(node: LiveNode, event: Extract<RelayEvent, { type: 'presen
     host.here(node, read.person)
     return
   }
-  if (node.windows.size === 0) return
+  // Someone reading a release sees nobody write, and nobody sees them.
+  if (node.windows.size === 0 || node.release.reading) return
   host.emit({ kind: 'presence', presence: { node: node.id, person: read.person, device: event.device, bytes: read.bytes }, to: [...node.windows] })
 }
 
@@ -319,7 +321,7 @@ export function sendPresence(node: LiveNode, bytes: Uint8Array): boolean {
   const { state, keys, host } = node
   const roster = node.roster()
   const key = roster === null ? undefined : keys.epochs.get(roster.epoch)
-  if (roster === null || key === undefined || !state.opened) return false
+  if (roster === null || key === undefined || !state.opened || node.release.reading) return false
   const sealed = sealPresence({ room: state.room, device: host.actor.device, epochKey: key }, headedFrame(host.actor.proof, bytes))
   host.client(state.relay).presence(state.room, roster.epoch, sealed)
   return true

@@ -178,6 +178,7 @@ const NETWORK_PARTS: Readonly<Record<string, Readonly<Record<string, (value: unk
   place: { node: isNode, under: isPlace },
   copy: { node: isNode, under: isPlace },
   link: { node: isNode },
+  release: { node: isNode },
   stop: { node: isNode },
   leave: { node: isNode },
   forget: { node: isNode },

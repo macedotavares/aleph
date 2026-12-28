@@ -248,6 +248,11 @@ function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, 
     },
     release: () => {
       run(async () => {
+        if (audience === 'link-view') {
+          const refused = await network({ do: 'release', node: nodeId })
+          if (refused === null) showToast('Readers have your latest version')
+          return refused
+        }
         const sent = await publishedCalls.send(nodeId)
         await readPlan()
         if (!sent.ok) return failureWords('failed')

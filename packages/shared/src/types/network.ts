@@ -39,6 +39,8 @@ export type NetworkAction =
   | { do: 'remove'; node: string; person: PublicKeyHex; reset: boolean }
   | { do: 'stop'; node: string }
   | { do: 'link'; node: string }
+  /** Whoever reads by the link gets the node as it reads now. */
+  | { do: 'release'; node: string }
   | { do: 'audience'; node: string; audience: NodeAudience; keep: boolean }
   | { do: 'follow'; person: PublicKeyHex; on: boolean }
   | { do: 'public'; person: PublicKeyHex }

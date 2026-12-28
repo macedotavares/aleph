@@ -13,7 +13,11 @@ export const ROLE_WORDS = { edit: 'Can edit', view: 'Can view' } as const
 
 export const AUDIENCES: ReadonlyArray<{ id: NodeAudience; label: string; means: string }> = [
   { id: 'people', label: 'No one', means: 'Only the people you name can open it.' },
-  { id: 'link-view', label: 'Anyone with the link can view', means: 'Whoever has the link can read it.' },
+  {
+    id: 'link-view',
+    label: 'Anyone with the link can view',
+    means: 'Whoever has the link can read the version you last released. Changes after it wait until you release them.',
+  },
   { id: 'link-edit', label: 'Anyone with the link can edit', means: 'Whoever has the link can read it and write in it, and can pass the link on.' },
   { id: 'everyone', label: 'Everyone can view', means: 'It has a public page, and people who follow you see it.' },
 ]
@@ -61,6 +65,10 @@ export function releaseWords(plan: PublishPlan): string {
   return `Since readers got it: ${parts.filter((part) => part !== false).join(', ') || 'small changes'}.`
 }
 
+/** What whoever reads by the link has, for the owner: their version, and what changed since. */
+export const linkReleaseWords = ({ changed }: NonNullable<SharedNodeDetails['released']>): string =>
+  changed === 0 ? 'Readers have your latest version.' : `Since readers got it: ${String(changed)} changed.`
+
 /** Who can open a node beside the people named, in the middle of a line; null for no one. */
 const widerWords = (audience: NodeAudience): string | null =>
   audience === 'people' ? null : (AUDIENCES.find((one) => one.id === audience)?.label.toLowerCase() ?? null)
@@ -77,7 +85,8 @@ export function audienceLine(node: SharedNodeDetails): string {
       : others.length < 3
         ? others.map((member) => `${member.name ?? member.handle ?? 'someone'}${member.waiting === true ? ' (hasn’t accepted yet)' : ''}`).join(' and ')
         : `${String(others.length)} people`
-  return [named, widerWords(node.audience)].filter((part) => part !== null).join(' · ')
+  const readers = node.released === undefined ? null : readersHave(node.released.changed === 0 ? 'in-step' : 'changed')
+  return [named, widerWords(node.audience), readers].filter((part) => part !== null).join(' · ')
 }
 
 const AGO = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
@@ -148,11 +157,18 @@ export const FOLLOWING_WORDS = {
 export const PLACE_WORDS = { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' }
 
 /** Who shared a node with this person, what they may do in it and who else can open it (rule 4): "Alice Moreau · Can edit · everyone can view · not in your outline". */
-export function sharedBy(node: SharedNodeDetails): string {
+export function sharedBy(node: SharedNodeDetails, now: number): string {
   const owner = node.members.find((member) => member.person === node.owner)
   const standing = node.ended
     ? 'No longer shared'
-    : [ROLE_WORDS[node.role], widerWords(node.audience), node.placed ? null : 'not in your outline'].filter((part) => part !== null).join(' · ')
+    : [
+        ROLE_WORDS[node.role],
+        // Someone reading by the link has a release, not the node as it is written.
+        node.released === undefined ? widerWords(node.audience) : releasedAgo(node.released.at, now),
+        node.placed ? null : 'not in your outline',
+      ]
+        .filter((part) => part !== null)
+        .join(' · ')
   return `${owner?.name ?? owner?.handle ?? 'Someone'} · ${standing}`
 }
 

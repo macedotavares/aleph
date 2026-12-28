@@ -19,6 +19,7 @@ import {
   PEOPLE,
   ROLE_WORDS,
   fullHandle,
+  linkReleaseWords,
   openTo,
   personName,
   releaseWords,
@@ -161,6 +162,7 @@ function WhatShows({ plan }: { plan: PublishPlan }) {
 function EveryoneElse({ share }: { share: ShareWindow }) {
   const { plan, audience } = share
   const chosen = AUDIENCES.find((one) => one.id === audience)
+  const released = share.node?.released
   return (
     <section className="share-part">
       <h3 className="share-heading">{EVERYONE_ELSE}</h3>
@@ -190,6 +192,16 @@ function EveryoneElse({ share }: { share: ShareWindow }) {
           {(plan.state === 'new' || plan.state === 'changed') && (
             <Button variant="primary" disabled={share.busy} onClick={share.release}>
               {plan.state === 'new' ? 'Make it public' : 'Release changes'}
+            </Button>
+          )}
+        </div>
+      )}
+      {audience === 'link-view' && released !== undefined && (
+        <div className="share-release">
+          <span>{linkReleaseWords(released)}</span>
+          {released.changed > 0 && (
+            <Button variant="primary" disabled={share.busy} onClick={share.release}>
+              Release changes
             </Button>
           )}
         </div>

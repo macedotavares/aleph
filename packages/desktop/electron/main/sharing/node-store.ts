@@ -100,6 +100,8 @@ export interface NodeState {
   member?: true
   /** Whom the owner named whose Aleph said the node is theirs, on the owner's computer (`accepted.ts`). */
   accepted?: PublicKeyHex[]
+  /** This person asked for the node with its link: whether they see it live is the owner's to say (`last-release.ts`). */
+  link?: true
   /** Who came in by the node's link, on the owner's computer. */
   byLink?: PublicKeyHex[]
   /** When its owner stopped sharing it with this person, or they left it: what is here no longer changes. */

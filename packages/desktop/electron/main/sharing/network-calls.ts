@@ -137,6 +137,7 @@ export class Network {
     if (action.do === 'apart') return { ok: true, apart: this.apart(node) }
     if (node.keys.node === null) return failed('not-owner')
     if (action.do === 'link') return this.link(node)
+    if (action.do === 'release') return this.release(node)
     if (action.do === 'audience') return this.audience(node, action.audience, action.keep)
     return (await node.run(() => this.members(node, action))) === true ? done : failed('failed')
   }
@@ -194,14 +195,37 @@ export class Network {
         const out = byLink.map((member) => member.person)
         if (!(await remove(node, out))) return false
       }
-      const before = document.version()
-      document.setAudience(audience)
-      document.save()
-      node.save()
-      node.show(document.updatesSince(before), null)
-      node.unsent.note([document.peer], document.counters(), state.own)
-      node.host.pump(node)
+      this.tell(node, () => {
+        if (keep) for (const { person } of byLink) document.name(person)
+        document.setAudience(audience)
+        // The first release is the node as it stands when the link starts to give it.
+        if (audience === 'link-view') document.makeRelease(node.host.clock())
+      })
       return true
+    })
+    this.host.changed()
+    return ran ? done : failed('failed')
+  }
+
+  /** Something the owner says in the node's own document, to everyone in it. */
+  private tell(node: LiveNode, say: () => void): void {
+    const { document, state } = node
+    const before = document.version()
+    say()
+    document.save()
+    node.save()
+    node.show(document.updatesSince(before), null)
+    node.unsent.note([document.peer], document.counters(), state.own)
+    node.host.pump(node)
+  }
+
+  /** What the node reads now is what whoever reads by the link has from now on. */
+  private async release(node: LiveNode): Promise<NetworkAnswer> {
+    const ran = await node.run(async () => {
+      this.tell(node, () => {
+        node.document.makeRelease(node.host.clock())
+      })
+      return Promise.resolve(true)
     })
     this.host.changed()
     return ran ? done : failed('failed')
@@ -209,7 +233,11 @@ export class Network {
 
   /** The owner said something of `person` by name: how they came no longer decides what they may do. */
   private named(node: LiveNode, person: PublicKeyHex): void {
-    if (node.state.byLink !== undefined) node.state.byLink = node.state.byLink.filter((held) => held !== person)
+    if (node.state.byLink?.includes(person) !== true) return
+    node.state.byLink = node.state.byLink.filter((held) => held !== person)
+    this.tell(node, () => {
+      node.document.name(person)
+    })
   }
 
   /** The members who came by the node's link and were never named. */

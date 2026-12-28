@@ -37,6 +37,7 @@
 import { makeOwnerWrap } from '@aleph/identity'
 import type { PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { checkpointFrame, sealRecord } from './envelope.js'
+import { tellReleased } from './release-shown.js'
 import type { LiveNode } from './node.js'
 import { sayHere } from './accepted.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
@@ -263,6 +264,7 @@ export function pump(node: LiveNode): void {
     // `again` is set by a call made while a pass runs, which the reads below can't see from here.
     while (running.get(node)?.again === true) {
       mine.again = false
+      tellReleased(node)
       await pass(node)
     }
   }

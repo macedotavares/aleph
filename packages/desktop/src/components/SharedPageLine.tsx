@@ -2,6 +2,7 @@
 // may do in it, or who the owner shares it with, and the node's buttons
 // (docs/plans/network.md). Nothing on any other page.
 
+import { now } from '@aleph/shared'
 import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { useNetwork, useNodesApart } from '../hooks/useNetwork.js'
 import { useSharedNodeIds } from '../hooks/useSharedNode.js'
@@ -22,7 +23,7 @@ function Line({ blockId }: { blockId: string }) {
   if (node === undefined) return null
   const about =
     node.owner !== node.you
-      ? [sharedBy(node), apart === null ? null : somePrivate(apart)].filter((part) => part !== null).join(' · ')
+      ? [sharedBy(node, now()), apart === null ? null : somePrivate(apart)].filter((part) => part !== null).join(' · ')
       : stopped.includes(node)
         ? SHARED_WITH_NO_ONE
         : `Shared: ${audienceLine(node)}`

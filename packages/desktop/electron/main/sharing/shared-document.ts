@@ -334,28 +334,74 @@ export class SharedDocument {
     this.doc.commit()
   }
 
-  /** Who can open the node beside the people named, as its owner wrote it for everyone in it to see. */
-  audience(): NodeAudience {
+  /** What the node says of itself under `key`, to everyone in it. */
+  private said(key: string): unknown {
     // Reading a map makes it, and a copy that only read would then differ from the others by an empty one.
     // `hasContainer` says yes to any root's name, so the roots the document holds are asked.
-    if (!(SHARED_ABOUT in this.doc.getShallowValue())) return 'people'
+    if (!(SHARED_ABOUT in this.doc.getShallowValue())) return undefined
     const map = this.doc.getMap(SHARED_ABOUT)
     try {
-      const said = map.get('audience')
-      return said === 'link-view' || said === 'link-edit' || said === 'everyone' ? said : 'people'
+      return map.get(key)
     } finally {
       map.free()
     }
   }
 
-  setAudience(audience: NodeAudience): void {
+  private say(key: string, value: string | boolean): void {
     const map = this.doc.getMap(SHARED_ABOUT)
     try {
-      map.set('audience', audience)
+      map.set(key, value)
     } finally {
       map.free()
     }
     this.doc.commit()
+  }
+
+  /** Who can open the node beside the people named, as its owner wrote it for everyone in it to see. */
+  audience(): NodeAudience {
+    const said = this.said('audience')
+    return said === 'link-view' || said === 'link-edit' || said === 'everyone' ? said : 'people'
+  }
+
+  setAudience(audience: NodeAudience): void {
+    this.say('audience', audience)
+  }
+
+  /** Whether the owner named `person`, who came by a link: they are in the node, and see it as it is written. */
+  isNamed(person: PublicKeyHex): boolean {
+    return this.said(`named:${person}`) === true
+  }
+
+  name(person: PublicKeyHex): void {
+    this.say(`named:${person}`, true)
+  }
+
+  /** The last release for whoever reads by the link: when it was made, and the document's point then. */
+  released(): { at: number; point: DocumentPoint } | null {
+    const said = this.said('released')
+    return typeof said === 'string' ? (JSON.parse(said) as { at: number; point: DocumentPoint }) : null
+  }
+
+  /** The document as it stands is what readers by the link see from now on. */
+  makeRelease(at: number): void {
+    this.say('released', JSON.stringify({ at, point: this.point() }))
+  }
+
+  /** What the document held at `point` and a copy at `from` doesn't, as one update; null for a point it doesn't hold yet. */
+  updatesTo(point: DocumentPoint, from: Loro.VersionVector): Uint8Array | null {
+    this.doc.commit()
+    let past: Loro.LoroDoc
+    try {
+      past = this.doc.forkAt(point)
+    } catch {
+      // why: the operations the release was made of are still on their way.
+      return null
+    }
+    try {
+      return past.export({ mode: 'update', from })
+    } finally {
+      past.free()
+    }
   }
 
   /**
