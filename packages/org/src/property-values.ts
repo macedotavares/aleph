@@ -11,11 +11,26 @@
 // stay self-consistent. `walkLink` cannot, because it hands offsets across a
 // recursive boundary into a byte slice.
 
-import { unescapeOrgLabel } from './links.js'
+import { labelAsText, unescapeOrgLabel } from './links.js'
 import { present } from '@aleph/shared'
 
 /** Every `[[id:uuid][label]]` in `s`, as (uuid, label) pairs. */
 export function extractInlineLinks(s: string): Array<[string, string]> {
+  return linksAsWritten(s).map(([uuid, label]) => [uuid, unescapeOrgLabel(label)])
+}
+
+/**
+ * The same, each label as the text of a node named after it: its words,
+ * written so that they read as the label reads (`labelAsText`). A label whose
+ * characters only look like markup keeps them, and one typed `a *bold* word`
+ * gives its words (backlog #1860).
+ */
+export function linkedNames(s: string): Array<[string, string]> {
+  return linksAsWritten(s).map(([uuid, label]) => [uuid, labelAsText(label)])
+}
+
+/** Every link's uuid and its label as it stands between `][` and `]]`. */
+function linksAsWritten(s: string): Array<[string, string]> {
   const out: Array<[string, string]> = []
   let rest = s
   for (;;) {
@@ -35,7 +50,7 @@ export function extractInlineLinks(s: string): Array<[string, string]> {
     const labelPart = afterUuid.slice(1)
     const closeLabel = closingOf(labelPart)
     if (closeLabel === -1) break
-    out.push([uuid, unescapeOrgLabel(labelPart.slice(0, closeLabel))])
+    out.push([uuid, labelPart.slice(0, closeLabel)])
     rest = labelPart.slice(closeLabel + 2)
   }
   return out

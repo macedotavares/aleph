@@ -1,8 +1,8 @@
 // The load's repair passes over what a reload wrote (split of reload.ts, docs/plans/split-reload.md, seam 5): each pass over the blocks the
 // reload touched, in the order a load makes its rows, as steps that yield between passes and between the chunks of a long one (EA15b part 4b).
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, extractInlineLinks } from '@aleph/org'
-import { CODE_KIND, addToSet, present } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, linkedNames } from '@aleph/org'
+import { CODE_KIND, addToSet, escapeOrgLabel, present } from '@aleph/shared'
 import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
@@ -438,7 +438,7 @@ function stubLabels(db: Database, a: Read, scope: ReadScope | undefined, names: 
   const nameEmpty = statement(db, "UPDATE block_property_values SET value = ? WHERE ref_block_id = ? AND value = ''")
   const needed = new Map<string, Set<string>>()
   const askFor = (ids: Iterable<string>): number => askHeadings(a, scope, ids, needed)
-  const linkIn = (source: string, id: string) => extractInlineLinks((content.get(source) as string | undefined) ?? '').find(([uuid]) => uuid === id)?.[1]
+  const linkIn = (source: string, id: string) => linkedNames((content.get(source) as string | undefined) ?? '').find(([uuid]) => uuid === id)?.[1]
   return {
     needed,
     /** The first live text linking `id`, a text the read leaves out read too: null while one is asked for. */
@@ -465,7 +465,7 @@ function stubLabels(db: Database, a: Read, scope: ReadScope | undefined, names: 
      */
     firstValue(id: string): string | null | undefined {
       const rows = valuesNaming.all(id) as Array<{ holder: string; value: string }>
-      const label = (value: string) => (value !== '' ? value : (names.get(id) ?? value))
+      const label = (value: string) => (value !== '' ? escapeOrgLabel(value) : (names.get(id) ?? value))
       const [first] = rows
       if (first === undefined) return undefined
       if (rows.every((r) => label(r.value) === label(first.value))) return label(first.value)
