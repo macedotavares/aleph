@@ -11,7 +11,7 @@
 // reload takes the edit in.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { LIBRARY_BLOCK_ID, splitWrittenMark } from '@aleph/org'
@@ -388,5 +388,39 @@ describe('a file edited outside Aleph while a save flies', () => {
     expect(home()).toContain('* Typed in Aleph\n')
     await landed(() => { expect(marked(s)).toBe(false) })
     expect(inStep(s)).toBe(true)
+  })
+
+  // The reload gave the new row an id the file lacks, and records the file as
+  // found: until the save after it lands, the index's mark alone says so (#2155).
+  it('a crash between a reload and the save after it leaves the new row’s id for the next open to write', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    const stopped = join(root, 'stopped')
+    const log = vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
+      if (!String(line).startsWith('[org] reloaded 1 file by heading') || existsSync(stopped)) return
+      // What a crash leaves here: the app data and the folder as they stand, the save still on its way.
+      cpSync(join(root, 'app'), join(stopped, 'app'), { recursive: true })
+      cpSync(folder(), join(stopped, 'workspace'), { recursive: true })
+    })
+    const added = 'Added in another app\n'
+    writeFileSync(join(folder(), 'home.org'), home().replace('* A second note\n', `* ${added}* A second note\n`))
+    await landed(() => {
+      vi.advanceTimersByTime(100)
+      expect(existsSync(stopped)).toBe(true)
+    })
+    s.close()
+    log.mockRestore()
+
+    for (const dir of ['app', 'workspace']) {
+      rmSync(join(root, dir), { recursive: true })
+      cpSync(join(stopped, dir), join(root, dir), { recursive: true })
+    }
+    // The file as the other app left it: the row has no id yet.
+    expect(home()).toMatch(/\* Added in another app\n\*/u)
+    const again = start()
+    const id = ctx(again).db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get('Added in another app') as string
+    expect(home()).toContain(`* Added in another app\n:PROPERTIES:\n:ID: ${id}\n`)
+    expect(marked(again)).toBe(false)
+    expect(inStep(again)).toBe(true)
   })
 })
