@@ -33,6 +33,7 @@ const WALKS = [
   heading(4, 'The river path to the mill', id(17)),
   heading(5, 'DONE Look up the ferry times', id(18)),
   heading(5, 'TODO Borrow a map of the valley', id(19)),
+  heading(5, `Take a jar of [[id:${KIMCHI}][Kimchi]] for lunch`, id(26)),
   heading(4, 'The ridge, from [[https://example.org/ridge][the car park at the top]]  :steep:', id(20)),
   heading(5, 'Go *left* at the third gate', id(24)),
   heading(4, 'There is no bad weather, only the wrong coat', id(25), ':KIND: quote\n'),

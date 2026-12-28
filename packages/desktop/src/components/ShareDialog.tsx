@@ -7,7 +7,7 @@
 // A prototype (board note 2152): its words are placeholders.
 
 import { useEffect } from 'react'
-import type { MemberRole, NodeAudience, SharedNodeDetails } from '@aleph/shared'
+import type { MemberRole, NodeAudience, PublishPlan, SharedNodeDetails } from '@aleph/shared'
 import { useShareDialog, type ShareQuestion, type ShareWindow } from '../hooks/useShareDialog.js'
 import {
   AUDIENCES,
@@ -21,6 +21,7 @@ import {
   personName,
   releaseWords,
 } from '../lib/network-words.js'
+import { DIALOG } from '../lib/published-words.js'
 import { shareTitle } from '../lib/sharing-words.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -141,6 +142,19 @@ function Members({ node, share, owner }: { node: SharedNodeDetails; share: Share
   )
 }
 
+/** What a release shows of the private graph, and what stays on this computer (rule 7), while there is one to make. */
+function WhatShows({ plan }: { plan: PublishPlan }) {
+  if (plan.state !== 'new' && plan.state !== 'changed') return null
+  return [DIALOG.mentions(plan.mentions), DIALOG.files(plan.files)].map(
+    (line) =>
+      line !== null && (
+        <p key={line} className="share-means">
+          {line}
+        </p>
+      ),
+  )
+}
+
 function EveryoneElse({ share }: { share: ShareWindow }) {
   const audience = share.node?.audience ?? 'people'
   const chosen = AUDIENCES.find((one) => one.id === audience)
@@ -178,6 +192,7 @@ function EveryoneElse({ share }: { share: ShareWindow }) {
           )}
         </div>
       )}
+      {audience === 'everyone' && plan !== null && <WhatShows plan={plan} />}
     </section>
   )
 }
