@@ -1,5 +1,5 @@
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { HOME_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
+import { ANCHOR_LABELS, HOME_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { SuggestionRow } from '../SuggestionRow.js'
 import { PickerPopover, type PickerItem } from './PickerPopover.js'
@@ -9,10 +9,12 @@ import { searchBlockItems } from './blockItems.js'
 // the pick, so merely opening the picker never adds a day to the calendar.
 const TODAY = 'move-to:today'
 
+const NOTEBOOK = ANCHOR_LABELS[HOME_BLOCK_ID] ?? ''
+
 // The destinations offered before anything is typed.
 const DEFAULTS: PickerItem[] = [
   { id: TODAY, label: 'Today', content: <SuggestionRow title="Today" /> },
-  { id: HOME_BLOCK_ID, label: 'Notebook', content: <SuggestionRow title="Notebook" /> },
+  { id: HOME_BLOCK_ID, label: NOTEBOOK, content: <SuggestionRow title={NOTEBOOK} /> },
 ]
 
 /**

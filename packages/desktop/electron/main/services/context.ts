@@ -33,6 +33,7 @@ import type {
   ViewGroup,
   WorkspaceDevices,
 } from '@aleph/shared'
+import { ANCHOR_LABELS } from '@aleph/shared'
 import { readNames } from './names.js'
 import type { RelatedFrame } from './related-frame.js'
 
@@ -479,6 +480,16 @@ export interface PlacementRow {
 // --- mappers ---------------------------------------------------------------
 
 /**
+ * A block's text as a read gives it: an anchor goes by its name
+ * (`ANCHOR_LABELS`), whatever its heading in the file says. A workspace from
+ * before 2026-12-01 still heads the Notebook "Home" (backlog #2168), and the
+ * file keeps what it says.
+ */
+function readContent(id: string, content: string): string {
+  return ANCHOR_LABELS[id] ?? content
+}
+
+/**
  * The block of a positional row (`rawAll`, `rawGet`) whose first six columns
  * are `id, content, type, created_at, updated_at, kind`, in that order. A
  * search's row has its own layout (`blockOfRow` in `result-rows.ts`).
@@ -486,7 +497,7 @@ export interface PlacementRow {
 export function blockOfColumns(row: readonly unknown[]): Block {
   return {
     id: row[0] as string,
-    content: row[1] as string,
+    content: readContent(row[0] as string, row[1] as string),
     type: row[2] as ContentKind | null,
     kind: row[5] as BlockKind | null,
     createdAt: row[3] as number,
@@ -520,7 +531,7 @@ export function withBuilt(block: Block, column: unknown): void {
 export function toBlock(row: BlockRow): Block {
   const block: Block = {
     id: row.id,
-    content: row.content,
+    content: readContent(row.id, row.content),
     type: (row.type as ContentKind | null) ?? null,
     kind: (row.kind as BlockKind | null) ?? null,
     createdAt: row.created_at,

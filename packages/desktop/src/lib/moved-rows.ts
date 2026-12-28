@@ -22,6 +22,7 @@ import {
 } from '@aleph/shared'
 import type { HeldAt } from '../services/held-rows.js'
 import { inFile, plainRow, withOwnRows } from './file-order.js'
+import { shownAbove, viewEntries } from './view-rows.js'
 
 type RowsOf = (key: string) => readonly BlockWithPlacement[] | undefined
 /** An edit with the rows it moves held where the key put them, and the lists read ahead with it made. */
@@ -106,6 +107,46 @@ function byFile(held: RowsOf, hidden: HiddenOf): RowsOf {
   }
 }
 
+/**
+ * The selection's rule run once for each group of each list: a list a view
+ * orders is read as the rows it shows in that group, so the row above is the
+ * one a single row's Tab goes under, and a group's top row has none.
+ */
+function indentByGroup(
+  rows: readonly BlockWithPlacement[],
+  selected: ReadonlySet<string>,
+  held: RowsOf,
+  plain: RowsOf,
+  hidden: HiddenOf,
+): (KeyEdit & { open: string[] }) | null {
+  const parts = new Map<string, { rows: BlockWithPlacement[]; read: RowsOf }>()
+  for (const row of rows) {
+    const key = listKey(row.placement.parentId)
+    const list = held(key)
+    const own = list?.find((r) => r.placement.id === row.placement.id)
+    if (list !== undefined && own !== undefined && shownAbove(list, own, selected) === undefined) continue
+    const group = own?.view?.group?.key
+    const part = `${key} ${group ?? ''}`
+    // `plain` is read for the list too: it keeps each row's own view for the hold.
+    const read: RowsOf = own?.view === undefined ? plain : (at) => (at === key && plain(at) !== undefined ? inGroup(held(at), group) : plain(at))
+    parts.set(part, { read, rows: [...(parts.get(part)?.rows ?? []), row] })
+  }
+  const made: KeyEdit & { open: string[] } = { edit: { ops: [] }, lists: new Map(), open: [] }
+  for (const part of parts.values()) {
+    const one = indentRunsEdit(part.rows, selected, part.read, hidden)
+    if (one === null) return null
+    made.edit.ops.push(...one.edit.ops)
+    made.open.push(...one.open)
+    for (const [key, list] of one.lists) made.lists.set(key, list)
+  }
+  return made.edit.ops.length === 0 ? null : made
+}
+
+/** A group's rows in the order shown, each without the view a row of its own may have. */
+function inGroup(rows: readonly BlockWithPlacement[] | undefined, group: string | undefined): BlockWithPlacement[] {
+  return viewEntries(rows ?? []).flatMap((entry) => (entry.kind === 'row' && entry.item.view?.group?.key === group ? [plainRow(entry.item)] : []))
+}
+
 /** A selection's Tab: each run last under the row above it. Null for the main process's way. */
 export function tabSelectionAtKey(
   rows: readonly BlockWithPlacement[],
@@ -122,7 +163,7 @@ export function tabSelectionAtKey(
       views.set(row.block.id, row.block.view)
       return plainRow(row)
     })
-  const made = indentRunsEdit(rows, selected, plain, hidden)
+  const made = indentByGroup(rows, selected, held, plain, hidden)
   return made && heldWhere(made, (op) => ({ beside: { end: 'last' }, view: views.get(listKey(op.to.parentId)) ?? null }))
 }
 
