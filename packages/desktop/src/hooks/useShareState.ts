@@ -37,8 +37,21 @@ export async function refreshShareState(ids: readonly string[]): Promise<void> {
 /** Whether `id` sits inside a shared node, as last read. The shared node itself doesn't. */
 export const insideSharedNode = (id: string): boolean => inside.get(id) === true
 
-/** Whether `id` was made public in the Share window, where it is changed too. */
-export const madePublicByShare = (id: string): boolean => windowSharedNodes().detailsOf(id)?.audience === 'everyone'
+/**
+ * Whether what publishing was asked of node `id` is the Share window's to do. Taking a public node down is a question of
+ * its own, unless others are in the node. A day can't be shared, nor can a row of a shared node, so theirs stays N4's.
+ */
+export async function changedInShare(id: string, asked: 'unpublish' | 'share' | undefined): Promise<boolean> {
+  if (asked === 'unpublish') return windowSharedNodes().detailsOf(id)?.audience === 'everyone'
+  if (asked === 'share') return true
+  if (insideSharedNode(id)) return false
+  try {
+    return !(await localDataService.isCalendarBlock(id))
+  } catch {
+    // why: with no answer the node keeps publishing's own window, which works for any node.
+    return false
+  }
+}
 
 /** Keeps what was read in step while `on`. Mounted once, by `SharingDialogs`. */
 export function useShareStateUpkeep(on: boolean): void {

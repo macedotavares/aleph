@@ -27,7 +27,9 @@ Things to try:
   5. Alice: remove Bob from a node, or stop sharing it. Then share it with Bob again.
   With --three, Carla starts with nothing set up: paste a link there, or press Share….
 
-Not built yet: new rows, moves and deletes inside a shared node, and deleting a node you share.
+Not built yet: new rows, moves and deletes inside a node shared with people, and deleting one. Its tags,
+properties, checkboxes and icon, and any row with a tag, stay with its owner. A node that is only public
+is yours to change as ever.
 `
 
 const has = (flag: string): boolean => process.argv.includes(flag)

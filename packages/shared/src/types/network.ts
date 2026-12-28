@@ -48,11 +48,21 @@ export type NetworkAction =
   | { do: 'forget'; node: string }
   | { do: 'place'; node: string; under: string }
   | { do: 'copy'; node: string; under: string }
+  /** The nodes inside it that don't go with it: a row that lives elsewhere, as one with a tag does. */
+  | { do: 'apart'; node: string }
 
 export type NetworkFailure = 'bad-handle' | 'nobody' | 'yourself' | 'unreachable' | 'off' | 'no-account' | 'not-found' | 'not-owner' | 'failed'
 
+/** The nodes in a shared node that some of its people don't have: how many, and the names of the ones this computer holds. */
+export interface NodesApart {
+  count: number
+  labels: string[]
+}
+
 /** The answer of a call: the person a handle names, or that it was done. */
-export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string; link?: string; nodes?: PublicNode[] } | { ok: false; reason: NetworkFailure }
+export type NetworkAnswer =
+  | { ok: true; person?: NetworkPerson; node?: string; link?: string; nodes?: PublicNode[]; apart?: NodesApart }
+  | { ok: false; reason: NetworkFailure }
 
 /** A node someone made public, as Following lists it: when readers last got something of it, and what this person makes of that. */
 export interface PublicNode {

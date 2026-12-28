@@ -3,9 +3,9 @@
 // (docs/plans/network.md). Nothing on any other page.
 
 import { useHistoryInView } from '../contexts/HistoryContext.js'
-import { useNetwork } from '../hooks/useNetwork.js'
+import { useNetwork, useNodesApart } from '../hooks/useNetwork.js'
 import { useSharedNodeIds } from '../hooks/useSharedNode.js'
-import { SHARED_WITH_NO_ONE, audienceLine, sharedBy } from '../lib/network-words.js'
+import { SHARED_WITH_NO_ONE, audienceLine, sharedBy, somePrivate } from '../lib/network-words.js'
 import '../styles/network.css'
 import { SharedNodeActions } from './SharedNodeActions.js'
 
@@ -18,8 +18,14 @@ export function SharedPageLine({ blockId }: { blockId: string }) {
 function Line({ blockId }: { blockId: string }) {
   const { withMe, byMe, stopped, act } = useNetwork()
   const node = [...withMe, ...byMe, ...stopped].find((held) => held.node === blockId)
+  const apart = useNodesApart(node !== undefined && node.owner !== node.you ? blockId : undefined)
   if (node === undefined) return null
-  const about = node.owner !== node.you ? sharedBy(node) : stopped.includes(node) ? SHARED_WITH_NO_ONE : `Shared: ${audienceLine(node)}`
+  const about =
+    node.owner !== node.you
+      ? [sharedBy(node), apart === null ? null : somePrivate(apart)].filter((part) => part !== null).join(' · ')
+      : stopped.includes(node)
+        ? SHARED_WITH_NO_ONE
+        : `Shared: ${audienceLine(node)}`
   return (
     <div className="shared-page-line">
       <span className="network-about">{about}</span>

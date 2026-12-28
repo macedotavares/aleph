@@ -1,7 +1,8 @@
 // The words of the Share window and of Network (docs/plans/network.md), in
 // one place. They are a prototype's: the copy pass writes the finished ones.
 
-import type { NetworkFailure, NetworkPerson, NodeAudience, PublishPlan, SharedNodeDetails } from '@aleph/shared'
+import type { LeftState, NetworkFailure, NetworkPerson, NodeAudience, NodesApart, PublishedEntry, PublishPlan, SharedNodeDetails } from '@aleph/shared'
+import { inWords } from './published-words.js'
 
 export const PEOPLE = 'People'
 export const EVERYONE_ELSE = 'Everyone else'
@@ -87,7 +88,7 @@ export function releasedAgo(at: number, now: number): string {
   return `Released ${hours > -24 ? AGO.format(hours, 'hour') : AGO.format(Math.round(hours / 24), 'day')}`
 }
 
-const inWords = new Intl.ListFormat('en', { type: 'conjunction' })
+const listed = new Intl.ListFormat('en', { type: 'conjunction' })
 
 const KEEPS_A_COPY = 'Whoever put it in their outline or wrote in it keeps a copy that no longer changes.'
 
@@ -95,7 +96,7 @@ export const STOP_WORDS = { title: 'Stop sharing?', body: `Nobody can open it fr
 
 /** Asked when the link stops giving the people who came by it what they have. */
 export function keepWords(came: readonly string[], next: NodeAudience): { title: string; body: string; yes: string; no: string } {
-  const who = inWords.format(came)
+  const who = listed.format(came)
   const otherwise = next === 'link-view' ? 'Otherwise they can only read it.' : `Otherwise it’s no longer shared with them. ${KEEPS_A_COPY}`
   return {
     title: `Keep ${who} in it?`,
@@ -114,10 +115,24 @@ export const removeWords = (name: string): { title: string; body: string; yes: s
 })
 
 /** What readers have of a public node, after its line in By me. */
-export function readersHave(plan: PublishPlan | null): string | null {
-  if (plan === null) return null
-  return plan.state === 'new' ? 'not released yet' : plan.state === 'changed' ? 'changes not released' : 'up to date'
+export function readersHave(state: PublishPlan['state'] | LeftState | undefined): string | null {
+  if (state === undefined || state === 'unknown') return null
+  if (state === 'in-step') return 'up to date'
+  if (state === 'new') return 'not released yet'
+  return state === 'changed' ? 'changes not released' : 'no longer in your outline'
 }
+
+/** A node in By me that readers have and nobody else is in. */
+export const publicLine = (state: PublishedEntry['state']): string => ['everyone can view', readersHave(state)].filter((part) => part !== null).join(' · ')
+
+/** For the owner: the nodes inside that don't go with it. A tag homes a row in the Library, which SN3 is to answer. */
+export function staysYours({ count, labels }: NodesApart): string | null {
+  if (count === 0) return null
+  return `${nodes(count)} inside ${count === 1 ? 'isn’t' : 'aren’t'} shared with them: ${inWords(labels, count)}. Rows with a tag, and nodes that live elsewhere, stay yours for now.`
+}
+
+/** For everyone else: that something in the node isn't theirs to see. */
+export const somePrivate = ({ count }: NodesApart): string | null => (count === 0 ? null : `${nodes(count)} inside ${count === 1 ? 'is' : 'are'} private`)
 
 /** Putting someone's node, shared or public, in the outline. */
 export const PLACE_WORDS = { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' }

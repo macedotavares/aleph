@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { identityCalls, useIdentity } from '../hooks/useIdentity.js'
 import { publishedCalls, usePublishedView } from '../hooks/usePublished.js'
-import { madePublicByShare } from '../hooks/useShareState.js'
+import { changedInShare } from '../hooks/useShareState.js'
 import { SHEET_ASK, SHEET_WARNING, failureLine as identityFailureLine } from '../lib/identity-words.js'
 import { openSettingsAt } from '../lib/open-settings.js'
 import { nextStep, targetDomain } from '../lib/publish-checks.js'
@@ -104,13 +104,12 @@ function usePublishFlow() {
   useEffect(
     () =>
       onPublishOpen((on) => {
-        // A node made public in the Share window is changed there: its mark, a toast and Settings all lead to it.
-        if (on.at !== 'share' && madePublicByShare(on.blockId)) {
-          showShare(on.blockId)
-          return
-        }
-        setOpen(on)
-        void advance(on)
+        // One window says who has a node and who can read it: the row's mark and Settings lead there too.
+        void changedInShare(on.blockId, on.at).then((share) => {
+          const next = share ? { ...on, at: 'share' as const } : on
+          setOpen(next)
+          return advance(next)
+        })
       }),
     [advance],
   )

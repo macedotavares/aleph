@@ -1,7 +1,9 @@
 // What the Share window shows of one node and what it does
 // (docs/plans/network.md, rules 1 to 5): the people named in it, who else can
 // open it, its one link and what readers have of it. A node is shared by the
-// first person named or the first audience chosen, never by opening the window.
+// first person named or a link that opens it, never by opening the window. A
+// node that only has readers stays an ordinary one of this person's (rule 12):
+// its audience is whether it is public now, which publishing knows.
 //
 // The node's details come from the window's store (`services/shared-nodes.ts`),
 // which the main process keeps current. A call that changes them answers once
@@ -75,8 +77,9 @@ export interface ShareWindow {
   add: () => void
   pick: (person: NetworkPerson) => void
   act: (action: NetworkAction) => void
+  audience: NodeAudience
   setAudience: (audience: NodeAudience) => void
-  /** What a release would send; null while it is read, or for a node that isn't public. */
+  /** What a release would send; null while it is read, and for a node that isn't public. */
   plan: PublishPlan | null
   release: () => void
   /** Everyone but the owner out, and the link and the public page closed. */
@@ -128,7 +131,7 @@ function useJobs() {
 type Jobs = ReturnType<typeof useJobs>
 
 /** The field that names someone, and what it offers and finds. */
-function useAddPerson(nodeId: string, node: SharedNodeDetails | null, { run, setProblem }: Jobs) {
+function useAddPerson(nodeId: string, node: SharedNodeDetails | null, audience: NodeAudience, { run, setProblem }: Jobs) {
   const [typed, setTyped] = useState('')
   const [found, setFound] = useState<NetworkPerson | null>(null)
   const [role, setRole] = useState<MemberRole>('edit')
@@ -138,7 +141,11 @@ function useAddPerson(nodeId: string, node: SharedNodeDetails | null, { run, set
   const offers = found !== null || wanted === '' ? [] : windowSharedNodes().people().filter(matches).slice(0, 5)
 
   const shareWith = async (person: NetworkPerson): Promise<string | null> => {
-    const refused = (await ensureShared(nodeId)) ?? (await network({ do: 'share', node: nodeId, person: person.person, role }))
+    const refused =
+      (await ensureShared(nodeId)) ??
+      // Public before it had people: from here on the node says so to them.
+      (node === null && audience === 'everyone' ? await network({ do: 'audience', node: nodeId, audience, keep: false }) : null) ??
+      (await network({ do: 'share', node: nodeId, person: person.person, role }))
     if (refused === null) {
       setTyped('')
       setFound(null)
@@ -180,30 +187,40 @@ function useAddPerson(nodeId: string, node: SharedNodeDetails | null, { run, set
 
 /** Who else can open the node: the choice, the link, and what readers of a public node have. */
 function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, ask }: Jobs) {
-  const audience = node?.audience ?? 'people'
   const [plan, setPlan] = useState<PublishPlan | null>(null)
+  // Everyone, chosen for a node nobody else is in: it holds once the node is made public, and nothing is kept before.
+  const [chosen, setChosen] = useState<NodeAudience | null>(null)
+  const isPublic = plan !== null && plan.state !== 'new'
+  const audience = node?.audience ?? chosen ?? (isPublic ? 'everyone' : 'people')
   const readPlan = useCallback(async () => {
     const read = await publishedCalls.plan(nodeId)
     setPlan(read.ok ? read.value : null)
   }, [nodeId])
+  const asks = node === null || node.audience === 'everyone'
   useEffect(() => {
-    if (audience === 'everyone') void readPlan()
+    if (asks) void readPlan()
     else setPlan(null)
-  }, [audience, readPlan])
+  }, [asks, readPlan])
 
   /** A public page comes down before the choice changes. */
   const openTo = async (next: NodeAudience, keep = false): Promise<string | null> => {
-    const refused = await ensureShared(nodeId)
-    if (refused !== null) return refused
-    if (audience === 'everyone' && next !== 'everyone' && plan !== null && plan.state !== 'new') {
+    if (audience === 'everyone' && next !== 'everyone' && isPublic) {
       const down = await publishedCalls.unpublish(nodeId)
       if (!down.ok) return failureWords('failed')
     }
+    if (node === null && (next === 'everyone' || next === 'people')) {
+      setChosen(next)
+      await readPlan()
+      return null
+    }
+    const refused = await ensureShared(nodeId)
+    if (refused !== null) return refused
     return network({ do: 'audience', node: nodeId, audience: next, keep })
   }
 
   return {
-    plan,
+    plan: audience === 'everyone' ? plan : null,
+    audience,
     setAudience: (next: NodeAudience) => {
       const came = (node?.members ?? []).filter((member) => member.byLink === true).map((member) => member.name ?? member.handle ?? 'Someone without a name')
       const change = (keep: boolean) => () => {
@@ -218,7 +235,7 @@ function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, 
         yes: {
           label: 'Stop sharing',
           run: () => {
-            run(async () => (await openTo('people')) ?? (await network({ do: 'stop', node: nodeId })))
+            run(async () => (await openTo('people')) ?? (node === null ? null : await network({ do: 'stop', node: nodeId })))
           },
         },
       })
@@ -234,6 +251,11 @@ function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, 
     },
     copyLink: () => {
       run(async () => {
+        if (node === null && audience === 'everyone' && plan !== null && plan.address !== null) {
+          await navigator.clipboard.writeText(plan.address)
+          showToast('Link copied')
+          return null
+        }
         const refused = await ensureShared(nodeId)
         if (refused !== null) return refused
         const answer = await shareIpc.network({ do: 'link', node: nodeId })
@@ -265,13 +287,14 @@ export function useShareDialog(nodeId: string): ShareWindow {
     }
   }, [nodeId])
   const jobs = useJobs()
+  const everyone = useEveryoneElse(nodeId, node, jobs)
   return {
     name,
     node,
     problem: jobs.problem,
     busy: jobs.busy,
-    ...useAddPerson(nodeId, node, jobs),
-    ...useEveryoneElse(nodeId, node, jobs),
+    ...useAddPerson(nodeId, node, everyone.audience, jobs),
+    ...everyone,
     question: jobs.question,
     unask: () => {
       jobs.ask(null)

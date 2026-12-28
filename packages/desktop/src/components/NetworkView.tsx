@@ -9,7 +9,8 @@ import { useState, type ReactNode } from 'react'
 import type { SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
-import { audienceLine, fullHandle, personName, readersHave, sharedBy } from '../lib/network-words.js'
+import { usePublishedList } from '../hooks/usePublishedList.js'
+import { audienceLine, fullHandle, personName, publicLine, readersHave, sharedBy } from '../lib/network-words.js'
 import { openJoin } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -17,7 +18,7 @@ import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { EmptyState } from './EmptyState.js'
 import { FollowingList } from './FollowingList.js'
 import { PersonLine } from './PersonLine.js'
-import { SharedNodeActions } from './SharedNodeActions.js'
+import { ShareButton, SharedNodeActions } from './SharedNodeActions.js'
 
 type Part = 'shared' | 'following'
 const PARTS: ReadonlyArray<{ id: Part; label: string }> = [
@@ -77,7 +78,7 @@ function Requests({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) 
 
 /** Whether readers of a public node have what it reads now (rule 21). */
 function ReadersHave({ node }: { node: string }) {
-  const words = readersHave(useReleasePlan(node))
+  const words = readersHave(useReleasePlan(node)?.state)
   return words === null ? null : <> · {words}</>
 }
 
@@ -88,7 +89,7 @@ function NodeRow({
   onOpen,
   children,
 }: {
-  node: SharedNodeDetails
+  node: Pick<SharedNodeDetails, 'node' | 'title'>
   about: string
   readers?: boolean
   onOpen: (node: string) => void
@@ -115,6 +116,9 @@ function NodeRow({
 }
 
 function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) => void }) {
+  const { list } = usePublishedList()
+  // A node with readers and nobody else in it is an ordinary node, which publishing alone knows of.
+  const publicOnly = (list?.entries ?? []).filter(({ root }) => !page.byMe.some(({ node }) => node === root))
   return (
     <>
       <Requests page={page} onOpen={onOpen} />
@@ -129,11 +133,16 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         </ul>
       </Group>
       <Group title="By me">
-        {page.byMe.length === 0 && <EmptyState size="list">Nodes you share show here. Right-click a node and choose Share…</EmptyState>}
+        {page.byMe.length + publicOnly.length === 0 && <EmptyState size="list">Nodes you share show here. Right-click a node and choose Share…</EmptyState>}
         <ul className="network-list">
           {page.byMe.map((node) => (
             <NodeRow key={node.node} node={node} about={audienceLine(node)} readers={node.audience === 'everyone'} onOpen={onOpen}>
               <SharedNodeActions node={node} act={page.act} />
+            </NodeRow>
+          ))}
+          {publicOnly.map(({ root, title, state }) => (
+            <NodeRow key={root} node={{ node: root, title }} about={publicLine(state)} onOpen={onOpen}>
+              <ShareButton node={root} />
             </NodeRow>
           ))}
         </ul>

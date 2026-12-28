@@ -4,7 +4,7 @@
 // buttons make.
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, PublishPlan, SharedNodeDetails } from '@aleph/shared'
+import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, NodesApart, PublishPlan, SharedNodeDetails } from '@aleph/shared'
 import { failureWords } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
@@ -71,4 +71,20 @@ export function useReleasePlan(id: string): PublishPlan | null {
     }
   }, [id])
   return plan
+}
+
+/** The nodes inside the shared node `id` that some of its people don't have; null while it is read, and for a node that isn't shared. */
+export function useNodesApart(id: string | undefined): NodesApart | null {
+  const [apart, setApart] = useState<NodesApart | null>(null)
+  useEffect(() => {
+    if (id === undefined) return
+    let live = true
+    void shareIpc.network({ do: 'apart', node: id }).then((answer) => {
+      if (live && answer.ok) setApart(answer.apart ?? null)
+    })
+    return () => {
+      live = false
+    }
+  }, [id])
+  return apart
 }

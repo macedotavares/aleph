@@ -32,19 +32,22 @@ function PlaceNode({ node, act, by }: { node: SharedNodeDetails; act: NetworkPag
   )
 }
 
+export function ShareButton({ node }: { node: string }) {
+  return (
+    <Button
+      variant="text"
+      onClick={() => {
+        openShare(node)
+      }}
+    >
+      Share…
+    </Button>
+  )
+}
+
 /** The node's buttons: for its owner Share…, and for everyone else its people, and a place in their outline or a copy where either is due. */
 export function SharedNodeActions({ node, act }: { node: SharedNodeDetails; act: NetworkPage['act'] }) {
-  if (node.owner === node.you)
-    return (
-      <Button
-        variant="text"
-        onClick={() => {
-          openShare(node.node)
-        }}
-      >
-        Share…
-      </Button>
-    )
+  if (node.owner === node.you) return <ShareButton node={node.node} />
   return (
     <>
       {(node.ended || !node.placed) && <PlaceNode node={node} act={act} by={node.ended ? 'copy' : 'place'} />}

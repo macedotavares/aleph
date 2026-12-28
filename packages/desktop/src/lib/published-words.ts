@@ -84,7 +84,7 @@ const nodes = (n: number): string => (n === 1 ? '1 node' : `${digits(n)} nodes`)
 const under = (n: number): string => (n === 1 ? 'the node under it' : `the ${digits(n)} nodes under it`)
 
 /** A list in words: up to three names, "and" before the last; past three, two and how many more. `count` is the whole list's size. */
-function inWords(names: readonly string[], count: number = names.length): string {
+export function inWords(names: readonly string[], count: number = names.length): string {
   if (count > 3) return `${names.slice(0, 2).join(', ')} and ${digits(count - 2)} more`
   const last = names[names.length - 1] ?? ''
   return names.length < 2 ? last : `${names.slice(0, -1).join(', ')} and ${last}`

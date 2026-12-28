@@ -8,6 +8,7 @@
 
 import { useEffect } from 'react'
 import type { MemberRole, NodeAudience, PublishPlan, SharedNodeDetails } from '@aleph/shared'
+import { useNodesApart } from '../hooks/useNetwork.js'
 import { useShareDialog, type ShareQuestion, type ShareWindow } from '../hooks/useShareDialog.js'
 import {
   AUDIENCES,
@@ -20,6 +21,7 @@ import {
   openTo,
   personName,
   releaseWords,
+  staysYours,
 } from '../lib/network-words.js'
 import { DIALOG } from '../lib/published-words.js'
 import { shareTitle } from '../lib/sharing-words.js'
@@ -156,9 +158,8 @@ function WhatShows({ plan }: { plan: PublishPlan }) {
 }
 
 function EveryoneElse({ share }: { share: ShareWindow }) {
-  const audience = share.node?.audience ?? 'people'
+  const { plan, audience } = share
   const chosen = AUDIENCES.find((one) => one.id === audience)
-  const { plan } = share
   return (
     <section className="share-part">
       <h3 className="share-heading">{EVERYONE_ELSE}</h3>
@@ -198,6 +199,8 @@ function EveryoneElse({ share }: { share: ShareWindow }) {
 }
 
 function OwnerBody({ share }: { share: ShareWindow }) {
+  const left = useNodesApart(share.node?.node)
+  const apart = left === null || share.node === null || share.node.members.length < 2 ? null : staysYours(left)
   return (
     <>
       <section className="share-part">
@@ -209,6 +212,7 @@ function OwnerBody({ share }: { share: ShareWindow }) {
           </p>
         )}
         {share.node !== null && <Members node={share.node} share={share} owner />}
+        {apart !== null && <p className="share-means">{apart}</p>}
       </section>
       <EveryoneElse share={share} />
     </>
@@ -257,9 +261,9 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
   }, [])
   if (share.name === null) return null
   if (share.question !== null) return <Question question={share.question} onCancel={share.unask} />
-  const others = node !== null && (node.members.length > 1 || node.audience !== 'people')
+  const others = node === null ? share.plan !== null && share.plan.state !== 'new' : node.members.length > 1 || node.audience !== 'people'
   const other =
-    node === null ? undefined : owner ? (
+    node === null || owner ? (
       others ? (
         <Button disabled={share.busy} onClick={share.stop}>
           Stop sharing
@@ -280,7 +284,7 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
     <ConfirmDialog
       wide
       title={owner ? shareTitle(share.name) : share.name}
-      body={owner ? <OwnerBody share={share} /> : <MemberBody node={node} share={share} />}
+      body={node === null || owner ? <OwnerBody share={share} /> : <MemberBody node={node} share={share} />}
       confirmLabel="Done"
       cancelLabel={null}
       other={other}

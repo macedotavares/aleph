@@ -245,10 +245,8 @@ export function useBlockMenuActions(
     !(definitionTypes?.has(blockId) ?? false) &&
     !CONTAINER_KINDS.includes(blockKind as BlockKind) &&
     !insideSharedNode(blockId)
-  // One way to make a node public (docs/plans/network.md, rule 1): Share… wherever it is offered. The entries of N4
-  // stay on a day, and on a node that was published before it was shared.
-  const byShare = shareable && (sharedAs !== undefined || published === undefined)
-  const marked = publishingOn && !byShare && published !== undefined ? published : null
+  // One way to make a node public (docs/plans/network.md, rule 1): Share… wherever it is offered. A day keeps N4's entries.
+  const marked = publishingOn && !shareable && published !== undefined ? published : null
   // The tag that builds a stopped row again, by the name its chip shows.
   const buildTextTag = useTagColorsContext().byId.get(buildStopped?.tag ?? '')
 
@@ -282,7 +280,7 @@ export function useBlockMenuActions(
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,
     onBuildText: buildTextTag === undefined ? undefined : () => void localDataService.setRowBuilding(blockId, true, null),
     buildTextTag: buildTextTag === undefined ? undefined : displayTagName(buildTextTag),
-    onPublish: publishable && !byShare && published === undefined ? () => { openPublish(blockId) } : undefined,
+    onPublish: publishable && !shareable && published === undefined ? () => { openPublish(blockId) } : undefined,
     onPublishChanges: marked !== null && publishedState === 'changed' ? () => { openPublish(blockId, undefined, marked) } : undefined,
     onCopyPublicLink: marked !== null ? () => void copyPublicLink(blockId, marked) : undefined,
     onUnpublish: marked !== null ? () => { openPublish(blockId, 'unpublish', marked) } : undefined,

@@ -4,8 +4,8 @@
 // documents; this file decides who may ask for them, and what a node that
 // ends leaves behind.
 
-import type { MemberRole, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, NodeAudience, PublicKeyHex } from '@aleph/shared'
-import { originOf, plainInline } from '@aleph/shared'
+import type { MemberRole, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, NodeAudience, NodesApart, PublicKeyHex } from '@aleph/shared'
+import { originOf, plainInline, withoutLinksTo } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
@@ -103,6 +103,7 @@ export class Network {
     if (action.do === 'forget') return this.forget(node)
     if (action.do === 'place') return this.place(node, action.under)
     if (action.do === 'copy') return this.copy(node, action.under)
+    if (action.do === 'apart') return { ok: true, apart: this.apart(node) }
     if (node.keys.node === null) return failed('not-owner')
     if (action.do === 'link') return this.link(node)
     if (action.do === 'audience') return this.audience(node, action.audience, action.keep)
@@ -255,6 +256,27 @@ export class Network {
     })
     this.host.changed()
     return { ok: true, node: node.id }
+  }
+
+  /**
+   * The rows the node's document lists and doesn't hold: a row that lives elsewhere, a node shared by itself, a row with a
+   * tag, whose home is the Library. For its owner, all of them, by name. For anyone else, the ones they don't have.
+   */
+  private apart({ document, id, state }: LiveNode): NodesApart {
+    const { db } = this.host.ctx()
+    const name = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
+    const names = new Map<string, string | undefined>()
+    const walk = new Set([id])
+    for (const parent of walk) {
+      for (const { b } of document.children(parent)) {
+        if (!document.has(b)) names.set(b, name.get(b) as string | undefined)
+        else walk.add(b)
+      }
+    }
+    const theirs = state.owner !== this.host.you
+    const out = [...names.values()].filter((content) => !theirs || content === undefined)
+    const labels = out.flatMap((content) => (content === undefined ? [] : [withoutLinksTo(content.split('\n')[0] ?? '', () => true).trim()]))
+    return { count: out.length, labels: labels.slice(0, 3) }
   }
 
   /** A copy of the node's rows under `under`, or on today's page for '': the person's own from then on, and never updated (rule 16). */
