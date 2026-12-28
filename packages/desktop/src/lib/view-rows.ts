@@ -1,25 +1,32 @@
 import type { BlockWithPlacement, ViewGroup } from '@aleph/shared'
 
-// A list as its view shows it (V1, docs/plans/views.md). The rows arrive in
-// your order, each with its place in the view; this lays them out in the
-// view's order, with a group's head before its first row. Every edit still
-// reads the list in your order (`siblings`), so a new row's position is
-// always between two rows that are neighbours in the file.
+// A list as its view shows it (V1, docs/plans/views.md). Each row brings its
+// place in the view; this lays them out in the view's order, with a group's
+// head before its first row. The row shown beside another is rarely its
+// neighbour in the file, so an edit reads a row's neighbours there by their
+// positions (`@aleph/shared`'s outline-keys.ts), or names the row for the
+// main process to work the key out beside it (`lib/new-row.ts`).
 
 export type ViewEntry =
   | {
       kind: 'row'
       item: BlockWithPlacement
-      /** Its index in your order: what `siblings` and `selfIndex` mean. */
+      /** Its index among the rows given: what `siblings` and `selfIndex` mean. */
       index: number
       /**
        * The row shown above it in its group, where Tab puts it; null at a
        * group's top. Undefined when the list has no view, and the row
-       * above is the one before it in your order.
+       * above is the one before it in `siblings`.
        */
       prev?: BlockWithPlacement | null
     }
   | { kind: 'group'; group: ViewGroup }
+
+/** The row shown right above `row` in its group that isn't one of `skipped`, among `list`'s rows; undefined at the top. */
+export function shownAbove(list: readonly BlockWithPlacement[], row: BlockWithPlacement, skipped: ReadonlySet<string>): BlockWithPlacement | undefined {
+  const shown = viewEntries(list).flatMap((entry) => (entry.kind === 'row' && entry.item.view?.group?.key === row.view?.group?.key ? [entry.item] : []))
+  return shown.slice(0, shown.indexOf(row)).reverse().find((r) => !skipped.has(r.placement.id))
+}
 
 /**
  * The row keys a list's entries render, in order, for the visible-rows

@@ -1,7 +1,7 @@
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useRef } from 'react'
-import { generateKeyBetween, parseRemoteRowId } from '@aleph/shared'
+import { parseRemoteRowId } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { InsidePortal } from '../contexts/PortalContext.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
@@ -10,7 +10,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { usePortalTarget } from '../hooks/usePortalTarget.js'
 import { useChildren } from '../hooks/useChildren.js'
-import { localDataService } from '../services/local-data-service.js'
+import { createRowAt } from '../lib/new-row.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { RemoteRows } from './RemoteRows.js'
@@ -92,18 +92,12 @@ function RemotePanel({ hostPlacementId, linkId, hostAncestorIds, onHoist, onClos
   )
 }
 
-function PortalPanel({
-  hostPlacementId,
-  linkId,
-  hostAncestorIds,
-  onHoist,
-  onClose,
-}: PortalViewProps) {
+function PortalPanel({ hostPlacementId, linkId, hostAncestorIds, onHoist, onClose }: PortalViewProps) {
   const state = usePortalTarget(linkId)
   // The body around it grows once the target is here; the target's rows
   // and fields hold it too, as they load (`useChildren`).
   useHoldReveal(state.status === 'loading')
-  const { items: linkChildren } = useChildren(linkId)
+  useChildren(linkId)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -113,7 +107,12 @@ function PortalPanel({
   // A peek shows a link's target, so opening anything in it is a jump, as
   // the link's own click is: the rows carry the target's home path, which
   // you never walked (docs/plans/library-out-of-paths.md, §1).
-  const jump = useCallback((blockId: string) => { onHoist(blockId, []) }, [onHoist])
+  const jump = useCallback(
+    (blockId: string) => {
+      onHoist(blockId, [])
+    },
+    [onHoist],
+  )
 
   // Escape-while-focused closes the portal. Bound via capture so it fires
   // before the editor's keydown handlers (which also use Escape for things
@@ -134,16 +133,10 @@ function PortalPanel({
   // working for leaf nodes (no children, no properties) which would
   // otherwise present a dead-end title row.
   const handleAddChild = useCallback(async () => {
-    const lastPos = linkChildren[linkChildren.length - 1]?.placement.position ?? null
-    const newItem = await localDataService.createBlock(
-      '',
-      null,
-      linkId,
-      generateKeyBetween(lastPos, null),
-    )
+    const newItem = await createRowAt(linkId, { end: 'last' })
     bump()
     ctx.requestFocus(newItem.block.id)
-  }, [linkChildren, linkId, bump, ctx])
+  }, [linkId, bump, ctx])
 
   useEffect(() => {
     if (state.status !== 'missing') return
@@ -173,16 +166,10 @@ function PortalPanel({
   // host already lives under. Default-collapse the inner subtree (same
   // pattern OutlineItem uses for cycle child renderings).
   const isCycle = hostAncestorIds.includes(linkId)
-  const innerCollapseKey = isCycle
-    ? `cycle:portal:${hostPlacementId}:${linkId}`
-    : `portal:${hostPlacementId}:${target.item.placement.id}`
+  const innerCollapseKey = isCycle ? `cycle:portal:${hostPlacementId}:${linkId}` : `portal:${hostPlacementId}:${target.item.placement.id}`
 
   return (
-    <div
-      className="portal-view"
-      ref={containerRef}
-      onKeyDown={handleKeyDown}
-    >
+    <div className="portal-view" ref={containerRef} onKeyDown={handleKeyDown}>
       <div className="portal-view-header">
         <RemoveButton onClick={onClose} title="Close portal" />
       </div>
@@ -198,33 +185,33 @@ function PortalPanel({
           and References groups start closed too (`InsidePortal`). */}
       <CollapseProvider key={target.item.block.id} storageKey={null} rememberAs={`portal:${target.item.block.id}`} defaultCollapsed>
         <InsidePortal.Provider value>
-        <ExpansionDepthBoundary>
-        <OutlineItem
-          item={target.item}
-          parentBlockId={target.parentBlockId}
-          // Non-collapsible host: portal acts like the references panel —
-          // the row inside it should not try to collapse a wrapper parent
-          // (there isn't one here).
-          parentPlacementId={null}
-          // No outdent target above the portal (the host isn't a true
-          // grandparent in the org sense). Shift+Tab from inside the
-          // portal becomes a no-op, matching references/search panels.
-          grandparentBlockId={null}
-          siblings={[target.item]}
-          selfIndex={0}
-          ancestorIds={target.ancestors}
-          onHoist={jump}
-          collapseKey={innerCollapseKey}
-          // Suppress motion's shared-layoutId morph: the linked block is
-          // also rendered at its canonical position elsewhere, and we
-          // don't want motion to bridge the two.
-          disableMorph
-          // Always show an "add child" row at the bottom of the portal —
-          // it's the affordance that makes the panel useful for childless,
-          // property-less nodes (where it'd otherwise be a no-op view).
-          belowSlotAppend={<AddBlockRow onAdd={handleAddChild} makesRow />}
-        />
-        </ExpansionDepthBoundary>
+          <ExpansionDepthBoundary>
+            <OutlineItem
+              item={target.item}
+              parentBlockId={target.parentBlockId}
+              // Non-collapsible host: portal acts like the references panel —
+              // the row inside it should not try to collapse a wrapper parent
+              // (there isn't one here).
+              parentPlacementId={null}
+              // No outdent target above the portal (the host isn't a true
+              // grandparent in the org sense). Shift+Tab from inside the
+              // portal becomes a no-op, matching references/search panels.
+              grandparentBlockId={null}
+              siblings={[target.item]}
+              selfIndex={0}
+              ancestorIds={target.ancestors}
+              onHoist={jump}
+              collapseKey={innerCollapseKey}
+              // Suppress motion's shared-layoutId morph: the linked block is
+              // also rendered at its canonical position elsewhere, and we
+              // don't want motion to bridge the two.
+              disableMorph
+              // Always show an "add child" row at the bottom of the portal —
+              // it's the affordance that makes the panel useful for childless,
+              // property-less nodes (where it'd otherwise be a no-op view).
+              belowSlotAppend={<AddBlockRow onAdd={handleAddChild} makesRow />}
+            />
+          </ExpansionDepthBoundary>
         </InsidePortal.Provider>
       </CollapseProvider>
     </div>

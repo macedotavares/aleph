@@ -6,6 +6,7 @@ import type { RefObject } from 'react'
 import { present, type KeptPageRef } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { keptPagesOf, openUrl } from '../lib/ipc.js'
+import type { LineIcon } from '../lib/line-icon.js'
 import { showToast } from '../lib/toast.js'
 import { MENU } from '../lib/remote-words.js'
 import { useReadAsNode, useReadsAsNode } from './useReadAsNode.js'
@@ -39,15 +40,19 @@ interface MenuLink {
   kept: KeptPageRef[]
 }
 
-/** One entry of the menu, as `BlockMenu` takes them (`linkItems`). */
-const entry = (label: string, onSelect: () => void) => ({ label, onSelect })
+/** One entry of the menu, as `BlockMenu` takes them (`linkItems`). Its icon is the link toolbar's for the
+ * same action, but for Open page: the toolbar draws Show page or Open page with one icon, and the menu lists both. */
+const entry = (icon: LineIcon, label: string, onSelect: () => void) => ({ icon, label, onSelect })
+
+/** The preview's switch, by what it does now. */
+const PREVIEW = { show: { icon: 'eye', label: 'Show preview' }, remove: { icon: 'eye_off', label: 'Remove preview' } } as const
 
 /** Open link and Copy address, the group's first two entries, a reference's too. */
 const openAndCopy = (url: string) => [
   // The page itself, in the browser: a kept page's Archived at too (your Inbox of 2026-11-17).
-  entry('Open link', () => void openUrl(url)),
+  entry('open', 'Open link', () => void openUrl(url)),
   // The address itself; Copy link, further down, is the node's own aleph:// link.
-  entry('Copy address', () => void navigator.clipboard.writeText(url).then(() => showToast('Address copied'))),
+  entry('copy', 'Copy address', () => void navigator.clipboard.writeText(url).then(() => showToast('Address copied'))),
 ]
 
 /**
@@ -55,22 +60,22 @@ const openAndCopy = (url: string) => [
  * where the surface has a place for it, Open page and Keep today's version….
  */
 function keptItems(kept: KeptPageRef[], inPlace: WebLinkMenuArgs['inPlace'], keep: () => void, openPage: (id: string) => void) {
-  if (kept.length === 0) return [entry('Keep page…', keep)]
+  if (kept.length === 0) return [entry('archive', 'Keep page…', keep)]
   const newest = present(kept[0]).id
   const items = []
   // The kept page, in place under the row, as a link to a node's Alt+click shows it.
   if (inPlace !== undefined) {
     items.push(
-      entry(inPlace.shownPage === newest ? 'Hide page' : 'Show page', () => {
+      entry('document_arrow_right', inPlace.shownPage === newest ? 'Hide page' : 'Show page', () => {
         inPlace.toggle(newest)
       }),
     )
   }
   items.push(
-    entry('Open page', () => {
+    entry('document', 'Open page', () => {
       openPage(newest)
     }),
-    entry('Keep today’s version…', keep),
+    entry('archive', 'Keep today’s version…', keep),
   )
   return items
 }
@@ -87,18 +92,18 @@ function remoteItems(
   inPlace: WebLinkMenuArgs['inPlace'],
   unlinkable: HTMLElement | null,
   removeLink: (pill: HTMLElement) => Promise<void>,
-): Array<{ label: string; onSelect: () => void }> {
+): Array<{ icon: LineIcon; label: string; onSelect: () => void }> {
   const items = openAndCopy(url)
   if (inPlace !== undefined) {
     items.push(
-      entry(inPlace.shownPage === remote.rowId ? MENU.hide : MENU.show, () => {
+      entry('document_arrow_right', inPlace.shownPage === remote.rowId ? MENU.hide : MENU.show, () => {
         inPlace.toggle(remote.rowId)
       }),
     )
   }
-  items.push(entry(MENU.check, remote.check))
-  if (remote.newName !== null) items.push(entry(MENU.updateName, () => void remote.updateName()))
-  if (removableLink(unlinkable)) items.push(entry(MENU.remove, () => void removeLink(unlinkable)))
+  items.push(entry('arrow_sync', MENU.check, remote.check))
+  if (remote.newName !== null) items.push(entry('rename', MENU.updateName, () => void remote.updateName()))
+  if (removableLink(unlinkable)) items.push(entry('link_dismiss', MENU.remove, () => void removeLink(unlinkable)))
   return items
 }
 
@@ -161,16 +166,16 @@ export function useWebLinkMenu({ divRef, blockId, soleLink, keepLink, editLink, 
   if (remote !== null) return { readLink, linkItems: remoteItems(url, remote, inPlace, unlinkable, removeLink) }
   const shown = preview?.of(url) ?? null
   const linkItems = openAndCopy(url)
-  if (readsAsNode) linkItems.push(entry(MENU.read, () => void readAsNode(url)))
+  if (readsAsNode) linkItems.push(entry('document', MENU.read, () => void readAsNode(url)))
   linkItems.push(...keptItems(kept, inPlace, keep, (id) => void jumpToBlock(id, 'link')))
-  if (shown !== null) linkItems.push(entry(shown === 'show' ? 'Show preview' : 'Remove preview', () => preview?.switchOf(url)))
+  if (shown !== null) linkItems.push({ ...PREVIEW[shown], onSelect: () => preview?.switchOf(url) })
   linkItems.push(
-    entry('Edit link…', () => {
+    entry('edit', 'Edit link…', () => {
       const pill = pillNow()
       if (pill !== null) editLink(pill)
     }),
   )
   // A link with a label, back to plain text (#113), as the toolbar's Remove link.
-  if (removableLink(unlinkable)) linkItems.push(entry('Remove link', () => void removeLink(unlinkable)))
+  if (removableLink(unlinkable)) linkItems.push(entry('link_dismiss', 'Remove link', () => void removeLink(unlinkable)))
   return { readLink, linkItems }
 }

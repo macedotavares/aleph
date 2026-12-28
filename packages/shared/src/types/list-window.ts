@@ -6,6 +6,7 @@
 // one read, as every list did before.
 
 import type { BlockWithPlacement } from './block.js'
+import type { ListPlacing } from './held-rows.js'
 
 /**
  * How many rows a list's first read brings: more than a window draws, and
@@ -54,9 +55,13 @@ export interface ListWindow<T = BlockWithPlacement> {
    * those it hides within the window's span (from the list's start when the
    * window starts it, to its end when the window ends it), so a row the
    * window makes or moves there takes a position none of them holds
-   * (2026-11-14). Absent elsewhere.
+   * (2026-11-14). In a list a view sorts or groups: the positions beside
+   * the window's rows in your order, and the list's first and last, where
+   * another row stands (#2153). Absent elsewhere.
    */
   hidden?: string[]
+  /** What places the rows besides your order, in a list a view sorts, groups or filters: the rows held there are kept with it. */
+  placing?: ListPlacing
 }
 
 /** A node's rows, read by window: the roots for `parentId` null; the Library's orphans alone with `orphansOnly`. */

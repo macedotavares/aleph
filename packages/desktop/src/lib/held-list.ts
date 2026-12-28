@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, ChildrenWindowRead, ListAt, ListWindow } from '@aleph/shared'
+import type { BlockWithPlacement, ChildrenWindowRead, ListAt, ListWindow, OutlineOp } from '@aleph/shared'
 import { present } from '@aleph/shared'
 import { keepUnchangedRows } from './keep-rows.js'
 
@@ -294,6 +294,34 @@ export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]):
     shift += present(counts[r]) - count
   })
   return { rows: after, runs: out, length: before.length + shift }
+}
+
+/** The tasks `ops` tick done that leave a list whose view hides them, each by its list's key and its position, one the list hides now. */
+export function tickedAway(
+  before: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+  after: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+  ops: readonly OutlineOp[],
+): Array<[key: string, position: string]> {
+  const done = ops.flatMap((op) => (op.kind === 'task' && op.after === 'done' ? [op.blockId] : []))
+  return [...after].flatMap(([key, rows]) =>
+    done.flatMap((id): Array<[string, string]> => {
+      const gone = before.get(key)?.find((r) => r.block.id === id)
+      return gone === undefined || rows.some((r) => r.placement.id === gone.placement.id) ? [] : [[key, gone.placement.position]]
+    }),
+  )
+}
+
+/** The lists under each row `ops` move, open ones and those in them: they mount again where it goes. */
+export function listsMoved(lists: ReadonlyMap<string, readonly BlockWithPlacement[]>, ops: readonly OutlineOp[]): Set<string> {
+  const under = new Set<string>()
+  const walk = (key: string) => {
+    const rows = lists.get(key)
+    if (rows === undefined || under.has(key)) return
+    under.add(key)
+    for (const row of rows) walk(row.block.id)
+  }
+  for (const op of ops) if (op.kind === 'move') walk(op.blockId)
+  return under
 }
 
 /** A list read back as it is held: the same rows, as they were, in the same runs, at the same length. */

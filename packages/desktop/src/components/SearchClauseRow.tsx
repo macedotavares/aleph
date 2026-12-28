@@ -430,7 +430,7 @@ function RelationClauseEditor({
   const addRef = useRef<HTMLDivElement>(null)
   const removeTarget = useCallback(() => { onChange({ target: '' }) }, [onChange])
   const removeGestures = useMemo<RowGestures>(
-    () => ({ onDelete: removeTarget, deleteLabel: 'Remove from search' }),
+    () => ({ onDelete: removeTarget, deleteAs: { icon: 'dismiss', label: 'Remove from search' } }),
     [removeTarget],
   )
 

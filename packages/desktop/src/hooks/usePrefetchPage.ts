@@ -3,6 +3,7 @@ import type { Block, BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { childrenTopic, DataVersionContext } from '../contexts/DataVersion.js'
 import { historyScope, inScope } from '../lib/history-scope.js'
 import { localDataService } from '../services/local-data-service.js'
+import { heldRows } from '../services/held-rows.js'
 import { primeBlock } from './useBlock.js'
 import { primeBlockProperties } from './useBlockProperties.js'
 import { primeSearchQuery } from './useSearchQuery.js'
@@ -52,7 +53,7 @@ async function readPage({ getVersion, primeChildren, readList }: Context, blockI
       // long list read whole here held every row of it in the page. It names
       // the page as the page's own read does, so the main process applies the
       // page's filter to both (U4, drift 5).
-      list ? readList(blockId, { within: blockId }) : Promise.resolve(null),
+      list ? heldRows.asOpened(() => readList(blockId, { within: blockId })) : Promise.resolve(null),
       localDataService.getBlockProperties(blockId),
       localDataService.getBlock(blockId),
       localDataService.getSearchQuery(blockId),

@@ -1,9 +1,10 @@
 // Cmd/Ctrl+Up and Cmd/Ctrl+Down: swap the row with its neighbour in the list.
 // Split out of useRowGestures.tsx (code health, CH3 step 4): the code is moved as it was.
 import { useCallback } from 'react'
-import { LIBRARY_BLOCK_ID, generateKeyBetween, swapEdit, swapNeighbours } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, swapEdit, swapNeighbours } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import { recordMovePlacement } from '../../services/history/index.js'
+import { keyAt } from '../../lib/new-row.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import type { OutlineItemProps } from './row-shared'
@@ -52,7 +53,7 @@ export function useRowMove(props: OutlineItemProps, fromShape: ReturnType<typeof
       if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
       isProcessing.current = true
       try {
-        const newPos = generateKeyBetween(next.low?.placement.position ?? null, next.high?.placement.position ?? null)
+        const newPos = await keyAt(parentBlockId, dir === 'up' ? { before: next.target.placement.id } : { after: next.target.placement.id })
         await recordMovePlacement(rowKey, parentBlockId, placement.position, parentBlockId, newPos)
         ctx.forcePendingFocus(item.block.id)
         bump()

@@ -4,12 +4,9 @@ import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/d
 import { chromeInset } from '../lib/chrome.js'
 import { popFrom } from '../lib/overlay-motion.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
-import type { FLUENT_ICONS } from '../assets/icons/fluent-icons.js'
-import { Icon, type IconName } from './Icon.js'
+import type { LineIcon } from '../lib/line-icon.js'
+import { Icon } from './Icon.js'
 import { Button } from './buttons/Button.js'
-
-/** An icon Fluent draws at 16, the size a toolbar's buttons take. */
-export type ToolbarIcon = { [K in IconName]: 16 extends keyof (typeof FLUENT_ICONS)[K] ? K : never }[IconName]
 
 // The toolbar that floats over what it acts on (design-system D86): one row
 // of icon buttons on the overlay floor (D15, D38's glass), centred above its
@@ -123,7 +120,7 @@ export function ToolbarButton({
   action,
   onRun,
 }: {
-  icon: ToolbarIcon
+  icon: LineIcon
   name: string
   /** The keys that run it, as the tooltip names them. */
   keys?: string | undefined

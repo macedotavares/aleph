@@ -2,10 +2,11 @@
 // one undo step. Every surface goes through here: the ``` typed on a row,
 // the menu's entries, Backspace in an empty block, the language picker.
 
-import { CODE_KIND, generateNKeysBetween, withHeaderLanguage, type Placement, present } from '@aleph/shared'
+import { CODE_KIND, withHeaderLanguage, type Placement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { historyStore } from './history/index.js'
 import { localDataService } from './local-data-service.js'
+import { createRowAt } from '../lib/new-row.js'
 
 /** Asks a row's editor to save what it holds now (`useBlockEditor`). */
 export const FLUSH_EDIT_EVENT = 'aleph:flush-edit'
@@ -49,16 +50,12 @@ export async function unmakeEmptyCode(blockId: string): Promise<void> {
 export async function turnIntoText(blockId: string, code: string, placement: Placement): Promise<void> {
   const lines = code.split('\n').map(l => l.trim()).filter(l => l !== '')
   const [first = '', ...rest] = lines
-  const siblings = rest.length > 0 && placement.parentId !== null ? await localDataService.getChildren(placement.parentId) : []
-  const next = siblings.find(s => s.placement.position > placement.position)?.placement.position ?? null
   await historyStore.batch('code-to-text', async () => {
     if (first !== code) await localDataService.updateBlock(blockId, first, null)
     await localDataService.setBlockKind(blockId, null)
-    if (placement.parentId === null || rest.length === 0) return
-    const keys = generateNKeysBetween(placement.position, next, rest.length)
-    for (const [i, line] of rest.entries()) {
-      await localDataService.createBlock(line, null, placement.parentId, present(keys[i]))
-    }
+    if (placement.parentId === null) return
+    let above = placement
+    for (const line of rest) above = (await createRowAt(placement.parentId, { after: above }, line)).placement
   }, blockId)
 }
 

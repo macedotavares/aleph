@@ -3,19 +3,7 @@
 import { useCallback, useRef } from 'react'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { madeUnderKnown } from '../../lib/child-tags.js'
-import {
-  LIBRARY_BLOCK_ID,
-  TEMPLATE_KIND,
-  generateKeyBetween,
-  newBlockId,
-  indentEdit,
-  outdentEdit,
-  childEdit,
-  removeEdit,
-  mergeEdit,
-  configMoveRefused,
-  now,
-} from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, TEMPLATE_KIND, generateKeyBetween, newBlockId, childEdit, removeEdit, mergeEdit, configMoveRefused, now } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import {
   historyStore,
@@ -26,6 +14,9 @@ import {
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
 import { localDataService } from '../../services/local-data-service.js'
+import { madeFirst, withOwnRows } from '../../lib/file-order.js'
+import { shiftTabAtKey, tabAtKey } from '../../lib/moved-rows.js'
+import { createRowAt, holdRowsAt, keyAt } from '../../lib/new-row.js'
 import { materializeSearchAsPlain } from '../../services/search-node.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 import { getCursorOffsetWithin, setCursorAt, serializeEditorDOM, setEditorContent } from '../../lib/editor-dom.js'
@@ -43,7 +34,7 @@ import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 import type { useRowEnter } from './useRowEnter'
 import { useRowMove } from './useRowMove'
-import { PROTECTED_IDS, acrossSettings, joinNotes, typedUnder, viewMove } from './row-shared'
+import { PROTECTED_IDS, acrossSettings, joinNotes, typedUnder } from './row-shared'
 
 /** An outline row's element, from anything inside it. */
 const ROW_SELECTOR = '.outline-item-row'
@@ -115,7 +106,10 @@ export function useRowGestures(
       if (takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
         const at = now()
         const madeId = newBlockId(at)
-        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: madePlacementId, at }, wrapper, hiddenIn, takes)
+        // Rows the window holds, or none where its view hides none it could count.
+        const held = heldList(item.block.id)
+        const from = withOwnRows(row, held, hiddenIn(item.block.id))
+        const made = madeFirst(childEdit(from.row, from.own, { blockId: madeId, placementId: madePlacementId, at }, wrapper, hiddenIn, takes), held)
         if (made !== null && editAtKey({ label: 'shift-enter-create-child', ...made, primaryBlockId: item.block.id })) {
           // Forced open so the new row shows, under the row or its wrapper,
           // which keeps the placement.
@@ -138,12 +132,7 @@ export function useRowGestures(
           if (await localDataService.isClonePlacement(placement.id)) {
             parent = await recordReifyPlacementToWrapper(rowKey, item.block.id)
           }
-          // After reify, the wrapper has no children yet; fall through with a
-          // recomputed firstChildPos against the (possibly new) parent.
-          // A closed row its list brought hasn't read its rows: they are read now.
-          const parentChildren = parent === item && readsChildren && !childrenLoading ? children : await localDataService.getChildren(parent.block.id)
-          const firstChildPos = parentChildren[0]?.placement.position ?? null
-          const newItem = await localDataService.createBlock('', null, parent.block.id, generateKeyBetween(null, firstChildPos))
+          const newItem = await createRowAt(parent.block.id, { end: 'first' })
           // Force the parent open so the user sees the child they just created.
           if (parent.placement) ensureExpanded(parent.placement.id)
           ctx.requestFocus(newItem.block.id)
@@ -157,7 +146,7 @@ export function useRowGestures(
     } finally {
       isProcessing.current = false
     }
-  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing, hiddenIn])
+  }, [item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing, hiddenIn])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-
@@ -663,8 +652,12 @@ export function useRowGestures(
     // with the row in it (`viewAhead`).
     const made = !atKeyRow
       ? null
-      : (indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id, item.block.id) ?? null, wrapper, hiddenIn) ??
-        viewMove(viewAhead(placement.id, prevSibling.block.id), placement))
+      : tabAtKey({ ...item, placement }, prevSibling, {
+          own: heldList(prevSibling.block.id, item.block.id),
+          wrapper,
+          ahead: viewAhead(placement.id, prevSibling.block.id),
+          hidden: hiddenIn,
+        })
     if (made !== null && editAtKey({ label: 'tab-indent', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
       ensureExpanded(prevSibling.placement.id)
       // forcePendingFocus, not requestFocus: the block unmounts from this
@@ -684,10 +677,9 @@ export function useRowGestures(
           if (await localDataService.isClonePlacement(prevSibling.placement.id)) {
             target = await recordReifyPlacementToWrapper(prevSibling.placement.id, prevSibling.block.id)
           }
-          const prevChildren = await localDataService.getChildren(target.block.id)
-          const lastPrevChild = prevChildren[prevChildren.length - 1]
-          const newPosition = generateKeyBetween(lastPrevChild?.placement.position ?? null, null)
+          const newPosition = await keyAt(target.block.id, { end: 'last' })
           await recordMovePlacement(rowKey, parentBlockId, placement.position, target.block.id, newPosition)
+          await holdRowsAt(target.block.id, [item.block.id], { end: 'last' }, target.block.view)
           // The new parent's row may have been sitting at the default-collapsed
           // initial state (no manual expand toggle since creation). Without
           // this, the freshly-indented child is hidden and the user can't
@@ -795,15 +787,13 @@ export function useRowGestures(
         // A wrapper that stands elsewhere too stays as it is when emptied.
         const emptiesWrapper =
           siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null && parentRow.placementCount <= 1 && !wrapperStays(parentRow.placement.id)
-        const made =
-          outdentEdit(
-            { ...item, placement },
-            parentRow,
-            grandparentRows,
-            emptiesWrapper,
-            emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined,
-            hiddenIn,
-          ) ?? (emptiesWrapper ? null : viewMove(viewAhead(placement.id, parentRow.placement.parentId), placement))
+        const made = shiftTabAtKey({ ...item, placement }, parentRow, {
+          outer: grandparentRows,
+          empties: emptiesWrapper,
+          unwrap: emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined,
+          ahead: viewAhead(placement.id, parentRow.placement.parentId),
+          hidden: hiddenIn,
+        })
         const live = divRef.current ? { blockId: item.block.id, content: serializeEditorDOM(divRef.current) } : undefined
         if (made !== null && editAtKey({ label: 'shift-tab', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
           // Same reasoning as handleTab: block remounts under new parent.
@@ -811,17 +801,14 @@ export function useRowGestures(
           return
         }
       }
-      // Find where the current parent sits in the grandparent's children list
-      // so we can insert this block immediately after it.
-      const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
-      const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
-      const parentEntry = grandparentChildren[parentIdx]
-      const nextAfterParent = grandparentChildren[parentIdx + 1]
-      const newPosition = generateKeyBetween(parentEntry?.placement.position ?? null, nextAfterParent?.placement.position ?? null)
+      // Right after the parent, wherever the list shows it.
+      const parentEntry = (await localDataService.childPlaces(grandparentBlockId)).find((c) => c.blockId === parentBlockId)
+      const newPosition = await keyAt(grandparentBlockId, parentEntry === undefined ? { end: 'last' } : { after: parentEntry.placementId })
       await historyStore.batch(
         'shift-tab',
         async () => {
           await recordMovePlacement(rowKey, parentBlockId, placement.position, grandparentBlockId, newPosition)
+          await holdRowsAt(grandparentBlockId, [item.block.id], { after: parentBlockId })
           await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
         },
         item.block.id,

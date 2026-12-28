@@ -1,5 +1,12 @@
 import type { ClipboardEvent } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
+import type { LineIcon } from './line-icon.js'
+
+/** How the row menu's last entry reads where it is not "Delete block". */
+export interface DeleteEntry {
+  icon: LineIcon
+  label: string
+}
 
 // The gestures a row performs, when the surface owns them instead of the tree.
 //
@@ -67,11 +74,11 @@ export interface RowGestures {
    */
   onDelete?: () => void
   /**
-   * What the context menu calls `onDelete` on this surface. Defaults to
-   * "Delete block"; a surface whose Delete leaves the block alone says so
-   * ("Remove from search").
+   * What the context menu calls `onDelete` on this surface, with its icon.
+   * Defaults to "Delete block" and the bin; a surface whose Delete leaves the
+   * block alone says so ("Remove from search").
    */
-  deleteLabel?: string
+  deleteAs?: DeleteEntry
   /**
    * False where the row has nothing to delete: the menu's Delete is shown
    * disabled. An inherited field (T7) is the tag's by another tag's binding,

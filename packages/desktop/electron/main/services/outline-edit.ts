@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, now } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type FieldOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type SetFieldReceipt, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, now } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
@@ -23,6 +23,7 @@ import { getChildrenOf, getChildUnder } from './child-rows.js'
 import { applyChildTags, childTagsUnder } from './tag-children.js'
 import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
+import { setFieldOnBlocksSteps, undoSetFieldOnBlocksSteps } from './selection-fields.js'
 import { copyRowsAt } from './paste-rows.js'
 import { makeDrawnCopy } from './drawn-template.js'
 import { setBlockKind } from './search.js'
@@ -187,10 +188,11 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
 }
 
 /** One op, written; what its undo needs that only the main process knows, or null. */
-function applyOp(ctx: Ctx, op: OutlineOp): TaskStateChange | RemovedRow | RelabelReceipt | null {
+function applyOp(ctx: Ctx, op: OutlineOp): OutlineEditAnswer['receipts'][number] {
   if (op.kind === 'task') return applyTask(ctx, op)
   if (op.kind === 'unwrap') return applyUnwrap(ctx, op)
   if (op.kind === 'text') return applyText(ctx, op)
+  if (op.kind === 'field') return applyField(ctx, op)
   // A Duplicate's rows copied whole, as its paste makes them (./paste-rows.ts).
   if (op.kind === 'copy') {
     copyRowsAt(ctx, op)
@@ -205,6 +207,13 @@ function applyOp(ctx: Ctx, op: OutlineOp): TaskStateChange | RemovedRow | Relabe
   return null
 }
 
+/** The group's value given to the rows the edit put in it, or taken back by its undo. */
+function applyField(ctx: Ctx, op: FieldOp): SetFieldReceipt | null {
+  if (op.undo === undefined) return runSteps(setFieldOnBlocksSteps(ctx, op.request).steps)
+  runSteps(undoSetFieldOnBlocksSteps(ctx, op.undo).steps)
+  return null
+}
+
 function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
   const was = ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(op.blockId) as TaskOp['before'] | undefined
   if (was === undefined || (was ?? null) !== op.before) throw AppError.invalidInput(`The box changed since the edit was made: ${op.blockId}`)
@@ -216,7 +225,7 @@ function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
   return change
 }
 
-function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp | DrawnOp | TextOp>): void {
+function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp | DrawnOp | TextOp | FieldOp>): void {
   switch (op.kind) {
     case 'move':
       applyMove(ctx, op); return

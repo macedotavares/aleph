@@ -195,7 +195,7 @@ function fillFrom(ctx: Ctx, blockId: string, propertyId: string, parentId: strin
  * a second node of the same name. `id`: a move's copy, which a redo makes
  * again where its undo left it.
  */
-function ownRef(ctx: Ctx, ref: string | null, now: number, shares: boolean, id?: string): string | null {
+export function ownRef(ctx: Ctx, ref: string | null, now: number, shares: boolean, id?: string): string | null {
   if (ref === null) return null
   const { db } = ctx
   const placed = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? LIMIT 1', PLUCK).get(ref) !== undefined

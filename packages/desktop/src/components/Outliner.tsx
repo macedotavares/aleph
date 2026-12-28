@@ -24,6 +24,7 @@ import { SharedPageLine } from './SharedPageLine.js'
 import { MadeInLine, PageViewCard, PageViewLine, SectionTitle } from './outliner/PageLines.js'
 import { DayStream, type DayStreamHandle } from './DayStream.js'
 import { DayControls } from './DayControls.js'
+import { OpenPageProvider } from '../contexts/OpenPage.js'
 import { PageViewOptionsProvider } from '../contexts/PageViewOptions.js'
 import { useCalendarContinuous } from '../hooks/useCalendarView.js'
 import { useWritingMode } from '../contexts/WritingModeContext.js'
@@ -101,6 +102,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
 
   return (
     <LibraryFilterContext.Provider value={libraryFilterState}>
+      <OpenPageProvider pageId={hoistedBlockId}>
       <PageViewOptionsProvider pageId={hoistedBlockId}>
         <OutlinerShell
           collapseStorageKey={storageKey}
@@ -192,6 +194,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           )}
         </OutlinerShell>
       </PageViewOptionsProvider>
+      </OpenPageProvider>
     </LibraryFilterContext.Provider>
   )
 }

@@ -5,7 +5,8 @@ import { catalogAction } from '../../lib/action-catalog.js'
 import { formatKeys } from '../../lib/actions.js'
 import type { RowsModel } from '../../lib/visible-rows.js'
 import { useTickSelected } from '../../hooks/useTickSelected.js'
-import { FloatingToolbar, ToolbarButton, ToolbarRule, type ToolbarAnchor, type ToolbarIcon } from '../FloatingToolbar.js'
+import type { LineIcon } from '../../lib/line-icon.js'
+import { FloatingToolbar, ToolbarButton, ToolbarRule, type ToolbarAnchor } from '../FloatingToolbar.js'
 import { MoveToPicker } from '../picker/MoveToPicker.js'
 import { AddTagPicker, RemoveTagPicker, SetFieldPicker } from './RowsToolbarPickers.js'
 
@@ -70,7 +71,7 @@ function openTasks(rows: RowsModel, keys: ReadonlySet<string>): string[] {
 
 interface Spec {
   id: string
-  icon: ToolbarIcon
+  icon: LineIcon
   /** The keys that run it on a selection (`useSelectionActions`). */
   keys?: string
 }

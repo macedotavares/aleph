@@ -3,7 +3,7 @@ import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, typ
 import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -793,16 +793,14 @@ export async function createBlock(
   blockType: string | null,
   parentId: string | null,
   position: string,
-  opts: { origin?: string; after?: string; before?: string } = {},
+  opts: NewRowOpts = {},
 ): Promise<BlockWithPlacement> {
   return invoke<BlockWithPlacement>('create_block', {
-    content,
-    blockType,
-    parentId,
-    position,
+    content, blockType, parentId, position,
     ...(opts.origin !== undefined ? { origin: opts.origin } : {}),
     ...(opts.after !== undefined ? { after: opts.after } : {}),
     ...(opts.before !== undefined ? { before: opts.before } : {}),
+    ...(opts.end !== undefined ? { end: opts.end } : {}),
   })
 }
 
@@ -908,8 +906,8 @@ export async function getListFilterCounts(list: string, orphansOnly = false): Pr
 }
 
 /** Windows of several nodes' rows, each with its list's length (EA10). */
-export async function readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]> {
-  return invoke<ListWindow[]>('read_children_windows', { reads })
+export async function readChildrenWindows(reads: ChildrenWindowRead[], held: HeldRows[] = []): Promise<ListWindow[]> {
+  return invoke<ListWindow[]>('read_children_windows', held.length === 0 ? { reads } : { reads, held })
 }
 
 /** How many rows opening `blockIds` shows: their children and field values (the expansion guard). */
