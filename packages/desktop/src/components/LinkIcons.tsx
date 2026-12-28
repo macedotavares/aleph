@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useNodeIcons } from '../contexts/NodeIconsContext.js'
+import { useLinkedNodeIcons } from '../contexts/NodeIconsContext.js'
 import { linkIconCss } from '../lib/link-icons.js'
 import { RemoteNames } from './RemoteNames.js'
 
@@ -9,7 +9,7 @@ import { RemoteNames } from './RemoteNames.js'
  * their pills (`RemoteNames`), so both stand wherever links are drawn.
  */
 export function LinkIcons() {
-  const icons = useNodeIcons()
+  const icons = useLinkedNodeIcons()
   const css = useMemo(() => linkIconCss(icons), [icons])
   return (
     <>

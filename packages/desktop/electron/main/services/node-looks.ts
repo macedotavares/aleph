@@ -5,6 +5,7 @@
 // anchors that hold them, a Calendar node (the Calendar, a year, a month, a
 // day) and an image or video node take neither: the setters refuse them,
 // and a look written on one by hand is kept in the file and drawn nowhere.
+// A tag's icon is the one exception: it is its nodes' (docs/plans/tag-icons.md).
 
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID, figureKindOf, parseNodeIcon, takesLookFacts, type NodeCover, type NodeIconEntry, now } from '@aleph/shared'
@@ -22,13 +23,16 @@ interface NodeLook {
 /** A cover's path: one file directly in `assets/`, never outside it. */
 const COVER_PATH = /^assets\/(?!\.\.?$)[^/\\]+$/u
 
+const isTag = (db: Database, id: string): boolean =>
+  statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(id, TAGS_BLOCK_ID) !== undefined
+
 /** Whether `id` names a node that takes an icon and a cover (`takesLookFacts`). */
 export function takesLook(db: Database, id: string): boolean {
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | undefined
   if (content === undefined) return false
   return takesLookFacts({
     id,
-    tag: statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(id, TAGS_BLOCK_ID) !== undefined,
+    tag: isTag(db, id),
     definition: statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined,
     file: soleFilePath(content),
   })
@@ -62,11 +66,15 @@ function lookingNode(db: Database, id: string): void {
   if (!takesLook(db, id)) throw AppError.invalidInput('a tag, a field, a Calendar node and an image or video take no icon or cover')
 }
 
-/** Sets a node's icon to `icon`, one emoji, or takes it away with null. */
+/**
+ * Sets a node's icon to `icon`, one emoji, or takes it away with null. A
+ * tag's is its nodes': it shows none itself, and each node with the tag and
+ * no icon of its own draws it (docs/plans/tag-icons.md).
+ */
 export function setNodeIcon(ctx: Ctx, id: string, icon: string | null): void {
   assertNotShared(ctx, [id])
   const db = ctx.db
-  lookingNode(db, id)
+  if (!isTag(db, id)) lookingNode(db, id)
   const value = parseNodeIcon(icon)
   if (icon !== null && value === null) throw AppError.invalidInput('an icon is an emoji')
   if (value !== null && /\s/u.test(value)) throw AppError.invalidInput('an icon is one emoji')

@@ -80,8 +80,8 @@ function OutlineItemRow(props: OutlineItemProps) {
   const pointer = useRowPointer(props, { shape, structure, enter, gestures, editor, content })
   const menu = useRowMenu(props, shape, structure, gestures, content)
   const childRows = useRowChildren(props, shape, structure, OutlineItem)
-  // The node's icon, read by id: the row renders again when its own icon changes, and for no other.
-  const nodeIcon = useNodeIcon(props.item.block.id)
+  // The node's icon, its own or its tags', read by id: the row renders again when its own icon changes, and for no other.
+  const nodeIcon = useNodeIcon(props.item.block.id, shape.tags)
   const {
     atKeyRow,
     atLibraryTop,

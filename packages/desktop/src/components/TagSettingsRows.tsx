@@ -10,6 +10,7 @@ import { ownTagColor, ownTagHueStrength, ownTagInk, tagInkVar, tagTintVar } from
 import { useEffectiveTheme, useTheme } from '../hooks/useTheme.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { ColorStrip } from './settings/ColorStrip.js'
+import { TagIconRow } from './TagIconRow.js'
 import { OwnRows, SettingRow, SettingsBullet, type Choice, type SettingRows } from './PropertySettingsRows.js'
 import { useBuildsText } from '../contexts/TagColorsContext.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -453,6 +454,7 @@ export function TagSettingsRows({ tagId, textRows }: { tagId: string; textRows?:
   return (
     <div className="settings-rows settings-rows--tag">
       <ColourRow color={color ?? null} tag={tag} onPick={(next) => { void setColor(tagId, next) }} />
+      {tag !== undefined && <TagIconRow tagId={tagId} />}
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
       {tag !== undefined && <ChildrenRow tagId={tagId} />}
       {tag !== undefined && <TextRows tagId={tagId} rows={textRows} />}

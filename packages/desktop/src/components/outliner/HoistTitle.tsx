@@ -353,7 +353,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           .join(' ')}
       >
         {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={taskActions.click} />}
-        {takesIcon && <TitleIcon blockId={blockId} editable={coverable} />}
+        {takesIcon && <TitleIcon blockId={blockId} tags={tags} editable={coverable} />}
         {fileTitle !== null ? (
           // A file node's page: the file's name as its title
           // (docs/plans/clones-pills-links.md). Its own element, carrying no
@@ -484,7 +484,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
       {coverable && !writing && (
         // Add icon and Add cover, beside View while the page has neither.
         <div className="page-title-adds">
-          <AddIconButton blockId={blockId} />
+          <AddIconButton blockId={blockId} tags={tags} />
           <AddCoverButton blockId={blockId} cover={block?.cover != null} />
         </div>
       )}

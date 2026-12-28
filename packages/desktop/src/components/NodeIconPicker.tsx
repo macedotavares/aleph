@@ -2,29 +2,25 @@ import { useEffect, useState } from 'react'
 import { EmojiPanel } from './settings/EmojiPanel.js'
 import { heldEmojiSet, loadEmojiSet } from '../lib/emoji-source.js'
 import { rememberEmoji, untoned, type EmojiSet } from '../lib/emoji-panel.js'
-import { useNodeIcon } from '../contexts/NodeIconsContext.js'
+import { useOwnNodeIcon } from '../contexts/NodeIconsContext.js'
 import { useSetNodeIcon } from '../hooks/useSetNodeIcon.js'
 
-/**
- * The emoji panel for a node's icon (docs/plans/page-icons-and-covers.md),
- * the one Settings › Workspace opens: a pick sets the icon, Remove takes it
- * away, each one undo step, and either closes the panel.
- */
-export function NodeIconPicker({
-  blockId,
-  anchorEl,
-  trigger,
-  onClose,
-}: {
-  blockId: string
+interface PanelProps {
   anchorEl: HTMLElement | null
   /** The button that opened it: a press on it closes the panel. */
   trigger: HTMLElement | null
   onClose: () => void
-}) {
-  const [set, setSet] = useState<EmojiSet | null>(heldEmojiSet)
-  const icon = useNodeIcon(blockId)
+}
+
+/** The emoji panel for a node's icon (docs/plans/page-icons-and-covers.md): a pick sets the icon, Remove takes it away, each one undo step. An icon its tags give is theirs, so Remove shows for the node's own alone. */
+export function NodeIconPicker({ blockId, ...panel }: PanelProps & { blockId: string }) {
   const setIcon = useSetNodeIcon()
+  return <IconPicker {...panel} icon={useOwnNodeIcon(blockId)} onSet={(icon) => void setIcon(blockId, icon)} />
+}
+
+/** The panel for an icon, the one Settings › Workspace opens: `icon` as it is now, which offers Remove. A pick and Remove each close it. */
+export function IconPicker({ icon, onSet, anchorEl, trigger, onClose }: PanelProps & { icon: string | undefined; onSet: (icon: string | null) => void }) {
+  const [set, setSet] = useState<EmojiSet | null>(heldEmojiSet)
   useEffect(() => {
     let live = true
     if (set === null) {
@@ -46,14 +42,14 @@ export function NodeIconPicker({
       onPick={(picked) => {
         onClose()
         rememberEmoji(untoned(set, picked))
-        void setIcon(blockId, picked)
+        onSet(picked)
       }}
       onRemove={
         icon === undefined
           ? undefined
           : () => {
               onClose()
-              void setIcon(blockId, null)
+              onSet(null)
             }
       }
     />
