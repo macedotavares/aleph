@@ -41,6 +41,48 @@ function clearOf(a: string | null, b: string | null, hidden: readonly string[] |
   return upper
 }
 
+/** Rows by their positions: what the neighbours below read. */
+type Placed = Pick<BlockWithPlacement, 'placement'>
+
+/** Whether two rows of `list` stand at `position`. */
+function shared(list: readonly Placed[], position: string): boolean {
+  return list.filter((r) => r.placement.position === position).length > 1
+}
+
+/**
+ * The position right after `position` in the file, among `list`'s rows
+ * whatever order they are in; null after the last. A list a view sorts or
+ * groups holds its rows in the order shown, where the row beside another is
+ * rarely its neighbour in the file (backlog #2153). Where two rows share the
+ * position it is that one, and no key goes between them.
+ */
+export function nextPosition(list: readonly Placed[], position: string): string | null {
+  if (shared(list, position)) return position
+  let next: string | null = null
+  for (const { placement } of list) if (placement.position > position && (next === null || placement.position < next)) next = placement.position
+  return next
+}
+
+/** The position right before `position` in the file, among `list`'s rows (`nextPosition`); null before the first. */
+export function previousPosition(list: readonly Placed[], position: string): string | null {
+  if (shared(list, position)) return position
+  let previous: string | null = null
+  for (const { placement } of list) if (placement.position < position && (previous === null || placement.position > previous)) previous = placement.position
+  return previous
+}
+
+/** The first position in the file among `list`'s rows, whatever order they are in; null for none. */
+export function firstPosition(list: readonly Placed[]): string | null {
+  return nextPosition(list, '')
+}
+
+/** The last position in the file among `list`'s rows, whatever order they are in; null for none. */
+export function lastPosition(list: readonly Placed[]): string | null {
+  let last: string | null = null
+  for (const { placement } of list) if (last === null || placement.position > last) last = placement.position
+  return last
+}
+
 export function moveOp(row: BlockWithPlacement, to: MoveOp['to']): MoveOp {
   return {
     kind: 'move',

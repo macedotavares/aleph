@@ -12,7 +12,7 @@ import { contentKind } from './content-kind.js'
 import { splitsKind, splitContent, keptText, formulaMergeRefused, landedKind } from './outline-formula-rules.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 import { present } from './present'
-import { keyBetween, keysBetween, laidOut, moveOp } from './outline-keys.js'
+import { firstPosition, keyBetween, keysBetween, laidOut, lastPosition, moveOp, nextPosition, previousPosition } from './outline-keys.js'
 import { copiedRow, copiesWhole } from './outline-copy.js'
 
 /** A whole text that is one file link (`db/links.ts`): a file's row. */
@@ -163,7 +163,7 @@ export function takesUnder(op: CreateOp, under: MadeUnder | null): boolean {
 export interface Split {
   /** The row Enter is pressed in, as its list shows it. */
   row: BlockWithPlacement
-  /** The list the row is in, in your order. */
+  /** The list the row is in, in any order: its neighbours in the file are read by position. */
   list: readonly BlockWithPlacement[]
   /** Its own rows, when they show: the new row goes first among them. */
   children: readonly BlockWithPlacement[] | null
@@ -202,9 +202,8 @@ export function splitEdit(s: Split): KeyEdit | null {
   const { row, list, where } = s
   if (row.view !== undefined || !splitsKind(row)) return null
   if (where === 'first' && (s.children === null || !editableList(row))) return null
-  const at = list.findIndex((r) => r.placement.id === row.placement.id)
-  if (at === -1) return null
-  const position = splitPosition(s, at)
+  if (!list.some((r) => r.placement.id === row.placement.id)) return null
+  const position = splitPosition(s)
   if (position === null) return null
   const content = splitContent(s)
   const links = linkTints(content, row)
@@ -231,13 +230,13 @@ export function splitEdit(s: Split): KeyEdit | null {
   return { edit: { ops }, lists, rows: new Map([[create.placementId, madeRow(create, links, under)]]) }
 }
 
-/** The key a split's new row takes, the row being at `at` in its list; null when none falls there. */
-function splitPosition(s: Split, at: number): string | null {
+/** The key a split's new row takes, beside the row in the file; null when none falls there. */
+function splitPosition(s: Split): string | null {
   const { row, list, where } = s
   const own = s.hidden?.(listKey(row.placement.parentId))
-  if (where === 'above') return keyBetween(list[at - 1]?.placement.position ?? null, row.placement.position, own)
-  if (where === 'after') return keyBetween(row.placement.position, list[at + 1]?.placement.position ?? null, own)
-  return keyBetween(null, s.children?.[0]?.placement.position ?? null, s.hidden?.(listKey(row.block.id)))
+  if (where === 'above') return keyBetween(previousPosition(list, row.placement.position), row.placement.position, own)
+  if (where === 'after') return keyBetween(row.placement.position, nextPosition(list, row.placement.position), own)
+  return keyBetween(null, firstPosition(s.children ?? []), s.hidden?.(listKey(row.block.id)))
 }
 
 /**
@@ -326,7 +325,7 @@ export function slotEdit(
   if ((kind !== FIELDS_KIND && kind !== TEMPLATE_KIND) || !isNoView(container.block.view)) return null
   const own = rows ?? (container.facts?.children === 0 ? [] : null)
   if (own === null) return null
-  const position = keyBetween(null, own[0]?.placement.position ?? null, hidden?.(listKey(container.block.id)))
+  const position = keyBetween(null, firstPosition(own), hidden?.(listKey(container.block.id)))
   if (position === null) return null
   const op: CreateOp = { kind: 'create', blockId: made.blockId, placementId: made.placementId, parentId: container.block.id, position, content: '', at: made.at, task: null }
   return { edit: { ops: [op] }, lists: new Map([[listKey(container.block.id), own]]), rows: new Map([[op.placementId, madeRow(op, {})]]) }
@@ -390,8 +389,8 @@ export function childEdit(
   under: MadeUnder | null = null,
 ): KeyEdit | null {
   if (!editableList(row)) return null
-  const create = (parentId: string, next: BlockWithPlacement | undefined): CreateOp | null => {
-    const position = keyBetween(null, next?.placement.position ?? null, hidden?.(listKey(parentId)))
+  const create = (parentId: string, own: readonly BlockWithPlacement[]): CreateOp | null => {
+    const position = keyBetween(null, firstPosition(own), hidden?.(listKey(parentId)))
     return position === null
       ? null
       : { kind: 'create', blockId: made.blockId, placementId: made.placementId, parentId, position, content: '', at: made.at, task: null }
@@ -399,12 +398,12 @@ export function childEdit(
   if (row.isClone === true && wrapper !== 'as-is') {
     if (wrapper === undefined || row.view !== undefined) return null
     const reify = reifyOf(row, wrapper)
-    const op = create(wrapper.id, undefined)
+    const op = create(wrapper.id, [])
     return op === null ? null : { edit: { ops: [reify, op] }, lists: new Map(), rows: new Map([[op.placementId, madeRow(op, {})]]) }
   }
   const own = rows ?? (row.facts?.children === 0 ? [] : null)
   if (own === null) return null
-  const op = create(row.block.id, own[0])
+  const op = create(row.block.id, own)
   return op === null || !takesUnder(op, under)
     ? null
     : { edit: { ops: [op] }, lists: new Map([[listKey(row.block.id), own]]), rows: new Map([[op.placementId, madeRow(op, {}, under)]]) }
@@ -414,7 +413,7 @@ export function childEdit(
 export interface PastedLines {
   /** The row pasted into, as its list shows it. */
   row: BlockWithPlacement
-  /** The list the row is in, in your order. */
+  /** The list the row is in, in any order (`Split.list`). */
   list: readonly BlockWithPlacement[]
   /** The row's text as the paste leaves it: its head and the first line. */
   content: string
@@ -465,8 +464,7 @@ export function pastedOrigins(before: string, tail: string, made: number): { row
 export function linesEdit(p: PastedLines): KeyEdit | null {
   const { row, list } = p
   if (row.view !== undefined || (row.block.kind ?? null) !== null || p.made.length !== p.contents.length) return null
-  const at = list.findIndex((r) => r.placement.id === row.placement.id)
-  if (at === -1) return null
+  if (!list.some((r) => r.placement.id === row.placement.id)) return null
   // A link the row's own text gains points at a node whose tags it doesn't hold.
   const had = new Set(idLinks(p.before))
   if (idLinks(p.content).some((id) => !had.has(id) && row.facts?.links[id] === undefined)) return null
@@ -474,7 +472,7 @@ export function linesEdit(p: PastedLines): KeyEdit | null {
   const origin = marks?.row === true ? { origin: { before: row.facts?.origin ?? null, after: 'pasted' } } : {}
   const ops: OutlineOp[] = []
   if (p.content !== p.before) ops.push({ kind: 'text', blockId: row.block.id, content: p.content, before: p.before, at: p.at, ...origin })
-  const made = pastedRows(p, list[at + 1]?.placement.position ?? null, marks)
+  const made = pastedRows(p, nextPosition(list, row.placement.position), marks)
   if (made === null) return null
   ops.push(...made.ops)
   return { edit: { ops }, lists: new Map(), rows: made.rows }
@@ -681,7 +679,7 @@ export function copyEdit(
 /**
  * Where Cmd+Shift+↑/↓ puts a row: past the row drawn above or below it, its
  * `target`, between `low` and `high`, its neighbours there in `list`, the
- * parent's rows as the file holds them. `drawn` is the rows drawn beside it,
+ * parent's rows, whatever order they are in. `drawn` is the rows drawn beside it,
  * in order, when some of the list's rows are drawn elsewhere or hidden (a
  * field's search under its Values setting, `lib/definition-rows.ts`): the
  * move steps over those, so every press moves the row one drawn place, and
@@ -698,9 +696,11 @@ export function swapNeighbours(
   if (at === -1) return null
   const target = drawn[dir === 'up' ? at - 1 : at + 1]
   if (target === undefined) return null
-  const t = list.findIndex((r) => r.placement.id === target.placement.id)
-  if (t === -1) return null
-  return dir === 'up' ? { target, low: list[t - 1], high: target } : { target, low: target, high: list[t + 1] }
+  if (!list.some((r) => r.placement.id === target.placement.id)) return null
+  const rowAt = (position: string | null) => (position === null ? undefined : list.find((r) => r.placement.position === position))
+  return dir === 'up'
+    ? { target, low: rowAt(previousPosition(list, target.placement.position)), high: target }
+    : { target, low: target, high: rowAt(nextPosition(list, target.placement.position)) }
 }
 
 /**
@@ -808,7 +808,7 @@ function mergeRowOps(m: Merge): MoveOp[] | 'refused' | null {
   if (m.intoRows === null || !editableList(into)) return null
   const staying = m.intoRows.filter((r) => r.placement.id !== away.placement.id)
   if (m.awayRows.some((r) => staying.some((s) => s.block.id === r.block.id))) return 'refused'
-  let last = staying[staying.length - 1]?.placement.position ?? null
+  let last = lastPosition(staying)
   const hidden = m.hidden?.(listKey(into.block.id))
   const moves: MoveOp[] = []
   for (const row of m.awayRows) {
@@ -932,8 +932,7 @@ function outdentRunStep(row: BlockWithPlacement, parent: BlockWithPlacement | un
   if (outer.some((r) => r.block.id === own.block.id)) return false
   const after = run.landed.get(parentKey) ?? outer.find((r) => r.placement.id === parent.placement.id)?.placement.position
   if (after === undefined) return false
-  const next = outer.find((r) => r.placement.position > after)
-  const position = keyBetween(after, next?.placement.position ?? null, hidden?.(outerKey))
+  const position = keyBetween(after, nextPosition(outer, after), hidden?.(outerKey))
   if (position === null) return false
   const op = moveOp(own, { parentId: parent.placement.parentId, position })
   run.ops.push(op)
@@ -991,10 +990,8 @@ function dropMoves(rows: readonly BlockWithPlacement[], list: readonly BlockWith
   const dragged = new Set(rows.map((r) => r.placement.id))
   const staying = list.filter((r) => !dragged.has(r.placement.id))
   if (rows.some((r) => staying.some((s) => s.block.id === r.block.id))) return null
-  const at = before === null ? staying.length : staying.findIndex((r) => r.placement.id === before)
-  const end = at === -1 ? staying.length : at
-  const next = staying[end]?.placement.position ?? null
-  let low = staying[end - 1]?.placement.position ?? null
+  const next = staying.find((r) => r.placement.id === before)?.placement.position ?? null
+  let low = next === null ? lastPosition(staying) : previousPosition(staying, next)
   const clear = hidden?.(listKey(into))
   const moves: MoveOp[] = []
   for (const row of rows) {
@@ -1058,8 +1055,7 @@ export function indentOp(
   targetRows: readonly BlockWithPlacement[],
   hidden?: HiddenOf,
 ): MoveOp | null {
-  const last = targetRows[targetRows.length - 1]
-  const position = keyBetween(last?.placement.position ?? null, null, hidden?.(listKey(target.block.id)))
+  const position = keyBetween(lastPosition(targetRows), null, hidden?.(listKey(target.block.id)))
   return position === null ? null : moveOp(row, { parentId: target.block.id, position })
 }
 
@@ -1082,10 +1078,9 @@ export function outdentOp(
   grandparentRows: readonly BlockWithPlacement[],
   hidden?: HiddenOf,
 ): MoveOp | null {
-  const at = grandparentRows.findIndex((r) => r.placement.id === parentRow.placement.id)
-  if (at === -1) return null
-  const next = grandparentRows[at + 1]
-  const position = keyBetween(parentRow.placement.position, next?.placement.position ?? null, hidden?.(listKey(parentRow.placement.parentId)))
+  const own = grandparentRows.find((r) => r.placement.id === parentRow.placement.id)
+  if (own === undefined) return null
+  const position = keyBetween(own.placement.position, nextPosition(grandparentRows, own.placement.position), hidden?.(listKey(parentRow.placement.parentId)))
   return position === null ? null : moveOp(row, { parentId: parentRow.placement.parentId, position })
 }
 

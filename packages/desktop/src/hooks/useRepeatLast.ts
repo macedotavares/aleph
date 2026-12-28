@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from 'react'
-import { displayTagName, generateKeyBetween, isLongWriteCancelled } from '@aleph/shared'
+import { displayTagName, isLongWriteCancelled } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
@@ -11,6 +11,7 @@ import { topMostSelected } from '../lib/selection-rows.js'
 import type { KnownRow, RowsModel } from '../lib/visible-rows.js'
 import { historyStore, recordMovePlacement } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { keyAt } from '../lib/new-row.js'
 import { setFieldOnBlocks } from './useSetField.js'
 
 /**
@@ -139,8 +140,7 @@ async function repeatOn(action: LastAction, rows: readonly KnownRow[], placed: r
             const parentId = row.parentBlockId ?? ''
             const own = (await localDataService.getChildren(parentId)).find((c) => c.placement.id === row.placementId)
             if (own === undefined) continue
-            const kids = await localDataService.getChildren(destinationId)
-            const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
+            const position = await keyAt(destinationId, { end: 'last' })
             try {
               await recordMovePlacement(own.placement.id, parentId, own.placement.position, destinationId, position)
               changed++

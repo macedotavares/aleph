@@ -6,7 +6,6 @@ import {
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
-  generateKeyBetween,
   generateNKeysBetween,
   present,
   type BlockWithPlacement,
@@ -15,6 +14,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import type { PlacedRow } from '../contexts/SelectionContext.js'
 import { historyStore, recordDeleteRendering, recordMovePlacement } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { createRowAt, keysAt } from '../lib/new-row.js'
 import { ringRowBell } from '../lib/row-bell.js'
 
 /**
@@ -46,9 +46,8 @@ function useWrapRows(): {
       const taken = siblings.filter((s) => wanted.has(s.placement.id))
       const first = taken[0]
       if (first === undefined || taken.length !== wanted.size) return null
-      const before = siblings[siblings.indexOf(first) - 1]?.placement.position ?? null
       const made = await historyStore.batch('wrap-rows', async () => {
-        const row = await localDataService.createBlock('', null, parentId, generateKeyBetween(before, first.placement.position))
+        const row = await createRowAt(parentId, { before: first.placement })
         const keys = generateNKeysBetween(null, null, taken.length)
         for (const [i, r] of taken.entries()) {
           await recordMovePlacement(r.placement.id, parentId, r.placement.position, row.block.id, present(keys[i]))
@@ -65,10 +64,9 @@ function useWrapRows(): {
     async (row: PlacedRow): Promise<boolean> => {
       if (CLOSED.has(row.parentId)) return false
       const [siblings, own] = await Promise.all([localDataService.getChildren(row.parentId), localDataService.getChildren(row.blockId)])
-      const at = siblings.findIndex((s) => s.placement.id === row.placementId)
-      const self = siblings[at]
+      const self = siblings.find((s) => s.placement.id === row.placementId)
       if (self === undefined || own.length === 0) return false
-      const keys = generateNKeysBetween(self.placement.position, siblings[at + 1]?.placement.position ?? null, own.length)
+      const keys = await keysAt(row.parentId, { after: row.placementId }, own.length)
       await historyStore.batch(
         'unwrap-row',
         async () => {

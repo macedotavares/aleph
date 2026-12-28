@@ -1,8 +1,8 @@
 import { memo, useCallback, useId, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import type { VirtualItem } from '@tanstack/react-virtual'
-import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay, present, nowDate } from '@aleph/shared'
-import { listEnd, useChildren } from '../hooks/useChildren.js'
+import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, type CalendarDay, present, nowDate } from '@aleph/shared'
+import { useChildren } from '../hooks/useChildren.js'
 import { useCalendarDays } from '../hooks/useCalendarDays.js'
 import { useDayPreload } from '../hooks/useDayPreload.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -10,6 +10,7 @@ import { VIEW_AGAIN_EVENT, isCalendarDayView, useNavigationContext, type AppView
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { localDataService } from '../services/local-data-service.js'
+import { createRowAt } from '../lib/new-row.js'
 import { trailLine } from '../hooks/useStickyTrail.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { outlineScroller } from '../lib/edge-scroll.js'
@@ -842,16 +843,14 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
 
 /** After a day's rows: its + row and its References, as on its page. */
 function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'today' | 'onOpen'>) {
-  const { items, held } = useChildren(day.blockId)
+  const { items } = useChildren(day.blockId)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
   const append = useCallback(async () => {
-    // A long day's last row may lie past the rows it shows (EA10).
-    const last = await listEnd(day.blockId, held)
-    const added = await localDataService.createBlock('', null, day.blockId, generateKeyBetween(last, null))
+    const added = await createRowAt(day.blockId, { end: 'last' })
     bump()
     ctx.requestFocus(added.block.id)
-  }, [held, day.blockId, bump, ctx])
+  }, [day.blockId, bump, ctx])
   const type = useCallback((char: string) => {
     void typeHeldKeysInto((editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined, append, char)
   }, [append])
@@ -890,7 +889,7 @@ const EmptyDay = memo(function EmptyDay({ iso, today, refresh }: EmptyDayProps) 
   const make = useCallback(async () => {
     const [y, m, d] = dateParts(iso)
     const path = await localDataService.getOrCreateDate(y, m, d)
-    const added = await localDataService.createBlock('', null, path.dayId, generateKeyBetween(null, null))
+    const added = await createRowAt(path.dayId, { end: 'last' })
     await refresh()
     // The day is new: its list, and its month's, mount in the commit.
     bump([`children:${path.monthId}`, `children:${path.dayId}`])

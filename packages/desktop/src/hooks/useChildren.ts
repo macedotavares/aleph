@@ -4,7 +4,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { DataVersionContext, useTopicVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
-import { NO_HELD, readsOf, rowAt, type HeldList } from '../lib/held-list.js'
+import { NO_HELD, readsOf, type HeldList } from '../lib/held-list.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { historyScope } from '../lib/history-scope.js'
 import { sharedRead, type SharedReads } from '../lib/shared-read.js'
@@ -135,17 +135,6 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
   // A row of it no window holds, wanted on screen: the rows around it read.
   const readRowAround = useCallback((blockId: string) => readAround(key, blockId), [key, readAround])
   return { items, loading: enabled && !isCurrent, held, want, readAround: readRowAround }
-}
-
-/**
- * The position of a list's last row, where a row made at its end goes: the
- * row held there, or for a long list held in part, read from its end (EA10).
- */
-export async function listEnd(parentId: string | null, held: HeldList): Promise<string | null> {
-  const last = rowAt(held, held.length - 1)
-  if (last !== undefined || held.length === 0) return last?.placement.position ?? null
-  const [tail] = await localDataService.readChildrenWindows([{ parentId, at: { index: held.length - 1 }, count: 1 }])
-  return tail?.rows[tail.rows.length - 1]?.placement.position ?? null
 }
 
 /** The rows `held` shows, read fresh where its windows stand: what the window's check compares. */

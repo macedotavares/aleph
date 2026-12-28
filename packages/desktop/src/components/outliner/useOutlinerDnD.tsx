@@ -1,6 +1,6 @@
 import { cardDropAt } from './card-drop.js'
 import { useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present, now } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, readDayHeading, present, now, type NewRowPlace } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { markTouched } from '../../lib/undo-mark.js'
@@ -18,6 +18,7 @@ import {
   recordMovePlacement,
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
+import { keyAt, placeOfDrop, type DroppedAt } from '../../lib/new-row.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
@@ -62,6 +63,12 @@ type DropTarget =
       // hoisted root (which has no placement row).
       newParentPlacementId: string | null
       insertBeforePlacementId: string | null
+      /**
+       * The row the line stands under, when it stands under one of the list's:
+       * in a list a view orders, the rows go right after it in the file, since
+       * the row shown below may stand anywhere there.
+       */
+      insertAfterPlacementId?: string | null
       indicatorY: number
       indicatorLeft: number
       indicatorWidth: number
@@ -362,6 +369,7 @@ export function useOutlinerDnD({
       let newParentId: string
       let newParentPlacementId: string | null
       let insertBeforePlacementId: string | null
+      let insertAfterPlacementId: string | null = null
       let indicatorY: number
       let indicatorLeft: number
       let indicatorWidth: number
@@ -403,6 +411,7 @@ export function useOutlinerDnD({
         // after the reference row in its list, mounted or not.
         newParentPlacementId = parentRow?.placementId ?? null
         insertBeforePlacementId = firstDroppable(RowsModel.listedAfter(referenceRow))
+        insertAfterPlacementId = referenceRow.placementId
         const refBulletLeft = anchorBulletLeft - stepsUp * INDENT_PX
         const refBottom = itemOf(referenceRow).getBoundingClientRect().bottom
         // Same gap-aware fix as above. The 2px line then fills the 2px
@@ -423,6 +432,7 @@ export function useOutlinerDnD({
         newParentId,
         newParentPlacementId,
         insertBeforePlacementId,
+        insertAfterPlacementId,
         indicatorY,
         indicatorLeft,
         indicatorWidth: Math.max(80, indicatorWidth),
@@ -471,7 +481,7 @@ export function useOutlinerDnD({
       const after = RowsModel.listedAfter(at.row)
       const from = at.before && at.row.placementId !== null ? [at.row.placementId, ...after] : after
       const invalid = stateRef.current?.draggedBlockIds.includes(newParentId) === true
-      return { kind: 'placement', newParentId, newParentPlacementId: at.row.parent?.placementId ?? null, insertBeforePlacementId: firstDroppable(from), ...at.line, invalid }
+      return { kind: 'placement', newParentId, newParentPlacementId: at.row.parent?.placementId ?? null, insertBeforePlacementId: firstDroppable(from), insertAfterPlacementId: at.before ? null : at.row.placementId, ...at.line, invalid }
     }
 
     function computeDropTarget(clientX: number, clientY: number): PlacementTarget | null {
@@ -626,13 +636,13 @@ export function useOutlinerDnD({
       // place of the node. They go at the end of the wrapper's own rows.
       let newParentId = target.newParentId
       let newParentPlacementId = target.newParentPlacementId
-      let insertBeforePlacementId = target.insertBeforePlacementId
+      let at: DroppedAt = target
       // The list the clone sat in, where the wrapper now sits.
       if (newParentPlacementId !== null && await localDataService.isClonePlacement(newParentPlacementId)) {
         const wrapper = await recordReifyPlacementToWrapper(newParentPlacementId, newParentId)
         newParentId = wrapper.block.id
         newParentPlacementId = wrapper.placement.id
-        insertBeforePlacementId = null
+        at = { insertBeforePlacementId: null }
       }
 
       const oldByPlacement = new Map<string, { parentId: string; pos: string }>()
@@ -646,40 +656,17 @@ export function useOutlinerDnD({
         }
       }
 
-      let lastMovedPlacementId: string | null = null
+      let place: NewRowPlace = placeOfDrop(at, await localDataService.getChildren(newParentId), state.placementIds)
       for (let i = 0; i < state.placementIds.length; i++) {
         const placementId = present(state.placementIds[i])
         const old = oldByPlacement.get(placementId)
         const oldParentId = old?.parentId ?? state.startParentBlockIds[i] ?? null
         const oldPos = old?.pos ?? ''
 
-        const siblings = await localDataService.getChildren(newParentId)
-        const otherDragged = new Set(
-          state.placementIds.filter((p, idx) => p !== placementId && idx > i),
-        )
-        const filtered = siblings.filter((s) => {
-          if (s.placement.id === placementId) return false
-          if (otherDragged.has(s.placement.id)) return false
-          return true
-        })
-        let idx: number
-        if (lastMovedPlacementId) {
-          const prev = filtered.findIndex((s) => s.placement.id === lastMovedPlacementId)
-          idx = prev >= 0 ? prev + 1 : filtered.length
-        } else if (insertBeforePlacementId) {
-          const found = filtered.findIndex(
-            (s) => s.placement.id === insertBeforePlacementId,
-          )
-          idx = found >= 0 ? found : filtered.length
-        } else {
-          idx = filtered.length
-        }
-        const before = idx > 0 ? present(filtered[idx - 1]).placement.position : null
-        const after = idx < filtered.length ? present(filtered[idx]).placement.position : null
-        const newPos = generateKeyBetween(before, after)
-
+        const newPos = await keyAt(newParentId, place)
         await recordMovePlacement(placementId, oldParentId, oldPos, newParentId, newPos)
-        lastMovedPlacementId = placementId
+        // The next one goes right after it: the run keeps its order.
+        place = { after: placementId }
       }
 
       // The host opens before the lists refresh, so its rows arrive in the

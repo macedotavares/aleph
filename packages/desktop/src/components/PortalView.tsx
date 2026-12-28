@@ -1,7 +1,6 @@
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useRef } from 'react'
-import { generateKeyBetween } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { InsidePortal } from '../contexts/PortalContext.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
@@ -10,7 +9,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { usePortalTarget } from '../hooks/usePortalTarget.js'
 import { useChildren } from '../hooks/useChildren.js'
-import { localDataService } from '../services/local-data-service.js'
+import { createRowAt } from '../lib/new-row.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
@@ -59,7 +58,7 @@ function PortalPanel({
   // The body around it grows once the target is here; the target's rows
   // and fields hold it too, as they load (`useChildren`).
   useHoldReveal(state.status === 'loading')
-  const { items: linkChildren } = useChildren(linkId)
+  useChildren(linkId)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -90,16 +89,10 @@ function PortalPanel({
   // working for leaf nodes (no children, no properties) which would
   // otherwise present a dead-end title row.
   const handleAddChild = useCallback(async () => {
-    const lastPos = linkChildren[linkChildren.length - 1]?.placement.position ?? null
-    const newItem = await localDataService.createBlock(
-      '',
-      null,
-      linkId,
-      generateKeyBetween(lastPos, null),
-    )
+    const newItem = await createRowAt(linkId, { end: 'last' })
     bump()
     ctx.requestFocus(newItem.block.id)
-  }, [linkChildren, linkId, bump, ctx])
+  }, [linkId, bump, ctx])
 
   useEffect(() => {
     if (state.status !== 'missing') return

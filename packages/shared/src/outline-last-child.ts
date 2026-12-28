@@ -10,7 +10,7 @@ import { listKey, madeRow, takesUnder, type HiddenOf, type KeyEdit } from './out
 
 /**
  * A row made last under `parent`, at the key: an empty row after `last`, the
- * last row the window shows under it (a row a day draws from no block among
+ * last row in the file of those the window shows under it (a row a day draws from no block among
  * them, standing where its copy will), or the first row of a parent with
  * none (`last` null), dressed with what a row made under `parent` takes from
  * its tags (`under`, read ahead). Null when the window can't make it itself:

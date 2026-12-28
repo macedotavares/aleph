@@ -119,6 +119,17 @@ export interface CreateOp {
 }
 
 /**
+ * Where a new row goes in the file, for the main process to work its key out
+ * from the rows it holds: right after or right before the row named,
+ * or first or last under the parent. The window may hold neither neighbour
+ * (a long list) or show others beside the row (a list a view sorts).
+ */
+export type NewRowPlace = { after: string } | { before: string } | { end: 'first' | 'last' }
+
+/** What a row made the main process's way brings besides its text and parent: where it goes, and where it came from (F6). */
+export type NewRowOpts = { origin?: string } & Partial<Record<'after' | 'before', string>> & { end?: 'first' | 'last' }
+
+/**
  * Rows a Duplicate copies whole, made at the key (P4,
  * docs/plans/every-paste-at-the-key.md): the rows `sources` name, each
  * written as a Duplicate writes it (`duplicateText`) and made as a paste of

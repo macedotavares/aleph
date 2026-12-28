@@ -17,6 +17,8 @@ import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { localDataService } from '../../services/local-data-service.js'
+import { keyAt } from '../../lib/new-row.js'
+import { shownAbove } from '../../lib/view-rows.js'
 import { chromeInset } from '../../lib/chrome.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
 import { focusedRowKey, focusRowAtEnd, landingEditor, pageRows, rangeKeys, ringsFixed, ringsFrame, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
@@ -605,19 +607,10 @@ export function useSelectionActions(
             const idx = siblings.findIndex((s) => s.placement.id === placementId)
             if (idx === -1) continue
 
-            let newPos: string
             const oldPos = present(siblings[idx]).placement.position
-            if (direction === 'up') {
-              if (idx === 0) continue
-              const prev = present(siblings[idx - 1])
-              const beforePrev = siblings[idx - 2]
-              newPos = generateKeyBetween(beforePrev?.placement.position ?? null, prev.placement.position)
-            } else {
-              if (idx === siblings.length - 1) continue
-              const next = present(siblings[idx + 1])
-              const afterNext = siblings[idx + 2]
-              newPos = generateKeyBetween(next.placement.position, afterNext?.placement.position ?? null)
-            }
+            const past = siblings[direction === 'up' ? idx - 1 : idx + 1]
+            if (past === undefined) continue
+            const newPos = await keyAt(parentBlockId, direction === 'up' ? { before: past.placement.id } : { after: past.placement.id })
 
             await recordMovePlacement(placementId, parentBlockId, oldPos, parentBlockId, newPos)
           }
@@ -709,12 +702,11 @@ export function useSelectionActions(
             // The Library files itself (O7): its rows stay at its top level.
             if (parentId === LIBRARY_BLOCK_ID) continue
             const siblings = await lists.get(parentId)
-            const idx = siblings.findIndex((c) => c.placement.id === placementId)
-            if (idx <= 0) continue
-            let targetIdx = idx - 1
-            while (targetIdx >= 0 && keys.has(present(siblings[targetIdx]).placement.id)) targetIdx--
-            if (targetIdx < 0) continue
-            let target = present(siblings[targetIdx])
+            const own = siblings.find((c) => c.placement.id === placementId)
+            // The row above it as the list shows them, in its group.
+            const above = own === undefined ? undefined : shownAbove(siblings, own, keys)
+            if (own === undefined || above === undefined) continue
+            let target = above
             // A clone as the new parent becomes a local wrapper first, so the
             // moved rows don't appear under every place of the node
             // (single-row Tab's rule, docs/plans/library-home-clones.md, D4).
@@ -730,12 +722,12 @@ export function useSelectionActions(
               )
               // The wrapper stands in the clone's slot: the next row of the
               // run finds it there, a wrapper now.
-              siblings[targetIdx] = target
+              siblings[siblings.indexOf(above)] = target
               cloneChecks.set(target.placement.id, Promise.resolve(false))
             }
             const kids = await lists.get(target.block.id)
             const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
-            await recordMovePlacement(placementId, parentId, present(siblings[idx]).placement.position, target.block.id, position)
+            await recordMovePlacement(placementId, parentId, own.placement.position, target.block.id, position)
             lists.moved(row, parentId, target.block.id, position)
             ensureExpandedRef.current(target.placement.id)
             touched.add(parentId).add(target.block.id)
@@ -826,8 +818,7 @@ export function useSelectionActions(
               (c) => c.placement.id === row.placementId,
             )
             if (!own) continue
-            const kids = await localDataService.getChildren(destinationId)
-            const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
+            const position = await keyAt(destinationId, { end: 'last' })
             await recordMovePlacement(own.placement.id, parentId, own.placement.position, destinationId, position)
           }
         })

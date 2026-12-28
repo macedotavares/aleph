@@ -1,5 +1,5 @@
 import type { FieldOffer, RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
-import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, NewRowOpts, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -118,7 +118,7 @@ export interface LocalDataService {
     blockType: string | null,
     parentId: string | null,
     position: string,
-    opts?: { origin?: string; after?: string; before?: string },
+    opts?: NewRowOpts,
   ): Promise<BlockWithPlacement>
   /** A row's text written (`UpdateBlockOpts`). */
   updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts): Promise<Block>
@@ -568,7 +568,7 @@ class ElectronLocalDataService implements LocalDataService {
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string) {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId)
   }
-  createBlock(content: string, blockType: string | null, parentId: string | null, position: string, opts?: { origin?: string; after?: string; before?: string }) {
+  createBlock(content: string, blockType: string | null, parentId: string | null, position: string, opts?: NewRowOpts) {
     return ipc.createBlock(content, blockType, parentId, position, opts)
   }
   createLinkTarget(content: string) { return ipc.createLinkTarget(content) }

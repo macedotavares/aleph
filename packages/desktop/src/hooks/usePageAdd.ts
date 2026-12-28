@@ -1,7 +1,6 @@
 import { useCallback, useEffect, type MutableRefObject } from 'react'
 import {
   formatOrgFileLink,
-  generateKeyBetween,
   lastChildEdit,
   newBlockId,
   now,
@@ -18,8 +17,7 @@ import { madeUnderKnown, readMadeUnder } from '../lib/child-tags.js'
 import { rowAt, type HeldList } from '../lib/held-list.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { editAtKey } from '../services/outline-edit.js'
-import { localDataService } from '../services/local-data-service.js'
-import { listEnd } from './useChildren.js'
+import { createRowAt } from '../lib/new-row.js'
 import { useIsTagBlock } from './useTagColors.js'
 
 interface PageAddArgs {
@@ -95,40 +93,27 @@ function useEndAtKey({ hoistedBlockId, hoistedBlock, hoistStack, tagContext, par
  * once the window knows what a row made there takes (`useEndAtKey`).
  */
 export function usePageAdd(args: PageAddArgs) {
-  const { hoistedBlockId, partial, pageItems, heldRef, showAddRow, isTagPage } = args
+  const { hoistedBlockId, showAddRow, isTagPage } = args
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
   const { readAhead, appendAtKey } = useEndAtKey(args)
 
-  // The list's last row's position: a long list's read from its end when no
-  // window holds it (EA10).
-  const lastPosition = useCallback(async (): Promise<string | null> => {
-    if (!partial) return pageItems[pageItems.length - 1]?.placement.position ?? null
-    return listEnd(hoistedBlockId, heldRef.current)
-  }, [partial, pageItems, hoistedBlockId, heldRef])
-
   const handleAppendChild = useCallback(async () => {
     if (appendAtKey()) return
-    const lastPos = await lastPosition()
-    const newItem = await localDataService.createBlock('', null, hoistedBlockId, generateKeyBetween(lastPos, null))
+    const newItem = await createRowAt(hoistedBlockId, { end: 'last' })
     bump()
     ctx.requestFocus(newItem.block.id)
-  }, [appendAtKey, hoistedBlockId, lastPosition, bump, ctx])
+  }, [appendAtKey, hoistedBlockId, bump, ctx])
 
   // Files attached on the outline's + row — right-click's "Attach file…",
   // or a drop — land as one row per file at the end, the shape a drop on
   // empty space makes (A2, docs/plans/attachments.md).
   const handleAttachFiles = useCallback(
     async (saved: SavedAsset[]) => {
-      let last = await lastPosition()
-      for (const f of saved) {
-        const key = generateKeyBetween(last, null)
-        await localDataService.createBlock(formatOrgFileLink(f.relPath, f.fileName), null, hoistedBlockId, key)
-        last = key
-      }
+      for (const f of saved) await createRowAt(hoistedBlockId, { end: 'last' }, formatOrgFileLink(f.relPath, f.fileName))
       bump()
     },
-    [hoistedBlockId, lastPosition, bump],
+    [hoistedBlockId, bump],
   )
 
   // A key typed on the + of an empty outline starts its first row with it.
@@ -160,5 +145,5 @@ export function usePageAdd(args: PageAddArgs) {
     }
   }, [ctx.containerRef, offersStart, handleAppendChild])
 
-  return { handleAppendChild, handleAttachFiles, typeFirstChild, lastPosition, readAhead }
+  return { handleAppendChild, handleAttachFiles, typeFirstChild, readAhead }
 }

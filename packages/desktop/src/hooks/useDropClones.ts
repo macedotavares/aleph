@@ -1,12 +1,12 @@
-import { generateNKeysBetween, present } from '@aleph/shared'
+import { present } from '@aleph/shared'
 import { historyStore, recordReifyPlacementToWrapper } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { keysAt, placeOfDrop, type DroppedAt } from '../lib/new-row.js'
 
-/** Where a drag dropped: the list, the row that shows it, and the row to go before (last when null). */
-interface CloneDrop {
+/** Where a drag dropped: the list, the row that shows it, and the rows it stands between. */
+interface CloneDrop extends DroppedAt {
   newParentId: string
   newParentPlacementId: string | null
-  insertBeforePlacementId: string | null
 }
 
 /**
@@ -23,20 +23,19 @@ async function dropClones(blockIds: readonly string[], drop: CloneDrop): Promise
   return historyStore.batch(
     'drop-clones',
     async () => {
-      let { newParentId: parentId, newParentPlacementId: placementId, insertBeforePlacementId: before } = drop
+      let { newParentId: parentId, newParentPlacementId: placementId } = drop
+      let at: DroppedAt = drop
       if (placementId !== null && (await localDataService.isClonePlacement(placementId))) {
         const wrapper = await recordReifyPlacementToWrapper(placementId, parentId)
         parentId = wrapper.block.id
         placementId = wrapper.placement.id
-        before = null
+        at = { insertBeforePlacementId: null }
       }
       const siblings = await localDataService.getChildren(parentId)
       const there = new Set(siblings.map((s) => s.block.id))
       const placing = [...new Set(blockIds)].filter((id) => !there.has(id))
       if (placing.length === 0) return null
-      const found = before === null ? -1 : siblings.findIndex((s) => s.placement.id === before)
-      const at = found === -1 ? siblings.length : found
-      const keys = generateNKeysBetween(siblings[at - 1]?.placement.position ?? null, siblings[at]?.placement.position ?? null, placing.length)
+      const keys = await keysAt(parentId, placeOfDrop(at, siblings, []), placing.length)
       let placed = 0
       for (const [i, id] of placing.entries()) {
         try {

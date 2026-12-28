@@ -20,6 +20,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
+import { createRowAt } from '../lib/new-row.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import {
   flushTextEdit,
@@ -288,13 +289,7 @@ function PropertyValueRow({
           if (head !== row.content) {
             await localDataService.updateBlock(blockId, head, null)
           }
-          const firstChildPos = row.children[0]?.placement.position ?? null
-          const newItem = await localDataService.createBlock(
-            tail,
-            null,
-            blockId,
-            generateKeyBetween(null, firstChildPos),
-          )
+          const newItem = await createRowAt(blockId, { end: 'first' }, tail)
           ctx.requestFocus(newItem.block.id)
           bump()
           return
@@ -327,7 +322,7 @@ function PropertyValueRow({
   )
 
   const { ensureExpanded } = useCollapseContext()
-  const handleShiftEnter = useCallback(async (row: RowContext) => {
+  const handleShiftEnter = useCallback(async () => {
     if (isProcessing.current) return
     isProcessing.current = true
     try {
@@ -340,13 +335,7 @@ function PropertyValueRow({
         ringRowBell(document.activeElement)
         return
       }
-      const firstChildPos = row.children[0]?.placement.position ?? null
-      const newItem = await localDataService.createBlock(
-        '',
-        null,
-        blockId,
-        generateKeyBetween(null, firstChildPos),
-      )
+      const newItem = await createRowAt(blockId, { end: 'first' })
       // A value's children start folded (`propvalue:` keys), so the row
       // opens on the child it just got, as a tree row does; closed, the
       // child never showed and never took the caret (review, 2026-10-09).

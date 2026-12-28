@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1111, most imported first.
+Showing 50 of 1117, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 286 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
@@ -38,10 +38,10 @@ Showing 50 of 1111, most imported first.
 - `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
+- `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
-- `Placement` (interface) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 22 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
@@ -212,9 +212,9 @@ Showing 60 of 2242, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2373, most imported first.
+Showing 60 of 2379, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 60 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
@@ -254,6 +254,7 @@ Showing 60 of 2373, most imported first.
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
+- `createRowAt` (function) packages/desktop/src/lib/new-row.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `useWritingMode` (function) packages/desktop/src/contexts/WritingModeContext.tsx, 12 files
@@ -273,4 +274,3 @@ Showing 60 of 2373, most imported first.
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
 - `GraphCamera` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files
-- `GraphScene` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files

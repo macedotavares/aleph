@@ -26,6 +26,7 @@ import {
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
 import { localDataService } from '../../services/local-data-service.js'
+import { createRowAt, keyAt } from '../../lib/new-row.js'
 import { materializeSearchAsPlain } from '../../services/search-node.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 import { getCursorOffsetWithin, setCursorAt, serializeEditorDOM, setEditorContent } from '../../lib/editor-dom.js'
@@ -138,12 +139,7 @@ export function useRowGestures(
           if (await localDataService.isClonePlacement(placement.id)) {
             parent = await recordReifyPlacementToWrapper(rowKey, item.block.id)
           }
-          // After reify, the wrapper has no children yet; fall through with a
-          // recomputed firstChildPos against the (possibly new) parent.
-          // A closed row its list brought hasn't read its rows: they are read now.
-          const parentChildren = parent === item && readsChildren && !childrenLoading ? children : await localDataService.getChildren(parent.block.id)
-          const firstChildPos = parentChildren[0]?.placement.position ?? null
-          const newItem = await localDataService.createBlock('', null, parent.block.id, generateKeyBetween(null, firstChildPos))
+          const newItem = await createRowAt(parent.block.id, { end: 'first' })
           // Force the parent open so the user sees the child they just created.
           if (parent.placement) ensureExpanded(parent.placement.id)
           ctx.requestFocus(newItem.block.id)
@@ -157,7 +153,7 @@ export function useRowGestures(
     } finally {
       isProcessing.current = false
     }
-  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing, hiddenIn])
+  }, [item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing, hiddenIn])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-
@@ -684,9 +680,7 @@ export function useRowGestures(
           if (await localDataService.isClonePlacement(prevSibling.placement.id)) {
             target = await recordReifyPlacementToWrapper(prevSibling.placement.id, prevSibling.block.id)
           }
-          const prevChildren = await localDataService.getChildren(target.block.id)
-          const lastPrevChild = prevChildren[prevChildren.length - 1]
-          const newPosition = generateKeyBetween(lastPrevChild?.placement.position ?? null, null)
+          const newPosition = await keyAt(target.block.id, { end: 'last' })
           await recordMovePlacement(rowKey, parentBlockId, placement.position, target.block.id, newPosition)
           // The new parent's row may have been sitting at the default-collapsed
           // initial state (no manual expand toggle since creation). Without
@@ -811,13 +805,9 @@ export function useRowGestures(
           return
         }
       }
-      // Find where the current parent sits in the grandparent's children list
-      // so we can insert this block immediately after it.
-      const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
-      const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
-      const parentEntry = grandparentChildren[parentIdx]
-      const nextAfterParent = grandparentChildren[parentIdx + 1]
-      const newPosition = generateKeyBetween(parentEntry?.placement.position ?? null, nextAfterParent?.placement.position ?? null)
+      // Right after the parent, wherever the list shows it.
+      const parentEntry = (await localDataService.childPlaces(grandparentBlockId)).find((c) => c.blockId === parentBlockId)
+      const newPosition = await keyAt(grandparentBlockId, parentEntry === undefined ? { end: 'last' } : { after: parentEntry.placementId })
       await historyStore.batch(
         'shift-tab',
         async () => {

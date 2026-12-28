@@ -79,7 +79,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     listsCalendar,
     orphansOnly,
   })
-  const { handleAppendChild, handleAttachFiles, typeFirstChild, lastPosition, readAhead } = usePageAdd({
+  const { handleAppendChild, handleAttachFiles, typeFirstChild, readAhead } = usePageAdd({
     hoistedBlockId,
     hoistedBlock,
     hoistStack,
@@ -94,7 +94,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // tabs, the strip lists every row and only the chosen one is drawn, and
   // held by the visible-rows model; each row keeps the whole list as its
   // siblings, as a definition's page's rows do.
-  const { layout: pageLayout, chosen, tabs } = useNodeTabs(hoistedBlock, hoistedBlockId, items, lastPosition, !isSearchKind && showAddRow)
+  const { layout: pageLayout, chosen, tabs } = useNodeTabs(hoistedBlock, hoistedBlockId, items, !isSearchKind && showAddRow)
   const tabbed = tabs !== null
   const drawnItems = useMemo(() => (tabbed ? (chosen === null ? [] : [chosen]) : items), [tabbed, chosen, items])
   const { entries, windowed, addStopKey, windowKeys, windowBlockIds, lookups, onShown } = useHeldWindow({
@@ -156,18 +156,13 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     // under another result can show too.
     return numbered(numberOf(row.placement.id), isSearchKind ? <ResultLayout resultKey={row.block.id}>{shown}</ResultLayout> : shown)
   }
-  // A held row of a long list, by its index: its run as its siblings, in your
-  // order, where its gestures find the rows beside it; the run's rows held
-  // in a view's order give the row shown above it.
+  // A held row of a long list, by its index: its run as its siblings, and
+  // where a view orders the list, the row shown above it in its group.
   const renderHeld = (index: number) => {
     const run = runAt(held, index)
     const row = run?.rows[index - run.start]
     if (run === undefined || row === undefined) return <div className="outline-window-gap" />
     if (drawnElsewhere?.has(row.block.id) === true) return null
-    const yours =
-      row.view === undefined
-        ? run.rows
-        : [...run.rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : a.placement.position > b.placement.position ? 1 : 0))
     const shownAbove =
       row.view === undefined || row.view.headed === true ? (row.view === undefined ? undefined : null) : (run.rows[index - run.start - 1] ?? undefined)
     return (
@@ -175,7 +170,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         {row.view?.headed === true && row.view.group !== null && (
           <GroupHead group={row.view.group} parentBlockId={hoistedBlockId} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
         )}
-        {renderRow(row, yours.indexOf(row), shownAbove, yours)}
+        {renderRow(row, index - run.start, shownAbove, run.rows)}
       </Fragment>
     )
   }

@@ -1,8 +1,7 @@
 import { useCallback } from 'react'
-import { generateKeyBetween } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { localDataService } from '../services/local-data-service.js'
+import { createRowAt } from '../lib/new-row.js'
 import { historyStore } from '../services/history/index.js'
 
 /**
@@ -15,10 +14,7 @@ export function useAddFirstChild(parentId: string) {
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
   return useCallback(async (): Promise<string> => {
-    const first = (await localDataService.getChildren(parentId))[0]
-    const created = await historyStore.batch('note-enter', () =>
-      localDataService.createBlock('', null, parentId, generateKeyBetween(null, first?.placement.position ?? null)),
-    )
+    const created = await historyStore.batch('note-enter', () => createRowAt(parentId, { end: 'first' }))
     // Its first row: the list mounts in the commit.
     bump([`children:${parentId}`])
     ctx.requestFocus(created.block.id)

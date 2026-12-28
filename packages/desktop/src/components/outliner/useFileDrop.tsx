@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { formatOrgFileLink, generateKeyBetween, hasFigure } from '@aleph/shared'
+import { formatOrgFileLink, hasFigure } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
+import { createRowAt, type RowPlace } from '../../lib/new-row.js'
 import { saveFilesAsAssets } from '../../lib/attachments.js'
 import { appendFileChip } from '../../lib/editor-dom.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
@@ -218,34 +219,23 @@ export function useFileDrop({
         // A new row per file: in the gap beside the target row, or at the
         // outline's bottom.
         let parentId: string
-        let lower: string | null = null // position bound below the insert
-        let upper: string | null // position bound above the insert
+        let place: RowPlace
         if (t.kind === 'gap') {
           parentId = t.parentBlockId
-          const siblings = await localDataService.getChildren(parentId)
-          const idx = siblings.findIndex(c => c.placement?.id === t.placementId)
-          if (idx < 0) return
-          if (t.side === 'before') {
-            upper = siblings[idx - 1]?.placement?.position ?? null
-            lower = siblings[idx]?.placement?.position ?? null
-          } else {
-            upper = siblings[idx]?.placement?.position ?? null
-            lower = siblings[idx + 1]?.placement?.position ?? null
-          }
+          const beside = (await localDataService.getChildren(parentId)).find((c) => c.placement.id === t.placementId)
+          if (beside === undefined) return
+          place = t.side === 'before' ? { before: beside.placement } : { after: beside.placement }
         } else {
           if (hoistRef.current === null) return
           parentId = hoistRef.current
-          const siblings = await localDataService.getChildren(parentId)
-          upper = siblings[siblings.length - 1]?.placement?.position ?? null
+          place = { end: 'last' }
         }
-        let prev = upper
         for (const [i, link] of links.entries()) {
-          const key = generateKeyBetween(prev, lower)
-          const made = await localDataService.createBlock(link, null, parentId, key)
+          const made = await createRowAt(parentId, place, link)
           // Its figure opens as it lands (review, 2026-10-09).
           const file = saved[i]
           if (file !== undefined && hasFigure(file.relPath)) ensureExpanded(`figure:${made.placement.id}:${file.relPath}`)
-          prev = key
+          place = { after: made.placement }
         }
         bump()
       })()

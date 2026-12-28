@@ -106,3 +106,15 @@ describe('a row made before a row, where the window holds no previous sibling', 
     })
   })
 })
+
+describe('a row made at an end of its parent', () => {
+  it('goes before the first row or after the last, whatever key the window gave', () => {
+    withIndex(SOURCE, (ctx) => {
+      const head = createBlock(ctx, 'head', null, HOME, 'a5', { end: 'first' })
+      const tail = createBlock(ctx, 'tail', null, HOME, 'a5', { end: 'last' })
+      const ids = getChildren(ctx, HOME).map((r) => r.block.id)
+      expect(ids[0]).toBe(head.block.id)
+      expect(ids[ids.length - 1]).toBe(tail.block.id)
+    })
+  })
+})
