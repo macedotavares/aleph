@@ -13,7 +13,7 @@ Showing 50 of 1268, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 109 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 83 files
@@ -281,7 +281,7 @@ Showing 60 of 2478, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2563, most imported first.
+Showing 60 of 2564, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 75 files

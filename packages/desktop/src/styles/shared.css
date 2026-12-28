@@ -70,6 +70,15 @@
   user-select: none;
 }
 
+/* In a list of nodes to mention: what the others in the shared node see of one they don't have, at the line's end. */
+.suggestion-row-note {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
+}
+
 /* "Not yet sent": a clock at the icon size beside a caption, faded in and
    out over `quick`; hidden once its fade is over. */
 .shared-unsent {

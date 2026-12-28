@@ -10,6 +10,7 @@ import { float, type FloatBoundary, type FloatOptions, type PlacedBox } from '..
 import { useSelectedInView } from '../hooks/useSelectedInView.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useDismiss } from '../hooks/useDismiss.js'
+import { usePrivateHint } from '../hooks/usePrivateHint.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { formatKeys, type PaletteAction } from '../lib/actions.js'
 import { isModKey, stepSelection } from '../lib/keys.js'
@@ -263,6 +264,7 @@ export function PopupRow({
  */
 export function SelectionMentionAutocomplete({
   label,
+  sharedNode,
   address,
   linkedHref,
   onLinkAddress,
@@ -277,6 +279,8 @@ export function SelectionMentionAutocomplete({
   onClose,
 }: {
   label: string
+  /** The shared node the row is in, whose other people may not have what is picked. */
+  sharedNode?: string | undefined
   /** The search as a web address, when it is one. */
   address: string | null
   /** The address of the web link the selection is in. */
@@ -294,6 +298,7 @@ export function SelectionMentionAutocomplete({
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const { createRef, itemRefs } = useSelectedInView(selectedIndex)
+  const hint = usePrivateHint(sharedNode)
   // The popover rule (D49): a press anywhere outside closes it, a row that
   // keeps the focus from a press included, and so does Escape.
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -425,7 +430,7 @@ export function SelectionMentionAutocomplete({
           <Fragment key={r.block.id}>
             {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
             <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { onSelect(r.block.id) }}>
-              <SuggestionRow title={text} id={r.block.id} content={r.block.content} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
+              <SuggestionRow note={hint(r)} title={text} id={r.block.id} content={r.block.content} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
             </PopupRow>
           </Fragment>
         )
@@ -438,6 +443,7 @@ export function MentionAutocomplete({
   results,
   selectedIndex,
   query,
+  sharedNode,
   onPick,
   onCreateBlock,
   onIgnore,
@@ -446,13 +452,16 @@ export function MentionAutocomplete({
   results: MentionRow[]
   selectedIndex: number
   query: string
-  onPick: (row: MentionRow) => void
+  /** The shared node the row is in, whose other people may not have what is picked. */
+  sharedNode?: string | undefined
+  onPick: (row: MentionRow) => void | Promise<void>
   onCreateBlock: () => void | Promise<void>
   /** The `@` stays text, and no key after it opens this menu again (Escape does the same). */
   onIgnore?: (() => void) | undefined
   anchorOffset?: number | null
 }) {
   const { createRef, itemRefs } = useSelectedInView(selectedIndex)
+  const hint = usePrivateHint(sharedNode)
 
   const createLabel = query ? `Create "${query}"` : 'Create new block'
 
@@ -493,8 +502,8 @@ export function MentionAutocomplete({
         return (
           <Fragment key={`${r?.block.id ?? `day:${row.label}`}:${row.mainName === undefined ? '' : row.label}`}>
             {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
-            <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { onPick(row) }}>
-              <SuggestionRow title={row.shown ?? row.label} id={row.mainName === undefined ? r?.block.id : undefined} content={r?.block.content} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
+            <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { void onPick(row) }}>
+              <SuggestionRow note={hint(r)} title={row.shown ?? row.label} id={row.mainName === undefined ? r?.block.id : undefined} content={r?.block.content} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
             </PopupRow>
           </Fragment>
         )
