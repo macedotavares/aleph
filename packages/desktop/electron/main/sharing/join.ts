@@ -93,15 +93,22 @@ export class Joins {
     return this.host.clock() > Date.parse(kept.requested_at) + INVITATION_MS
   }
 
-  /** The requests as the Join window lists them. */
-  list(): SharedJoin[] {
+  /** The requests as the windows list them; `online` says whether the relay at an address answers now. */
+  list(online: (relay: string) => boolean): SharedJoin[] {
     return this.kept.map((kept) => ({
       room: kept.room,
       relay: kept.relay,
       requested_at: kept.requested_at,
       state: kept.answer ?? (this.ended(kept) ? 'ended' : 'waiting'),
       ...(kept.inviter === undefined ? {} : { inviter: kept.inviter }),
+      ...(kept.from === undefined ? {} : { from: kept.from }),
+      online: online(kept.relay),
     }))
+  }
+
+  /** Whether any request is kept, one that ended included. */
+  any(): boolean {
+    return this.kept.length > 0
   }
 
   /** Whether `kept` still waits for its owner: not turned away, and younger than seven days. */
@@ -142,8 +149,8 @@ export class Joins {
   }
 
   /** A new request, kept and sent. One for the same room replaces the one before it. */
-  add(relay: string, request: JoinRequest): void {
-    const kept: KeptJoin = { relay, room: request.request.room, requested_at: stamp(this.host.clock()), request }
+  add(relay: string, request: JoinRequest, from?: string): void {
+    const kept: KeptJoin = { relay, room: request.request.room, requested_at: stamp(this.host.clock()), request, ...(from === undefined ? {} : { from }) }
     this.kept = [...this.kept.filter((held) => held.room !== kept.room), kept]
     writeJoins(this.host.indexDir, this.kept)
     this.ask(kept, FIRST_WAIT_MS)

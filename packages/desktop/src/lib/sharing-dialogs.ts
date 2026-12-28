@@ -1,12 +1,12 @@
 // Which of the sharing windows is open (docs/plans/shared-node.md, step 9): a
-// row's menu and the palette open Share…, the palette and an aleph://join link
-// open Join. One at a time, drawn by `components/SharingDialogs.tsx`, which is
+// row's menu and the palette open Share…; a node's link that was clicked, opened
+// outside the app or pasted by someone who can't ask yet opens Join. One at a time, drawn by `components/SharingDialogs.tsx`, which is
 // mounted once, so a row that scrolls away takes no window with it.
 
 import { useSyncExternalStore } from 'react'
 import { openPublish } from './publish-open.js'
 
-export type SharingDialog = { kind: 'share'; node: string } | { kind: 'join'; link: string }
+export type SharingDialog = { kind: 'share'; node: string } | { kind: 'join'; link: string; row: string | null }
 
 let current: SharingDialog | null = null
 const listeners = new Set<() => void>()
@@ -26,9 +26,9 @@ export const openShare = (node: string): void => {
   openPublish(node, 'share')
 }
 
-/** Opens Join, its field holding `link` when the person opened one. The link is a secret: nothing logs or keeps it. */
-export const openJoin = (link = ''): void => {
-  show({ kind: 'join', link })
+/** Opens Join on `link`, for the row `row` it was pasted on, or for a page of its own. The link is a secret: nothing logs or keeps it. */
+export const openJoin = (link: string, row: string | null = null): void => {
+  show({ kind: 'join', link, row })
 }
 
 export const closeSharingDialog = (): void => {

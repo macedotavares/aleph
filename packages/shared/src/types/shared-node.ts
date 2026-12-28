@@ -451,6 +451,10 @@ export interface SharedJoin {
    * shows no name to whoever reads it.
    */
   inviter?: string
+  /** Whose node it is as the link's address says, `@ana`; absent for an invitation, which names nobody. */
+  from?: string
+  /** Whether the relay the request goes through answers now. */
+  online: boolean
 }
 
 /**

@@ -5,17 +5,24 @@
 // `pnpm check:network` runs it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
-import { button, dialog, follow, linkTo, openShare, openTo, request, row, section, typeAfter, WALKS, withPeople, words } from './network-acts.js'
+import {
+  button,
+  dialog,
+  emptyRow,
+  follow,
+  linkTo,
+  openShare,
+  openTo,
+  paste,
+  request,
+  row,
+  section,
+  typeAfter,
+  WALKS,
+  withPeople,
+  words,
+} from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
-
-/** Pastes `text` into the focused row, as ⌘V does, without the system clipboard. */
-async function paste(person: Person, text: string): Promise<void> {
-  await person.page.evaluate((pasted) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', pasted)
-    document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, text)
-}
 
 /** Picks the node named `under` in Add to outline…'s field. */
 async function addUnder(person: Person, under: string): Promise<void> {
@@ -82,10 +89,7 @@ test('a link that can edit, pasted alone on an empty row, brings the live node; 
     await openTo(alice, FERMENT, 'link-edit')
     const link = await linkTo(alice, FERMENT)
 
-    await section(bob, 'Notebook')
-    await words(bob, 'Garden jobs').click()
-    await bob.page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End')
-    await bob.page.keyboard.press('Enter')
+    await emptyRow(bob, 'Garden jobs')
     await paste(bob, link)
     await expect(row(bob, 'Notes on fermentation')).toBeVisible()
     await openFromNetwork(bob, 'Notes on fermentation', 'Kimchi')

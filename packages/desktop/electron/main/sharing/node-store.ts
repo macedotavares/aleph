@@ -118,6 +118,8 @@ export interface KeptJoin {
   answer?: JoinAnswerReason
   /** The name on the owner's card that answer carried. */
   inviter?: string
+  /** Whose node it is as the link's address says, `@ana`. */
+  from?: string
 }
 
 /** A node's secrets, as memory holds them. */

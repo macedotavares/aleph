@@ -8,6 +8,7 @@
 // so it is sent as a key is sent, and it never reaches a file of the folder
 // or a log.
 
+import { parsePageAddress } from './remote-reference.js'
 import { URL_SCHEME } from './url-scheme.js'
 import type { InviteLink } from './types/shared-node.js'
 
@@ -85,4 +86,20 @@ export function formatInviteLink(link: InviteLink): string {
 /** The node's one link (docs/plans/network.md, section 4): its page on the web, and after the # what opens it, which no server is sent. */
 export function formatNodeLink(link: InviteLink, page: string): string {
   return `${page}#${formatInviteLink(link).split('?')[1] ?? ''}`
+}
+
+/** The page a node's link names, with nothing of what opens the node: its address, its instance, whose it is and the node's id. */
+export interface LinkPage {
+  address: string
+  domain: string
+  handle: string
+  id: string
+}
+
+/** The page `url` names when it is a node's link; null for any other text, an invitation included, which names no page. */
+export function linkPage(url: string): LinkPage | null {
+  if (parseInviteLink(url) === null) return null
+  const [address = ''] = url.trim().split('#')
+  const page = parsePageAddress(address)
+  return page === null ? null : { address, ...page }
 }

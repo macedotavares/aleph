@@ -1359,7 +1359,7 @@ export function useBlockEditor({
   const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, false) }, [takeSelection])
   const handleCut = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, true) }, [takeSelection])
 
-  const pasteSharedLink = usePasteSharedLink({ closeTypingRun, handlersRef, singleRowRef })
+  const pasteSharedLink = usePasteSharedLink({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef })
   const { pasteNodeAddress, resolvePasted } = usePasteAddress({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef })
 
   // The `@` list's row for a typed reference (docs/plans/n5-remote-nodes.md,

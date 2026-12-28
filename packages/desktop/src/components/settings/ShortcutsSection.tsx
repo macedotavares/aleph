@@ -39,7 +39,7 @@ import { SYSTEM_NAME, THIS_COMPUTER } from '../../lib/platform.js'
 /** The groups with actions keys can be given to: Settings' (`lib/settings-catalog.ts`) take none. */
 const GROUPS = ACTION_GROUPS.filter((g) => ACTION_CATALOG.some((a) => a.group === g))
 /** The actions that need identity: without it nothing is shared. */
-const SHARING_ACTIONS = new Set(['row.share', 'app.join-shared'])
+const SHARING_ACTIONS = new Set(['row.share'])
 const nameOf = (id: string) => catalogAction(id)?.name ?? id
 /** The line that says `keys` left the action `took`, or null when they left none. */
 const tookFrom = (keys: string | undefined, took: string | null) =>
