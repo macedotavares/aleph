@@ -15,7 +15,7 @@ import { PlaceButton } from './PlaceButton.js'
 import { RemoteRows } from './RemoteRows.js'
 
 /** The node's rows, read only. */
-export function PublicRows({ reference }: { reference: RemoteReference }) {
+function PublicRows({ reference }: { reference: RemoteReference }) {
   const place = `following:${reference.author}:${reference.id}`
   return (
     <OutlinerShell collapseStorageKey={null} readOnly className="outliner network-reading">

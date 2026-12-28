@@ -98,6 +98,8 @@ export interface NodeState {
   waiting?: true
   /** The owner named this person a member at some point: only then does a roster without them mean the node ended. */
   member?: true
+  /** Whom the owner named whose Aleph said the node is theirs, on the owner's computer (`accepted.ts`). */
+  accepted?: PublicKeyHex[]
   /** Who came in by the node's link, on the owner's computer. */
   byLink?: PublicKeyHex[]
   /** When its owner stopped sharing it with this person, or they left it: what is here no longer changes. */

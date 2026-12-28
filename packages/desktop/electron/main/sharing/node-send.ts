@@ -38,6 +38,7 @@ import { makeOwnerWrap } from '@aleph/identity'
 import type { PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { checkpointFrame, sealRecord } from './envelope.js'
 import type { LiveNode } from './node.js'
+import { sayHere } from './accepted.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
 
 /** The records since the last checkpoint that make the next one due (D28). */
@@ -238,9 +239,16 @@ async function pass(node: LiveNode): Promise<void> {
   if (!(await sendControls(node, client))) return
   if (!node.state.opened || !(await sendOwnerWraps(node, client)) || !(await sendRecords(node, client))) return
   await sendCheckpoint(node, client)
+  if (!node.greeted) node.greeted = sayHere(node)
 }
 
 const running = new WeakMap<LiveNode, { again: boolean }>()
+
+/** The line came up: what `node` holds goes, and it says once that it is here. */
+export function greet(node: LiveNode): void {
+  node.greeted = false
+  pump(node)
+}
 
 /** Sends what `node` holds for its relay. A call made while a pass runs has the pass run once more after it. */
 export function pump(node: LiveNode): void {

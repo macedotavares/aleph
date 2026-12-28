@@ -400,9 +400,9 @@ export interface SharedNodeDetails {
   /**
    * The room's members and their roles, the owner first. `name` is the one on
    * their card in the node's document, absent while the card holds none or
-   * doesn't check.
+   * doesn't check. `waiting`, for the owner alone, is someone they named whose Aleph hasn't said the node is theirs.
    */
-  members: Array<{ person: PublicKeyHex; role: MemberRole; name?: string; handle?: string; byLink?: true }>
+  members: Array<{ person: PublicKeyHex; role: MemberRole; name?: string; handle?: string; byLink?: true; waiting?: true }>
   /** The person using this Aleph. */
   you: PublicKeyHex
   /** The node's name, from its document. */

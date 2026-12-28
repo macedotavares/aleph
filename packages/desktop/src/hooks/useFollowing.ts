@@ -1,39 +1,60 @@
 // Following (docs/plans/network.md, rule 23): what the people this person
 // follows made public, asked of each one's instance when the page opens.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { formatOrgWebLink, parsePageAddress, referenceAddress, type NetworkPerson, type PublicNode, type RemoteReference } from '@aleph/shared'
+import type { FollowedNode } from '../lib/following-view.js'
 import { PLACE_WORDS } from '../lib/network-words.js'
+import { headOf, headsSnapshot, subscribeRemoteNodes } from '../lib/remote-nodes.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { publishedCalls } from './usePublished.js'
 import { allowInstance } from './useRemoteNode.js'
 
-/** The nodes `person` made public: null while they are read, and `unreachable` when their instance doesn't answer. */
-export function usePublicNodes(person: NetworkPerson): { nodes: PublicNode[] | null; unreachable: boolean; open: (node: PublicNode) => void } {
-  const [nodes, setNodes] = useState<PublicNode[] | null>(null)
-  const [unreachable, setUnreachable] = useState(false)
-  const { person: key, domain } = person
-  const read = useCallback(async () => {
-    const answer = await shareIpc.network({ do: 'public', person: key })
-    setUnreachable(!answer.ok)
-    const read = answer.ok ? (answer.nodes ?? []) : []
-    setNodes(read)
-    // What this computer kept of a node may be older than the release the list tells of.
-    for (const { reference, mark } of read) if (mark !== null) void publishedCalls.checkRemote(reference)
-  }, [key])
+/** What each person's instance answered with: null for one that didn't. */
+type Answers = ReadonlyMap<string, PublicNode[] | null>
+
+export interface Followed {
+  nodes: FollowedNode[]
+  /** Some of the people followed haven't been read yet. */
+  reading: boolean
+  /** The people whose instance doesn't answer. */
+  away: NetworkPerson[]
+  /** `nodes` are read: their marks go. */
+  read: (nodes: readonly PublicNode[]) => void
+}
+
+/** The nodes `people` made public, each asked of its author's instance as Following opens and as someone is followed. */
+export function useFollowed(people: readonly NetworkPerson[]): Followed {
+  const [answers, setAnswers] = useState<Answers>(new Map())
+  useSyncExternalStore(subscribeRemoteNodes, headsSnapshot)
+  const asked = useRef(new Set<string>())
   useEffect(() => {
-    // Following someone is the yes to reading from their instance.
-    if (domain !== null) allowInstance(domain, true)
-    void read()
-  }, [domain, read])
+    for (const { person, domain } of people) {
+      if (asked.current.has(person)) continue
+      asked.current.add(person)
+      // Following someone is the yes to reading from their instance.
+      if (domain !== null) allowInstance(domain, true)
+      void shareIpc.network({ do: 'public', person }).then((answer) => {
+        const read = answer.ok ? (answer.nodes ?? []) : null
+        setAnswers((held) => new Map(held).set(person, read))
+        // What this computer kept of a node may be older than the release the list tells of.
+        for (const { reference, mark } of read ?? []) if (mark !== null) void publishedCalls.checkRemote(reference)
+      })
+    }
+  }, [people])
   return {
-    nodes,
-    unreachable,
-    open: (node) => {
-      setNodes((held) => held?.map((one) => (one === node ? { ...one, mark: null } : one)) ?? null)
-      void shareIpc.network({ do: 'seen', person: key, node: node.reference.id, at: node.at })
+    nodes: people.flatMap((person) => (answers.get(person.person) ?? []).map((node) => ({ node, person, name: headOf(node.reference)?.name ?? null }))),
+    reading: people.some(({ person }) => !answers.has(person)),
+    away: people.filter(({ person }) => answers.get(person) === null),
+    read: (nodes) => {
+      const ids = new Set(nodes.filter(({ mark }) => mark !== null).map(({ reference }) => reference.id))
+      if (ids.size === 0) return
+      setAnswers(
+        (held) => new Map([...held].map(([who, list]) => [who, list?.map((one) => (ids.has(one.reference.id) ? { ...one, mark: null } : one)) ?? null])),
+      )
+      for (const { reference, at } of nodes) if (ids.has(reference.id)) void shareIpc.network({ do: 'seen', person: reference.author, node: reference.id, at })
     },
   }
 }

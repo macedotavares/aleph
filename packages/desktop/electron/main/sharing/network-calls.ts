@@ -26,6 +26,7 @@ import { linkOf, resetLink } from './node-duties.js'
 import { publicNodesOf } from './following.js'
 import { grant, leave, remove, setRole } from './network.js'
 import type { People } from './people.js'
+import { sayHere } from './accepted.js'
 
 /** What the calls read of the service. */
 export interface NetworkHost {
@@ -154,6 +155,7 @@ export class Network {
     }
     if (action.do === 'share') return this.share(node, action.person, action.role)
     this.named(node, action.person)
+    if (action.do === 'remove') node.state.accepted = node.state.accepted?.filter((held) => held !== action.person) ?? []
     if (action.do === 'role') return setRole(node, action.person, action.role)
     if (action.reset && !(await resetLink(node))) return false
     return remove(node, [action.person])
@@ -225,6 +227,7 @@ export class Network {
       node.save()
       this.host.people.note(owner, { known: true, blocked: false })
       await node.run(() => this.host.land(node))
+      sayHere(node)
       this.host.changed()
       return { ok: true, node: node.id }
     }
@@ -235,7 +238,8 @@ export class Network {
         following: false,
         name: node.document.members().get(owner)?.profile.name ?? this.host.people.of(owner).name,
       })
-    await node.run(() => leave(node))
+    // The owner is told of neither: to them it hasn't been accepted yet (rule 22).
+    this.host.people.refuse({ type: 'granted', room, node: node.id, owner }, word)
     await this.host.drop(node)
     this.host.changed()
     return done

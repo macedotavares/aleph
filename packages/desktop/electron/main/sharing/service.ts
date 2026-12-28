@@ -21,7 +21,6 @@ import {
   type MemberRole,
   type NetworkAction,
   type NetworkAnswer,
-  type NetworkPerson,
   type PublicKeyHex,
   type RelayLimits,
   type SharedInvitation,
@@ -43,7 +42,9 @@ import { LineWatch, type SystemSignals } from './line-watch.js'
 import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { isPlaced, Network, titleOf, withoutKey } from './network-calls.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
-import { pump, recordBytes } from './node-send.js'
+import { greet, pump, recordBytes } from './node-send.js'
+import { heardHere, tookIt } from './accepted.js'
+import { shownMembers } from './shown-members.js'
 import { People } from './people.js'
 import {
   BIG_NODE_ROWS,
@@ -150,12 +151,6 @@ const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T
 
 /** Whether the windows are shown anything of `attached`: a node, or a request to join. A workspace with neither tells them nothing as it opens or closes. */
 const shows = (attached: Attached): boolean => attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0
-
-/** A person's name and handle as their instance gave them, the handle with its domain. The card in the node's document names them first. */
-const handleOn = ({ name, handle, domain }: NetworkPerson): { name?: string; handle?: string } => ({
-  ...(name === null ? {} : { name }),
-  ...(handle === null ? {} : { handle: `@${handle}@${domain ?? ''}` }),
-})
 
 export class SharingService {
   private attached: Attached | null = null
@@ -506,6 +501,8 @@ export class SharingService {
       },
       pump,
       duty,
+      here: heardHere,
+      took: tookIt,
       land: (node) => this.land(attached, node, ctx()),
       ended: (node) => {
         // On a turn of its own: the node's line is running the document that ended it.
@@ -584,7 +581,7 @@ export class SharingService {
         up: (limits) => {
           held.limits = limits
           for (const then of [...held.welcomed]) then()
-          for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) pump(node)
+          for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) greet(node)
           this.deps.emit({ kind: 'changed' })
         },
         down: () => {
@@ -878,15 +875,7 @@ export class SharingService {
       opened: state.opened,
       owner: state.owner,
       role,
-      members:
-        roster === null
-          ? [{ person: state.owner, role: 'edit' }]
-          : roster.members.map((member) => ({
-              person: member.person,
-              role: member.role,
-              ...handleOn(attached.people.of(member.person)),
-              ...(state.byLink?.includes(member.person) === true ? { byLink: true as const } : {}),
-            })),
+      members: shownMembers(node, attached.people),
       you,
       keyed: node.keys.node !== null,
       invitations: node.keys.node === null ? [] : openInvitations(node, this.clock()).map(shownInvitation),

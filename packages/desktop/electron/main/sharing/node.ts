@@ -64,6 +64,10 @@ export interface NodeHost {
   pump: (node: LiveNode) => void
   /** What a device does for the room's other members (`node-duties.ts`). */
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
+  /** `person`'s Aleph said the node is theirs, or asked whose it is (`accepted.ts`). */
+  here: (node: LiveNode, person: PublicKeyHex) => void
+  /** A change of `person`'s arrived. */
+  took: (node: LiveNode, person: PublicKeyHex) => void
   /** A joined node's document holds its rows: they are made in the index (`join.ts`). */
   land: (node: LiveNode) => Promise<void>
   /** The node ended here (`LiveNode.end`): one nobody placed goes. */
@@ -99,6 +103,8 @@ export class LiveNode {
   landRefused = false
   /** The relay refused an owner wrap for a reason another try meets again: none is sent until the next start (`node-send.ts`). */
   ownerWrapsRefused = false
+  /** This computer said on this line that the node is here (`accepted.ts`). */
+  greeted = false
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
   sending: Promise<void> = Promise.resolve()
   /** The rows the node was shared with as the jobs process cut them, while its first checkpoint isn't written (`seed-cut.ts`). */
@@ -402,6 +408,7 @@ export class LiveNode {
       // A snapshot this computer was cutting covers no more than the checkpoint just heard.
       this.away.drop()
     }
+    this.host.took(this, record.author)
     if (!document.gainedSince(before)) return
     // A node still joining has no rows in the index: they are made from the document whole, once it holds them (`join.ts`).
     if (state.stage !== 'joining') this.projection.mark(ids)

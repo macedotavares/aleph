@@ -301,22 +301,28 @@ function takePresence(node: LiveNode, event: Extract<RelayEvent, { type: 'presen
   const { state, keys, host } = node
   const key = keys.epochs.get(event.epoch)
   const roster = node.roster()
-  if (key === undefined || roster === null || node.windows.size === 0) return
+  if (key === undefined || roster === null) return
   const frame = openPresence({ room: state.room, device: event.device, epochKey: key }, event.bytes)
   const read = frame === null ? null : readPresence(frame, event.device)
   if (read === null || roleOf(roster, read.person) === null) return
   if (host.removals().some((removal) => removal.subject === event.device)) return
+  if (read.bytes.length === 0) {
+    host.here(node, read.person)
+    return
+  }
+  if (node.windows.size === 0) return
   host.emit({ kind: 'presence', presence: { node: node.id, person: read.person, device: event.device, bytes: read.bytes }, to: [...node.windows] })
 }
 
-/** A window's presence sealed and sent to the room (D18). It is dropped while the relay is away, and never stored. */
-export function sendPresence(node: LiveNode, bytes: Uint8Array): void {
+/** A window's presence sealed and sent to the room (D18). It is dropped while the relay is away, and never stored. False with no key to seal it. */
+export function sendPresence(node: LiveNode, bytes: Uint8Array): boolean {
   const { state, keys, host } = node
   const roster = node.roster()
   const key = roster === null ? undefined : keys.epochs.get(roster.epoch)
-  if (roster === null || key === undefined || !state.opened) return
+  if (roster === null || key === undefined || !state.opened) return false
   const sealed = sealPresence({ room: state.room, device: host.actor.device, epochKey: key }, headedFrame(host.actor.proof, bytes))
   host.client(state.relay).presence(state.room, roster.epoch, sealed)
+  return true
 }
 
 /**

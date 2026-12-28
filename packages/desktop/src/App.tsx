@@ -85,6 +85,7 @@ import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { useReadAhead } from './hooks/useReadAhead.js'
 import { useExportPage } from './hooks/useExportPage.js'
+import { useUnseenRequest } from './hooks/useUnseenRequest.js'
 import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -124,6 +125,7 @@ function MainTitlebar({
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab, reopenTab, hasClosedTab } =
     useNavigationContext()
   const sidePane = useSidePane()
+  const unseenRequest = useUnseenRequest(sidebarOpen)
   useExportPage()
   // Back's and Forward's tooltips name the keys they answer to now.
   useKeymap()
@@ -193,10 +195,11 @@ function MainTitlebar({
           iconOnly
           className="titlebar-btn"
           onClick={onToggleSidebar}
-          aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+          aria-label={sidebarOpen ? 'Hide sidebar' : unseenRequest ? 'Show sidebar, a request is waiting' : 'Show sidebar'}
           title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
         >
           <Icon name={sidebarOpen ? 'panel_left_contract' : 'panel_left_expand'} size={20} />
+          {unseenRequest && <span className="titlebar-dot" aria-hidden="true" />}
         </Button>
         <Button
           variant="ghost"

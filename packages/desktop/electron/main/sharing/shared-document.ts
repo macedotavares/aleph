@@ -337,7 +337,8 @@ export class SharedDocument {
   /** Who can open the node beside the people named, as its owner wrote it for everyone in it to see. */
   audience(): NodeAudience {
     // Reading a map makes it, and a copy that only read would then differ from the others by an empty one.
-    if (!this.doc.hasContainer(`cid:root-${SHARED_ABOUT}:Map`)) return 'people'
+    // `hasContainer` says yes to any root's name, so the roots the document holds are asked.
+    if (!(SHARED_ABOUT in this.doc.getShallowValue())) return 'people'
     const map = this.doc.getMap(SHARED_ABOUT)
     try {
       const said = map.get('audience')

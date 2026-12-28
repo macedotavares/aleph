@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { DEPTH_MOST, ROWS_FIRST, ROWS_MORE, remoteRowId, type BlockWithPlacement, type RemoteReference, type RemoteRow, type RemoteUnder } from '@aleph/shared'
-import { useCollapseContext, CollapseProvider } from '../contexts/CollapseContext.js'
+import { useCollapseContext, useCollapsed, CollapseProvider } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
@@ -56,6 +56,11 @@ interface RemoteRowsProps {
   Row: ComponentType<OutlineItemProps>
   /** Draws the node itself as the first row, open, for the portal a link's Show node opens. */
   whole?: boolean
+  /** With `whole`: the node stands folded, as a row of a list does, and `onOpened` hears it open. */
+  folded?: boolean
+  onOpened?: () => void
+  /** The list's own menu, at the point pressed. Without one the rows have none. */
+  onMenu?: (at: { x: number; y: number }) => void
 }
 
 const REMOTE_ROW = remoteRow()
@@ -106,6 +111,18 @@ export function RemoteRows(props: RemoteRowsProps) {
 function RemoteOutline(props: RemoteRowsProps) {
   const region = useRef<HTMLDivElement>(null)
   useEffect(() => freezeOutline((target) => frozenIn(region.current, target), { contextMenu: true }), [])
+  const { onMenu } = props
+  useEffect(() => {
+    if (onMenu === undefined) return
+    // On the window, which hears the press before the document stops it.
+    const open = (e: MouseEvent): void => {
+      if (frozenIn(region.current, e.target)) onMenu({ x: e.clientX, y: e.clientY })
+    }
+    window.addEventListener('contextmenu', open, true)
+    return () => {
+      window.removeEventListener('contextmenu', open, true)
+    }
+  }, [onMenu])
   return (
     <div ref={region} className="remote-rows">
       <ReadOnlyRows>
@@ -170,6 +187,8 @@ function RowsOf({
   parentId,
   Row,
   whole = false,
+  folded = false,
+  onOpened,
   rows,
   total,
   more,
@@ -192,7 +211,7 @@ function RowsOf({
       <RowList rank={[RANK.remote]} keys={[...drawn.map((row) => row.placement.id), ...(left > 0 ? [moreKey] : [])]} />
       <HiddenRows>
         {drawn.map((row, index) => (
-          <OpenFirst key={row.placement.id} open={whole} collapseKey={row.placement.id}>
+          <OpenFirst key={row.placement.id} open={whole && !folded} onOpened={whole ? onOpened : undefined} collapseKey={row.placement.id}>
             <Row
               item={row}
               decorationOverrides={REMOTE_ROW}
@@ -226,10 +245,18 @@ function RowsOf({
 }
 
 /** A row opened before its first paint: the node itself in a portal, which shows what is under it. Any other row is left as it is. */
-function OpenFirst({ open, collapseKey, children }: { open: boolean; collapseKey: string; children: ReactNode }) {
+function OpenFirst({ open, onOpened, collapseKey, children }: { open: boolean; onOpened: (() => void) | undefined; collapseKey: string; children: ReactNode }) {
   const { ensureExpanded } = useCollapseContext()
+  const collapsed = useCollapsed(collapseKey)
   useLayoutEffect(() => {
     if (open) ensureExpanded(collapseKey)
   }, [open, collapseKey, ensureExpanded])
+  const told = useRef(onOpened)
+  useLayoutEffect(() => {
+    told.current = onOpened
+  })
+  useEffect(() => {
+    if (!collapsed) told.current?.()
+  }, [collapsed])
   return children
 }

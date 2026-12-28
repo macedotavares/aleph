@@ -6,17 +6,24 @@
 // A prototype (board note 2152): its words and its look are placeholders.
 
 import { useState, type ReactNode } from 'react'
-import type { SharedNodeDetails } from '@aleph/shared'
+import type { NetworkPerson, SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useFollowed } from '../hooks/useFollowing.js'
 import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
 import { usePublishedList } from '../hooks/usePublishedList.js'
-import { audienceLine, fullHandle, personName, publicLine, readersHave, sharedBy } from '../lib/network-words.js'
+import { useTitleMenuAt } from '../hooks/useTitleMenuAt.js'
+import { useProvideActions } from '../lib/action-registry.js'
+import { isResting, keepView, keptView } from '../lib/following-view.js'
+import { audienceLine, FOLLOWING_WORDS, fullHandle, personName, publicLine, readersHave, sharedBy } from '../lib/network-words.js'
 import { openJoin } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
+import { ContextMenu } from './ContextMenu.js'
 import { EmptyState } from './EmptyState.js'
 import { FollowingList } from './FollowingList.js'
+import { FollowingOptions } from './FollowingOptions.js'
+import { Icon } from './Icon.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareButton, SharedNodeActions } from './SharedNodeActions.js'
 import { UnlockLine } from './UnlockLine.js'
@@ -173,6 +180,29 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
   )
 }
 
+/** The page's own menu, over its title: in Following, every mark at once. */
+function PageMenu({ at, onClose, onRead }: { at: { x: number; y: number }; onClose: () => void; onRead: () => void }) {
+  return (
+    <ContextMenu x={at.x} y={at.y} className="app-menu" onClose={onClose}>
+      <div role="menu">
+        <button
+          type="button"
+          role="menuitem"
+          className="app-menu-item"
+          onClick={() => {
+            onRead()
+            onClose()
+          }}
+        >
+          {FOLLOWING_WORDS.readAll}
+        </button>
+      </div>
+    </ContextMenu>
+  )
+}
+
+const NOBODY: readonly NetworkPerson[] = []
+
 export function NetworkView() {
   const [part, setPart] = useState<Part>('shared')
   const page = useNetwork()
@@ -180,21 +210,64 @@ export function NetworkView() {
   const open = (node: string): void => {
     void jumpToBlock(node, 'link')
   }
+  const people = page.people.filter((person) => person.following && !person.blocked)
+  const following = part === 'following'
+  const followed = useFollowed(following ? people : NOBODY)
+  const [view, setView] = useState(keptView)
+  const [options, setOptions] = useState(false)
+  const { menuPos, closeMenu, onContextMenu } = useTitleMenuAt(following)
+  const readAll = (): void => {
+    followed.read(followed.nodes.map(({ node }) => node))
+  }
+  const marked = followed.nodes.some(({ node }) => node.mark !== null)
+  useProvideActions('following', () => (marked ? [{ id: 'network.read-all', name: FOLLOWING_WORDS.readAll, group: 'App', run: readAll }] : []))
   return (
     <div className="network-view">
       <div className="trash-header">
-        <div className="section-title">Network</div>
-        <Button
-          onClick={() => {
-            openJoin()
-          }}
-        >
-          Open a link…
-        </Button>
+        <div className="section-title" onContextMenu={onContextMenu}>
+          Network
+        </div>
+        <div className="network-actions">
+          <Button
+            onClick={() => {
+              openJoin()
+            }}
+          >
+            Open a link…
+          </Button>
+          {following && (
+            <Button
+              variant="ghost"
+              iconOnly
+              className="network-view-button"
+              aria-label={isResting(view) ? 'View' : 'View, set'}
+              aria-expanded={options}
+              pressed={options}
+              title="View…"
+              onClick={() => {
+                setOptions(!options)
+              }}
+            >
+              <Icon name="options" size={20} />
+              {!isResting(view) && <span className="page-view-button-dot" aria-hidden="true" />}
+            </Button>
+          )}
+        </div>
       </div>
+      {menuPos !== null && <PageMenu at={menuPos} onClose={closeMenu} onRead={readAll} />}
       <UnlockLine />
       <SegmentedControl segments={PARTS} value={part} onChange={setPart} label="Network" />
-      {part === 'shared' ? <Shared page={page} onOpen={open} /> : <FollowingList page={page} />}
+      {following && options && (
+        <FollowingOptions
+          view={view}
+          people={people}
+          save={(next) => {
+            setView(next)
+            keepView(next)
+          }}
+        />
+      )}
+      {following ? <FollowingList page={page} people={people} followed={followed} view={view} /> : <Shared page={page} onOpen={open} />}
     </div>
   )
 }

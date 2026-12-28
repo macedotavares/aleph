@@ -15,6 +15,7 @@ import {
   EVERYONE_ELSE,
   HANDLE_LABEL,
   HANDLE_PLACEHOLDER,
+  NOT_YET,
   PEOPLE,
   ROLE_WORDS,
   fullHandle,
@@ -117,7 +118,7 @@ function Members({ node, share, owner }: { node: SharedNodeDetails; share: Share
       {node.members.map((member) => {
         const name = member.name ?? member.handle ?? 'Someone without a name'
         const you = member.person === node.you
-        const note = you ? '(you)' : member.byLink === true ? '· came by the link' : undefined
+        const note = you ? '(you)' : member.byLink === true ? '· came by the link' : member.waiting === true ? NOT_YET : undefined
         return (
           <li key={member.person} className="share-person">
             <PersonLine name={name} handle={member.handle} note={note} />

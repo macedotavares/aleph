@@ -18,6 +18,8 @@ interface KeptPerson {
   known: boolean
   following: boolean
   blocked: boolean
+  /** The rooms of the nodes of theirs this person declined: the relay names them again at each connection. */
+  declined?: string[]
   /** The followed person's public nodes this person opened, each with the time of what they read. */
   seen?: Record<string, string>
 }
@@ -90,11 +92,17 @@ export class People {
     return this.cards.get(person) ?? null
   }
 
-  /** Whether the word that someone shared a node comes from a person who is blocked. The relay says it once a connection, so it is kept for `takeUp`. */
+  /** Whether the word that someone shared a node is turned away: they are blocked, or it was declined. The relay says it once a connection, so a blocked person's is kept for `takeUp`. */
   turnsAway(word: Granted): boolean {
-    if (this.kept.get(word.owner)?.blocked !== true) return false
-    this.turnedAway.set(word.room, word)
-    return true
+    const row = this.kept.get(word.owner)
+    if (row?.blocked === true) this.turnedAway.set(word.room, word)
+    return row?.blocked === true || row?.declined?.includes(word.room) === true
+  }
+
+  /** This person's no to a node that waited. One of someone they blocked comes back if they unblock them. */
+  refuse(word: Granted, how: 'decline' | 'block'): void {
+    if (how === 'block') this.turnedAway.set(word.room, word)
+    else this.note(word.owner, { declined: [...(this.kept.get(word.owner)?.declined ?? []), word.room] })
   }
 
   /** What `person` shared while they were blocked, handed over once. */

@@ -65,6 +65,9 @@ export function releaseWords(plan: PublishPlan): string {
 const widerWords = (audience: NodeAudience): string | null =>
   audience === 'people' ? null : (AUDIENCES.find((one) => one.id === audience)?.label.toLowerCase() ?? null)
 
+/** Beside someone the owner named who hasn't taken the node, whatever the reason (rule 22). */
+export const NOT_YET = '· hasn’t accepted yet'
+
 /** A node's line in By me: who has it. */
 export function audienceLine(node: SharedNodeDetails): string {
   const others = node.members.filter((member) => member.person !== node.you)
@@ -72,7 +75,7 @@ export function audienceLine(node: SharedNodeDetails): string {
     others.length === 0
       ? null
       : others.length < 3
-        ? others.map((member) => member.name ?? member.handle ?? 'someone').join(' and ')
+        ? others.map((member) => `${member.name ?? member.handle ?? 'someone'}${member.waiting === true ? ' (hasn’t accepted yet)' : ''}`).join(' and ')
         : `${String(others.length)} people`
   return [named, widerWords(node.audience)].filter((part) => part !== null).join(' · ')
 }
@@ -135,6 +138,13 @@ export function staysYours({ count, labels }: NodesApart): string | null {
 export const somePrivate = ({ count }: NodesApart): string | null => (count === 0 ? null : `${nodes(count)} inside ${count === 1 ? 'is' : 'are'} private`)
 
 /** Putting someone's node, shared or public, in the outline. */
+export const FOLLOWING_WORDS = {
+  read: 'Mark as read',
+  readAll: 'Mark all as read',
+  nobody: 'Follow someone by their handle, and the nodes they make public show here.',
+  nothing: 'Nothing public to show.',
+}
+
 export const PLACE_WORDS = { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' }
 
 /** Who shared a node with this person, what they may do in it and who else can open it (rule 4): "Alice Moreau · Can edit · everyone can view · not in your outline". */

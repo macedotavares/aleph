@@ -140,6 +140,16 @@ describe('the document the owner builds', () => {
     expect(document.setTextFrom(NODE, 'Trip plan', null)).toBeNull()
   })
 
+  it('is not changed by reading who can open it, before anyone says or after', () => {
+    const document = seeded(1n)
+    const whole = (): unknown => loro.LoroDoc.fromSnapshot(document.snapshot()).toJSON()
+    const before = whole()
+    expect(document.audience()).toBe('people')
+    expect(whole()).toEqual(before)
+    document.setAudience('link-view')
+    expect(copyOf(document, 2n).audience()).toBe('link-view')
+  })
+
   it('is the same document after its store is closed and opened', () => {
     const root = mkdtempSync(join(tmpdir(), 'aleph-shared-document-'))
     roots.push(root)
