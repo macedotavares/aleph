@@ -77,6 +77,31 @@ function wroteIn(node: LiveNode): boolean {
   return Object.keys(node.state.own).some((peer) => (counters.get(peer) ?? 0) > 0)
 }
 
+type PersonAction = Extract<NetworkAction, { do: 'find' | 'public' | 'seen' | 'follow' | 'unblock' }>
+
+/**
+ * What is asked or noted of a person alone: who a handle names, whether they are followed, what they made public and what
+ * of it was opened. It needs no key of this person's own (rule 26), so someone with nothing set up can follow and read.
+ */
+async function aboutPerson(people: People, you: PublicKeyHex | null, action: PersonAction): Promise<NetworkAnswer> {
+  if (action.do === 'find') return people.find(action.typed, you)
+  if (action.do === 'public') {
+    const reading = people.reading(action.person)
+    const nodes = reading === null ? null : await publicNodesOf(reading.client, action.person, reading.seen)
+    return nodes === null ? failed('unreachable') : { ok: true, nodes }
+  }
+  if (action.do === 'unblock') people.note(action.person, { blocked: false })
+  else if (action.do === 'follow') people.note(action.person, action.on ? { following: true, blocked: false } : { following: false })
+  else people.note(action.person, { seen: { ...people.reading(action.person)?.seen, [action.node]: action.at } })
+  return done
+}
+
+/** What works with no key open: what is asked of a person, and nothing of a shared node. */
+export async function withoutKey(people: People | null, action: NetworkAction): Promise<NetworkAnswer> {
+  const alone = action.do === 'find' || action.do === 'public' || action.do === 'seen' || action.do === 'follow' || action.do === 'unblock'
+  return people !== null && alone ? aboutPerson(people, null, action) : failed('off')
+}
+
 export class Network {
   constructor(private readonly host: NetworkHost) {}
 
@@ -115,17 +140,10 @@ export class Network {
     return (await node.run(() => this.members(node, action))) === true ? done : failed('failed')
   }
 
-  /** What is asked or noted of a person: who a handle names, whether they are followed, what they made public and what of it was opened. */
-  private async person(action: Extract<NetworkAction, { do: 'find' | 'public' | 'seen' | 'follow' | 'unblock' }>): Promise<NetworkAnswer> {
-    const { people, you } = this.host
-    if (action.do === 'find') return people.find(action.typed, you)
-    if (action.do === 'public') return this.publicNodes(action.person)
-    if (action.do === 'unblock' || (action.do === 'follow' && action.on)) {
-      people.note(action.person, { blocked: false, ...(action.do === 'follow' ? { following: true } : {}) })
-      this.host.unblocked(action.person)
-    } else if (action.do === 'follow') people.note(action.person, { following: false })
-    else people.note(action.person, { seen: { ...people.reading(action.person)?.seen, [action.node]: action.at } })
-    return done
+  private async person(action: PersonAction): Promise<NetworkAnswer> {
+    const answer = await aboutPerson(this.host.people, this.host.you, action)
+    if (action.do === 'unblock' || (action.do === 'follow' && action.on)) this.host.unblocked(action.person)
+    return answer
   }
 
   /** The owner's word on who is in the node. */
@@ -139,13 +157,6 @@ export class Network {
     if (action.do === 'role') return setRole(node, action.person, action.role)
     if (action.reset && !(await resetLink(node))) return false
     return remove(node, [action.person])
-  }
-
-  /** What someone made public, the latest first. */
-  private async publicNodes(person: PublicKeyHex): Promise<NetworkAnswer> {
-    const reading = this.host.people.reading(person)
-    const nodes = reading === null ? null : await publicNodesOf(reading.client, person, reading.seen)
-    return nodes === null ? failed('unreachable') : { ok: true, nodes }
   }
 
   private async share(node: LiveNode, person: PublicKeyHex, role: MemberRole): Promise<boolean> {

@@ -41,7 +41,7 @@ import { adoptSharedNode } from '../services/shared-home.js'
 import { Joins, landJoin } from './join.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
 import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
-import { isPlaced, Network, titleOf } from './network-calls.js'
+import { isPlaced, Network, titleOf, withoutKey } from './network-calls.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { pump, recordBytes } from './node-send.js'
 import { People } from './people.js'
@@ -166,6 +166,8 @@ export class SharingService {
   private removals: { at: number; known: ReturnType<Actor['removalsFor']> } | null = null
   private cancelTouched: (() => void) | null = null
   private stopped = false
+  /** The people this person met. They are known with no key open too, since following someone needs none. */
+  private readonly people: People | null
   /** The nodes a share is making now, which may take seconds for one of many rows. */
   private readonly sharing = new Set<string>()
   /** The rooms whose nodes are on their way out of this computer, each with the word that named this person again meanwhile. */
@@ -178,6 +180,10 @@ export class SharingService {
     this.clock = deps.clock ?? Date.now
     this.wait = deps.wait ?? timer
     this.lines = deps.system === undefined ? null : new LineWatch(deps.system, () => [...this.clients.values()].map((held) => held.client), this.wait)
+    const changed = (): void => {
+      deps.emit({ kind: 'changed' })
+    }
+    this.people = !deps.on || deps.people === undefined ? null : new People(deps.people.dir, deps.people.home, deps.people.fetch, changed)
   }
 
   private note(what: string, code: string): void {
@@ -304,9 +310,7 @@ export class SharingService {
   }
 
   private async attach(ctx: Ctx, indexDir: string, actor: Actor): Promise<Attached> {
-    const people = new People(this.deps.people?.dir ?? indexDir, this.deps.people?.home ?? ((): string => ''), this.deps.people?.fetch ?? fetch, () => {
-      this.deps.emit({ kind: 'changed' })
-    })
+    const people = this.people ?? new People(indexDir)
     const attached: Attached = {
       people,
       network: this.networkOf(actor, people),
@@ -400,8 +404,7 @@ export class SharingService {
   /** What the Share window and Network ask for (docs/plans/network.md). */
   async network(action: NetworkAction): Promise<NetworkAnswer> {
     const ready = await this.ready()
-    if (!ready.ok) return { ok: false, reason: 'off' }
-    return ready.attached.network.act(action)
+    return ready.ok ? ready.attached.network.act(action) : withoutKey(this.people, action)
   }
 
   /** A node this computer keeps files for, made live. One a stop left half shared is finished or removed first (`share.ts`). */
@@ -899,7 +902,7 @@ export class SharingService {
   /** What the windows are told at each change (`SharingState`), with no member's name: the router adds them from each node's cards. */
   async state(): Promise<SharingState> {
     const ready = await this.ready()
-    if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [] }
+    if (!ready.ok) return { nodes: [], joins: [], requests: [], people: this.people?.all() ?? [] }
     const { attached, ctx } = ready
     const open = [...attached.nodes.values()].filter((node) => node.state.stage === 'open')
     // Someone who came by a link is known by their key alone until their instance says their handle.

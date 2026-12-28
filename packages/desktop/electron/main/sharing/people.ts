@@ -57,9 +57,9 @@ export class People {
   constructor(
     private readonly dir: string,
     /** The instance a handle with no domain is on. */
-    private readonly home: () => string,
-    private readonly send: typeof fetch,
-    private readonly changed: () => void,
+    private readonly home: () => string = () => '',
+    private readonly send: typeof fetch = fetch,
+    private readonly changed: () => void = () => undefined,
   ) {
     const rows = readJson(dir, PEOPLE_FILE)
     if (Array.isArray(rows)) for (const row of rows as KeptPerson[]) this.kept.set(row.person, row)
@@ -115,7 +115,7 @@ export class People {
   }
 
   /** The person the exact handle `typed` names, asked of the handle's instance. */
-  async find(typed: string, you: PublicKeyHex): Promise<Found> {
+  async find(typed: string, you: PublicKeyHex | null): Promise<Found> {
     const named = handleIn(typed, this.home())
     if (named === null) return { ok: false, reason: 'bad-handle' }
     const answer = await clientFor(named.domain, this.send).resolveHandle({ params: { name: named.handle } })
