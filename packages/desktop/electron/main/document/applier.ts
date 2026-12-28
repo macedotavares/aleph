@@ -43,6 +43,7 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { numberTagFieldSettings } from '../services/tag-field-settings.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
+import { adoptRooms, ownRowsListed, roomsFirst } from './adopt-shared.js'
 import { same, sameEntries, sameRecord } from './doc-read.js'
 import type { DocumentSide } from './document-side.js'
 import type { Loro } from './loro.js'
@@ -155,6 +156,11 @@ export class Applier {
     private readonly side: DocumentSide,
   ) {}
 
+  /** A take's rooms named in its first part (`adopt-shared.ts`); how many. */
+  roomsFirst(settings: ReadonlyMap<string, ReadonlySet<string>>, names: DocumentNames): number {
+    return roomsFirst(settings, names.settings)
+  }
+
   /**
    * What `names` names, written into the index where it reads differently:
    * one transaction. With `later`, the fields' sources and the trash's held
@@ -173,8 +179,10 @@ export class Applier {
     const db = this.db
     const reader = this.reader
     const side = this.side
-    reader.begin()
     this.left = []
+    // A node another of this person's computers shared, first (`adopt-shared.ts`): the rows the take leaves out stay.
+    const adopted = adoptRooms(db, side, names.settings.get('shared_rooms'), now)
+    reader.begin()
 
     // The records that read differently, and those the document no longer keeps.
     const written = new Map<string, BlockRecord>()
@@ -277,7 +285,7 @@ export class Applier {
     settings += this.writeSettingsOf(TRASH, names, contentOf, now)
     const waiting: string[] = []
     const awaited = new Set<string>()
-    const placed = new Set<string>()
+    const placed = new Set<string>(adopted.unplaced)
     const stays = new Set<string>()
     let lists = 0
     for (const parent of names.lists) {
@@ -291,7 +299,7 @@ export class Applier {
       this.writeLibrary(id, rec.own['lib'] === 1)
       this.writePlaces(id, rec.own['places'] as string[] | undefined)
     }
-    settings += this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash' && t.table !== 'property_definitions'), names, contentOf, now)
+    settings += adopted.settings + this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash' && t.table !== 'property_definitions'), names, contentOf, now)
     // Each built row's line, from its record and the tags written, by the rule a load reads the files by.
     built.settle(text => this.fillLabels(text, contentOf), names.settings.get('tag_text_formulas') ?? [])
     // The Library's view row follows its setting (EA13c).
@@ -793,6 +801,8 @@ export class Applier {
       }
       this.reader.begin()
     }
+    // A shared block's rows are its node's document's to place (D5, `adopt-shared.ts`).
+    if (parent !== DOCUMENT_ROOTS && this.reader.inSharedNode(parent)) return ownRowsListed(db, this.reader, entries, placed)
     const seen = new Set<string>()
     let waiting = false
     const target: DocumentEntry[] = []

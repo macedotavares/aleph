@@ -57,6 +57,7 @@ import { shownLabel } from './value-labels.js'
 import { deferredLabelsFrom } from './labels.js'
 import { computedShown, formulaValueShown } from './view-formulas.js'
 import { cardPictures } from './card-pictures.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** A row of `block_views`, as the views and the writer read it. */
 export interface ViewRow {
@@ -234,6 +235,7 @@ export function attachViews(db: Database, blocks: Array<Pick<Block, 'id' | 'view
 
 /** Sets a block's view; `null`, or a view with nothing in it, clears it. */
 export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null): void {
+  assertNotShared(ctx, [blockId])
   const db = ctx.db
   if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) throw AppError.notFound(blockId)
   if (view !== null && !isNoView(view) && statement(db, `SELECT 1 WHERE ${schemaList('?')}`).get(blockId) !== undefined) {

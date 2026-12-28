@@ -1,0 +1,31 @@
+{
+  "name": "@aleph/relay",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./src/server.ts",
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aleph/identity": "workspace:*",
+    "@aleph/shared": "workspace:*",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.9.2",
+    "tsx": "4.21.0",
+    "typescript": "^5.4.0",
+    "vitest": "^4.1.12"
+  }
+}

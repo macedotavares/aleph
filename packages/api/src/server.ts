@@ -2,14 +2,18 @@
 
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import path from 'node:path'
+import { attachRelay, openRelayStore, relayAddressOf, type RelayStore } from '@aleph/relay'
+import type { DeviceRemoval } from '@aleph/shared'
 import type { InstanceConfig } from './config.js'
 import { openDatabase } from './db/open.js'
-import { makeStore } from './db/store.js'
+import { makeStore, type Store } from './db/store.js'
 import { makeRequestHandler } from './http/adapter.js'
 import { makePages } from './pages/block-page.js'
 import { makeHandlers } from './routers/index.js'
 import { makeBlockTree } from './services/block-tree.js'
-import { makeHandles } from './services/handles.js'
+import { documentIn } from './services/documents.js'
+import { currentOf, makeHandles } from './services/handles.js'
 import { makePublishedBlocks } from './services/published-blocks.js'
 import { makeSigners } from './services/signers.js'
 
@@ -41,8 +45,31 @@ function listen(server: Server, port: number, host: string): Promise<void> {
   })
 }
 
+/**
+ * The relay of shared nodes on the instance's server, when the configuration turns it on: its
+ * own `relay.db` beside `instance.db`, its address from the instance's, and the instance's
+ * names and removals for its rules. The two databases stay apart, as their roles do.
+ */
+function relayOn(server: Server, { config, databasePath, clock, log }: Options, store: Store) {
+  if (config.relay === null) return null
+  const relayStore: RelayStore = openRelayStore(databasePath === ':memory:' ? ':memory:' : path.join(path.dirname(databasePath), 'relay.db'))
+  const address = relayAddressOf(config.publicOrigin)
+  const instance = {
+    holdsName: (person: string) => currentOf(store, person) !== undefined,
+    removalsOf: (person: string) => store.removalsOf(person).map((bytes) => documentIn(bytes) as DeviceRemoval),
+  }
+  const relay = attachRelay(server, { store: relayStore, clock, log, config: config.relay, address: () => address, instance })
+  return {
+    async close(): Promise<void> {
+      await relay.close()
+      relayStore.close()
+    },
+  }
+}
+
 /** Starts an instance and answers where it listens. `close` ends its connections and closes its database. */
-export async function startInstance({ config, databasePath, clock, log }: Options): Promise<{ origin: string; close: () => Promise<void> }> {
+export async function startInstance(options: Options): Promise<{ origin: string; close: () => Promise<void> }> {
+  const { config, databasePath, clock, log } = options
   const { settings } = config
   const store = makeStore(openDatabase(databasePath))
   const signers = makeSigners(store, settings.limits)
@@ -56,9 +83,12 @@ export async function startInstance({ config, databasePath, clock, log }: Option
   const pages = makePages(services, settings)
   const server = createServer(makeRequestHandler(makeHandlers(services, config), pages.answer, { requestBytes: settings.limits.request_bytes, log }))
   server.requestTimeout = REQUEST_TIMEOUT_MS
+  let relay: ReturnType<typeof relayOn> = null
   try {
+    relay = relayOn(server, options, store)
     await listen(server, config.port, config.host)
   } catch (error) {
+    await relay?.close()
     store.close()
     throw error
   }
@@ -70,6 +100,7 @@ export async function startInstance({ config, databasePath, clock, log }: Option
           done()
         })
       })
+      await relay?.close()
       server.closeAllConnections()
       await closed
       store.close()

@@ -40,7 +40,7 @@ import { outlineEditSteps } from './services/outline-edit.js'
 import { pasteRows, redoPasteRows, redoPasteRowsSteps, undoPasteRows, undoPasteRowsSteps } from './services/paste-rows.js'
 import { isHeld } from './services/take-away.js'
 import { inLine } from './services/write-line.js'
-import type { WriteSteps } from './services/context.js'
+import type { WriteSteps, WriteWait } from './services/context.js'
 import { readSettingsJson, readWorkspaceSettings, settingsFromIndex, settingsPath, writeWorkspaceSettings } from './workspace-settings.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
@@ -174,7 +174,7 @@ const write = (s: WorkspaceSession, edit: OutlineEdit): Promise<OutlineEditAnswe
 /** `steps`, refused at its step `at`. */
 function refusedAt<T>(steps: WriteSteps<T>, at: number): WriteSteps<T> {
   const inner = steps.steps
-  function* failing(): Generator<number, T, void> {
+  function* failing(): Generator<number | WriteWait, T, void> {
     for (let done = 1; ; done++) {
       const r = inner.next()
       if (r.done === true || done === at) throw new Error('refused')

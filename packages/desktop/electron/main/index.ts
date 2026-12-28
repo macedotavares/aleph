@@ -14,7 +14,7 @@ import { startTileCuts } from './map/tile-cuts.js'
 import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, bundledGit, claudeDesktopFolder, computerName, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session as electronSession, shell } from 'electron'
-import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
+import { asWindow, notifyGraphChanged, WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -28,8 +28,12 @@ import { FOLDER_GRACE_MS, answeredWithin, folderAnswer } from './folder-answer.j
 import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
-import { identityService, startIdentity, stopIdentity } from './identity-ipc.js'
+import { identityActor, identityService, startIdentity, stopIdentity } from './identity-ipc.js'
 import { startPublished, stopPublished } from './published-ipc.js'
+import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
+import { identityWindowArgs } from './identity/gate.js'
+import { systemSignals } from './system-signals.js'
+import { sharingOn } from './sharing/gate.js'
 import { startWritingMode } from './writing-mode.js'
 import { assetFileFor } from './services/asset-arrival.js'
 import { CARD_THUMBS_DIR } from './services/card-thumbs.js'
@@ -266,6 +270,12 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
   // The window's focus and idle time, for the activity log.
   watchAttention(win, () => session?.getCtx()?.activity ?? null)
 
+  // What the windows were last told of sharing, as each load's page is parsed: before the page asks anything, so
+  // before it draws the workspace, and it asks for none of it (`sharing-ipc.ts`).
+  win.webContents.on('dom-ready', () => {
+    sharingWindowLoaded(win)
+  })
+
   // Development affordance: capture the window's own pixels to a file and
   // quit. Uses the renderer's compositor rather than a screen grab, so it
   // works with the display asleep or the machine locked, which is the only
@@ -321,8 +331,8 @@ const WEB_PREFERENCES = {
   nodeIntegration: false,
   sandbox: true,
   backgroundThrottling: !BACKGROUND,
-  // The app clock's offset, which the preload hands the window (./clock-start.ts).
-  additionalArguments: [clockOffsetArg()],
+  // The app clock's offset, which the preload hands the window (./clock-start.ts), and whether identity is on.
+  additionalArguments: [clockOffsetArg(), ...identityWindowArgs(app.getName(), process.env)],
 }
 
 /** The renderer, at `hash` when given: `capture` is the quick-capture window (W2), `window` a second window (W1). */
@@ -338,6 +348,8 @@ function loadRenderer(win: BrowserWindow, hash?: string): void {
  */
 const tellWindowsReloaded: ReloadListener = (reload) => {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(WORKSPACE_RELOADED_CHANNEL, reload)
+  // The shared nodes follow the index as it was read again.
+  settleSharing()
 }
 
 /**
@@ -477,6 +489,8 @@ function bootstrap(): void {
     // The opening state's progress and its landing reach every window (part 8a).
     (status) => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-status-changed', status)
+      // The shared nodes go live with the workspace that holds them, and stop with it.
+      settleSharing()
       // A window that booted while the workspace opened, as one does after a
       // switch, read the defaults: at the landing it takes the folder's
       // settings, its colours and text, as any change of them reaches it.
@@ -511,6 +525,35 @@ function bootstrap(): void {
       return open.status === 'ready' ? open.dir : null
     },
     computerName,
+    // A key made, opened or forgotten changes what this computer signs as: the shared nodes follow it.
+    changed: settleSharing,
+  })
+  // The sharing channels (docs/plans/shared-node.md, step 6): answered as off wherever identity is.
+  startSharing({
+    appName: app.getName(),
+    env: process.env,
+    savedRelay: {
+      read: () => preferences.get().sharing.relay,
+      write: (relay) => {
+        preferences.set({ sharing: { relay } })
+      },
+    },
+    actor: identityActor,
+    getCtx: () => current.getCtx(),
+    workspaceFolder: () => {
+      const open = current.getStatus()
+      return open.status === 'ready' ? open.dir : null
+    },
+    writesFiles: () => current.writesFiles(),
+    placed: () => {
+      current.takeSoon()
+    },
+    // No window of the app's (a window's id is never negative): each window reads again what it shows, and the write moves no role.
+    asNoWindow: (fn) => asWindow(-1, fn),
+    announce: notifyGraphChanged,
+    jobs: () => workspaceJobs,
+    system: systemSignals,
+    windows: () => BrowserWindow.getAllWindows(),
   })
   // Publishing (docs/plans/n4-publish.md): on exactly where identity is (D16).
   startPublished({
@@ -576,6 +619,7 @@ const urlSchemeHost: UrlSchemeHost = {
     win.show()
     win.focus()
   },
+  joins: () => sharingOn(app.getName(), process.env),
 }
 if (isFirstInstance) listenForUrls(urlSchemeHost)
 // Windows and Linux pass a link that launched the app in its own arguments; the window takes it once it asks.
@@ -751,7 +795,9 @@ app.on('before-quit', (event) => {
   // The Mac hides the app; elsewhere each window goes.
   if (IS_MAC) app.hide()
   else for (const win of BrowserWindow.getAllWindows()) win.hide()
-  void (session?.quit(SNAPSHOT_QUIT_WAIT_MS) ?? Promise.resolve())
+  // The shared nodes first: what they hold for the index is written while the workspace is still open.
+  void stopSharing()
+    .then(() => session?.quit(SNAPSHOT_QUIT_WAIT_MS))
     .catch((err: unknown) => {
       console.error('[org] the quit could not close the workspace:', err)
     })

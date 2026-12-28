@@ -24,6 +24,7 @@
 
 import { createHash } from 'node:crypto'
 import type { DeviceRemoval, IdentityResult, IdentityView, PublicKeyHex, SignerProof } from '@aleph/shared'
+import { actorOf, type Actor } from './actor.js'
 import { ask, cancelAsk } from './asking.js'
 import { dropPending, refuse, withDeviceKey, type Context, type IdentityOptions } from './context.js'
 import { closeScans } from './folder-scan.js'
@@ -204,6 +205,16 @@ export class IdentityService {
   /** Merges the removals an instance holds that verify as the person's into `known.json`. Answers how many were new. */
   learnRemovals(removals: readonly DeviceRemoval[]): Promise<number> {
     return this.#run(() => learnRemovals(this.#ctx, removals), 0)
+  }
+
+  /**
+   * This computer as it acts for its person in a shared node
+   * (docs/plans/shared-node.md, D31): signing, sealing and opening as
+   * functions, so no seed leaves this folder. Null when it can't act: no
+   * identity here, a removed computer, or a key store still locked.
+   */
+  actor(): Promise<Actor | null> {
+    return this.#run(() => actorOf(this.#ctx), null)
   }
 
   /** Stops the service: every later call answers as if identity were off, and what memory holds is dropped. */

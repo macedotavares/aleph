@@ -11,6 +11,7 @@ import { TAGS_BLOCK_ID, figureKindOf, parseNodeIcon, takesLookFacts, type NodeCo
 import { statement } from '../db/statements.js'
 import { soleFilePath } from './asset-links.js'
 import { AppError, type Ctx } from './context.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** A node's icon and cover, each absent when unset. */
 interface NodeLook {
@@ -63,6 +64,7 @@ function lookingNode(db: Database, id: string): void {
 
 /** Sets a node's icon to `icon`, one emoji, or takes it away with null. */
 export function setNodeIcon(ctx: Ctx, id: string, icon: string | null): void {
+  assertNotShared(ctx, [id])
   const db = ctx.db
   lookingNode(db, id)
   const value = parseNodeIcon(icon)
@@ -74,6 +76,7 @@ export function setNodeIcon(ctx: Ctx, id: string, icon: string | null): void {
 
 /** Sets a node's cover to the picture at `path` in `assets/`, or takes it away with null. */
 export function setNodeCover(ctx: Ctx, id: string, path: string | null): void {
+  assertNotShared(ctx, [id])
   const db = ctx.db
   lookingNode(db, id)
   if (path !== null && (!COVER_PATH.test(path) || figureKindOf(path) !== 'image')) throw AppError.invalidInput('a cover is a picture in assets/')
@@ -96,6 +99,7 @@ export function getCoverPosition(ctx: Ctx, blockId: string, path: string): numbe
 
 /** Keeps a cover's place, to a tenth of a percent; null puts it back at the centre. Like a width's, the write asks for the sync. */
 export function setCoverPosition(ctx: Ctx, blockId: string, path: string, y: number | null): void {
+  assertNotShared(ctx, [blockId])
   const db = ctx.db
   lookingNode(db, blockId)
   if (!COVER_PATH.test(path)) throw AppError.invalidInput('a cover is a picture in assets/')

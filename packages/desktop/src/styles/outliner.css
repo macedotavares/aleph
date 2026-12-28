@@ -151,13 +151,13 @@
    An element, not an SVG circle, which can't take a gradient: a row with
    several tags sets its `background` inline to a conic gradient through
    their colours (`haloGradient`, 01a1fe5d-4), its stops at `--halo-l`, the
-   step the glyph itself is at. 16px, centred on the glyph's box. */
+   step the glyph itself is at. The glyph's box, centred on it. */
 .outline-item-bullet-halo {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 16px;
-  height: 16px;
+  width: var(--bullet-box);
+  height: var(--bullet-box);
   border-radius: 50%;
   corner-shape: round;
   background: currentColor;
@@ -4777,6 +4777,9 @@ span.file-chip-thumb {
 /* The chrome's measures, on the root: the view transitions' pseudo-elements
    hang from it, and a fading view is clipped below the band (D45). */
 :root {
+  /* A bullet glyph's box (`BulletShape`'s 16px drawing): its halo, and the
+     discs a shared node's bullet shows (shared.css). */
+  --bullet-box: 16px;
   --titlebar-height: 40px;
   /* The gap above the button row. The band repeats it below, so the row sits
      on the band's centre line — 26px down, where macOS centres the traffic

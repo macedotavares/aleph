@@ -14,7 +14,7 @@
 
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DeviceHolder, DeviceRecord, DeviceRemoval, DeviceStatement, PublicKeyHex, Statement } from '@aleph/shared'
+import type { DeviceHolder, DeviceRecord, DeviceRemoval, DeviceStatement, PublicKeyHex, SignedProfile, Statement } from '@aleph/shared'
 import { isPublicKey } from '@aleph/identity'
 import { keystoreRecordOf, type KeyStore, type KeystoreRecord, type OpenResult } from './key-store.js'
 
@@ -54,14 +54,14 @@ const FILE_MODE = 0o600
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Makes the folder, with the owner alone allowed in. */
-function ensureFolder(dir: string): void {
+export function ensureFolder(dir: string): void {
   mkdirSync(dir, { recursive: true, mode: FOLDER_MODE })
   // why: an existing folder keeps its mode through mkdir, and the umask can narrow a new one's.
   chmodSync(dir, FOLDER_MODE)
 }
 
-/** Writes `text` to `name` through a staged file renamed into place, readable by the owner alone. */
-function writeStaged(dir: string, name: string, text: string): void {
+/** Writes `text` to `name` through a staged file renamed into place, readable by the owner alone. A shared node's files are written so too (`../sharing/node-store.ts`), some of them bytes. */
+export function writeStaged(dir: string, name: string, text: string | Uint8Array): void {
   ensureFolder(dir)
   const path = join(dir, name)
   const staged = `${path}.writing`
@@ -211,4 +211,25 @@ export function readKnown(dir: string): KnownSet {
 
 export function writeKnown(dir: string, known: KnownSet): void {
   writeStaged(dir, 'known.json', asJson(known))
+}
+
+/** Whether `json` has a signed profile card's shape. */
+function isCard(json: unknown): json is SignedProfile {
+  if (!isObject(json) || !isObject(json.profile) || typeof json.sig !== 'string' || !isObject(json.signer)) return false
+  const { v, author, issued_at: issuedAt } = json.profile
+  return v === 1 && isPublicKey(author) && typeof issuedAt === 'string'
+}
+
+/**
+ * The person's signed profile card (docs/formats/signed-block.md, The profile
+ * card), all of it public: null when there is none or the file isn't a card's
+ * shape. Its signature is checked by whoever is handed it.
+ */
+export function readProfile(dir: string): SignedProfile | null {
+  const json = readJson(dir, 'profile.json')
+  return isCard(json) ? json : null
+}
+
+export function writeProfile(dir: string, card: SignedProfile): void {
+  writeStaged(dir, 'profile.json', asJson(card))
 }

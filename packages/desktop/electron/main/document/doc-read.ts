@@ -1,4 +1,4 @@
-// What one bucket holds, read as plain values (`DocumentSide` in `applier.ts`; backlog #1378, `rejoin.ts`): a block's
+// What one bucket holds, read as plain values (`DocumentSide` in `document-side.ts`; backlog #1378, `rejoin.ts`): a block's
 // record, a parent's child list, an owner's settings rows; and whether two such values are the same.
 
 import { present, type DocumentEntry, type DocumentField } from '@aleph/shared'

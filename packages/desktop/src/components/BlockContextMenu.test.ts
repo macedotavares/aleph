@@ -29,6 +29,7 @@ const every = {
   onShowInGraph: run,
   onShowHistory: run,
   onCopyLink: run,
+  onShare: run,
   canDelete: true,
   onDelete: run,
 }
@@ -40,7 +41,7 @@ describe('the row menu on a surface that offers some of it', () => {
       'add-tag', 'note', 'checkbox', 'attach-file', 'other-names', '|',
       'turn-into-search', 'turn-into-code', '|',
       'move-to', 'bring-back', 'duplicate', 'wrap', 'unwrap', '|',
-      'open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', '|',
+      'open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'share', '|',
       'delete',
     ])
   })
@@ -51,6 +52,11 @@ describe('the row menu on a surface that offers some of it', () => {
       blockMenuEntries({ ...every, batchCount }).flatMap((e) => (e === 'divider' || !['bring-back', 'wrap', 'unwrap'].includes(e.id) ? [] : [e.label]))
     expect(labels()).toEqual(['Bring back on…', 'Put under a new row', 'Unwrap'])
     expect(labels(3)).toEqual(['Bring back on…', 'Put 3 blocks under a new row', 'Unwrap'])
+  })
+
+  // Share… is left out, never greyed, where the node can't be shared (`useBlockMenuActions.share.test.tsx` holds where).
+  it('has no Share… where the row can’t be shared', () => {
+    expect(ids(blockMenuEntries({ ...every, onShare: undefined }))).not.toContain('share')
   })
 
   it('keeps only what the surface offers, with no empty group', () => {
@@ -74,7 +80,7 @@ describe('the parts the row menu draws its entries in', () => {
       ['turn-into-search', 'turn-into-code'],
       ['move-to', 'bring-back', 'duplicate', 'wrap', 'unwrap'],
     ])
-    expect(groupIds(see)).toEqual([['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link']])
+    expect(groupIds(see)).toEqual([['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'share']])
     expect(groupIds(end)).toEqual([['extra-Restore'], ['delete']])
   })
 
@@ -97,7 +103,7 @@ describe('the parts the row menu draws its entries in', () => {
     const { columns, left, right } = drawn(every)
     expect(columns).toBe(2)
     expect(left).toEqual(expect.arrayContaining(['Add tag', 'Turn into search node', 'Move to…', 'Duplicate']))
-    expect(right).toEqual(['Open in new tab', 'Pin to sidebar', 'Show in graph', 'History', 'Copy link'])
+    expect(right).toEqual(['Open in new tab', 'Pin to sidebar', 'Show in graph', 'History', 'Copy link', 'Share…'])
     // Delete is in neither: it closes the menu across both.
     expect([...left, ...right]).not.toContain('Delete block')
   })

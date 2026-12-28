@@ -9,6 +9,7 @@ import { statement } from '../db/statements.js'
 import { pluckGet } from './sql-rows.js'
 import { bringBackEmptied } from './taken-rows.js'
 import { inFieldSql } from './node-places.js'
+import { assertNotShared } from './shared-guard.js'
 
 /**
  * The row at a placement, when it holds nothing but its text and that one
@@ -71,6 +72,7 @@ export function bareRowButTrashed(ctx: Ctx, placementId: string): RemovedRow | n
  * keeps names it, and makes it from its own five columns only if none is held.
  */
 export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
+  assertNotShared(ctx, [row.block.id, row.placement.parentId])
   const { block, placement } = row
   if (pluckGet(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?', block.id) !== undefined) {
     throw AppError.invalidInput(`The row is here already: ${block.id}`)

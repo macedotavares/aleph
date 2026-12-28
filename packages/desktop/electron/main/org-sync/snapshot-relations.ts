@@ -12,11 +12,12 @@
 
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type GraphSnapshot } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { parseGeo } from '../services/place-pins.js'
 import { sectionsByField } from '../services/tag-field-settings.js'
 
 /**
- * The places outside the Library and Favorites, each as its parent, a
+ * The places outside the Library, Favorites and Shared, each as its parent, a
  * node's oldest parent first, as Cloned in lists them on the Mac
  * (`services/references.ts`), of every node placed twice or more there. A
  * node with one place needs no key: a list's `rows` name it, or its
@@ -24,9 +25,9 @@ import { sectionsByField } from '../services/tag-field-settings.js'
  */
 const PLACES = `
   SELECT p.block_id, p.parent_id FROM placements p JOIN blocks b ON b.id = p.parent_id
-  WHERE p.parent_id NOT IN (@library, @favorites)
+  WHERE p.parent_id NOT IN (@library, @favorites, @shared)
     AND p.block_id IN (
-      SELECT block_id FROM placements WHERE parent_id NOT IN (@library, @favorites)
+      SELECT block_id FROM placements WHERE parent_id NOT IN (@library, @favorites, @shared)
       GROUP BY block_id HAVING COUNT(*) >= 2)
   ORDER BY p.block_id, b.created_at, p.parent_id`
 
@@ -37,7 +38,7 @@ const COORDINATES = 'SELECT id, geo FROM blocks WHERE geo IS NOT NULL AND id NOT
  * `snapshot` with each field's `section`, where the holder's field lists it
  * under a heading of its own on the page of a node it names (its tag's
  * heading for the field, the field's inverse name, or "Parts"), each
- * node's `places` outside the Library and Favorites under nodes the snapshot
+ * node's `places` outside the Library, Favorites and Shared under nodes the snapshot
  * holds, when it has two or more of them, and each place's `coordinates`.
  */
 export function withRelations(db: Database, snapshot: GraphSnapshot): GraphSnapshot {
@@ -68,7 +69,7 @@ function withSections(db: Database, snapshot: GraphSnapshot): void {
 
 function withPlaces(db: Database, snapshot: GraphSnapshot): void {
   const placed = new Map<string, string[]>()
-  const rows = db.prepare(PLACES).raw().all({ library: LIBRARY_BLOCK_ID, favorites: FAVORITES_BLOCK_ID }) as Array<[string, string]>
+  const rows = db.prepare(PLACES).raw().all({ library: LIBRARY_BLOCK_ID, favorites: FAVORITES_BLOCK_ID, shared: SHARED_BLOCK_ID }) as Array<[string, string]>
   for (const [id, parent] of rows) {
     if (!Object.hasOwn(snapshot.nodes, id) || !Object.hasOwn(snapshot.nodes, parent)) continue
     const list = placed.get(id)

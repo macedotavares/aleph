@@ -28,6 +28,7 @@ import { type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { soleLinkTarget } from './canonical.js'
 import { statement } from '../db/statements.js'
+import { assertNotInsideShared } from './shared-guard.js'
 
 /**
  * Rewrite a tag's bindings from what its `Fields` container now holds.
@@ -105,6 +106,7 @@ export function bindTypedFieldRow(
    */
   pickedDefId?: string | null,
 ): BoundFieldRow | null {
+  assertNotInsideShared(ctx, blockId)
   const { db } = ctx
   const name = (pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', blockId) ?? '').trim()
   const picked = pickedDefId ?? null

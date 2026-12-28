@@ -21,7 +21,7 @@ import { generateNKeysBetween, isLongWriteCancelled, LONG_WRITE_CANCELLED, newBl
 import { DB_FILENAME, WAL_AUTOCHECKPOINT, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { deleteTag, deleteTagSteps } from './tag-edits.js'
-import type { Ctx, WriteSteps } from './context.js'
+import type { Ctx, WriteSteps, WriteWait } from './context.js'
 import { settleDayRows } from './day-rows.js'
 import { deleteRenderings, deleteRenderingsSteps } from './delete-rendering.js'
 import { settleCounts } from './kept-counts.js'
@@ -307,6 +307,22 @@ describe('a large write in slices', () => {
     expect(refused).toEqual([false])
     expect(underHome(db)).toBe(151)
     expect(seen.ended).toEqual([true])
+    expect(seen.progress.at(-1)).toMatchObject({ ended: true, outcome: 'done' })
+  })
+
+  // docs/plans/shared-node.md, step 6: nobody here asked for a joined node's rows at that moment, and rolled back they would only land again.
+  it("takes no cancel for a joined node's rows, which block the window as a write of your own does", async () => {
+    const { db, ctx } = index()
+    const { seen, hooks } = hooked()
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    const joined = line.long(db, { ...outlineEditSteps(ctx, making(120)), kind: 'join' }, plain)
+    expect(db.inTransaction).toBe(true)
+    // The line's first write is this one.
+    expect(line.cancel(1)).toBe(false)
+    await joined
+    expect(new Set(seen.progress.map((p) => p.id))).toEqual(new Set([1]))
+    expect(underHome(db)).toBe(121)
+    expect(seen.progress.every((p) => p.kind === 'join' && !p.cancellable && p.blocking)).toBe(true)
     expect(seen.progress.at(-1)).toMatchObject({ ended: true, outcome: 'done' })
   })
 
@@ -905,7 +921,7 @@ describe('a service as steps leaves what its call in one go leaves', () => {
 /** `steps`, refused: at its step `at`, or once every step ran, `before` called first as the step that reads and then fails. */
 function refused<T>(steps: WriteSteps<T>, at: number, before: () => void = () => {}): WriteSteps<T> {
   const inner = steps.steps
-  function* failing(): Generator<number, T, void> {
+  function* failing(): Generator<number | WriteWait, T, void> {
     for (let done = 1; ; done++) {
       const r = inner.next()
       if (r.done === true || done === at) {

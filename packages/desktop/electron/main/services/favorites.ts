@@ -12,6 +12,7 @@ import { fetchAncestorEntries, walkAncestors } from './breadcrumbs.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { fieldCountSql } from './node-places.js'
 import { settleHeldNode } from './trash-held.js'
+import { assertSharedPlaceMade } from './shared-guard.js'
 
 function isAnchorId(id: string): boolean {
   return ANCHOR_BLOCK_IDS.has(id)
@@ -20,6 +21,7 @@ function isAnchorId(id: string): boolean {
 // --- pinned (Favorites) — sidebar quick-access -----------------------------
 
 export function pinBlock(ctx: Ctx, blockId: string): Placement {
+  assertSharedPlaceMade(ctx, blockId, FAVORITES_BLOCK_ID)
   const now = clockNow()
 
   if (isAnchorId(blockId)) {

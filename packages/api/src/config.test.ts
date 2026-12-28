@@ -35,6 +35,7 @@ describe('the configuration', () => {
         reservedNames: read().settings.reservedNames,
         limits: DEFAULT_LIMITS,
       },
+      relay: null,
     })
     expect(read().settings.reservedNames).toHaveLength(17)
     expect(read().settings.reservedNames).toEqual(expect.arrayContaining(['admin', 'support', 'webmaster']))
@@ -103,6 +104,17 @@ describe('the configuration', () => {
     expect(() => read({ ALEPH_MAX_ITEMS_PER_WRITE: '1001' })).toThrow('ALEPH_MAX_ITEMS_PER_WRITE must be a whole number from 1 to 1000.')
   })
 
+  it('runs the relay of shared nodes only when ALEPH_RELAY is on, with the relay’s own variables', () => {
+    expect(read({ ALEPH_RELAY: 'off' }).relay).toBeNull()
+    expect(read({ ALEPH_RELAY: 'on', ALEPH_RELAY_OPEN: 'open', ALEPH_RELAY_MAX_MEMBERS: '8' }).relay).toMatchObject({
+      open: 'open',
+      limits: { members: 8 },
+      delayMs: 0,
+    })
+    expect(() => read({ ALEPH_RELAY: 'yes' })).toThrow('ALEPH_RELAY must be on or off.')
+    expect(() => read({ ALEPH_RELAY: 'on', ALEPH_RELAY_DELAY_MS: '50' })).toThrow('ALEPH_RELAY_DELAY_MS is for measuring on this machine')
+  })
+
   it('takes a port from 0 to 65535 and a host', () => {
     expect(read({ PORT: '0', HOST: '0.0.0.0' })).toMatchObject({ port: 0, host: '0.0.0.0' })
     expect(() => read({ PORT: '65536' })).toThrow('PORT must be a whole number from 0 to 65535.')
@@ -128,6 +140,17 @@ describe('the configuration', () => {
         'ALEPH_MAX_REQUEST_BYTES',
         'ALEPH_PUBLIC_ORIGIN',
         'ALEPH_REGISTRATION',
+        'ALEPH_RELAY',
+        'ALEPH_RELAY_DELAY_MS',
+        'ALEPH_RELAY_KEYS',
+        'ALEPH_RELAY_MAX_CHECKPOINT_BYTES',
+        'ALEPH_RELAY_MAX_KNOCKS',
+        'ALEPH_RELAY_MAX_KNOCK_BYTES',
+        'ALEPH_RELAY_MAX_MEMBERS',
+        'ALEPH_RELAY_MAX_RECORD_BYTES',
+        'ALEPH_RELAY_MAX_ROOMS',
+        'ALEPH_RELAY_MAX_ROOM_BYTES',
+        'ALEPH_RELAY_OPEN',
         'ALEPH_REGISTRATION_KEYS',
         'ALEPH_RESERVED_NAMES',
         'ALEPH_SOURCE_URL',

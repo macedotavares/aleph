@@ -29,6 +29,7 @@ import { getSearchQuery } from './search-queries.js'
 import { thisNodesOf, type DrawnAt } from './search-here.js'
 import { assertKindChangeAllowed, followKindChange, followKindLabels } from './block-kind-change.js'
 import type { NamedText } from './labels.js'
+import { assertNotShared } from './shared-guard.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -1152,25 +1153,23 @@ export function getPropertyValueCounts(ctx: Ctx, propertyId: string): PropertyVa
 
 /** A block's kind. `labels`: `keep` for a change a text write's relabel follows, or undo's (`followKindLabels`). */
 export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null, { labels = 'now' }: { labels?: 'now' | 'keep' } = {}): void {
+  assertNotShared(ctx, [blockId])
   const now = clockNow()
 
   // Normalize: empty string means "clear".
   const normalized = kind !== null && kind !== '' ? kind : null
 
-  const was = ctx.db.prepare('SELECT content, kind FROM blocks WHERE id = ?').get(blockId) as NamedText | undefined
+  const was = statement(ctx.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(blockId) as NamedText | undefined
   if (was === undefined) throw AppError.notFound(blockId)
   const current = was.kind
   assertKindChangeAllowed(ctx, blockId, current, normalized)
 
   // A code block's header goes with its kind (C3).
-  const info = ctx.db
-    .prepare(
-      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
-    )
-    .run(normalized, normalized, normalized, now, blockId)
-  if (info.changes === 0) {
-    throw AppError.notFound(blockId)
-  }
+  const info = statement(
+    ctx.db,
+    `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
+  ).run(normalized, normalized, normalized, now, blockId)
+  if (info.changes === 0) throw AppError.notFound(blockId)
 
   if (normalized === null) {
     ctx.db.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(blockId)

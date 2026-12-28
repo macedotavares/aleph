@@ -21,6 +21,7 @@ import { ensureTagColors } from './tag-colors.js'
 import { syncBoxesFromValueBlock } from './tag-tasks.js'
 import { storedFormulaText, storedRowText } from './formula-text.js'
 import { isBuilding, typedAsKept } from './built-rows.js'
+import { assertNotShared, assertNotUnderShared, assertSharedTextMayChange } from './shared-guard.js'
 
 /**
  * Set a block's note (O6): plain text, stored as the file will hold it
@@ -36,6 +37,7 @@ export function setBlockNote(
   /** The time the window wrote it, a merge at the key (P4). */
   at?: number,
 ): string {
+  assertNotShared(ctx, [id])
   const { db } = ctx
   const normalized = normalizeNote(note)
   const exists = pluckGet<number>(db, 'SELECT COUNT(*) FROM blocks WHERE id = ?', id) ?? 0
@@ -116,6 +118,7 @@ export function createBlock(
    */
   given: { id?: string; created?: number; placementId?: string; at?: number; origin?: string; after?: string; before?: string } = {},
 ): BlockWithPlacement {
+  assertNotUnderShared(ctx, requestedParentId)
   const { db } = ctx
   const content = rawContent.trimEnd()
 
@@ -198,6 +201,7 @@ export function updateBlock(
    */
   { labels = 'now', at, origin, kindBefore }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null; kindBefore?: string | null } = {},
 ): Block {
+  assertSharedTextMayChange(ctx, id, blockType)
   const { db } = ctx
   const now = at ?? clockNow()
 
@@ -310,7 +314,8 @@ function followTemplates(ctx: Ctx, w: Written): void {
   if (priorContent !== undefined && priorContent !== null && priorContent !== content) {
     // Only a copy of the same kind: code never lands in a plain row's
     // heading, nor a row's text in a code block (C3).
-    db.prepare(
+    statement(
+      db,
       'UPDATE blocks SET content = ?, updated_at = ? ' +
         'WHERE template_source_id = ? AND content = ? AND kind IS ? ' +
         'AND id NOT IN (SELECT block_id FROM trash)',
@@ -351,7 +356,7 @@ function followText(ctx: Ctx, w: Written, labels: 'now' | 'later' | 'keep'): voi
 
   // If this block is a property definition, update block_properties.key
   // for all properties referencing this definition.
-  db.prepare('UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?').run(content, now, id)
+  statement(db, 'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?').run(content, now, id)
 
   // A row that stood in for a block (its whole content one link) and no
   // longer does, or starts to: that block's places changed.
@@ -388,14 +393,14 @@ function writeText(
 ): void {
   const { db } = ctx
   const { id, content, blockType, now, origin } = w
-  const rows = db.prepare('UPDATE blocks SET content = ?, type = ?, updated_at = ? WHERE id = ?').run(content, blockType, now, id).changes
+  const rows = statement(db, 'UPDATE blocks SET content = ?, type = ?, updated_at = ? WHERE id = ?').run(content, blockType, now, id).changes
 
   if (rows === 0) {
     throw AppError.notFound(id)
   }
   // A value of a field's own is its node's text too (backlog #1664).
   touchOwnersOfOwnValue(db, id, now)
-  if (origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
+  if (origin !== undefined && ctx.actor === undefined) statement(db, 'UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
   else if (w.changed) markTextEdit(ctx, id)
 }
 
@@ -474,13 +479,15 @@ function assertNameFree(db: Ctx['db'], id: string, content: string, isTagRow: bo
  * marks it as changed by it, until your next edit.
  */
 function markTextEdit(ctx: Ctx, id: string): void {
-  const row = ctx.db.prepare('SELECT origin, changed_by FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null } | undefined
+  const row = statement(ctx.db, 'SELECT origin, changed_by FROM blocks WHERE id = ?').get(id) as
+    | { origin: string | null; changed_by: string | null }
+    | undefined
   if (row === undefined) return
   if (ctx.actor !== undefined) {
     const own = row.origin !== null && row.origin.replace(/, edited$/, '') === `mcp ${ctx.actor}`
-    if (!own && row.changed_by !== ctx.actor) ctx.db.prepare('UPDATE blocks SET changed_by = ? WHERE id = ?').run(ctx.actor, id)
+    if (!own && row.changed_by !== ctx.actor) statement(ctx.db, 'UPDATE blocks SET changed_by = ? WHERE id = ?').run(ctx.actor, id)
     return
   }
   const origin = row.origin !== null && !row.origin.endsWith(', edited') ? `${row.origin}, edited` : row.origin
-  if (origin !== row.origin || row.changed_by !== null) ctx.db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
+  if (origin !== row.origin || row.changed_by !== null) statement(ctx.db, 'UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
 }

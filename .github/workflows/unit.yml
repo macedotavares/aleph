@@ -102,6 +102,10 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: packages/identity
         run: pnpm test
+      - name: relay
+        if: ${{ !cancelled() }}
+        working-directory: packages/relay
+        run: pnpm test
       - name: export
         if: ${{ !cancelled() }}
         working-directory: packages/export

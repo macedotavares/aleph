@@ -46,6 +46,8 @@ These keys work while you read. On a Mac, the app's own shortcuts work as well (
 
 If you edit while Aleph is open, save one place at a time: Aleph reads your edits back, and Emacs reloads the file when Aleph saves.
 
+A node you share with other people has a file of its own in the folder's `shared/`. Open it from any row that links to it, or find it with `f`. Its page says "Shared" at the top.
+
 ## What it can't do
 
 - The Graph, the Map, cards and formulas' live results belong to the app.

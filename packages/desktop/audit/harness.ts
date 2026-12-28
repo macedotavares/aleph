@@ -675,6 +675,11 @@ export function invokeIn<R>(page: Page, channel: string, args: Record<string, un
   ) as Promise<R>
 }
 
+/** A link opened in the app, as the system hands one over: `aleph://id/<id>` opens that node's page. */
+export async function openUrl(s: Session, url: string): Promise<void> {
+  await s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() { /* a stand-in event: there is no default to prevent */ } }, u), url)
+}
+
 /** Write the run's results where `report.ts` reads them. */
 export function saveRun(run: Run): string {
   const dir = resolve(import.meta.dirname, 'results')

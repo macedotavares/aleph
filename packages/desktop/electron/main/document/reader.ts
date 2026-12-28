@@ -11,9 +11,16 @@
 // block shows of another is the document's by id (§2, Labels derived): a
 // mention whose label follows its node is `[[id:X]]`, a value naming a node
 // `{ ref }`, a trail's end its id, a tag its tag block's id.
+//
+// A block of a node shared with other people belongs to that node's own
+// document (docs/plans/shared-node.md, D5): this one keeps no record of
+// it and no list under it, and none of the Shared node, the home the index
+// gives such nodes. A place the shared node has in the outline stays an entry
+// of its parent's list, and the node's room is a settings row (`shared_rooms`),
+// which is how the person's other computers hear that the node is shared.
 
 import type { Database } from 'better-sqlite3'
-import { flattenOrgLabel, parsePropertyValues } from '@aleph/org'
+import { ROOT_BLOCK_ID, SHARED_BLOCK_ID, flattenOrgLabel, parsePropertyValues } from '@aleph/org'
 import { CODE_KIND,
   DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
@@ -28,6 +35,7 @@ import { CODE_KIND,
   type DocumentField,
   type DocumentValue, present } from '@aleph/shared'
 import { textLinks } from '../db/links.js'
+import { sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { builtLineOfColumn, builtLineSql } from '../services/built-rows.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -100,6 +108,10 @@ export const SETTINGS: readonly SettingsTable[] = [
   // owner: two settings changed apart both stand. The Library's view is one
   // of them, and its view row the index's own (`applyLibraryView`).
   { table: 'workspace_settings', key: ['key'], owner: 'key' },
+  // A shared node's room, by its node (docs/plans/shared-node.md, D9, D11): the key the room is named for, its
+  // relay and when it was opened, which no record of the node carries, since its blocks are its own document's
+  // (D5). A person's other computers learn of a node shared or joined here from this row.
+  { table: 'shared_rooms', key: ['node_id'], owner: 'node_id' },
 ]
 
 /** The tables by name. */
@@ -168,27 +180,57 @@ export class DocumentReader {
   private readonly columns = new Map<string, string[]>()
   /** The calendar the files leave out, kept for a read. */
   private dates: EmptyDates
+  /** Whether the workspace shares a node, asked once a read: one that shares none asks nothing more. */
+  private sharing: boolean | null = null
 
   constructor(private readonly db: Database) {
     this.dates = new EmptyDates(db)
   }
 
-  /** A new read: the names a tag or a label reads, and the calendar, may have changed since the last. */
-  begin(): void {
+  /**
+   * A new read: the names a tag or a label reads, the calendar and the shared
+   * nodes may have changed since the last. A caller that knows already whether
+   * the workspace shares a node passes it, and the read doesn't ask (the
+   * seed's plan, `seedPlan` in `./translator.ts`).
+   */
+  begin(sharing: boolean | null = null): void {
     this.tagIds.clear()
     this.dates = new EmptyDates(this.db)
+    this.sharing = sharing
+  }
+
+  // --- the shared nodes ---------------------------------------------------------------
+
+  /**
+   * Whether `id` is its shared node's document's to keep (D5): a block a
+   * shared node's file writes (`shared_blocks`), or the Shared node. The
+   * workspace's document holds no record of it and no list under it.
+   */
+  inSharedNode(id: string): boolean {
+    if (id === SHARED_BLOCK_ID) return true
+    return this.sharesANode() && sharedNodeOf(this.db, id) !== null
+  }
+
+  /**
+   * Whether the workspace shares a node: asked once a read, and inside a
+   * transaction once with the services' guard, which keeps the answer for it
+   * (`../db/shared-rows.ts`).
+   */
+  sharesANode(): boolean {
+    this.sharing ??= sharesAny(this.db)
+    return this.sharing
   }
 
   // --- blocks -----------------------------------------------------------------------
 
   /**
    * The block as its bucket keeps it; null for a block gone for good, one
-   * its value's line holds whole, or a year, month or day the files leave
-   * out for holding nothing.
+   * its value's line holds whole, a year, month or day the files leave
+   * out for holding nothing, or a block of a shared node.
    */
   block(id: string): BlockRecord | null {
     const db = this.db
-    if (this.ownLine(id) !== null || this.leftOutOfCalendar(id)) return null
+    if (this.inSharedNode(id) || this.ownLine(id) !== null || this.leftOutOfCalendar(id)) return null
     const row = statement(
       db,
       'SELECT content, kind, note, task_state, closed_at, planning, code_header, aliases, template_tag, template_source_id, ' +
@@ -436,8 +478,12 @@ export class DocumentReader {
 
   // --- lists ------------------------------------------------------------------------
 
-  /** A parent's child list, in order; the roots' under ''. The Library keeps none, and the calendar none of what the files leave out. */
+  /**
+   * A parent's child list, in order; the roots' under ''. The Library keeps none, the calendar none of what the files
+   * leave out, and a block of a shared node none. Root's leaves the Shared node out.
+   */
   list(parent: string): DocumentEntry[] {
+    if (this.inSharedNode(parent)) return []
     let rows = (
       parent === DOCUMENT_ROOTS
         ? statement(this.db, 'SELECT block_id, is_reference FROM placements WHERE parent_id IS NULL ORDER BY position, rowid').all()
@@ -445,6 +491,7 @@ export class DocumentReader {
     ) as Array<{ block_id: string; is_reference: number }>
     const level = this.listLevel(parent)
     if (level !== null) rows = rows.filter(r => !this.emptyCalendar(r.block_id, level + 1))
+    if (parent === ROOT_BLOCK_ID) rows = rows.filter(r => r.block_id !== SHARED_BLOCK_ID)
     return rows.map(r => (r.is_reference === 1 ? { b: r.block_id, r: 1 } : { b: r.block_id }))
   }
 

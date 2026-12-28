@@ -2,11 +2,18 @@ import type { IdentityResult, IdentityView } from '@aleph/shared'
 import * as ipc from '../lib/identity-ipc.js'
 
 // The identity service in the window (docs/plans/n1-identity.md, 4.5): the
-// view the Identity page shows, kept as `lib/updates.ts` keeps the update
-// state. The main process owns the identity. The window takes its word at the
-// first read, at every `identity:changed` and after each call it makes. Until
-// the first answer the view is `{ available: false }`, so no Identity entry
-// shows for a frame it may not keep.
+// view the Identity page shows. The main process owns the identity. The
+// window takes its word at the first read, at every `identity:changed` and
+// after each call it makes. Until the first answer the view is
+// `{ available: false }`.
+//
+// Whether identity is on at all is fixed for the run, and the window knows it
+// from its start with no call (`identityAvailable`, from the window's
+// arguments): Share…, the palette's sharing actions and the rail's Identity
+// and Sharing entries read that alone. The view is read only once something
+// that shows it is drawn (the Identity page, the Share and Join windows), so
+// a window opens with no call for it (the budget's "open, index built"), and
+// never where identity is off.
 //
 // The view can hold the five words of this computer's own request, which the
 // page shows. Nothing else secret is kept here: the sheet's words, a
@@ -32,9 +39,12 @@ export async function refreshIdentity(): Promise<IdentityView> {
   return view
 }
 
+/** Whether identity is on in this run, known from the window's start: the view is read only where it is. */
+export const identityAvailable = (): boolean => ipc.identityOnHere()
+
 let started = false
 function start(): void {
-  if (started) return
+  if (started || !identityAvailable()) return
   started = true
   void refreshIdentity()
   try {
@@ -46,7 +56,7 @@ function start(): void {
   }
 }
 
-/** Hears every change of the view, and starts following the main process on the first listener. */
+/** Hears every change of the view, and starts following the main process on the first listener where identity is on. */
 export function subscribeIdentity(listener: () => void): () => void {
   start()
   listeners.add(listener)

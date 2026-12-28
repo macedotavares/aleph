@@ -1,7 +1,8 @@
 // Rows as the file would write them, for a copy to the clipboard
 // (docs/plans/rows-on-the-clipboard.md), moved out of serialize.ts as they were.
 
-import { outlineAsLines, renderBlock, renderLinkLine, starsFor } from './serialize.js'
+import { outlineAsLines, renderBlock, renderLinkLine } from './serialize.js'
+import { starsFor } from './heading-line.js'
 import type { SerializeData } from './serialize-types.js'
 
 /** A copied row at the top of a subtree (docs/plans/rows-on-the-clipboard.md). */

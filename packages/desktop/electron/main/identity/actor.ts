@@ -1,0 +1,163 @@
+// This computer as it acts for its person outside the identity service
+// (docs/plans/shared-node.md, step 6, D31): what a shared node needs
+// signed, sealed or opened with this computer's keys, each as a function, so
+// no seed leaves this folder. The sharing service is its one caller.
+//
+// Each call opens the sealed seed for that one operation and wipes it after,
+// as every other use of a key here does (`context.ts`). The actor names the
+// person and the device it was made for: after a recovery gives this computer
+// a new device key, a call answers `stale` and its caller asks for a new
+// actor. A call that can't reach its key throws an `ActorError`, whose
+// message is a reason's name and never what a key or a document held.
+
+import {
+  joinAnswerCard,
+  makeJoinRequest,
+  makeProfile,
+  makeRelayHello,
+  makeWrap,
+  openKeyWrap,
+  openOwnerWrap,
+  publicKeyOf,
+  sealChange,
+  signProfile,
+  type Invitation,
+  type RecordInput,
+  type WrapInput,
+} from '@aleph/identity'
+import type {
+  DeviceRemoval,
+  JoinAnswer,
+  JoinRequest,
+  KeyWrap,
+  OwnerWrap,
+  PublicKeyHex,
+  RelayHello,
+  SignedChange,
+  SignedProfile,
+  SignerProof,
+} from '@aleph/shared'
+import { isRemoved, localNow, withPersonKey, withSealed, type Context } from './context.js'
+import { removalsFor } from './removals.js'
+import { readProfile, writeProfile } from './store.js'
+
+/** Why an actor's call did no work: the key store's reasons, or a device key that is no longer the one the actor was made for. */
+class ActorError extends Error {
+  constructor(readonly reason: 'locked' | 'unavailable' | 'key-store' | 'stale') {
+    super(reason)
+    this.name = 'ActorError'
+  }
+}
+
+/** This computer, acting for its person. Every function that needs a key opens it for that call alone. */
+export interface Actor {
+  readonly person: PublicKeyHex
+  readonly device: PublicKeyHex
+  /** The proof that this device signs as the person. */
+  readonly proof: SignerProof
+  /** Whether the person checked their recovery sheet, through which a node's key is recovered (D23). */
+  readonly sheetConfirmed: boolean
+  /** The person's other computers, approved and not removed, by their keys: each is given the key of every node the person owns (D23). */
+  readonly devices: readonly PublicKeyHex[]
+  /** One record: `input.bytes` sealed under this device's key for the room and `epochKey`, in a signed envelope (D20, D21). */
+  sealChange(input: RecordInput, epochKey: Uint8Array): Promise<{ signed: SignedChange; sealed: Uint8Array }>
+  /** The content key a wrap holds, opened with this device's key or, on a computer that holds it, the person's; null when it opens with neither. */
+  openWrap(wrap: KeyWrap): Promise<Uint8Array | null>
+  /**
+   * The seed of `room`'s key that an owner wrap holds (D23), for the caller to wipe: opened with this device's key when the wrap
+   * names it, or with the person's on a computer that holds it, as one does after a recovery; null when it opens with neither.
+   */
+  openOwnerWrap(wrap: OwnerWrap, room: PublicKeyHex): Promise<Uint8Array | null>
+  /** `bytes` sealed by this computer's key store, as the JSON a file holds; null when the store can't seal now. */
+  seal(bytes: Uint8Array): Promise<unknown>
+  /** The bytes `seal` sealed, for the caller to wipe; null for anything this store didn't seal. */
+  unseal(sealed: unknown): Promise<Uint8Array | null>
+  /** A content key wrapped for a person's or a device's key, signed by this device (D25, D26). */
+  wrap(input: WrapInput & { epochKey: Uint8Array }): Promise<KeyWrap>
+  /** This device's hello to a relay (D36). */
+  hello(input: { challenge: string; relay: string }): Promise<RelayHello>
+  /** A request to join by an invitation, with the person's card sealed for the owner (D32). */
+  joinRequest(input: { link: Invitation; card: SignedProfile; at: number }): Promise<JoinRequest>
+  /** The owner's card an answer to this device's request carries, opened with this device's key; null when it holds none that opens and checks. */
+  answerCard(answer: JoinAnswer): Promise<SignedProfile | null>
+  /** The person's profile card, null before they gave a name. */
+  card(): SignedProfile | null
+  /** Signs a card with `name` and keeps it as the person's. Throws for a name the card's rules refuse. */
+  setName(name: string): Promise<SignedProfile>
+  /** The removals a check of `signer`'s signature takes on this computer. */
+  removalsFor(signer: SignerProof): DeviceRemoval[]
+}
+
+/** The person's card `profile.json` holds, when it is this person's. A card's signature is checked by whoever reads it from another. */
+function cardOf(ctx: Context, person: PublicKeyHex): SignedProfile | null {
+  const card = readProfile(ctx.dir)
+  return card !== null && card.profile.author === person ? card : null
+}
+
+/**
+ * This computer's actor, or null when it can't act: no identity here, one
+ * that doesn't read, a removed computer, or a passphrase store still locked.
+ */
+export async function actorOf(ctx: Context): Promise<Actor | null> {
+  const local = await localNow(ctx)
+  if (local.kind !== 'identity' || isRemoved(local.known, local.state.device) || ctx.store.locked()) return null
+  const { person, device, statement, sheetConfirmed } = local.state
+  const proof: SignerProof = { device, statement }
+  const devices = [...new Set(local.known.devices.map((record) => record.statement.subject))]
+    .filter((other) => other !== device && !isRemoved(local.known, other))
+    .sort()
+  /** `use` with this device's seed, opened for it alone. */
+  const withDevice = async <T>(use: (seed: Uint8Array) => T): Promise<T> => {
+    const done = await withSealed(ctx, 'device', (seed) => {
+      if (publicKeyOf(seed) !== device) throw new ActorError('stale')
+      return use(seed)
+    })
+    if (!done.ok) throw new ActorError(done.reason === 'locked' || done.reason === 'unavailable' ? done.reason : 'key-store')
+    return done.value
+  }
+  return {
+    person,
+    device,
+    proof,
+    sheetConfirmed,
+    devices,
+    sealChange: (input, epochKey) => withDevice((seed) => sealChange(input, epochKey, seed, proof)),
+    async openWrap(wrap) {
+      if (wrap.wrap.kind === 'device') return wrap.wrap.to === device ? withDevice((seed) => openKeyWrap(wrap, seed)) : null
+      if (wrap.wrap.to !== person) return null
+      const opened = await withPersonKey(ctx, person, (seed) => openKeyWrap(wrap, seed))
+      return opened.ok ? opened.value : null
+    },
+    async openOwnerWrap(wrap, room) {
+      if (wrap.kind === 'device') return wrap.subject === device ? withDevice((seed) => openOwnerWrap(wrap, seed, room)) : null
+      if (wrap.subject !== person) return null
+      const opened = await withPersonKey(ctx, person, (seed) => openOwnerWrap(wrap, seed, room))
+      return opened.ok ? opened.value : null
+    },
+    async seal(bytes) {
+      const sealed = await ctx.store.seal(bytes)
+      return sealed.ok ? sealed.sealed : null
+    },
+    async unseal(sealed) {
+      const opened = await ctx.store.open(sealed)
+      if (!opened.ok) return null
+      try {
+        return opened.secret.use((bytes) => new Uint8Array(bytes))
+      } finally {
+        opened.secret.wipe()
+      }
+    },
+    wrap: (input) => withDevice((seed) => makeWrap(input, seed, proof)),
+    hello: (input) => withDevice((seed) => makeRelayHello(input, seed, proof)),
+    joinRequest: (input) => withDevice((seed) => makeJoinRequest(input, seed, proof)),
+    answerCard: (answer) => withDevice((seed) => joinAnswerCard(answer, seed)),
+    card: () => cardOf(ctx, person),
+    async setName(name) {
+      const profile = makeProfile({ author: person, name: name.trim(), issuedAt: ctx.clock() })
+      const card = await withDevice((seed) => signProfile(profile, seed, proof))
+      writeProfile(ctx.dir, card)
+      return card
+    },
+    removalsFor: (signer) => removalsFor(ctx, signer),
+  }
+}

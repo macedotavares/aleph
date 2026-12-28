@@ -6,6 +6,7 @@
 
 import { meaningUnderNot, searchQueryProblem, type SearchQuery, now as clockNow } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** What a node's stored search reads as when it can't run. */
 const UNREADABLE: SearchQuery = { filter: null, unreadable: true }
@@ -40,6 +41,7 @@ export function getSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
 }
 
 export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): void {
+  assertNotShared(ctx, [blockId])
   if (query.filter !== null && query.filter !== undefined && meaningUnderNot(query.filter)) {
     // Decided with S4: "far in meaning" has no edge a user could predict.
     throw AppError.invalidInput('a meaning clause cannot sit under Not')

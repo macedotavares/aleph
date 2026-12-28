@@ -1,9 +1,9 @@
 export { parse, parseInChunks, parsePreamble } from './parse.js'
 export { foldPropertiesOutlines } from './properties-outline.js'
-export { headingAsLoaded } from './heading-line.js'
+export { headingHash, headingAsLoaded } from './heading-line.js'
 export { formatAliases, parseAliases } from './aliases.js'
 export { formatInverseFor, formatPartOfFor, parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
-export { headingHash, serialize, serializeFiles, serializeFolder, serializeTrash, type FileRequest } from './serialize.js'
+export { serialize, serializeFiles, serializeFolder, serializeTrash, type FileRequest } from './serialize.js'
 export { serializeSubtree, type SubtreeOptions, type SubtreeRoot } from './serialize-subtree.js'
 export { planRows, type NamedRow, type RowPlan } from './held-rows.js'
 export {
@@ -12,12 +12,16 @@ export {
   CALENDAR_DIR,
   HOME_FILE,
   LIBRARY_DIR,
+  SHARED_DIR,
   joinFolder,
   libraryFile,
   monthFile,
   namedByLayout,
   ownLinesAsTop,
+  sharedFile,
+  sharedIdOf,
   splitText,
+  startsSharedFile,
   yearFile,
   type JoinedFolder,
 } from './folder.js'
@@ -69,6 +73,8 @@ export {
   VALUE_HEADING_KIND,
   PROPERTIES_KIND,
   ROOT_BLOCK_ID,
+  SHARED_BLOCK_ID,
+  SHARED_LABEL,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   type OrgBlock,

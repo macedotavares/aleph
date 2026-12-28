@@ -85,6 +85,7 @@ import {
   type FoundText,
   type Recorded,
 } from './workspace-files.js'
+import { settleSharedNodes } from './sharing/manifest.js'
 import {
   TRASH_FILE,
   readTrashFile,
@@ -755,6 +756,8 @@ function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
   reconcileKept(kept, copies, run.copyRules)
   settleCopies(kept, folder, copies, run.now(), run.copyRules)
   takePlaces(kept, placeFiles(run, records), run.copyRules, records, run.now())
+  // The shared nodes the index holds, each with what its manifest names (./sharing/manifest.ts).
+  settleSharedNodes(kept, folder)
 }
 
 /** An open that rebuilds nothing, the kept index closed and as it was: what the open that follows it takes. */
@@ -835,6 +838,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
   takePlaces(db, placeFiles(run, local.records), run.copyRules, local.records, run.now())
+  settleSharedNodes(db, folder)
   return done(run, db, 'rebuilt', undefined, { heldBack, dropped: droppedBy(db, local, written) })
 }
 

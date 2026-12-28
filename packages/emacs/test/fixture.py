@@ -11,6 +11,7 @@ def h(level, title, n=None, *props, note='', plan=''):
 def top(n, title): return f':PROPERTIES:\n:ID: {n}\n:CREATED: [2026-01-05 Mon 09:00]\n:END:\n#+title: {title}\n'
 def link(n, label, kind='id'): return f'[[{kind}:{nid(n)}][{label}]]'
 def search(*children): return ':QUERY: ' + json.dumps({'filter': {'kind': 'all', 'children': list(children)}})
+SHARED = '019b5a10-0000-7000-8000-00000000a001'   # a node shared with other people: it is the top of a file of its own
 OLD = ':CREATED: [2026-01-05 Mon 09:00]'
 def marked(text):
     """The text with the line Aleph ends a file it saved with: the git blob id of the rest (#1845)."""
@@ -35,10 +36,13 @@ def make(root):
         + h(2, 'Properties', None, ':KIND: properties') + h(3, link(32, 'Crew')) + h(4, link(10, 'Vera Lin')) + h(4, 'Nina Holt', 33, OLD, ':VALUE_LABEL: skipper [1]\u200b')
         + h(1, 'TODO Buy rope  :errand:', 13, OLD) + h(1, 'DONE Paint hull  :errand:', 14, OLD, plan='CLOSED: [2026-01-06 Tue 10:00]\n'),
      'calendar/2026-01.org': marked(top('00000000-0000-0000-0003-000020260100', '2026-01 January')
-        + h(1, day(past), 20) + h(2, 'First day note', 21, OLD) + h(2, '[[file:assets/boat.png]]', 24, OLD)),
+        + h(1, day(past), 20) + h(2, 'First day note', 21, OLD) + h(2, f'[[id:{SHARED}][Trip plan]]') + h(2, '[[file:assets/boat.png]]', 24, OLD)),
      'tags.org': top(A + '04', 'Tags') + h(1, 'person', 40, OLD) + h(1, 'sailor', 41, OLD, ':EXTENDS: person') + h(1, 'trip', 42, OLD) + h(1, 'errand', 43, OLD),
      'properties.org': top(A + '05', 'Properties') + h(1, 'City', 30, OLD) + h(1, 'Crew', 32, OLD, ':PART_OF: t'),
      'favorites.org': top(A + '06', 'Favorites') + h(1, link(12, 'Boat trip')),
+     f'shared/{SHARED}.org': top(SHARED, 'Trip plan') + h(1, 'Book the ferry', 70, OLD) + h(1, 'Pack for ' + link(11, 'Otto Berg'), 71, OLD),
+     # A cloud folder's conflict copy, which Aleph doesn't read: only a file named for its node's id is one.
+     f'shared/{SHARED} 2.org': top(SHARED, 'Trip plan, an old copy') + h(1, 'Book the ferry, an old copy', 72, OLD),
      '.aleph/trash.org': h(1, 'Thrown away  :person:', 50, OLD, ':TRASHED: [2026-01-07 Wed 09:00]'),
      '.aleph/settings.json': '{"timeZone":"Europe/Lisbon"}\n',
     }

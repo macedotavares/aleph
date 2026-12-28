@@ -30,7 +30,8 @@ export function useLinkClickHoist(
       const target = (e.target as HTMLElement).closest<HTMLElement>('.inline-link')
       if (!target) return
       const linkId = target.dataset.linkId
-      if (!linkId) return
+      // A mention of a node this workspace doesn't hold, in a shared row, goes nowhere (`SharedMarks.tsx`).
+      if (!linkId || target.dataset.private !== undefined) return
       // A link to the page it sits on goes nowhere (design-system D52): the
       // press is the text's, as its cursor says.
       if (target.closest('[data-page-id]')?.getAttribute('data-page-id') === linkId) return

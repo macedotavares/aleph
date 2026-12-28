@@ -22,7 +22,6 @@ import {
   serializeEditorDOM,
   setCursorAt,
   setCursorAtEnd,
-  serializeSelection,
   copiedSelection,
   setEditorContent,
   splitAtCursor,
@@ -61,6 +60,8 @@ import { deleteLinkBeforeCaret } from '../lib/link-backspace.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 import { useOutsideText } from './useOutsideText.js'
+import { refusesSharedEnter, savesThroughCopy, useSharedText } from './useSharedText.js'
+import { selectionTakesLink } from '../lib/selection-takes-link.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
 import { useSaveOnUnmount } from './useSaveOnUnmount.js'
 import { useCompositionRepair } from './useCompositionRepair.js'
@@ -245,6 +246,7 @@ export function useBlockEditor({
   const outsideStored = useRef<(c: string) => void>(() => {})
   const saveContent = useCallback(
     async (content: string) => {
+      if (savesThroughCopy(blockId)) return true // A shared row's text goes through its copy (docs/plans/shared-node.md, D14).
       savesInFlight.current++
       try {
         // A typing save: a rename's labels wait for the edit to end
@@ -317,6 +319,7 @@ export function useBlockEditor({
   const savePasted = useCallback(
     (held: string, content: string) => {
       dropSave()
+      if (savesThroughCopy(blockId)) return
       historyStore.rebaseText(blockId, content)
       const origin = { before: originRef.current ?? null, after: 'pasted' }
       void (async () => {
@@ -750,13 +753,14 @@ export function useBlockEditor({
   )
   const unlinkSelectionMention = useCallback(() => { editCapturedSelection(unlinkSelection) }, [editCapturedSelection])
 
+  const { bound: sharedBound, othersIn: othersInRow } = useSharedText(divRef, blockId, () => isMentionOpenRef.current || isTagOpenRef.current || isSlashOpenRef.current || isSelectionMentionOpenRef.current)
   // A write elsewhere changed this block (this window's, another window's,
   // the main process's own, a reload from the file, another device's): the
   // editor takes the text once the writes pause, unless it holds text the
   // index doesn't have yet (docs/plans/open-editors-take-their-text.md).
   const outside = useOutsideText({
     blockId, ref: divRef, shown: shownText, kept: formula?.kept,
-    busy: () => saveTimer.current !== null || savesInFlight.current > 0 || isMentionOpenRef.current || isTagOpenRef.current
+    busy: () => sharedBound() || saveTimer.current !== null || savesInFlight.current > 0 || isMentionOpenRef.current || isTagOpenRef.current
       || isSlashOpenRef.current || isSelectionMentionOpenRef.current || nameTakenRef.current
       || (divRef.current !== null && isRowHeld(divRef.current)),
     onTaken: (text) => { focusSnapshot.current = text; onTextTaken?.(text) },
@@ -788,8 +792,9 @@ export function useBlockEditor({
     // your answer of 2026-10-23). Code keeps its text whole (C3). A row Cmd+F's
     // box or the file picker holds isn't left yet: the space stays for the
     // link or the file to land after it, and goes when the row is let go
-    // with the caret elsewhere (`lib/row-hold.ts`, its settling blur).
-    const trimmed = codeRef.current || isRowHeld(el) ? content : content.replace(/\s+$/u, '')
+    // with the caret elsewhere (`lib/row-hold.ts`, its settling blur). Another
+    // member's caret in a shared row holds it too: the space may be theirs.
+    const trimmed = codeRef.current || isRowHeld(el) || othersInRow() ? content : content.replace(/\s+$/u, '')
     // A field's or a tag's row left on a name another one has goes back to
     // the name it had when the edit began, and its "name taken" goes with it
     // (your answer of 2026-11-13). Known already, it goes back before the
@@ -845,7 +850,7 @@ export function useBlockEditor({
     if (isMentionOpenRef.current) closeMention()
     if (isTagOpenRef.current) closeTag()
     if (isSlashOpenRef.current) closeSlash()
-  }, [blockId, divRef, saveContent, settleLabels, closeMention, closeTag, closeSlash])
+  }, [blockId, divRef, saveContent, settleLabels, closeMention, closeTag, closeSlash, othersInRow])
 
   const handleKeyDown = useCallback(
     async (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -971,6 +976,8 @@ export function useBlockEditor({
           ringRowBell(el)
           return
         }
+        // Rung in a shared row before the split cuts its text (D41, `refusesSharedEnter`).
+        if (refusesSharedEnter(e, blockId, el)) return
         closeTypingRun()
 
         // Cmd+Enter → the row's checkbox (O8).
@@ -1609,13 +1616,4 @@ async function nodeName(id: string): Promise<string | null> {
   } catch { // why: a node that is gone or unreadable has no name to show.
     return null
   }
-}
-
-/** Whether the selection in `el` is plain text a link can take: no link, chip or code in it or around it. */
-function selectionTakesLink(el: HTMLElement): boolean {
-  if (serializeSelection(el) !== null) return false
-  const range = window.getSelection()?.getRangeAt(0)
-  if (!range) return false
-  const inside = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.web-link, .inline-link, .file-chip, code') != null
-  return !inside(range.startContainer) && !inside(range.endContainer) && !(range.cloneContents().querySelector?.('code') ?? null)
 }

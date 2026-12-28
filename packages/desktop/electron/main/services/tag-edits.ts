@@ -29,6 +29,7 @@ import { makesTaskNow, taskStateOf, reconcileBoxes, undoTagTaskSteps, STEP_ROWS 
 import { asRelabel } from '../db/relabel.js'
 import { present, now as clockNow } from '@aleph/shared'
 import { isCalendarTag, settleCalendarTags, settleCalendarTagsOf } from './calendar-tags.js'
+import { askShared, assertNotShared } from './shared-guard.js'
 
 /**
  * Tag a block, seeding the tag's Template onto it. Its fields come with the
@@ -36,6 +37,7 @@ import { isCalendarTag, settleCalendarTags, settleCalendarTagsOf } from './calen
  * the call made, so its undo can take that away too.
  */
 export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDeclines?: boolean; keepBox?: boolean } = {}): AddedTag {
+  assertNotShared(ctx, [blockId])
   const { db } = ctx
   const now = clockNow()
   const wasTask = makesTaskNow(db, [blockId])
@@ -87,6 +89,7 @@ export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDecli
 }
 
 export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange[] {
+  assertNotShared(ctx, [blockId])
   const { db } = ctx
   const now = clockNow()
   const wasTask = makesTaskNow(db, [blockId])
@@ -125,6 +128,7 @@ export function addTagToBlocksSteps(ctx: Ctx, tag: string, blockIds: readonly st
   function* steps(): Generator<number, TaggedBlock[], void> {
     const out: TaggedBlock[] = []
     let done = 0
+    askShared(ctx, blockIds)
     for (const blockId of new Set(blockIds)) {
       if (carries.get(blockId, tag) === undefined) out.push({ blockId, receipt: addTag(ctx, blockId, tag) })
       yield ++done
@@ -150,6 +154,7 @@ export function removeTagFromBlocks(ctx: Ctx, tag: string, blockIds: readonly st
 export function removeTagFromBlocksSteps(ctx: Ctx, tag: string, blockIds: readonly string[]): WriteSteps<TaskBoxChange[][]> {
   function* steps(): Generator<number, TaskBoxChange[][], void> {
     const out: TaskBoxChange[][] = []
+    askShared(ctx, blockIds)
     for (const blockId of blockIds) {
       out.push(removeTag(ctx, blockId, tag))
       yield out.length

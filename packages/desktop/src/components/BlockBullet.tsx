@@ -1,6 +1,6 @@
 import { isModKey } from '../lib/keys.js'
 import { useCallback, useRef } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
 import { BulletShape } from './BulletShape.js'
 import { haloGradient } from '../lib/tag-tint.js'
@@ -49,6 +49,10 @@ interface BlockBulletProps {
   // Aleph sets (a system field's) keeps its row and its bullet and takes no
   // action on either.
   inert?: boolean | undefined
+  // What a decoration draws on the bullet: a shared node's members'
+  // initials (`outline-item/SharedMarks.tsx`). Inside the bullet's element, so
+  // a press on it is the bullet's.
+  marks?: ReactNode
 }
 
 /** How long a click on a bullet waits for a second press before it toggles the row (Miguel's answer of 2026-10-10: 100, from 150). */
@@ -71,6 +75,7 @@ export function BlockBullet({
   tints,
   passive = false,
   inert = false,
+  marks,
 }: BlockBulletProps) {
   // After a click the row waits `CLICK_WAIT` before it toggles, and the
   // double click's window stays open for `DOUBLE_CLICK` from the release.
@@ -181,6 +186,7 @@ export function BlockBullet({
         onMouseDown={inert ? undefined : handleMouseDown}
       >
         <BulletShape glyph={glyph} halo={drawn} haloShown={halo} haloFill={haloFill} />
+        {marks}
       </span>
     </span>
   )

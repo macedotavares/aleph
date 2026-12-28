@@ -16,8 +16,9 @@ import type { Locator, Page } from 'playwright'
 import { generateNKeysBetween, present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
 import { keyAfterLast } from '../test-support/in-app.js'
-import { invokeIn, openSession, saveRun, type Session } from './harness.js'
+import { invokeIn, openSession, openUrl, saveRun } from './harness.js'
 import { pageSteps, type StepFilter } from './page-steps.js'
+import { measureSharedGestures } from './shared-gestures.js'
 import { endEdit, takeAwayMade, undoOne } from './take-back.js'
 import { findTargets } from './targets.js'
 
@@ -82,10 +83,6 @@ function plainRow(page: Page, index: number): Promise<{ x: number; y: number } |
     const r = e.getBoundingClientRect()
     return { x: r.left + 3, y: r.top + r.height / 2 }
   }, index)
-}
-
-async function openUrl(s: Session, url: string): Promise<void> {
-  await s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() { /* a stand-in event: there is no default to prevent */ } }, u), url)
 }
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
@@ -992,6 +989,8 @@ test('the gestures', async () => {
       await pause(s.page, 10_000)
     })
     await s.relaunch()
+    // A shared node's, on an app started again with sharing on, after every other gesture (shared-gestures.ts).
+    await measureSharedGestures(s, step, t.day.id)
   } finally {
     console.log(`saved ${saveRun(s.run)}${failed.length > 0 ? `; failed: ${failed.join(', ')}` : ''}`)
     await s.close()

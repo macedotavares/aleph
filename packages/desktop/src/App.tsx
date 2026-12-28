@@ -38,6 +38,7 @@ import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane,
 import { TOOL_NAMES } from './contexts/HelperPaneContext.js'
 import type { SideTab, SideTabId, SideViewId } from './lib/side-tabs.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
+import { SharedNodesProvider } from './hooks/useSharedNode.js'
 import { LooksProvider } from './contexts/LooksProvider.js'
 import { LinkTints } from './components/LinkTints.js'
 import { LinkIcons } from './components/LinkIcons.js'
@@ -72,8 +73,8 @@ import { features as currentFeatures, useFeatures } from './lib/features.js'
 import { TrashView } from './components/TrashView.js'
 import { WeekReviewPage } from './components/WeekReviewPage.js'
 import { ConnectTool } from './components/ConnectTool.js'
-import { SortOffDialog } from './components/SortOffDialog.js'
-import { TagJoinDialog } from './components/TagJoinDialog.js'
+import { AppDialogs } from './components/AppDialogs.js'
+import { openJoin } from './lib/sharing-dialogs.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
@@ -661,6 +662,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     void takeOpenUrl().then((url) => {
       const blockId = url === null ? null : parseBlockUrl(url)
       if (blockId !== null) open(blockId)
+      else if (url !== null) openJoin(url) // The other link kept for a window: an invitation.
     })
     return off
   }, [jumpToBlock])
@@ -1361,8 +1363,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
     }
     document.addEventListener('mousemove', onMove)
     document.addEventListener('mouseup', onUp)
-    // While dragging, force the resize cursor everywhere and disable
-    // text-selection so the user doesn't accidentally select content.
+    // While dragging, the resize cursor everywhere and no text selection.
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
   }, [sidebarWidth])
@@ -1378,7 +1379,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
       <WritingModeProvider value={writing}>
       <SidePaneProvider keepAs={kept.keepAs}>
       <HistoryProvider>
-      <PropertyDefinitionsProvider>
+      <PropertyDefinitionsProvider><SharedNodesProvider>
       <LooksProvider>
       <FileNodesProvider>
       <LinkTints />
@@ -1423,8 +1424,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
           />
         )}
         {palette !== null && <CommandPalette actions={palette.actions} onClose={closePalette} />}
-        <SortOffDialog />
-        <TagJoinDialog />
+        <AppDialogs />
         <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>
           <div className="app-main-inner">
             <MainContent mainEl={mainEl} />
@@ -1435,7 +1435,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
       <ToastLayer />{/* above MainContent's `key`: a switch of version keeps a toast as it is */}
       </FileNodesProvider>
       </LooksProvider>
-      </PropertyDefinitionsProvider>
+      </SharedNodesProvider></PropertyDefinitionsProvider>
       </HistoryProvider>
       </SidePaneProvider>
       </WritingModeProvider>

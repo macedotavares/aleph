@@ -1031,7 +1031,7 @@ export class WorkspaceDocument {
   /** The next `t.part` ids of the take applied into the index: one transaction. */
   private applyPart(t: Landing): void {
     const names = noNames()
-    let n = 0
+    let n = this.applier.roomsFirst(t.settings, names)
     for (const id of t.records) {
       if (n >= t.part) break
       names.records.add(id)

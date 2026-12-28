@@ -28,6 +28,7 @@ import { takeAwayForGood } from './taken-rows.js'
 import { placesOutsideLibrary, livenessOf, reconcileLibraryFiling } from './library-filing.js'
 import { fieldCount } from './node-places.js'
 import { bareRow, bareRowButTrashed } from './removed-rows.js'
+import { assertSharedPlacementGoes } from './shared-guard.js'
 
 // --- clone conversion ------------------------------------------------------
 
@@ -244,6 +245,7 @@ export function convertToClone(
   /** The new placement's id and its time, when the window made them (P4). */
   given: { placementId?: string; at?: number } = {},
 ): ConvertedToClone {
+  assertSharedPlacementGoes(ctx, containerPlacementId)
   const now = given.at ?? clockNow()
 
   // 1. Read the container placement to get parent_id, position, and container block_id.
@@ -382,6 +384,7 @@ export function reifyPlacementToWrapper(
    */
   given: { wrapperId?: string; at?: number } = {},
 ): BlockWithPlacement {
+  assertSharedPlacementGoes(ctx, placementId)
   const now = given.at ?? clockNow()
 
   // 1. Read placement coords and the canonical block it currently points at.

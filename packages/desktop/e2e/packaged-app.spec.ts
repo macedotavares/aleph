@@ -142,8 +142,9 @@ test("the page's Content-Security-Policy holds its directives", async () => {
     expect(policy, 'the page carries a policy').not.toBe('')
     const d = directives(policy)
     expect(d.get('default-src')).toEqual(["'self'"])
-    // Scripts come from the app alone: no inline script, no eval, no remote host.
-    expect(d.get('script-src')).toEqual(["'self'"])
+    // Scripts come from the app alone: no inline script, no eval, no remote host. WebAssembly may
+    // compile, for a shared node's copy beside the row editors (docs/plans/shared-node.md, D13).
+    expect(d.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"])
     expect(d.get('object-src')).toEqual(["'none'"])
     expect(d.get('base-uri')).toEqual(["'none'"])
     expect(d.get('form-action')).toEqual(["'none'"])

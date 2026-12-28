@@ -867,7 +867,7 @@ function stretchFor(kept: KeptList | null, had: readonly DocumentEntry[], target
  * operations, and their merge holds one copy of each.
  */
 export function seedBuckets(db: Database, reader: DocumentReader, store: BucketStore, peer: bigint, buckets: readonly number[], plan: SeedPlan): void {
-  reader.begin()
+  reader.begin(plan.sharing)
   for (const b of buckets) {
     const doc = new loro.LoroDoc()
     doc.setPeerId(peer)
@@ -901,11 +901,19 @@ export interface SeedPlan {
   settings: Map<number, Array<[SettingsTable, string]>>
   /** The buckets that hold anything, in order. */
   buckets: number[]
+  /**
+   * Whether the workspace shared a node when the plan was made: the seed's
+   * every bucket reads with this answer, so a seed of thousands of buckets
+   * asks once. A block that joins a shared node or leaves one meanwhile is
+   * named by the triggers (`shared_blocks`, `./triggers.ts`), and the drain
+   * that follows the seed reads it again with a fresh answer.
+   */
+  sharing: boolean
 }
 
 export function seedPlan(db: Database, reader: DocumentReader, n: number): SeedPlan {
   reader.begin()
-  const plan: SeedPlan = { blocks: new Map(), lists: new Map(), settings: new Map(), buckets: [] }
+  const plan: SeedPlan = { blocks: new Map(), lists: new Map(), settings: new Map(), buckets: [], sharing: reader.sharesANode() }
   const add = <T>(into: Map<number, T[]>, id: string, item: T) => {
     const b = bucketOf(id, n)
     let list = into.get(b)

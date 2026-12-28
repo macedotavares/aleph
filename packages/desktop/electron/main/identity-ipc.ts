@@ -20,6 +20,7 @@
 import { join } from 'node:path'
 import { now, type DevicePlatform, type IdentityResult, type IdentityView } from '@aleph/shared'
 import { handleFromApp } from './ipc/guard.js'
+import type { Actor } from './identity/actor.js'
 import { identityOn } from './identity/gate.js'
 import { folderCarrier } from './identity/folder-carrier.js'
 import { chooseStore, type SafeStorageCalls } from './identity/key-store.js'
@@ -62,6 +63,11 @@ export interface IdentityStart {
    * app starts the channels before it, so the store is chosen after it. Absent, the service starts at once.
    */
   ready?: Promise<unknown>
+  /**
+   * Called once a call may have changed what this computer can sign: a key made, opened, brought back or forgotten,
+   * a computer removed or joined again, and each tick that finds the view changed. The sharing service follows it.
+   */
+  changed?: () => void
 }
 
 const UNAVAILABLE: IdentityResult<never> = { ok: false, reason: 'unavailable' }
@@ -120,21 +126,29 @@ const listOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(S
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
 /** The channels. With nothing running (identity off, or stopped) each answers its fixed answer. */
-function register(): void {
+function register(changed: () => void): void {
+  /** A channel whose success can change what this computer signs as: `changed` follows it. */
+  const acting = <T extends { ok: boolean }>(channel: string, job: (service: IdentityService, args: unknown[]) => Promise<T>): void => {
+    route<T | IdentityResult<never>>(channel, UNAVAILABLE, async (s, args) => {
+      const done = await job(s, args)
+      if (done.ok) changed()
+      return done
+    })
+  }
   route<IdentityView>('identity:state', OFF, (s) => s.state())
-  route<IdentityResult>('identity:unlock', UNAVAILABLE, (s, [passphrase]) => s.unlock(String(passphrase)))
-  route<IdentityResult<{ words: string[] }>>('identity:create', UNAVAILABLE, (s, [passphrase]) => s.create(textOrNull(passphrase)))
+  acting('identity:unlock', (s, [passphrase]) => s.unlock(String(passphrase)))
+  acting('identity:create', (s, [passphrase]) => s.create(textOrNull(passphrase)))
   route<IdentityResult<{ words: string[] }>>('identity:sheet', UNAVAILABLE, (s) => s.sheet())
   route<IdentityResult<{ ask: number[] }>>('identity:challenge', UNAVAILABLE, (s) => s.challenge())
-  route<IdentityResult>('identity:confirm-sheet', UNAVAILABLE, (s, [answers]) => s.confirmSheet(listOf(answers)))
-  route<IdentityResult>('identity:recover', UNAVAILABLE, (s, [text, passphrase, other]) => s.recover(String(text), textOrNull(passphrase), other === true))
+  acting('identity:confirm-sheet', (s, [answers]) => s.confirmSheet(listOf(answers)))
+  acting('identity:recover', (s, [text, passphrase, other]) => s.recover(String(text), textOrNull(passphrase), other === true))
   route<IdentityResult>('identity:ask', UNAVAILABLE, (s) => s.ask())
   route<IdentityResult>('identity:cancel-ask', UNAVAILABLE, (s) => s.cancelAsk())
   route<IdentityResult<{ name: string }>>('identity:approve', UNAVAILABLE, (s, [words]) => s.approve(listOf(words)))
-  route<IdentityResult>('identity:remove', UNAVAILABLE, (s, [device]) => s.remove(String(device)))
-  route<IdentityResult>('identity:rejoin', UNAVAILABLE, (s) => s.rejoin())
-  route<IdentityResult>('identity:forget-key', UNAVAILABLE, (s) => s.forgetKey())
-  route<IdentityResult>('identity:set-name', UNAVAILABLE, (s, [name]) => s.setName(textOrNull(name)))
+  acting('identity:remove', (s, [device]) => s.remove(String(device)))
+  acting('identity:rejoin', (s) => s.rejoin())
+  acting('identity:forget-key', (s) => s.forgetKey())
+  acting('identity:set-name', (s, [name]) => s.setName(textOrNull(name)))
 }
 
 /** Makes the service on the store `keystore.json` records, or the one a set-up would choose. Null when it can't be made. */
@@ -167,14 +181,16 @@ async function makeService(options: IdentityStart, dir: string): Promise<Identit
  * windows when the view changed. The efficiency audit counts its work as the
  * tick `identity-tick` (`AUDIT_TICKS`), which follows the clock.
  */
-function startTimer(current: Running, service: IdentityService, windows: IdentityStart['windows']): NodeJS.Timeout {
+function startTimer(current: Running, service: IdentityService, windows: IdentityStart['windows'], changed: () => void): NodeJS.Timeout {
   let ticking = false
   const timer = setInterval(() => {
     if (ticking || current.stopped) return
     ticking = true
     auditScope('identity-tick', () => service.tick())
-      .then((changed) => {
-        if (changed && !current.stopped) for (const win of windows()) win.webContents.send(IDENTITY_CHANGED_CHANNEL)
+      .then((moved) => {
+        if (!moved || current.stopped) return
+        for (const win of windows()) win.webContents.send(IDENTITY_CHANGED_CHANNEL)
+        changed()
       })
       .catch((error: unknown) => {
         // why: a failed tick is tried again at the next; the error's name is logged and its message is not.
@@ -197,6 +213,7 @@ function startTimer(current: Running, service: IdentityService, windows: Identit
  */
 export function startIdentity(options: IdentityStart): void {
   const on = identityOn(options.appName, options.env)
+  const changed = options.changed ?? (() => undefined)
   if (on) {
     const current: Running = { service: Promise.resolve(null), timer: null, stopped: false }
     running = current
@@ -206,11 +223,29 @@ export function startIdentity(options: IdentityStart): void {
         service.stop()
         return null
       }
-      current.timer = startTimer(current, service, options.windows)
+      current.timer = startTimer(current, service, options.windows, changed)
       return service
     })
   }
-  register()
+  register(changed)
+}
+
+/**
+ * This computer as it signs, for the sharing service (docs/plans/shared-node.md,
+ * step 6): null with identity off or stopped, with no identity, on a removed
+ * computer and with a locked key store. What it answers holds no seed.
+ */
+export async function identityActor(): Promise<Actor | null> {
+  const current = running
+  if (current === null) return null
+  try {
+    const service = await current.service
+    return service === null ? null : await service.actor()
+  } catch (error) {
+    // why: with no actor the sharing service answers as it does with no identity; the error's name is logged and its message is not.
+    logFailure('the actor', error)
+    return null
+  }
 }
 
 /** The running service, once it is made: null with identity off, stopped or not made. Publishing uses it. */

@@ -24,6 +24,7 @@ import {
   PROPERTIES_BLOCK_ID,
   HOME_FILE,
   ROOT_BLOCK_ID,
+  SHARED_BLOCK_ID,
   TAGS_BLOCK_ID,
   libraryFile,
   monthFile,
@@ -41,29 +42,12 @@ import { SerializeModel, globalsChanged, readGlobals, type FileScope, type Globa
 import { TextParts, type OrgText } from './text-parts.js'
 import { IndexWalk } from './index-walk.js'
 import { RowPlans, type RowsView } from './row-plans.js'
+import { LIBRARY_FILE, MONTH_FILE, YEAR_FILE, endsHome, minRowLevel, rendersByPages, sharedFileOf, sharedIdOf } from './file-kinds.js'
 
 export type { OrgText } from './text-parts.js'
+export { rendersByPages } from './file-kinds.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
-const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
-const MONTH_FILE = /^calendar\/(\d{4})-(\d{2})\.org$/u
-const LIBRARY_FILE = /^library\/(-?\d+)-(\d{2})\.org$/u
-
-/** The level of a file's headings from which rows are ordinary (#1977): above it, a date's file holds its years, months and days. */
-function minRowLevel(path: string): number {
-  return MONTH_FILE.test(path) ? 1 : YEAR_FILE.test(path) ? 2 : path === ANCHOR_FILE.get(DAYS_BLOCK_ID) ? 3 : 0
-}
-
-/**
- * Whether a catch-up step renders the file at `path` by its pages (E107,
- * docs/plans/e107-catch-up-memory.md, decision 3): a Library month, the one
- * kind of file that grows with the workspace. Every other file stays small
- * at every size, and a step renders it whole.
- */
-export function rendersByPages(path: string): boolean {
-  return LIBRARY_FILE.test(path)
-}
-
 /** How the walk reads a block's list: as `writeChildren` writes it under that block. */
 type Visit =
   /** A row, or a value its holder writes in full: its Properties outline first, then its children. */
@@ -150,12 +134,13 @@ export class IndexFiles extends IndexWalk {
   private placeFile(id: string, parent: string): string | null {
     const own = this.fileStartedUnder(id, parent)
     if (own !== null) return own
-    return parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent)
+    return endsHome(parent) ? HOME_FILE : this.headingFile(parent)
   }
 
-  /** The file `id` starts when placed under `parent`: an anchor's, a Library page's month, a year's, a month's; null for none. */
+  /** The file `id` starts when placed under `parent`: an anchor's, a shared node's, a Library page's month, a year's, a month's; null for none. */
   protected fileStartedUnder(id: string, parent: string): string | null {
     if (parent === ROOT_BLOCK_ID) return ANCHOR_FILE.get(id) ?? null
+    if (parent === SHARED_BLOCK_ID) return sharedFileOf(id)
     if (parent === LIBRARY_BLOCK_ID) return libraryFile((this.createdOf.get(id) as number | undefined) ?? 0, this.zone)
     if (parent === DAYS_BLOCK_ID) {
       const y = readYearHeading(this.content(id))
@@ -190,7 +175,7 @@ export class IndexFiles extends IndexWalk {
   }
 
   private findHeading(id: string, depth: number): string | null {
-    if (depth > 256) return null
+    if (depth > 256 || id === SHARED_BLOCK_ID) return null // the Shared node's heading is in no file: the join makes it
     if (this.definitions().has(id)) return 'properties.org'
     if (this.isTrashed(id) || this.rowOf.get(id) === undefined) return null
     const parents = this.reachedParents(id)
@@ -208,7 +193,7 @@ export class IndexFiles extends IndexWalk {
       return holder === null ? null : this.headingFile(holder, depth + 1)
     }
     const parent = this.canonical(id) ?? present(parents[0])
-    return this.fileStartedUnder(id, parent) ?? (parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent, depth + 1))
+    return this.fileStartedUnder(id, parent) ?? (endsHome(parent) ? HOME_FILE : this.headingFile(parent, depth + 1))
   }
 
   private readonly createdOf = statement(this.db, 'SELECT created_at FROM blocks WHERE id = ?', { pluck: true })
@@ -673,7 +658,7 @@ class FileScopeWalk extends IndexWalk {
    * Library's pages, the Calendar's years, a year's months. The walk reaches
    * those through a file's request alone, so nothing is read ahead into them.
    */
-  private readonly filesUnder = new Set<string>([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
+  private readonly filesUnder = new Set<string>([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, SHARED_BLOCK_ID])
   private readonly listsOf: Statement
   private readonly valuesOf: Statement
   private readonly rowsOf: Statement
@@ -870,7 +855,8 @@ class FileScopeWalk extends IndexWalk {
         for (const child of roots) {
           const anchorPath = ANCHOR_FILE.get(child)
           if (anchorPath !== undefined && !seen.has(anchorPath)) seen.add(anchorPath)
-          else {
+          else if (child === SHARED_BLOCK_ID && this.children(child).some(node => !this.startsShared(node))) throw new Unscoped() // one that starts no file is written at Home's end, which a full render scopes
+          else if (child !== SHARED_BLOCK_ID) {
             this.strays = true
             this.child(child, ROOT_BLOCK_ID)
           }
@@ -881,6 +867,8 @@ class FileScopeWalk extends IndexWalk {
       this.visit(id, visit)
       return { path, kind: 'anchor', nodeId: id }
     }
+    const shared = sharedIdOf(path)
+    if (shared !== null) return this.sharedRequest(path, shared)
     const year = YEAR_FILE.exec(path)
     if (year !== null) {
       const y = Number(year[1])
@@ -927,6 +915,16 @@ class FileScopeWalk extends IndexWalk {
     }
     throw new Unscoped()
   }
+
+  /** A shared node's file: the node under the Shared node whose id the path names; none takes it once the node left. */
+  private sharedRequest(path: string, node: string): FileRequest | null {
+    if (!this.root().includes(SHARED_BLOCK_ID) || !this.list(SHARED_BLOCK_ID).includes(node) || !this.startsShared(node)) return null
+    this.visit(node, 'row')
+    return { path, kind: 'shared', nodeId: node }
+  }
+
+  /** Whether `node`, under the Shared node, starts its file there: its id names one, and its heading is written there. */
+  private readonly startsShared = (node: string): boolean => sharedFileOf(node) !== null && !this.elsewhere(node, SHARED_BLOCK_ID)
 
   /** Root's list, whose live blocks the walk reaches. */
   private root(): string[] {

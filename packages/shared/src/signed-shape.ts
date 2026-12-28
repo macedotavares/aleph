@@ -126,19 +126,23 @@ export function outerProtoProblems(value: Obj, body: string, out: string[], whol
   }
 }
 
-/** What travels beside every signed body: a signature, and the proof of the device that made it. */
-export function proofProblems(value: Obj, out: string[]): void {
-  if (!matches(value['sig'], SIGNATURE)) out.push('sig is not 128 lowercase hex characters')
+/**
+ * What travels beside every signed body: a signature, and the proof of the device that made it.
+ * `at` is the path of `value`, empty for a document that is the value itself.
+ */
+export function proofProblems(value: Obj, out: string[], at = ''): void {
+  const prefix = at === '' ? '' : `${at}.`
+  if (!matches(value['sig'], SIGNATURE)) out.push(`${prefix}sig is not 128 lowercase hex characters`)
   const signer = value['signer']
   if (!isObj(signer)) {
-    out.push('signer is not an object')
+    out.push(`${prefix}signer is not an object`)
     return
   }
-  if (!matches(signer['device'], HEX_64)) out.push('signer.device is not 64 lowercase hex characters')
+  if (!matches(signer['device'], HEX_64)) out.push(`${prefix}signer.device is not 64 lowercase hex characters`)
   const statement = signer['statement']
   // A document's own walk may read the statement again, so each check says a sentence once.
-  if (isObj(statement)) statementShapeProblems(statement, 'signer.statement', out)
-  else out.push('signer.statement is not an object')
+  if (isObj(statement)) statementShapeProblems(statement, `${prefix}signer.statement`, out)
+  else out.push(`${prefix}signer.statement is not an object`)
 }
 
 /**

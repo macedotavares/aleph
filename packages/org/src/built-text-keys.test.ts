@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
-import { headingHash, serialize } from './serialize.js'
+import { headingHash } from './heading-line.js'
+import { serialize } from './serialize.js'
 import { emptySerializeData, type SerializeData } from './serialize-types.js'
 import { ROOT_BLOCK_ID, TAGS_BLOCK_ID } from './types.js'
 

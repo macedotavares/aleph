@@ -5,7 +5,7 @@
 // back otherwise: `headingAsLoaded` says how, for a copy made at the key
 // (docs/plans/every-paste-at-the-key.md).
 
-import type { TaskState } from '@aleph/shared'
+import { fnv1a32, type TaskState } from '@aleph/shared'
 import { parseHeadingTags } from './heading-tags.js'
 import { parseSolePlacementHeading } from './links.js'
 import { parseTaskKeyword, taskKeywordPrefix } from './task-keyword.js'
@@ -46,4 +46,20 @@ export function readHeadingLine(afterStars: string): { content: string; task: Ta
 /** A row's text, box and tags as a load of the line the writer writes for them reads them back. */
 export function headingAsLoaded(content: string, task: TaskState | null, tags: readonly string[]): { content: string; task: TaskState | null; tags: string[] } {
   return readHeadingLine(headingLine(content.replaceAll('\n', ' '), task, tags))
+}
+
+/** Stars by depth, made once: the walk asks for them at every heading. */
+const STARS: string[] = []
+export function starsFor(level: number): string {
+  return (STARS[level] ??= '*'.repeat(level))
+}
+
+/**
+ * The hash `:BUILT:` holds: eight hex digits of the heading's FNV-1a (D5),
+ * without the spaces it ends in, as the line holds it and Org reads a title
+ * (`headingLine`): a formula's text can end in one, and a hash of it would
+ * read the file's own line as an edit and stop building (D6).
+ */
+export function headingHash(heading: string): string {
+  return (fnv1a32(heading.trimEnd()) >>> 0).toString(16).padStart(8, '0')
 }

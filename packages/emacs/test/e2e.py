@@ -150,6 +150,18 @@ try:
         step('and q comes back', lambda: type_('q'), f'(and (string-search "First day note" {SEEN}) t)')
         step('a day in the Calendar opens on a click', lambda: (ev('(aleph-calendar)'), press(*at('5 January'))), f'(and (string-search "First day note" {SEEN}) t)')
         step('and the line Aleph ends a file it saved with is no row’s note there', lambda: None, f'(let ((s {SEEN})) (and (string-search "boat.png" s) (not (string-search "Written by Aleph" s)) (equal "•" (save-excursion (goto-char (point-min)) (search-forward "boat.png") (beginning-of-line) (skip-chars-forward "*") (seq-some (lambda (o) (overlay-get o (quote display))) (overlays-at (1- (point))))))))')
+        # A node shared with other people is a file's top, with no heading of its own.
+        shared = f'(and (equal buffer-file-name "{ws}/shared/{fixture.SHARED}.org") (not (buffer-narrowed-p)) (string-prefix-p "#+title: Trip plan\\n" {SEEN}) (string-search "Book the ferry" {SEEN}) t)'
+        day = lambda: (ev('(aleph-open-id "aa000000-0000-4000-a000-000000000020")'), type_('\x07'))
+        step('a click on a shared node’s line opens its file, named by its title', lambda: (day(), press(*at('Trip plan'))), shared)
+        check('its header says it is shared, and counts what links to it', ev('(substring-no-properties (aleph--header))'), lambda s: 'Shared · boats' in s and 'References (1)' in s and fixture.SHARED not in s)
+        step('one of its rows opens as a page', lambda: (ev('(progn (goto-char (point-min)) (search-forward "Book the ferry") (beginning-of-line))'), type_('\r')), f'(and (buffer-narrowed-p) (equal {TITLE} "Book the ferry"))')
+        step('and q comes back to the shared node', lambda: type_('q'), shared)
+        sp = os.path.join(ws, f'shared/{fixture.SHARED}.org'); stext = open(sp).read()
+        long = stext + ''.join(f'* Item {n}\n** Under it\n' for n in range(40))
+        step('a change from someone else stays on the node, long as it is', lambda: (open(sp, 'w').write(long), ev('(revert-buffer nil t t)')), f'(and (string-search "Item 39" (buffer-string)) aleph--shown {shared})')
+        open(sp, 'w').write(stext); ev('(revert-buffer nil t t)')
+        step('r lists the day it is on', lambda: type_('r'), f'(and (string-search "References to Trip plan" (buffer-string)) (string-search "5 January 2026" {SEEN}) t)')
         for key, name in (('s-1', 'calendar'), ('s-2', 'notebook'), ('s-5', 'library'), ('s-6', 'tags'), ('s-7', 'properties'), ('s-8', 'trash'), ('s-!', 'today')):
             check(f'{key} is {name}', ev(f'(eq (key-binding (kbd "{key}")) (quote aleph-{name}))'), 't')
     if PART in ('all', 'saves'):

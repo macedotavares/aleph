@@ -1,32 +1,109 @@
-// The links the OS hands Aleph (url-scheme.ts): read from a launch's
-// arguments, as Windows and Linux pass them, and kept for the window when
-// none can take them yet (#1685, a link that launched the app).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { format } from 'node:util'
+import { formatInviteLink } from '@aleph/shared'
 
-import { describe, expect, it, vi } from 'vitest'
+// The links the OS hands the app (./url-scheme.ts): a node's link opens the
+// node, and an invitation to a shared node goes to the front window where
+// sharing is on. An invitation is a secret, so nothing here may log one.
 
-vi.mock('electron', () => ({ app: { on: () => undefined, isPackaged: false, getName: () => 'Aleph Dev' } }))
+vi.mock('electron', () => ({ app: { on: () => undefined, isPackaged: false, getName: () => 'Aleph Dev', setAsDefaultProtocolClient: () => true } }))
 
-const { openUrl, takeOpenUrl, urlInArgv } = await import('./url-scheme.js')
+import { openUrl, takeOpenUrl, urlInArgv, type UrlSchemeHost } from './url-scheme'
 
-const ID = '0193f2b4-7c1e-7a3d-8f00-2b6c9d4e5a10'
-const LINK = `aleph://id/${ID}`
+const BLOCK = '019b5a10-0000-7000-8000-00000000b001'
+const INVITATION = formatInviteLink({ relay: 'wss://relay.example/v1/relay', node: 'ab'.repeat(32), invite: 'cd'.repeat(16), secret: 'ef'.repeat(32) })
 
-describe('a link the OS hands Aleph', () => {
-  it('is read from a launch’s arguments, where Windows and Linux pass it', () => {
-    expect(urlInArgv(['C:\\Program Files\\Aleph\\Aleph.exe', LINK])).toBe(LINK)
-    expect(urlInArgv(['/opt/Aleph/aleph', '--no-sandbox', LINK])).toBe(LINK)
-    expect(urlInArgv(['/opt/Aleph/aleph', '--no-sandbox'])).toBeNull()
-    expect(urlInArgv(['/opt/Aleph/aleph', 'https://example.org/aleph://id/x'])).toBeNull()
+let lines: string[] = []
+
+beforeEach(() => {
+  lines = []
+  for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+      lines.push(format(...args))
+    })
+  }
+})
+
+afterEach(() => {
+  takeOpenUrl()
+  vi.restoreAllMocks()
+})
+
+interface TestWindow {
+  webContents: { isLoading: () => boolean; send: (channel: string, ...args: unknown[]) => void }
+}
+
+/** A host with one window, or none, and what the window was sent. */
+function host(options: { window?: 'ready' | 'loading' | 'none'; joins?: boolean } = {}) {
+  const sent: Array<[string, unknown]> = []
+  const revealed: TestWindow[] = []
+  const win: TestWindow = {
+    webContents: {
+      isLoading: () => options.window === 'loading',
+      send: (channel, value) => {
+        sent.push([channel, value])
+      },
+    },
+  }
+  const made: UrlSchemeHost<TestWindow> = {
+    frontWindow: () => (options.window === 'none' ? undefined : win),
+    reveal: (shown) => revealed.push(shown),
+    joins: () => options.joins ?? true,
+  }
+  return { made, sent, revealed }
+}
+
+describe('a link from the OS', () => {
+  it('a node’s link opens the node in the front window', () => {
+    const { made, sent, revealed } = host()
+    openUrl(`aleph://id/${BLOCK}`, made)
+    expect(sent).toEqual([['aleph:open-block', BLOCK]])
+    expect(revealed).toHaveLength(1)
   })
 
-  it('waits for the first window when none can take it, and is taken once', () => {
-    openUrl(LINK, { frontWindow: () => undefined, reveal: () => undefined })
-    expect(takeOpenUrl()).toBe(LINK)
+  it('an invitation goes to the front window whole, on a channel of its own', () => {
+    const { made, sent, revealed } = host()
+    openUrl(INVITATION, made)
+    expect(sent).toEqual([['sharing:join-link', INVITATION]])
+    expect(revealed).toHaveLength(1)
+  })
+
+  it('an invitation is dropped where sharing is off, and a node’s link still opens', () => {
+    const { made, sent } = host({ joins: false })
+    openUrl(INVITATION, made)
+    expect(sent).toEqual([])
+    expect(takeOpenUrl()).toBeNull()
+    openUrl(`aleph://id/${BLOCK}`, made)
+    expect(sent).toEqual([['aleph:open-block', BLOCK]])
+  })
+
+  it('a link that came before a window could hear it waits for the window, once', () => {
+    for (const window of ['none', 'loading'] as const) {
+      const { made, sent } = host({ window })
+      openUrl(INVITATION, made)
+      expect(sent).toEqual([])
+      expect(takeOpenUrl()).toBe(INVITATION)
+      expect(takeOpenUrl()).toBeNull()
+    }
+  })
+
+  it('anything else is dropped: another scheme, a link out of its form, an invitation with a part missing', () => {
+    const { made, sent } = host()
+    for (const url of ['https://example.org/', 'aleph://id/one/two', 'aleph://join?r=wss%3A%2F%2Frelay.example', INVITATION.slice(0, -1)]) openUrl(url, made)
+    expect(sent).toEqual([])
     expect(takeOpenUrl()).toBeNull()
   })
 
-  it('is no link to keep when it names no node', () => {
-    openUrl('aleph://elsewhere/nothing', { frontWindow: () => undefined, reveal: () => undefined })
-    expect(takeOpenUrl()).toBeNull()
+  it('logs no link, whatever comes of it', () => {
+    openUrl(INVITATION, host().made)
+    openUrl(INVITATION, host({ joins: false }).made)
+    openUrl(INVITATION, host({ window: 'none' }).made)
+    openUrl(INVITATION.slice(0, -1), host().made)
+    expect(lines).toEqual([])
+  })
+
+  it('is found among a second launch’s arguments', () => {
+    expect(urlInArgv(['/Applications/Aleph.app', '--flag', INVITATION])).toBe(INVITATION)
+    expect(urlInArgv(['/Applications/Aleph.app'])).toBeNull()
   })
 })

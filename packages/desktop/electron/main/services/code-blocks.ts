@@ -10,6 +10,7 @@ import { CODE_KIND, labelOf, now as clockNow } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** A SQL condition on `alias.kind`: the block is not a code block. */
 export function notCode(alias: string): string {
@@ -27,6 +28,7 @@ export function blockLabel(content: string, kind: string | null | undefined): st
  * whose header still matches its source's follows it, as its text does.
  */
 export function setCodeHeader(ctx: Ctx, blockId: string, header: string | null): void {
+  assertNotShared(ctx, [blockId])
   const { db } = ctx
   const next = header !== null && header.trim() !== '' ? header.trim() : null
   const row = db.prepare('SELECT kind, code_header FROM blocks WHERE id = ?').get(blockId) as

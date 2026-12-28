@@ -16,6 +16,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { applyBoxToFields, restoreFieldSnapshot, writeBox } from './tag-tasks.js'
 import { repeatTask } from './task-repeat.js'
 import { bringBackRemovedNode, trashLeftNode } from './value-removal.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** What a box can hold, asked at run time too: a window's call and a connection's come from outside the types. */
 const TASK_STATES: ReadonlySet<unknown> = new Set<TaskState | null>([null, 'todo', 'done'])
@@ -45,6 +46,7 @@ export function setTaskState(
   /** The time the window ticked it, a tick at the key (P4). */
   at?: number,
 ): TaskStateChange {
+  assertNotShared(ctx, [id])
   const { db } = ctx
   if (!TASK_STATES.has(state)) {
     throw AppError.invalidInput(`unknown task state: ${String(state)}`)

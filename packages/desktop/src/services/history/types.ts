@@ -36,6 +36,16 @@ export type Command =
       // an empty row (docs/plans/mcp-and-api.md, F6). Undo writes `before`.
       origin?: OriginChange
     }
+  | {
+      // Typing in a row of a shared node (docs/plans/shared-node.md, D17):
+      // undone by the window's copy of `node`, which takes back this
+      // window's own operations and keeps the other members'. `shown` is
+      // the row's text before and after the last undo or redo, for the caret.
+      kind: 'sharedText'
+      blockId: string
+      node: string
+      shown?: { from: string; to: string }
+    }
   // The forward path was a `createBlock(content, type, parent, position)` whose
   // result we captured. Undo trashes the block; redo restores it (trash is a
   // row in the trash table — the block, placement, and its content survive).

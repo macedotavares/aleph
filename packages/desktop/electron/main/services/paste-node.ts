@@ -29,6 +29,7 @@ import { isEmptied } from './taken-rows.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
 import { readDrawerView, writeViewRow } from './views.js'
 import { nodeText } from './rows-clipboard.js'
+import { assertSharedPlaceMade } from './shared-guard.js'
 
 export const ANCHORS = new Set<string>(ANCHOR_IDS)
 
@@ -89,6 +90,7 @@ interface Landing {
 
 /** A placement of a live node under `parentId`, or null (and a refusal) where one can't go. */
 export function place(ctx: Ctx, blockId: string, at: Landing, run: Run): string | null {
+  assertSharedPlaceMade(ctx, blockId, at.parentId)
   const { db } = ctx
   const { parentId, key, isReference } = at
   const already = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(blockId, parentId)

@@ -15,4 +15,7 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node24',
+  // `ws`, which the relay uses (`@aleph/relay`), is CommonJS and requires Node's own modules,
+  // which a bundle in ES module form can only reach through a `require` of its own.
+  banner: { js: "import { createRequire as aleph_createRequire } from 'node:module'; const require = aleph_createRequire(import.meta.url);" },
 })

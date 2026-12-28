@@ -110,6 +110,18 @@ Without Aleph there is no such file, and the workspaces opened here are used."
 (defconst aleph--heading
   "^\\(\\*+\\) \\(?:\\(TODO\\|DONE\\)\\(?: \\|$\\)\\)?\\(.*?\\)\\(?:[ \t]+\\(:[[:alnum:]_@#%:]+:\\)\\)?[ \t]*$")
 
+;; A node shared with other people has a file of its own, named for its id in
+;; shared/, and is the top of it: the one file row that is a node of yours.
+;; Its places in the outline are link lines.
+
+(defconst aleph--shared-file
+  (concat "/shared/\\(" (mapconcat (lambda (n) (format "[0-9a-f]\\{%d\\}" n)) '(8 4 4 4 12) "-") "\\)\\.org\\'"))
+
+(defun aleph--shared-id (file)
+  "The id of the shared node FILE is named for, or nil."
+  (let ((case-fold-search nil))
+    (and (string-match aleph--shared-file file) (match-string 1 file))))
+
 (defun aleph--read (file)
   "Insert FILE here; nil when it can't be read.
 A file a cloud folder took off the disk can time out in Emacs, so
@@ -154,6 +166,7 @@ A file a cloud folder took off the disk can time out in Emacs, so
     (goto-char (point-min))
     (setf (aleph-row-title top) (if (re-search-forward "^#\\+title: *\\(.*\\)" nil t) (match-string 1)
                                   (file-name-base file)))
+    (unless (aleph-row-id top) (setf (aleph-row-id top) (aleph--shared-id file)))
     (setq rows (nreverse rows))
     (dolist (r rows) (setf (aleph-row-kids r) (nreverse (aleph-row-kids r))))
     ;; An id a placement holds would be its node's: a place is never the node.
@@ -161,11 +174,15 @@ A file a cloud folder took off the disk can time out in Emacs, so
     rows))
 
 (defun aleph--files (root)
-  "The workspace's org files, the Trash last."
-  (let ((trash (expand-file-name ".aleph/trash.org" root)))
-    (append (directory-files-recursively
-             root "\\`[^.#].*\\.org\\'" nil
-             (lambda (dir) (not (string-prefix-p "." (file-name-nondirectory dir)))))
+  "The workspace's org files, the Trash last.
+In shared/ only a file an id names is one, as in Aleph: a cloud folder's
+second copy of it holds the same id, and would stand for the node."
+  (let ((trash (expand-file-name ".aleph/trash.org" root)) (shared (expand-file-name "shared/" root)))
+    (append (seq-remove
+             (lambda (file) (and (string-prefix-p shared file) (not (aleph--shared-id file))))
+             (directory-files-recursively
+              root "\\`[^.#].*\\.org\\'" nil
+              (lambda (dir) (not (string-prefix-p "." (file-name-nondirectory dir))))))
             (and (file-exists-p trash) (list trash)))))
 
 (defun aleph--rows (&optional root)
@@ -198,6 +215,10 @@ A file a cloud folder took off the disk can time out in Emacs, so
                   (aleph-row-file row)))
 (defun aleph--trashed-p (row) (aleph--in-p row ".aleph/trash.org"))
 (defun aleph--day-p (row) (and (= (aleph-row-level row) 1) (aleph--in-p row "calendar/")))
+
+(defun aleph--shared-p (row)
+  "Whether ROW is a shared node itself: the top of its file."
+  (and (= (aleph-row-level row) 0) (aleph--shared-id (aleph-row-file row)) t))
 
 (defun aleph--plain (text)
   "TEXT as read: each link as its label, and nothing that would end a link."
@@ -347,7 +368,7 @@ A file a cloud folder took off the disk can time out in Emacs, so
 (defun aleph--listable-p (row)
   "Whether a search may list ROW: a node of yours, out of the Trash."
   (and (aleph-row-id row)
-       (> (aleph-row-level row) 0)
+       (or (> (aleph-row-level row) 0) (aleph--shared-p row))
        (not (aleph--trashed-p row))
        (not (aleph--day-p row))
        (not (member (aleph--kind row) '("properties" "fields" "template" "options")))
@@ -387,7 +408,7 @@ A file a cloud folder took off the disk can time out in Emacs, so
 (defvar aleph--back nil "The views behind this one.")
 (defvar aleph--forward nil "The views you came back from.")
 (defvar-local aleph--shown-references 0 "How many nodes link to the one shown.")
-(defvar-local aleph--shown nil "The id of the node this buffer is narrowed to.")
+(defvar-local aleph--shown nil "The id of the node this buffer shows, when it shows one alone.")
 (defvar-local aleph--draw nil "The function that draws this page again.")
 
 (defun aleph--view ()
@@ -497,7 +518,11 @@ A file a cloud folder took off the disk can time out in Emacs, so
         (user-error (if aleph--unread "This node may be in a file that isn't on this computer yet: %s"
                       "No file of this workspace holds this node%s")
                     (mapconcat #'file-name-nondirectory aleph--unread ", ")))
-       ((= (aleph-row-level row) 0) (aleph--visit (aleph-row-file row)))
+       ((= (aleph-row-level row) 0)
+        (aleph--visit (aleph-row-file row))
+        (goto-char (point-min))
+        (when (aleph--shared-p row)
+          (setq aleph--shown id aleph--shown-references (length (aleph--referring id rows)))))
        ((equal (aleph--kind row) "search") (aleph--page (aleph--label row) (lambda () (aleph--draw-search id)) id))
        (t (aleph--visit (aleph-row-file row))
           (aleph--narrow id)
@@ -543,7 +568,7 @@ A file a cloud folder took off the disk can time out in Emacs, so
   (let ((choices (make-hash-table :test 'equal)))
     (dolist (r (aleph--sorted (seq-filter (lambda (r) (or (aleph--listable-p r) (and (aleph--day-p r) (aleph-row-id r)))) (aleph--rows)) nil))
       (let* ((label (aleph--label r)) (up (aleph-row-up r))
-             (line (concat label (propertize (concat "   " (if (= 0 (aleph-row-level up)) (aleph--place r) (aleph--label up))) 'face 'shadow))))
+             (line (concat label (propertize (concat "   " (if (and up (or (> (aleph-row-level up) 0) (aleph--shared-p up))) (aleph--label up) (aleph--place r))) 'face 'shadow))))
         (while (gethash line choices) (setq line (concat line " ")))
         (puthash line (aleph-row-id r) choices)))
     (let* ((names (hash-table-keys choices))
@@ -567,6 +592,7 @@ A file a cloud folder took off the disk can time out in Emacs, so
   (cond ((aleph--trashed-p row) "Trash") ((aleph--in-p row "home.org") "Notebook")
         ((aleph--in-p row "library/") "Library") ((aleph--in-p row "calendar/") "Calendar")
         ((aleph--in-p row "tags.org") "Tags") ((aleph--in-p row "properties.org") "Properties")
+        ((aleph--shared-id (aleph-row-file row)) "Shared")
         (t (file-name-base (aleph-row-file row)))))
 
 ;;;; Pages Emacs draws
@@ -938,7 +964,7 @@ Its first row under it is hidden, or its text when it has none."
 (defun aleph--after-revert ()
   (when aleph-view-mode (add-to-invisibility-spec 'aleph) (aleph--decorate) (aleph--redraw-bullets))
   (when aleph--shown (let ((at (point)))
-                       (if (aleph--narrow aleph--shown) (progn (aleph--unfold) (goto-char (max (point-min) (min at (point-max)))))
+                       (if (aleph--narrow aleph--shown) (progn (unless (org-before-first-heading-p) (aleph--unfold)) (goto-char (max (point-min) (min at (point-max)))))
                          (setq aleph--shown nil)))))
 
 ;;;; Links

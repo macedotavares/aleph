@@ -171,12 +171,12 @@ define shared types first, and stop and ask when a task is ambiguous or could be
 built in ways with different architectural consequences. Remove every trace of a
 feature you remove: types, routes, services, hooks, components, migration references.
 
-**Critical paths that must have tests:** block promotion and demotion, version
-creation and pruning, orphan detachment on trash, embed edit propagation,
-publishing and unpublishing, block signing and verification, handle resolution,
-device approval and removal, identity recovery, the org files' sync into the index,
-related blocks' ranking, and every route of the instance's API that writes. `scripts/quality/critical-paths.test.ts` names the test
-files of each built path and fails when code for an unbuilt one appears in `packages/api`.
+**Critical paths that must have tests:** block promotion and demotion, version creation and pruning,
+orphan detachment on trash, embed edit propagation, publishing and unpublishing, block signing and
+verification, handle resolution, device approval and removal, identity recovery, the org files' sync
+into the index, related blocks' ranking, every write of the instance's API and of the relay, and a
+shared node's changes (sealing and grants). `scripts/quality/critical-paths.test.ts` names the test files
+of each built path and fails when code for an unbuilt one appears in `packages/api`.
 
 ## Tests and builds
 

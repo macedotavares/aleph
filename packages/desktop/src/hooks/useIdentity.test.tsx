@@ -27,6 +27,7 @@ beforeEach(() => {
   answer = { available: false }
   changed = []
   vi.stubGlobal('aleph', {
+    identity: true,
     identityState: () => Promise.resolve(answer),
     onIdentityChanged: (callback: () => void) => {
       changed.push(callback)

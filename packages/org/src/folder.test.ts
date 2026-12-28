@@ -3,7 +3,7 @@
 
 import { hostTimeZone, present, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
-import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop, splitText } from './folder.js'
+import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop, sharedFile, sharedIdOf, splitText } from './folder.js'
 import { serialize, serializeFolder } from './serialize.js'
 import type { SerializeData } from './serialize-types.js'
 import { anchoredWorkspace } from '../test-support/org-tests.js'
@@ -14,6 +14,7 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
+  SHARED_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from './types.js'
 
@@ -71,7 +72,122 @@ function workspace(): SerializeData {
   return data
 }
 
+/** A node's id as `newBlockId` writes one: the form that names a file in `shared/`. */
+const TRIP = '019b5a10-0000-7000-8000-00000000a001'
+const LIST = '019b5a10-0000-7000-8000-00000000a002'
+
+/** `workspace()` with a node shared with other people: Trip plan, placed on the day, its home the Shared node. */
+function withSharedNode(): SerializeData {
+  const data = workspace()
+  const block = (id: string, content: string) => data.blocks.set(id, [content, at(2026, 10, 28), at(2026, 10, 28)])
+  block(SHARED_BLOCK_ID, 'Shared')
+  block(TRIP, 'Trip plan')
+  block('t1', 'Book the ferry')
+  block('t2', 'Pack [[id:p1][Mike]] and maps')
+  block('t3', 'Call the harbour office')
+  data.children.set(ROOT_BLOCK_ID, [...present(data.children.get(ROOT_BLOCK_ID)), SHARED_BLOCK_ID])
+  data.children.set(SHARED_BLOCK_ID, [TRIP])
+  data.children.set(TRIP, ['t1', 't2', 't3'])
+  data.children.set('d', ['d1', 'p2', TRIP])
+  data.clonedCanonical.set(TRIP, SHARED_BLOCK_ID)
+  return data
+}
+
 describe('the folder', () => {
+  it('writes a shared node in a file named for its id, a link line where it is placed, and no file for the Shared node (D8)', () => {
+    const files = serializeFolder(withSharedNode())
+    expect([...files.keys()].filter(path => path.startsWith('shared'))).toEqual([`shared/${TRIP}.org`])
+    expect(files.get(sharedFile(TRIP))).toBe(
+      [
+        ':PROPERTIES:',
+        `:ID: ${TRIP}`,
+        ':CREATED: [2026-10-28 Wed 09:00]',
+        ':END:',
+        '#+title: Trip plan',
+        '* Book the ferry',
+        ':PROPERTIES:',
+        ':ID: t1',
+        ':CREATED: [2026-10-28 Wed 09:00]',
+        ':END:',
+        '* Pack [[id:p1][Mike]] and maps',
+        ':PROPERTIES:',
+        ':ID: t2',
+        ':CREATED: [2026-10-28 Wed 09:00]',
+        ':END:',
+        '* Call the harbour office',
+        ':PROPERTIES:',
+        ':ID: t3',
+        ':CREATED: [2026-10-28 Wed 09:00]',
+        ':END:',
+        '',
+      ].join('\n'),
+    )
+    // Its place on the day is one link line, and its rows are in no other file.
+    expect(files.get('calendar/2026-10.org')).toContain(`** [[id:${TRIP}][Trip plan]]\n`)
+    expect([...files].filter(([path, text]) => path !== sharedFile(TRIP) && text.includes('Book the ferry')).map(([path]) => path)).toEqual([])
+  })
+
+  it('joins a folder with a shared file into the one text, and splits it back to the same files', () => {
+    const data = withSharedNode()
+    const files = serializeFolder(data)
+    const joined = joinFolder(files)
+    expect(joined).toEqual({ text: serialize(data), leftOut: [] })
+    // The Shared node hangs under Root after the anchors, quiet: an id, a title, no times.
+    expect(joined.text).toContain(`** Shared\n:PROPERTIES:\n:ID: ${SHARED_BLOCK_ID}\n:END:\n*** Trip plan\n:PROPERTIES:\n:ID: ${TRIP}\n`)
+    expect(joined.text).toContain('**** Book the ferry\n')
+    expect(splitText(joined.text, ZONE)).toEqual(files)
+  })
+
+  it('writes the same files with a shared node as without one, the shared file and its link line aside', () => {
+    const plain = workspace()
+    plain.blocks.set(TRIP, ['Trip plan', at(2026, 10, 28), at(2026, 10, 28)])
+    plain.children.set('d', ['d1', 'p2', TRIP])
+    const before = serializeFolder(plain)
+    const after = serializeFolder(withSharedNode())
+    expect([...after.keys()].filter(path => path !== sharedFile(TRIP)).sort()).toEqual([...before.keys()].sort())
+    expect([...before].filter(([path, text]) => path !== 'calendar/2026-10.org' && after.get(path) !== text).map(([path]) => path)).toEqual([])
+    // And a folder that holds no shared file joins with no Shared node.
+    expect(joinFolder(before).text).not.toContain(SHARED_BLOCK_ID)
+  })
+
+  it('orders the shared nodes by their ids under the Shared node, whatever order the folder lists them in', () => {
+    const data = withSharedNode()
+    data.blocks.set(LIST, ['Camping list', at(2026, 10, 28), at(2026, 10, 28)])
+    data.children.set(SHARED_BLOCK_ID, [TRIP, LIST])
+    const files = serializeFolder(data)
+    const backwards = new Map([...files].reverse())
+    expect(joinFolder(backwards).text).toBe(serialize(data))
+  })
+
+  it('leaves out the Shared node while it holds no node, and puts a node whose id names no file at Home’s end', () => {
+    const empty = withSharedNode()
+    empty.children.set(SHARED_BLOCK_ID, [])
+    empty.children.set('d', ['d1', 'p2'])
+    const written = new Set<string>()
+    const files = serializeFolder(empty, written)
+    expect([...files.keys()].some(path => path.startsWith('shared'))).toBe(false)
+    expect(written.has(SHARED_BLOCK_ID)).toBe(false)
+    expect(serialize(empty)).not.toContain(SHARED_BLOCK_ID)
+    expect(joinFolder(files).text).toBe(serialize(empty))
+
+    // An id typed by hand in another form names no file: its node is kept, in Home's file.
+    const odd = withSharedNode()
+    odd.blocks.set('../Trip', ['A hand-made id', at(2026, 10, 28), at(2026, 10, 28)])
+    odd.children.set(SHARED_BLOCK_ID, [TRIP, '../Trip'])
+    const oddFiles = serializeFolder(odd)
+    expect([...oddFiles.keys()].filter(path => path.startsWith('shared'))).toEqual([sharedFile(TRIP)])
+    expect(present(oddFiles.get('home.org')).endsWith('* A hand-made id\n:PROPERTIES:\n:ID: ../Trip\n:CREATED: [2026-10-28 Wed 09:00]\n:END:\n')).toBe(true)
+    expect(splitText(serialize(odd), ZONE)).toEqual(oddFiles)
+  })
+
+  it('reads a shared file with no drawer as the node its path names', () => {
+    const files = new Map([
+      ['home.org', ':PROPERTIES:\n:ID: ' + HOME_BLOCK_ID + '\n:END:\n#+title: Home\n'],
+      [sharedFile(TRIP), '#+title: Trip plan\n* Book the ferry\n'],
+    ])
+    expect(joinFolder(files).text).toContain(`*** Trip plan\n:PROPERTIES:\n:ID: ${TRIP}\n:END:\n**** Book the ferry\n`)
+  })
+
   it('cuts the tree into a file per anchor, year, month and Library month', () => {
     const files = serializeFolder(workspace())
     // No file for the Calendar, the Library or the year, which say nothing (EA12c).
@@ -297,12 +413,27 @@ describe('the folder', () => {
   })
 
   it('names the layout’s files', () => {
-    for (const path of ['home.org', 'calendar/2026.org', 'calendar/2026-12.org', 'library/2026-01.org', 'favorites.org']) {
+    for (const path of ['home.org', 'calendar/2026.org', 'calendar/2026-12.org', 'library/2026-01.org', 'favorites.org', `shared/${TRIP}.org`]) {
       expect(namedByLayout(path)).toBe(true)
     }
-    for (const path of ['home 2.org', 'calendar/2026-13.org', 'library/2026.org', 'notes.org', 'pages/x.org']) {
+    for (const path of [
+      'home 2.org',
+      'calendar/2026-13.org',
+      'library/2026.org',
+      'notes.org',
+      'pages/x.org',
+      // In `shared/`, only a file named for an id in the form Aleph writes.
+      'shared.org',
+      'shared/notes.org',
+      `shared/${TRIP.toUpperCase()}.org`,
+      `shared/${TRIP} 2.org`,
+      `shared/sub/${TRIP}.org`,
+      `shared/${TRIP}.txt`,
+    ]) {
       expect(namedByLayout(path)).toBe(false)
     }
+    expect(sharedIdOf(sharedFile(TRIP))).toBe(TRIP)
+    expect(sharedIdOf('library/2026-01.org')).toBeNull()
     expect(libraryFile(at(2026, 10, 31, 23), ZONE)).toBe('library/2026-10.org')
   })
 })

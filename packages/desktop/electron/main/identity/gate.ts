@@ -11,3 +11,14 @@ export function identityOn(appName: string, env: Readonly<Record<string, string 
   if (appName === DEV_NAME) return env.ALEPH_IDENTITY === '1'
   return false
 }
+
+/** The switch a window is given where identity is on, which the preload reads from its `process.argv`. */
+export const IDENTITY_WINDOW_ARG = '--aleph-identity'
+
+/**
+ * A window's arguments for identity: its switch where identity is on, none elsewhere. The gate is fixed for the run,
+ * so a window knows from its first frame whether to offer Share… and Settings › Identity, and asks nothing for it.
+ */
+export function identityWindowArgs(appName: string, env: Readonly<Record<string, string | undefined>>): string[] {
+  return identityOn(appName, env) ? [IDENTITY_WINDOW_ARG] : []
+}
