@@ -31,7 +31,7 @@
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
-import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
+import { forgetShared, setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { readText, writeCopyText } from '../workspace-files.js'
 
@@ -191,6 +191,7 @@ export function setSharedNode(db: Database, row: SharedNodeRow): void {
      ON CONFLICT(node_id) DO UPDATE SET role = excluded.role, owner = excluded.owner, state = excluded.state
      WHERE role IS NOT excluded.role OR owner IS NOT excluded.owner OR state IS NOT excluded.state`,
   ).run({ node: row.node, role: row.role, owner: row.owner, state: row.state })
+  forgetShared(db)
   setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt })
 }
 

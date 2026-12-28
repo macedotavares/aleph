@@ -8,6 +8,7 @@ import type { MemberRole, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRe
 import { originOf, plainInline } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
+import { forgetShared } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
 import { compactUnwritten } from '../org-sync/compact.js'
@@ -63,6 +64,7 @@ function dropRows(ctx: Ctx, id: string): void {
     fillSharedBlocks(db)
     statement(db, 'DELETE FROM shared_nodes WHERE node_id = ?').run(id)
     statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(id)
+    forgetShared(db)
   })
   ctx.requestOrgSync()
 }

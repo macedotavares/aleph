@@ -27,6 +27,8 @@ interface Kept {
   any: boolean | null
   /** Each block asked about, with its shared node; null for one that isn't shared. */
   nodes: Map<string, string | null>
+  /** The nodes other people shared with this person; null until asked. */
+  theirs: ReadonlySet<string> | null
 }
 
 const kept = new WeakMap<object, Kept>()
@@ -37,7 +39,7 @@ function keptOf(db: Database): Kept | null {
   if (unit === null) return null
   let held = kept.get(unit)
   if (held === undefined) {
-    held = { any: null, nodes: new Map() }
+    held = { any: null, nodes: new Map(), theirs: null }
     kept.set(unit, held)
   }
   return held
@@ -56,6 +58,15 @@ export function sharesAny(db: Database): boolean {
   const any = statement(db, 'SELECT 1 FROM shared_blocks LIMIT 1').get() !== undefined
   if (held !== null) held.any = any
   return any
+}
+
+/** The nodes other people shared with this person, read once a transaction. */
+export function theirNodes(db: Database): ReadonlySet<string> {
+  const held = keptOf(db)
+  if (held !== null && held.theirs !== null) return held.theirs
+  const theirs = new Set(statement(db, `SELECT node_id FROM shared_nodes WHERE state = 'theirs'`, { pluck: true }).all() as string[])
+  if (held !== null) held.theirs = theirs
+  return theirs
 }
 
 /** The shared node `id` is a block of: its own id for the node itself; null for a block that isn't shared. */

@@ -205,7 +205,9 @@ describe('what the guard of a shared node costs a write', () => {
     '%s: a thousand rows in a workspace that shares nothing run one statement more at most',
     async (_name, run) => {
       const cost = await added(run, 1000, false)
-      expect(cost).toEqual({ more: 1, asks: 1 })
+      // A delete asks whether the workspace shares anything with the guard lifted too, so there the guard adds nothing.
+      expect(cost.asks).toBe(1)
+      expect(cost.more).toBeLessThanOrEqual(1)
     },
     120_000,
   )

@@ -20,7 +20,7 @@
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_READ_ONLY, SHARED_TEXT_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
+import { sharedAmong, sharedNodeOf, sharesAny, theirNodes } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { AppError } from './context.js'
 
@@ -189,7 +189,7 @@ export function assertSharedPlaceMoves(ctx: Db, blockId: string, fromParentId: s
 
 /** Whether `id` is a node someone else shared with this person: its places here are this person's own to take away, and Network keeps the node. */
 export function isTheirs(db: Database, id: string): boolean {
-  return sharesAny(db) && statement(db, `SELECT 1 FROM shared_nodes WHERE node_id = ? AND state = 'theirs'`).get(id) !== undefined
+  return sharesAny(db) && theirNodes(db).has(id)
 }
 
 /**
