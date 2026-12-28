@@ -10,7 +10,9 @@ import type { Database as Db } from 'better-sqlite3'
 import { versionPage } from '@aleph/org'
 import { isCommitId, type OpenedVersion, present } from '@aleph/shared'
 import { runMigrations, seedIfNeeded } from '../db/index.js'
+import { quoteIdent } from '../db/sql.js'
 import type { Ctx, VersionsPort } from '../services/context.js'
+import { sharedVersionAt } from './shared-history.js'
 import type { WorkspaceHistory } from './workspace-history.js'
 
 /** How many versions stay open: Older and Newer step back and forth. */
@@ -41,14 +43,37 @@ export class VersionIndexes implements VersionsPort {
     const previous = parent === null ? null : await this.history.textAt(parent)
     const view = versionPage(text, previous, blockId)
     const exists = text.includes(`:ID: ${blockId}`)
-    if (!this.open.has(scope)) {
-      this.open.set(scope, { ctx: this.scratch(view.text), text })
-      while (this.open.size > KEEP) {
-        const oldest = present(this.open.keys().next().value)
-        this.drop(oldest)
-      }
-    }
+    if (!this.open.has(scope)) this.keep(scope, { ctx: this.scratch(view.text), text })
     return { scope, marks: view.marks, exists }
+  }
+
+  /**
+   * A shared node's page as it was at one of its document's versions: a copy
+   * of the live index, so that all around the page stays as it is, with the
+   * node's rows reading as they did then.
+   */
+  openShared(live: Ctx, version: string, blockId: string): OpenedVersion {
+    const scope = `${version}:${blockId}`
+    const { texts, rows } = sharedVersionAt(live, version, blockId)
+    if (!this.open.has(scope)) {
+      const image = live.db.serialize()
+      // A copy in memory has no write-ahead log, which bytes 18 and 19 of the header would ask for.
+      image[18] = 1
+      image[19] = 1
+      const db = new Database(image)
+      // The copy is read and never written, but for its rows' texts here: the live index's triggers call functions only its own connection has.
+      const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").pluck().all() as string[]
+      for (const name of triggers) db.exec(`DROP TRIGGER ${quoteIdent(name)}`)
+      const write = db.prepare('UPDATE blocks SET content = ? WHERE id = ? AND content IS NOT ?')
+      for (const [id, text] of texts) write.run(text, id, text)
+      this.keep(scope, { ctx: { db, requestOrgSync: () => {}, workspace: this.workspace, pastVersion: true }, text: '' })
+    }
+    return { scope, marks: { added: [], changed: rows, removed: [] }, exists: texts.has(blockId) }
+  }
+
+  private keep(scope: string, open: Open): void {
+    this.open.set(scope, open)
+    while (this.open.size > KEEP) this.drop(present(this.open.keys().next().value))
   }
 
   /** The context reads in `scope` answer from. */

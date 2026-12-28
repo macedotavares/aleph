@@ -24,6 +24,7 @@ import {
   markChanges,
   PRIVATE_NODE_LABEL,
   SHARED_BLOCKS,
+  SHARED_CHANGE_SECONDS,
   SHARED_MEMBERS,
   SHARED_TEXT,
   SHARED_TEXT_STYLES,
@@ -250,6 +251,7 @@ class NodeCopy {
     const doc = new loro.LoroDoc()
     doc.configTextStyle(SHARED_TEXT_STYLES)
     doc.setRecordTimestamp(true)
+    doc.setChangeMergeInterval(SHARED_CHANGE_SECONDS)
     doc.import(snapshot)
     doc.subscribe((batch) => {
       for (const id of batch.events.map((event) => rowOfTextPath(event.path))) if (id !== null) this.changed.add(id)

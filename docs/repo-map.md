@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1266, most imported first.
+Showing 50 of 1268, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 82 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 83 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -216,11 +216,11 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2465, most imported first.
+Showing 60 of 2477, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 185 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 67 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 186 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 21 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -230,12 +230,13 @@ Showing 60 of 2465, most imported first.
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
+- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
@@ -246,7 +247,6 @@ Showing 60 of 2465, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 11 files
-- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
@@ -281,7 +281,7 @@ Showing 60 of 2465, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2553, most imported first.
+Showing 60 of 2554, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files

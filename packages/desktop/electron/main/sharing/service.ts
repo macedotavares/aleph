@@ -63,6 +63,7 @@ import { holdsBlock, isSharedNode } from './rows.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
 import { openSharedDocument, peersIn } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
+import { offerVersions } from './versions.js'
 
 export type { SharingEvent } from './node.js'
 
@@ -341,6 +342,7 @@ export class SharingService {
       }),
     }
     this.attached = attached
+    offerVersions(attached)
     // A node whose share runs now is no leftover of a stop: its share makes it live.
     for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)
     attached.joins.start()
@@ -536,6 +538,7 @@ export class SharingService {
   /** The index was opened again under the same workspace (a reload, a swap): the triggers go on the new connection, and every row is checked. */
   private rebind(attached: Attached, ctx: Ctx): void {
     attached.db = ctx.db
+    offerVersions(attached)
     attached.touched = watchTouched(ctx.db, () => {
       this.touchedSoon()
     })

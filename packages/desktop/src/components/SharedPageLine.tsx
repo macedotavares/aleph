@@ -2,6 +2,7 @@
 // may do in it, or who the owner shares it with, and the node's buttons
 // (docs/plans/network.md). Nothing on any other page.
 
+import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { useNetwork } from '../hooks/useNetwork.js'
 import { useSharedNodeIds } from '../hooks/useSharedNode.js'
 import { SHARED_WITH_NO_ONE, audienceLine, sharedBy } from '../lib/network-words.js'
@@ -9,7 +10,9 @@ import '../styles/network.css'
 import { SharedNodeActions } from './SharedNodeActions.js'
 
 export function SharedPageLine({ blockId }: { blockId: string }) {
-  return useSharedNodeIds().has(blockId) ? <Line blockId={blockId} /> : null
+  // A past version is read, and shares nothing.
+  const inPast = useHistoryInView()
+  return useSharedNodeIds().has(blockId) && !inPast ? <Line blockId={blockId} /> : null
 }
 
 function Line({ blockId }: { blockId: string }) {

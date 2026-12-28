@@ -43,6 +43,11 @@ export function useSharedNodeIds(): ReadonlySet<string> {
   return useContext(SharedNodeIds)
 }
 
+/** Whether this person may read the shared node `node` and not change it; false for none. */
+export function useReadsOnly(node: string | undefined, store: SharedNodesStore = windowSharedNodes()): boolean {
+  return useSyncExternalStore(store.subscribe, () => node !== undefined && store.detailsOf(node)?.role === 'view')
+}
+
 /** The palette's hues a member takes: every tag colour but the neutral one, which reads as the muted ink of a member away. */
 const MEMBER_COLOURS = TAG_COLOR_NAMES.filter((name) => name !== 'neutral')
 

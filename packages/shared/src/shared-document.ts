@@ -22,6 +22,8 @@ export const SHARED_LISTS = 'lists'
 export const SHARED_MEMBERS = 'members'
 /** What the node says of itself to everyone in it: `audience`, who else can open it. */
 export const SHARED_ABOUT = 'about'
+/** The seconds a person's typing goes on as one of Loro's changes, each kept with its time: how closely History can tell when, and who (SN5). */
+export const SHARED_CHANGE_SECONDS = 10
 /** The key of a row's text in its record. */
 export const SHARED_TEXT = 'text'
 
