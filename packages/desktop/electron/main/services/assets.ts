@@ -4,7 +4,8 @@
 // by the ordinary edit path, and nothing here touches SQLite. An edit never
 // deletes bytes — cleanup is its own explicit command (A3).
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { basename, extname, join, normalize, sep } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { AssetCleanupHold, TrashedAssets } from '@aleph/shared'
@@ -62,10 +63,12 @@ export function saveAsset(workspaceDir: string, suggestedName: string, bytes: Ui
 /**
  * Copy the file at `sourcePath` into the workspace's `assets/`, keeping its
  * name (collisions suffix). The source is never touched (A2, a pick or a
- * drop of a path the OS hands the main process).
+ * drop of a path the OS hands the main process). It is read whole before
+ * anything is written, off this process: a file a sync service keeps online
+ * only downloads as it is read, and `assets/` never holds half of one.
  */
-export function copyAssetIntoWorkspace(workspaceDir: string, sourcePath: string): SavedAsset {
-  return saveAsset(workspaceDir, basename(sourcePath), readFileSync(sourcePath))
+export async function copyAssetIntoWorkspace(workspaceDir: string, sourcePath: string): Promise<SavedAsset> {
+  return saveAsset(workspaceDir, basename(sourcePath), await readFile(sourcePath))
 }
 
 /**

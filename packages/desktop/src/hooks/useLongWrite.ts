@@ -49,7 +49,7 @@ const LONG_WRITE_BAR_MS = 5000
 /** The time left is said once more than this is to go, ms: a shorter wait needs no estimate. */
 const LONG_WRITE_LEFT_MS = 15_000
 
-type OwnKind = Exclude<LongWriteKind, 'outside' | 'device' | 'build'>
+type OwnKind = Exclude<LongWriteKind, 'outside' | 'device' | 'build' | 'attach'>
 
 /** What it is doing, while it runs. */
 const DOING: Record<OwnKind, string> = {
@@ -105,6 +105,8 @@ export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | '
   if (kind === 'device') return deviceText(write)
   // Rows' text built from their tags' formulas: quiet too, Aleph's upkeep of your edit.
   if (kind === 'build') return buildText(write)
+  // Files you picked: quiet, since the window works on while they download.
+  if (kind === 'attach') return attachText(write)
   if (write.ended === true) return write.outcome === 'cancelled' ? LONG_WRITE_CANCELLED_TEXT : endedText(kind, total, write.outcome === 'failed')
   if (cancelling) return LONG_WRITE_CANCELLING
   // A reload still reading and comparing: it has no count yet.
@@ -149,15 +151,23 @@ function buildText({ done, total, ended, outcome }: Pick<LongWriteProgress, 'don
   return `Writing the text of ${countWords(done, total, 'nodes')} from their tags…`
 }
 
+/** Files you picked, copied beside the workspace's own: how many are in, or that they couldn't be, each one's text or cover left as it was. */
+function attachText({ done, total, ended, outcome }: Pick<LongWriteProgress, 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome'>>): string {
+  const files = amount(total, 'files')
+  if (ended === true && outcome === 'done') return `Attached ${files}`
+  if (ended === true) return `Couldn’t attach ${files}. If ${total === 1 ? 'it isn’t' : 'they aren’t'} downloaded yet, go online and try again.`
+  return total === 1 ? 'Attaching 1 file…' : `Attaching ${countWords(done, total, 'files')}…`
+}
+
 /** How a write's line leaves, once it ended: the toast's end. A take that stopped leaves as it was; one that took in its change holds as a toast does. */
 export function longWriteEnd(write: Pick<LongWriteProgress, 'kind' | 'outcome'>): StatusEnd {
   if (write.kind === 'device') return write.outcome === 'failed' ? 'failed' : write.outcome === 'done' ? 'held' : 'done'
-  if (write.kind === 'build') return write.outcome === 'failed' ? 'failed' : 'done'
+  if (write.kind === 'build' || write.kind === 'attach') return write.outcome === 'failed' ? 'failed' : 'done'
   return write.outcome ?? 'done'
 }
 
 /** What a write did, in the past tense, or what it couldn't do. */
-function endedText(kind: Exclude<LongWriteKind, 'device' | 'build'>, total: number, failed: boolean): string {
+function endedText(kind: Exclude<LongWriteKind, 'device' | 'build' | 'attach'>, total: number, failed: boolean): string {
   // A reload from outside: the files changed already, so a failure leaves them so, and the index as it was.
   if (kind === 'outside') {
     const what = total === 0 ? 'what changed outside Aleph' : `${amount(total, 'nodes')} changed outside Aleph`

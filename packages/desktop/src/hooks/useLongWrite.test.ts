@@ -327,3 +327,34 @@ describe('the quiet line of another device’s large change', () => {
     expect(watch.hear(at(2, 1, 1000), 3_000)).toBeNull()
   })
 })
+
+// Backlog #1901: files picked from a folder a sync service keeps online only download as they are read.
+describe('the quiet line of files being attached', () => {
+  const attach = (done: number, total: number, extra: Partial<LongWriteProgress> = {}): LongWriteProgress => ({
+    ...at(-1, done, total, false, 'attach'),
+    blocking: false,
+    cancellable: false,
+    ...extra,
+  })
+
+  it('counts the files, or names the one, and leaves at once when they are in', () => {
+    expect(longWriteText(attach(0, 1))).toBe('Attaching 1 file…')
+    expect(longWriteText(attach(1, 3))).toBe('Attaching 1 of 3 files…')
+    expect(longWriteText(attach(3, 3, { ended: true, outcome: 'done' }))).toBe('Attached 3 files')
+    expect(longWriteEnd(attach(3, 3, { ended: true, outcome: 'done' }))).toBe('done')
+  })
+
+  it('says they couldn’t be, and what to try, holding as a failure does', () => {
+    expect(longWriteText(attach(0, 1, { ended: true, outcome: 'failed' }))).toBe('Couldn’t attach 1 file. If it isn’t downloaded yet, go online and try again.')
+    expect(longWriteText(attach(1, 3, { ended: true, outcome: 'failed' }))).toBe(
+      'Couldn’t attach 3 files. If they aren’t downloaded yet, go online and try again.',
+    )
+    expect(longWriteEnd(attach(0, 1, { ended: true, outcome: 'failed' }))).toBe('failed')
+  })
+
+  it('shows once it has run 0.3 s, however little is left', () => {
+    const watch = new LongWriteWatch()
+    expect(watch.hear(attach(0, 1), 1_000)).toBeNull()
+    expect(watch.hear(attach(0, 1), 1_300)).toEqual(attach(0, 1))
+  })
+})

@@ -12,9 +12,11 @@
  * another device's large change, taken in from its log (EA15d part 5); the
  * only kind that is not yours. `build`: the text of many rows built from
  * their tag's formula (docs/plans/built-text.md, D9), Aleph's upkeep of
- * your edit. These two block nothing.
+ * your edit. These two block nothing. `attach`: files you picked, copied into
+ * `assets/`, which a sync service may have to download first; it counts files,
+ * and blocks nothing.
  */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build'
+export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build' | 'attach'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {
@@ -42,8 +44,8 @@ export interface LongWriteProgress {
   outcome?: LongWriteOutcome
   /**
    * Whether the window shuts while it runs (EA15d part 5, §4.3): true for
-   * every kind but `device`, whose line is quiet and leaves the window
-   * editable.
+   * every kind but `device`, `build` and `attach`, whose lines are quiet and
+   * leave the window editable.
    */
   blocking: boolean
   /**
