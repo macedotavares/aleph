@@ -38,7 +38,9 @@
 // Each list of children merges as a sequence: an insertion on either side
 // is kept, two at the same place keep both, Aleph's first, and a block
 // moved on one side moves. A block moved on both sides goes where Aleph
-// put it.
+// put it. So does one whose move, met by Aleph's, would leave rows under
+// one another and none under the root: Aleph puts Garden under Seeds as the
+// file puts Seeds under Garden, and Seeds stays (backlog #2109).
 //
 // Stars are written from the merged tree's depth, so a moved block takes
 // its new level.
@@ -363,6 +365,8 @@ interface Merge {
   readonly own: Map<string, string[]>
   /** The copy each conflicted block keeps beside it, by the block's key. */
   readonly copies: Map<string, string>
+  /** The blocks that stand where Aleph has them because the file's move gave way (`rootAll`). */
+  readonly stood: Set<string>
 }
 
 const isCopyKey = (key: string): boolean => key.startsWith('copy:') || key.startsWith('copy-note:')
@@ -452,6 +456,53 @@ function keepRooted(m: Merge, parentOf: Map<string, string>, key: string, side: 
   }
 }
 
+/** The first block from `key` up that comes round again, or undefined when the way up reaches a block of `rooted`; each block passed joins `path`. */
+function loopAbove(parentOf: ReadonlyMap<string, string>, key: string, rooted: ReadonlySet<string>, path: Set<string>): string | undefined {
+  let at = key
+  while (!rooted.has(at)) {
+    if (path.has(at)) return at
+    path.add(at)
+    at = parentOf.get(at) ?? ROOT
+  }
+  return undefined
+}
+
+/** Puts the first block of the loop through `start` that the file's side moved back where Aleph's side has it. False when there is none. */
+function openLoop(m: Merge, parentOf: Map<string, string>, start: string): boolean {
+  let at = start
+  do {
+    const above = parentOf.get(at) ?? ROOT
+    const po = m.o.parent.get(at)
+    const own = po === undefined ? above : nearestLiving(m, m.o, po)
+    if (own !== above) {
+      parentOf.set(at, own)
+      m.stood.add(at)
+      return true
+    }
+    at = above
+  } while (at !== start)
+  return false
+}
+
+/**
+ * Two moves, one a side, can put blocks under one another and none of them
+ * under the root. Aleph's move stands and the file's gives way, one at a
+ * time, until each block reaches the root: a loop always holds a move of the
+ * file's, since neither side's own tree has one.
+ */
+function rootAll(m: Merge, parentOf: Map<string, string>): void {
+  const rooted = new Set<string>([ROOT])
+  for (const key of parentOf.keys()) {
+    let path = new Set<string>()
+    let loop = loopAbove(parentOf, key, rooted, path)
+    while (loop !== undefined && openLoop(m, parentOf, loop)) {
+      path = new Set<string>()
+      loop = loopAbove(parentOf, key, rooted, path)
+    }
+    for (const k of path) rooted.add(k)
+  }
+}
+
 /** Where each block goes. */
 function parentsOf(m: Merge): Map<string, string> {
   const parentOf = new Map<string, string>()
@@ -469,6 +520,7 @@ function parentsOf(m: Merge): Map<string, string> {
     if (m.taken.has(po) || m.taken.has(pt)) stayed.push([key, side])
   }
   for (const [key, side] of stayed) keepRooted(m, parentOf, key, side)
+  rootAll(m, parentOf)
   return parentOf
 }
 
@@ -497,7 +549,9 @@ function mergedChildren(m: Merge, parentOf: ReadonlyMap<string, string>): Map<st
 
 /**
  * A block that lost its place in every merged list (both sides moved
- * around it) goes to its parent's end, so nothing is lost.
+ * around it) goes after the nearest row before it on a side that has it
+ * there, else to its parent's end, so nothing is lost. One the file's move
+ * gave way for (`rootAll`), first in Aleph's list, stays before the next row.
  */
 function placeLost(m: Merge, parentOf: ReadonlyMap<string, string>, children: Map<string, string[]>): void {
   const placed = new Set<string>([ROOT])
@@ -507,8 +561,11 @@ function placeLost(m: Merge, parentOf: ReadonlyMap<string, string>, children: Ma
     const side = m.o.parent.get(key) === p ? m.o : m.t
     const siblings = side.nodes.get(p)?.children ?? []
     const list = children.get(p) ?? present(children.get(ROOT))
-    const before = siblings.slice(0, Math.max(0, siblings.indexOf(key))).reverse().find((s) => list.includes(s))
-    list.splice(before === undefined ? list.length : list.indexOf(before) + 1, 0, key)
+    const at = siblings.indexOf(key)
+    const before = siblings.slice(0, Math.max(0, at)).reverse().find((s) => list.includes(s))
+    const after = !m.stood.has(key) ? undefined : siblings.slice(at + 1).find((s) => list.includes(s))
+    const next = after === undefined ? list.length : list.indexOf(after)
+    list.splice(before === undefined ? next : list.indexOf(before) + 1, 0, key)
     placed.add(key)
   }
 }
@@ -549,6 +606,7 @@ export function mergeOrg(base: string, ours: string, theirs: string, opts: Merge
     conflicts: [],
     own: new Map<string, string[]>(),
     copies: new Map<string, string>(),
+    stood: new Set<string>(),
   }
   liveLines(m)
   const parentOf = parentsOf(m)
