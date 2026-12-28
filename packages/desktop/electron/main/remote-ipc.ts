@@ -18,6 +18,7 @@ import { allow, allowed, instancesOf } from './remote/allowed.js'
 import { remoteClientOf } from './remote/client.js'
 import { readingOn } from './remote/gate.js'
 import { ownOf } from './remote/own.js'
+import { placedIn } from './remote/placed.js'
 import { makeRemote, type RemoteService, type YesList } from './remote/service.js'
 import type { Ctx } from './services/context.js'
 
@@ -91,6 +92,7 @@ function serviceNow(on: RemoteStart): RemoteService | null {
     clientOf: remoteClientOf(on.fetch),
     now,
     own: ownOf({ identityDir: join(on.dataDir, 'identity'), db: () => (on.getCtx() === ctx ? ctx.db : null) }),
+    placed: placedIn(() => (on.getCtx() === ctx ? ctx.db : null)),
     yes: yesListIn(on, folder),
     changed: (reference) => {
       tellWindows(on, REMOTE_CHANGED_CHANNEL, reference)

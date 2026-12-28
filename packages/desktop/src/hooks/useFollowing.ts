@@ -57,5 +57,7 @@ export async function placePublic(reference: RemoteReference, name: string, unde
     last?.placement.position ?? 'a0',
     last === undefined ? {} : { after: last.placement.position },
   )
+  // Its rows are read now, so the whole of it stays if its author stops sharing it.
+  void publishedCalls.remoteUnder(reference, reference.id, 0)
   showToast(PLACE_WORDS.done)
 }

@@ -122,8 +122,11 @@ describe('the words of a reference', () => {
 
   it('names the day of a state as the Calendar does, and the time of a copy read today', () => {
     const since = new Date(2026, 11, 24, 12).toISOString()
-    expect(words.stateLine(head('unpublished', { since }), NOW)).toBe('Ana Lima unpublished this node on Thursday, 24 December.')
-    expect(words.stateLine(head('left', { since, author: null }), NOW)).toBe('Its author left instance.test on Thursday, 24 December.')
+    expect(words.stateLine(head('unpublished', { since, row: null }), NOW)).toBe('Ana Lima unpublished this node on Thursday, 24 December.')
+    expect(words.stateLine(head('unpublished', { since }), NOW)).toBe(
+      'Ana Lima stopped sharing this node on Thursday, 24 December. This copy no longer changes.',
+    )
+    expect(words.stateLine(head('left', { since, author: null, row: null }), NOW)).toBe('Its author left instance.test on Thursday, 24 December.')
     expect(words.stateLine(head('unreachable'), NOW)).toBe('instance.test didn’t answer. This is the copy read on Thursday, 24 December.')
     expect(words.stateLine(head('unreachable', { readAt: new Date(2026, 11, 27, 9, 5).getTime() }), NOW)).toBe(
       'instance.test didn’t answer. This is the copy read at 09:05.',

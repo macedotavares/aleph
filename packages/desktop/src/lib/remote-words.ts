@@ -76,6 +76,9 @@ function factsOf(head: RemoteHead, now: number): Facts {
   }
 }
 
+/** After why, under a copy the reader keeps of a node its author stopped sharing. */
+const FROZEN = 'This copy no longer changes.'
+
 /** The line under a row for each state, or null for a state that draws the node as it is (or the web link it was). */
 const STATE_LINES: Record<RemoteState, (facts: Facts) => string | null> = {
   reading: () => null,
@@ -85,9 +88,9 @@ const STATE_LINES: Record<RemoteState, (facts: Facts) => string | null> = {
     readAt === null
       ? `${where} didn’t answer, so this node can’t be read yet. Aleph tries again when you come back to this page.`
       : `${where} didn’t answer. This is the copy read ${when(readAt, now)}.`,
-  unpublished: ({ Who, on }) => `${Who} unpublished this node${on}.`,
+  unpublished: ({ Who, on, readAt }) => (readAt === null ? `${Who} unpublished this node${on}.` : `${Who} stopped sharing this node${on}. ${FROZEN}`),
   withheld: ({ where }) => `${where} holds this node back, because the computer that signed it was removed from its author’s devices.`,
-  left: ({ Who, where, on }) => `${Who} left ${where}${on}.`,
+  left: ({ Who, where, on, readAt }) => `${Who} left ${where}${on}.${readAt === null ? '' : ` ${FROZEN}`}`,
   unchecked: () => 'This node’s signature doesn’t match its author’s key, so Aleph doesn’t show it.',
   removed: () => 'The computer that signed this node was removed from its author’s devices, so Aleph doesn’t show it.',
   newer: () => 'This node is written in a newer form than this Aleph reads. Update Aleph to read it.',

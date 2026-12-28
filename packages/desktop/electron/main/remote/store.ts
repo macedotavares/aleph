@@ -367,6 +367,10 @@ function dropMembers(db: Db, author: PublicKeyHex, id: string): number {
   return freed
 }
 
+/** The states that freeze the copy of a node the reader placed: its author stopped sharing it, or left. The copy is then the only one, so no limit takes it. */
+export const FREEZES: ReadonlySet<RemoteState> = new Set(['unpublished', 'left'])
+const NOT_FROZEN = `NOT (state IN ('unpublished', 'left') AND bytes > 0)`
+
 /**
  * Forgets the text of a node its author withdrew (unpublished, held back, or
  * left with no new place to follow): the blocks only it keeps go at once, and
@@ -401,13 +405,15 @@ export function makeRoom(
   { keep, authorMost = AUTHOR_BYTES_MOST, allMost = ALL_BYTES_MOST }: { keep: { author: PublicKeyHex; id: string }; authorMost?: number; allMost?: number },
 ): void {
   db.transaction(() => {
-    const oldestOfAuthor = statement(db, 'SELECT id FROM nodes WHERE author = ? AND id <> ? AND bytes > 0 ORDER BY looked_at LIMIT 1', { pluck: true })
+    const oldestOfAuthor = statement(db, `SELECT id FROM nodes WHERE author = ? AND id <> ? AND bytes > 0 AND ${NOT_FROZEN} ORDER BY looked_at LIMIT 1`, {
+      pluck: true,
+    })
     for (let held = keptBytes(db, keep.author); held > authorMost; ) {
       const id = oldestOfAuthor.get(keep.author, keep.id) as string | undefined
       if (id === undefined) break
       held -= dropNode(db, keep.author, id)
     }
-    const oldest = statement(db, 'SELECT author, id FROM nodes WHERE bytes > 0 AND (author <> ? OR id <> ?) ORDER BY looked_at LIMIT 1')
+    const oldest = statement(db, `SELECT author, id FROM nodes WHERE bytes > 0 AND ${NOT_FROZEN} AND (author <> ? OR id <> ?) ORDER BY looked_at LIMIT 1`)
     for (let held = keptBytes(db); held > allMost; ) {
       const node = oldest.get(keep.author, keep.id) as { author: PublicKeyHex; id: string } | undefined
       if (node === undefined) break
@@ -418,7 +424,7 @@ export function makeRoom(
 
 /** Forgets each node not looked at since `before`, one node a transaction, giving the main process back between them. */
 export async function dropUnasked(db: Db, before: number): Promise<void> {
-  const old = statement(db, 'SELECT author, id FROM nodes WHERE looked_at < ?').all(before) as Array<{ author: PublicKeyHex; id: string }>
+  const old = statement(db, `SELECT author, id FROM nodes WHERE looked_at < ? AND ${NOT_FROZEN}`).all(before) as Array<{ author: PublicKeyHex; id: string }>
   await eachInUnits(old, ({ author, id }) => {
     // The cache may have closed, or the node been looked at, while the others went.
     if (!db.open) return

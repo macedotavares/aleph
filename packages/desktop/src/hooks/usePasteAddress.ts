@@ -1,5 +1,5 @@
 import { useCallback, type MutableRefObject } from 'react'
-import { formatOrgLink, parseInviteLink } from '@aleph/shared'
+import { formatOrgLink, parseInviteLink, soleReference } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { getCursorOffset, getSelectionRange, insertPillAtCursor, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
@@ -74,6 +74,9 @@ export function usePasteAddress({ blockId, closeTypingRun, saveContent, saveTime
       updateTextEdit(blockId, linked, null)
       settleTextEdit(blockId, linked)
       void saveContent(linked)
+      // Alone on its row, the node is placed: its rows are read now, so the whole of it stays if its author stops sharing it.
+      const placed = soleReference(linked)
+      if (placed !== null) void publishedDataService.remoteUnder(placed, placed.id, 0)
     },
     [blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef],
   )

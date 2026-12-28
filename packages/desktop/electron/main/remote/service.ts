@@ -32,6 +32,7 @@ import {
 import type { ClientOf } from './client.js'
 import type { Own } from './own.js'
 import { contentOf, headOf, readHead, readUnder, underOf, type Reader } from './read.js'
+import type { Placed } from './placed.js'
 import { resolve } from './resolve.js'
 import { blockOf, childrenOf, dropUnasked, nodeOf, openRemoteDb, touchNode } from './store.js'
 
@@ -52,6 +53,8 @@ export interface RemoteOptions {
   now: () => number
   /** The reader's own live block for a reference, or null (D21). */
   own: Own
+  /** Whether the reader put the node in their outline, which keeps its text once its author stops sharing it. */
+  placed?: Placed
   yes: YesList
   /** Hears each reference whose kept copy or state a read changed. */
   changed: (reference: RemoteReference) => void
@@ -176,7 +179,7 @@ class RemoteReading implements RemoteService {
   private readonly reader: Reader
 
   constructor(private readonly o: RemoteOptions) {
-    this.reader = { clientOf: o.clientOf, now: o.now }
+    this.reader = { clientOf: o.clientOf, now: o.now, ...(o.placed === undefined ? {} : { placed: o.placed }) }
   }
 
   private opened(): Db {

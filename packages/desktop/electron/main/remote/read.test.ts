@@ -15,7 +15,7 @@ import { HOSTILE, publishAs, publishHostile, readingListRows, type HostileNodes,
 import { openTestCache, testReader, type TestCache } from '../../../test-support/remote-reading.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { headOf, readHead, readUnder, underOf } from './read.js'
-import { blockOf, keptBytes, nodeOf } from './store.js'
+import { blockOf, dropUnasked, keptBytes, makeRoom, nodeOf } from './store.js'
 
 const MIB = 1024 * 1024
 
@@ -98,6 +98,25 @@ describe('readHead', () => {
     expect(blockOf(cache.db, author.author, BOOKS[0] ?? '')).toBeNull()
     expect(keptBytes(cache.db, author.author)).toBe(0)
     expect(nodeOf(cache.db, author.author, LIST)).toMatchObject({ state: 'unpublished', blocks: 0 })
+  })
+
+  it('keeps the text of a node the reader placed when its author unpublishes it, and lets it go once the reader has not', async () => {
+    const author = await ana()
+    const reference = listOf(author)
+    await readUnder(cache.db, reference, LIST, reader())
+    const rows = underOf(cache.db, reference, LIST).rows.map((row) => row.content)
+
+    await author.unpublish(LIST)
+    const head = await readHead(cache.db, reference, { ...reader(), placed: () => true })
+
+    expect(head).toMatchObject({ state: 'unpublished', name: 'Reading list', row: { content: 'Reading list' } })
+    expect(underOf(cache.db, reference, LIST).rows.map((row) => row.content)).toEqual(rows)
+    makeRoom(cache.db, { keep: { author: author.author, id: 'another' }, authorMost: 0, allMost: 0 })
+    await dropUnasked(cache.db, Number.MAX_SAFE_INTEGER)
+    expect(headOf(cache.db, reference).row).not.toBeNull()
+
+    expect(await readHead(cache.db, reference, { ...reader(), placed: () => false })).toMatchObject({ state: 'unpublished', row: null })
+    expect(underOf(cache.db, reference, LIST).rows).toEqual([])
   })
 
   it('believes no unpublishing without its signed request, and then shows nothing and drops nothing', async () => {

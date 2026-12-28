@@ -36,9 +36,11 @@ import {
 import { eachInUnits } from '../published/units.js'
 import { cardName, checked, claimedName, releaseHolds, signerOf, unpublishedAt } from './check.js'
 import { askRemoval, refusalOf, type ClientOf, type RemoteClient, type Signer } from './client.js'
+import type { Placed } from './placed.js'
 import { mayFollow } from './resolve.js'
 import { fieldsOf, rowOf } from './rows.js'
 import {
+  FREEZES,
   authorOf,
   blockOf,
   childrenOf,
@@ -60,6 +62,8 @@ import {
 export interface Reader {
   clientOf: ClientOf
   now: () => number
+  /** Whether the reader put the node in their outline, which keeps its text when its author stops sharing it. */
+  placed?: Placed
 }
 
 /** The rows under a block as a read found them, and what the read found of that block. */
@@ -67,8 +71,16 @@ export type UnderRead = RemoteUnder & { state: RemoteState }
 
 /** The states in which the row shows the kept copy: the instance said nothing against it. */
 const SHOWS_COPY: ReadonlySet<RemoteState> = new Set(['reading', 'shown', 'unreachable'])
-/** The states in which the author withdrew the node, whose text then goes at once. */
+/** The states in which the author withdrew the node, whose text then goes at once, unless the reader placed it. */
 const WITHDRAWN: ReadonlySet<RemoteState> = new Set(['unpublished', 'withheld', 'left'])
+
+/**
+ * Whether the row shows a copy: the kept one, or the frozen one of a node its
+ * author stopped sharing after the reader placed it (rules 18 and 19 of
+ * docs/plans/network.md). What an instance holds back is never kept.
+ */
+const showsCopy = (db: Db, reference: RemoteReference, state: RemoteState): boolean =>
+  SHOWS_COPY.has(state) || (FREEZES.has(state) && keeps(db, reference, reference.id))
 
 const parsed = (signed: string): SignedBlock => JSON.parse(signed) as SignedBlock
 const signerKey = ({ person, device }: Signer): string => `${person}/${device}`
@@ -103,7 +115,7 @@ export function headOf(db: Db, reference: RemoteReference): RemoteHead {
   const node = nodeOf(db, reference.author, reference.id)
   if (node === null) return { reference, state: 'reading', row: null, name: null, author: null, readAt: null }
   const at = { ...reference, domain: node.domain }
-  const kept = SHOWS_COPY.has(node.state) ? blockOf(db, reference.author, reference.id) : null
+  const kept = showsCopy(db, reference, node.state) ? blockOf(db, reference.author, reference.id) : null
   const signed = kept?.signed == null ? null : parsed(kept.signed)
   return {
     reference,
@@ -140,7 +152,7 @@ export function contentOf(db: Db, reference: RemoteReference): string | null {
 export function underOf(db: Db, reference: RemoteReference, parentId: string): RemoteUnder {
   const none: RemoteUnder = { fields: [], rows: [], total: 0, over: 'none' }
   const node = nodeOf(db, reference.author, reference.id)
-  if (node !== null && !SHOWS_COPY.has(node.state)) return none
+  if (node !== null && !showsCopy(db, reference, node.state)) return none
   const parent = blockOf(db, reference.author, parentId)?.signed
   if (parent == null) return none
   const at = { ...reference, domain: node?.domain ?? reference.domain }
@@ -213,13 +225,21 @@ interface Refusal {
 
 /**
  * What a refused read of the node `reference` means, kept in the cache: the
- * state and its date, the text dropped when the author withdrew the node, and
+ * state and its date, the text dropped when the author withdrew the node and
+ * the reader hadn't placed it, and
  * the copy kept when the instance didn't answer. A release that names a new
  * place answers that place, for the caller to read there once.
  */
 function refused(
   db: Db,
-  { reference, domain, refusal, client, now }: { reference: RemoteReference; domain: string; refusal: Refusal; client: RemoteClient; now: number },
+  {
+    reference,
+    domain,
+    refusal,
+    client,
+    reader,
+    now,
+  }: { reference: RemoteReference; domain: string; refusal: Refusal; client: RemoteClient; reader: Reader; now: number },
 ): { moved: string } | RemoteState {
   const { author, id } = reference
   let state: RemoteState = refusalOf(refusal.code, client)
@@ -234,7 +254,7 @@ function refused(
     else since = release.released_at
   }
   putNode(db, { ...reference, domain, state, ...(state === 'unreachable' ? {} : { readAt: now }), ...(since === undefined ? {} : { since }) }, now)
-  if (WITHDRAWN.has(state)) dropNodeText(db, author, id)
+  if (WITHDRAWN.has(state) && !(FREEZES.has(state) && reader.placed?.(reference) === true)) dropNodeText(db, author, id)
   return state
 }
 
@@ -267,7 +287,7 @@ async function readNode(db: Db, reference: RemoteReference, reader: Reader, doma
   const client = reader.clientOf(domain)
   const answer = await client.readBlock({ params: { author, id } })
   if (!answer.ok) {
-    const state = refused(db, { reference, domain, refusal: answer, client, now })
+    const state = refused(db, { reference, domain, refusal: answer, client, reader, now })
     if (typeof state === 'string') return
     if (follow) {
       rememberMove(db, author, state.moved)
@@ -360,7 +380,7 @@ async function refusedTree(
   const { reference, parentId, domain, reader, follow } = at
   if (parentId !== reference.id) return { ...underOf(db, reference, parentId), state: refusalOf(refusal.code, client) }
   const now = reader.now()
-  const state = refused(db, { reference, domain, refusal, client, now })
+  const state = refused(db, { reference, domain, refusal, client, reader, now })
   if (typeof state === 'string') return { ...underOf(db, reference, parentId), state }
   rememberMove(db, reference.author, state.moved)
   if (!follow) {
