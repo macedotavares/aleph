@@ -1,5 +1,6 @@
 // Every sentence a page says (the N3 plan's section 4.10), written to `docs/voice-and-words.md`.
 
+import { contentToPlainText } from '@aleph/shared'
 import { html, type Html } from './html.js'
 
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -40,3 +41,20 @@ export const privateLink = (who: string): string => `This link opens a node ${wh
 export const OPEN_IN_ALEPH = 'Open in Aleph'
 
 export const getAleph = (place: string | Html): Html => html`No Aleph on this computer? Get it at ${place}.`
+
+export const PROPERTIES = 'Properties'
+export const DONE = 'Done'
+export const NOT_DONE = 'Not done'
+export const YES = 'Yes'
+export const NO = 'No'
+
+const TITLE_CHARS = 70
+
+/** A text as a title says it: plain, and cut by code points, so that no character is halved. The first slice bounds the work. */
+export const cutText = (content: string): string =>
+  Array.from(contentToPlainText(content).slice(0, TITLE_CHARS * 2))
+    .slice(0, TITLE_CHARS)
+    .join('')
+
+/** What a screen reader calls the control that folds what is under a row. */
+export const under = (text: string): string => `Under ${text}`

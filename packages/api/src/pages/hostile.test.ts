@@ -26,8 +26,14 @@ const HOSTILE = [
 /** What stands in each field of the page that the others are held against. */
 const PLAIN = 'x'
 
-const ELEMENTS = 'html head meta title link body main h1 dl dt dd ul li p a bdi strong em u s mark code pre blockquote footer input span'.split(' ')
-const ATTRIBUTES = 'lang charset name content rel href type class disabled checked data-header'.split(' ')
+const ELEMENTS =
+  'html head meta title link body main h1 dl dt dd ul li p a bdi strong em u s mark code pre blockquote footer span article details summary div svg path circle rect'.split(
+    ' ',
+  )
+const ATTRIBUTES =
+  'lang charset name content rel href type class data-header aria-label role aria-hidden open data-code viewBox width height d fill stroke stroke-linecap transform cx cy r x y rx as crossorigin'.split(
+    ' ',
+  )
 
 let instance: Awaited<ReturnType<typeof startTestInstance>>
 
@@ -37,17 +43,21 @@ interface Read {
   links: string[]
   /** The values of the `data-header` attributes, the one place a row's text is an attribute. */
   headers: string[]
+  /** The names on the tags' chips. */
+  tags: string[]
   text: string
 }
 
 function read(page: string): Read {
-  const found: Read = { shape: [], links: [], headers: [], text: '' }
+  const found: Read = { shape: [], links: [], headers: [], tags: [], text: '' }
   const visit = (node: DefaultTreeAdapterMap['node']): void => {
     if ('tagName' in node) {
       found.shape.push(`${node.tagName}[${node.attrs.map((attr) => attr.name).join()}]`)
       found.links.push(...node.attrs.filter((attr) => attr.name === 'href').map((attr) => attr.value))
       found.headers.push(...node.attrs.filter((attr) => attr.name === 'data-header').map((attr) => attr.value))
     }
+    if ('tagName' in node && node.attrs.some((attr) => attr.value === 'block-tag-name'))
+      found.tags.push(node.childNodes.map((child) => ('value' in child ? child.value : '')).join(''))
     if (node.nodeName === '#comment') found.shape.push('#comment')
     if ('value' in node) found.text += node.value
     if ('childNodes' in node) node.childNodes.forEach(visit)
@@ -146,7 +156,8 @@ describe('a stranger’s text on a page', () => {
       const shown = text.replaceAll('\u0000', '')
       expect(node.page.text).toContain(shown)
       // The five parts, on the node and again on its row: the note, the tag and the icon as text, the header as its attribute.
-      for (const part of [shown, `#${shown}`, iconOf(text).replaceAll('\u0000', '')]) expect(node.page.text.split(part).length, text).toBeGreaterThan(2)
+      expect(node.page.tags).toEqual([shown, shown])
+      for (const part of [shown, iconOf(text).replaceAll('\u0000', '')]) expect(node.page.text.split(part).length, text).toBeGreaterThan(2)
       expect(node.page.headers).toEqual([text.replaceAll('\u0000', '\uFFFD')])
       const marks = await get(`/@ana/marks-${at}`)
       expect(marks.status).toBe(200)

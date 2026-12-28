@@ -20,15 +20,15 @@ Showing 50 of 1266, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 44 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 31 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 31 files
 - `nowDate` (function) packages/shared/src/clock.ts, 31 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 28 files
@@ -57,18 +57,22 @@ Showing 50 of 1266, most imported first.
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
+- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
-- `IdentityView` (type) packages/shared/src/types/identity.ts, 14 files
 
 ## packages/look
 
-Showing 3 of 3, most imported first.
+Showing 7 of 7, most imported first.
 
-- `GLYPHS` (const) packages/look/src/glyphs.ts, 1 file
-- `Shape` (type) packages/look/src/glyphs.ts, 1 file
-- `TAG_BOX` (const) packages/look/src/glyphs.ts, 1 file
+- `GLYPHS` (const) packages/look/src/glyphs.ts, 3 files
+- `GlyphName` (type) packages/look/src/glyphs.ts, 2 files
+- `Shape` (type) packages/look/src/glyphs.ts, 2 files
+- `TAG_BOX` (const) packages/look/src/glyphs.ts, 2 files
+- `CHECK` (const) packages/look/src/glyphs.ts, 1 file
+- `CHEVRON` (const) packages/look/src/glyphs.ts, 1 file
+- `GLOBE` (const) packages/look/src/glyphs.ts, 1 file
 
 ## packages/org
 
@@ -147,23 +151,23 @@ Showing 25 of 134, most imported first.
 
 ## packages/api
 
-Showing 15 of 69, most imported first.
+Showing 15 of 89, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 9 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 8 files
+- `Html` (class) packages/api/src/pages/html.ts, 6 files
 - `Store` (type) packages/api/src/db/store.ts, 6 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 6 files
+- `html` (function) packages/api/src/pages/html.ts, 6 files
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 5 files
 - `Services` (interface) packages/api/src/routers/types.ts, 5 files
 - `refuse` (const) packages/api/src/services/result.ts, 5 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 4 files
 - `Signers` (type) packages/api/src/services/signers.ts, 4 files
-- `Html` (class) packages/api/src/pages/html.ts, 3 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 3 files
+- `PageAnswer` (interface) packages/api/src/http/respond.ts, 3 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 3 files
-- `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
-- `html` (function) packages/api/src/pages/html.ts, 3 files
-- `makeBlockTree` (function) packages/api/src/services/block-tree.ts, 3 files
+- `boxHtml` (function) packages/api/src/pages/glyph.ts, 3 files
 
 ## packages/relay
 

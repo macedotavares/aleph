@@ -1,0 +1,332 @@
+/* The page of a published node (docs/plans/published-page.md, step 6): the app's
+   faces, tokens and rows, then what a page has of its own. */
+@import '@aleph/look/faces.css';
+@import '@aleph/look/tokens.css';
+@import '@aleph/look/outline.css';
+
+:root {
+  color-scheme: light dark;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+/* The corners are cut for the squircle (D137, x1.84): a browser that draws round corners takes the round radii. */
+@supports not (corner-shape: squircle) {
+  :root {
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+  }
+}
+code.inline-code {
+  padding-inline: calc(1ch + var(--tracking-code-mark));
+}
+.web-link-globe {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  margin-inline-end: 0.27em;
+  opacity: 0.7;
+}
+.block-tag:not(.block-tag--readonly) {
+  cursor: default;
+}
+.block-tag:not(.block-tag--readonly):hover::before {
+  left: 0;
+}
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  letter-spacing: var(--type-body-tracking);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  overflow-wrap: anywhere;
+}
+main {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 56px 24px 48px;
+}
+a:focus-visible,
+summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+.inline-link,
+.web-link {
+  text-decoration: none;
+}
+ul.outline-item-children,
+ul.outline {
+  list-style: none;
+  margin: 0;
+}
+ul.outline {
+  padding: 0;
+}
+h1.hoist-title {
+  min-width: 0;
+}
+p.block-note--title {
+  white-space: normal;
+}
+.task-checkbox {
+  cursor: default;
+}
+.task-checkbox:not(.is-done):hover {
+  border-color: var(--ink-faint);
+}
+.block-tag-name {
+  cursor: default;
+  position: relative;
+  top: 0.5px;
+}
+.outline-item-row {
+  padding-right: 0;
+}
+.outline-item-bullet {
+  cursor: default;
+}
+/* Folding: the row's text first, then a details whose summary stands on the row's bullet. */
+.outline-item:not(.block-properties-item) > details > summary {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  list-style: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  border-radius: var(--radius-md);
+}
+.outline-item:not(.block-properties-item) > details > summary::-webkit-details-marker {
+  display: none;
+}
+.outline-item:not(.block-properties-item) > details > summary::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--bullet-rest, var(--ink-ghost));
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+.outline-item:not(.block-properties-item) > details:not([open]) > summary::before {
+  opacity: 0.3;
+}
+@media (hover: hover) {
+  .outline-item:not(.block-properties-item) > details > summary:hover::before {
+    opacity: 0.18;
+  }
+  .outline-item:not(.block-properties-item) > details:not([open]) > summary:hover::before {
+    opacity: 0.42;
+  }
+}
+/* The guide beside a row's own wrapped lines and note, which the app keys on its own child list. */
+.outline-item:has(> details[open]) > .outline-item-row::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  width: 1px;
+  top: calc(var(--row-first-line-center) + 8px);
+  bottom: -1px;
+  background: var(--surface-active);
+}
+details > .block-properties-item {
+  margin-left: 24px;
+  position: relative;
+}
+.outline-item > details[open]:has(> .block-properties-item)::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 28px;
+  bottom: 0;
+  width: 1px;
+  background: var(--surface-active);
+}
+.block-properties-item > details > summary {
+  list-style: none;
+  width: fit-content;
+}
+.block-properties-item > details > summary::-webkit-details-marker {
+  display: none;
+}
+.block-properties-item > details[open] .disclosure-toggle-icon {
+  transform: rotate(90deg) translateX(-0.0625em);
+}
+/* A block with code has its first line lower. */
+.outline-item:not(.block-properties-item):has(> .is-code-block) > details > summary {
+  top: 9px;
+}
+dl.property-table {
+  margin: 4px 0 6px 0;
+}
+.block-properties-item {
+  margin-bottom: 8px;
+}
+dt.property-table-key,
+dd.property-table-values {
+  margin: 0;
+  padding: 6px 10px;
+}
+dt.property-table-key {
+  gap: 8px;
+  color: var(--ink);
+}
+dt.property-table-key > svg {
+  margin-top: 3px;
+  color: var(--ink-faint);
+  flex: none;
+}
+@container property-table (width < 27em) {
+  .property-table-row {
+    flex-direction: column;
+  }
+  dt.property-table-key {
+    flex: none;
+    padding-bottom: 0;
+  }
+  dd.property-table-values {
+    flex: none;
+    padding: 0 10px 6px 34px;
+  }
+}
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root {
+      interpolate-size: allow-keywords;
+    }
+    .outline-item > details::details-content {
+      height: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        height var(--motion-base) var(--ease-out),
+        opacity var(--motion-base) var(--ease-out),
+        content-visibility var(--motion-base) allow-discrete;
+    }
+    .outline-item > details[open]::details-content {
+      height: auto;
+      opacity: 1;
+    }
+  }
+}
+footer {
+  margin-top: 56px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--type-caption-size);
+  line-height: 1.6;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+footer p {
+  margin: 0;
+}
+footer a {
+  color: inherit;
+}
+@media (max-width: 520px) {
+  main {
+    padding: 32px 16px 40px;
+  }
+}
+@media print {
+  main {
+    max-width: none;
+    padding: 0;
+  }
+  footer a {
+    display: none;
+  }
+}
+pre.block-editor-input,
+blockquote.block-editor-input {
+  margin: 0;
+}
+.has-inline-tags > span.block-editor-input {
+  display: inline;
+  padding: 0;
+}
+dd .task-checkbox {
+  margin: 4px 0 0;
+}
+ul.outline {
+  margin-top: 8px;
+}
+/* A small emoji stands low and to the left in browsers newer than the app's: drawn at twice the size and scaled, it stands where the app's does. */
+.node-icon--row {
+  font-size: 30px;
+  width: 37.5px;
+  height: 30px;
+  scale: 0.5;
+  transform-origin: 0 0;
+  margin-right: calc(4px - 18.75px);
+  margin-bottom: -15px;
+  translate: 0 -0.25px;
+}
+/* The count of done tasks, the app's own ::after as an element: the app's rule gains this name. */
+.task-count {
+  display: inline-block;
+  margin-left: var(--space-3);
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.outline-item:not(.block-properties-item) > details > summary::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+@media print {
+  :root {
+    color-scheme: light;
+  }
+}
+
+/* A state's sentence, and the offer to open a private link in Aleph. */
+main > p,
+#link > p {
+  margin: 0 0 var(--space-4);
+}
+main > p a,
+#link .about a {
+  color: var(--link, var(--accent));
+}
+a.open {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--on-accent, white);
+  text-decoration: none;
+}
+#link .about {
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+.is-long > .outline-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
+  overflow-clip-margin: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .outline-item:not(.block-properties-item) > details > summary::before {
+    transition: none;
+  }
+}

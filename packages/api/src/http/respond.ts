@@ -8,7 +8,7 @@ import { ERROR_MESSAGES, ERROR_STATUS } from '@aleph/shared/instance-api'
 export interface PageAnswer {
   status: number
   headers: Record<string, string>
-  body: string
+  body: string | Uint8Array
 }
 
 /** On every answer: any site may read it, and a browser takes its type as told and tells no one where it came from. */

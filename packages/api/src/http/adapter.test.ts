@@ -99,7 +99,8 @@ describe('matching a request to its route', () => {
   it('gives a browser’s paths to the pages, and answers `not-found` where there is none', async () => {
     const page = await call('/@ana/node')
     expect([page.status, page.headers.get('content-type')]).toEqual([404, 'text/html; charset=utf-8'])
-    expect((await call('/assets/page.css')).status).toBe(200)
+    expect((await call('/assets/link.js')).status).toBe(200)
+    expect(await refusal(call('/assets/page.css'))).toEqual([404, 'not-found'])
     for (const path of ['/@ana', '/@ana/node/more', '/@ana/']) expect(await refusal(call(path))).toEqual([404, 'not-found'])
   })
 })
