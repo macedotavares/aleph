@@ -796,11 +796,11 @@ export async function createBlock(
   opts: NewRowOpts = {},
 ): Promise<BlockWithPlacement> {
   return invoke<BlockWithPlacement>('create_block', {
-    content,
-    blockType,
-    parentId,
-    position,
-    ...opts,
+    content, blockType, parentId, position,
+    ...(opts.origin !== undefined ? { origin: opts.origin } : {}),
+    ...(opts.after !== undefined ? { after: opts.after } : {}),
+    ...(opts.before !== undefined ? { before: opts.before } : {}),
+    ...(opts.end !== undefined ? { end: opts.end } : {}),
   })
 }
 
