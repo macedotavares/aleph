@@ -31,6 +31,8 @@ export interface ProxyInstance {
    * fills it with an answer it saw earlier.
    */
   replay: Map<string, Replayed>
+  /** How long each request waits before it is forwarded, for a test that acts while a read is on its way. */
+  delayMs: number
   stop(): Promise<void>
 }
 
@@ -47,6 +49,7 @@ async function forward(request: IncomingMessage, response: ServerResponse, to: s
   const url = request.url ?? '/'
   const path = new URL(url, proxy.origin).pathname
   proxy.counts.set(path, (proxy.counts.get(path) ?? 0) + 1)
+  if (proxy.delayMs > 0) await new Promise((done) => setTimeout(done, proxy.delayMs))
   const replayed = proxy.replay.get(path)
   if (replayed !== undefined) {
     response.writeHead(replayed.status, { 'content-type': 'application/json' }).end(JSON.stringify(replayed.json))
@@ -74,6 +77,7 @@ export async function startProxyInstance(instance: Pick<ScratchInstance, 'origin
     counts: new Map(),
     tamper: null,
     replay: new Map(),
+    delayMs: 0,
     async stop(): Promise<void> {
       if (!server.listening) return
       const closed = once(server, 'close')
