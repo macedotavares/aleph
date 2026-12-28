@@ -661,3 +661,18 @@ test('a long sorted list, read by window, keeps the rows added deep in it where 
     await ws.close()
   }
 })
+
+test('grouped: Tab on a selection keeps each row in its group, under the row shown above it there', async () => {
+  const ws = await launchWith(fruit(VIEWS.grouped))
+  try {
+    const { page } = ws
+    await openFruit(page)
+    // Shown: Pear and Medlar, to do, then Apple, doing. The file holds Apple between the two.
+    await selectRows(page, 'Medlar', 1)
+    expect(await firstFrame(page, 'Tab')).toEqual(['Pear', 'Apple'])
+    await expect.poll(() => inFile(ws)).toEqual(['Pear', 'Apple'])
+    expect(workspaceText(ws.dir)).toMatch(/^\*{5} Medlar$/m)
+  } finally {
+    await ws.close()
+  }
+})

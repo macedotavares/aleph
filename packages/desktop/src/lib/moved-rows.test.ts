@@ -84,4 +84,25 @@ describe('Tab and Shift+Tab where a list has a view', () => {
     expect([...at].sort()).toEqual(at)
     expect(at.every((p) => p > 'a1' && p < 'a2')).toBe(true)
   })
+
+  it('a selection’s Tab in a grouped list goes under the row above in its group, and nowhere at a group’s top', () => {
+    const inGroup = (id: string, position: string, rank: number, key: string) => ({
+      ...row(id, 'home', position),
+      view: { rank, sorted: false, group: { key, label: key, nodeId: null } },
+    })
+    // The file holds fig, date, plum, lime; the view shows fig and plum as to do, date and lime as done.
+    const [fig, date, plum, lime] = [
+      inGroup('fig', 'a0', 0, 'todo'),
+      inGroup('date', 'a1', 2, 'done'),
+      inGroup('plum', 'a2', 1, 'todo'),
+      inGroup('lime', 'a3', 3, 'done'),
+    ]
+    const grouped = (key: string) => (key === 'home' ? [fig, date, plum, lime] : [])
+    const into = tabSelectionAtKey([plum, lime], new Set(['p-plum', 'p-lime']), grouped, none)
+    expect(into?.edit.ops).toMatchObject([
+      { blockId: 'plum', to: { parentId: 'fig' } },
+      { blockId: 'lime', to: { parentId: 'date' } },
+    ])
+    expect(tabSelectionAtKey([date, lime], new Set(['p-date', 'p-lime']), grouped, none)).toBeNull()
+  })
 })

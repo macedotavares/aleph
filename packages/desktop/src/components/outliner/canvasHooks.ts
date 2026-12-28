@@ -737,6 +737,7 @@ export function useSelectionActions(
             lastHeld.set(target.block.id, own.block.id)
           }
         })
+        if (touched.size === 0) ringRowBell(model.known().find((r) => keys.has(r.key) && r.el !== null)?.el) // at a list's or a group's top, as a row's Tab
         // The rows they went under open in the commit: their lists are read with it.
         bump([...touched].map((id) => `children:${id}`))
       })
