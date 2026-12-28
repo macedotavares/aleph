@@ -72,7 +72,7 @@ Showing 3 of 3, most imported first.
 
 ## packages/org
 
-Showing 40 of 140, most imported first.
+Showing 40 of 141, most imported first.
 
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 20 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
@@ -96,7 +96,6 @@ Showing 40 of 140, most imported first.
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
-- `extractInlineLinks` (function) packages/org/src/property-values.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `scanSections` (function) packages/org/src/sections.ts, 4 files
 - `HeadingCut` (class) packages/org/src/cut.ts, 3 files
@@ -107,13 +106,14 @@ Showing 40 of 140, most imported first.
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
+- `labelAsText` (const) packages/org/src/links.ts, 3 files
 - `libraryFile` (function) packages/org/src/folder.ts, 3 files
+- `linkedNames` (function) packages/org/src/property-values.ts, 3 files
 - `monthFile` (function) packages/org/src/folder.ts, 3 files
 - `parseFragment` (function) packages/org/src/fragment.ts, 3 files
 - `parseOrgLink` (function) packages/org/src/links.ts, 3 files
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
-- `placementKey` (function) packages/org/src/serialize-types.ts, 3 files
 
 ## packages/api
 

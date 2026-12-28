@@ -75,7 +75,7 @@ export {
   type OrgTagTask,
 } from './types.js'
 export { parseHeadingTags } from './heading-tags.js'
-export { extractInlineLinks, parsePropertyValues } from './property-values.js'
+export { extractInlineLinks, linkedNames, parsePropertyValues } from './property-values.js'
 export { escapeNoteLine, normalizeNote, noteBodyLines, unescapeNoteLine } from './note.js'
 export { escapeSrcLine, srcBlockLines, unescapeSrcLine } from './src-block.js'
 export { isQuoteBegin, isQuoteEnd, joinQuoteLines, quoteBlockLines } from './quote-block.js'

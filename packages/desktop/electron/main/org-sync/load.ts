@@ -10,13 +10,13 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present, now as clockNow } from '@aleph/shared'
+import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present, now as clockNow, escapeOrgLabel } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
 import {
-  extractInlineLinks,
   indexToKey,
+  linkedNames,
   parsePreamble,
   parsePlacementLine,
   resolveDrawerKey,
@@ -1174,7 +1174,7 @@ function namedTime(db: Database, id: string): number | null {
 }
 
 /**
- * A row for a block something names with no heading: its label, and a
+ * A row for a block something names with no heading: its label as a row's text, and a
  * Library entry when a text links it (pass 5). False when it has one.
  */
 export function makeStub(db: Database, uuid: string, label: string, withLibrary: boolean, now: number): boolean {
@@ -1218,7 +1218,7 @@ export function settleUnheadedBlocks(
     const contentLinked = new Map<string, string>()
     for (const row of statement(db, 'SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (kind IS NULL OR kind != ?)')
       .all(CODE_KIND) as Array<{ content: string }>) {
-      for (const [uuid, label] of extractInlineLinks(row.content)) {
+      for (const [uuid, label] of linkedNames(row.content)) {
         if (!contentLinked.has(uuid)) contentLinked.set(uuid, label)
       }
     }
@@ -1237,8 +1237,8 @@ export function settleUnheadedBlocks(
     for (const [uuid, label] of propLinked) {
       if (contentLinked.has(uuid) || (label === '' && bareNamed.has(uuid) && keepBareValueAsText(db, uuid, trashedSet, behind))) continue
       // A node a rename's catch-up left behind takes the name its note gives: its holders' labels
-      // read its old name here and its new one there, whichever a load reads first (EA15b part 2d).
-      createStub(uuid, behind?.get(uuid)?.name ?? label, false)
+      // read its old name here and its new one there (EA15b part 2d). A value's label is plain, and takes its escape (#1860).
+      createStub(uuid, behind?.get(uuid)?.name ?? escapeOrgLabel(label), false)
     }
   }
 

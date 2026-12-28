@@ -215,7 +215,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // It moves again without a raise with migration v73 (backlog #2139): a field's options are kept as block nodes, where
 // they had a kind of their own, and v25's triggers for them go. The migration builds every kept graph again at its first
 // settle, so a kept index holds what a load builds.
-const RECORDED = { version: 66, digest: 'd91ba66cd326dce0' }
+// Version 67 (backlog #1860): a node made for a link or a value whose node has no heading takes the label as a row's
+// text that reads as it (`linkedNames`, `escapeOrgLabel`), where 66 took its characters as they stood, so one that only
+// looked like markup read as markup. The corpus holds no such label, so the digest stays.
+const RECORDED = { version: 67, digest: 'd91ba66cd326dce0' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
