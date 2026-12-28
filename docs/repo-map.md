@@ -147,7 +147,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2259, most imported first.
+Showing 60 of 2260, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 177 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 176 files
@@ -204,11 +204,11 @@ Showing 60 of 2259, most imported first.
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
+- `recordFile` (function) packages/desktop/electron/main/workspace-files.ts, 8 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 8 files
-- `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 7 files
 
 ## packages/desktop/src
 

@@ -273,6 +273,22 @@ describe('a reload’s rebuild with a file kept online only (#1420)', () => {
     expect(isMadeDataless(month())).toBe(true)
   })
 
+  it('after a quit that merged an edit with one made outside Aleph, takes Aleph’s copy of a month that went online only since (#2116)', async () => {
+    const s = await startedWithMonth(false)
+    updateBlock(ctxOf(s), OTHER, 'Typed just before the quit', null)
+    dropHomeOutside()
+    s.close()
+    session = null
+    // The quit wrote the merge, and the month has nothing new to say.
+    expect(readFileSync(org, 'utf8')).toContain('A row typed in another editor')
+    expect(readFileSync(org, 'utf8')).toContain('Typed just before the quit')
+    evictBytes(month())
+    const again = await started()
+    expect(contentsOf(again)).toEqual(expect.arrayContaining(['A row typed in another editor', 'Typed just before the quit', 'A page of October']))
+    expect(downloadReads(month())).toBe(0)
+    expect(isMadeDataless(month())).toBe(true)
+  })
+
   it('is put off while a changed file is away, the index open and the unsaved edit whole, and lands once it is back', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
