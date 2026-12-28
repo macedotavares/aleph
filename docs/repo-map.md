@@ -54,13 +54,13 @@ Showing 50 of 1269, most imported first.
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
+- `RemoteReference` (interface) packages/shared/src/types/remote.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
-- `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 
 ## packages/look
 
@@ -281,7 +281,7 @@ Showing 60 of 2478, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2571, most imported first.
+Showing 60 of 2576, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 75 files
@@ -297,8 +297,8 @@ Showing 60 of 2571, most imported first.
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 23 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 21 files
+- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
-- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 19 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 19 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 18 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
@@ -339,7 +339,7 @@ Showing 60 of 2571, most imported first.
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 10 files
+- `publishedCalls` (const) packages/desktop/src/hooks/usePublished.ts, 10 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 10 files
 - `tween` (function) packages/desktop/src/lib/motion.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
-- `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files

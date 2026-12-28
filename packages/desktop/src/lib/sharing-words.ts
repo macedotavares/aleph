@@ -5,6 +5,8 @@
 import { parseInviteLink, type IdentityView, type SharingFailure } from '@aleph/shared'
 
 export const NAME_LABEL = 'Your name, as others see it'
+/** A public node's address that nothing answers for. */
+export const PAGE_AWAY = 'There is no public node at that address now, or its instance doesn’t answer.'
 export const LINK_PLACEHOLDER = 'Paste the link…'
 export const JOIN_PALETTE = 'Open a link to a node…'
 const NO_RELAY_LINE = 'Add a relay in Settings › Sharing before you share.'

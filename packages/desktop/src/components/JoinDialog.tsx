@@ -4,11 +4,13 @@
 // and does them; what follows a request is `useJoinLanding`.
 
 import { useState } from 'react'
-import type { SharedJoin } from '@aleph/shared'
+import { parseInviteLink, parsePageAddress, type SharedJoin } from '@aleph/shared'
+import { readPage } from '../hooks/useFollowing.js'
 import { useJoinDialog, type JoinWindow } from '../hooks/useJoinDialog.js'
-import { LINK_PLACEHOLDER, NAME_LABEL, endedLine, waitingLine } from '../lib/sharing-words.js'
+import { LINK_PLACEHOLDER, NAME_LABEL, PAGE_AWAY, endedLine, waitingLine } from '../lib/sharing-words.js'
 import { Button } from './buttons/Button.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
+import { PublicNodeDialog, type OpenedPage } from './PublicNode.js'
 import { SharingField } from './SharingField.js'
 import { EMPTY_DRAFT, IdentityError, PassphraseFields, draftError, draftReady, type PassphraseDraft } from './settings/PassphraseDialog.js'
 
@@ -75,21 +77,41 @@ function JoinBody({
 
 export function JoinDialog({ link, onHeld, onClose }: { link: string; onHeld?: (link: string) => void; onClose: () => void }) {
   const join = useJoinDialog(link, onHeld)
+  // A public node's own address: anyone reads it, with nothing set up.
+  const isPage = parseInviteLink(join.link.trim()) === null && parsePageAddress(join.link.trim()) !== null
+  const [page, setPage] = useState<OpenedPage | null>(null)
   // Someone new, on a computer with no key store: the passphrase that locks the key made for them (rule 26 of docs/plans/network.md).
   const [draft, setDraft] = useState<PassphraseDraft>(EMPTY_DRAFT)
   const [mismatch, setMismatch] = useState<string | null>(null)
-  const canSend = join.canSend && (!join.needsPassphrase || draftReady('choose', draft))
+  const canSend = isPage || (join.canSend && (!join.needsPassphrase || draftReady('choose', draft)))
   const send = () => {
     if (!canSend) return
+    if (isPage) {
+      setMismatch(null)
+      void readPage(join.link.trim()).then((read) => {
+        if (read === null) setMismatch(PAGE_AWAY)
+        else setPage(read)
+      })
+      return
+    }
     const wrong = join.needsPassphrase ? draftError('choose', draft) : null
     setMismatch(wrong)
     if (wrong === null) join.send(join.needsPassphrase ? draft.first : null)
   }
+  if (page !== null) return <PublicNodeDialog page={page} onClose={onClose} />
   if (!join.ready) return null
   return (
     <ConfirmDialog
       title="Open a link"
-      body={<JoinBody join={join} draft={draft} onDraft={setDraft} onSend={send} mismatch={mismatch} />}
+      body={
+        <JoinBody
+          join={isPage ? { ...join, needsName: false, needsPassphrase: false, line: null } : join}
+          draft={draft}
+          onDraft={setDraft}
+          onSend={send}
+          mismatch={mismatch}
+        />
+      }
       confirmLabel="Open"
       cancelLabel="Close"
       confirmDisabled={!canSend}

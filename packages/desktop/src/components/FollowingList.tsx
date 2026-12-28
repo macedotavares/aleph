@@ -13,31 +13,9 @@ import { shareIpc } from '../lib/shared-ipc.js'
 import { Button } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
 import { EmptyState } from './EmptyState.js'
-import { OutlineItem } from './OutlineItem.js'
-import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
 import { PlaceButton } from './PlaceButton.js'
-import { RemoteRows } from './RemoteRows.js'
-
-/** The node's rows, as its author released them. */
-function OpenNode({ node }: { node: PublicNode }) {
-  const place = `following:${node.reference.author}:${node.reference.id}`
-  return (
-    <OutlinerShell collapseStorageKey={null} readOnly className="outliner network-reading">
-      <RemoteRows
-        host={{ blockId: place, placementId: place, place }}
-        parentBlockId=""
-        ancestorIds={[]}
-        tagContext={null}
-        onHoist={() => undefined}
-        reference={node.reference}
-        parentId={node.reference.id}
-        depth={1}
-        Row={OutlineItem}
-      />
-    </OutlinerShell>
-  )
-}
+import { PublicRows } from './PublicNode.js'
 
 function PublicRow({ node, onOpen }: { node: PublicNode; onOpen: (node: PublicNode) => void }) {
   const [open, setOpen] = useState(false)
@@ -64,10 +42,10 @@ function PublicRow({ node, onOpen }: { node: PublicNode; onOpen: (node: PublicNo
           label={PLACE_WORDS.button}
           field={PLACE_WORDS.field}
           disabled={head?.name == null}
-          onPick={(under) => void placePublic(node, name, under)}
+          onPick={(under) => void placePublic(node.reference, name, under)}
         />
       </div>
-      {open && <OpenNode node={node} />}
+      {open && <PublicRows reference={node.reference} />}
     </li>
   )
 }

@@ -2,11 +2,12 @@
 // follows made public, asked of each one's instance when the page opens.
 
 import { useCallback, useEffect, useState } from 'react'
-import { formatOrgWebLink, referenceAddress, type NetworkPerson, type PublicNode } from '@aleph/shared'
+import { formatOrgWebLink, parsePageAddress, referenceAddress, type NetworkPerson, type PublicNode, type RemoteReference } from '@aleph/shared'
 import { PLACE_WORDS } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
+import { publishedCalls } from './usePublished.js'
 import { allowInstance } from './useRemoteNode.js'
 
 /** The nodes `person` made public: null while they are read, and `unreachable` when their instance doesn't answer. */
@@ -34,11 +35,20 @@ export function usePublicNodes(person: NetworkPerson): { nodes: PublicNode[] | n
   }
 }
 
+/** The public node an address names, asked of its instance, which opening its link is the yes to. Null when it isn't there to read. */
+export async function readPage(address: string): Promise<{ reference: RemoteReference; name: string; handle: string } | null> {
+  const page = parsePageAddress(address)
+  if (page === null) return null
+  allowInstance(page.domain, true)
+  const read = await publishedCalls.resolveRemote(address)
+  return read.ok ? { reference: read.reference, name: read.name, handle: `@${page.handle}@${page.domain}` } : null
+}
+
 /** Puts a public node under `under`: a row that is the node, which follows its author's releases. */
-export async function placePublic(node: PublicNode, name: string, under: string): Promise<void> {
+export async function placePublic(reference: RemoteReference, name: string, under: string): Promise<void> {
   const last = (await localDataService.getChildren(under)).at(-1)
   await localDataService.createBlock(
-    formatOrgWebLink(referenceAddress(node.reference), name),
+    formatOrgWebLink(referenceAddress(reference), name),
     null,
     under,
     last?.placement.position ?? 'a0',

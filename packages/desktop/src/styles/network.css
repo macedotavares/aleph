@@ -233,6 +233,11 @@
   padding: 0 0 var(--space-4) var(--space-5);
 }
 
+.network-page {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
 .shared-page-line {
   display: flex;
   align-items: center;
