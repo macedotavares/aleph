@@ -55,7 +55,7 @@ const nodes = (n: number): string => `${n.toLocaleString('en')} ${n === 1 ? 'nod
 
 /** What readers have of a public node, against what it reads now. */
 export function releaseWords(plan: PublishPlan): string {
-  if (plan.state === 'new') return `${nodes(plan.nodes)} will be public.`
+  if (plan.state === 'new') return `Press Done to make ${plan.nodes === 1 ? 'it' : `its ${nodes(plan.nodes)}`} public.`
   if (plan.state !== 'changed') return 'Readers have your latest version.'
   const parts = [
     plan.fresh > 0 && `${String(plan.fresh)} new`,
@@ -63,6 +63,12 @@ export function releaseWords(plan: PublishPlan): string {
     plan.gone > 0 && `${String(plan.gone)} gone`,
   ]
   return `Since readers got it: ${parts.filter((part) => part !== false).join(', ') || 'small changes'}.`
+}
+
+/** A release that didn't reach the instance: what that leaves readers with. */
+export const NOT_SENT = {
+  first: 'Aleph couldn’t reach your instance, so nothing is public yet. Try again in a moment.',
+  changes: 'Aleph couldn’t reach your instance, so readers still have the version before. Try again in a moment.',
 }
 
 /** What whoever reads by the link has, for the owner: their version, and what changed since. */

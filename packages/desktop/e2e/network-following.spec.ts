@@ -10,14 +10,14 @@ import { FERMENT, type Person } from './network-support.js'
 const node = (person: Person, name: string) => person.page.locator('.following-row', { hasText: name })
 const marks = (person: Person) => person.page.locator('.following-outline .network-mark')
 
-test('making a node public takes a second press, and stopping takes it from whoever follows', async () => {
+test('Done makes a node public, and stopping takes it from whoever follows', async () => {
   await withPeople(2, async (alice, bob) => {
     await section(alice, 'Notebook')
     await openShare(alice, 'Walks to take')
     await alice.page.getByLabel('Everyone else').selectOption('everyone')
-    await button(dialog(alice), 'Make it public').click()
-    await expect(button(dialog(alice), 'Stop sharing')).toBeVisible()
+    await expect(dialog(alice)).toContainText('Press Done to make its')
     await button(dialog(alice), 'Done').click()
+    await expect(dialog(alice)).toHaveCount(0)
 
     await follow(bob, '@alice')
     await expect(node(bob, 'Walks to take')).toContainText('Alice Moreau')

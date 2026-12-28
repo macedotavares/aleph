@@ -106,7 +106,7 @@ function AddPerson({ share }: { share: ShareWindow }) {
       {share.found !== null && (
         <div className="share-found" role="status">
           <PersonLine name={personName(share.found)} handle={fullHandle(share.found)} />
-          <p>This is your first time sharing with them. Press Share again if this is who you mean.</p>
+          <p>This is your first time sharing with them. Press Share or Done if this is who you mean.</p>
         </div>
       )}
     </>
@@ -160,7 +160,7 @@ function WhatShows({ plan }: { plan: PublishPlan }) {
 }
 
 function EveryoneElse({ share }: { share: ShareWindow }) {
-  const { plan, audience } = share
+  const { plan, audience, pending } = share
   const chosen = AUDIENCES.find((one) => one.id === audience)
   const released = share.node?.released
   return (
@@ -189,18 +189,18 @@ function EveryoneElse({ share }: { share: ShareWindow }) {
       {audience === 'everyone' && plan !== null && (
         <div className="share-release">
           <span>{releaseWords(plan)}</span>
-          {(plan.state === 'new' || plan.state === 'changed') && (
-            <Button variant="primary" disabled={share.busy} onClick={share.release}>
-              {plan.state === 'new' ? 'Make it public' : 'Release changes'}
+          {plan.state === 'changed' && !pending && (
+            <Button disabled={share.busy} onClick={share.release}>
+              Release changes
             </Button>
           )}
         </div>
       )}
-      {audience === 'link-view' && released !== undefined && (
+      {audience === 'link-view' && !pending && released !== undefined && (
         <div className="share-release">
           <span>{linkReleaseWords(released)}</span>
           {released.changed > 0 && (
-            <Button variant="primary" disabled={share.busy} onClick={share.release}>
+            <Button disabled={share.busy} onClick={share.release}>
               Release changes
             </Button>
           )}
@@ -299,10 +299,15 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
       title={owner ? shareTitle(share.name) : share.name}
       body={node === null || owner ? <OwnerBody share={share} /> : <MemberBody node={node} share={share} />}
       confirmLabel="Done"
-      cancelLabel={null}
+      // Only while something waits for Done, so it is plain that the other way out leaves the node as it was.
+      cancelLabel={owner && share.pending ? 'Cancel' : null}
+      confirmDisabled={share.busy}
       other={other}
       focusConfirm={!owner}
-      onConfirm={onClose}
+      onConfirm={() => {
+        if (owner) share.done(onClose)
+        else onClose()
+      }}
       onCancel={onClose}
     />
   )

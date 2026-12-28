@@ -5,6 +5,9 @@
 // node that only has readers stays an ordinary one of this person's (rule 12):
 // its audience is whether it is public now, which publishing knows.
 //
+// Who else can open it is chosen here and holds from Done, the release to
+// everyone included (backlog #2172). Cancel and Escape leave it as it was.
+//
 // The node's details come from the window's store (`services/shared-nodes.ts`),
 // which the main process keeps current. A call that changes them answers once
 // the new state has reached the window, so a read after it sees the change.
@@ -21,7 +24,7 @@ import {
   type PublishPlan,
   type SharedNodeDetails,
 } from '@aleph/shared'
-import { failureWords, keepWords, removeWords, STOP_WORDS } from '../lib/network-words.js'
+import { failureWords, keepWords, NOT_SENT, removeWords, STOP_WORDS } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { shareFailure } from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
@@ -79,6 +82,10 @@ export interface ShareWindow {
   act: (action: NetworkAction) => void
   audience: NodeAudience
   setAudience: (audience: NodeAudience) => void
+  /** The choice waits for Done. */
+  pending: boolean
+  /** Shares with whoever is still in the field, then makes the choice hold, and closes when nothing is left to ask or say. */
+  done: (close: () => void) => void
   /** What a release would send; null while it is read, and for a node that isn't public. */
   plan: PublishPlan | null
   release: () => void
@@ -159,6 +166,7 @@ function useAddPerson(nodeId: string, node: SharedNodeDetails | null, audience: 
     return refused
   }
 
+  /** Why the typed person isn't in it, '' while their name waits to be read, null once they are in. */
   const lookUp = async (): Promise<string | null> => {
     if (found !== null) return shareWith(found)
     const answer = await shareIpc.network({ do: 'find', typed })
@@ -168,7 +176,7 @@ function useAddPerson(nodeId: string, node: SharedNodeDetails | null, audience: 
     // Someone new is shown first, with their whole handle: a second press shares.
     if (answer.person.known) return shareWith(answer.person)
     setFound(answer.person)
-    return null
+    return ''
   }
 
   return {
@@ -183,98 +191,141 @@ function useAddPerson(nodeId: string, node: SharedNodeDetails | null, audience: 
     role,
     setRole,
     add: () => {
-      if (typed.trim() !== '') run(lookUp)
+      if (typed.trim() !== '')
+        run(async () => {
+          const words = await lookUp()
+          return words === '' ? null : words
+        })
     },
+    /** Whoever is still in the field, shared with before the window closes: as `lookUp` answers. */
+    addTyped: async (): Promise<string | null> => (typed.trim() === '' ? null : lookUp()),
     pick: (person: NetworkPerson) => {
       run(() => shareWith(person))
     },
   }
 }
 
-/** Who else can open the node: the choice, the link, and what readers of a public node have. */
-function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, ask }: Jobs) {
+/** What a release would send, read while `asks` holds and again after each one. */
+function usePlan(nodeId: string, asks: boolean) {
   const [plan, setPlan] = useState<PublishPlan | null>(null)
-  // Everyone, chosen for a node nobody else is in: it holds once the node is made public, and nothing is kept before.
-  const [chosen, setChosen] = useState<NodeAudience | null>(null)
-  const isPublic = plan !== null && plan.state !== 'new'
-  const audience = node?.audience ?? chosen ?? (isPublic ? 'everyone' : 'people')
   const readPlan = useCallback(async () => {
     const read = await publishedCalls.plan(nodeId)
     setPlan(read.ok ? read.value : null)
   }, [nodeId])
-  const asks = node === null || node.audience === 'everyone'
   useEffect(() => {
     if (asks) void readPlan()
     else setPlan(null)
   }, [asks, readPlan])
+  return { plan, readPlan }
+}
 
-  /** A public page comes down before the choice changes. */
+/** The node's one link, copied: null, or why it wasn't. */
+async function copyNodeLink(nodeId: string): Promise<string | null> {
+  const refused = await ensureShared(nodeId)
+  if (refused !== null) return refused
+  const answer = await shareIpc.network({ do: 'link', node: nodeId })
+  if (!answer.ok || answer.link === undefined) return failureWords(answer.ok ? 'failed' : answer.reason)
+  await navigator.clipboard.writeText(answer.link)
+  showToast('Link copied')
+  return null
+}
+
+/** Who else can open the node: the choice, the link, and what readers of a public node have. */
+function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, ask }: Jobs) {
+  const [chosen, setChosen] = useState<NodeAudience | null>(null)
+  const { plan, readPlan } = usePlan(nodeId, node === null || node.audience === 'everyone' || chosen === 'everyone')
+  const isPublic = plan !== null && plan.state !== 'new'
+  const held = node?.audience ?? (isPublic ? 'everyone' : 'people')
+  const audience = chosen ?? held
+  const pending = audience !== held
+
+  /** The node as it is now: Done may just have shared it with someone. */
+  const now = () => windowSharedNodes().detailsOf(nodeId)
+
+  const send = async (): Promise<string | null> => {
+    const sent = await publishedCalls.send(nodeId)
+    await readPlan()
+    return sent.ok ? null : isPublic ? NOT_SENT.changes : NOT_SENT.first
+  }
+
+  /** The choice, made to hold. A public page comes down first, and one that can't go up leaves the node as it was. */
   const openTo = async (next: NodeAudience, keep = false): Promise<string | null> => {
-    if (audience === 'everyone' && next !== 'everyone' && isPublic) {
+    if (held === 'everyone' && next !== 'everyone' && isPublic) {
       const down = await publishedCalls.unpublish(nodeId)
       if (!down.ok) return failureWords('failed')
-    }
-    if (node === null && (next === 'everyone' || next === 'people')) {
-      setChosen(next)
       await readPlan()
-      return null
     }
-    const refused = await ensureShared(nodeId)
-    if (refused !== null) return refused
-    return network({ do: 'audience', node: nodeId, audience: next, keep })
+    if (now() !== undefined || (next !== 'everyone' && next !== 'people')) {
+      const refused = (await ensureShared(nodeId)) ?? (await network({ do: 'audience', node: nodeId, audience: next, keep }))
+      if (refused !== null) return refused
+    }
+    if (next === 'everyone' && !isPublic) {
+      const refused = await send()
+      if (refused !== null) {
+        if (now() !== undefined) await network({ do: 'audience', node: nodeId, audience: held, keep: true })
+        return refused
+      }
+      showToast('It’s public now')
+    }
+    setChosen(null)
+    return null
+  }
+
+  /** Runs `after` once the choice holds, asking first about the people the old one let in. */
+  const settle = (before: () => Promise<string | null>, after: () => Promise<string | null>): void => {
+    const came = pending
+      ? (node?.members ?? []).filter((member) => member.byLink === true).map((member) => member.name ?? member.handle ?? 'Someone without a name')
+      : []
+    const change = (keep: boolean) => () => {
+      run(async () => {
+        const refused = (await before()) ?? (pending ? await openTo(audience, keep) : null)
+        return refused === null ? after() : refused === '' ? null : refused
+      })
+    }
+    if (came.length > 0 && audience !== 'link-edit') ask(keepQuestion(came, audience, change))
+    else change(false)()
   }
 
   return {
     plan: audience === 'everyone' ? plan : null,
     audience,
-    setAudience: (next: NodeAudience) => {
-      const came = (node?.members ?? []).filter((member) => member.byLink === true).map((member) => member.name ?? member.handle ?? 'Someone without a name')
-      const change = (keep: boolean) => () => {
-        run(() => openTo(next, keep))
-      }
-      if (came.length > 0 && next !== 'link-edit' && next !== audience) ask(keepQuestion(came, next, change))
-      else change(false)()
-    },
+    held,
+    pending,
+    setAudience: setChosen,
+    settle,
     stop: () => {
       ask({
         ...STOP_WORDS,
         yes: {
           label: 'Stop sharing',
           run: () => {
-            run(async () => (await openTo('people')) ?? (node === null ? null : await network({ do: 'stop', node: nodeId })))
+            run(async () => (await openTo('people')) ?? (now() === undefined ? null : await network({ do: 'stop', node: nodeId })))
           },
         },
       })
     },
     release: () => {
       run(async () => {
-        if (audience === 'link-view') {
-          const refused = await network({ do: 'release', node: nodeId })
-          if (refused === null) showToast('Readers have your latest version')
-          return refused
-        }
-        const sent = await publishedCalls.send(nodeId)
-        await readPlan()
-        if (!sent.ok) return failureWords('failed')
-        showToast(plan?.state === 'new' ? 'It’s public now' : 'Readers have your latest version')
-        return null
+        const refused = audience === 'link-view' ? await network({ do: 'release', node: nodeId }) : await send()
+        if (refused === null) showToast('Readers have your latest version')
+        return refused
       })
     },
     copyLink: () => {
-      run(async () => {
-        if (node === null && audience === 'everyone' && plan !== null && plan.address !== null) {
-          await navigator.clipboard.writeText(plan.address)
-          showToast('Link copied')
+      // A public page's address is known before the page is up, and a copy never publishes.
+      if (audience === 'everyone' && plan !== null && plan.address !== null && (pending || node === null)) {
+        const { address } = plan
+        run(async () => {
+          await navigator.clipboard.writeText(address)
+          showToast(pending ? 'Link copied. It opens once you press Done.' : 'Link copied')
           return null
-        }
-        const refused = await ensureShared(nodeId)
-        if (refused !== null) return refused
-        const answer = await shareIpc.network({ do: 'link', node: nodeId })
-        if (!answer.ok || answer.link === undefined) return failureWords(answer.ok ? 'failed' : answer.reason)
-        await navigator.clipboard.writeText(answer.link)
-        showToast('Link copied')
-        return null
-      })
+        })
+        return
+      }
+      settle(
+        () => Promise.resolve(null),
+        () => copyNodeLink(nodeId),
+      )
     },
   }
 }
@@ -298,14 +349,21 @@ export function useShareDialog(nodeId: string): ShareWindow {
     }
   }, [nodeId])
   const jobs = useJobs()
-  const everyone = useEveryoneElse(nodeId, node, jobs)
+  const { held, settle, ...everyone } = useEveryoneElse(nodeId, node, jobs)
+  const { addTyped, ...adding } = useAddPerson(nodeId, node, held, jobs)
   return {
     name,
     node,
     problem: jobs.problem,
     busy: jobs.busy,
-    ...useAddPerson(nodeId, node, everyone.audience, jobs),
+    ...adding,
     ...everyone,
+    done: (close) => {
+      settle(addTyped, () => {
+        close()
+        return Promise.resolve(null)
+      })
+    },
     question: jobs.question,
     unask: () => {
       jobs.ask(null)

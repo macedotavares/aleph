@@ -5,17 +5,17 @@
 
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { NetworkAction, NetworkAnswer, NodeAudience, PublicKeyHex } from '@aleph/shared'
-import { openNetwork, type Person } from './network-support.js'
+import { openNetwork, type Network, type Person } from './network-support.js'
 
 export const WALKS = '7c000000-0000-4000-8000-000000000016'
 
 /** Runs `flow` with Alice, Bob and Carla's copies, the first `count` of them, on an instance of their own. */
-export async function withPeople(count: 2 | 3, flow: (alice: Person, bob: Person, carla: Person) => Promise<void>): Promise<void> {
+export async function withPeople(count: 2 | 3, flow: (alice: Person, bob: Person, carla: Person, net: Network) => Promise<void>): Promise<void> {
   const net = await openNetwork({ hidden: true, count })
   try {
     const [alice, bob, carla = bob] = net.people
     if (alice === undefined || bob === undefined || carla === undefined) throw new Error('A copy did not open')
-    await flow(alice, bob, carla)
+    await flow(alice, bob, carla, net)
   } finally {
     await net.stop()
   }
