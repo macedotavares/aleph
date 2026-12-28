@@ -47,7 +47,7 @@ import { DEFAULT_WORKSPACE_SETTINGS,
   type WorkspaceSettings, type WorkspaceRenameResult, IMAGE_EXTENSIONS, present } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { forgetKeptLinkPreview, keepLinkPictureBytes, keepLinkPreview, linkPictureWanted } from '../link-previews-kept.js'
-import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
+import { asWindow, changeSeq, currentWindow, sendChangeSet, sendLongWrite } from './graph-changed.js'
 import { LONG_ROWS, inLine } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
 import { deleteRenderingsSteps } from '../services/delete-rendering.js'
@@ -62,7 +62,8 @@ import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
 import { assetArrived } from '../services/asset-arrival.js'
-import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets, type AssetJudge } from '../services/assets.js'
+import { assetStorageStats, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets, type AssetJudge } from '../services/assets.js'
+import { attachFiles } from '../services/attach-files.js'
 import { CARD_THUMBS_DIR, keepCardThumb } from '../services/card-thumbs.js'
 import { isProgram } from '../services/asset-program.js'
 import { relinkAsset } from '../services/asset-links.js'
@@ -511,7 +512,7 @@ export function registerIpc(deps: IpcDeps): void {
       properties: ['openFile', 'multiSelections'],
     }))
     if (result.canceled) return []
-    return result.filePaths.map(p => copyAssetIntoWorkspace(dir, p))
+    return attachFiles(dir, result.filePaths, sendLongWrite)
   })
   // A page's cover (docs/plans/page-icons-and-covers.md): one picture,
   // copied into assets/ as an attachment is; the renderer sets it.
@@ -526,7 +527,8 @@ export function registerIpc(deps: IpcDeps): void {
     }))
     const path = result.filePaths[0]
     if (result.canceled || path === undefined) return null
-    return copyAssetIntoWorkspace(dir, path)
+    const [saved] = await attachFiles(dir, [path], sendLongWrite)
+    return saved ?? null
   })
   // The Storage section (A3): what assets/ holds, and the one deleter —
   // unused files recomputed at action time and moved to the OS trash.
