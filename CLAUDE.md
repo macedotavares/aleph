@@ -11,11 +11,10 @@ the check that holds it, or a line saying why none can be written (since 2026-12
   is built, the roadmap, the plans and the backlog are current. A divergence is a bug
   only when the behaviour is worse. Update the spec in the commit that changes what
   it describes; never justify a change by "the spec says so".
-- `docs/roadmap.md` is _in what order and why_: five phases, worked in order (local
-  single player, a mobile companion, publishing and the first public release,
-  multiplayer, the Aleph Federation Network). A stage's rationale is written next to
-  it: never reorder silently. Answer a phase's or stage's "Decide first" before
-  writing its code.
+- `docs/roadmap.md` is _in what order and why_: phases, worked in order (local single
+  player, a mobile companion, the network in four stages: people, links and public nodes,
+  following, discovery). A stage's rationale is written next to it: never reorder
+  silently. Answer a phase's or stage's "Decide first" before writing its code.
 - The backlog, the issues of `macedotavares/aleph-backlog`, is _what's open_.
 - `docs/engine.md` is how the engine works, area by area, with each area's rules and
   the tests that hold them. An area's new rule goes there, not here.
@@ -102,9 +101,9 @@ Loro document beside it records how edits from the user's computers combine and 
 nothing the files and their `.aleph/` copies can't. The SQLite index and everything
 else is derived: a load of the files must rebuild it. Anything the user makes must
 reach the files; until the computer that writes them lands an edit, it lives in that
-computer's log. A shared node (phase 4) will be the one exception: its own document
-is its record, and each member's files hold a projection. The stores and how they
-agree: `docs/engine.md`, Where the truth lives.
+computer's log. A shared node (phase 3) will be the one exception: its own document is
+its record, and only its author and whoever placed it in their outline hold it in files,
+as a projection. The stores and how they agree: `docs/engine.md`, Where the truth lives.
 
 - **What a load can't rebuild** (graph positions, image widths, settings) is kept
   in the index with a copy in the folder's hidden `.aleph/`, reconciled at every open.
@@ -125,6 +124,7 @@ The **private graph** is the org files and their index: no server, no auth. The
 **published graph** is instance-hosted, through the instance's API, with a key pair. The
 UI never conflates them: local operations go through the local data service, remote ones
 through the instance's API, and components and hooks never know which layer they talk to.
+A node shared with people travels through a relay that can't read it (`docs/plans/network.md`).
 
 ## Architectural rules
 
@@ -155,8 +155,9 @@ Non-negotiable, even for speed or convenience.
     genuine exception is written in its commit. In practice:
     `docs/architecture-audit.md`, Rule §10 in practice.
 11. **Outside writes wait for approval.** Content from anyone or anything but the
-    user (an AI provider, another author's change) reaches the graph only as a
-    change the user approves. Aleph's upkeep of the user's own edits stays automatic.
+    user (an AI provider, another author) reaches the graph only as a change the user
+    approves. Placing another person's node approves that node once: its later changes
+    arrive live and stay inside it. Aleph's upkeep of the user's edits stays automatic.
     A Claude Code session the user directs is the user's own hand, and so is a
     connection the user turns on (the MCP and the API): each write an undo step,
     kept by History.
