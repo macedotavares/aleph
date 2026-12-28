@@ -16,11 +16,11 @@
 // before the answer to anything the window asks, the workspace's status
 // among them: what the window draws of the workspace holds it already.
 
-import type { SharedJoin, SharedNodeDetails, SharingState } from '@aleph/shared'
+import type { NetworkPerson, NetworkRequest, SharedJoin, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { sharingIpc, type SharingSource } from '../lib/shared-ipc.js'
 
 const NOTHING_SHARED: ReadonlySet<string> = new Set()
-const NOTHING: SharingState = { nodes: [], joins: [] }
+const NOTHING: SharingState = { nodes: [], joins: [], requests: [], people: [] }
 
 /** What the main process last said of sharing in this window. */
 export class SharedNodesStore {
@@ -79,6 +79,16 @@ export class SharedNodesStore {
   /** The requests to join that wait for their owners, and those that ended unanswered. */
   joins(): readonly SharedJoin[] {
     return this.state.joins
+  }
+
+  /** The nodes shared with this person by name that they haven't opened. */
+  requests(): readonly NetworkRequest[] {
+    return this.state.requests
+  }
+
+  /** The people this person shares with, and those they blocked. */
+  people(): readonly NetworkPerson[] {
+    return this.state.people
   }
 
   private emit(): void {

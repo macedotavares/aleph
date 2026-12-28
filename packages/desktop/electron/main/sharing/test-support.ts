@@ -9,7 +9,18 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { joinAnswerCard, makeJoinRequest, makeProfile, makeRelayHello, makeWrap, openKeyWrap, openOwnerWrap, sealChange, signProfile } from '@aleph/identity'
+import {
+  joinAnswerCard,
+  makeJoinRequest,
+  makeProfile,
+  makeRelayHello,
+  makeWrap,
+  openKeyWrap,
+  openOwnerWrap,
+  sealChange,
+  signHandleClaim,
+  signProfile,
+} from '@aleph/identity'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
 import { HOME_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCKS, SHARED_MEMBERS, SHARED_TEXT, SHARED_TEXT_STYLES, hostTimeZone, type SignedProfile } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
@@ -25,7 +36,7 @@ import type { Ctx, WriteLinePort } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import type { SystemSignals } from './line-watch.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
-import { SharingService, type SharingEvent } from './service.js'
+import { SharingService, type SharingDeps, type SharingEvent } from './service.js'
 
 export const ZONE = hostTimeZone()
 const STAMP = '[2026-09-30 Wed 12:00]'
@@ -112,6 +123,54 @@ export function testActor(
   }
 }
 
+/** The instance the tests' people hold handles on. */
+export const TEST_INSTANCE = 'aleph.example'
+
+/** An instance out of reach. */
+const noInstance: typeof fetch = () => Promise.reject(new TypeError('no instance in this test'))
+
+/** What the service is given of people in a test that names nobody by handle: app data under `root`, and no handle held. */
+export const nobody = (root: string): SharingDeps['people'] => ({
+  dir: join(root, 'app', 'identity'),
+  home: () => TEST_INSTANCE,
+  held: () => false,
+  fetch: noInstance,
+})
+
+/** Someone who holds a handle on the test's instance. */
+export interface TestHandle {
+  handle: string
+  person: Key
+  device: Device
+  /** The name on their card there; null for someone who gave none. */
+  name: string | null
+}
+
+/** An instance that answers who a handle names and what someone is called, from `people` as it stands at each question, and what it was asked. */
+export function testInstance(people: TestHandle[]): { fetch: typeof fetch; asked: string[] } {
+  const asked: string[] = []
+  const answer = (status: number, body: unknown): Response => Response.json(body, { status })
+  return {
+    asked,
+    fetch(input) {
+      const { pathname } = new URL(input instanceof Request ? input.url : input)
+      asked.push(pathname)
+      const [, handle] = /^\/v1\/handles\/(.+)$/u.exec(pathname) ?? []
+      const [, author] = /^\/v1\/authors\/(.+)$/u.exec(pathname) ?? []
+      const one = people.find((held) => held.handle === handle || held.person.key === author)
+      if (one === undefined) return Promise.resolve(answer(404, { error: { code: 'not-found', message: 'Nobody here goes by that.' } }))
+      const at = Date.parse('2026-12-21T09:00:00Z')
+      const { device, person, name } = one
+      const claim = signHandleClaim({ name: one.handle, domain: TEST_INSTANCE, author: person.key, claimedAt: at }, device.seed, device.proof)
+      const profile = name === null ? {} : { profile: signProfile(makeProfile({ author: person.key, name, issuedAt: at }), device.seed, device.proof) }
+      const held = { author: person.key, claim, ...profile }
+      return Promise.resolve(
+        answer(200, handle === undefined ? { ...held, name: one.handle, blocks: 0 } : { ...held, name: handle, domain: TEST_INSTANCE, current: one.handle }),
+      )
+    },
+  }
+}
+
 /** A wait a fiftieth as long as the one asked for: the service's 300 ms and 30 s pass in a test's time. */
 export const quickWait: Wait = (ms, then) => {
   const handle = setTimeout(then, Math.ceil(ms / 50))
@@ -168,6 +227,8 @@ export interface MemberOptions {
   actorNow?: () => Actor | null
   /** What the system says of this computer's line out. */
   system?: SystemSignals
+  /** The instance the test's people hold handles on (`testInstance`), and whether this person holds one. None unless given: nobody is found, and no line is kept for them. */
+  instance?: { fetch: typeof fetch; held?: boolean }
   /** The service's timer, in place of the one that passes every wait in a fiftieth of its time. */
   wait?: Wait
 }
@@ -228,6 +289,7 @@ export function member(options: MemberOptions): Member {
       if (event.kind === 'update') for (const window of windows) if (event.to.includes(window.id) && event.node === window.node) window.take(event.update)
     },
     clock: options.clock,
+    people: options.instance === undefined ? nobody(root) : { ...nobody(root), held: () => options.instance?.held !== false, fetch: options.instance.fetch },
     dial,
     wait: options.wait ?? quickWait,
     ...(options.system === undefined ? {} : { system: options.system }),

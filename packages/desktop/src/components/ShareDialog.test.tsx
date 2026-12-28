@@ -30,6 +30,7 @@ const OK: SharingResult = { ok: true }
 function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
   return {
     node: NODE,
+    title: 'Trip plan',
     relay: 'wss://relay.example',
     online: true,
     opened: true,

@@ -42,6 +42,7 @@ import {
   TRIP_WORKSPACE,
   heading,
   member,
+  nobody,
   quickWait,
   removeRoots,
   testActor,
@@ -127,6 +128,8 @@ async function computer(name: string, dir: string, device: Device, options: Para
     asNoWindow: (fn) => asWindow(-1, fn),
     announce: () => undefined,
     emit: () => undefined,
+    // Ana holds a handle, so a node shared with it reaches each of her computers with nothing shared yet.
+    people: { ...nobody(join(root, `app-${name}`)), held: () => true },
     dial: (url) => webSocket(url),
     wait: quickWait,
     log: (line) => notes.push(line),
@@ -391,6 +394,31 @@ describe('a node a person joined on one of their computers', () => {
     expect(await laptop.service.joins()).toEqual([])
     for (const one of [desktop, laptop]) {
       expect([TRIP, FERRY, PACK, MAPS].map((id) => text(one, id))).toEqual(['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map'])
+      expect(one.notes).toEqual([])
+    }
+    expect(b.notes).toEqual([])
+  }, 90_000)
+
+  it('shared with their handle, waits on both, and opens on the other once they accept on one', async () => {
+    const { desktop, laptop } = await twoComputers(true, EMPTY_WORKSPACE + heading(3, 'Notes', NOTES))
+    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+    others.push(b)
+    expect(await b.service.network({ do: 'share', node: TRIP, person: ana.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    const isWaiting = (one: Computer): boolean => {
+      const node = one.service.peek(TRIP)
+      return node?.state.waiting === true && node.document.has(TRIP)
+    }
+    await until('both of Ana’s computers have the request', () => isWaiting(desktop) && isWaiting(laptop))
+    for (const one of [desktop, laptop]) {
+      expect((await one.service.state()).requests).toMatchObject([{ node: TRIP, title: 'Trip plan', from: { person: bea.key, known: false } }])
+      expect(text(one, TRIP)).toBeUndefined()
+    }
+    const room = present(desktop.service.peek(TRIP)).room
+    expect(await desktop.service.network({ do: 'accept', room })).toEqual({ ok: true, node: TRIP })
+    await until('the laptop holds the node', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsShared(laptop))
+    expect((await laptop.service.state()).requests).toEqual([])
+    for (const one of [desktop, laptop]) {
+      expect(sharedTexts(one)).toEqual(['Book the ferry', 'Pack the maps', 'The harbour map', 'Trip plan'])
       expect(one.notes).toEqual([])
     }
     expect(b.notes).toEqual([])

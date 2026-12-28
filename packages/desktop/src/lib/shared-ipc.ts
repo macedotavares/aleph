@@ -9,7 +9,17 @@
 // window never asks: the main process sends the whole state at each change,
 // and the window's store keeps it (`services/shared-nodes.ts`).
 
-import type { MemberRole, SharedInvitation, SharedNodePresence, SharedNodeUpdate, SharingProfile, SharingResult, SharingState } from '@aleph/shared'
+import type {
+  MemberRole,
+  NetworkAction,
+  NetworkAnswer,
+  SharedInvitation,
+  SharedNodePresence,
+  SharedNodeUpdate,
+  SharingProfile,
+  SharingResult,
+  SharingState,
+} from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 
 /** What the window's copies of shared nodes talk to: the main process, or a test's stand-in. */
@@ -80,6 +90,8 @@ export interface ShareBridge {
   cancelInvite(node: string, invitation: string): Promise<SharingResult>
   join(link: string): Promise<SharingResult>
   dismissJoin(room: string): Promise<void>
+  /** A handle looked up, someone named in a node, or a request answered. */
+  network(action: NetworkAction): Promise<NetworkAnswer>
   /** An aleph://join link opened outside the app. */
   onJoinLink(callback: (link: string) => void): () => void
 }
@@ -103,5 +115,6 @@ export const shareIpc: ShareBridge = {
   dismissJoin: async (room) => {
     await bridgeOrNone()?.sharingDismissJoin(room)
   },
+  network: async (action) => (await bridgeOrNone()?.sharingNetwork(action)) ?? { ok: false, reason: 'off' },
   onJoinLink: (callback) => bridgeOrNone()?.onJoinLink(callback) ?? none,
 }

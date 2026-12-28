@@ -1,0 +1,78 @@
+// The network as a window sees it (docs/plans/network.md): the people a person
+// shares with, the nodes that wait for their word, and the one call the Share
+// window and Network make of the main process for them (`sharing:network`).
+
+import type { PublicKeyHex } from './identity.js'
+import type { MemberRole, SharedJoin, SharedNodeDetails, SharingFailure } from './shared-node.js'
+
+/** Someone this person shares with: their key, and what they are called on their instance. */
+export interface NetworkPerson {
+  person: PublicKeyHex
+  /** The name on their profile card, null for someone who gave none. */
+  name: string | null
+  /** Their handle on `domain`, null while no instance answered for their key. Both are null, or neither is. */
+  handle: string | null
+  domain: string | null
+  /** This person shared with them, or accepted a node of theirs. */
+  known: boolean
+  /** Nothing they share arrives, and they aren't told. */
+  blocked: boolean
+}
+
+/**
+ * A node someone shared with this person that isn't open here yet. One from
+ * someone they don't know waits in Requests for their word. One from someone
+ * they know (`from.known`) needs none, and is listed with what is shared with them.
+ */
+export interface NetworkRequest {
+  /** The node's key: the room. */
+  room: PublicKeyHex
+  /** The node's block id. */
+  node: string
+  /** The node's name as plain text, '' for an unnamed one. */
+  title: string
+  role: MemberRole
+  from: NetworkPerson
+}
+
+/** What a window asks of the network. */
+export type NetworkAction =
+  /** Who the exact handle `typed` names: `@bob` on this person's instance, or `@bob@domain`. */
+  | { do: 'find'; typed: string }
+  /** Shares `node` with someone `find` answered, and first shares the node itself when it isn't yet. */
+  | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
+  /** The word on a node that waits, by its room. The sender hears nothing of a no. */
+  | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
+  | { do: 'unblock'; person: PublicKeyHex }
+
+/** Why a call was refused, beside what sharing itself refuses for. */
+export type NetworkFailure =
+  /** What was typed is no handle. */
+  | 'bad-handle'
+  /** The instance answered, and nobody has that handle. */
+  | 'nobody'
+  /** The handle is this person's own. */
+  | 'yourself'
+  /** The handle is on another instance, where nothing sent by handle arrives yet. */
+  | 'elsewhere'
+  /** The handle's instance didn't answer. */
+  | 'instance-away'
+  | SharingFailure
+
+/** A call's answer: the person a handle names, the node that was accepted, or that it was done. */
+export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string } | { ok: false; reason: NetworkFailure }
+
+/**
+ * What the sharing service tells every window, whole, each time it changes:
+ * the shared nodes this computer holds a document of, the requests to join
+ * that wait for their owners, the nodes shared with this person that wait for
+ * them, and the people they know or blocked. A window keeps the last one it was
+ * sent and asks for none of it. In a workspace where all of it is empty, no
+ * window is sent one.
+ */
+export interface SharingState {
+  nodes: SharedNodeDetails[]
+  joins: SharedJoin[]
+  requests: NetworkRequest[]
+  people: NetworkPerson[]
+}

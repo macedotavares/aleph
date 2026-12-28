@@ -300,6 +300,31 @@ describe('the sharing channels', () => {
     expect(refused('sharing:join', null)).not.toBeNull()
   })
 
+  it('take what Network asks by its name, with the fields it needs', () => {
+    for (const action of [
+      { do: 'find', typed: '@bea' },
+      { do: 'share', node: NODE, person: KEY, role: 'view' },
+      { do: 'accept', room: KEY },
+      { do: 'decline', room: KEY },
+      { do: 'block', room: KEY },
+      { do: 'unblock', person: KEY },
+    ])
+      expect(refused('sharing:network', action)).toBeNull()
+    for (const action of [
+      undefined,
+      'find',
+      { do: 'remove', node: NODE, person: KEY },
+      { do: 'find' },
+      { do: 'find', typed: 'a'.repeat(321) },
+      { do: 'share', node: NODE, person: KEY, role: 'own' },
+      { do: 'share', node: NODE, person: '@bea', role: 'edit' },
+      { do: 'share', node: '../../etc', person: KEY, role: 'edit' },
+      { do: 'accept', room: NODE },
+      { do: 'unblock' },
+    ])
+      expect(refused('sharing:network', action)).not.toBeNull()
+  })
+
   it('a refusal never quotes what was sent, since a link is a secret', () => {
     const link = `aleph://join?s=${'ef'.repeat(32)}&${'x'.repeat(2048)}`
     expect(refused('sharing:join', link)).not.toContain('efef')

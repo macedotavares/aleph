@@ -53,7 +53,7 @@ async function identity(view: IdentityView = READY_VIEW) {
     identityState: () => Promise.resolve(view),
     onIdentityChanged: () => () => {},
     onSharingChanged: (callback: (state: unknown) => void) => {
-      callback({ nodes: [{ node: SHARED }], joins: [] })
+      callback({ nodes: [{ node: SHARED }], joins: [], requests: [], people: [] })
       return () => {}
     },
   })

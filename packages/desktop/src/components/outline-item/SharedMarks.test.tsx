@@ -46,6 +46,7 @@ const ROWS = [
 function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
   return {
     node: NODE,
+    title: 'Trip plan',
     relay: 'wss://relay.example',
     online: true,
     opened: true,
@@ -66,11 +67,11 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
 /** A window's store, told the shared nodes as the main process tells it: at the window's load, and at each change. */
 function source(initial: SharedNodeDetails[]) {
   const store = new SharedNodesStore()
-  store.take({ nodes: initial, joins: [] })
+  store.take({ nodes: initial, joins: [], requests: [], people: [] })
   return {
     store,
     answer(next: SharedNodeDetails[]) {
-      store.take({ nodes: next, joins: [] })
+      store.take({ nodes: next, joins: [], requests: [], people: [] })
     },
   }
 }

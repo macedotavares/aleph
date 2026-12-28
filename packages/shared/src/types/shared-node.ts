@@ -379,10 +379,23 @@ export interface SharedInvitation {
   ends_at: string
 }
 
+/** A member of a shared node, as the main process tells the windows of them. */
+export interface NodeMember {
+  person: PublicKeyHex
+  role: MemberRole
+  name?: string
+  handle?: string
+  domain?: string
+  /** The owner named them and hasn't heard that they accepted, which is all the owner is told of a no as well. On the owner's computers alone. */
+  waiting?: true
+}
+
 /** What the Share window shows of one shared node beside its members: the relay, whether it answers now, and the owner's open invitations. */
 export interface SharedNodeDetails {
   /** The shared node's block id. */
   node: string
+  /** The node's name as plain text, from its own document: '' for an unnamed one. */
+  title: string
   relay: string
   /** This computer is connected to the relay now. */
   online: boolean
@@ -395,9 +408,10 @@ export interface SharedNodeDetails {
   /**
    * The room's members and their roles, the owner first. `name` is the one on
    * their card in the node's document, absent while the card holds none or
-   * doesn't check.
+   * doesn't check. `handle` and `domain` are what their instance answered for
+   * their key, absent while it answered nothing.
    */
-  members: Array<{ person: PublicKeyHex; role: MemberRole; name?: string }>
+  members: NodeMember[]
   /** The person using this Aleph. */
   you: PublicKeyHex
   /**
@@ -436,18 +450,6 @@ export interface SharedJoin {
    * shows no name to whoever reads it.
    */
   inviter?: string
-}
-
-/**
- * What the sharing service tells every window, whole, each time it changes:
- * the shared nodes this computer holds a document of, and the requests to join
- * that wait for their owners. A window keeps the last one it was sent and asks
- * for neither. In a workspace that shares nothing and asks to join nothing,
- * no window is sent one.
- */
-export interface SharingState {
-  nodes: SharedNodeDetails[]
-  joins: SharedJoin[]
 }
 
 /** What the sharing service says of this person and this run, for the Share and Join windows. */

@@ -92,6 +92,10 @@ export interface NodeState {
    * index to tell which side of that write a stop fell on.
    */
   stage: 'sharing' | 'joining' | 'open'
+  /** Someone shared the node with this person, who hasn't opened it: its rows are in no index and no file, whatever the stage's own work has done (`network.ts`). */
+  waiting?: true
+  /** On an owner's computer, the people named whose Aleph said the node is theirs (`accepted.ts`). */
+  accepted?: PublicKeyHex[]
 }
 
 /** A request to join that waits for its owner's answer (D32). The request is what the relay was sent, and holds no secret. */

@@ -39,6 +39,7 @@ import {
   until,
   type Member,
   type TestWorkspace,
+  nobody,
 } from './sharing/test-support'
 
 const PAGE = 'file:///Applications/Aleph.app/Contents/Resources/app.asar/out/renderer/index.html'
@@ -113,6 +114,7 @@ function rig(appName: string, env: Record<string, string>, actor: Actor | null =
     asked,
     start: (more = {}) => {
       startSharing({
+        people: nobody(held.root),
         appName,
         env,
         actor: () => {
@@ -144,6 +146,7 @@ const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
   'sharing:cancel-invite': { args: [TRIP, 'ab'.repeat(16)], off: { ok: false, reason: 'off' } },
   'sharing:join': { args: ['aleph://join?x=1'], off: { ok: false, reason: 'off' } },
   'sharing:dismiss-join': { args: ['ab'.repeat(32)], off: null },
+  'sharing:network': { args: [{ do: 'find', typed: '@bea' }], off: { ok: false, reason: 'off' } },
   'sharing:open': { args: [TRIP], off: null },
   'sharing:close': { args: [TRIP], off: null },
   'sharing:update': { args: [TRIP, new Uint8Array([1])], off: null },
@@ -357,7 +360,7 @@ describe('sharing on', () => {
     expect(await call('sharing:set-relay', 7, ' wss://other.example ')).toEqual({ ok: true })
     expect(saved).toBe('wss://other.example')
     expect(await call('sharing:profile', 7)).toMatchObject({ relay: 'wss://other.example' })
-    for (const id of [7, 8]) expect(r.sent.get(id)).toContainEqual([SHARING_CHANGED_CHANNEL, { nodes: [], joins: [] }])
+    for (const id of [7, 8]) expect(r.sent.get(id)).toContainEqual([SHARING_CHANGED_CHANNEL, { nodes: [], joins: [], requests: [], people: [] }])
     expect(await call('sharing:set-relay', 7, 'ws://relay.example')).toEqual({ ok: false, reason: 'no-relay' })
     expect(saved).toBe('wss://other.example')
     expect(await call('sharing:set-relay', 7, '')).toEqual({ ok: true })

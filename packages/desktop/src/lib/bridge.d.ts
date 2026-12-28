@@ -40,6 +40,8 @@ import type {
   MapKept,
   MapSettings,
   MemberRole,
+  NetworkAction,
+  NetworkAnswer,
   RecentWorkspace,
   RenamedAsset,
   SavedAsset,
@@ -229,6 +231,8 @@ declare global {
       sharingCancelInvite(nodeId: string, invitation: string): Promise<SharingResult>
       sharingJoin(link: string): Promise<SharingResult>
       sharingDismissJoin(room: string): Promise<null>
+      /** What the Share window and Network ask of a node's people: a handle looked up, someone named, a request answered. */
+      sharingNetwork(action: NetworkAction): Promise<NetworkAnswer>
       /** The node's document to start this window's copy from, and what this person may do; null for a node this computer holds no document of. */
       sharingOpen(nodeId: string): Promise<{ snapshot: Uint8Array; role: MemberRole } | null>
       sharingClose(nodeId: string): Promise<null>

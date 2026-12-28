@@ -466,6 +466,7 @@ const api = {
   sharingCancelInvite: (nodeId: string, invitation: string): Promise<unknown> => ipcRenderer.invoke('sharing:cancel-invite', nodeId, invitation),
   sharingJoin: (link: string): Promise<unknown> => ipcRenderer.invoke('sharing:join', link),
   sharingDismissJoin: (room: string): Promise<unknown> => ipcRenderer.invoke('sharing:dismiss-join', room),
+  sharingNetwork: (action: unknown): Promise<unknown> => ipcRenderer.invoke('sharing:network', action),
   sharingOpen: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:open', nodeId),
   sharingClose: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:close', nodeId),
   sharingUpdate: (nodeId: string, bytes: Uint8Array): Promise<unknown> => ipcRenderer.invoke('sharing:update', nodeId, bytes),

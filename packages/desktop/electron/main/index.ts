@@ -29,6 +29,8 @@ import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
 import { identityActor, identityService, startIdentity, stopIdentity } from './identity-ipc.js'
+import { readDomains } from './published/account.js'
+import { defaultInstance } from './published/config.js'
 import { startPublished, stopPublished } from './published-ipc.js'
 import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
 import { identityWindowArgs } from './identity/gate.js'
@@ -511,6 +513,8 @@ function bootstrap(): void {
   )
   session = current
   startUpdates(preferences)
+  // Asked of `net` at each request, which needs the app ready.
+  const netFetch: typeof fetch = (input, init) => net.fetch(input instanceof URL ? input.href : input, init)
   // The identity channels (docs/plans/n1-identity.md): answered as off unless the channel has identity (D19).
   startIdentity({
     dataDir: appDataDir,
@@ -529,7 +533,15 @@ function bootstrap(): void {
     changed: settleSharing,
   })
   // The sharing channels (docs/plans/shared-node.md, step 6): answered as off wherever identity is.
+  const identityDir = path.join(appDataDir, 'identity')
   startSharing({
+    // The instance this person holds a handle on, or the one publishing starts with, is where a handle is looked up.
+    people: {
+      dir: identityDir,
+      home: () => readDomains(identityDir)[0] ?? defaultInstance(process.env),
+      held: () => readDomains(identityDir).length > 0,
+      fetch: netFetch,
+    },
     appName: app.getName(),
     env: process.env,
     savedRelay: {
@@ -560,8 +572,9 @@ function bootstrap(): void {
     dataDir: appDataDir,
     appName: app.getName(),
     env: process.env,
-    // Asked of `net` at each request, which needs the app ready.
-    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    fetch: netFetch,
+    // A handle claimed: others can share with it from now on, which the relay tells this computer of.
+    changed: settleSharing,
     getCtx: () => current.getCtx(),
     identity: identityService(),
     windows: () => BrowserWindow.getAllWindows(),

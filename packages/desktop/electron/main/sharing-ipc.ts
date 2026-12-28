@@ -24,7 +24,17 @@
 // answer and nothing else is made, so no file reaches app data, no socket
 // opens and no timer runs.
 
-import type { MemberRole, SharedInvitation, SharedNodePresence, SharedNodeUpdate, SharingProfile, SharingResult, SharingState } from '@aleph/shared'
+import type {
+  MemberRole,
+  NetworkAction,
+  NetworkAnswer,
+  SharedInvitation,
+  SharedNodePresence,
+  SharedNodeUpdate,
+  SharingProfile,
+  SharingResult,
+  SharingState,
+} from '@aleph/shared'
 import { isRelayUrl } from '@aleph/shared'
 import { handleFromApp } from './ipc/guard.js'
 import type { Actor } from './identity/actor.js'
@@ -60,6 +70,8 @@ interface Caller {
 }
 
 export interface SharingStart {
+  /** Where the people this person met are kept, their instance and how it is asked (`SharingDeps.people`). */
+  people: { dir: string; home: () => string; held: () => boolean; fetch: typeof fetch }
   /** `app.getName()`: the channel the run belongs to. */
   appName: string
   env: Readonly<Record<string, string | undefined>>
@@ -174,6 +186,16 @@ function register(options: SharingStart): void {
     s.unreach(caller.sender.id)
     return null
   })
+  route<NetworkAnswer>(
+    'sharing:network',
+    UNAVAILABLE,
+    async (s, [action]) => {
+      const answer = await s.network(action as NetworkAction)
+      await sent()
+      return answer
+    },
+    FAILED,
+  )
   act('sharing:share', (s, [node]) => s.share(String(node)))
   act<{ link: string; invitation: SharedInvitation }>('sharing:invite', (s, [node]) => s.invite(String(node)))
   act('sharing:cancel-invite', (s, [node, invitation]) => s.cancelInvite(String(node), String(invitation)))
@@ -219,14 +241,15 @@ function setRelay(options: SharingStart, value: unknown): SharingResult {
 const liveOf = (windows: SharingStart['windows']): WindowLike[] => windows().filter((win) => win.webContents.isDestroyed?.() !== true)
 
 /** Whether `state` shows a window anything: a window that loads isn't sent one that shows nothing. */
-const showsAnything = (state: SharingState | null): state is SharingState => state !== null && (state.nodes.length > 0 || state.joins.length > 0)
+const showsAnything = (state: SharingState | null): state is SharingState =>
+  state !== null && [state.nodes, state.joins, state.requests, state.people].some((held) => held.length > 0)
 
 /** The state as the service holds it now, each member named from their card, sent to every window. */
 async function sendState(windows: SharingStart['windows']): Promise<void> {
   const service = running
   if (service === null) return
   const state = await service.state()
-  const named: SharingState = { nodes: withNames(service, state.nodes), joins: state.joins }
+  const named: SharingState = { ...state, nodes: withNames(service, state.nodes) }
   // Stopped meanwhile: the windows were sent nothing more, as a stopped service sends nothing.
   if (running !== service) return
   last = named
@@ -326,6 +349,7 @@ export function startSharing(options: SharingStart): void {
       asNoWindow: options.asNoWindow,
       announce: options.announce,
       jobs: options.jobs,
+      people: options.people,
       ...(options.system === undefined ? {} : { system: options.system }),
       emit: (event) => {
         tell(options.windows, event)

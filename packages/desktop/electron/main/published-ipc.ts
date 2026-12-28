@@ -31,6 +31,8 @@ export interface PublishedStart {
   /** Electron's `net.fetch`. */
   fetch: typeof fetch
   getCtx: () => Ctx | null
+  /** Called each time the view changed: a handle claimed among them. */
+  changed?: () => void
   /** The running identity service (`identityService` of `identity-ipc.ts`). */
   identity: Promise<IdentityService | null>
   windows: () => ReadonlyArray<{ webContents: { id: number; send: (channel: string, ...args: unknown[]) => void } }>
@@ -107,6 +109,7 @@ function makeService(options: PublishedStart, identity: IdentityService): Publis
     asWindow,
   })
   service.onChanged(() => {
+    options.changed?.()
     for (const win of options.windows()) win.webContents.send(PUBLISHED_CHANGED_CHANNEL)
   })
   service.onLeft((node, from) => {

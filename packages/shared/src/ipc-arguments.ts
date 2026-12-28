@@ -133,6 +133,8 @@ function resignChoice(value: unknown): string | null {
 // invitation link is a secret, so a refusal never quotes what was sent.
 const SHARING_LINK_LIMIT = 2048
 const SHARING_NAME_LIMIT = 200
+/** A handle with its instance's domain, each at its longest, with room for the spaces around them. */
+const SHARING_HANDLE_LIMIT = 320
 /** The most a window sends at once: a document's update, or a caret's presence. */
 const SHARING_BYTES_LIMIT = 16 * 1024 * 1024
 
@@ -144,6 +146,29 @@ const sharingBytes = (value: unknown): string | null =>
     : 'A change to a shared node comes as its bytes'
 const sharingKey = (value: unknown, what: string): string | null => (isText(value) && /^[0-9a-f]{64}$/.test(value) ? null : `${what} is named by its key`)
 const sharingInvitation = (value: unknown): string | null => (isText(value) && /^[0-9a-f]{32}$/.test(value) ? null : 'An invitation is named by its id')
+
+/** What the Share window and Network ask (`NetworkAction`): each by its own name, with its own fields. */
+function networkAction(value: unknown): string | null {
+  const action = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  switch (action['do']) {
+    case 'find':
+      return isText(action['typed']) && action['typed'].length <= SHARING_HANDLE_LIMIT ? null : 'A handle must be text of a sensible length'
+    case 'share':
+      return (
+        sharedNodeId(action['node']) ??
+        sharingKey(action['person'], 'A person') ??
+        (action['role'] === 'edit' || action['role'] === 'view' ? null : 'Someone can edit a shared node or view it')
+      )
+    case 'accept':
+    case 'decline':
+    case 'block':
+      return sharingKey(action['room'], 'A shared node')
+    case 'unblock':
+      return sharingKey(action['person'], 'A person')
+    default:
+      return 'That is nothing the network does'
+  }
+}
 
 /** The app-level channels, their arguments in the order the bridge sends them. */
 const APP_CHANNELS: Record<string, Check> = {
@@ -215,6 +240,7 @@ const APP_CHANNELS: Record<string, Check> = {
   'sharing:cancel-invite': ([node, invitation]) => sharedNodeId(node) ?? sharingInvitation(invitation),
   'sharing:join': ([link]) => (isText(link) && link.length <= SHARING_LINK_LIMIT ? null : 'An invitation link must be text of a sensible length'),
   'sharing:dismiss-join': ([room]) => sharingKey(room, 'A request to join'),
+  'sharing:network': ([action]) => networkAction(action),
   'sharing:open': ([node]) => sharedNodeId(node),
   'sharing:close': ([node]) => sharedNodeId(node),
   'sharing:update': ([node, bytes]) => sharedNodeId(node) ?? sharingBytes(bytes),

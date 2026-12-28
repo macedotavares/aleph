@@ -3,6 +3,8 @@
 // nothing. No file in app data, no trigger or table in the index, no socket
 // to a relay, and nothing in the folder. Each appears only once a node is
 // shared, which the second half shows, so the first half's checks can fail.
+// Someone who holds a handle has a line kept up, since a node shared with it
+// is heard of there and nowhere else (docs/plans/network-1-people.md, finding 3).
 
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { updateBlock } from '../services/block-edits.js'
-import { FERRY, NOTES, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+import { FERRY, NOTES, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, testInstance, until, type Member } from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay | null = null
@@ -64,5 +66,37 @@ describe('a workspace that shares nothing', () => {
     updateBlock(a.ctx, NOTES, 'Notes for the trip, again', null, { labels: 'keep' })
     expect(a.db.prepare('SELECT count(*) FROM temp.shared_touched').pluck().get()).toBe(0)
     expect(a.text(FERRY)).toBe('Book the ferry')
+  }, 30_000)
+
+  it('keeps one line to the relay and asks for nothing on it, once its person holds a handle others can share with', async () => {
+    relay = await startTestRelay()
+    const instance = testInstance([])
+    const a = member({ actor: testActor(ana, anaDesktop, 'Ana Lima'), relay: relay.address, text: TRIP_WORKSPACE, clock: () => AT, roots, instance })
+    one = a
+    const before = temporary(a)
+    await a.service.settle()
+    await a.service.settle()
+    await a.service.idle()
+    expect(a.dials()).toBe(1)
+    expect(instance.asked).toEqual([])
+    expect(existsSync(join(a.indexDir, 'shared'))).toBe(false)
+    expect(temporary(a)).toEqual(before)
+    expect(readdirSync(a.folder)).toEqual(['home.org'])
+    expect(a.notes).toEqual([])
+    // The windows are told nothing: there is nothing to show.
+    expect(a.events.filter((event) => event.kind !== 'changed')).toEqual([])
+    expect(await a.service.state()).toEqual({ nodes: [], joins: [], requests: [], people: [] })
+  }, 30_000)
+
+  it('asks nothing of anyone with no identity', async () => {
+    relay = await startTestRelay()
+    const instance = testInstance([])
+    const actor = testActor(ana, anaDesktop, 'Ana Lima')
+    const a = member({ actor, actorNow: () => null, relay: relay.address, text: TRIP_WORKSPACE, clock: () => AT, roots, instance })
+    one = a
+    await a.service.settle()
+    expect(a.dials()).toBe(0)
+    expect(instance.asked).toEqual([])
+    expect(await a.service.network({ do: 'find', typed: '@bea' })).toEqual({ ok: false, reason: 'no-identity' })
   }, 30_000)
 })

@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1219, most imported first.
+Showing 50 of 1225, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 293 files
 - `now` (function) packages/shared/src/clock.ts, 137 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 68 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 72 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -38,8 +38,8 @@ Showing 50 of 1219, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
+- `SignedProfile` (interface) packages/shared/src/types/published.ts, 25 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
-- `SignedProfile` (interface) packages/shared/src/types/published.ts, 24 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 24 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 24 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 23 files
@@ -125,10 +125,11 @@ Showing 25 of 134, most imported first.
 - `isRecord` (function) packages/identity/src/shapes.ts, 8 files
 - `signAs` (function) packages/identity/src/statements.ts, 8 files
 - `signingBytes` (function) packages/identity/src/shapes.ts, 8 files
+- `checkSignedProfile` (function) packages/identity/src/profile.ts, 7 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
-- `checkSignedProfile` (function) packages/identity/src/profile.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 5 files
+- `roleOf` (function) packages/identity/src/shared-node.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
 - `verifyStatement` (function) packages/identity/src/statements.ts, 5 files
 - `checkSigned` (function) packages/identity/src/statements.ts, 4 files
@@ -136,7 +137,6 @@ Showing 25 of 134, most imported first.
 - `makeProfile` (function) packages/identity/src/profile.ts, 4 files
 - `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
 - `requestWordOf` (function) packages/identity/src/recovery.ts, 4 files
-- `roleOf` (function) packages/identity/src/shared-node.ts, 4 files
 - `signProfile` (function) packages/identity/src/profile.ts, 4 files
 - `AuthoredKind` (interface) packages/identity/src/acts-for.ts, 3 files
 - `PURPOSES` (const) packages/identity/src/shapes.ts, 3 files
@@ -212,10 +212,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2409, most imported first.
+Showing 60 of 2418, most imported first.
 
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 186 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 186 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 185 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 67 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 21 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files

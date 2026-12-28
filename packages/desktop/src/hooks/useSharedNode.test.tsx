@@ -19,6 +19,7 @@ const BEA = 'be'.repeat(32)
 
 const details = (over: Partial<SharedNodeDetails> = {}): SharedNodeDetails => ({
   node: NODE,
+  title: 'Trip plan',
   relay: 'wss://relay.example',
   online: true,
   opened: true,
@@ -56,7 +57,7 @@ function mainProcess() {
     calls,
     send: (nodes: SharedNodeDetails[]) =>
       act(async () => {
-        for (const callback of heard) callback({ nodes, joins: [] })
+        for (const callback of heard) callback({ nodes, joins: [], requests: [], people: [] })
         await new Promise((resolve) => setTimeout(resolve, 10))
       }),
   }
