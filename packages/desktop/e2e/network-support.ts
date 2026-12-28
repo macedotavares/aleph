@@ -2,7 +2,8 @@
 // this computer, which gives handles and runs the relay, and a copy of the
 // app for each person, with their identity made, their sheet checked, their
 // name set and their handle claimed. `network-demo.ts` opens them for a
-// person to use; `network-check.ts` clicks through the flows.
+// person to use; the `network-*.spec.ts` files click through the flows,
+// and `pnpm check:network` runs them.
 //
 // The copies run from `packages/desktop/out`, which `electron-vite build`
 // makes in seconds, so nothing is packaged. Every name and row is invented.

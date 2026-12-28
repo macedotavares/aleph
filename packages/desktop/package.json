@@ -26,6 +26,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p e2e && tsc --noEmit -p audit",
     "test:e2e": "playwright test",
     "demo:network": "electron-vite build && env -u ELECTRON_RUN_AS_NODE node --import tsx e2e/network-demo.ts",
+    "check:network": "electron-vite build && env -u ELECTRON_RUN_AS_NODE playwright test e2e/network- --workers=3 --trace off",
     "efficiency": "playwright test --config audit/playwright.config.ts",
     "efficiency:report": "tsx audit/report.ts",
     "test:budgets": "tsx audit/budgets.ts",

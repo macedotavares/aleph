@@ -1,0 +1,87 @@
+// What the network prototype's specs share (docs/plans/network.md): the copies
+// `network-support.ts` opens, closed again whatever happens, and the gestures
+// a person makes in them. The steps that only set a flow up go through the
+// bridge, so each spec clicks what it is about. Every name is invented.
+
+import { expect, type Locator, type Page } from '@playwright/test'
+import type { NetworkAction, NetworkAnswer, NodeAudience, PublicKeyHex } from '@aleph/shared'
+import { openNetwork, type Person } from './network-support.js'
+
+export const WALKS = '7c000000-0000-4000-8000-000000000016'
+
+/** Runs `flow` with Alice, Bob and Carla's copies, the first `count` of them, on an instance of their own. */
+export async function withPeople(count: 2 | 3, flow: (alice: Person, bob: Person, carla: Person) => Promise<void>): Promise<void> {
+  const net = await openNetwork({ hidden: true, count })
+  try {
+    const [alice, bob, carla = bob] = net.people
+    if (alice === undefined || bob === undefined || carla === undefined) throw new Error('A copy did not open')
+    await flow(alice, bob, carla)
+  } finally {
+    await net.stop()
+  }
+}
+
+export const act = (person: Person, action: NetworkAction): Promise<NetworkAnswer> =>
+  person.page.evaluate((asked) => window.aleph.sharingNetwork(asked), action)
+
+/** A section of the sidebar, opened. */
+export const section = (person: Person, name: string): Promise<void> => person.page.locator('.sidebar-item', { hasText: name }).first().click()
+
+export const view = (person: Person): Locator => person.page.locator('.network-view')
+export const dialog = (person: Person): Locator => person.page.locator('.confirm-dialog').last()
+export const button = (within: Page | Locator, name: string): Locator => within.getByRole('button', { name, exact: true })
+export const request = (person: Person, node: string): Locator => person.page.locator('.network-request', { hasText: node })
+/** A row of the outline by its words, as a page or a list shows it. */
+export const row = (person: Person, words: string): Locator => person.page.locator('.outline-item-row', { hasText: words }).first()
+export const words = (person: Person, holding: string): Locator => row(person, holding).locator('.block-editor-input').first()
+
+/** The person behind a handle, as Share… finds them. */
+export async function find(by: Person, handle: string): Promise<PublicKeyHex> {
+  const found = await act(by, { do: 'find', typed: handle })
+  if (!found.ok || found.person === undefined) throw new Error(`${handle} was not found`)
+  return found.person.person
+}
+
+/** Shares `node` with whoever has `handle`, and answers their key. */
+export async function shareWith(by: Person, node: string, handle: string): Promise<PublicKeyHex> {
+  const person = await find(by, handle)
+  await by.page.evaluate((id) => window.aleph.sharingShare(id), node)
+  expect(await act(by, { do: 'share', node, person, role: 'edit' })).toMatchObject({ ok: true })
+  return person
+}
+
+/** Opens a node to a wider audience, and releases it when that is everyone. */
+export async function openTo(by: Person, node: string, audience: NodeAudience): Promise<void> {
+  await by.page.evaluate((id) => window.aleph.sharingShare(id), node)
+  expect(await act(by, { do: 'audience', node, audience, keep: false })).toMatchObject({ ok: true })
+  if (audience === 'everyone') expect(await by.page.evaluate((id) => window.aleph.publishedSend(id), node)).toMatchObject({ ok: true })
+}
+
+/** A node's link, as Copy link gives it. */
+export async function linkTo(by: Person, node: string): Promise<string> {
+  const answer = await act(by, { do: 'link', node })
+  if (!answer.ok || answer.link === undefined) throw new Error('The node has no link')
+  return answer.link
+}
+
+/** Share… from a row's menu. */
+export async function openShare(person: Person, node: string): Promise<void> {
+  await row(person, node).click({ button: 'right' })
+  await person.page.getByText('Share…', { exact: true }).first().click()
+  await expect(dialog(person)).toBeVisible()
+}
+
+/** Types at the end of a row. */
+export async function typeAfter(person: Person, holding: string, typed: string): Promise<void> {
+  await words(person, holding).click()
+  await person.page.keyboard.press('End')
+  await person.page.keyboard.type(typed)
+}
+
+/** Follows whoever has `handle`, from Following. */
+export async function follow(person: Person, handle: string): Promise<void> {
+  await section(person, 'Network')
+  await person.page.getByText('Following', { exact: true }).click()
+  await person.page.locator('.network-follow input').fill(handle)
+  await person.page.keyboard.press('Enter')
+}
