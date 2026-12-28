@@ -59,6 +59,7 @@ import {
   type Rise,
 } from './ratchet-lib'
 import { scanFile, type FileFacts } from './scan'
+import { scanFiles } from './scan-cache'
 
 const COUNTERS_FILE = 'docs/quality/ratchet.json'
 const CEILINGS_FILE = 'docs/quality/file-size-ceilings.json'
@@ -260,7 +261,7 @@ function main(): number {
   const opt = parse(process.argv.slice(2))
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8' }).trim()
 
-  const facts: FileFacts[] = workingFiles(root).map((f) => scanFile(root, classify(f)))
+  const facts: FileFacts[] = scanFiles(root, workingFiles(root).map(classify))
   const live = countCounters(facts)
   const lengths = new Map(facts.map((f) => [f.file.path, f.lines]))
 

@@ -50,6 +50,8 @@ export const PROTECTED_FILES = [
   'scripts/quality/supply-chain-lib.ts',
   'scripts/quality/audit-deps.ts',
   'scripts/quality/check-dependencies.ts',
+  'scripts/quality/scan.ts',
+  'scripts/quality/scan-cache.ts',
   'scripts/quality/lint-full.ts',
   'scripts/quality/lint-full-lib.ts',
   '.claude/settings.json',
