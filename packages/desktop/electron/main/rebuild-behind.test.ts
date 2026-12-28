@@ -149,6 +149,27 @@ describe('the rebuild behind the window', () => {
     expect(content('aa000000-0000-4000-a000-000000000002')).toBe('Edited in Emacs while it built')
   })
 
+  // A rename's last save stops the build. When that save fails the session stays open, and the old load's index served
+  // until the next launch (#2113).
+  it('starts again after a last save that leaves the session open, and swaps in', async () => {
+    builtByAnotherLoad()
+    const jobs: Array<{ stopped: boolean }> = []
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, (job) => {
+      const mine = { stopped: false }
+      jobs.push(mine)
+      // The first never ends by itself: the last save stops it.
+      if (jobs.length === 1) return { done: new Promise(() => {}), stop: () => (mine.stopped = true) }
+      return rebuildHere(job)
+    })
+    session = s
+    s.open(status())
+    updateBlock(present(s.getCtx()), NOTE, 'Typed just before the last save', null)
+    s.flush()
+    expect(jobs.map((j) => j.stopped)).toEqual([true, false])
+    await waitUntil(() => readOrgFileState(present(s.getCtx()).db)?.loadVersion === LOAD_STAMP)
+    expect(present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('Typed just before the last save')
+  })
+
   it('leaves the kept index, still the old load\'s, when the session ends before the swap', async () => {
     builtByAnotherLoad()
     const build = heldBuild()
