@@ -97,7 +97,7 @@ const run = (label: string, blocks: number, results: MeasuredRun[]): RunOf => ({
 
 const COUNTS0: Counts = { calls: 10, trips: 10, statements: 100, files: 0, bytes: 0, renders: 200 }
 
-const budget = (b: Partial<Budget> = {}): Budget => ({ ceiling: { ...COUNTS0, ...(b.ceiling ?? {}) }, ...b, ...(b.ceiling === undefined ? {} : { ceiling: { ...COUNTS0, ...b.ceiling } }) })
+const budget = (b: Omit<Partial<Budget>, 'ceiling'> & { ceiling?: Partial<Counts> } = {}): Budget => ({ ...b, ceiling: { ...COUNTS0, ...b.ceiling } })
 
 const budgets = (gestures: Record<string, Budget>): Budgets => ({
   measured: { small: { blocks: 10_000, started: '' }, grown: { blocks: 28_000, started: '' } },

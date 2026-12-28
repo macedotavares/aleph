@@ -23,7 +23,7 @@
     "test:watch": "vitest",
     "test:guarded": "bash scripts/vitest-guarded.sh",
     "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf open-heap version-scan formula-perf publish-perf read-perf",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p e2e && tsc --noEmit -p audit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p e2e && tsc --noEmit -p test-support && tsc --noEmit -p audit",
     "test:e2e": "playwright test",
     "demo:network": "electron-vite build && env -u ELECTRON_RUN_AS_NODE node --import tsx e2e/network-demo.ts",
     "check:network": "electron-vite build && env -u ELECTRON_RUN_AS_NODE playwright test e2e/network- --workers=3 --trace off",

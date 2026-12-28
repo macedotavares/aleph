@@ -1,5 +1,6 @@
 {
-  "//": "The program the linter reads for this folder (eslint.config.mjs, projectService). `tsc` reads tsconfig.node.json, which names these files too.",
+  "//": "The program the linter reads for this folder (eslint.config.mjs, projectService), and one `pnpm typecheck` checks (#2137). The DOM lib and the window's declarations are on because some helpers stand in for the window's code or import it.",
   "extends": "../tsconfig.node.json",
-  "include": ["."]
+  "compilerOptions": { "lib": ["ES2022", "ESNext.Float16", "DOM", "DOM.Iterable"], "jsx": "react-jsx" },
+  "include": [".", "../src/lib/bridge.d.ts", "../src/url-imports.d.ts"]
 }
