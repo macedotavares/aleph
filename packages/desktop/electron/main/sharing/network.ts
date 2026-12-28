@@ -97,12 +97,7 @@ async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, peo
   state.pending.push(makeMemberGrant(keys.node, { person, role, at: host.clock() }), wrap)
   // The card their instance answered with goes into the node, so every member reads the name at once.
   const card = people.cardFor(person)
-  if (card !== null && !document.members().has(person)) {
-    const before = document.version()
-    document.setMember(card)
-    document.save()
-    node.show(document.updatesSince(before), null)
-  }
+  if (card !== null && !document.members().has(person)) node.writeCard(card)
   node.save()
   host.emit({ kind: 'changed' })
   host.pump(node)
@@ -203,8 +198,12 @@ export class Network {
   async open(node: LiveNode): Promise<void> {
     await node.run(async () => {
       delete node.state.waiting
+      // This person's own name goes in, as they sign it: their instance may have no card of theirs to give the owner.
+      const card = node.host.actor.card()
+      if (card !== null && node.state.role === 'edit' && !node.document.members().has(card.profile.author)) node.writeCard(card)
       node.save()
       await node.host.land(node)
+      node.host.pump(node)
     })
     sayHere(node, sendPresence)
   }

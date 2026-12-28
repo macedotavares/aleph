@@ -38,7 +38,7 @@ Showing 50 of 1225, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
-- `SignedProfile` (interface) packages/shared/src/types/published.ts, 25 files
+- `SignedProfile` (interface) packages/shared/src/types/published.ts, 26 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 24 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 24 files

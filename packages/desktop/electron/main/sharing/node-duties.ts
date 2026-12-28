@@ -183,7 +183,7 @@ async function answerKnock(node: LiveNode, request: unknown): Promise<void> {
 
 /** A request for an invitation that still works, answered with the person's grant and the content key wrapped for them (D32). */
 async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): Promise<void> {
-  const { state, keys, host, document } = node
+  const { state, keys, host } = node
   const writing = node.writing()
   if (keys.node === null || writing === null) return
   // The card rides sealed in the request: it is the person's own only when their device signed it.
@@ -200,12 +200,8 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   // Their Aleph asked for the node: nobody waits for them to accept it (`accepted.ts`).
   ;(state.accepted ??= []).push(check.person)
   state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', at: host.clock() }), forPerson, forDevice)
-  const before = document.version()
-  document.setMember(check.card)
-  document.save()
+  node.writeCard(check.card)
   node.save()
-  // The card is this computer's own operation, and the member's later edits stand on it: a window without it would hold them back.
-  node.show(document.updatesSince(before), null)
   host.emit({ kind: 'changed' })
   host.pump(node)
 }

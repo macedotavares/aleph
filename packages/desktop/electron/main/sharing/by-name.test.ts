@@ -182,6 +182,24 @@ describe('a node shared with a handle', () => {
     expect((await requestsOf(b)).map(({ from }) => from.known)).toEqual([false, false])
   }, 60_000)
 
+  it('gives each the other’s name, where the instance has no card to give', async () => {
+    instance = testInstance([
+      { handle: 'ana', person: ana, device: anaDesktop, name: null },
+      { handle: 'bea', person: bea, device: beaLaptop, name: null },
+    ])
+    const [a, b] = [start('ana'), start('bea')]
+    await shareWithBea(a)
+    const request = await requestAt(b)
+    // Ana's name is in the node she shared; Bea's handle is all Ana has of her.
+    expect(request.from.name).toBe('Ana Lima')
+    const names = (one: Member) => [...(one.service.peek(TRIP)?.document.members().values() ?? [])].map(({ profile }) => profile.name).sort()
+    expect(names(a)).toEqual(['Ana Lima'])
+    await b.service.network({ do: 'accept', room: request.room })
+    await until('Ana’s copy holds Bea’s card', () => names(a).length === 2)
+    expect(names(a)).toEqual(['Ana Lima', 'Bea Sousa'])
+    expect(names(b)).toEqual(names(a))
+  }, 60_000)
+
   it('from someone already accepted is marked as from a person known', async () => {
     const [a, b] = [start('ana'), start('bea')]
     await shareWithBea(a)

@@ -16,7 +16,7 @@
 // what an owner's or a member's device does for others is `node-duties.ts`.
 
 import { roleOf } from '@aleph/identity'
-import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, SharedNodePresence } from '@aleph/shared'
+import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, SharedNodePresence, SignedProfile } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
@@ -385,6 +385,17 @@ export class LiveNode {
     this.show(update, null)
     this.unsent.note(peers, this.document.counters(), this.state.own)
     this.host.pump(this)
+  }
+
+  /**
+   * A member's card written into the document, so every member reads their name: this computer's own operation, which the
+   * member's later edits stand on. A window without it would hold them back.
+   */
+  writeCard(card: SignedProfile): void {
+    const before = this.document.version()
+    this.document.setMember(card)
+    this.document.save()
+    this.show(this.document.updatesSince(before), null)
   }
 
   /** Names `peer` as this computer's own, before any of its operations is kept. */
