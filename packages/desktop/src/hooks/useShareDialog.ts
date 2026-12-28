@@ -138,7 +138,13 @@ function useAddPerson(nodeId: string, node: SharedNodeDetails | null, audience: 
   const inIt = new Set(node?.members.map((member) => member.person))
   const wanted = typed.trim().toLowerCase().replace(/^@/, '')
   const matches = (p: NetworkPerson): boolean => !inIt.has(p.person) && `${p.handle ?? ''} ${p.name ?? ''}`.toLowerCase().includes(wanted)
-  const offers = found !== null || wanted === '' ? [] : windowSharedNodes().people().filter(matches).slice(0, 5)
+  const offers =
+    found !== null || wanted === ''
+      ? []
+      : windowSharedNodes()
+          .people()
+          .filter((person) => !person.blocked && matches(person))
+          .slice(0, 5)
 
   const shareWith = async (person: NetworkPerson): Promise<string | null> => {
     const refused =

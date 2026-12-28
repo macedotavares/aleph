@@ -15,6 +15,8 @@ export interface NetworkPerson {
   domain: string | null
   known: boolean
   following: boolean
+  /** Nothing they share arrives, and they aren't told. */
+  blocked: boolean
 }
 
 /** A node someone new shared with this person, which waits for their word. */
@@ -44,6 +46,7 @@ export type NetworkAction =
   | { do: 'accept'; room: PublicKeyHex }
   | { do: 'decline'; room: PublicKeyHex }
   | { do: 'block'; room: PublicKeyHex }
+  | { do: 'unblock'; person: PublicKeyHex }
   | { do: 'leave'; node: string }
   | { do: 'forget'; node: string }
   | { do: 'place'; node: string; under: string }

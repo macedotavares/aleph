@@ -167,6 +167,7 @@ const NETWORK_PARTS: Readonly<Record<string, Readonly<Record<string, (value: unk
   accept: { room: isKey },
   decline: { room: isKey },
   block: { room: isKey },
+  unblock: { person: isKey },
   follow: { person: isKey, on: isBoolean },
   public: { person: isKey },
   seen: { person: isKey, node: isNode, at: (at) => isText(at) && at.length <= 30 },

@@ -38,6 +38,8 @@ export interface NetworkHost {
   /** A node leaves this computer: it stops, and it is forgotten. */
   drop: (node: LiveNode) => Promise<void>
   asNoWindow: <T>(fn: () => T) => T
+  /** Takes up what `person` shared while they were blocked. */
+  unblocked: (person: PublicKeyHex) => void
   changed: () => void
 }
 
@@ -114,11 +116,14 @@ export class Network {
   }
 
   /** What is asked or noted of a person: who a handle names, whether they are followed, what they made public and what of it was opened. */
-  private async person(action: Extract<NetworkAction, { do: 'find' | 'public' | 'seen' | 'follow' }>): Promise<NetworkAnswer> {
+  private async person(action: Extract<NetworkAction, { do: 'find' | 'public' | 'seen' | 'follow' | 'unblock' }>): Promise<NetworkAnswer> {
     const { people, you } = this.host
     if (action.do === 'find') return people.find(action.typed, you)
     if (action.do === 'public') return this.publicNodes(action.person)
-    if (action.do === 'follow') people.note(action.person, { following: action.on })
+    if (action.do === 'unblock' || (action.do === 'follow' && action.on)) {
+      people.note(action.person, { blocked: false, ...(action.do === 'follow' ? { following: true } : {}) })
+      this.host.unblocked(action.person)
+    } else if (action.do === 'follow') people.note(action.person, { following: false })
     else people.note(action.person, { seen: { ...people.reading(action.person)?.seen, [action.node]: action.at } })
     return done
   }
@@ -148,7 +153,7 @@ export class Network {
     const card = this.host.people.cardFor(person)
     if (!(await grant(node, person, role, card))) return false
     this.named(node, person)
-    this.host.people.note(person, { known: true })
+    this.host.people.note(person, { known: true, blocked: false })
     return true
   }
 
@@ -212,7 +217,13 @@ export class Network {
       this.host.changed()
       return { ok: true, node: node.id }
     }
-    if (word === 'block') this.host.people.note(owner, { blocked: true, known: false, following: false })
+    if (word === 'block')
+      this.host.people.note(owner, {
+        blocked: true,
+        known: false,
+        following: false,
+        name: node.document.members().get(owner)?.profile.name ?? this.host.people.of(owner).name,
+      })
     await node.run(() => leave(node))
     await this.host.drop(node)
     this.host.changed()

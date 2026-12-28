@@ -7,6 +7,7 @@ import { checkSignedProfile } from '@aleph/identity'
 import { DOMAIN, HANDLE_NAME, type NetworkFailure, type NetworkPerson, type PublicKeyHex, type SignedProfile } from '@aleph/shared'
 import { clientFor } from '../published/client.js'
 import { readJson, writeJson } from '../identity/store.js'
+import type { RelayEvent } from './relay-client.js'
 
 /** A person as `people.json` keeps them. */
 interface KeptPerson {
@@ -20,6 +21,9 @@ interface KeptPerson {
   /** The followed person's public nodes this person opened, each with the time of what they read. */
   seen?: Record<string, string>
 }
+
+/** The relay's word that someone named this person in a node. */
+type Granted = Extract<RelayEvent, { type: 'granted' }>
 
 const PEOPLE_FILE = 'people.json'
 
@@ -47,6 +51,9 @@ export class People {
   /** The card each person's instance answered with in this run. */
   private readonly cards = new Map<PublicKeyHex, SignedProfile>()
 
+  /** What the people blocked shared meanwhile, by room. */
+  private readonly turnedAway = new Map<string, Granted>()
+
   constructor(
     private readonly dir: string,
     /** The instance a handle with no domain is on. */
@@ -62,29 +69,39 @@ export class People {
     writeJson(this.dir, PEOPLE_FILE, [...this.kept.values()])
   }
 
-  private shown({ person, name, handle, domain, known, following }: KeptPerson): NetworkPerson {
-    return { person, name, handle, domain, known, following }
+  private shown({ person, name, handle, domain, known, following, blocked }: KeptPerson): NetworkPerson {
+    return { person, name, handle, domain, known, following, blocked }
   }
 
-  /** Everyone shared with, accepted or followed, by name. */
+  /** Everyone shared with, accepted, followed or blocked, by name. */
   all(): NetworkPerson[] {
     return [...this.kept.values()]
-      .filter((row) => (row.known || row.following) && !row.blocked)
+      .filter((row) => row.known || row.following || row.blocked)
       .map((row) => this.shown(row))
       .sort((a, b) => (a.name ?? a.handle ?? '').localeCompare(b.name ?? b.handle ?? ''))
   }
 
   of(person: PublicKeyHex): NetworkPerson {
     const row = this.kept.get(person)
-    return row === undefined ? { person, name: null, handle: null, domain: null, known: false, following: false } : this.shown(row)
+    return row === undefined ? { person, name: null, handle: null, domain: null, known: false, following: false, blocked: false } : this.shown(row)
   }
 
   cardFor(person: PublicKeyHex): SignedProfile | null {
     return this.cards.get(person) ?? null
   }
 
-  isBlocked(person: PublicKeyHex): boolean {
-    return this.kept.get(person)?.blocked === true
+  /** Whether the word that someone shared a node comes from a person who is blocked. The relay says it once a connection, so it is kept for `takeUp`. */
+  turnsAway(word: Granted): boolean {
+    if (this.kept.get(word.owner)?.blocked !== true) return false
+    this.turnedAway.set(word.room, word)
+    return true
+  }
+
+  /** What `person` shared while they were blocked, handed over once. */
+  takeUp(person: PublicKeyHex): Granted[] {
+    const words = [...this.turnedAway.values()].filter((word) => word.owner === person)
+    for (const { room } of words) this.turnedAway.delete(room)
+    return words
   }
 
   /** What is newly known of a person, kept. */

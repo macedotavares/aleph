@@ -77,6 +77,26 @@ function Requests({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) 
   )
 }
 
+/** The people whose nodes never arrive, each with the way back. */
+function Blocked({ page }: { page: NetworkPage }) {
+  const blocked = page.people.filter((person) => person.blocked)
+  if (blocked.length === 0) return null
+  return (
+    <Group title="Blocked">
+      <ul className="network-list">
+        {blocked.map((person) => (
+          <li key={person.person} className="network-row network-request">
+            <PersonLine name={personName(person)} handle={fullHandle(person)} />
+            <Button variant="text" disabled={page.busy} onClick={() => void page.act({ do: 'unblock', person: person.person })}>
+              Unblock
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Group>
+  )
+}
+
 /** Whether readers of a public node have what it reads now (rule 21). */
 function ReadersHave({ node }: { node: string }) {
   const words = readersHave(useReleasePlan(node)?.state)
@@ -148,6 +168,7 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
           ))}
         </ul>
       </Group>
+      <Blocked page={page} />
     </>
   )
 }

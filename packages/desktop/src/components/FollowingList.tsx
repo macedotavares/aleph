@@ -74,7 +74,7 @@ function Followed({ person, page }: { person: NetworkPerson; page: NetworkPage }
 export function FollowingList({ page }: { page: NetworkPage }) {
   const [typed, setTyped] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
-  const following = page.people.filter((person) => person.following)
+  const following = page.people.filter((person) => person.following && !person.blocked)
   const follow = async (): Promise<void> => {
     setProblem(null)
     const answer = await shareIpc.network({ do: 'find', typed })

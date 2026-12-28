@@ -386,6 +386,9 @@ export class SharingService {
         this.leaving.delete(room)
         if (again !== undefined && again !== null) this.granted(again)
       },
+      unblocked: (person) => {
+        for (const event of people.takeUp(person)) this.granted(event)
+      },
       asNoWindow: this.deps.asNoWindow,
       changed: () => {
         this.deps.announce()
@@ -649,7 +652,7 @@ export class SharingService {
   private granted(event: Extract<RelayEvent, { type: 'granted' }>): void {
     const attached = this.attached
     const relay = this.deps.relayUrl()
-    if (attached === null || relay === null || attached.people.isBlocked(event.owner)) return
+    if (attached === null || relay === null || attached.people.turnsAway(event)) return
     if (this.leaving.has(event.room)) {
       this.leaving.set(event.room, event)
       return
