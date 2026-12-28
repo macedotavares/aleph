@@ -61,6 +61,7 @@ beforeEach(() => {
       return () => {}
     },
     onWorkspaceSettingsChanged: () => () => {},
+    remoteAllow: (domain: string, yes: boolean) => Promise.resolve({ on, instances: { [domain]: yes } }),
   })
 })
 
@@ -108,6 +109,22 @@ describe('a row that shows a reference', () => {
     expect(all.result.current).toHaveLength(1)
     second.unmount()
     expect(all.result.current).toEqual([])
+  })
+
+  it('asks again for each head of an instance given a yes or a no, and for no other instance', async () => {
+    const { useRemoteHead, allowInstance } = await load()
+    renderHook(() => useRemoteHead(LIST))
+    await settle()
+    expect(heads).toBe(1)
+    allowInstance('other.test', true)
+    await settle()
+    expect(heads).toBe(1)
+    allowInstance(LIST.domain, true)
+    await settle()
+    expect(heads).toBe(2)
+    allowInstance(LIST.domain, false)
+    await settle()
+    expect(heads).toBe(3)
   })
 
   it('asks the first page of rows as it opens and the next at more, up to the total', async () => {

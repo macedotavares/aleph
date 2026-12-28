@@ -79,17 +79,27 @@ async function askUnder(reference: RemoteReference, parentId: string, from: numb
   }
 }
 
+/** Asks again for the head of `reference` and for the open rows of its node. */
+function askAgain(reference: RemoteReference): void {
+  if (holdsHead(reference)) void askHead(reference)
+  for (const parentId of heldParents(reference)) void askUnder(reference, parentId, 0, true)
+}
+
 let following = false
-/** Starts, once, asking again at focus and at each change the main process tells of. */
+/** Starts, once, asking again at focus, at each change the main process tells of, and at each yes or no given to an instance. */
 function follow(): void {
   if (following) return
   following = true
   window.addEventListener('focus', () => {
     for (const reference of heldReferences()) void askHead(reference)
   })
-  service.onRemoteChanged((reference) => {
-    if (holdsHead(reference)) void askHead(reference)
-    for (const parentId of heldParents(reference)) void askUnder(reference, parentId, 0, true)
+  service.onRemoteChanged(askAgain)
+  // A yes given by Read as a node or a switch, or taken back, changes what each reference of that instance shows.
+  let yes = service.remoteView().instances
+  service.subscribeRemote(() => {
+    const before = yes
+    yes = service.remoteView().instances
+    for (const reference of heldReferences()) if (yes[reference.domain] !== before[reference.domain]) askAgain(reference)
   })
 }
 
