@@ -91,7 +91,8 @@ export function parsePreamble(content: string): string {
   return lines.map(l => `${l}\n`).join('')
 }
 
-const PLANNING_ENTRY = /(CLOSED|SCHEDULED|DEADLINE):\s*(\[[^\]]*\]|<[^>]*>)/gu
+/** A planning entry; one whose time never closes runs to the line's end, so the line is read once (#2029). */
+const PLANNING_ENTRY = /(CLOSED|SCHEDULED|DEADLINE):\s*(\[[^\]]*(?:\]|$)|<[^>]*(?:>|$))/gu
 
 /**
  * Org's planning line, directly under the heading: `CLOSED:`, `SCHEDULED:`
@@ -106,6 +107,7 @@ function parsePlanning(line: string, zone: string): { closedAt: number | null; p
   let closedAt: number | null = null
   const kept: string[] = []
   for (const [, keyword, stamp] of line.matchAll(PLANNING_ENTRY)) {
+    if (!present(stamp).endsWith(stamp?.startsWith('[') === true ? ']' : '>')) return null
     if (keyword === 'CLOSED') {
       closedAt = parseOrgLocalTimestamp(present(stamp), zone)
       if (closedAt === null) return null
@@ -230,6 +232,9 @@ const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
   ':TEXT_BY:': 'textBy',
 }
 
+/** The ids `v` links to. A link with no `]` before a space or the end is stepped over whole, so openers that never close are read once (#2029). */
+const linkedIds = (v: string): string[] => [...v.matchAll(/\[\[id:([^\]\s]+)(\]?)/gu)].flatMap(m => (m[2] === ']' ? [present(m[1])] : []))
+
 const words = (v: string): string[] => v.trim().split(/\s+/u).filter(x => x.length > 0)
 
 /** The other drawer keys: each reads its value its own way. */
@@ -284,7 +289,7 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   ':HIDDEN:': (cur, v) => { cur.hiddenKeys = words(v) },
   // The Template rows taken out of this block, as links to them
   // (docs/plans/template-rows-you-delete.md).
-  ':TEMPLATE_DELETED:': (cur, v) => { cur.templateDeleted = [...v.matchAll(/\[\[id:([^\]\s]+)\]/gu)].map(m => present(m[1])) },
+  ':TEMPLATE_DELETED:': (cur, v) => { cur.templateDeleted = linkedIds(v) },
   ':QUIET:': (cur, v) => { cur.quiet = v.trim() === 't' },
   // A tag block's "New clippings" setting (Settings > PDFs).
   ':CLIPPINGS:': (cur, v) => { cur.tagClippings = v.trim() === 'on' },
