@@ -58,6 +58,7 @@
   color: inherit;
   font: inherit;
   text-align: start;
+  flex-wrap: wrap;
 }
 
 .network-title {
@@ -66,7 +67,8 @@
 }
 
 .network-about {
-  flex: 1;
+  /* Under the name where the window is narrow. */
+  flex: 1 1 220px;
   color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
@@ -250,6 +252,10 @@
 
 /* Following as an outline: each row is the row primitive, and what Show would
    list stands at its end, level with its first line. */
+.following-outline {
+  container-type: inline-size;
+}
+
 .following-row {
   position: relative;
 }
@@ -268,7 +274,33 @@
   right: var(--space-4);
   display: flex;
   gap: var(--space-3);
+  white-space: nowrap;
   pointer-events: none;
+}
+
+/* In a narrow window what Show would list stands over the row, which keeps its width. */
+@container (max-width: 560px) {
+  .following-row {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: var(--space-3);
+  }
+
+  .following-row .outline-item-row {
+    padding-right: var(--space-4);
+  }
+
+  .following-facts {
+    position: static;
+    flex: none;
+    order: -1;
+    padding-left: 24px;
+  }
+}
+
+.network-view .view-panel-field,
+.network-view .view-panel-control {
+  flex-wrap: wrap;
 }
 
 .following-people {
