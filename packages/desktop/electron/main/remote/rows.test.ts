@@ -157,4 +157,14 @@ describe('fieldsOf', () => {
     expect(parseReferenceAddress(href)).toEqual({ ...reference, id: 'book-2' })
     expect(formula).not.toContain('{=')
   })
+  it('reads a date and a yes or no in words, a date with no type of its own too', () => {
+    const properties = [
+      { name: 'Out', values: [{ type: 'date' as const, raw: '2026-10-08' }] },
+      { name: 'Seen', values: [{ type: 'free' as const, raw: '<2026-10-08 Thu>' }] },
+      { name: 'Lent', values: [{ type: 'boolean' as const, raw: 'true' }] },
+    ]
+    // The label leaves out the year of the day it is read in, so the test holds what every year shows.
+    const values = fieldsOf(signed({ properties }), reference).map((field) => field.values.join().slice(0, 19))
+    expect(values).toEqual(['Thursday, 8 October', 'Thursday, 8 October', 'Yes'])
+  })
 })

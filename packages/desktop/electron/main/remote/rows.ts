@@ -12,6 +12,8 @@ import {
   NAME_MOST,
   NOTE_MOST,
   referenceAddress,
+  dateBlockLabel,
+  fieldValueLabel,
   remoteContent,
   remoteText,
   ROW_TEXT_MOST,
@@ -73,11 +75,14 @@ export function rowOf(signed: SignedBlock, reference: RemoteReference): RemoteRo
  * One value as Org inline text: a value naming another block of the author's
  * becomes a reference to it, named with its words cut as a name is. The block
  * passed the format's shape check, which holds `refBlockId` to a block id's form.
+ * A date and a yes or no read in words, as a property's do in the app.
  */
 function valueOf(value: PublishedValue, reference: RemoteReference): string {
   const { domain, author } = reference
   const id = value.refBlockId
-  const text = id === undefined ? value.raw : formatOrgWebLink(referenceAddress({ domain, author, id }), remoteText(value.raw, NAME_MOST))
+  const words = value.type === 'date' || value.type === 'boolean' ? fieldValueLabel(value.type, value.raw) : value.raw
+  const text =
+    id === undefined ? (dateBlockLabel(words) ?? words) : formatOrgWebLink(referenceAddress({ domain, author, id }), remoteText(value.raw, NAME_MOST))
   return remoteContent(text, domain, author, VALUE_MOST).content
 }
 
