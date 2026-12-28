@@ -145,8 +145,8 @@ interface TitleKeysArgs extends FormatKeyArgs, Omit<EnterKeyArgs, 'plainChildren
 
 /**
  * The hoisted title's keys (docs/plans/split-outliner.md, seam 4): the `#`
- * menu's first, then the format keys, the Enters and the arrows, each taking
- * the key or passing it on.
+ * menu's first, then the format keys, the Enters, the arrows and Escape, each
+ * taking the key or passing it on.
  */
 export function useTitleKeys(args: TitleKeysArgs) {
   const { ref, isTagTitle, formatStep, taskCmdEnterRef, openNote, addFirstChild } = args
@@ -158,7 +158,12 @@ export function useTitleKeys(args: TitleKeysArgs) {
       if (formatKey(e, { ref, formatStep })) return
       const plainChildren = blockKind !== 'search' && !isTagTitle && !isTagBlock && role !== 'property-definition'
       if (enterKey(e, { ref, taskCmdEnterRef, openNote, addFirstChild, plainChildren, tagTitle: isTagTitle || isTagBlock })) return
-      arrowKey(e, ref.current, ctx)
+      if (arrowKey(e, ref.current, ctx)) return
+      // Escape ends the edit, as in a row, so in writing mode the next one leaves the mode.
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        ref.current?.blur()
+      }
       // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —
       // contentEditable native undo is suppressed there via preventDefault in
       // the capture phase.

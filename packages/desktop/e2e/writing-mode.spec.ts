@@ -122,6 +122,29 @@ test('Escape takes two presses from a row, and the second leaves', async () => {
   }
 })
 
+test('Escape takes two presses from the page’s title too, and the second leaves', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await editorWithText(page, 'Harbour').click()
+    await page.keyboard.press('ControlOrMeta+.')
+    const title = page.locator('.hoist-title')
+    await expect(title).toHaveText('Harbour')
+    await runAction(page, 'Start writing mode')
+    await expect(page.locator(MODE)).toHaveCount(1)
+    await title.click()
+    await page.keyboard.press('Escape')
+    await expect(title).not.toBeFocused()
+    await expect(page.locator(MODE)).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(page.locator(MODE)).toHaveCount(0)
+    await chromeIs(page, true)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the page keeps its title and rows, loses its path and Properties, and a link keeps the mode', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
