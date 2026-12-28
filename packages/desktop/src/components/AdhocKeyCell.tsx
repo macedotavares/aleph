@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { recordAddToTagFields, recordPromoteAdhocKey } from '../services/history/index.js'
 import { ContextMenu } from './ContextMenu.js'
+import { MenuEntry } from './MenuEntry.js'
 
 /**
  * The key cell of an ad-hoc property: a drawer key no definition backs.
@@ -76,29 +77,26 @@ export function AdhocKeyCell({
       </span>
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={() => { setMenu(null) }} className="block-context-menu">
-          <button
-            className="block-context-menu-item"
-            onMouseDown={(e) => { e.preventDefault() }}
-            onClick={() => { setMenu(null); void turnIntoProperty() }}
+          <MenuEntry
+            icon="text_field"
+            onRun={() => { setMenu(null); void turnIntoProperty() }}
           >
-            <span className="block-context-menu-label">Turn into property</span>
-          </button>
-          <button
-            className="block-context-menu-item"
-            onMouseDown={(e) => { e.preventDefault() }}
-            onClick={() => { setMenu(null); onRemove() }}
+            Turn into property
+          </MenuEntry>
+          <MenuEntry
+            icon="dismiss"
+            onRun={() => { setMenu(null); onRemove() }}
           >
-            <span className="block-context-menu-label">Remove from this block</span>
-          </button>
+            Remove from this block
+          </MenuEntry>
           {tags.map((tag) => (
-            <button
+            <MenuEntry
               key={tag}
-              className="block-context-menu-item"
-              onMouseDown={(e) => { e.preventDefault() }}
-              onClick={() => { setMenu(null); void recordAddToTagFields(tag, { adhocKey: keyName }) }}
+              icon="tag_add"
+              onRun={() => { setMenu(null); void recordAddToTagFields(tag, { adhocKey: keyName }) }}
             >
-              <span className="block-context-menu-label">Add to <TagName tag={tag} /> properties</span>
-            </button>
+              Add to <TagName tag={tag} /> properties
+            </MenuEntry>
           ))}
         </ContextMenu>
       )}

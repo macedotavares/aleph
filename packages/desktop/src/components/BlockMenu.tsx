@@ -19,6 +19,7 @@ import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useInSidePane, useSidePane } from '../contexts/SidePaneContext.js'
 import { useFeatures } from '../lib/features.js'
+import type { DeleteEntry } from '../lib/row-gestures.js'
 
 /** A multi-selection the menu was opened on: the top-most selected rows. */
 export interface MenuBatch {
@@ -70,7 +71,7 @@ interface BlockMenuProps {
   hasCheckbox?: boolean | undefined
   canDelete: boolean
   onDelete: () => void
-  deleteLabel?: string | undefined
+  deleteAs?: DeleteEntry | undefined
   batch?: MenuBatch | null | undefined
   /** Put under a new row (backlog #143): this row, or the selection's when `batch` says so. */
   onWrap?: (() => void) | undefined
@@ -135,7 +136,7 @@ export function BlockMenu({
   hasCheckbox,
   canDelete,
   onDelete,
-  deleteLabel,
+  deleteAs,
   batch,
   onDuplicate,
   onWrap,
@@ -244,7 +245,7 @@ export function BlockMenu({
     canDelete,
     // On a row of a multi-selection, Delete takes the whole selection.
     onDelete: batch ? batch.delete : onDelete,
-    deleteLabel: batch ? `Delete ${batch.blockIds.length} blocks` : deleteLabel,
+    deleteAs: batch ? { icon: 'delete' as const, label: `Delete ${batch.blockIds.length} blocks` } : deleteAs,
     ...menuActions,
     // None while the Graph is off on this computer (Settings › Features).
     onShowInGraph: features.graph ? showInGraph() : undefined,

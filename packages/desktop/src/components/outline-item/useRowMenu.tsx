@@ -227,7 +227,7 @@ export function useRowMenu(
     published: publishedFact ?? undefined,
     onWrap,
     onUnwrap,
-    deleteLabel: rowGestures?.deleteLabel,
+    deleteAs: rowGestures?.deleteAs,
     offers: isPinRow ? offersOnAPin : rowGestures?.menuOffers,
     editorRef: divRef,
     extraItems: menuChipRef.current
@@ -237,6 +237,7 @@ export function useRowMenu(
           ...(menuChipPage !== null
             ? [
                 {
+                  icon: 'document_arrow_right' as const,
                   label: isImageFileName(menuChipRef.current.dataset['filePath'] ?? '') ? 'Open image page' : 'Open file page',
                   onSelect: () => {
                     onHoist(menuChipPage, [])
@@ -245,6 +246,7 @@ export function useRowMenu(
               ]
             : []),
           {
+            icon: 'rename_a' as const,
             label: 'Rename file…',
             onSelect: () => {
               const chip = menuChipRef.current

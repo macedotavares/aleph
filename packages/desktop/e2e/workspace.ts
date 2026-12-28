@@ -107,6 +107,16 @@ function divergences(userData: string): string {
   )
 }
 
+/**
+ * A web address a test clicks never reaches the person's own browser: every
+ * launch answers `shell.openExternal` with nothing. A spec that counts what
+ * was opened puts its own in its place (`fakeBrowser` in web-links.spec.ts).
+ */
+const keepOffTheBrowser = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(({ shell }) => {
+    shell.openExternal = () => Promise.resolve()
+  })
+
 export interface Workspace {
   app: ElectronApplication
   page: Page
@@ -181,6 +191,7 @@ export async function launchWith(
     next.on('console', (msg) => {
       lines.push(msg.text())
     })
+    await keepOffTheBrowser(next)
     const page = await next.firstWindow()
     // The renderer boots, asks the main process for the workspace and paints.
     // Waiting on the sidebar rather than a fixed delay keeps the suite honest
@@ -272,6 +283,7 @@ export async function launchPeer(ws: Workspace, { env = {}, now }: { env?: Recor
       args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
       env: { ...BACKGROUND_ENV, ALEPH_VERIFY_ORG_WRITES: '0', ALEPH_VERIFY_CHANGES: '0', ALEPH_VERIFY_RELOAD: '0', TMPDIR: temp, ...nowEnv(now), ...env },
     })
+    await keepOffTheBrowser(app)
     const page = await app.firstWindow()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     return {

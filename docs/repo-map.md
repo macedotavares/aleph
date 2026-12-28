@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1111, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 287 files
+- `present` (function) packages/shared/src/present.ts, 286 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
@@ -212,11 +212,11 @@ Showing 60 of 2242, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2371, most imported first.
+Showing 60 of 2373, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 59 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 60 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
