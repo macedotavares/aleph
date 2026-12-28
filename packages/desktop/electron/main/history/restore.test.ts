@@ -228,6 +228,103 @@ describe('Restore, a value that lives in the page’s field', () => {
   })
 })
 
+// Five gaps found by reading `restoreVersion` for backlog #96's plan. Each leaves the page as the version showed it, and
+// the index as a load of the files it writes builds it.
+describe('Restore, where a row’s places, its Trash and its links meet', () => {
+  const places = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id').pluck().all(id)
+  const inTrash = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+  const LIBRARY = '00000000-0000-0000-0000-000000000002'
+  const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+  /** The files written and loaded again: each row's places, the Library's among them, and each field row's source. */
+  const reloaded = (ctx: Ctx) => {
+    const read = (c: Ctx) => ({
+      places: c.db.prepare('SELECT b.content, p.parent_id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id IS NOT NULL ORDER BY p.parent_id, b.content').raw().all(),
+      sources: c.db.prepare('SELECT block_id, key, source FROM block_properties ORDER BY block_id, key').raw().all(),
+    })
+    return { kept: read(ctx), rebuilt: read(index(serializeWorkspace(ctx.db))) }
+  }
+
+  it('a row moved within the page and then deleted comes back where the version held it, alone (backlog #1916)', () => {
+    const version = index(VERSION)
+    const live = index(VERSION.replace(`**** Budget\n${drawer(BUDGET)}`, '').replace(`***** Agenda\n${drawer(AGENDA)}`, `***** Agenda\n${drawer(AGENDA)}***** Budget\n${drawer(BUDGET)}`))
+    expect(places(live, BUDGET)).toEqual([KICKOFF])
+    trashBlock(live, BUDGET)
+    const receipt = restoreVersion(live, version.db, PAGE)
+    expect(places(live, BUDGET)).toEqual([PAGE])
+    expect(children(live, KICKOFF)).toEqual([AGENDA])
+    applyRestoreReceipt(live, receipt, 'before')
+    expect([places(live, BUDGET), inTrash(live, BUDGET)]).toEqual([[KICKOFF], true])
+    applyRestoreReceipt(live, receipt, 'after')
+    expect([places(live, BUDGET), inTrash(live, BUDGET)]).toEqual([[PAGE], false])
+  })
+
+  it('a link to a node gone for good gets a node of its name in the Library, as a load gives it (backlog #1917)', () => {
+    const GONE = 'r0000000-0000-4000-a000-000000000021'
+    const linked = VERSION.replace('**** Budget\n', `**** Budget from [[id:${GONE}][The old plan]]\n`)
+    const version = index(linked.replace(`*** Elsewhere\n`, `*** The old plan\n${drawer(GONE)}*** Elsewhere\n`))
+    const live = index(VERSION)
+    const was = serializeWorkspace(live.db)
+    const receipt = restoreVersion(live, version.db, PAGE)
+    expect(text(live, GONE)).toBe('The old plan')
+    expect(places(live, GONE)).toEqual([LIBRARY])
+    const { kept, rebuilt } = reloaded(live)
+    expect(kept).toEqual(rebuilt)
+    applyRestoreReceipt(live, receipt, 'before')
+    expect(text(live, GONE)).toBeNull()
+    expect(serializeWorkspace(live.db)).toBe(was)
+    applyRestoreReceipt(live, receipt, 'after')
+    expect([text(live, GONE), places(live, GONE)]).toEqual(['The old plan', [LIBRARY]])
+  })
+
+  it('a property row’s source is what the node’s tags give now, not what they gave then (backlog #1918)', () => {
+    const TAG = 'r0000000-0000-4000-a000-000000000022'
+    const COST = 'r0000000-0000-4000-a000-000000000023'
+    const cost = `***** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n****** [[id:${COST}][cost]]\n******* 40\n${drawer('r0000000-0000-4000-a000-000000000024')}`
+    const defs = (bound: boolean) =>
+      `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** trip\n${drawer(TAG)}${bound ? `**** Fields\n:PROPERTIES:\n:KIND: fields\n:END:\n***** [[ref:${COST}][cost]]\n` : ''}` +
+      `** Properties\n${drawer(PROPERTIES)}*** cost\n${drawer(COST, ':TYPE: free\n')}`
+    const page = (title: string) => VERSION.replace(`**** Budget\n${drawer(BUDGET)}`, `**** ${title}  :trip:\n${drawer(BUDGET)}${cost}`)
+    const version = index(page('Budget') + defs(true))
+    const live = index(page('Budget, cut') + defs(false))
+    const source = (ctx: Ctx) => ctx.db.prepare('SELECT source FROM block_properties WHERE block_id = ?').pluck().get(BUDGET)
+    expect([source(version), source(live)]).toEqual(['tag', 'adhoc'])
+    restoreVersion(live, version.db, PAGE)
+    expect(text(live, BUDGET)).toBe('Budget')
+    expect(source(live)).toBe('adhoc')
+    const { kept, rebuilt } = reloaded(live)
+    expect(kept).toEqual(rebuilt)
+  })
+
+  it('two places of a node that comes back as a copy are two places of one copy (backlog #1919)', () => {
+    const twice = VERSION.replace(`***** Agenda\n${drawer(AGENDA)}`, `***** Agenda\n${drawer(AGENDA)}***** [[id:${SHARED}][Notes from the call]]\n`)
+    const version = index(twice)
+    const live = index(twice.replace('**** Notes from the call\n', '**** Notes, edited from Elsewhere\n'))
+    const receipt = restoreVersion(live, version.db, PAGE)
+    const copy = present(children(live, PAGE).at(-1))
+    expect(copy).not.toBe(SHARED)
+    // A node in two places is filed in the Library, as any is.
+    expect(places(live, copy)).toEqual([LIBRARY, PAGE, KICKOFF])
+    expect(text(live, copy)).toBe('Notes from the call')
+    expect(receipt.copied).toBe(1)
+    expect(places(live, SHARED).filter(p => p !== LIBRARY)).toEqual([OTHER])
+  })
+
+  it('a row in the Trash that a property outside the page names comes back as a copy, and the property stays as it is (backlog #1920)', () => {
+    const PLAN = 'r0000000-0000-4000-a000-000000000025'
+    const held = `${VERSION}**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n***** [[id:${PLAN}][plan]]\n****** [[id:${BUDGET}][Budget]]\n** Properties\n${drawer(PROPERTIES)}*** plan\n${drawer(PLAN, ':TYPE: free\n')}`
+    const version = index(held)
+    const live = index(held)
+    const holding = () => live.db.prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?').pluck().all(OTHER)
+    expect(holding()).toEqual([BUDGET])
+    trashBlock(live, BUDGET)
+    const receipt = restoreVersion(live, version.db, PAGE)
+    expect(inTrash(live, BUDGET)).toBe(true)
+    expect(holding()).toEqual([BUDGET])
+    const copy = present(children(live, PAGE)[1])
+    expect([copy === BUDGET, text(live, copy), receipt.copied]).toEqual([false, 'Budget', 1])
+  })
+})
+
 describe('a node’s versions', () => {
   it('is empty without a history', async () => {
     expect(await nodeVersions(index(VERSION), PAGE)).toEqual([])
