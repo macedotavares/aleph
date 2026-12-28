@@ -3,12 +3,13 @@
 // the people they follow, all from the window's store, and the calls its
 // buttons make.
 
-import { useState, useSyncExternalStore } from 'react'
-import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, PublishPlan, SharedNodeDetails } from '@aleph/shared'
 import { failureWords } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
+import { publishedCalls } from './usePublished.js'
 
 export interface NetworkPage {
   withMe: SharedNodeDetails[]
@@ -52,4 +53,19 @@ export function useNetwork(): NetworkPage {
 export function useRequestCount(): number {
   const store = windowSharedNodes()
   return useSyncExternalStore(store.subscribe, () => store.requests().length)
+}
+
+/** What a release of the public node `id` would send now; null while it is read. */
+export function useReleasePlan(id: string): PublishPlan | null {
+  const [plan, setPlan] = useState<PublishPlan | null>(null)
+  useEffect(() => {
+    let live = true
+    void publishedCalls.plan(id).then((read) => {
+      if (live && read.ok) setPlan(read.value)
+    })
+    return () => {
+      live = false
+    }
+  }, [id])
+  return plan
 }

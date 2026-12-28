@@ -338,7 +338,7 @@ export class LiveNode {
       role: state.role,
       owner: state.owner,
       openedAt: state.opened_at,
-      state: 'open',
+      state: state.owner === this.host.actor.person ? 'open' : 'theirs',
     })
     this.host.manifests()
   }

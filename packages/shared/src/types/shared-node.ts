@@ -305,6 +305,9 @@ export type SharedLock = 'text' | 'none'
 /** What a gesture a shared block refuses says (D41): the main process's refusal, and the toast the window shows for it. */
 export const SHARED_TEXT_ONLY = 'A shared node takes changes to text only, for now.'
 
+/** What the text of a node a member can only read says to a change. */
+export const SHARED_READ_ONLY = 'You can read this node, but not change it.'
+
 /** What a window shows of one shared node. */
 export interface SharedNodeView {
   /** The shared node's block id. */
@@ -312,6 +315,8 @@ export interface SharedNodeView {
   role: MemberRole
   owner: boolean
   lock: SharedLock
+  /** No longer shared with this person: their copy stays as it was (docs/plans/network.md, rule 19). */
+  ended: boolean
   send: SharedSendState
   members: SharedMember[]
 }

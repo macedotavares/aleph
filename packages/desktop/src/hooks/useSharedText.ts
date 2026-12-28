@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { fromSharedText, spliceOf, toSharedText, type SharedRowText } from '@aleph/shared'
+import { fromSharedText, SHARED_READ_ONLY, spliceOf, toSharedText, type SharedRowText } from '@aleph/shared'
 import { breakTextEdit, restartTextEdit } from '../services/history/index.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { windowReplica, type SharedAnchor, type SharedBinder, type SharedHold, type SharedReplica, type SharedRow } from '../services/shared-replica.js'
 import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
@@ -85,11 +86,15 @@ export function savesThroughCopy(blockId: string): boolean {
  * the main process refuses the new row. True when it was refused.
  */
 export function refusesSharedEnter(e: { altKey: boolean; metaKey: boolean; ctrlKey: boolean }, blockId: string, el: HTMLElement): boolean {
-  if (isModKey(e) || e.altKey || sharedTextNode(blockId) === null) return false
+  const node = sharedTextNode(blockId)
+  if (isModKey(e) || e.altKey || node === null) return false
   ringRowBell(el)
-  showSharedLock()
+  showSharedLock(readsOnly(node) ? SHARED_READ_ONLY : undefined)
   return true
 }
+
+/** Whether this person may read the shared node `node` and not change it. */
+const readsOnly = (node: string): boolean => windowSharedNodes().detailsOf(node)?.role === 'view'
 
 /** The bound editors, by their element, for the window's one `selectionchange` hearer. */
 const byElement = new WeakMap<HTMLElement, EditorBinding>()
@@ -134,6 +139,7 @@ class EditorBinding implements SharedBinder {
   ) {
     el.addEventListener('compositionstart', this.onCompositionStart)
     el.addEventListener('compositionend', this.onCompositionEnd)
+    el.addEventListener('beforeinput', this.onBeforeInput)
     this.attach()
     if (this.row === null && !this.stopped)
       this.unwatch = replica.watch(() => {
@@ -197,6 +203,7 @@ class EditorBinding implements SharedBinder {
     this.unwatch = null
     this.el.removeEventListener('compositionstart', this.onCompositionStart)
     this.el.removeEventListener('compositionend', this.onCompositionEnd)
+    this.el.removeEventListener('beforeinput', this.onBeforeInput)
     if (this.endTimer !== null) clearTimeout(this.endTimer)
     this.endTimer = null
     // What a hold kept back is written as the editor goes, and its typing ends a step while the row is still the copy's.
@@ -262,6 +269,11 @@ class EditorBinding implements SharedBinder {
   private edited(): void {
     const row = this.row
     if (row === null || this.composing) return
+    if (readsOnly(row.node)) {
+      // What reached the editor by no key (a paste, a style): the copy's text is drawn again.
+      this.draw(row.read(), sharedSelection(this.el))
+      return
+    }
     if (this.hold !== null) {
       if (this.hold.kind === 'menu' && !this.menuOpen()) this.endHold()
       return
@@ -356,6 +368,14 @@ class EditorBinding implements SharedBinder {
   caretMoved(): void {
     const selection = this.row === null ? null : sharedSelection(this.el)
     if (selection !== null) this.row?.setCaret(selection[0], selection[1])
+  }
+
+  /** Typing in a node this person can only read is refused before the text changes. */
+  private readonly onBeforeInput = (e: Event): void => {
+    if (this.row === null || !readsOnly(this.row.node)) return
+    e.preventDefault()
+    ringRowBell(this.el)
+    showSharedLock(SHARED_READ_ONLY)
   }
 
   private readonly onFocusOut = (): void => {

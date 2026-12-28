@@ -8,8 +8,8 @@
 import { useState, type ReactNode } from 'react'
 import type { SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useNetwork, type NetworkPage } from '../hooks/useNetwork.js'
-import { ROLE_WORDS, audienceLine, fullHandle, personName } from '../lib/network-words.js'
+import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
+import { ROLE_WORDS, audienceLine, fullHandle, personName, readersHave } from '../lib/network-words.js'
 import { openJoin, openShare } from '../lib/sharing-dialogs.js'
 import { showToast } from '../lib/toast.js'
 import '../styles/network.css'
@@ -82,7 +82,25 @@ function standing(node: SharedNodeDetails): string {
   return `${ROLE_WORDS[node.role]}${node.placed ? '' : ' · not in your outline'}`
 }
 
-function NodeRow({ node, about, onOpen, children }: { node: SharedNodeDetails; about: string; onOpen: (node: string) => void; children?: ReactNode }) {
+/** Whether readers of a public node have what it reads now (rule 21). */
+function ReadersHave({ node }: { node: string }) {
+  const words = readersHave(useReleasePlan(node))
+  return words === null ? null : <> · {words}</>
+}
+
+function NodeRow({
+  node,
+  about,
+  readers = false,
+  onOpen,
+  children,
+}: {
+  node: SharedNodeDetails
+  about: string
+  readers?: boolean
+  onOpen: (node: string) => void
+  children?: ReactNode
+}) {
   return (
     <li className="network-row">
       <button
@@ -93,15 +111,24 @@ function NodeRow({ node, about, onOpen, children }: { node: SharedNodeDetails; a
         }}
       >
         <span className="network-title">{node.title === '' ? 'Untitled' : node.title}</span>
-        <span className="network-about">{about}</span>
+        <span className="network-about">
+          {about}
+          {readers && <ReadersHave node={node.node} />}
+        </span>
       </button>
       {children}
     </li>
   )
 }
 
-/** Gives the node a place in the outline: from then on it is in the person's files, and stays live. */
-function PlaceButton({ node, page }: { node: SharedNodeDetails; page: NetworkPage }) {
+const PLACING = {
+  place: { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' },
+  copy: { button: 'Make a copy…', field: 'Copy to…', done: 'Copied. The copy is yours to change' },
+} as const
+
+/** Gives the node a place in the outline, where it stays live, or puts a copy there that is the person's own. */
+function PlaceButton({ node, page, by }: { node: SharedNodeDetails; page: NetworkPage; by: keyof typeof PLACING }) {
+  const words = PLACING[by]
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
     <>
@@ -112,17 +139,17 @@ function PlaceButton({ node, page }: { node: SharedNodeDetails; page: NetworkPag
           setAnchor(e.currentTarget)
         }}
       >
-        Add to outline…
+        {words.button}
       </Button>
       {anchor !== null && (
         <MoveToPicker
           anchorEl={anchor}
           blockIds={[node.node]}
           parentId={null}
-          placeholder="Add to…"
+          placeholder={words.field}
           onMove={(under) => {
-            void page.act({ do: 'place', node: node.node, under }).then((answer) => {
-              if (answer.ok) showToast('It’s in your outline, and in your files')
+            void page.act({ do: by, node: node.node, under }).then((answer) => {
+              if (answer.ok) showToast(words.done)
             })
           }}
           onClose={() => {
@@ -162,7 +189,7 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         <ul className="network-list">
           {page.withMe.map((node) => (
             <NodeRow key={node.node} node={node} about={sharedBy(node)} onOpen={onOpen}>
-              {!node.placed && !node.ended && <PlaceButton node={node} page={page} />}
+              {node.ended ? <PlaceButton node={node} page={page} by="copy" /> : !node.placed && <PlaceButton node={node} page={page} by="place" />}
               <ShareButton node={node} />
             </NodeRow>
           ))}
@@ -172,7 +199,7 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         {page.byMe.length === 0 && <EmptyState size="list">Nodes you share show here. Right-click a node and choose Share…</EmptyState>}
         <ul className="network-list">
           {page.byMe.map((node) => (
-            <NodeRow key={node.node} node={node} about={audienceLine(node)} onOpen={onOpen}>
+            <NodeRow key={node.node} node={node} about={audienceLine(node)} readers={node.audience === 'everyone'} onOpen={onOpen}>
               <ShareButton node={node} />
             </NodeRow>
           ))}

@@ -153,19 +153,24 @@ const isRole = (value: unknown): boolean => value === 'edit' || value === 'view'
 const AUDIENCES: readonly unknown[] = ['people', 'link-view', 'link-edit', 'everyone']
 
 /** What each act of Network takes beside its name: a check for each part. */
+const isBoolean = (value: unknown): boolean => typeof value === 'boolean'
+/** The block a node goes under, or '' for today's page. */
+const isPlace = (under: unknown): boolean => under === '' || isNode(under)
+
 const NETWORK_PARTS: Readonly<Record<string, Readonly<Record<string, (value: unknown) => boolean>>>> = {
   find: { typed: (typed) => isText(typed) && typed.length <= 300 },
   accept: { room: isKey },
   decline: { room: isKey },
   block: { room: isKey },
-  follow: { person: isKey, on: (on) => typeof on === 'boolean' },
+  follow: { person: isKey, on: isBoolean },
   public: { person: isKey },
   seen: { person: isKey, node: isNode, at: (at) => isText(at) && at.length <= 30 },
-  audience: { node: isNode, audience: (audience) => AUDIENCES.includes(audience) },
+  audience: { node: isNode, audience: (audience) => AUDIENCES.includes(audience), keep: isBoolean },
   share: { node: isNode, person: isKey, role: isRole },
   role: { node: isNode, person: isKey, role: isRole },
-  remove: { node: isNode, person: isKey },
-  place: { node: isNode, under: (under) => under === '' || isNode(under) },
+  remove: { node: isNode, person: isKey, reset: isBoolean },
+  place: { node: isNode, under: isPlace },
+  copy: { node: isNode, under: isPlace },
   link: { node: isNode },
   stop: { node: isNode },
   leave: { node: isNode },

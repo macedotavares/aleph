@@ -18,7 +18,7 @@
 // the Trash.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_TEXT_ONLY, type SharedLock } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_READ_ONLY, SHARED_TEXT_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
@@ -122,7 +122,7 @@ export function assertSharedTextMayChange(ctx: Db, id: string, type: string | nu
   if (id === SHARED_BLOCK_ID) refuse()
   const lock = sharedLockOf(db, id)
   if (lock === null) return
-  if (lock === 'none') refuse()
+  if (lock === 'none') throw AppError.invalidInput(SHARED_READ_ONLY)
   const was = statement(db, 'SELECT type FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined
   if ((was ?? null) !== type) refuse()
 }
@@ -187,10 +187,15 @@ export function assertSharedPlaceMoves(ctx: Db, blockId: string, fromParentId: s
   assertSharedPlaceMade(ctx, blockId, toParentId)
 }
 
+/** Whether `id` is a node someone else shared with this person: its places here are this person's own to take away, and Network keeps the node. */
+export function isTheirs(db: Database, id: string): boolean {
+  return sharesAny(db) && statement(db, `SELECT 1 FROM shared_nodes WHERE node_id = ? AND state = 'theirs'`).get(id) !== undefined
+}
+
 /**
  * Refuse taking away the place `blockId` has under `parentId` when it is
  * inside a shared node, when the row is a shared row, or when it is the last
- * place the shared node has in the outline.
+ * place a node of this person's own has in the outline.
  */
 export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string | null): void {
   const { db } = ctx
@@ -202,7 +207,7 @@ export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string
     { pluck: true },
   ).get(blockId) as number
   const pin = parentId === FAVORITES_BLOCK_ID || parentId === LIBRARY_BLOCK_ID
-  if (!pin && own <= 1) refuse()
+  if (!pin && own <= 1 && !isTheirs(db, blockId)) refuse()
 }
 
 /** `assertSharedPlaceGoes` for the placement `placementId`: one that isn't there is passed over. */

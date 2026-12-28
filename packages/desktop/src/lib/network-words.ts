@@ -83,3 +83,35 @@ export function releasedAgo(at: number, now: number): string {
   const hours = Math.round(minutes / 60)
   return `Released ${hours > -24 ? AGO.format(hours, 'hour') : AGO.format(Math.round(hours / 24), 'day')}`
 }
+
+const inWords = new Intl.ListFormat('en', { type: 'conjunction' })
+
+const KEEPS_A_COPY = 'Whoever put it in their outline or wrote in it keeps a copy that no longer changes.'
+
+export const STOP_WORDS = { title: 'Stop sharing?', body: `Nobody can open it from you any more. ${KEEPS_A_COPY}` } as const
+
+/** Asked when the link stops giving the people who came by it what they have. */
+export function keepWords(came: readonly string[], next: NodeAudience): { title: string; body: string; yes: string; no: string } {
+  const who = inWords.format(came)
+  const otherwise = next === 'link-view' ? 'Otherwise they can only read it.' : `Otherwise it’s no longer shared with them. ${KEEPS_A_COPY}`
+  return {
+    title: `Keep ${who} in it?`,
+    body: `${who} came by the link. Keep them, and they stay as people you named. ${otherwise}`,
+    yes: came.length === 1 ? 'Keep them' : `Keep all ${String(came.length)}`,
+    no: 'Don’t keep',
+  }
+}
+
+/** Asked when someone is removed while the link would let them back in. */
+export const removeWords = (name: string): { title: string; body: string; yes: string; no: string } => ({
+  title: `Remove ${name}?`,
+  body: 'The link would let them back in. Reset it, and you send a new link to whoever still needs one.',
+  yes: 'Remove and reset the link',
+  no: 'Only remove',
+})
+
+/** What readers have of a public node, after its line in By me. */
+export function readersHave(plan: PublishPlan | null): string | null {
+  if (plan === null) return null
+  return plan.state === 'new' ? 'not released yet' : plan.state === 'changed' ? 'changes not released' : 'up to date'
+}

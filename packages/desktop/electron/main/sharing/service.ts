@@ -894,7 +894,10 @@ export class SharingService {
     const ready = await this.ready()
     if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [] }
     const { attached, ctx } = ready
-    const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
+    const open = [...attached.nodes.values()].filter((node) => node.state.stage === 'open')
+    // Someone who came by a link is known by their key alone until their instance says their handle.
+    for (const { person } of open.flatMap((node) => node.roster()?.members ?? [])) attached.people.learn(person)
+    const nodes = open.map((node) => this.details(node, attached, ctx))
     return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all() }
   }
 

@@ -11,8 +11,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { joinFolder, sharedFile, splitText } from '@aleph/org'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone } from '@aleph/shared'
+import { SHARED_BLOCK_ID, joinFolder, sharedFile, splitText } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, SHARED_READ_ONLY, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { restoreVersion } from '../history/restore.js'
 import { HANDLERS } from '../ipc/registry.js'
@@ -22,6 +22,7 @@ import { CHANNELS, READ, UPKEEP } from './activity-channels.js'
 import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { createPropertyDefinition } from './property-definitions.js'
+import { searchMatches } from './global-search.js'
 import { SHARED_TEXT_ONLY, asSharing, sharedLockOf, sharedNodeOf } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
 import { fieldRowId } from './tag-fields.js'
@@ -499,7 +500,7 @@ describe('the text of a shared row', () => {
     expect([toasted(typed.error), typed.changed]).toEqual([true, []])
     db.prepare("UPDATE shared_nodes SET role = 'view' WHERE node_id = ?").run(TRIP)
     const viewed = attempt(() => HANDLERS['update_block']?.(ctx, { id: FERRY, content: 'Book the early ferry', blockType: null }))
-    expect([toasted(viewed.error), viewed.changed]).toEqual([true, []])
+    expect([viewed.error?.endsWith(SHARED_READ_ONLY), viewed.changed]).toEqual([true, []])
   })
 })
 
@@ -526,6 +527,21 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(() => void HANDLERS['remove_placement']?.(ctx, last)).toThrow(SHARED_TEXT_ONLY)
     expect(() => void HANDLERS['delete_rendering']?.(ctx, last)).toThrow(SHARED_TEXT_ONLY)
     expect(() => void HANDLERS['trash_block']?.(ctx, { blockId: TRIP })).toThrow(SHARED_TEXT_ONLY)
+  })
+
+  it('goes with its last place when the node is someone else’s, and the node stays under Shared', () => {
+    db.prepare("UPDATE shared_nodes SET state = 'theirs' WHERE node_id = ?").run(TRIP)
+    HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })
+    expect(places()).toEqual([SHARED_BLOCK_ID])
+    expect(sharedNodeOf(db, FERRY)).toBe(TRIP)
+  })
+
+  it('leaves the node out of search, with its rows, until it is there', () => {
+    const found = (): string[] => searchMatches(ctx, 'ferry').map((hit) => hit.block.id)
+    expect(found()).toContain(FERRY)
+    db.prepare("UPDATE shared_nodes SET state = 'theirs' WHERE node_id = ?").run(TRIP)
+    HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })
+    expect(found()).not.toContain(FERRY)
   })
 })
 

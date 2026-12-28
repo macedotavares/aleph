@@ -152,6 +152,8 @@ export interface ReplicaDeps {
   ancestors: (id: string) => Promise<string[]>
   /** A node's label for a mention, from the index; null for one it doesn't hold. */
   label: (id: string) => Promise<string | null>
+  /** What this person may do in the node now, which its owner changes while a copy is open; absent, what the copy was opened with. */
+  role?: (node: string) => MemberRole | undefined
 }
 
 interface Binding {
@@ -233,6 +235,10 @@ class NodeCopy {
       console.error('[shared] a shared node could not be opened', e)
       this.close()
     }
+  }
+
+  mayWrite(): boolean {
+    return (this.deps.role?.(this.node) ?? this.role) === 'edit'
   }
 
   /** Whether the copy was closed: read again after each wait, as a close can come during one. */
@@ -621,7 +627,7 @@ class RowHandle implements SharedRow {
 
   /** The row's Loro text, where this window may change it. */
   private text(): LoroBase64.LoroText | null {
-    return this.copy.state === 'open' && this.copy.role === 'edit' ? this.copy.textOf(this.id) : null
+    return this.copy.state === 'open' && this.copy.mayWrite() ? this.copy.textOf(this.id) : null
   }
 
   /** Changes the row: `edit` makes its characters' change and answers the marks it should end with. This window's other editors of the row hear it as news. */
@@ -962,6 +968,7 @@ export function windowReplica(): SharedReplica {
     load: () => import('loro-crdt/base64'),
     ancestors: (id) => rawLocalDataService.getBlockAncestors(id),
     label: indexLabel,
+    role: (node) => windowSharedNodes().detailsOf(node)?.role,
   })
   return windowCopies
 }

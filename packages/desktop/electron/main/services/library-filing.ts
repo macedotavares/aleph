@@ -41,6 +41,7 @@ import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
+import { isTheirs } from './shared-guard.js'
 import { statement } from '../db/statements.js'
 import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, homeless, ownFieldsBelowArm, rowsBelowArm, standingNowhere } from './node-places.js'
 import { notCode } from './code-blocks.js'
@@ -984,6 +985,6 @@ export function deleteDecision(
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
   const keep =
-    remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live) || keptByItsAddress(db, p.block_id) || madeThere(db, p.block_id, live)
+    remaining > 0 || values > 0 || isTheirs(db, p.block_id) || mentioned || clippedFromOutside(db, p.block_id, live) || keptByItsAddress(db, p.block_id) || madeThere(db, p.block_id, live)
   return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
 }

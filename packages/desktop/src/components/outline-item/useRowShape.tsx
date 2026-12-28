@@ -23,6 +23,7 @@ import { useBlock } from '../../hooks/useBlock.js'
 import { useOpenElsewhere } from '../../hooks/useOpenElsewhere.js'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
+import { withSharedChip } from './SharedMarks.js'
 import { blockTitleText } from '../../lib/render-links.js'
 import { useSpellcheck } from '../../lib/spellcheck.js'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -100,7 +101,7 @@ export function useRowShape(props: OutlineItemProps) {
         ],
       }
     }
-    return d
+    return withSharedChip(d)
   })()
   // The Library files itself (O7): a row at its top level takes no
   // siblings and doesn't leave by keyboard. Enter, a merge, Tab and

@@ -130,6 +130,18 @@ export async function linkOf(node: LiveNode, page: string): Promise<string | nul
   return secret === undefined ? null : formatNodeLink({ relay: state.relay, node: state.room, invite: kept.id, secret }, page)
 }
 
+/** The node's link stops working for good: the next one asked for is another. */
+export async function resetLink(node: LiveNode): Promise<boolean> {
+  const { state, keys } = node
+  const kept = state.invitations.find((held) => held.link === true)
+  if (kept === undefined) return true
+  keys.invitations.delete(kept.id)
+  if (!(await keepKeys(node))) return false
+  state.invitations = state.invitations.filter((held) => held !== kept)
+  node.save()
+  return true
+}
+
 /** An invitation cancelled: a request that names it is turned away, as one that names a used invitation is. */
 export function cancelInvitation(node: LiveNode, id: string): boolean {
   const kept = node.state.invitations.find((held) => held.id === id)

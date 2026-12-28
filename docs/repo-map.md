@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1265, most imported first.
+Showing 50 of 1266, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 81 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 82 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2464, most imported first.
+Showing 60 of 2466, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 185 files
@@ -277,7 +277,7 @@ Showing 60 of 2464, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2542, most imported first.
+Showing 60 of 2549, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files

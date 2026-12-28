@@ -179,7 +179,8 @@ export interface SharedNodeRow extends SharedRoom {
   node: string
   role: MemberRole
   owner: PublicKeyHex
-  state: 'found' | 'open'
+  /** `theirs`: open, and someone else's. */
+  state: 'found' | 'open' | 'theirs'
 }
 
 /** The service's word on a shared node written to its rows, made when the index holds none. */

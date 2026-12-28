@@ -1,3 +1,4 @@
+import { withSharedChip } from '../outline-item/SharedMarks.js'
 import React, { Fragment, useCallback, useRef, useState } from 'react'
 import { useRowList, useRowStop } from '../../contexts/RowsModelContext.js'
 import { RANK } from '../../lib/visible-rows.js'
@@ -103,12 +104,13 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // detection (property-definition / calendar-day / anchor) matches
   // the canonical placement's behavior.
   const syntheticPlacement = ancestorIds.length > 0 ? { parentId: ancestorIds[ancestorIds.length - 1] ?? null } : { parentId: null }
-  const { role, decoration } = useBlockDecoration({
+  const { role, decoration: derived } = useBlockDecoration({
     block: block ?? { id: blockId, kind: null, content: '' },
     placement: syntheticPlacement,
     ancestorIds,
   })
   // The page's own published mark, on its title's first line as on its row (docs/plans/n4-publish.md, D21).
+  const decoration = withSharedChip(derived)
   const mark = usePublishedPresence(decoration.published ? (block === null ? null : block.published) : undefined)
 
   const { tags, addTag, removeTag } = useTags(blockId)

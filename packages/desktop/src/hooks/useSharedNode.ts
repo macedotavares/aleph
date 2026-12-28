@@ -120,6 +120,7 @@ export function useSharedNode(node: string, replica: SharedReplica = windowRepli
     role: details.role,
     owner: details.owner === details.you,
     lock: details.role === 'view' ? 'none' : 'text',
+    ended: details.ended,
     send,
     members: membersOf(details, replica.people(node)),
   }

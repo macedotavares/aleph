@@ -9,8 +9,17 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flattenOrgLabel } from '@aleph/org'
-import { labelOf, type MemberRole, type NetworkAction, type NetworkPerson, type NodeAudience, type PublishPlan, type SharedNodeDetails } from '@aleph/shared'
-import { failureWords } from '../lib/network-words.js'
+import {
+  labelOf,
+  type MemberRole,
+  type NetworkAction,
+  type NetworkPerson,
+  type NodeAudience,
+  type PublicKeyHex,
+  type PublishPlan,
+  type SharedNodeDetails,
+} from '@aleph/shared'
+import { failureWords, keepWords, removeWords, STOP_WORDS } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { shareFailure } from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
@@ -36,7 +45,19 @@ function useShared(id: string): SharedNodeDetails | null {
   return store.detailsOf(id) ?? null
 }
 
+/** Something the window asks before it acts: what it does either way, and Cancel. */
+export interface ShareQuestion {
+  title: string
+  body: string
+  yes: { label: string; run: () => void }
+  no?: { label: string; run: () => void }
+}
+
 export interface ShareWindow {
+  question: ShareQuestion | null
+  /** Back to the window with nothing done. */
+  unask: () => void
+  remove: (person: PublicKeyHex, name: string) => void
   name: string | null
   node: SharedNodeDetails | null
   /** The handle being typed, and the people it could mean among those shared with or followed. */
@@ -76,10 +97,11 @@ async function network(action: NetworkAction): Promise<string | null> {
   return answer.ok ? null : failureWords(answer.reason)
 }
 
-/** Runs the window's jobs one at a time, with its buttons held, and keeps why the last one didn't go through. */
+/** Runs the window's jobs one at a time, with its buttons held, and keeps why the last one didn't go through and what it asks first. */
 function useJobs() {
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [question, ask] = useState<ShareQuestion | null>(null)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -91,6 +113,7 @@ function useJobs() {
     if (busy) return
     setBusy(true)
     setProblem(null)
+    ask(null)
     void job()
       .catch(() => failureWords('failed'))
       .then((words) => {
@@ -99,7 +122,7 @@ function useJobs() {
         setProblem(words)
       })
   }
-  return { problem, setProblem, busy, run }
+  return { problem, setProblem, busy, run, question, ask }
 }
 
 type Jobs = ReturnType<typeof useJobs>
@@ -156,7 +179,8 @@ function useAddPerson(nodeId: string, node: SharedNodeDetails | null, { run, set
 }
 
 /** Who else can open the node: the choice, the link, and what readers of a public node have. */
-function useEveryoneElse(nodeId: string, audience: NodeAudience, { run }: Jobs) {
+function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, ask }: Jobs) {
+  const audience = node?.audience ?? 'people'
   const [plan, setPlan] = useState<PublishPlan | null>(null)
   const readPlan = useCallback(async () => {
     const read = await publishedCalls.plan(nodeId)
@@ -168,23 +192,36 @@ function useEveryoneElse(nodeId: string, audience: NodeAudience, { run }: Jobs) 
   }, [audience, readPlan])
 
   /** A public page comes down before the choice changes. */
-  const openTo = async (next: NodeAudience): Promise<string | null> => {
+  const openTo = async (next: NodeAudience, keep = false): Promise<string | null> => {
     const refused = await ensureShared(nodeId)
     if (refused !== null) return refused
     if (audience === 'everyone' && next !== 'everyone' && plan !== null && plan.state !== 'new') {
       const down = await publishedCalls.unpublish(nodeId)
       if (!down.ok) return failureWords('failed')
     }
-    return network({ do: 'audience', node: nodeId, audience: next })
+    return network({ do: 'audience', node: nodeId, audience: next, keep })
   }
 
   return {
     plan,
     setAudience: (next: NodeAudience) => {
-      run(() => openTo(next))
+      const came = (node?.members ?? []).filter((member) => member.byLink === true).map((member) => member.name ?? member.handle ?? 'Someone without a name')
+      const change = (keep: boolean) => () => {
+        run(() => openTo(next, keep))
+      }
+      if (came.length > 0 && next !== 'link-edit' && next !== audience) ask(keepQuestion(came, next, change))
+      else change(false)()
     },
     stop: () => {
-      run(async () => (await openTo('people')) ?? (await network({ do: 'stop', node: nodeId })))
+      ask({
+        ...STOP_WORDS,
+        yes: {
+          label: 'Stop sharing',
+          run: () => {
+            run(async () => (await openTo('people')) ?? (await network({ do: 'stop', node: nodeId })))
+          },
+        },
+      })
     },
     release: () => {
       run(async () => {
@@ -209,6 +246,12 @@ function useEveryoneElse(nodeId: string, audience: NodeAudience, { run }: Jobs) 
   }
 }
 
+/** Whether to keep the people who came by the link, asked when it stops giving them what they have (rule 5). */
+function keepQuestion(came: readonly string[], next: NodeAudience, change: (keep: boolean) => () => void): ShareQuestion {
+  const words = keepWords(came, next)
+  return { title: words.title, body: words.body, yes: { label: words.yes, run: change(true) }, no: { label: words.no, run: change(false) } }
+}
+
 export function useShareDialog(nodeId: string): ShareWindow {
   const node = useShared(nodeId)
   const [name, setName] = useState<string | null>(null)
@@ -228,7 +271,21 @@ export function useShareDialog(nodeId: string): ShareWindow {
     problem: jobs.problem,
     busy: jobs.busy,
     ...useAddPerson(nodeId, node, jobs),
-    ...useEveryoneElse(nodeId, node?.audience ?? 'people', jobs),
+    ...useEveryoneElse(nodeId, node, jobs),
+    question: jobs.question,
+    unask: () => {
+      jobs.ask(null)
+    },
+    remove: (person, called) => {
+      const out = (reset: boolean) => () => {
+        jobs.run(() => network({ do: 'remove', node: nodeId, person, reset }))
+      }
+      if (node?.audience !== 'link-edit' && node?.audience !== 'link-view') out(false)()
+      else {
+        const words = removeWords(called)
+        jobs.ask({ title: words.title, body: words.body, yes: { label: words.yes, run: out(true) }, no: { label: words.no, run: out(false) } })
+      }
+    },
     act: (action) => {
       jobs.run(() => network(action))
     },

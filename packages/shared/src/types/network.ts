@@ -34,15 +34,20 @@ export type NetworkAction =
   | { do: 'find'; typed: string }
   | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
   | { do: 'role'; node: string; person: PublicKeyHex; role: MemberRole }
-  | { do: 'remove'; node: string; person: PublicKeyHex }
-  | { do: 'stop' | 'link'; node: string }
-  | { do: 'audience'; node: string; audience: NodeAudience }
+  | { do: 'remove'; node: string; person: PublicKeyHex; reset: boolean }
+  | { do: 'stop'; node: string }
+  | { do: 'link'; node: string }
+  | { do: 'audience'; node: string; audience: NodeAudience; keep: boolean }
   | { do: 'follow'; person: PublicKeyHex; on: boolean }
   | { do: 'public'; person: PublicKeyHex }
   | { do: 'seen'; person: PublicKeyHex; node: string; at: string }
-  | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
-  | { do: 'leave' | 'forget'; node: string }
+  | { do: 'accept'; room: PublicKeyHex }
+  | { do: 'decline'; room: PublicKeyHex }
+  | { do: 'block'; room: PublicKeyHex }
+  | { do: 'leave'; node: string }
+  | { do: 'forget'; node: string }
   | { do: 'place'; node: string; under: string }
+  | { do: 'copy'; node: string; under: string }
 
 export type NetworkFailure = 'bad-handle' | 'nobody' | 'yourself' | 'unreachable' | 'off' | 'no-account' | 'not-found' | 'not-owner' | 'failed'
 

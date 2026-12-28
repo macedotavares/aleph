@@ -14,11 +14,13 @@ import { compactUnwritten } from '../org-sync/compact.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { getOrCreateToday } from '../services/calendar-dates.js'
 import { createPlacement } from '../services/placement-edits.js'
+import { pasteRows } from '../services/paste-rows.js'
 import { positionAfterLast } from '../services/positions.js'
+import { duplicateText } from '../services/rows-clipboard.js'
 import { asSharing } from '../services/shared-guard.js'
 import { labelsOf } from './projection.js'
 import type { LiveNode } from './node.js'
-import { linkOf } from './node-duties.js'
+import { linkOf, resetLink } from './node-duties.js'
 import { publicNodesOf } from './following.js'
 import { grant, leave, remove, setRole } from './network.js'
 import type { People } from './people.js'
@@ -93,37 +95,41 @@ export class Network {
   }
 
   async act(action: NetworkAction): Promise<NetworkAnswer> {
-    if (action.do === 'find') {
-      const found = await this.host.people.find(action.typed, this.host.you)
-      return found.ok ? { ok: true, person: found.person } : found
-    }
-    if (action.do === 'public') return this.publicNodes(action.person)
-    if (action.do === 'seen') {
-      const { seen } = this.host.people.reading(action.person) ?? { seen: {} }
-      this.host.people.note(action.person, { seen: { ...seen, [action.node]: action.at } })
-      return done
-    }
-    if (action.do === 'follow') {
-      this.host.people.note(action.person, { following: action.on })
-      return done
-    }
-    if ('room' in action) return this.answer(action.do, action.room)
+    if (action.do === 'accept' || action.do === 'decline' || action.do === 'block') return this.answer(action.do, action.room)
+    if (!('node' in action) || action.do === 'seen') return this.person(action)
     const node = this.host.nodes().get(action.node)
     if (node === undefined) return failed('not-found')
     if (action.do === 'leave') return this.leave(node)
     if (action.do === 'forget') return this.forget(node)
     if (action.do === 'place') return this.place(node, action.under)
+    if (action.do === 'copy') return this.copy(node, action.under)
     if (node.keys.node === null) return failed('not-owner')
     if (action.do === 'link') return this.link(node)
-    if (action.do === 'audience') return this.audience(node, action.audience)
-    const ran = await node.run(async () => {
-      if (action.do === 'share') return this.share(node, action.person, action.role)
-      if (action.do === 'role') return setRole(node, action.person, action.role)
-      if (action.do === 'remove') return remove(node, [action.person])
+    if (action.do === 'audience') return this.audience(node, action.audience, action.keep)
+    return (await node.run(() => this.members(node, action))) === true ? done : failed('failed')
+  }
+
+  /** What is asked or noted of a person: who a handle names, whether they are followed, what they made public and what of it was opened. */
+  private async person(action: Extract<NetworkAction, { do: 'find' | 'public' | 'seen' | 'follow' }>): Promise<NetworkAnswer> {
+    const { people, you } = this.host
+    if (action.do === 'find') return people.find(action.typed, you)
+    if (action.do === 'public') return this.publicNodes(action.person)
+    if (action.do === 'follow') people.note(action.person, { following: action.on })
+    else people.note(action.person, { seen: { ...people.reading(action.person)?.seen, [action.node]: action.at } })
+    return done
+  }
+
+  /** The owner's word on who is in the node. */
+  private async members(node: LiveNode, action: Extract<NetworkAction, { do: 'share' | 'role' | 'remove' | 'stop' }>): Promise<boolean> {
+    if (action.do === 'stop') {
       const others = (node.roster()?.members ?? []).map((member) => member.person).filter((person) => person !== this.host.you)
       return others.length === 0 || remove(node, others)
-    })
-    return ran === true ? done : failed('failed')
+    }
+    if (action.do === 'share') return this.share(node, action.person, action.role)
+    this.named(node, action.person)
+    if (action.do === 'role') return setRole(node, action.person, action.role)
+    if (action.reset && !(await resetLink(node))) return false
+    return remove(node, [action.person])
   }
 
   /** What someone made public, the latest first. */
@@ -137,6 +143,7 @@ export class Network {
     // The handle was looked up when it was typed: the card goes into the node, so every member sees the name at once.
     const card = this.host.people.cardFor(person)
     if (!(await grant(node, person, role, card))) return false
+    this.named(node, person)
     this.host.people.note(person, { known: true })
     return true
   }
@@ -149,21 +156,43 @@ export class Network {
     return link === null ? failed('failed') : { ok: true, link }
   }
 
-  /** Who else can open the node. Everyone in it is told, since it is written in the node's own document. Who came by the link stays, named, until they are removed. */
-  private async audience(node: LiveNode, audience: NodeAudience): Promise<NetworkAnswer> {
-    const { document } = node
-    await node.run(async () => {
-      if (document.audience() === audience) return
+  /**
+   * Who else can open the node. Everyone in it is told, since it is written in the node's own document. The people who came
+   * by the link follow what it gives now, unless `keep` names them in the node as they are (rule 5).
+   */
+  private async audience(node: LiveNode, audience: NodeAudience, keep: boolean): Promise<NetworkAnswer> {
+    const { document, state } = node
+    const ran = await node.run(async () => {
+      if (document.audience() === audience) return true
+      const byLink = this.byLink(node)
+      if (keep) state.byLink = []
+      else if (audience === 'link-edit' || audience === 'link-view') {
+        for (const { person } of byLink) setRole(node, person, audience === 'link-edit' ? 'edit' : 'view')
+      } else if (byLink.length > 0) {
+        const out = byLink.map((member) => member.person)
+        if (!(await remove(node, out))) return false
+      }
       const before = document.version()
       document.setAudience(audience)
       document.save()
+      node.save()
       node.show(document.updatesSince(before), null)
-      node.unsent.note([document.peer], document.counters(), node.state.own)
+      node.unsent.note([document.peer], document.counters(), state.own)
       node.host.pump(node)
-      await Promise.resolve()
+      return true
     })
     this.host.changed()
-    return done
+    return ran ? done : failed('failed')
+  }
+
+  /** The owner said something of `person` by name: how they came no longer decides what they may do. */
+  private named(node: LiveNode, person: PublicKeyHex): void {
+    if (node.state.byLink !== undefined) node.state.byLink = node.state.byLink.filter((held) => held !== person)
+  }
+
+  /** The members who came by the node's link and were never named. */
+  private byLink(node: LiveNode): Array<{ person: PublicKeyHex; role: MemberRole }> {
+    return (node.roster()?.members ?? []).filter((member) => node.state.byLink?.includes(member.person) === true)
   }
 
   /** The person's word on a node that waits in Requests. */
@@ -226,5 +255,17 @@ export class Network {
     })
     this.host.changed()
     return { ok: true, node: node.id }
+  }
+
+  /** A copy of the node's rows under `under`, or on today's page for '': the person's own from then on, and never updated (rule 16). */
+  private copy(node: LiveNode, under: string): NetworkAnswer {
+    const ctx = this.host.ctx()
+    const placementId = statement(ctx.db, 'SELECT id FROM placements WHERE block_id = ? LIMIT 1', { pluck: true }).get(node.id) as string | undefined
+    if (placementId === undefined) return failed('not-found')
+    const payload = duplicateText(ctx, [{ placementId, blockId: node.id }])
+    const parentId = under === '' ? getOrCreateToday(ctx).dayId : under
+    this.host.asNoWindow(() => pasteRows(ctx, { target: { kind: 'end', parentId }, payload: JSON.stringify(payload), text: '' }))
+    this.host.changed()
+    return done
   }
 }

@@ -8,7 +8,7 @@
 
 import { useEffect } from 'react'
 import type { MemberRole, NodeAudience, SharedNodeDetails } from '@aleph/shared'
-import { useShareDialog, type ShareWindow } from '../hooks/useShareDialog.js'
+import { useShareDialog, type ShareQuestion, type ShareWindow } from '../hooks/useShareDialog.js'
 import {
   AUDIENCES,
   EVERYONE_ELSE,
@@ -128,7 +128,7 @@ function Members({ node, share, owner }: { node: SharedNodeDetails; share: Share
                   share.act({ do: 'role', node: node.node, person: member.person, role })
                 }}
                 onRemove={() => {
-                  share.act({ do: 'remove', node: node.node, person: member.person })
+                  share.remove(member.person, name)
                 }}
               />
             ) : (
@@ -216,6 +216,21 @@ function MemberBody({ node, share }: { node: SharedNodeDetails; share: ShareWind
   )
 }
 
+/** What the window asks before it takes something from people. */
+function Question({ question, onCancel }: { question: ShareQuestion; onCancel: () => void }) {
+  return (
+    <ConfirmDialog
+      wide
+      title={question.title}
+      body={<p>{question.body}</p>}
+      confirmLabel={question.yes.label}
+      other={question.no === undefined ? undefined : <Button onClick={question.no.run}>{question.no.label}</Button>}
+      onConfirm={question.yes.run}
+      onCancel={onCancel}
+    />
+  )
+}
+
 export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () => void }) {
   const share = useShareDialog(nodeId)
   const { node } = share
@@ -226,6 +241,7 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
     if (held instanceof HTMLElement && held.closest('.confirm-dialog') === null) held.blur()
   }, [])
   if (share.name === null) return null
+  if (share.question !== null) return <Question question={share.question} onCancel={share.unask} />
   const others = node !== null && (node.members.length > 1 || node.audience !== 'people')
   const other =
     node === null ? undefined : owner ? (
