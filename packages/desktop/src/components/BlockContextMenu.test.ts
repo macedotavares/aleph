@@ -38,16 +38,34 @@ const ids = (entries: ReturnType<typeof blockMenuEntries>) => entries.map((e) =>
 describe('the row menu on a surface that offers some of it', () => {
   it('offers every entry when the surface says nothing', () => {
     expect(ids(blockMenuEntries(every))).toEqual([
-      'add-tag', 'note', 'checkbox', 'attach-file', 'other-names', '|',
-      'turn-into-search', 'turn-into-code', '|',
-      'move-to', 'bring-back', 'duplicate', 'wrap', 'unwrap', '|',
-      'open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'share', '|',
+      'add-tag',
+      'note',
+      'checkbox',
+      'attach-file',
+      'other-names',
+      '|',
+      'turn-into-search',
+      'turn-into-code',
+      '|',
+      'move-to',
+      'bring-back',
+      'duplicate',
+      'wrap',
+      'unwrap',
+      '|',
+      'open-in-new-tab',
+      'pin',
+      'show-in-graph',
+      'history',
+      'copy-link',
+      'share',
+      '|',
       'delete',
     ])
   })
 
   // Bring back on… (#128), Put under a new row (#143) and Unwrap (#150), where the row sits.
-  it('names a selection\'s Put under a new row by its count', () => {
+  it("names a selection's Put under a new row by its count", () => {
     const labels = (batchCount?: number) =>
       blockMenuEntries({ ...every, batchCount }).flatMap((e) => (e === 'divider' || !['bring-back', 'wrap', 'unwrap'].includes(e.id) ? [] : [e.label]))
     expect(labels()).toEqual(['Bring back on…', 'Put under a new row', 'Unwrap'])
@@ -73,7 +91,11 @@ describe('the parts the row menu draws its entries in', () => {
   const groupIds = (groups: ReturnType<typeof blockMenuLayout>['change']) => groups.map((group) => group.map((e) => e.id))
 
   it('puts what changes the block on the left, where to see it on the right, and Delete last', () => {
-    const { lead, change, see, end } = blockMenuLayout({ ...every, onEditLinkLabel: run, extraItems: [{ icon: 'arrow_undo' as const, label: 'Restore', onSelect: run }] })
+    const { lead, change, see, end } = blockMenuLayout({
+      ...every,
+      onEditLinkLabel: run,
+      extraItems: [{ icon: 'arrow_undo' as const, label: 'Restore', onSelect: run }],
+    })
     expect(groupIds(lead)).toEqual([['edit-label']])
     expect(groupIds(change)).toEqual([
       ['add-tag', 'note', 'checkbox', 'attach-file', 'other-names'],
@@ -123,7 +145,7 @@ describe('the row menu’s publishing entries', () => {
   it('follows Copy link in the see group, in the order the plan gives', () => {
     const { see } = blockMenuLayout({ ...every, ...publishing })
     expect(see.map((group) => group.map((e) => e.id))).toEqual([
-      ['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'publish', 'publish-changes', 'copy-public-link', 'unpublish'],
+      ['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'share', 'publish', 'publish-changes', 'copy-public-link', 'unpublish'],
     ])
   })
 
@@ -205,7 +227,12 @@ describe('the icons the row menu draws', () => {
   const link = (kept: boolean, shown: boolean) => [
     { icon: 'open' as const, label: 'Open link', onSelect: run },
     { icon: 'copy' as const, label: 'Copy address', onSelect: run },
-    ...(kept ? [{ icon: 'document_arrow_right' as const, label: 'Show page', onSelect: run }, { icon: 'document' as const, label: 'Open page', onSelect: run }] : []),
+    ...(kept
+      ? [
+          { icon: 'document_arrow_right' as const, label: 'Show page', onSelect: run },
+          { icon: 'document' as const, label: 'Open page', onSelect: run },
+        ]
+      : []),
     { icon: 'archive' as const, label: 'Keep page…', onSelect: run },
     { icon: shown ? ('eye_off' as const) : ('eye' as const), label: 'Show preview', onSelect: run },
     { icon: 'edit' as const, label: 'Edit link…', onSelect: run },
