@@ -8,7 +8,8 @@ import { useTickSelected } from '../../hooks/useTickSelected.js'
 import type { LineIcon } from '../../lib/line-icon.js'
 import { FloatingToolbar, ToolbarButton, ToolbarRule, type ToolbarAnchor } from '../FloatingToolbar.js'
 import { MoveToPicker } from '../picker/MoveToPicker.js'
-import { AddTagPicker, RemoveTagPicker, SetFieldPicker } from './RowsToolbarPickers.js'
+import { SetFieldPicker } from '../picker/SetFieldPicker.js'
+import { AddTagPicker, RemoveTagPicker } from './RowsToolbarPickers.js'
 
 /** A picker the toolbar gave its place to, and the row it opens over. */
 interface Open {
@@ -23,7 +24,8 @@ interface Open {
  * Add tag, Remove tag, Set property, Duplicate, Indent, Outdent, Tick done
  * while a selected row is an open task, and Delete. Each runs one write, one
  * undo step. It stays away while a sweep or a drag runs (`busy`), and gives
- * way to the picker a button opens (`RowsToolbarPickers.tsx`).
+ * way to the picker a button opens (`RowsToolbarPickers.tsx`,
+ * `picker/SetFieldPicker.tsx`).
  */
 export function RowsToolbar({ busy }: { busy: boolean }) {
   const { selectedIds, endRef } = useSelectionContext()

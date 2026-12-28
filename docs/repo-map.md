@@ -24,7 +24,7 @@ Showing 50 of 1131, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 39 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 38 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
@@ -39,10 +39,10 @@ Showing 50 of 1131, most imported first.
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
+- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
-- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 22 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
@@ -50,8 +50,8 @@ Showing 50 of 1131, most imported first.
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 17 files
+- `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
-- `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
@@ -212,7 +212,7 @@ Showing 60 of 2252, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2407, most imported first.
+Showing 60 of 2410, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -247,11 +247,11 @@ Showing 60 of 2407, most imported first.
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
+- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
+- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
-- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
-- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
 - `createRowAt` (function) packages/desktop/src/lib/new-row.ts, 12 files
