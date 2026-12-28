@@ -28,6 +28,8 @@ import { dirname, join, resolve } from 'node:path'
 import { joinFolder } from '@aleph/org'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, calendarLabel, dayHeading, present, type WorkspaceOp } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
+import { connectionsSocket } from '../electron/main/platform.js'
+import { mcpEntry } from '../electron/main/services/claude-desktop.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import type { Ctx } from '../electron/main/services/context.js'
@@ -78,7 +80,7 @@ function pathsOf(check: string): Paths {
     run,
     workspace: join(run, 'workspace'),
     userdata: join(run, 'userdata'),
-    socket: join(run, 'userdata', 'connections.sock'),
+    socket: connectionsSocket(join(run, 'userdata')),
     calls: join(run, 'calls.jsonl'),
     tasks: join(run, 'tasks.json'),
     pid: join(run, 'app.pid'),
@@ -354,7 +356,8 @@ function setup(p: Paths): void {
 }
 
 function entryOf(p: Paths, token: string) {
-  return { command: p.exe, args: [p.script], env: { ELECTRON_RUN_AS_NODE: '1', ALEPH_SOCKET: p.socket, ALEPH_TOKEN: token, ALEPH_MCP_LOG: p.calls } }
+  const entry = mcpEntry(p.exe, p.script, p.socket, token, p.userdata)
+  return { ...entry, env: { ...entry.env, ALEPH_MCP_LOG: p.calls } }
 }
 
 const readRun = (p: Paths): Run => JSON.parse(readFileSync(p.tasks, 'utf8')) as Run
@@ -431,7 +434,7 @@ async function stop(p: Paths): Promise<void> {
 /** One chat: the bundled command run as an app runs it, each call sent once the one before has answered. */
 function chat(p: Paths, token: string, calls: Call[]): Promise<Array<{ isError: boolean; text: string }>> {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ALEPH_SOCKET: p.socket, ALEPH_TOKEN: token, ALEPH_MCP_LOG: p.calls }
+    const env = { ...process.env, ...entryOf(p, token).env }
     const child = spawn(p.exe, [p.script], { env, stdio: ['pipe', 'pipe', 'inherit'] })
     const out: Array<{ isError: boolean; text: string }> = []
     let buffer = ''
