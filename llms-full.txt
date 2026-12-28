@@ -268,6 +268,33 @@ The app lands in `packages/desktop/release/mac-arm64/Aleph.app`. macOS opens it 
 
 _Every release is also on [GitHub](https://github.com/macedotavares/aleph/releases)._
 
+## Aleph 0.1.82 · 28 December 2026
+
+This release fixes two ways a row could be lost when you use Aleph on more than one computer, so please update all of them. It also makes Aleph work better with files that iCloud, OneDrive or Nextcloud keeps online only, and keeps the whole Graph in view.
+
+[Download Aleph](https://alephweb.org/download)
+
+### What's better
+
+- **The Graph stays in view.** When you open the Graph or switch one of its options, every node comes to rest inside the window, and the nodes and the view move there together in one movement. If you move or zoom the view yourself, Aleph leaves it where you put it. Zoom to fit brings the whole Graph back.
+- **History for the Notebook and the Library.** Right-click the title of either page to open its History, so you can bring back a row you took out of the Notebook. History in the command palette also works now when the cursor isn't in a row, on these two pages, on a node's page and on a day, a month or a year.
+- **Files kept online only.** When a sync service keeps some of your workspace's files online only, Aleph uses its own copy of the ones that haven't changed, so opening the workspace needs fewer downloads. If it has to prepare the workspace again, the window stays free and shows the progress.
+
+### What's fixed
+
+- **Several computers:** two problems could lose a row you had just typed. One happened when a sync service such as Nextcloud took the file with today's edits offline while you were still writing. The other happened when a computer restarted after it had received only part of an edit, because it then deleted the row on your other computers too. A computer that still runs an older version can cause the second problem, which is why every computer needs this update. Thank you to [@sandbranch](https://github.com/sandbranch), who found the loss by testing with two computers in [#4](https://github.com/macedotavares/aleph/issues/4).
+- **Renaming a workspace:** if a rename couldn't finish, Aleph stopped reading changes from your other computers until you opened it again. It now carries on.
+- **History and online-only files:** when the file that holds a month's History is online only, Aleph waits for it and never writes over it.
+- **Other names:** a name you added very quickly after opening Other names… could replace the names the node already had. It now joins them.
+- **Ticking a task:** if you had typed your own text or link in the property that a tick sets, it now goes to the Trash when you tick the task, and undo brings it back. It also stays in place when the task is completed outside Aleph.
+- **Undoing a connected app's tick:** when an app such as Claude ticks a task and you undo it, the task's status goes back to what it was. A status of Doing used to come back as Todo.
+- **Writing mode:** the coloured line that leads to the row you're writing in now has one even colour. Each part of it used to start darker.
+- **Tags in Emacs:** if you put a tag under a row in Emacs, Aleph now saves it there as a link and keeps the tag itself in one place.
+
+### Known issues
+
+- **A slow first start with Nextcloud or ownCloud:** on a new computer where one of these services keeps your workspace's folder online only, Aleph can wait two minutes for files it can't download before it offers Open now. If you choose "Make always available locally" for the folder before you open it, Aleph finds the files it needs.
+
 ## Aleph 0.1.81 · 27 December 2026
 
 This release lets you start writing mode on Today, brings History to Windows, and fixes several ways an edit could go missing when another app or computer writes to your files at the same moment.
