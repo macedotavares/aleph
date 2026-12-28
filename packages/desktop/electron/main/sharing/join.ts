@@ -126,6 +126,11 @@ export class Joins {
     client.follow(room, () => ({ control: 0, record: 0 }))
   }
 
+  /** A node that left this computer: its room can be found again. */
+  forget(room: PublicKeyHex): void {
+    this.found.delete(room)
+  }
+
   /** Whether a request for `room` waits. */
   has(room: PublicKeyHex): boolean {
     return this.kept.some((kept) => kept.room === room)

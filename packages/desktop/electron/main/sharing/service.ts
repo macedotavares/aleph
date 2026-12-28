@@ -167,6 +167,8 @@ export class SharingService {
   private stopped = false
   /** The nodes a share is making now, which may take seconds for one of many rows. */
   private readonly sharing = new Set<string>()
+  /** The rooms whose nodes are on their way out of this computer, each with the word that named this person again meanwhile. */
+  private readonly leaving = new Map<string, Extract<RelayEvent, { type: 'granted' }> | null>()
   private readonly clock: () => number
   private readonly wait: Wait
   private readonly lines: LineWatch | null
@@ -371,9 +373,16 @@ export class SharingService {
         await node.host.land(node)
       },
       drop: async (node) => {
+        const { room } = node.state
+        this.leaving.set(room, null)
         await node.stop(false)
         removeNodeFiles(node.dir)
         this.attached?.nodes.delete(node.id)
+        this.attached?.joins.forget(room)
+        // Named again while the files went: followed now that they are gone.
+        const again = this.leaving.get(room)
+        this.leaving.delete(room)
+        if (again !== undefined && again !== null) this.granted(again)
       },
       asNoWindow: this.deps.asNoWindow,
       changed: () => {
@@ -638,6 +647,10 @@ export class SharingService {
     const attached = this.attached
     const relay = this.deps.relayUrl()
     if (attached === null || relay === null || attached.people.isBlocked(event.owner)) return
+    if (this.leaving.has(event.room)) {
+      this.leaving.set(event.room, event)
+      return
+    }
     const held = this.nodeOfRoom(event.room)
     if (held === null) attached.joins.find(event.node, event.room, relay)
     else if (held.state.ended !== undefined) held.client().follow(held.state.room, () => held.state.heard)

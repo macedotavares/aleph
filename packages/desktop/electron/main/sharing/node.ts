@@ -82,6 +82,8 @@ interface HeldRecord {
 }
 
 const STATE_WAIT_MS = 1000
+/** How long after a removal is read a grant may still follow it in a replay of the log. */
+const REPLAY_MS = 400
 
 export class LiveNode {
   readonly rosters = new Rosters()
@@ -106,6 +108,7 @@ export class LiveNode {
   /** This computer's changes that wait for the relay, for the "not yet sent" mark. */
   readonly unsent: UnsentChanges
   private line: Promise<void> = Promise.resolve()
+  private cancelEnd: (() => void) | null = null
   private cancelSave: (() => void) | null = null
   private stopped = false
 
@@ -274,7 +277,7 @@ export class LiveNode {
     const mine = roleOf(roster, this.host.actor.person)
     const role: MemberRole = mine ?? 'view'
     if (mine === null) {
-      if (this.state.member === true) this.end()
+      if (this.state.member === true) this.endSoon()
     } else {
       this.state.member = true
       if (this.state.ended !== undefined) this.resume()
@@ -284,6 +287,18 @@ export class LiveNode {
     this.state.owner = roster.owner
     this.settleIndex()
     this.host.emit({ kind: 'changed' })
+  }
+
+  /**
+   * Ends the node when this person is still out of it in a moment. A replay of the room's log passes a removal
+   * on its way to the grant that came after it, and nothing marks where a replay ends.
+   */
+  private endSoon(): void {
+    this.cancelEnd ??= this.host.wait(REPLAY_MS, () => {
+      this.cancelEnd = null
+      const roster = this.roster()
+      if (!this.stopped && roster !== null && roleOf(roster, this.host.actor.person) === null) this.end()
+    })
   }
 
   /** The owner stopped sharing the node with this person, or they left: it stays as it is, and is followed no more. */
@@ -447,6 +462,7 @@ export class LiveNode {
     await this.line
     this.stopped = true
     this.unsent.stop()
+    this.cancelEnd?.()
     if (index)
       await this.projection.stop().catch(() => {
         this.host.note('projection', 'failed')
