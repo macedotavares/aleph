@@ -1,3 +1,4 @@
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { HOME_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { SuggestionRow } from '../SuggestionRow.js'
@@ -28,6 +29,7 @@ export function MoveToPicker({
   parentId,
   onMove,
   onClose,
+  placeholder = 'Move to…',
 }: {
   anchorEl: HTMLElement | null
   blockIds: string[]
@@ -35,12 +37,13 @@ export function MoveToPicker({
   parentId: string | null
   onMove: (destinationId: string) => void
   onClose: () => void
+  placeholder?: string
 }) {
   const moving = new Set(blockIds)
   const allowed = (h: BlockWithPlacement): boolean => {
     const id = h.block.id
     if (moving.has(id) || id === parentId) return false
-    if (h.block.kind === 'search') return false
+    if (h.block.kind === 'search' || id === SHARED_BLOCK_ID) return false
     return !(h.ancestors ?? []).some((a) => moving.has(a.blockId))
   }
   const load = async (query: string): Promise<PickerItem[]> => {
@@ -58,7 +61,7 @@ export function MoveToPicker({
     <PickerPopover
       anchorEl={anchorEl}
       load={load}
-      placeholder="Move to…"
+      placeholder={placeholder}
       emptyText="No nodes match."
       onPick={(item) => {
         onClose()

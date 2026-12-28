@@ -74,7 +74,7 @@ Showing 3 of 3, most imported first.
 
 Showing 40 of 146, most imported first.
 
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 23 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 24 files
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 22 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2463, most imported first.
+Showing 60 of 2464, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 185 files

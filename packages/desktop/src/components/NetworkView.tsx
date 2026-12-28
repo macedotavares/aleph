@@ -18,6 +18,7 @@ import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { EmptyState } from './EmptyState.js'
 import { FollowingList } from './FollowingList.js'
 import { PersonLine } from './PersonLine.js'
+import { MoveToPicker } from './picker/MoveToPicker.js'
 
 type Part = 'shared' | 'following'
 const PARTS: ReadonlyArray<{ id: Part; label: string }> = [
@@ -81,7 +82,7 @@ function standing(node: SharedNodeDetails): string {
   return `${ROLE_WORDS[node.role]}${node.placed ? '' : ' · not in your outline'}`
 }
 
-function NodeRow({ node, onOpen, children }: { node: SharedNodeDetails; onOpen: (node: string) => void; children: ReactNode }) {
+function NodeRow({ node, about, onOpen, children }: { node: SharedNodeDetails; about: string; onOpen: (node: string) => void; children?: ReactNode }) {
   return (
     <li className="network-row">
       <button
@@ -92,10 +93,64 @@ function NodeRow({ node, onOpen, children }: { node: SharedNodeDetails; onOpen: 
         }}
       >
         <span className="network-title">{node.title === '' ? 'Untitled' : node.title}</span>
-        {children}
+        <span className="network-about">{about}</span>
       </button>
+      {children}
     </li>
   )
+}
+
+/** Gives the node a place in the outline: from then on it is in the person's files, and stays live. */
+function PlaceButton({ node, page }: { node: SharedNodeDetails; page: NetworkPage }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      <Button
+        variant="text"
+        disabled={page.busy}
+        onClick={(e) => {
+          setAnchor(e.currentTarget)
+        }}
+      >
+        Add to outline…
+      </Button>
+      {anchor !== null && (
+        <MoveToPicker
+          anchorEl={anchor}
+          blockIds={[node.node]}
+          parentId={null}
+          placeholder="Add to…"
+          onMove={(under) => {
+            void page.act({ do: 'place', node: node.node, under }).then((answer) => {
+              if (answer.ok) showToast('It’s in your outline, and in your files')
+            })
+          }}
+          onClose={() => {
+            setAnchor(null)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function ShareButton({ node }: { node: SharedNodeDetails }) {
+  return (
+    <Button
+      variant="text"
+      onClick={() => {
+        openShare(node.node)
+      }}
+    >
+      {node.owner === node.you ? 'Share…' : 'People…'}
+    </Button>
+  )
+}
+
+/** Who shared the node, and what this person may do in it. */
+function sharedBy(node: SharedNodeDetails): string {
+  const owner = node.members.find((member) => member.person === node.owner)
+  return `${owner?.name ?? owner?.handle ?? 'Someone'} · ${standing(node)}`
 }
 
 function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) => void }) {
@@ -103,61 +158,25 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
     <>
       <Requests page={page} onOpen={onOpen} />
       <Group title="With me">
-        {page.withMe.length === 0 ? (
-          <EmptyState size="list">Nodes people share with you show here.</EmptyState>
-        ) : (
-          <ul className="network-list">
-            {page.withMe.map((node) => {
-              const owner = node.members.find((member) => member.person === node.owner)
-              return (
-                <NodeRow key={node.node} node={node} onOpen={onOpen}>
-                  <span className="network-about">
-                    {owner?.name ?? owner?.handle ?? 'Someone'} · {standing(node)}
-                  </span>
-                  {!node.placed && !node.ended && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className="network-place"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void page.act({ do: 'place', node: node.node, under: '' }).then((answer) => {
-                          if (answer.ok) showToast('It’s on today’s page, and in your files')
-                        })
-                      }}
-                    >
-                      Add to today
-                    </span>
-                  )}
-                </NodeRow>
-              )
-            })}
-          </ul>
-        )}
+        {page.withMe.length === 0 && <EmptyState size="list">Nodes people share with you show here.</EmptyState>}
+        <ul className="network-list">
+          {page.withMe.map((node) => (
+            <NodeRow key={node.node} node={node} about={sharedBy(node)} onOpen={onOpen}>
+              {!node.placed && !node.ended && <PlaceButton node={node} page={page} />}
+              <ShareButton node={node} />
+            </NodeRow>
+          ))}
+        </ul>
       </Group>
       <Group title="By me">
-        {page.byMe.length === 0 ? (
-          <EmptyState size="list">Nodes you share show here. Right-click a node and choose Share…</EmptyState>
-        ) : (
-          <ul className="network-list">
-            {page.byMe.map((node) => (
-              <NodeRow key={node.node} node={node} onOpen={onOpen}>
-                <span className="network-about">{audienceLine(node)}</span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  className="network-place"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    openShare(node.node)
-                  }}
-                >
-                  Share…
-                </span>
-              </NodeRow>
-            ))}
-          </ul>
-        )}
+        {page.byMe.length === 0 && <EmptyState size="list">Nodes you share show here. Right-click a node and choose Share…</EmptyState>}
+        <ul className="network-list">
+          {page.byMe.map((node) => (
+            <NodeRow key={node.node} node={node} about={audienceLine(node)} onOpen={onOpen}>
+              <ShareButton node={node} />
+            </NodeRow>
+          ))}
+        </ul>
       </Group>
     </>
   )

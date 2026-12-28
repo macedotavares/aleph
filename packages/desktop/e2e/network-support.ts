@@ -51,10 +51,11 @@ export interface Person {
   lines: string[]
 }
 
-const PEOPLE = [
+const PEOPLE: Array<{ name: string; handle: string; org: string; fresh?: boolean }> = [
   { name: 'Alice Moreau', handle: 'alice', org: ALICE },
   { name: 'Bob Tan', handle: 'bob', org: BOB },
-  { name: 'Carla Reis', handle: 'carla', org: CARLA },
+  // Nothing of theirs is set up, so their first Share… goes through every step.
+  { name: 'Carla Reis', handle: 'carla', org: CARLA, fresh: true },
 ]
 
 async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, hidden: boolean): Promise<Person> {
@@ -87,6 +88,7 @@ async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, 
   })
   page.on('pageerror', (error) => lines.push(`window: ${error.message}`))
   await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+  if (person.fresh === true) return { name: person.name, handle: person.handle, app, page, dir, lines }
   const made = await page.evaluate(
     async ({ passphrase, name, handle, domain }) => {
       const { aleph } = window

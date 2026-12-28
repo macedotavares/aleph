@@ -1,7 +1,9 @@
 // The network prototype to try by hand (docs/plans/network.md): an instance on
 // this computer and two people's copies of Aleph beside each other, Alice's on
 // the left and Bob's on the right, each with a name, a handle and a workspace
-// of their own. `--three` opens Carla's as well. From `packages/desktop`:
+// of their own. `--three` opens Carla's as well, who has nothing set up yet:
+// their first Share… asks for a name, a handle and the recovery sheet. From
+// `packages/desktop`:
 //
 //   pnpm demo:network
 //

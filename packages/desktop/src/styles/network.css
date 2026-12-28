@@ -71,10 +71,6 @@
   font-size: var(--type-caption-size);
 }
 
-.network-place {
-  color: var(--accent);
-  font-size: var(--type-caption-size);
-}
 
 .network-request {
   padding: var(--space-3);

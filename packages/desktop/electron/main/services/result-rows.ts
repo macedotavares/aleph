@@ -9,6 +9,7 @@
 // load-bearing — sibling order and the canonical-placement choice both depend
 // on them — so none of them were touched.
 
+import { unplacedAmong } from './shared-home.js'
 import { rawAll, pluckGet } from './sql-rows.js'
 import { present, type Block, type ContentKind, type Placement, type BlockWithPlacement, type ValueHolder } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
@@ -169,7 +170,8 @@ export function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlace
     ctx.db,
     items.map((i) => i.block.id),
   )
-  return items.filter((i) => live.has(i.block.id))
+  const unplaced = unplacedAmong(ctx.db, [...live])
+  return items.filter((i) => live.has(i.block.id) && !unplaced.has(i.block.id))
 }
 
 /** The #tags of each block among `ids`, in tag order, one IN-list query. */

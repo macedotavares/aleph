@@ -562,8 +562,8 @@ export function NavigationProvider({
     // section index, not their previous spot inside it.
     // In the continuous mode (VZ2) the Calendar's own page is every day in
     // one list: the sidebar and Cmd+2 open it, whatever day's page was open
-    // in the section last.
-    if (opts?.resetToRoot || (section === 'calendar' && readCalendarContinuous())) {
+    // in the section last. Network opens on its lists, never on a node in them.
+    if (opts?.resetToRoot || section === 'network' || (section === 'calendar' && readCalendarContinuous())) {
       pushView(sectionRoot(section), 'section', { fade: true })
       return
     }
