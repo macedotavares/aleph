@@ -884,8 +884,9 @@ const tickTool =
     const next = name === 'tick' ? 'done' : 'todo'
     const label = `${app}: ${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`
     // Made here and not as an op: the undo puts back the fields the box set, which the tick's answer names (backlog #1858).
-    const { fields } = ctx.db.transaction(() => setTaskState({ ...ctx, actor: app }, id, next))()
-    const undo: WorkspaceOp = { op: 'task', id, state, ...(fields.length === 0 ? {} : { fields }) }
+    // A repeating task's dates, which the tick moved on, go back the same way (backlog #2110).
+    const { fields, repeat } = ctx.db.transaction(() => setTaskState({ ...ctx, actor: app }, id, next))()
+    const undo: WorkspaceOp = { op: 'task', id, state, ...(fields.length === 0 ? {} : { fields }), ...(repeat === null ? {} : { repeat }) }
     return { text: `task of ${id}: ${next}`, step: { app, label, undo: [undo], redo: [{ op: 'task', id, state: next }] } }
   }
 

@@ -542,6 +542,24 @@ describe('a connection', () => {
     expect(live(STEP)).toBe(true)
   })
 
+  // Such a tick leaves the task to do and moves its dates on (docs/plans/datetime.md, DT3; backlog #2110).
+  it('ticks a repeating task: undo puts its dates back, redo moves them on again, and undo once more', async () => {
+    const file = () => withoutEditedTimes(serializeWorkspace(db))
+    const task = () => db.prepare('SELECT task_state, planning, last_repeat FROM blocks WHERE id = ?').get(STEP) as Record<string, unknown>
+    db.prepare(`UPDATE blocks SET task_state = 'todo', planning = 'SCHEDULED: <2026-10-05 Mon +1w>' WHERE id = ?`).run(STEP)
+    const [before, was] = [file(), task()]
+    const { answer } = await call('tick', { id: STEP })
+    const moved = task()
+    expect(moved).toMatchObject({ task_state: 'todo', planning: 'SCHEDULED: <2026-10-12 Mon +1w>' })
+    undo(answer)
+    expect([file(), task()]).toEqual([before, was])
+    redo(answer)
+    expect(task()).toMatchObject({ task_state: 'todo', planning: moved['planning'] })
+    undo(answer)
+    expect([file(), task()]).toEqual([before, was])
+    loadsAlike()
+  })
+
   // The tick sets the field the task's tag maps its box onto (backlog #1858).
   it.each([
     [
