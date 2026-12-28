@@ -30,7 +30,7 @@ Things to try:
      Then Alice stops sharing it, and Bob's row keeps the text.
   7. Bob: block Alice from a request in Network, then unblock her from the list at the bottom.
   With --three, Carla starts with nothing set up. In Network, Open a link…, a public node's address opens
-  it to read, and a link that can edit asks for a name. Or press Share… there.
+  it to read, and a link that can edit asks for a name. She can follow @alice too. Or press Share… there.
 
 Not built yet: new rows, moves and deletes inside a node shared with people, and deleting one. Its tags,
 properties, checkboxes and icon, and any row with a tag, stay with its owner. A node that is only public

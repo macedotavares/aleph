@@ -179,7 +179,7 @@ test('a renamed list draws its new name in a row and in a page’s title, and th
   }
 })
 
-test('an unpublished node shows its line, and its text leaves the reader’s cache', async () => {
+test('an unpublished node shows its line, and the row it stands on keeps a copy that no longer changes', async () => {
   const ws = await launchWith(readerWorkspace(), { env: READING_ENV })
   const { page, app } = ws
   try {
@@ -188,18 +188,20 @@ test('an unpublished node shows its line, and its text leaves the reader’s cac
     expect(keptBlocks(ws.dir, ana.author)).toBeGreaterThan(0)
     await ana.unpublish(LIST)
     await check(page)
-    await expect(stateLineOf(page, EMPTY)).toContainText(`${ANA.name} unpublished this node on`, { timeout: WITHIN })
-    await expect(mainItem(page, EMPTY).locator('.remote-rows')).toHaveCount(0)
-    await expect(mainItem(page, EMPTY).locator('.remote-note', { hasText: LIST_NOTE })).toHaveCount(0)
-    await expect(mainItem(page, EMPTY).locator('.remote-tag', { hasText: LIST_TAG })).toHaveCount(0)
+    // Placed by its reader, it stays theirs to read (docs/plans/network.md, rule 18).
+    await expect(stateLineOf(page, EMPTY)).toContainText(`${ANA.name} stopped sharing this node on`, { timeout: WITHIN })
+    await expect(stateLineOf(page, EMPTY)).toContainText('This copy no longer changes.')
+    await expect(mainItem(page, EMPTY).locator('.remote-rows')).toHaveCount(1)
+    await expect(mainItem(page, EMPTY).locator('.remote-note', { hasText: LIST_NOTE })).toHaveCount(1)
+    await expect(mainItem(page, EMPTY).locator('.remote-tag', { hasText: LIST_TAG })).toHaveCount(1)
     await expect(markOf(page, EMPTY)).toHaveClass(/is-faint/)
-    expect(keptBlocks(ws.dir, ana.author)).toBe(0)
+    expect(keptBlocks(ws.dir, ana.author)).toBeGreaterThan(0)
   } finally {
     await ws.close()
   }
 })
 
-test('the author left: the line names the instance, and the rows go', async () => {
+test('the author left: the line names the instance, and the row keeps its copy', async () => {
   const ws = await launchWith(readerWorkspace(), { env: READING_ENV })
   const { page, app } = ws
   try {
@@ -208,7 +210,7 @@ test('the author left: the line names the instance, and the rows go', async () =
     await ana.leave()
     await check(page)
     await expect(stateLineOf(page, EMPTY)).toContainText(`${ANA.name} left ${remote.ana.proxy.domain} on`, { timeout: WITHIN })
-    await expect(mainItem(page, EMPTY).locator('.remote-rows')).toHaveCount(0)
+    await expect(mainItem(page, EMPTY).locator('.remote-rows')).toHaveCount(1)
   } finally {
     await ws.close()
   }
