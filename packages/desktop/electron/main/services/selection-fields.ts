@@ -1,7 +1,8 @@
 // The rows' toolbar over a selection (backlog #112, docs/plans/rows-toolbar.md,
 // parts 2 and 3): the tags and the fields the selected blocks hold, read in
-// one call, and a field set on every selected block that has it, as one call
-// whose receipt its undo reads. Repeat (#144) sets a field through the same
+// one call, and a field set on every selected block that can take it
+// (docs/plans/properties-on-a-selection.md), as one call whose receipt its
+// undo reads. Repeat (#144) sets a field through the same
 // call. Both writes run in steps (`write-line.ts`) from `LONG_ROWS` blocks.
 
 import {
@@ -16,6 +17,7 @@ import {
   type PrimitiveType,
   type ValuesMode,
   now,
+  present,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { addPropertyValue, putFieldRowsBack, removePropertyValue } from './block-properties.js'
@@ -28,8 +30,10 @@ import { groupKeys } from './views.js'
 import { propertyTakers } from './property-takers.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { stripOrgLinks } from './org-links.js'
-import { boundFieldTags, fieldRowId } from './tag-fields.js'
+import { ensureFieldRow, fieldRowId, holdsAnotherByName } from './tag-fields.js'
 import { syncBoxFromFieldRow } from './tag-tasks.js'
+import { createPropertyDefinition } from './property-definitions.js'
+import { restoreBlock, trashBlock } from './trash.js'
 import { runSteps } from './write-line.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
 
@@ -49,22 +53,6 @@ function definition(ctx: Ctx, propertyId: string): Definition | null {
       WHERE pd.id = ? AND pd.id NOT IN (SELECT block_id FROM trash)`,
   ).get(propertyId) as { name: string; type: PrimitiveType; mode: ValuesMode; setBy: number } | undefined
   return row === undefined ? null : { name: row.name, type: row.type, valuesMode: row.mode, setBy: row.setBy !== 0 }
-}
-
-/**
- * The fields `blockId` shows that a value can be set on: those its tags give
- * it and it doesn't hide, then those it holds a row of, each a definition's.
- */
-function settableFields(ctx: Ctx, blockId: string): string[] {
-  const { db } = ctx
-  const hidden = new Set(statement(db, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ?', { pluck: true }).all(blockId) as string[])
-  const out = new Set<string>()
-  for (const pid of boundFieldTags(db, blockId).keys()) if (!hidden.has(pid)) out.add(pid)
-  for (const pid of statement(db, 'SELECT property_id FROM block_properties WHERE block_id = ? AND property_id IS NOT NULL ORDER BY created_at, rowid', {
-    pluck: true,
-  }).all(blockId) as string[])
-    out.add(pid)
-  return [...out]
 }
 
 /** What the blocks that have a field hold, from each one's values read as text. */
@@ -211,22 +199,23 @@ export function setFieldOnBlocks(ctx: Ctx, request: SetFieldRequest): SetFieldRe
 }
 
 /**
- * A field set on blocks (`set_field_on_blocks`): on each block that has the
- * field (`settableFields`), its values go and the one given takes their
- * place, one value whatever the field takes. A block that lacks the field is
- * skipped (your answer of 2026-12-12). The receipt holds each changed
- * block's field row and values as they were, for `undoSetFieldOnBlocks`. A
- * block a step.
+ * A field set on blocks (`set_field_on_blocks`): on each block that can take
+ * it (`property-takers.ts`), its values go and the one given takes their
+ * place, one value whatever the field takes; a block that lacks the field
+ * gains it. Left as they are and counted in `asked`: a block that can't take a
+ * property, and one holding another field of the name. A new property
+ * (`make`) is made at the first block that takes it, in this same write. The
+ * receipt holds each changed block's field row, values and hidden mark as
+ * they were, for `undoSetFieldOnBlocks`. A block a step.
  */
 export function setFieldOnBlocksSteps(ctx: Ctx, request: SetFieldRequest): WriteSteps<SetFieldReceipt> {
   const { db } = ctx
-  const { propertyId, value, refBlockId } = request
-  if (request.group !== undefined) return takeGroupSteps(ctx, request, request.group)
-  const def = definition(ctx, propertyId)
-  if (def === null) throw AppError.notFound(propertyId)
-  if (def.setBy) throw AppError.invalidInput('a formula or a variable sets this field')
-  const date = def.type === 'date' ? parseDateValue(value) : null
-  if (def.type === 'date' && date === null) throw AppError.invalidInput(`not a date value: ${value}`)
+  const { value, refBlockId, make, group } = request
+  if (group !== undefined && request.propertyId !== null) return takeGroupSteps(ctx, request.propertyId, request.blockIds, group)
+  const asked = make === undefined ? givenProperty(ctx, request.propertyId) : null
+  const date = asked?.type === 'date' ? parseDateValue(value) : null
+  if (asked?.type === 'date' && date === null) throw AppError.invalidInput(`not a date value: ${value}`)
+  const name = make ?? asked?.name ?? ''
   const ids = [...new Set(request.blockIds)]
   const madeRef = statement(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', { pluck: true })
   const write = (field: Field): { valueId: string; made: string | null } => {
@@ -237,14 +226,59 @@ export function setFieldOnBlocksSteps(ctx: Ctx, request: SetFieldRequest): Write
   }
   function* steps(): Generator<number, SetFieldReceipt, void> {
     const rows: SetFieldRow[] = []
+    // The property, and whether a block's tags give it: read at the first block that takes it, before its write.
+    let target: { id: string; source: (blockId: string) => Source } | null = null
     let done = 0
     for (const blockId of ids) {
-      if (settableFields(ctx, blockId).includes(propertyId)) rows.push(setOn(ctx, blockId, propertyId, write))
+      if (propertyTakers(ctx, [blockId]).size > 0 && !holdsAnotherByName(db, blockId, request.propertyId, name)) {
+        if (target === null) {
+          const id = make === undefined ? present(request.propertyId) : madeProperty(ctx, request.propertyId, make)
+          target = { id, source: sourceOn(ctx, id, ids) }
+        }
+        rows.push(setOn(ctx, blockId, target.id, write, target.source(blockId)))
+      }
       yield ++done
     }
-    return { propertyId, asked: ids.length, rows }
+    return { propertyId: target?.id ?? request.propertyId, asked: ids.length, rows, madeProperty: make !== undefined && target !== null }
   }
   return { kind: 'change', total: ids.length, steps: steps() }
+}
+
+/** The property a set names, refused before anything is written when it is gone or no one's to fill. */
+function givenProperty(ctx: Ctx, propertyId: string | null): Definition {
+  if (propertyId === null) throw AppError.invalidInput('no property to set')
+  const def = definition(ctx, propertyId)
+  if (def === null) throw AppError.notFound(propertyId)
+  if (def.setBy) throw AppError.invalidInput('a formula or a variable sets this field')
+  return def
+}
+
+/**
+ * The property a set makes, as Add property… makes it: a new one, and on a
+ * redo the one `was` names, brought back from the Trash or still there.
+ */
+function madeProperty(ctx: Ctx, was: string | null, name: string): string {
+  if (was !== null) {
+    if (definition(ctx, was) !== null) return was
+    if (statement(ctx.db, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL').get(was) !== undefined) {
+      restoreBlock(ctx, was)
+      return was
+    }
+  }
+  return createPropertyDefinition(ctx, name, 'free', true).id
+}
+
+type Source = 'tag' | 'adhoc'
+
+/** Whether a tag of a block gives it `propertyId`, the tags that do worked out once for the blocks asked. */
+function sourceOn(ctx: Ctx, propertyId: string, blockIds: readonly string[]): (blockId: string) => Source {
+  const { db } = ctx
+  const carried = statement(db, 'SELECT DISTINCT bt.tag FROM json_each(?) j CROSS JOIN block_tags bt ON bt.block_id = j.value', { pluck: true }).all(
+    JSON.stringify(blockIds),
+  ) as string[]
+  const giving = JSON.stringify(carried.filter((tag) => effectiveFieldIds(db, tag).includes(propertyId)))
+  const tagged = statement(db, 'SELECT 1 FROM block_tags WHERE block_id = ? AND tag IN (SELECT value FROM json_each(?))')
+  return (blockId) => (tagged.get(blockId, giving) === undefined ? 'adhoc' : 'tag')
 }
 
 /** A block's field, by its row's id. */
@@ -254,9 +288,15 @@ interface Field {
   propertyId: string
 }
 
-/** The field set on one block: its values go, the one `write` writes takes their place. */
-function setOn(ctx: Ctx, blockId: string, propertyId: string, write: (field: Field) => { valueId: string; made: string | null }): SetFieldRow {
+/**
+ * The field set on one block: its values go, the one `write` writes takes their
+ * place. `source` given, the field's row is made here, so the write needn't ask
+ * the block's tags.
+ */
+function setOn(ctx: Ctx, blockId: string, propertyId: string, write: (field: Field) => { valueId: string; made: string | null }, source?: Source): SetFieldRow {
   const { db } = ctx
+  // Read before anything is written: a field that gets a row is shown.
+  const hidden = statement(db, 'SELECT 1 FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').get(blockId, propertyId) !== undefined
   const row =
     (statement(db, 'SELECT * FROM block_properties WHERE block_id = ? AND property_id = ?').get(blockId, propertyId) as Record<string, unknown> | undefined) ??
     null
@@ -270,7 +310,8 @@ function setOn(ctx: Ctx, blockId: string, propertyId: string, write: (field: Fie
     return node === null ? [] : [node]
   })
   const field = { id: row === null ? fieldRowId(blockId, propertyId) : (row['id'] as string), blockId, propertyId }
-  return { blockId, ...write(field), row, values, trashed }
+  if (source !== undefined) ensureFieldRow(db, field, now(), source)
+  return { blockId, ...write(field), hidden, row, values, trashed }
 }
 
 /**
@@ -279,7 +320,7 @@ function setOn(ctx: Ctx, blockId: string, propertyId: string, write: (field: Fie
  * group already keeps its values, and nothing is written where the field is
  * gone, a formula or a variable sets it, or no row near by is in the group.
  */
-function takeGroupSteps(ctx: Ctx, { propertyId, blockIds }: SetFieldRequest, { key, like }: GroupTaken): WriteSteps<SetFieldReceipt> {
+function takeGroupSteps(ctx: Ctx, propertyId: string, blockIds: readonly string[], { key, like }: GroupTaken): WriteSteps<SetFieldReceipt> {
   const { db } = ctx
   const ids = [...new Set(blockIds)]
   const def = definition(ctx, propertyId)
@@ -307,7 +348,7 @@ function takeGroupSteps(ctx: Ctx, { propertyId, blockIds }: SetFieldRequest, { k
       }
       yield ++done
     }
-    return { propertyId, asked: ids.length, rows }
+    return { propertyId, asked: ids.length, rows, madeProperty: false }
   }
   return { kind: 'change', total: ids.length, steps: steps() }
 }
@@ -335,8 +376,10 @@ export function undoSetFieldOnBlocks(ctx: Ctx, receipt: SetFieldReceipt): void {
 
 /**
  * The undo of `setFieldOnBlocks` (`undo_set_field_on_blocks`): on each block
- * it changed, the value it set goes, and the field's row and values come back
- * as they were; a row the set made goes with its value. A block a step.
+ * it changed, the value it set goes, and the field's row, values and hidden
+ * mark come back as they were; a row the set made goes with its value. A
+ * property the set made goes to the Trash after the last block, unless a block
+ * or a tag uses it by then. A block a step.
  */
 export function undoSetFieldOnBlocksSteps(ctx: Ctx, receipt: SetFieldReceipt): WriteSteps<void> {
   const { db } = ctx
@@ -346,21 +389,30 @@ export function undoSetFieldOnBlocksSteps(ctx: Ctx, receipt: SetFieldReceipt): W
     db,
     'DELETE FROM block_properties WHERE block_id = ? AND property_id = ? AND id NOT IN (SELECT property_id FROM block_property_values)',
   )
+  const hide = statement(db, 'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)')
+  const used = statement(
+    db,
+    'SELECT EXISTS (SELECT 1 FROM block_properties WHERE property_id = @id) OR EXISTS (SELECT 1 FROM tag_properties WHERE property_id = @id)',
+    { pluck: true },
+  )
   function* steps(): Generator<number, void, void> {
+    const { propertyId } = receipt
     let done = 0
-    for (const { blockId, valueId, row, values, made, trashed } of receipt.rows) {
+    for (const { blockId, valueId, hidden, row, values, made, trashed } of receipt.rows) {
       if (valueExists.get(valueId) !== undefined) removePropertyValue(ctx, valueId)
       // The value's own node the set made goes with it, for good while nothing holds it.
       if (made !== null && held.get(made, made) === 0) takeAwayMade(ctx, made)
       for (const id of trashed) bringBackRemovedNode(ctx, id)
-      if (row === null) dropMade.run(blockId, receipt.propertyId)
+      if (row === null) dropMade.run(blockId, propertyId)
       else {
         putFieldRowsBack(ctx, row, values)
         // A field a tag maps the checkbox onto ticks it back as it was (T9).
         syncBoxFromFieldRow(db, row['id'] as string, now())
       }
+      if (hidden) hide.run(blockId, propertyId, now())
       yield ++done
     }
+    if (receipt.madeProperty && propertyId !== null && used.get({ id: propertyId }) === 0) trashBlock(ctx, propertyId)
   }
   return { kind: 'change', total: receipt.rows.length, steps: steps() }
 }

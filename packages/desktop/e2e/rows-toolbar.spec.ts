@@ -188,7 +188,7 @@ test('Add tag puts a new tag on every selected row; Remove tag lists each tag wi
   }
 })
 
-test('Set property sets a value on the selected rows that have it, skips the one without and says so; one Cmd+Z; Cmd+Shift+Y sets it again', async () => {
+test('Set property gives the property to every selected row and says so; one Cmd+Z; Cmd+Shift+Y sets it again', async () => {
   const ws = await launchWith(TAGGED)
   const { page } = ws
   try {
@@ -207,8 +207,8 @@ test('Set property sets a value on the selected rows that have it, skips the one
     await page.keyboard.type('grain')
     await expect(items.first()).toHaveText('“grain”')
     await page.keyboard.press('Enter')
-    await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'Hold')).toEqual(['grain', 'grain'])
-    await expect(page.locator('.toast').first()).toContainText('Set Hold on 2 of 3 nodes')
+    await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'Hold')).toEqual(['grain', 'grain', 'grain'])
+    await expect(page.locator('.toast').first()).toContainText('Set Hold on 3 nodes')
 
     // Mixed once the rows differ: one Cmd+Z takes both values.
     await page.mouse.click(1200, 900)

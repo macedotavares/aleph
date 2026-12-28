@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1131, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 287 files
+- `present` (function) packages/shared/src/present.ts, 288 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
@@ -147,7 +147,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2251, most imported first.
+Showing 60 of 2252, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 177 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 176 files
@@ -170,6 +170,7 @@ Showing 60 of 2251, most imported first.
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
+- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 10 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
@@ -179,7 +180,6 @@ Showing 60 of 2251, most imported first.
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
-- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files

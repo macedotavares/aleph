@@ -1,23 +1,26 @@
 // The rows' toolbar over a selection (backlog #112, docs/plans/rows-toolbar.md,
 // parts 2 and 3): the tags and the properties the selected blocks hold, a
-// property set on every one that has it (your answers of 2026-12-12: any
-// property one of them has, "Mixed" where they differ, a block without it
-// skipped), its undo, and a tag put on many blocks in one call.
+// property set on every one that can take it (your answers of 2026-12-12 on
+// "Mixed" and one value for all, and of 2026-12-28, backlog #2143: a block
+// without it gains it, and a new one can be made), its undo, and a tag put on
+// many blocks in one call.
 
 import { describe, expect, it } from 'vitest'
-import { present, type SetFieldReceipt } from '@aleph/shared'
-import { DONE, HOME, SOURCE, STATUS, TODO } from '../../../test-support/writer-workspace.js'
+import { present, yearBlockId, type SetFieldReceipt } from '@aleph/shared'
+import { DONE, HOME, SOURCE, STATUS, TASK, TODO } from '../../../test-support/writer-workspace.js'
 import { withIndex } from '../../../test-support/with-index.js'
 import { counted } from '../../../test-support/counted.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
-import { createPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
+import { getOrCreateDate } from './calendar-dates.js'
+import { createPropertyDefinition, getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import { positionAfterLast } from './positions.js'
 import { selectionFacts, setFieldOnBlocks, setFieldOnBlocksSteps, undoSetFieldOnBlocks, undoSetFieldOnBlocksSteps } from './selection-fields.js'
 import { addTag, addTagToBlocks, addTagToBlocksSteps } from './tag-edits.js'
-import { addTagProperty } from './tag-schema.js'
+import { addTagProperty, updateTagPropertyRequired } from './tag-schema.js'
 import { fieldRowId } from './tag-fields.js'
 import { groupKeys } from './views.js'
+import { hideBlockField } from './value-removal.js'
 import { runSteps } from './write-line.js'
 import type { Ctx } from './context.js'
 
@@ -45,6 +48,10 @@ function valuesOf(ctx: Ctx, blockId: string, propertyId: string): string[] {
     v.value !== '' || v.refBlockId === null ? v.value : (content.get(v.refBlockId) as string),
   )
 }
+
+const blockCount = (ctx: Ctx) => ctx.db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()
+
+const inTrash = (ctx: Ctx, blockId: string) => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(blockId) !== undefined
 
 describe("a selection's tags and properties", () => {
   it('lists every tag with its carriers, and every property one block has with what they hold', () => {
@@ -90,14 +97,14 @@ describe("a selection's tags and properties", () => {
 })
 
 describe('a property set on a selection', () => {
-  it('replaces every value on the blocks that have it, skips the one without, and its undo puts each back', () => {
+  it('gives the property to the block without it, and its undo leaves no trace', () => {
     withIndex(SOURCE, (ctx) => {
       const w = workspace(ctx)
+      const before = blockCount(ctx)
       const receipt = setFieldOnBlocks(ctx, { propertyId: w.due, blockIds: w.all, value: '2026-12-20', refBlockId: null })
       expect(receipt.asked).toBe(4)
-      expect(receipt.rows.map((r) => r.blockId)).toEqual(w.rows)
-      for (const id of w.rows) expect(valuesOf(ctx, id, w.due)).toEqual(['2026-12-20'])
-      expect(getBlockProperties(ctx, w.loose).some((p) => p.propertyId === w.due)).toBe(false)
+      expect(receipt.rows.map((r) => r.blockId)).toEqual(w.all)
+      for (const id of w.all) expect(valuesOf(ctx, id, w.due)).toEqual(['2026-12-20'])
 
       const mode = setFieldOnBlocks(ctx, { propertyId: w.mode, blockIds: w.all, value: 'air', refBlockId: null })
       expect(mode.rows).toHaveLength(4)
@@ -107,7 +114,117 @@ describe('a property set on a selection', () => {
       undoSetFieldOnBlocks(ctx, mode)
       expect(w.all.map((id) => valuesOf(ctx, id, w.mode))).toEqual([['sea'], ['rail'], [], ['road']])
       undoSetFieldOnBlocks(ctx, receipt)
-      for (const id of w.rows) expect(valuesOf(ctx, id, w.due)).toEqual([])
+      for (const id of w.all) expect(valuesOf(ctx, id, w.due)).toEqual([])
+      expect(getBlockProperties(ctx, w.loose).some((p) => p.propertyId === w.due)).toBe(false)
+      expect(blockCount(ctx)).toBe(before)
+    })
+  })
+
+  it('shows a hidden property again, and its undo hides it', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const ferry = present(w.rows[0])
+      hideBlockField(ctx, ferry, w.due)
+      const hidden = () => getBlockProperties(ctx, ferry).find((p) => p.propertyId === w.due)?.hidden === true
+      expect(hidden()).toBe(true)
+      const receipt = setFieldOnBlocks(ctx, { propertyId: w.due, blockIds: [ferry], value: '2026-12-20', refBlockId: null })
+      expect(hidden()).toBe(false)
+      expect(valuesOf(ctx, ferry, w.due)).toEqual(['2026-12-20'])
+      undoSetFieldOnBlocks(ctx, receipt)
+      expect(hidden()).toBe(true)
+    })
+  })
+
+  it('skips a tag, a definition and a year, and counts them', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      getOrCreateDate(ctx, 2026, 3, 18)
+      const ferry = present(w.rows[0])
+      const receipt = setFieldOnBlocks(ctx, { propertyId: w.mode, blockIds: [TASK, STATUS, yearBlockId(2026), ferry], value: 'air', refBlockId: null })
+      expect(receipt.asked).toBe(4)
+      expect(receipt.rows.map((r) => r.blockId)).toEqual([ferry])
+    })
+  })
+
+  it('skips a node holding a loose key of the name, and sets the rest', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const ferry = present(w.rows[0])
+      // A key typed in Emacs that no definition answers to, as a load keeps it.
+      ctx.db
+        .prepare(
+          "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES ('loose-key', ?, 'Cargo', 'oats', 'adhoc', NULL, 0, 0)",
+        )
+        .run(ferry)
+      const receipt = setFieldOnBlocks(ctx, { propertyId: null, make: 'Cargo', blockIds: w.all, value: 'salt', refBlockId: null })
+      expect(receipt.asked).toBe(4)
+      expect(receipt.rows.map((r) => r.blockId)).toEqual(w.all.slice(1))
+      undoSetFieldOnBlocks(ctx, receipt)
+      expect(ctx.db.prepare('SELECT value FROM block_properties WHERE id = ?').pluck().get('loose-key')).toBe('oats')
+    })
+  })
+
+  it('makes the property with the values; undo puts it in the Trash; redo brings the same one back', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const request = { propertyId: null, make: 'Season', blockIds: w.all, value: 'autumn', refBlockId: null }
+      const receipt = setFieldOnBlocks(ctx, request)
+      const season = present(receipt.propertyId)
+      expect(receipt.madeProperty).toBe(true)
+      expect(getPropertyDefinition(ctx, season)).toMatchObject({ name: 'Season', type: 'free', multi: true })
+      for (const id of w.all) expect(valuesOf(ctx, id, season)).toEqual(['autumn'])
+
+      undoSetFieldOnBlocks(ctx, receipt)
+      expect(inTrash(ctx, season)).toBe(true)
+      for (const id of w.all) expect(getBlockProperties(ctx, id).some((p) => p.propertyId === season)).toBe(false)
+
+      const again = setFieldOnBlocks(ctx, { ...request, propertyId: receipt.propertyId })
+      expect(again).toMatchObject({ propertyId: season, madeProperty: true })
+      expect(inTrash(ctx, season)).toBe(false)
+      for (const id of w.all) expect(valuesOf(ctx, id, season)).toEqual(['autumn'])
+    })
+  })
+
+  it('makes nothing when no node can take it', () => {
+    withIndex(SOURCE, (ctx) => {
+      const before = blockCount(ctx)
+      const receipt = setFieldOnBlocks(ctx, { propertyId: null, make: 'Season', blockIds: [TASK, STATUS], value: 'autumn', refBlockId: null })
+      expect(receipt).toEqual({ propertyId: null, asked: 2, rows: [], madeProperty: false })
+      expect(blockCount(ctx)).toBe(before)
+    })
+  })
+
+  it('keeps a made property another node uses by the time of the undo', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const receipt = setFieldOnBlocks(ctx, { propertyId: null, make: 'Season', blockIds: w.rows, value: 'autumn', refBlockId: null })
+      const season = present(receipt.propertyId)
+      addPropertyValue(ctx, { id: fieldRowId(w.loose, season), blockId: w.loose, propertyId: season }, 'spring', null)
+      undoSetFieldOnBlocks(ctx, receipt)
+      expect(inTrash(ctx, season)).toBe(false)
+      expect(valuesOf(ctx, w.loose, season)).toEqual(['spring'])
+    })
+  })
+
+  it('sets a node named twice once', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const receipt = setFieldOnBlocks(ctx, { propertyId: w.due, blockIds: [w.loose, w.loose], value: '2026-12-20', refBlockId: null })
+      expect(receipt.asked).toBe(1)
+      expect(receipt.rows).toHaveLength(1)
+      expect(valuesOf(ctx, w.loose, w.due)).toEqual(['2026-12-20'])
+    })
+  })
+
+  it('fills a required property its tag gives, and the property stays the tag’s', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      updateTagPropertyRequired(ctx, 'trip', w.due, true)
+      const [ferry] = [present(w.rows[0])]
+      setFieldOnBlocks(ctx, { propertyId: w.due, blockIds: [ferry, w.loose], value: '2026-12-20', refBlockId: null })
+      const source = (id: string) => getBlockProperties(ctx, id).find((p) => p.propertyId === w.due)
+      expect(source(ferry)).toMatchObject({ source: 'tag', isRequired: true })
+      expect(source(w.loose)).toMatchObject({ source: 'adhoc' })
     })
   })
 
@@ -121,21 +238,31 @@ describe('a property set on a selection', () => {
     })
   })
 
-  it('in steps leaves what it leaves in one go, and so does its undo', () => {
+  it.each([
+    ['a property held', { make: undefined }],
+    ['a property made', { make: 'Season' }],
+  ])('in steps leaves what it leaves in one go, and so does its undo: %s', (_, { make }) => {
     const run = (stepped: boolean) =>
       withIndex(SOURCE, (ctx) => {
         const w = workspace(ctx)
-        const request = { propertyId: w.mode, blockIds: w.all, value: 'air', refBlockId: null }
+        const request = {
+          propertyId: make === undefined ? w.mode : null,
+          ...(make === undefined ? {} : { make }),
+          blockIds: w.all,
+          value: 'air',
+          refBlockId: null,
+        }
         const receipt: SetFieldReceipt = stepped
           ? ctx.db.transaction(() => runSteps(setFieldOnBlocksSteps(ctx, request).steps))()
           : setFieldOnBlocks(ctx, request)
-        const after = w.all.map((id) => valuesOf(ctx, id, w.mode))
+        const made = present(receipt.propertyId)
+        const after = w.all.map((id) => valuesOf(ctx, id, made))
         if (stepped) {
           ctx.db.transaction(() => {
             runSteps(undoSetFieldOnBlocksSteps(ctx, receipt).steps)
           })()
         } else undoSetFieldOnBlocks(ctx, receipt)
-        return { blocks: receipt.rows.map((r) => r.blockId).length, after, back: w.all.map((id) => valuesOf(ctx, id, w.mode)) }
+        return { blocks: receipt.rows.length, after, back: w.all.map((id) => valuesOf(ctx, id, made)), trashed: inTrash(ctx, made) }
       })
     expect(run(true)).toEqual(run(false))
   })

@@ -20,8 +20,8 @@ import { setFieldOnBlocks } from './useSetField.js'
  * with the caret or on a selection of two or more rows, as one undo step.
  *
  * A property set to a value (part 2) goes through the rows toolbar's write
- * (#112, part 3, `setFieldOnBlocks`): a row that lacks the property is
- * skipped, and a toast says how many rows changed.
+ * (#112, part 3, `setFieldOnBlocks`): a row that lacks the property gets it
+ * (#2143), and on two rows or more a toast says how many took it.
  *
  * Mounted by each outline's shell, which owns the selection and the rows.
  */
@@ -117,8 +117,8 @@ async function repeatOn(action: LastAction, rows: readonly KnownRow[], placed: r
       await historyStore.batch('repeat-untag', () => localDataService.removeTagFromBlocks(tag, carriers), carriers[0] ?? null)
       return carriers.length
     }
-    // A property set to the same value, through the toolbar's one path; a
-    // row without the property is skipped, and the toast counts the rest.
+    // A property set to the same value, through the toolbar's one path; the
+    // toast counts the rows that took it.
     case 'field': {
       const { kind: _kind, ...set } = action
       try {
