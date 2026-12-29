@@ -24,6 +24,7 @@ import {
   agree,
   askToJoin,
   bothShow,
+  closeShare,
   indexed,
   listen,
   openTrip,
@@ -128,7 +129,7 @@ test.describe('a shared node between two apps', () => {
 
       // Ana's Share window lists Bea, and its buttons sit on their rows' text in both themes.
       await shareTrip(pair.a, null)
-      await expect(dialogOf(pair.a)).toContainText(`${BEA} · can edit`, { timeout: 15_000 })
+      await expect(dialogOf(pair.a).locator('.share-person', { hasText: BEA })).toContainText('Can edit', { timeout: 15_000 })
       const waiting = dialogOf(pair.a).locator('.share-person').filter({ hasText: 'Invitation · not used yet' }).first()
       for (const theme of THEMES) {
         await setTheme(pair.a, theme)
@@ -139,7 +140,7 @@ test.describe('a shared node between two apps', () => {
         )
       }
       await setTheme(pair.a, 'light')
-      await dialogOf(pair.a).getByRole('button', { name: 'Close', exact: true }).click()
+      await closeShare(pair.a)
 
       // A third person, on a workspace like Bea's, with the link Bea used is told so, with Ana's name.
       const cai = await pair.third(BEA_TREE)

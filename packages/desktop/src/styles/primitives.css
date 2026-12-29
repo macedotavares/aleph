@@ -1937,6 +1937,14 @@
   margin-bottom: var(--space-2);
 }
 
+/* A title that is a node's name takes one line, and its tooltip holds the whole of it (backlog #2185). */
+.confirm-title-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .confirm-body {
   font-size: var(--type-caption-size);
   line-height: var(--type-body-leading);

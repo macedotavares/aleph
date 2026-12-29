@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
+import { present } from '@aleph/shared'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
 import {
   ANA,
@@ -35,7 +36,8 @@ import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
 const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
 const buttonOf = (page: Page, name: string): Locator => dialogOf(page).getByRole('button', { name, exact: true })
-const people = (page: Page): Locator => dialogOf(page).getByRole('list', { name: 'People', exact: true })
+/** `name`'s line in the Share window. */
+const member = (page: Page, name: string): Locator => dialogOf(page).locator('.share-person', { hasText: name })
 const group = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true })
 const countOf = (page: Page): Locator => page.locator('.network-count')
 
@@ -93,7 +95,8 @@ test.describe('sharing with a person', () => {
       await gotoSection(b, 'Notebook')
       await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
       await closeShare(b)
-      await gotoSection(b, 'Network')
+      // Network is the fifth in her sidebar, and on ⌘5 (backlog #2184).
+      await b.keyboard.press('ControlOrMeta+5')
       await expect(group(b, 'With me')).toContainText('Nodes people share with you show here.')
       await expect(group(b, 'By me')).toContainText('Nodes you share show here.')
       await expect(countOf(b)).toHaveCount(0)
@@ -104,15 +107,23 @@ test.describe('sharing with a person', () => {
       await showTrip(a)
       await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
       const field = dialogOf(a).getByLabel('Share with', { exact: true })
+      // Typed, Bea shows under the field; Enter puts her in the list; and nothing leaves before the one Share.
+      await expect(buttonOf(a, 'Done')).toBeEnabled()
       await field.fill('@bea')
+      const offer = dialogOf(a).locator('.share-offer')
+      await expect(offer).toContainText(BEA)
+      await expect(offer).toContainText('First time sharing with them')
+      await expect(buttonOf(a, 'Share')).toBeDisabled()
       await field.press('Enter')
-      await expect(dialogOf(a).locator('.share-found')).toContainText('You haven’t shared with them before.')
-      await expect(dialogOf(a).locator('.share-found')).toContainText(BEA)
-      await expect(people(a)).toHaveCount(1)
-      await expect(people(a)).not.toContainText(BEA)
+      await expect(offer).toHaveCount(0)
+      await expect(member(a, BEA)).toContainText('Not shared yet')
+      // The field is empty again, with the caret drawn at its start.
+      const caretAt = async () => present(await dialogOf(a).locator('.drawn-caret').boundingBox()).x - present(await field.boundingBox()).x
+      await expect.poll(caretAt).toBeLessThan(12)
+      expect(await a.evaluate(() => document.querySelectorAll('[data-shared-marks]').length), 'the node is Ana’s alone still').toBe(0)
       await buttonOf(a, 'Share').click()
-      await expect(people(a)).toContainText(`${BEA} · hasn’t accepted yet`, { timeout: 15_000 })
-      await closeShare(a)
+      await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
+      await expect(dialogOf(a)).toHaveCount(0)
 
       await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 15_000 })
       await b.getByRole('button', { name: /Show sidebar/ }).click()
@@ -140,8 +151,8 @@ test.describe('sharing with a person', () => {
       await expect(row).toHaveCount(1)
       await expect(group(a, 'By me')).not.toContainText(BEA)
       await row.getByRole('button', { name: 'Share…', exact: true }).click()
-      await expect(people(a)).toContainText(`${BEA} · can edit`)
-      await expect(people(a)).toContainText('@bea@')
+      await expect(member(a, BEA)).toContainText('Can edit')
+      await expect(member(a, BEA)).toContainText('@bea@')
       await closeShare(a)
       await row.locator('.outline-item-bullet').first().dblclick()
       await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
@@ -179,7 +190,7 @@ test.describe('sharing with a person', () => {
       await expect.poll(() => rowText(a, FERRY)).toBe('Book the ferry at noon')
       await gotoSection(a, 'Network')
       await group(a, 'By me').getByRole('button', { name: 'Share…', exact: true }).click()
-      await expect(people(a)).toContainText('Cai Rocha · can edit')
+      await expect(member(a, 'Cai Rocha')).toContainText('Can edit')
     })
   })
 })

@@ -3,6 +3,7 @@
 // read them alike.
 
 import type { NetworkFailure, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
+import { namesInWords } from './name-words.js'
 import { relayHost, shareFailure } from './sharing-words.js'
 
 const ROLE_WORDS = { edit: 'can edit', view: 'can view' } as const
@@ -55,13 +56,19 @@ export const UNLOCK = {
 export const HANDLE_LABEL = 'Share with'
 export const HANDLE_PLACEHOLDER = '@handle'
 export const OFFERS_LABEL = 'People you share with'
-export const FIRST_TIME = 'You haven’t shared with them before. Press Share if this is who you mean.'
+export const FIRST_TIME = 'First time sharing with them'
+/** Beside someone in the Share window's list who gets the node at the press of Share. */
+export const NOT_SHARED_YET = 'Not shared yet'
+export const dropPerson = (name: string): string => `Don’t share with ${name}`
 
 /** In the field's place for someone with no handle of their own, who shares by link. */
 export const NEEDS_HANDLE = 'To share with someone by their handle, you need one too. Without one, send an invitation link.'
 export const GET_HANDLE = 'Get a handle…'
 
 export const inItAlready = (name: string): string => `${name} is in this node already.`
+export const namedAlready = (name: string): string => `${name} is in the list already.`
+/** The toast once people have the node, and the hover of a shared node's bullet. */
+export const sharedWith = (names: readonly string[]): string => `Shared with ${namesInWords(names)}`
 
 /** An answer to a request, or an unblock, that didn't go through. */
 export const answerFailure = (reason: NetworkFailure): string => (reason === 'failed' ? 'That didn’t work. Try again.' : networkFailure(reason))

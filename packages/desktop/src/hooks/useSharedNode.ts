@@ -22,7 +22,7 @@
 
 import { createContext, createElement, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TAG_COLOR_NAMES, type SharedMember, type SharedNodeDetails, type SharedNodeView, type SharedSendState, type TagColorName } from '@aleph/shared'
-import { namesInWords } from '../lib/field-offer-words.js'
+import { sharedWith } from '../lib/network-words.js'
 import { windowReplica, type SharedCaret, type SharedPeople, type SharedReplica } from '../services/shared-replica.js'
 import { windowSharedNodes, type SharedNodesStore } from '../services/shared-nodes.js'
 
@@ -79,7 +79,7 @@ function membersOf(details: SharedNodeDetails, people: SharedPeople | null): Sha
 
 /** The initials' tooltip: "Shared with Bea Sousa", the others listed in words past one name. */
 export function sharedWithWords(others: readonly SharedMember[]): string {
-  return `Shared with ${namesInWords(others.map((member) => member.name))}`
+  return sharedWith(others.map((member) => member.name))
 }
 
 /** The "not yet sent" mark's tooltip. */

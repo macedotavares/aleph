@@ -1,14 +1,15 @@
-// The Share window's way to name someone (docs/plans/network.md, rule 25): the
-// field for their handle, the people it could mean, and someone new shown
-// whole before anything is shared with them.
+// The Share window's way to name someone (docs/plans/network.md, rule 25;
+// backlog #2182): the field for their handle, and under it the people it could
+// mean, each whole, with their full handle and whether it is the first time.
+// A click or Enter puts them in the window's list, where they wait for Share.
 
 import type { SharePerson } from '../hooks/useSharePerson.js'
 import { FIRST_TIME, HANDLE_LABEL, HANDLE_PLACEHOLDER, OFFERS_LABEL, fullHandle, personName } from '../lib/network-words.js'
-import { Button } from './buttons/Button.js'
 import { PersonLine } from './PersonLine.js'
 import { SharingField } from './SharingField.js'
 
-export function ShareAddPerson({ add, disabled, autoFocus }: { add: SharePerson; disabled: boolean; autoFocus: boolean }) {
+/** `onDone`: Enter in the empty field, which presses the window's own button. */
+export function ShareAddPerson({ add, disabled, autoFocus, onDone }: { add: SharePerson; disabled: boolean; autoFocus: boolean; onDone: () => void }) {
   return (
     <>
       <div className="share-add">
@@ -17,13 +18,10 @@ export function ShareAddPerson({ add, disabled, autoFocus }: { add: SharePerson;
           placeholder={HANDLE_PLACEHOLDER}
           value={add.typed}
           onChange={add.type}
-          onEnter={add.add}
+          onEnter={add.typed.trim() === '' ? onDone : add.enter}
           disabled={disabled}
           autoFocus={autoFocus}
         />
-        <Button disabled={disabled || add.busy || add.typed.trim() === ''} onClick={add.add}>
-          Share
-        </Button>
       </div>
       {add.offers.length > 0 && (
         <ul className="share-offers" aria-label={OFFERS_LABEL}>
@@ -32,25 +30,24 @@ export function ShareAddPerson({ add, disabled, autoFocus }: { add: SharePerson;
               <button
                 type="button"
                 className="picker-item share-offer"
-                disabled={disabled || add.busy}
+                disabled={disabled}
+                // The caret stays in the field, ready for the next person.
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                }}
                 onClick={() => {
                   add.pick(person)
                 }}
               >
                 <PersonLine name={personName(person)} handle={fullHandle(person)} />
+                {!person.known && <span className="share-standing">{FIRST_TIME}</span>}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {add.found !== null && (
-        <div className="share-found" role="status">
-          <PersonLine name={personName(add.found)} handle={fullHandle(add.found)} />
-          <p>{FIRST_TIME}</p>
-        </div>
-      )}
       {add.problem !== null && (
-        <p key={add.problem} className="identity-error" role="alert">
+        <p key={add.problem} className="share-line" role="status">
           {add.problem}
         </p>
       )}

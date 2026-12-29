@@ -6,6 +6,7 @@
 
 import type { InstanceLimits, PublishFailure } from '@aleph/shared'
 import { dayName } from './device-line.js'
+import { cutName } from './name-words.js'
 import { digits } from './status-words.js'
 import { formatBytes } from './byte-size.js'
 
@@ -43,10 +44,10 @@ export const BUTTONS = {
 
 /** The toasts, one phrase each, so they take no full stop. */
 export const TOASTS = {
-  published: (title: string): string => `Published “${title}”`,
-  publishedChanges: (title: string): string => `Published your changes to “${title}”`,
-  unpublished: (title: string): string => `Unpublished “${title}”`,
-  stillPublished: (title: string): string => `“${title}” is still published`,
+  published: (title: string): string => `Published “${cutName(title)}”`,
+  publishedChanges: (title: string): string => `Published your changes to “${cutName(title)}”`,
+  unpublished: (title: string): string => `Unpublished “${cutName(title)}”`,
+  stillPublished: (title: string): string => `“${cutName(title)}” is still published`,
 }
 
 export const MARK = {
@@ -110,9 +111,9 @@ export function shortAddress(address: string): string {
 }
 
 export const DIALOG = {
-  title: (title: string): string => `Publish “${title}”?`,
-  changesTitle: (title: string): string => `Publish changes to “${title}”?`,
-  publishedTitle: (title: string): string => `“${title}” is published`,
+  title: (title: string): string => `Publish “${cutName(title)}”?`,
+  changesTitle: (title: string): string => `Publish changes to “${cutName(title)}”?`,
+  publishedTitle: (title: string): string => `“${cutName(title)}” is published`,
   reading: 'Reading the node…',
   /** `all` counts the node and every node under it. */
   becomesPublic: (all: number): string => (all <= 1 ? 'This node becomes public.' : `This node and ${under(all - 1)} become public.`),
@@ -142,7 +143,8 @@ export const DIALOG = {
         : `${digits(count)} files stay on this computer, so readers see only their labels`
     return `${lead}: ${inWords(labels, count)}.`
   },
-  within: (title: string): string => `It’s already public as part of “${title}”. Publishing it by itself keeps it public if “${title}” is unpublished.`,
+  within: (title: string): string =>
+    `It’s already public as part of “${cutName(title)}”. Publishing it by itself keeps it public if “${cutName(title)}” is unpublished.`,
   /** What publishing the changes would do, a count of zero left out. Null with all three at zero. */
   changes: ({ changed, fresh, gone }: { changed: number; fresh: number; gone: number }): string | null => {
     const parts: string[] = []
@@ -162,7 +164,7 @@ export const DIALOG = {
 }
 
 export const UNPUBLISH = {
-  title: (title: string): string => `Unpublish “${title}”?`,
+  title: (title: string): string => `Unpublish “${cutName(title)}”?`,
   /** `all` counts the node and every node under it. */
   body: (all: number): string =>
     all <= 1
@@ -206,7 +208,10 @@ export const REMOVE = {
     return `${lead} ${digits(matching)} match your notes here, so this computer signs them again and they stay public.`
   },
   changed: ({ count, titles }: { count: number; titles: readonly string[] }): string =>
-    `${digits(count)} ${count === 1 ? 'has' : 'have'} changed since: ${inWords(titles, count)}.`,
+    `${digits(count)} ${count === 1 ? 'has' : 'have'} changed since: ${inWords(
+      titles.map((title) => cutName(title)),
+      count,
+    )}.`,
   publishMine: 'Publish my version',
   unpublish: 'Unpublish',
   elsewhere: (count: number): string => `${digits(count)} ${count === 1 ? 'isn’t' : 'aren’t'} in this workspace.`,
@@ -296,7 +301,7 @@ const FAILURES: Record<PublishFailure, (told: Told) => string | null> = {
   released: ({ where }) => `You left ${where}, so it holds nothing of yours. Set up publishing again to come back.`,
   'over-quota': overQuota,
   'too-large': ({ title, where, limit }) =>
-    `${title === undefined ? 'This node' : `“${title}”`} is too large for ${where}${limit === undefined ? '' : `, which takes nodes up to ${size(limit)}`}.`,
+    `${title === undefined ? 'This node' : `“${cutName(title)}”`} is too large for ${where}${limit === undefined ? '' : `, which takes nodes up to ${size(limit)}`}.`,
   'ahead-of-clock': ({ where }) => `This computer’s clock is more than 5 minutes ahead of ${where}’s. Set the clock, then try again.`,
   stale: later,
   conflict: later,

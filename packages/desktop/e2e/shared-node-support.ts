@@ -288,7 +288,10 @@ export async function shareTrip(page: Page, name: string | null = ANA): Promise<
 }
 
 export async function closeShare(page: Page): Promise<void> {
-  await dialogOf(page).getByRole('button', { name: 'Close', exact: true }).click()
+  // Done for the owner with nobody waiting, Close for anyone else.
+  await dialogOf(page)
+    .getByRole('button', { name: /^(Done|Close)$/ })
+    .click()
   await expect(dialogOf(page)).toHaveCount(0)
 }
 

@@ -1,9 +1,11 @@
 // What the Share window shows of one node and what it does
 // (docs/plans/shared-node.md, step 9): the person's name, the members and
-// their invitations, naming someone by their handle (`useSharePerson`), why the
-// link can't be made yet, and copying one. A node is shared by the first person
-// named or link asked for, never by opening the window, since SN1 has no way
-// to stop sharing. Before that first link the window asks
+// their invitations, naming people by their handle (`useSharePerson`), why the
+// link can't be made yet, and copying one. The people named are shared with at
+// one press, one after another, and the window closes once all of them are
+// (backlog #2182); one who couldn't be stays in the list with why. A node is
+// shared by that press or by the first link asked for, never by opening the
+// window, since SN1 has no way to stop sharing. Before that first link the window asks
 // whether the relay answers, which opens no room, so the button stays off and
 // the node unshared while it doesn't.
 //
@@ -23,21 +25,23 @@ import { flattenOrgLabel } from '@aleph/org'
 import {
   labelOf,
   type IdentityView,
+  type NetworkPerson,
   type SharedInvitation,
   type SharedNodeDetails,
   type SharingFailure,
   type SharingProfile,
   type SharingResult,
 } from '@aleph/shared'
-import { fullHandle } from '../lib/network-words.js'
+import { fullHandle, networkFailure, personName, sharedWith } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import {
   COPIED_TOAST,
   KEY_WAITING_LINE,
   NODE_WAITING_LINE,
+  NO_NAME,
   NO_RELAY_LINE,
   identityLine,
-  memberLine,
+  memberStanding,
   onlyOwnerLine,
   shareFailure,
   unreachableLine,
@@ -104,13 +108,25 @@ export interface ShareWindow {
   needsName: boolean
   draft: string
   setDraft: (value: string) => void
-  /** The members' lines, you first. */
-  people: Array<{ key: string; line: string; handle: string | null }>
+  /** The members, you first. */
+  people: Array<{ key: string; name: string; you: boolean; handle: string | null; standing: string }>
+  /** The people named in the window, whom Share shares with. */
+  picked: NetworkPerson[]
+  unpick: (person: string) => void
+  /** Someone waits for Share, or a handle is still in the field: the window's button is Share, not Done. */
+  waits: boolean
+  /** Share can be pressed: someone waits, and no handle is left in the field for the press to pass over. */
+  canShare: boolean
+  sharing: boolean
+  /** Shares with everyone who waits, then closes the window. */
+  shareAll: () => void
+  /** Why the last press didn't share with all of them. */
+  failure: string | null
   /** The field that names someone by their handle; null for someone who can't share the node, or has no handle of their own. */
   add: SharePerson | null
   /** The person shares by link alone, with no handle: a way to get one stands in the field's place. */
   needsHandle: boolean
-  /** The field and its button wait, for what `line` says. */
+  /** The field waits, for what `line` says. */
   addDisabled: boolean
   invitations: SharedInvitation[]
   /** The person may invite: the node isn't shared yet, or is theirs. False while this computer is still getting the node. */
@@ -190,13 +206,14 @@ type Waiting = 'node' | 'key' | null
 const waitingFor = (node: SharedNodeDetails | null, awaited: boolean): Waiting =>
   node === null ? (awaited ? 'node' : null) : node.owner === node.you && !node.keyed ? 'key' : null
 
-/** The members' lines, you first; before the node is shared, your own alone, once you have a name. */
+/** The members, you first; before the node is shared, you alone, once you have a name. */
 function peopleOf(node: SharedNodeDetails | null, yourName: string | null): ShareWindow['people'] {
-  if (node === null) return yourName === null ? [] : [{ key: 'you', line: memberLine(yourName, true, 'edit'), handle: null }]
+  if (node === null) return yourName === null ? [] : [{ key: 'you', name: yourName, you: true, handle: null, standing: memberStanding(true, 'edit') }]
   return node.members.map((member) => {
     const you = member.person === node.you
-    const name = member.name ?? (you ? (yourName ?? undefined) : undefined)
-    return { key: member.person, line: memberLine(name, you, member.role, member.waiting === true), handle: fullHandle(member) }
+    const name = member.name ?? (you ? yourName : null) ?? NO_NAME
+    const standing = memberStanding(member.person === node.owner, member.role, member.waiting === true)
+    return { key: member.person, name, you, handle: fullHandle(member), standing }
   })
 }
 
@@ -275,19 +292,76 @@ async function copyLink(nodeId: string, newName: string | null, refresh: () => P
   showToast(COPIED_TOAST)
 }
 
-/** Naming someone by their handle, which only an owner with a handle of their own does: whoever they share with sees it (rule 22). */
+/**
+ * The name kept, then the node shared with each of `people` in turn, `shared`
+ * told of each one done. Null once all of them are, else why the first who
+ * couldn't be wasn't: the ones before them have the node, the rest don't.
+ */
+async function shareWithEach(
+  nodeId: string,
+  people: readonly NetworkPerson[],
+  newName: string | null,
+  shared: (person: string) => void,
+): Promise<string | null> {
+  const named = await keepName(newName)
+  if (!named.ok) return networkFailure(named.reason)
+  for (const { person } of people) {
+    const answer = await shareIpc.network({ do: 'share', node: nodeId, person, role: 'edit' })
+    // In the node already: another of the person's windows or computers shared with them meanwhile.
+    if (!answer.ok && answer.reason !== 'already-member') return networkFailure(answer.reason)
+    shared(person)
+  }
+  return null
+}
+
+/** Naming people by their handle, which only an owner with a handle of their own does, since whoever they share with sees it (rule 22), and the one press that shares with them. */
 function useNaming(
   nodeId: string,
   node: SharedNodeDetails | null,
-  { owner, stopped }: Pick<Standing, 'owner' | 'stopped'>,
+  { owner, stopped, unnamed, down }: Pick<Standing, 'owner' | 'stopped'> & { unnamed: boolean; down: boolean },
   newName: string | null,
-): Pick<ShareWindow, 'add' | 'needsHandle'> {
+  onClose: () => void,
+) {
   const hasHandle = usePublishedView().accounts.length > 0
-  const add = useSharePerson(nodeId, node, () => keepName(newName))
-  return { add: owner && hasHandle ? add : null, needsHandle: owner && !hasHandle && !stopped }
+  const add = useSharePerson(node)
+  const [sharing, setSharing] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+  const { picked, unpick } = add
+  const typing = add.typed.trim() !== ''
+  // A node that is shared already takes a person while the relay is away: their grant waits with everything else.
+  const addDisabled = stopped || unnamed || sharing || (node === null && down)
+  const canShare = picked.length > 0 && !typing && !addDisabled
+
+  const shareAll = () => {
+    if (!canShare) return
+    setSharing(true)
+    setFailure(null)
+    void shareWithEach(nodeId, picked, newName, unpick)
+      .catch(() => networkFailure('failed'))
+      .then((words) => {
+        setSharing(false)
+        setFailure(words)
+        if (words !== null) return
+        showToast(sharedWith(picked.map(personName)))
+        onClose()
+      })
+  }
+
+  return {
+    add: owner && hasHandle ? add : null,
+    addDisabled,
+    needsHandle: owner && !hasHandle && !stopped,
+    picked,
+    unpick,
+    waits: picked.length > 0 || typing,
+    canShare,
+    sharing,
+    shareAll,
+    failure,
+  }
 }
 
-export function useShareDialog(nodeId: string): ShareWindow {
+export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow {
   const { identity, profile, details, name, reachable, awaited, refresh, alive } = useShareFacts(nodeId)
   const relay = useRelayDown(details, profile, reachable)
   const [draft, setDraft] = useState('')
@@ -302,7 +376,7 @@ export function useShareDialog(nodeId: string): ShareWindow {
   const unnamed = needsName && draft.trim() === ''
   const canCopy = ready && !stopped && !busy && !relay.down && !unnamed
   const newName = needsName ? draft.trim() : null
-  const naming = useNaming(nodeId, node, { owner, stopped }, newName)
+  const naming = useNaming(nodeId, node, { owner, stopped, unnamed, down: relay.down }, newName, onClose)
 
   const copy = () => {
     if (!canCopy) return
@@ -334,8 +408,6 @@ export function useShareDialog(nodeId: string): ShareWindow {
     setDraft,
     people,
     ...naming,
-    // A node that is shared already takes a person while the relay is away: their grant waits with everything else.
-    addDisabled: stopped || unnamed || (node === null && relay.down),
     invitations: node?.invitations ?? [],
     owner,
     line,

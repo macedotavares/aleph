@@ -3,6 +3,7 @@
 // and the tests read them alike.
 
 import type { IdentityView, SharingFailure } from '@aleph/shared'
+import { cutName } from './name-words.js'
 
 export const SHARE_SENTENCE = 'People you invite see this node and everything under it, and can edit it. They keep a copy if they leave.'
 export const NAME_LABEL = 'Your name, as others see it'
@@ -45,12 +46,15 @@ export function identityLine(view: IdentityView, doing: 'share' | 'join'): strin
   return null
 }
 
-/** A member's line: their name, and whether they are you, or what they may do once they accepted. `waiting`: the owner named them, and nothing says they took the node. */
-export function memberLine(name: string | undefined, you: boolean, role: 'edit' | 'view', waiting = false): string {
-  const shown = name ?? 'Someone without a name'
-  if (you) return `${shown} (you)`
-  if (waiting) return `${shown} · hasn’t accepted yet`
-  return `${shown} · ${role === 'edit' ? 'can edit' : 'can view'}`
+/** After your own name in the list of who is in the node. */
+export const YOU_NOTE = '(you)'
+export const NO_NAME = 'Someone without a name'
+
+/** At the end of a member's line: whether the node is theirs, or what they may do once they accepted. `waiting`: the owner named them, and nothing says they took the node. */
+export function memberStanding(owner: boolean, role: 'edit' | 'view', waiting = false): string {
+  if (owner) return 'Owner'
+  if (waiting) return 'Hasn’t accepted yet'
+  return role === 'edit' ? 'Can edit' : 'Can view'
 }
 
 /** Why Join asks someone new for a passphrase, on a computer with no key store. */
@@ -74,7 +78,7 @@ export function endedLine(state: 'used' | 'ended', inviter: string | undefined):
 }
 
 export const joinedToast = (name: string, owner: string | undefined): string =>
-  `${name === '' ? 'A shared node' : name} is on today’s page, shared with ${owner ?? 'someone'}`
+  `${name === '' ? 'A shared node' : cutName(name)} is on today’s page, shared with ${owner ?? 'someone'}`
 
 /** Why sharing a node, or making its link, didn't happen; null where the window says it otherwise, or there is nothing to say. */
 export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'invite' | 'cancel'): string | null {
