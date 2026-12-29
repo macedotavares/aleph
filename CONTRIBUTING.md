@@ -29,7 +29,7 @@ Keep a change to one concern. Fill in the pull request template: what changed, w
 
 ## Your contribution's licence
 
-What you contribute is licensed under the licence of the part you change: GPL-3.0-or-later, or AGPL-3.0 for `packages/api`. There is no contributor agreement.
+What you contribute is licensed under the licence of the part you change: GPL-3.0-or-later, or AGPL-3.0 for `packages/api` and `packages/relay`. There is no contributor agreement.
 
 ## Made with Claude Code
 

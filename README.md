@@ -51,4 +51,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change. Report a secur
 
 Copyright (C) 2026 Miguel Tavares.
 
-Aleph is free software under the GNU General Public License, version 3 or later: see [LICENSE](LICENSE). `packages/api`, the instance server, is under the GNU Affero General Public License, version 3 or later: see [packages/api/LICENSE](packages/api/LICENSE). Someone who runs a changed server offers its code to the people who use it.
+Aleph is free software under the GNU General Public License, version 3 or later: see [LICENSE](LICENSE). The two servers, `packages/api` (the instance) and `packages/relay` (which carries shared nodes), are under the GNU Affero General Public License, version 3 or later: see [packages/api/LICENSE](packages/api/LICENSE) and [packages/relay/LICENSE](packages/relay/LICENSE). Someone who runs a changed server offers its code to the people who use it.
