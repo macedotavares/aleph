@@ -1,170 +1,94 @@
-import { act, fireEvent, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEPTH_MOST, remoteRowId, type RemoteReference, type RemoteRow, type RemoteUnder } from '@aleph/shared'
+import { useContext } from 'react'
+import { fireEvent, render } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIST_FIRST_WINDOW, type BlockWithPlacement } from '@aleph/shared'
+import { RowScopeContext } from '../contexts/RowsModelContext.js'
 import type { OutlineItemProps } from './outline-item/row-shared'
+import { RemoteRows } from './RemoteRows.js'
 
-// The rows under another person's node (docs/plans/n5-remote-nodes.md, step
-// 12, 4.6 and 4.10). Each row is the row primitive, drawn from no block in a
-// read-only outline: here a stand-in row that shows whether it may be typed
-// in and draws the rows under it as the real row does, through `useRowRemote`
-// and `RemoteRows`, with no fold in the way. The limits are the reader's own:
-// 50 rows and 200 more at each press, 50 levels and a line, and a node listed
-// under itself drawn once. Another person's text arrives as characters, so a
-// formula in it is text. The bridge is a fake that pages the rows as the main
-// process does; module state is fresh in each test.
+// What is under another person's node (docs/plans/network-2-links.md, section
+// 8): the properties table and the rows of its own page, read by the node's id,
+// with a press for the rows past the first ones. What a row of theirs lets a
+// person do is the decoration's (`lib/decoration.test.ts`), and what the
+// author's words become is the index's (`remote/node-index.test.ts`).
 
-const KEY = 'c'.repeat(64)
-const LIST: RemoteReference = { domain: 'instance.test', author: KEY, id: '019b0000-0000-7000-8000-000000000001' }
-const idOf = (n: number) => `019b0000-0000-7000-8000-1${String(n).padStart(11, '0')}`
-
-const row = (id: string, content: string, rows = 0): RemoteRow => ({
-  id,
-  content,
-  note: null,
-  task: null,
-  tags: [],
-  moreTags: 0,
-  icon: null,
-  rows,
-  fields: 0,
+const NODE = 'remote:garden.example/a/walks'
+const row = (n: number): BlockWithPlacement => ({
+  block: { id: `${NODE}/${String(n)}`, content: `Walk ${String(n)}`, type: null, kind: null, createdAt: 0, updatedAt: 0 },
+  placement: { id: `place-${String(n)}`, blockId: `${NODE}/${String(n)}`, parentId: NODE, position: 'a0', createdAt: 0, isReference: false },
+  placementCount: 1,
+  referenceCount: 0,
 })
 
-/** The rows under each node of the author's, by the node's id. */
-let under: Map<string, RemoteRow[]>
-let pages: Array<{ parent: string; from: number }>
+const list = { items: [] as BlockWithPlacement[], held: [] as BlockWithPlacement[], loading: false, want: vi.fn() }
+const read: string[] = []
+vi.mock('../hooks/useChildren.js', () => ({
+  useChildren: (id: string) => {
+    read.push(id)
+    return list
+  },
+}))
+const StubTable = ({ blockId }: { blockId: string }) => <div data-table={blockId} />
 
-beforeEach(() => {
-  vi.resetModules()
-  under = new Map()
-  pages = []
-  vi.stubGlobal('aleph', {
-    remoteState: () => Promise.resolve({ on: true, instances: {} }),
-    remoteHead: () => Promise.reject(new Error('no head is asked here')),
-    remoteUnder: (_reference: RemoteReference, parent: string, from: number): Promise<RemoteUnder> => {
-      pages.push({ parent, from })
-      const all = under.get(parent) ?? []
-      return Promise.resolve({ fields: [], rows: all.slice(from, from + 200), total: all.length, over: 'none' })
-    },
-    onRemoteChanged: () => () => {},
-    onWorkspaceSettingsChanged: () => () => {},
-  })
-})
+function StubRow({ item, ancestorIds, onHoist }: OutlineItemProps) {
+  return (
+    <button
+      className="stub-row"
+      data-stop={!useContext(RowScopeContext).hidden}
+      onClick={() => {
+        onHoist(item.block.id, ancestorIds)
+      }}
+    >
+      {item.block.content}
+    </button>
+  )
+}
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-
-async function draw() {
-  const { RemoteRows } = await import('./RemoteRows.js')
-  const { useRowRemote } = await import('./outline-item/useRowRemote.js')
-  // Imported after the modules reset, so the context is the one the rows are drawn in.
-  const { useOutlinerContext } = await import('../contexts/OutlinerContext.js')
-
-  /** The row primitive's stand-in: editable unless the outline is read only, and open on the rows under it. */
-  function StubRow({ item, ancestorIds, onHoist }: OutlineItemProps) {
-    const { readOnly } = useOutlinerContext()
-    const remote = useRowRemote(item, { rows: false, task: false })
-    return (
-      <div className="stub-row" data-row={item.block.id} data-kind={String(item.block.kind)}>
-        <span className="stub-text" contentEditable={!readOnly} suppressContentEditableWarning>
-          {item.block.content}
-        </span>
-        {remote?.holds === true && (
-          <RemoteRows
-            host={{ blockId: item.block.id, placementId: item.placement?.id, place: item.placement?.id ?? item.block.id }}
-            parentBlockId=""
-            ancestorIds={ancestorIds}
-            tagContext={null}
-            onHoist={onHoist}
-            reference={remote.reference}
-            parentId={remote.parentId}
-            depth={remote.depth}
-            Row={StubRow}
-          />
-        )}
-      </div>
-    )
-  }
-
-  const view = render(
+const onHoist = vi.fn()
+const draw = (properties = true) =>
+  render(
     <RemoteRows
-      host={{ blockId: 'reader-row', placementId: 'reader-place', place: 'reader-place' }}
+      node={NODE}
+      item={{ ...row(0), block: { ...row(0).block, id: 'reader-row' } }}
       parentBlockId="reader-parent"
-      ancestorIds={[]}
-      tagContext={null}
-      onHoist={() => {}}
-      reference={LIST}
-      parentId={LIST.id}
-      depth={1}
+      ancestorIds={['reader-parent']}
+      onHoist={onHoist}
+      Properties={properties ? StubTable : null}
       Row={StubRow}
     />,
   )
-  await settle()
-  return view
-}
 
-const rowsIn = (container: HTMLElement) => container.querySelectorAll('.stub-row')
+beforeEach(() => {
+  vi.clearAllMocks()
+  read.length = 0
+  list.held = Array.from({ length: 60 }, (_, n) => row(n))
+  list.items = list.held.slice(0, 50)
+})
 
-describe('the rows under another person’s node', () => {
-  it('draws 40 rows, none of them editable, and stops typing before it reaches them', async () => {
-    under.set(
-      LIST.id,
-      Array.from({ length: 40 }, (_, k) => row(idOf(k), `Book ${String(k)}`)),
-    )
-    const { container } = await draw()
-    expect(rowsIn(container)).toHaveLength(40)
-    const texts = [...container.querySelectorAll<HTMLElement>('.stub-text')]
-    expect(texts.every((text) => text.getAttribute('contenteditable') === 'false')).toBe(true)
-    const typing = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' })
-    texts[0]?.dispatchEvent(typing)
-    expect(typing.defaultPrevented).toBe(true)
-    expect(container.querySelector('.outline-show-more')).toBeNull()
+describe('what is under another person’s node', () => {
+  it('is its page’s properties table and rows, read by its id', () => {
+    const { container } = draw()
+    expect(new Set(read)).toEqual(new Set([NODE]))
+    expect(container.querySelector('[data-table]')?.getAttribute('data-table')).toBe(NODE)
+    const rows = [...container.querySelectorAll<HTMLElement>('.stub-row')]
+    expect(rows.map((r) => r.textContent)).toEqual(list.items.map((r) => r.block.content))
   })
 
-  it('draws the first 50 of 5,000 rows and 200 more at a press, asking the next page as it needs it', async () => {
-    under.set(
-      LIST.id,
-      Array.from({ length: 5000 }, (_, k) => row(idOf(k), `Book ${String(k)}`)),
-    )
-    const { container, getByRole } = await draw()
-    expect(rowsIn(container)).toHaveLength(50)
-    expect(pages).toEqual([{ parent: LIST.id, from: 0 }])
-    fireEvent.click(getByRole('button', { name: 'Show 200 more' }))
-    await settle()
-    expect(rowsIn(container)).toHaveLength(250)
-    expect(pages).toEqual([
-      { parent: LIST.id, from: 0 },
-      { parent: LIST.id, from: 200 },
-    ])
+  it('leaves the table out where the reader’s row shows no properties, as in the sidebar', () => {
+    expect(draw(false).container.querySelector('[data-table]')).toBeNull()
   })
 
-  it('ends a chain 60 levels deep at 50 levels, with the line that says so', async () => {
-    const { OVER } = await import('../lib/remote-words.js')
-    under.set(LIST.id, [row(idOf(1), 'Level 1', 1)])
-    for (let level = 1; level < 60; level++) under.set(idOf(level), [row(idOf(level + 1), `Level ${String(level + 1)}`, 1)])
-    const { container, getByText } = await draw()
-    expect(rowsIn(container)).toHaveLength(DEPTH_MOST)
-    expect(getByText(OVER.depth)).toBeTruthy()
-    // Nothing past the last level is asked.
-    expect(pages.some((page) => page.parent === idOf(DEPTH_MOST))).toBe(false)
+  it('takes no stop of the arrows, and opens a row by the path the reader gave the node', () => {
+    const { container } = draw()
+    const first = container.querySelector<HTMLElement>('.stub-row')
+    expect(first?.dataset.stop).toBe('false')
+    first?.click()
+    expect(onHoist).toHaveBeenCalledWith(`${NODE}/0`, ['reader-parent', NODE])
   })
 
-  it('draws a node listed under itself once', async () => {
-    under.set(LIST.id, [row(LIST.id, 'Reading list', 1)])
-    const { container } = await draw()
-    expect(container.querySelectorAll(`[data-row="${remoteRowId(LIST)}"]`)).toHaveLength(1)
-    expect(pages).toHaveLength(1)
-  })
-
-  it('shows a formula in another person’s text as its characters, with no value worked out', async () => {
-    const formula = '{\u2060=1+1}'
-    under.set(LIST.id, [row(idOf(1), formula)])
-    const { container } = await draw()
-    const drawn = container.querySelector<HTMLElement>('.stub-row')
-    expect(drawn?.dataset.kind).toBe('null')
-    expect(drawn?.querySelector('.stub-text')?.textContent).toBe(formula)
-    expect(container.textContent).not.toContain('2')
+  it('shows the rows past the first ones at a press', () => {
+    const { getByRole } = draw()
+    fireEvent.click(getByRole('button', { name: /^Show 10 more$/ }))
+    expect(list.want).toHaveBeenCalledWith(50, 50 + LIST_FIRST_WINDOW - 1, expect.anything())
   })
 })

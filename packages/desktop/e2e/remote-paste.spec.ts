@@ -180,11 +180,11 @@ test('pasted inside a sentence the reference is a pill, and Show node opens Anaâ
     await expect.poll(() => rowLine(ws.dir, SENTENCE), { timeout: WITHIN }).toBe(`*** See ${anaLink()}`)
     // A row that mentions the node is no node: no mark, no rows of Ana's.
     await expect(markOf(page, SENTENCE)).toHaveCount(0)
-    await expect(mainItem(page, SENTENCE).locator('.remote-rows')).toHaveCount(0)
+    await expect(mainItem(page, SENTENCE).locator('.portal-view')).toHaveCount(0)
     await openToolbar(page, SENTENCE)
     await toolbarOf(page).locator('[data-action="link.node"]').click()
     // The node itself, open, its books under it.
-    const shown = mainItem(page, SENTENCE).locator('.remote-rows')
+    const shown = mainItem(page, SENTENCE).locator('.portal-view')
     await expect(shown.locator('.block-editor-input', { hasText: 'Reading list' }).first()).toBeVisible({ timeout: WITHIN })
     await expect(shown.locator('.block-editor-input', { hasText: present(TITLES[11]) }).first()).toBeVisible({ timeout: WITHIN })
   } finally {

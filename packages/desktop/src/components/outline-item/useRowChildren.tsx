@@ -7,8 +7,8 @@ import { useOwnRowsArrive } from '../../lib/definition-rows.js'
 import { useMemo, type ComponentType } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
 import { FormulaListRows } from '../FormulaListRows.js'
-import { RemoteRows } from '../RemoteRows.js'
-import { LIST_FIRST_WINDOW, FIELDS_KIND, type Block, type BlockWithPlacement, numberRule, type TagContainerKind } from '@aleph/shared'
+import { RemoteRows, type PropertiesTable } from '../RemoteRows.js'
+import { LIST_FIRST_WINDOW, FIELDS_KIND, remoteRowId, type Block, type BlockWithPlacement, numberRule, type TagContainerKind } from '@aleph/shared'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
@@ -28,6 +28,7 @@ export function useRowChildren(
   fromShape: ReturnType<typeof useRowShape>,
   fromStructure: ReturnType<typeof useRowStructure>,
   Row: ComponentType<OutlineItemProps>,
+  Properties: PropertiesTable,
 ) {
   const { item } = props
   const { decoration, hasSettingsRows, outlineReadOnly } = fromShape
@@ -116,7 +117,7 @@ export function useRowChildren(
     listedChildren,
     showMore,
     tabs,
-    afterRows: rowsAfter(props, fromShape, fromStructure, Row) ?? (endsInAdd ? <AddCardRow parentId={item.block.id} /> : null),
+    afterRows: rowsAfter(props, fromShape, fromStructure, Row, Properties) ?? (endsInAdd ? <AddCardRow parentId={item.block.id} /> : null),
     taskCountLabel,
     valuesArrive,
     valuesKeys,
@@ -135,9 +136,10 @@ const FOLDED_LIST = <></>
 /** What follows a row's own rows: a tag slot's + row while the row is open, the list a formula gives, or the rows under another person's node. Null with none. */
 function rowsAfter(
   { item, parentBlockId, ancestorIds, onHoist }: OutlineItemProps,
-  { effectiveCollapseKey, readOnly, childTagContext }: ReturnType<typeof useRowShape>,
+  { decoration, effectiveCollapseKey, readOnly, childTagContext }: ReturnType<typeof useRowShape>,
   { addTagSlotRow, collapsed, formulaList, hasChildren, remote, slotKind }: ReturnType<typeof useRowStructure>,
   Row: ComponentType<OutlineItemProps>,
+  Properties: PropertiesTable,
 ) {
   // A tag's Fields and Template each end in their + row, open, on its page
   // and on the Tags page alike (docs/plans/tag-page-config-only.md). A
@@ -154,19 +156,17 @@ function rowsAfter(
       />
     )
   }
-  // The rows under another person's node (N5, docs/plans/n5-remote-nodes.md D22): each the row primitive, drawn from no block.
+  // What is under another person's node: the rows and the properties its own page draws.
   if (remote?.holds === true) {
     if (collapsed) return FOLDED_LIST
     return (
       <RemoteRows
-        host={{ blockId: item.block.id, placementId: item.placement?.id, place: item.placement?.id ?? item.block.id }}
+        node={remoteRowId(remote.reference)}
+        item={item}
+        Properties={decoration.belowSlots.includes('properties') ? Properties : null}
         parentBlockId={parentBlockId}
         ancestorIds={ancestorIds}
-        tagContext={childTagContext}
         onHoist={onHoist}
-        reference={remote.reference}
-        parentId={remote.parentId}
-        depth={remote.depth}
         Row={Row}
       />
     )

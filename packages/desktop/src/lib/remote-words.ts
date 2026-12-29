@@ -1,13 +1,13 @@
 // Every string of other people's published nodes (docs/plans/n5-remote-nodes.md,
 // 4.8), passed through the UX copy guide (docs/voice-and-words.md): the mark's
-// tooltip, the line under a row for each state, the lines under a node's rows,
-// the toolbar and the menu, the toasts of Check for changes and of a paste
-// that failed, and Settings › Previews. The components draw them. Numbers come
-// from `remote-limits.ts`, so a changed limit changes its words; a day is
-// named as the Calendar names it, and an instance's domain and an author's
-// name come from the answer.
+// tooltip, the line under a row for each state, the toolbar and the menu, the
+// toasts of Check for changes and of a paste that failed, and Settings ›
+// Previews. The components draw them. A day is named as the Calendar names it,
+// and an instance's domain and an author's name come from the answer. The
+// words that stand among a node's rows are the main process's
+// (`electron/main/remote/words.ts`).
 
-import { DEPTH_MOST, NODE_BLOCKS_MOST, TREE_READ_MOST, type RemoteFailure, type RemoteHead, type RemoteResolved, type RemoteState } from '@aleph/shared'
+import { type RemoteFailure, type RemoteHead, type RemoteResolved, type RemoteState } from '@aleph/shared'
 import { dayName } from './device-line.js'
 import { keyInFours } from './identity-words.js'
 import { identityLine } from './published-words.js'
@@ -118,21 +118,8 @@ export function markTip(head: RemoteHead, now: number): string {
   return parts.join(' ')
 }
 
-/** The lines under a node's rows, each sending the reader to the public page for the rest. */
-export const OVER = {
-  /** The instance's answer was cut at the most one read takes. */
-  answer: `Aleph reads ${digits(TREE_READ_MOST)} nodes at a time. Open the link for the rest.`,
-  /** The reader's Aleph stopped keeping this node's rows. */
-  kept: `Aleph keeps ${digits(NODE_BLOCKS_MOST)} nodes of one published node. Open the link for the rest.`,
-  /** The rows went deeper than Aleph draws. */
-  depth: `Aleph shows ${digits(DEPTH_MOST)} levels of a published node. Open the link for the rest.`,
-}
-
-/** The hover of a row's text or note that was cut at `most` characters. */
+/** The hover of a note that was cut at `most` characters. */
 export const cutHint = (most: number): string => `Aleph shows the first ${digits(most)} characters. Open the link for the rest.`
-
-/** The last tag chip, counting the tags past those drawn. */
-export const moreTags = (count: number): string => `${digits(count)} more`
 
 /** The toolbar's and the menu's entries on a reference. */
 export const MENU = {
@@ -188,8 +175,5 @@ export const INSTANCES = {
   off: (domain: string): string => `Stop reading published nodes from ${domain}`,
 }
 
-/** What a screen reader names the nodes under a published node, and its properties. */
-export const GROUPS = {
-  nodes: 'Nodes under this published node',
-  fields: 'Properties of this published node',
-}
+/** What a screen reader names what stands under a published node: its properties and its nodes. */
+export const UNDER_NODE = 'Nodes under this published node'

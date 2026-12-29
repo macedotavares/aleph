@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { BlockRole } from '@aleph/shared'
-import { defaultsFor, listingRow, propertyValueRow, sidebarRow, unwrittenRow, viewedRow, type Decoration } from './decoration.js'
+import { defaultsFor, listingRow, propertyValueRow, sharedOf, sidebarRow, unwrittenRow, viewedRow, type Decoration } from './decoration.js'
 
 const ROLES: BlockRole[] = [
   { role: 'regular' },
@@ -200,5 +200,18 @@ describe('a row of a node this person can only view', () => {
     const edited: Decoration = { ...all, shared: { node: 'trip', root: false } }
     expect(viewedRow(edited)).toBe(edited)
     expect(viewedRow(all)).toBe(all)
+  })
+
+  it('reads a row of another person’s public node, whatever is shared here, and says nothing of this graph on it', () => {
+    const id = 'remote:garden.example/a/walks'
+    const shared = sharedOf(new Map([['trip', 'edit']]), id, ['trip'])
+    expect(shared).toEqual({ node: id, root: false, viewed: true })
+    expect(viewedRow({ ...all, ...(shared && { shared }) })).toMatchObject({
+      editors: false,
+      structural: false,
+      draggable: false,
+      referenceCount: false,
+      published: false,
+    })
   })
 })

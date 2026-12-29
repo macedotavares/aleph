@@ -1,17 +1,16 @@
 import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NOTE_MOST, referenceAddress, remoteRowId, ROW_TEXT_MOST, type RemoteHead, type RemoteReference, type RemoteRow, type RemoteUnder } from '@aleph/shared'
+import { NOTE_MOST, referenceAddress, remoteRowId, type RemoteHead, type RemoteReference, type RemoteRow } from '@aleph/shared'
 import type { OutlineItemProps } from './row-shared'
 
 // What another person's node brings to a row (docs/plans/n5-remote-nodes.md,
 // step 12, 4.4 and 4.6). A row whose text is no reference subscribes to
 // nothing and asks nothing, as do a row with rows of its own and any row
 // while reading is off. A row that is the node gets its box, its mark and
-// its note, and opens on what the head says is under it. A row drawn under
-// the node reads its facts from the window's store, and a node listed under
-// itself holds nothing. The bridge is a fake; module state is fresh in each
-// test.
+// its note, and opens on what the head says is under it. The rows under it are
+// the app's own (`RemoteRows`), so they take nothing from here. The bridge is
+// a fake; module state is fresh in each test.
 
 const KEY = 'b'.repeat(64)
 const LIST: RemoteReference = { domain: 'instance.test', author: KEY, id: '019b0000-0000-7000-8000-000000000001' }
@@ -23,14 +22,11 @@ const row = (id: string, more: Partial<RemoteRow> = {}): RemoteRow => ({
   note: null,
   task: null,
   tags: [],
-  moreTags: 0,
   icon: null,
   rows: 0,
   fields: 0,
   ...more,
 })
-
-const CUT = '019b0000-0000-7000-8000-000000000003'
 
 let on: boolean
 let states: number
@@ -44,7 +40,7 @@ beforeEach(() => {
   states = 0
   heads = 0
   subscriptions = 0
-  node = row(LIST.id, { rows: 3, task: 'todo', note: 'Books for the winter' })
+  node = row(LIST.id, { rows: 3, task: 'todo', note: 'Books for the winter', tags: ['winter'] })
   vi.stubGlobal('aleph', {
     remoteState: () => {
       states += 1
@@ -61,17 +57,6 @@ beforeEach(() => {
         readAt: 1,
       })
     },
-    remoteUnder: (): Promise<RemoteUnder> =>
-      Promise.resolve({
-        fields: [],
-        rows: [
-          row(BOOK, { content: 'A book', rows: 1, note: 'Lent to Bea' }),
-          row(LIST.id, { rows: 3 }),
-          row(CUT, { cut: true, note: 'A long note…', noteCut: true }),
-        ],
-        total: 3,
-        over: 'none',
-      }),
     onRemoteChanged: () => {
       subscriptions += 1
       return () => {}
@@ -133,8 +118,7 @@ describe('a row of the reader’s', () => {
     expect(remote).not.toBeNull()
     expect(remote?.holds).toBe(true)
     expect(remote?.reference).toEqual(LIST)
-    expect(remote?.parentId).toBe(LIST.id)
-    expect(remote?.depth).toBe(1)
+    expect(remote?.tags).toEqual(['winter'])
     expect(remote?.lead).not.toBeNull()
     expect(remote?.under).not.toBeNull()
   })
@@ -194,6 +178,30 @@ describe('a row of the reader’s', () => {
     expect(view.result.current.isCollapsed('place')).toBe(false)
   })
 
+  it('says on hover that a cut note holds only its first characters, and nothing on one that fits', async () => {
+    const { useRowRemote } = await import('./useRowRemote.js')
+    const { cutHint } = await import('../../lib/remote-words.js')
+    for (const [cut, title] of [
+      [{ noteCut: true as const }, cutHint(NOTE_MOST)],
+      [{}, null],
+    ] as const) {
+      node = row(LIST.id, { note: 'A long note…', ...cut })
+      const view = renderHook(() => useRowRemote(itemOf(LINKED), { rows: false, task: false }))
+      await settle()
+      const { container } = render(<>{view.result.current?.under}</>)
+      expect(container.querySelector('.remote-note')?.getAttribute('title')).toBe(title)
+      view.unmount()
+    }
+  })
+
+  it('brings nothing to a row of the node’s own, which the app draws as any row', async () => {
+    const { useRowRemote } = await import('./useRowRemote.js')
+    const view = renderHook(() => useRowRemote(itemOf(LINKED, remoteRowId({ ...LIST, id: BOOK })), { rows: false, task: false }))
+    await settle()
+    expect(view.result.current).toBeNull()
+    expect(heads).toBe(0)
+  })
+
   it('keeps its own box when it is a task of the reader’s', async () => {
     const { useRowRemote } = await import('./useRowRemote.js')
     const view = renderHook(() => useRowRemote(itemOf(LINKED), { rows: false, task: true }))
@@ -230,58 +238,5 @@ describe('the text of a row drawn under another person’s node', () => {
     )
     mine.rerender({ content: 'Saved elsewhere' })
     expect(own.textContent).toBe('Typed by the reader')
-  })
-})
-
-describe('a row drawn under another person’s node', () => {
-  async function drawn(ancestors: string[], id: string) {
-    const { useRowRemote, RemoteNodeContext } = await import('./useRowRemote.js')
-    const { useRemoteUnder } = await import('../../hooks/useRemoteNode.js')
-    // The list's reading fills the window's store, as `RemoteRows` does.
-    renderHook(() => useRemoteUnder(LIST, LIST.id))
-    await settle()
-    const scope = { reference: LIST, depth: 1, ancestors }
-    const wrapper = ({ children }: { children: ReactNode }) => <RemoteNodeContext.Provider value={scope}>{children}</RemoteNodeContext.Provider>
-    const view = renderHook(() => useRowRemote(itemOf('A book', remoteRowId({ ...LIST, id })), { rows: false, task: false }), { wrapper })
-    await settle()
-    return view.result.current
-  }
-
-  it('reads its facts from the window, shows its note and stands a level down', async () => {
-    const remote = await drawn([LIST.id], BOOK)
-    expect(remote?.holds).toBe(true)
-    expect(remote?.under).not.toBeNull()
-    expect(remote?.parentId).toBe(BOOK)
-    expect(remote?.depth).toBe(2)
-    expect(heads).toBe(0)
-  })
-
-  it('says on hover that a cut text and a cut note hold only their first characters', async () => {
-    const { cutHint } = await import('../../lib/remote-words.js')
-    const remote = await drawn([LIST.id], CUT)
-    expect(remote?.textTitle).toBe(cutHint(ROW_TEXT_MOST))
-    const { container } = render(<>{remote?.under}</>)
-    expect(container.querySelector('.remote-note')?.getAttribute('title')).toBe(cutHint(NOTE_MOST))
-  })
-
-  it('has no hover on a text or a note that fit', async () => {
-    const remote = await drawn([LIST.id], BOOK)
-    expect(remote?.textTitle).toBeUndefined()
-    const { container } = render(<>{remote?.under}</>)
-    expect(container.querySelector('.remote-note')?.getAttribute('title')).toBeNull()
-  })
-
-  it('holds nothing when the node is its own ancestor', async () => {
-    const remote = await drawn([LIST.id], LIST.id)
-    expect(remote).not.toBeNull()
-    expect(remote?.holds).toBe(false)
-    expect(remote?.under).toBeNull()
-  })
-
-  it('is nothing outside a list of another person’s rows', async () => {
-    const { useRowRemote } = await import('./useRowRemote.js')
-    const view = renderHook(() => useRowRemote(itemOf('A book', remoteRowId({ ...LIST, id: BOOK })), { rows: false, task: false }))
-    await settle()
-    expect(view.result.current).toBeNull()
   })
 })

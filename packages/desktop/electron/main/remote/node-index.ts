@@ -36,6 +36,7 @@ import { runMigrations, seedIfNeeded } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from '../services/context.js'
 import { rowOf, typedFieldsOf } from './rows.js'
+import { DEEPER } from './words.js'
 
 /** What an index is made from, by the author's ids. */
 export interface NodeCopy {
@@ -124,9 +125,10 @@ class Headings {
         return field.values.map((value): [string, string] => [key, this.linked(value)])
       }),
     })
-    if (level - 3 >= DEPTH_MOST) return
-    for (const child of signed.block.children ?? []) this.place(child, level + 1)
-    const end = this.copy.ends.get(id)
+    const deepest = level - 3 >= DEPTH_MOST
+    const under = signed.block.children ?? []
+    if (!deepest) for (const child of under) this.place(child, level + 1)
+    const end = !deepest ? this.copy.ends.get(id) : under.length > 0 ? DEEPER : undefined
     if (end !== undefined) this.words(remotePartId(this.rowId(id), 'end'), end, level + 1)
   }
 

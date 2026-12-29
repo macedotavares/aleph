@@ -4,7 +4,7 @@
 // person's node is the window's (`src/lib/remote-words.ts`). Both follow
 // docs/voice-and-words.md.
 
-import { NODE_BLOCKS_MOST, TREE_READ_MOST, type RemoteState, type RemoteUnder } from '@aleph/shared'
+import { DEPTH_MOST, NODE_BLOCKS_MOST, TREE_READ_MOST, type RemoteState, type RemoteUnder } from '@aleph/shared'
 
 const digits = (count: number): string => count.toLocaleString('en')
 
@@ -23,6 +23,9 @@ export const OVER: Record<Exclude<RemoteUnder['over'], 'none'>, string> = {
   answer: `Aleph reads ${digits(TREE_READ_MOST)} nodes at a time. Open the link for the rest.`,
   kept: `Aleph keeps ${digits(NODE_BLOCKS_MOST)} nodes of one published node. Open the link for the rest.`,
 }
+
+/** The row in place of the rows past the last level Aleph shows. */
+export const DEEPER = `Aleph shows ${digits(DEPTH_MOST)} levels of a published node. Open the link for the rest.`
 
 /** The row in place of a list whose instance didn't answer. */
 export const unreadWords = (domain: string): string => `${domain} didn’t answer, so these nodes can’t be read yet.`

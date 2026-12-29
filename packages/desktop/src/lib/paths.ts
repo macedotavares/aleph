@@ -5,6 +5,7 @@ import { FAVORITES_BLOCK_ID,
 import { formatBlockLabel } from './calendar.js'
 import { ANCHOR_LABELS } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
+import { isRemoteRowId } from '@aleph/shared'
 import { sharedAuthor } from './shared-author.js'
 
 /** What a surface shows for a node it names by `text` (`useShownText`). */
@@ -23,6 +24,16 @@ type ShownText = (id: string, text: string, content?: string) => string
 export function isLeftOutOfPath(blockId: string): boolean {
   return blockId === FAVORITES_BLOCK_ID || blockId === ROOT_BLOCK_ID
 }
+
+/** The name of the section that others' nodes are in: the node their files are under has no page of its own. */
+export const NETWORK = 'Network'
+
+/**
+ * Whether a page's path is its own, whichever row it was opened from: someone's
+ * public node is on Network under their name, and a row of the outline that is
+ * the node opens it there (your word of 2026-12-29).
+ */
+export const keepsOwnPath = (blockId: string, ancestorIds: readonly string[]): boolean => isRemoteRowId(blockId) && ancestorIds[0] !== SHARED_BLOCK_ID
 
 /** One crumb of a path, with its index in the full path for navigation. */
 export interface PathCrumb {
@@ -49,10 +60,9 @@ export interface PathCrumb {
  * own rule (the user's answer of 2026-11-15): an entry says where it was
  * deleted from, and where Restore puts it back.
  *
- * A node someone shared starts its path with their name, in place of the
- * folder the shared nodes' files are in, which no path names (rule 17 of
- * docs/plans/network.md). `node`: the row the path is of, which may be the
- * shared node itself.
+ * A path in someone's node starts with Network and their name (your word of
+ * 2026-12-29: icon, name, node). `node`: the row the path is of, which may be
+ * the shared node itself.
  */
 export function pathCrumbs(
   ancestors: AncestorEntry[],
@@ -61,7 +71,7 @@ export function pathCrumbs(
   const crumbs = ancestors.flatMap((a, index) => {
     if (a.blockId === SHARED_BLOCK_ID) {
       const author = sharedAuthor(ancestors[index + 1]?.blockId ?? node)
-      return author === null ? [] : [{ index, blockId: a.blockId, label: author }]
+      return author === null ? [] : [{ index, blockId: a.blockId, label: NETWORK }, { index, blockId: `person:${author}`, label: author }]
     }
     return isLeftOutOfPath(a.blockId)
       ? []

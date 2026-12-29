@@ -345,7 +345,7 @@ test('a reference to an instance with no yes is a web link that asks nothing; Re
   }
 })
 
-test('a row whose text was cut to its limit says so on hover, and so does a cut note', async () => {
+test('a row’s text and note past their limits end in an ellipsis', async () => {
   const letters = await publishAs(remote.ana.instance, {
     handle: 'bea',
     name: 'Bea Rocha',
@@ -362,14 +362,7 @@ test('a row whose text was cut to its limit says so on hover, and so does a cut 
     await editorOf(page, AFTER).click()
     const cut = drawnRow(page, EMPTY, letters.author, row)
     await expect(cut).toBeVisible({ timeout: WITHIN })
-    // Under the pointer, the tooltip layer holds an element's title in `data-tip`, and shows it.
-    const tipOf = (el: Element): string | null => el.getAttribute('title') ?? el.getAttribute('data-tip')
-    const editor = cut.locator('.block-editor-input')
-    await editor.hover()
-    expect(await editor.evaluate(tipOf)).toBe('Aleph shows the first 5,000 characters. Open the link for the rest.')
-    const note = mainItem(page, EMPTY).locator('.remote-rows .remote-note').first()
-    await note.hover()
-    expect(await note.evaluate(tipOf)).toBe('Aleph shows the first 2,000 characters. Open the link for the rest.')
+    for (const text of [cut.locator('.block-editor-input'), cut.locator('.block-note')]) await expect(text).toHaveText(/…$/u)
   } finally {
     await ws.close()
   }

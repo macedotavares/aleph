@@ -11,6 +11,8 @@ import { HOME_BLOCK_ID,
   now, nowDate, weekStartOf } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { localDataService } from '../services/local-data-service.js'
+import { pageOf } from '../services/public-node-page.js'
+import { keepsOwnPath } from '../lib/paths.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
 import { historyScope } from '../lib/history-scope.js'
@@ -205,12 +207,13 @@ export function seenPathFrom(path: string[]): number {
 /**
  * Where a jump's path starts in the stack it opens with: at its end, so no
  * path, except on a page with a frame of its own. A year, month or day keeps
- * Calendar › year › month, and a tag or a property keeps Tags or Properties.
+ * Calendar › year › month, a tag or a property keeps Tags or Properties, and
+ * a page in someone's node keeps Network › their name › the node.
  */
 export function jumpPathFrom(stack: string[]): number {
   const root = stack[0]
   if (root === DAYS_BLOCK_ID && stack.length <= 3) return 0
-  if (root === SHARED_BLOCK_ID && stack.length === 1) return 0
+  if (root === SHARED_BLOCK_ID) return 0
   if ((root === TAGS_BLOCK_ID || root === PROPERTIES_BLOCK_ID) && stack.length === 1) return 0
   return stack.length
 }
@@ -318,7 +321,7 @@ function atMost(work: Promise<unknown>, ms: number): Promise<void> {
 }
 
 /** The view a block opens in: its home path, as a jump opens it. */
-export function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
+function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
   if (fullPath.length === 0) {
     if (blockId === DAYS_BLOCK_ID) return { type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 }
     if (blockId === LIBRARY_BLOCK_ID) return { type: 'section', section: 'library' }
@@ -329,6 +332,17 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
     return null
   }
   return { type: 'block', rootId: present(fullPath[0]), blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
+}
+
+/** Where a jump to `blockId` goes, a section's own anchor to the section, and the page it opens; null for one in the trash, or gone. */
+export async function jumpTarget(blockId: string): Promise<{ page: string; next: AppView | null } | null> {
+  try {
+    const page = await pageOf(blockId)
+    const { stack, pathFrom } = jumpPlace(await localDataService.getBlockBreadcrumbs(page))
+    return { page, next: blockView(page, stack, stack.length === 0 ? 0 : pathFrom) }
+  } catch {
+    return null // why: in the trash, or gone: nowhere to open it.
+  }
 }
 
 /**
@@ -633,28 +647,23 @@ export function NavigationProvider({
   // Where a jump goes, read in the scope set as it is asked, and pushed when
   // told: History pushes it in the commit that switches the version.
   const readJump = useCallback(async (blockId: string): Promise<((via: JumpVia, opts?: { fresh?: boolean }) => void) | null> => {
-    let place: { stack: string[]; pathFrom: number }
-    try {
-      place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
-    } catch {
-      return null // why: in the trash, or gone: nowhere to open it.
-    }
-    // A section's own anchor opens the section.
-    const next = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
+    const to = await jumpTarget(blockId)
+    if (to === null) return null
+    const { next } = to
     return (via, opts) => {
       if (next !== null) pushView(next, via, opts?.fresh === true ? { fresh: true } : undefined)
     }
   }, [pushView])
 
   const jumpToBlock = useCallback(async (blockId: string, via: JumpVia, opts?: { fresh?: boolean }): Promise<boolean> => {
-    const push = await readJump(blockId)
-    if (push === null) return false
+    const to = await jumpTarget(blockId)
+    if (to === null) return false
     // The page's children and properties, read before it opens, so its
     // outline and Properties section land together, as on a hoist.
-    await prefetchPage(blockId)
-    push(via, opts)
+    await prefetchPage(to.page)
+    if (to.next !== null) pushView(to.next, via, opts?.fresh === true ? { fresh: true } : undefined)
     return true
-  }, [readJump, prefetchPage])
+  }, [pushView, prefetchPage])
 
   // The stacks as of the last render, to choose whether a step fades.
   const backRef = useRef(back)
@@ -778,27 +787,28 @@ export function NavigationProvider({
   }, [withActive, showTab])
 
   const openInNewTab = useCallback(async (blockId: string, ancestorIds: readonly string[] = []) => {
-    if (ancestorIds.length > 0 && !ancestorIds.includes(blockId)) {
-      const here = viewRef.current
-      const opens = blockView(blockId, [...ancestorIds], here.type === 'block' ? here.pathFrom : 0)
+    const here = viewRef.current
+    const page = await pageOf(blockId)
+    if (ancestorIds.length > 0 && !ancestorIds.includes(page) && !keepsOwnPath(page, ancestorIds)) {
+      const opens = blockView(page, [...ancestorIds], here.type === 'block' ? here.pathFrom : 0)
       if (opens !== null) {
         // why: read the page first, as jumpToBlock does, so the tab's title
         // is primed in its first painted frame and never reads "Untitled".
-        await prefetchPage(blockId)
+        await prefetchPage(page)
         openTab(opens)
         return
       }
     }
     let stack: string[]
     try {
-      stack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
+      stack = (await localDataService.getBlockBreadcrumbs(page)).ancestors
     } catch {
       // why: a block in the trash, or gone, has no page to open.
       return
     }
-    const opens = blockView(blockId, stack, stack.length === 0 ? 0 : jumpPathFrom(stack))
+    const opens = blockView(page, stack, stack.length === 0 ? 0 : jumpPathFrom(stack))
     if (opens === null) return
-    await prefetchPage(blockId)
+    await prefetchPage(page)
     openTab(opens)
   }, [openTab, prefetchPage])
 

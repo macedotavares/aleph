@@ -93,7 +93,7 @@ export interface PillWidgetProps {
   // Enter (while selected) or double-click → edit the pill's OWN canonical
   // content. Propagates to every clone (the consumer shows the warning).
   // Omit on read-only pills.
-  onEditCanonical?: (at?: { x: number; y: number }) => void
+  onEditCanonical?: ((at?: { x: number; y: number }) => void) | undefined
   // Two-step Backspace/Delete on a selected pill, Cmd+Backspace from the
   // right of it, Cmd+Delete from the left, or Cmd+Shift+Backspace from any
   // slot → detach this rendering.

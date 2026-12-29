@@ -10,7 +10,7 @@ import * as words from './remote-words.js'
 const LIST: RemoteReference = { domain: 'instance.test', author: 'a'.repeat(64), id: '019b0000-0000-7000-8000-000000000001' }
 const NOW = new Date(2026, 11, 27, 15, 30).getTime()
 const EARLIER = new Date(2026, 11, 24, 10, 0).getTime()
-const ROW = { id: LIST.id, content: 'Reading list', note: null, task: null, tags: [], moreTags: 0, icon: null, rows: 12, fields: 1 }
+const ROW = { id: LIST.id, content: 'Reading list', note: null, task: null, tags: [], icon: null, rows: 12, fields: 1 }
 
 const head = (state: RemoteState, more: Partial<RemoteHead> = {}): RemoteHead => ({
   reference: LIST,
@@ -78,7 +78,6 @@ function everyString(): string[] {
     words.readAgo(NOW - 2 * 3_600_000, NOW),
     words.readAgo(EARLIER, NOW),
     words.cutHint(5_000),
-    words.moreTags(12),
     words.CHECKED.same(EARLIER, NOW),
     words.CHECKED.changed(head('shown'), NOW),
     words.typedRow('ana', 'instance.test'),
@@ -138,10 +137,7 @@ describe('the words of a reference', () => {
     expect(words.CHECKED.changed(head('shown'), NOW)).toBe('Read Ana Lima’s changes')
   })
 
-  it('takes its numbers from the limits, with thousands separated', () => {
-    expect(words.OVER.answer).toBe('Aleph reads 1,000 nodes at a time. Open the link for the rest.')
-    expect(words.OVER.kept).toBe('Aleph keeps 5,000 nodes of one published node. Open the link for the rest.')
-    expect(words.OVER.depth).toBe('Aleph shows 50 levels of a published node. Open the link for the rest.')
+  it('takes its numbers with thousands separated', () => {
     expect(words.cutHint(5_000)).toBe('Aleph shows the first 5,000 characters. Open the link for the rest.')
   })
 

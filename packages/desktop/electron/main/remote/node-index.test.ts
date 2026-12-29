@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { PROPERTIES_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
-import { remoteNamedId, remotePartId, remoteRowId, type PublishedBlock, type SignedBlock } from '@aleph/shared'
+import { DEPTH_MOST, remoteNamedId, remotePartId, remoteRowId, type PublishedBlock, type SignedBlock } from '@aleph/shared'
 import { getBlockBreadcrumbs } from '../services/breadcrumbs.js'
 import { getBlockProperties } from '../services/block-properties.js'
 import { getBlock } from '../services/block-reads.js'
@@ -101,6 +101,16 @@ describe('nodeIndex', () => {
       'Too large.',
       'After [[https://pub.example/@' + ANA + '/coast][the coast]]',
       'The rest is elsewhere.',
+    ])
+  })
+
+  it(`shows ${String(DEPTH_MOST)} levels, and says so where the rows go deeper`, () => {
+    const name = (level: number) => (level === 0 ? 'walks' : `level ${String(level)}`)
+    const chain = Array.from({ length: DEPTH_MOST + 3 }, (_, level) => signed({ id: name(level), children: [name(level + 1)] }))
+    const ctx = nodeIndex(reference, copy(chain))
+    expect(getChildren(ctx, at(name(DEPTH_MOST - 1))).map((r) => r.block.content)).toEqual([name(DEPTH_MOST)])
+    expect(getChildren(ctx, at(name(DEPTH_MOST))).map((r) => r.block.content)).toEqual([
+      'Aleph shows 50 levels of a published node. Open the link for the rest.',
     ])
   })
 })

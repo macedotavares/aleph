@@ -326,15 +326,15 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // A formula whose value is a list shows its items under its rows (FX6, D24, D27): something its fold hides, and shows.
   const formulaList = useKeptList(item.block.kind === FORMULA_KIND && decoration.belowSlots.includes('children') ? item.block.id : null, item.facts?.formula)
   const listsItems = formulaList !== null && formulaList.length > 0
-  // Another person's node, when this row is it or one of the rows under it (N5, docs/plans/n5-remote-nodes.md 4.6): its rows are something its fold hides, and shows.
+  // Another person's node, when this row is it (N5, docs/plans/n5-remote-nodes.md 4.6): its rows are something its fold hides, and shows.
   const remote = useRowRemote(item, { rows: hasChildren, task: fromShape.taskState !== null })
   const remoteHolds = remote?.holds === true
   const openOwnFold = useCallback(() => {
     ensureExpanded(effectiveCollapseKey)
   }, [ensureExpanded, effectiveCollapseKey])
   useOpensFirstList(listsItems, fromShape.editingFrom !== null, openOwnFold)
-  // A row that is a node opens once, the first time it shows the node's rows.
-  useOpensFirstNode(remote, item.block, fromShape.editingFrom, effectiveCollapseKey)
+  // A row that is a node opens once, the first time it shows the node's rows; the sidebar's stay as they are left.
+  useOpensFirstNode(decoration.sidebar === true ? null : remote, item.block, fromShape.editingFrom, effectiveCollapseKey)
   const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows || listsItems || remoteHolds
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open

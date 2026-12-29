@@ -35,7 +35,7 @@ describe('a path', () => {
     expect(pathCrumbs([ROOT, LIBRARY], { libraryAlone: true })).toEqual([{ index: 1, blockId: LIBRARY_BLOCK_ID, label: 'Library' }])
   })
 
-  it('starts with the name of whoever shared the node, and with nothing for a node of your own', () => {
+  it('starts with Network and the name of whoever shared the node, and with nothing for a node of your own', () => {
     const [ANA, YOU] = ['a'.repeat(64), 'b'.repeat(64)]
     const node = (id: string, owner: string): SharedNodeDetails => ({
       node: id,
@@ -57,8 +57,8 @@ describe('a path', () => {
     const OWN = 'ae000000-0000-4000-a000-000000000002'
     windowSharedNodes().take({ nodes: [node(PAGE.blockId, ANA), node(OWN, YOU)], joins: [], requests: [], people: [] })
     const SHARED = at(SHARED_BLOCK_ID, 'Shared')
-    expect(pathCrumbs([ROOT, SHARED, PAGE]).map((c) => c.label)).toEqual(['Ana Lima', 'Meeting notes'])
-    expect(pathCrumbs([ROOT, SHARED], { node: PAGE.blockId }).map((c) => c.label)).toEqual(['Ana Lima'])
+    expect(pathCrumbs([ROOT, SHARED, PAGE]).map((c) => c.label)).toEqual(['Network', 'Ana Lima', 'Meeting notes'])
+    expect(pathCrumbs([ROOT, SHARED], { node: PAGE.blockId }).map((c) => c.label)).toEqual(['Network', 'Ana Lima'])
     expect(pathCrumbs([ROOT, SHARED], { node: OWN })).toEqual([])
     windowSharedNodes().take({ nodes: [], joins: [], requests: [], people: [] })
   })

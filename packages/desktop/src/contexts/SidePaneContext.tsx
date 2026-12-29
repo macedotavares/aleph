@@ -1,8 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { localDataService } from '../services/local-data-service.js'
 import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
 import type { HelperTool } from './HelperPaneContext.js'
-import { blockView, heldBlocks, jumpPlace, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
+import { heldBlocks, jumpTarget, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
 import { useEndWritingMode } from './WritingModeContext.js'
 import { keepSide, readKeptSide, type KeptSide } from '../lib/kept-tabs.js'
 
@@ -196,17 +195,6 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
   const refocus = useRef(false)
   const [infos, setInfos] = useState<SideInfos>(NO_INFOS)
 
-  /** The view a page opens on, where it lives; null when it has none (gone, or trashed). */
-  const viewOf = useCallback(async (blockId: string): Promise<AppView | null> => {
-    let place: { stack: string[]; pathFrom: number }
-    try {
-      place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
-    } catch {
-      return null // why: in the trash, or gone.
-    }
-    return blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
-  }, [])
-
   /** A view tab walks to the block, or is made on it. */
   const openIn = useCallback(async (id: SideViewId, blockId: string, opts?: { fresh?: boolean }) => {
     const handle = handles.current.get(id)
@@ -216,11 +204,12 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
       await handle.jumpToBlock(blockId, opts)
       return
     }
-    const view = await viewOf(blockId)
+    // Where the page lives; none for one gone, or trashed.
+    const view = (await jumpTarget(blockId))?.next ?? null
     if (view === null) return
     endWriting()
     commit(putTab(stateRef.current, { kind: 'view', id, key: ++opens.current, view }))
-  }, [commit, viewOf, endWriting])
+  }, [commit, endWriting])
 
   const openToSide = useCallback((blockId: string) => openIn('page', blockId), [openIn])
   const openFromMap = useCallback((blockId: string) => openIn('map', blockId, { fresh: true }), [openIn])

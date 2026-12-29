@@ -301,7 +301,7 @@ describe("the toolbar of a reference to another person's node (docs/plans/n5-rem
   const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
   const reference: RemoteReference = { domain: 'pub.example.org', author: 'e'.repeat(64), id: ID }
   const author = { handle: 'ana', name: 'Ana Lima', domain: 'pub.example.org' }
-  const row = { id: ID, content: 'Reading list', note: null, task: null, tags: [], moreTags: 0, icon: null, rows: 12, fields: 0 }
+  const row = { id: ID, content: 'Reading list', note: null, task: null, tags: [], icon: null, rows: 12, fields: 0 }
   /** Ana's list as the main process answers it, read a minute ago unless said otherwise. */
   const headOf = (name: string, readAt = Date.now() - 60_000, of = reference): RemoteHead => ({
     reference: of,

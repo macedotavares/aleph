@@ -69,7 +69,7 @@ function ListedBlockEntryRow({
 
   return (
     <div className="references-entry">
-      {showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />}
+      {showBreadcrumb && <EntryPath ancestors={entry.ancestors} node={entry.block.id} onNavigate={handleBreadcrumbClick} />}
       {about !== undefined && <div className="references-entry-about">{about}</div>}
       <div className="references-entry-row">
         <OutlineItem

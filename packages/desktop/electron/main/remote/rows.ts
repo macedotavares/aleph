@@ -41,15 +41,12 @@ function oneEmoji(icon: string | undefined): string | null {
   return count === 1 ? icon : null
 }
 
-/** The tags a row draws: the first `TAGS_MOST`, each on one line of at most `TAG_MOST` characters, and how many more there were. */
-function tagsOf(tags: readonly string[] | undefined): { tags: string[]; moreTags: number } {
-  const all = tags ?? []
-  const drawn = all
+/** The tags a row draws: the first `TAGS_MOST`, each on one line of at most `TAG_MOST` characters. */
+const tagsOf = (tags: readonly string[] = []): string[] =>
+  tags
     .slice(0, TAGS_MOST)
     .map((tag) => remoteText(tag, TAG_MOST))
     .filter((tag) => tag !== '')
-  return { tags: drawn, moreTags: Math.max(0, all.length - TAGS_MOST) }
-}
 
 /** The row `signed` draws under `reference`, its id the block's own. Only a block that passed its check is given here. */
 export function rowOf(signed: SignedBlock, reference: RemoteReference): RemoteRow {
@@ -65,7 +62,7 @@ export function rowOf(signed: SignedBlock, reference: RemoteReference): RemoteRo
     note,
     ...(noteCut ? { noteCut: true } : {}),
     task: block.task ?? null,
-    ...tagsOf(block.tags),
+    tags: tagsOf(block.tags),
     icon: oneEmoji(block.icon),
     rows: block.children?.length ?? 0,
     fields: Math.min(block.properties?.length ?? 0, FIELDS_MOST),

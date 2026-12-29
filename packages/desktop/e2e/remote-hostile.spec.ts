@@ -7,15 +7,15 @@
 // block of 300 KB between two small rows. The paste writes one heading whose
 // link's name is cut to one line of 200 characters, the stylesheet that draws
 // the name breaks nothing else, the text that could start something shows as
-// words, the chain stops at 50 levels with its line, the long list shows 50
-// rows and then 200 more at each press up to the 1,000 a read takes with its
-// line, the large block shows its line between its neighbours, no frame
+// words, the chain stops at 50 levels with its line, the long list opens as a
+// long list of the reader's does, up to the 1,000 a read takes with its line,
+// the large block shows its line between its neighbours, no frame
 // passes 50 ms while the long list opens, and no file of the workspace's
 // folder changes while the nodes are read, opened and read again. Every name
 // and text is invented.
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { NAME_MOST, present } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, NAME_MOST, present } from '@aleph/shared'
 import { publishHostile, type HostileNodes, type RemoteAuthorFixture } from '../test-support/remote-author.js'
 import {
   AFTER,
@@ -131,7 +131,7 @@ test('a formula, a link to a file and an aleph:// address in a node’s text sho
     await expect.poll(() => rowLine(ws.dir, SENTENCE), { timeout: WITHIN }).toContain(marlow.author)
     await openToolbar(page, SENTENCE)
     await toolbarOf(page).locator('[data-action="link.node"]').click()
-    const shown = mainItem(page, SENTENCE).locator('.remote-rows')
+    const shown = mainItem(page, SENTENCE).locator('.portal-view')
     const text = shown.locator('.block-editor-input').first()
     await expect(text).toContainText('Counting', { timeout: WITHIN })
     const words = (await text.innerText()).replace(/[\u200b\u2060]/gu, '')
@@ -159,16 +159,17 @@ test('a chain 60 levels deep shows 50 levels and the line that says so', async (
       await bullet.dispatchEvent('mousedown', { button: 0 })
       await bullet.dispatchEvent('mouseup', { button: 0 })
     }
-    await expect(mainItem(page, EMPTY).locator('.remote-note--over')).toHaveText('Aleph shows 50 levels of a published node. Open the link for the rest.', {
-      timeout: WITHIN,
-    })
+    await expect(drawnRows(page, EMPTY).last().locator('.block-editor-input')).toHaveText(
+      'Aleph shows 50 levels of a published node. Open the link for the rest.',
+      { timeout: WITHIN },
+    )
     await expect(drawnRows(page, EMPTY).filter({ hasText: /^Level 51$/u })).toHaveCount(0)
   } finally {
     await ws.close()
   }
 })
 
-test('a node with 1,200 rows under it shows 50, then 200 more at each press, then the 1,000 a read takes with its line, holding every frame under 50 ms as it opens', async () => {
+test('a node with 1,200 rows under it opens as a long list of the reader’s does, up to the 1,000 a read takes and the line that says so, holding every frame under 50 ms as it opens', async () => {
   const ws = await launchWith(workspace(), { env: READING_ENV })
   const { page, app } = ws
   try {
@@ -188,28 +189,25 @@ test('a node with 1,200 rows under it shows 50, then 200 more at each press, the
       Reflect.set(window, '__gaps', gaps)
     })
     await editorOf(page, AFTER).click()
-    await expect.poll(async () => (await nodeRowTexts(page, EMPTY)).length, { timeout: WITHIN }).toBe(50)
+    await expect.poll(async () => (await nodeRowTexts(page, EMPTY)).length, { timeout: WITHIN }).toBe(LIST_FIRST_WINDOW)
     await page.waitForTimeout(500)
     const gaps = (await page.evaluate(() => Reflect.get(window, '__gaps') as number[])).slice(1)
     expect(gaps.length).toBeGreaterThan(10)
     expect(Math.max(...gaps), `the longest frame of ${String(gaps.length)}`).toBeLessThanOrEqual(50)
 
     const more = mainItem(page, EMPTY).locator('.outline-show-more')
-    await expect(more).toHaveText('Show 200 more')
-    await more.click()
-    await expect.poll(async () => (await nodeRowTexts(page, EMPTY)).length, { timeout: WITHIN }).toBe(250)
     for (let presses = 0; presses < 10 && (await more.count()) > 0; presses++) await more.click()
     await expect(more).toHaveCount(0)
     const texts = await nodeRowTexts(page, EMPTY)
-    expect(texts.length).toBeLessThanOrEqual(1_000)
+    expect(texts.length).toBeLessThanOrEqual(1_001)
     expect(texts[0]).toBe('Entry 1')
-    await expect(mainItem(page, EMPTY).locator('.remote-note--over').last()).toHaveText('Aleph reads 1,000 nodes at a time. Open the link for the rest.')
+    expect(texts.at(-1)).toBe('Aleph reads 1,000 nodes at a time. Open the link for the rest.')
   } finally {
     await ws.close()
   }
 })
 
-test('a block of 300 KB shows the “too large” line under its row, its neighbours whole', async () => {
+test('a block of 300 KB gives the “too large” line in its place, its neighbours whole', async () => {
   const ws = await launchWith(workspace(), { env: READING_ENV })
   const { page, app } = ws
   try {
@@ -219,10 +217,7 @@ test('a block of 300 KB shows the “too large” line under its row, its neighb
     const texts = await nodeRowTexts(page, EMPTY)
     expect(texts[0]).toBe('Before')
     expect(texts[2]).toBe('After')
-    expect(texts[1]).not.toContain('xxxx')
-    await expect(mainItem(page, EMPTY).locator('.remote-rows .remote-note--state')).toHaveText([
-      'This node is too large for Aleph to show. Open the link to read it.',
-    ])
+    expect(texts[1]).toBe('This node is too large for Aleph to show. Open the link to read it.')
   } finally {
     await ws.close()
   }

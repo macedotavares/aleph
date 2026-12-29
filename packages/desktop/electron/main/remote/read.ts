@@ -108,7 +108,7 @@ function authorFor(db: Db, reference: RemoteReference): RemoteAuthor | null {
 
 /** A row that can't be shown, which carries its state and none of the author's text. */
 function unshown(kept: Pick<KeptBlock, 'id' | 'state'>): RemoteRow {
-  return { id: kept.id, content: '', note: null, task: null, tags: [], moreTags: 0, icon: null, rows: 0, fields: 0, state: kept.state }
+  return { id: kept.id, content: '', note: null, task: null, tags: [], icon: null, rows: 0, fields: 0, state: kept.state }
 }
 
 /** The row of a kept block: drawn from its bytes when it passed its check, and its state alone otherwise. */

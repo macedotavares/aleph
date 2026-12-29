@@ -1,7 +1,7 @@
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useRef } from 'react'
-import { parseRemoteRowId } from '@aleph/shared'
+import { isRemoteRowId } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { InsidePortal } from '../contexts/PortalContext.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
@@ -11,8 +11,6 @@ import { usePortalTarget } from '../hooks/usePortalTarget.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
-import { RemoteRows } from './RemoteRows.js'
-import { isRemoteRowId } from './outline-item/useRowRemote.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 
@@ -43,50 +41,8 @@ interface PortalViewProps {
 export function PortalView(props: PortalViewProps) {
   return (
     <CollapsibleBody open enters className="portal-view-body">
-      {isRemoteRowId(props.linkId) ? <RemotePanel {...props} /> : <PortalPanel {...props} />}
+      <PortalPanel {...props} />
     </CollapsibleBody>
-  )
-}
-
-/**
- * Another person's node, shown in place by its pill's Show node
- * (docs/plans/n5-remote-nodes.md, 4.6): the node itself as the first row,
- * open on what is under it, read only, under the same header and close
- * button. It asks the index nothing: the rows come from the copy the main
- * process checked.
- */
-function RemotePanel({ hostPlacementId, linkId, hostAncestorIds, onHoist, onClose }: PortalViewProps) {
-  const reference = parseRemoteRowId(linkId)
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        e.stopPropagation()
-        onClose()
-      }
-    },
-    [onClose],
-  )
-  if (reference === null) return null
-  // The host's block is the last of its path. Its place names the node's rows apart from every other rendering.
-  const hostId = hostAncestorIds[hostAncestorIds.length - 1] ?? ''
-  return (
-    <div className="portal-view" onKeyDown={handleKeyDown}>
-      <div className="portal-view-header">
-        <RemoveButton onClick={onClose} title="Close portal" />
-      </div>
-      <RemoteRows
-        host={{ blockId: hostId, placementId: hostPlacementId, place: `portal:${hostPlacementId}` }}
-        parentBlockId={hostAncestorIds[hostAncestorIds.length - 2] ?? ''}
-        ancestorIds={hostAncestorIds.slice(0, -1)}
-        tagContext={null}
-        onHoist={onHoist}
-        reference={reference}
-        parentId={reference.id}
-        depth={0}
-        Row={OutlineItem}
-        whole
-      />
-    </div>
   )
 }
 
@@ -201,7 +157,8 @@ function PortalPanel({ hostPlacementId, linkId, hostAncestorIds, onHoist, onClos
               // Always show an "add child" row at the bottom of the portal —
               // it's the affordance that makes the panel useful for childless,
               // property-less nodes (where it'd otherwise be a no-op view).
-              belowSlotAppend={<AddBlockRow onAdd={handleAddChild} makesRow />}
+              // Another person's node takes no row of the reader's.
+              belowSlotAppend={isRemoteRowId(linkId) ? undefined : <AddBlockRow onAdd={handleAddChild} makesRow />}
             />
           </ExpansionDepthBoundary>
         </InsidePortal.Provider>

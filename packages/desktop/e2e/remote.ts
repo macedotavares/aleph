@@ -198,15 +198,13 @@ export const drawnRows = (page: Page, of: string): Locator => mainItem(page, of)
 export const drawnRow = (page: Page, of: string, author: PublicKeyHex, idOf: string): Locator =>
   mainItem(page, of).locator(`.outline-item-row[data-row-block-id$="/${author}/${idOf}"]`).first()
 
-/** The text of each row drawn right under row `of` for the node its reference names, in order: the first list's own rows, none deeper. */
+/** The text of each row drawn right under row `of` for the node its reference names, in order, none deeper. */
 export async function nodeRowTexts(page: Page, of: string): Promise<string[]> {
-  return mainItem(page, of).evaluate((item) => {
-    const list = item.querySelector('.remote-rows .remote-list')
-    if (list === null) return []
-    return [...list.querySelectorAll('.outline-item-row')]
-      .filter((row) => row.closest('.remote-list') === list)
-      .map((row) => (row.querySelector('.block-editor-input')?.textContent ?? '').replace(/\u200b/g, '').trim())
-  })
+  return mainItem(page, of).evaluate((item) =>
+    [...item.querySelectorAll('.remote-rows > .outline-item > .outline-item-row')].map((row) =>
+      (row.querySelector('.block-editor-input')?.textContent ?? '').replace(/\u200b/g, '').trim(),
+    ),
+  )
 }
 
 /** The line under row `of` for a state that isn't "shown". */

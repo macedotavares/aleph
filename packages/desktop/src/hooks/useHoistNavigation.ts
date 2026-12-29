@@ -1,26 +1,29 @@
 import { openingRow } from './useDrawnTemplate.js'
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { ActivityVia, CalendarPath } from '@aleph/shared'
+import { isRemoteRowId, type ActivityVia, type CalendarPath } from '@aleph/shared'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
-import { resultSolePlace } from '../lib/paths.js'
+import { keepsOwnPath, resultSolePlace } from '../lib/paths.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { publicNodeOf } from '../services/public-node-page.js'
 import { recordConvertToClone } from '../services/history/index.js'
 import { usePrefetchPage } from './usePrefetchPage.js'
 import { present } from '@aleph/shared'
 
 /**
  * The node a row stands for when its whole text is one link and nothing is
- * under it, as a clone pill does; null for any other row.
+ * under it, as a clone pill does, someone's public node included; null for any
+ * other row.
  */
 async function standInTarget(blockId: string): Promise<string | null> {
   try {
     const block = await localDataService.getBlock(blockId)
     if ((block.kind ?? null) !== null) return null
     const link = parseSoleLink(block.content)
-    if (link === null || link.id === blockId) return null
+    if (link === null) return await publicNodeOf(block)
+    if (link.id === blockId) return null
     return (await localDataService.getChildren(blockId)).length === 0 ? link.id : null
   } catch {
     // why: a block gone meanwhile stands in for nothing; the hoist opens the block asked for.
@@ -126,7 +129,7 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
         // it becomes the placement it stands for, as on blur, guards and all.
         const row = document.querySelector<HTMLElement>(`.outline-item-row[data-row-block-id="${CSS.escape(requestedId)}"][data-placement-id]`)
         const placementId = row?.dataset.placementId
-        if (placementId) {
+        if (placementId && !isRemoteRowId(blockId)) {
           await recordConvertToClone(placementId, requestedId, blockId)
             .then((newPlacementId) => {
               bump(undefined, undefined, { swapped: [[placementId, newPlacementId]] })
@@ -142,10 +145,12 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
       // link, a value, or Cmd+. with no row: through the node's one place
       // outside the Library, with it as the path, or where it lives, with
       // none (`jumpPlace`). A path that runs through the block itself (a
-      // clone inside its own subtree) can't be walked, so it jumps too.
+      // clone inside its own subtree) can't be walked, so it jumps too, and so
+      // does someone's public node opened from the outline (`keepsOwnPath`).
       const seen = fullPath !== undefined && fullPath.length > 0 ? fullPath : null
       const walked = seen === null && ancestorIds.length > 0 ? ancestorIds : null
-      const cameFrom = seen ?? walked
+      const asked = seen ?? walked
+      const cameFrom = asked !== null && keepsOwnPath(blockId, asked) ? null : asked
       // The first rendering of the block in the current view, for a hoist
       // that no bullet started (Cmd+.): its row's BlockRowShell stamps the
       // placement onto `data-placement-id`. The morph's origin is read from

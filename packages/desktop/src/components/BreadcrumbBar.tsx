@@ -3,6 +3,7 @@ import {
   TAGS_BLOCK_ID,
   calendarLabel,
   displayTagName,
+  isRemoteRowId,
   type CalendarLevel,
 } from '@aleph/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -17,14 +18,15 @@ import { anchorSection } from '../lib/sections.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { useShownText } from '../hooks/useShownText.js'
 import { calendarLevelAt } from '../lib/calendar.js'
-import { isLeftOutOfPath } from '../lib/paths.js'
+import { isLeftOutOfPath, NETWORK } from '../lib/paths.js'
 import { useMarkOnPath } from '../hooks/useMarkOnPath.js'
+import { useNodeAuthor } from '../hooks/useNodeAuthor.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
 import { LinkButton, ReleaseButton } from './outline-item/PublishedMark.js'
 
 // The anchors' names, one map for the app (`ANCHOR_LABELS`, `lib/sections.ts`).
-// The node the shared nodes' files are under has no page: its crumb is Network.
-const ROOT_LABELS: Readonly<Record<string, string>> = { ...ANCHOR_LABELS, [SHARED_BLOCK_ID]: 'Network' }
+const ROOT_LABELS: Readonly<Record<string, string>> = { ...ANCHOR_LABELS, [SHARED_BLOCK_ID]: NETWORK }
 
 interface CrumbProps {
   blockId: string
@@ -132,7 +134,8 @@ interface BreadcrumbBarProps {
  * It is the sticky trail (ST1, docs/plans/sticky-trail.md): scrolled, it
  * holds at the top of the view, in the titlebar's band, and grows by the
  * title, then by each row of the page's outline you scroll into. A section
- * starts it as its icon.
+ * starts it as its icon. In someone else's node, their name stands between
+ * Network and the node, and opens the list the node is in.
  */
 export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, onNavigate, days = false, trailing }: BreadcrumbBarProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -144,6 +147,14 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
   const visible = hoistStack
     .map((blockId, index) => ({ blockId, index }))
     .filter((c) => c.index >= pathFrom && !isLeftOutOfPath(c.blockId))
+
+  const { showNetworkList } = useNavigationContext()
+  const inNetwork = rootId === SHARED_BLOCK_ID ? (hoistStack[1] ?? hoistedBlockId) : undefined
+  const author = useNodeAuthor(inNetwork)
+  const authorCrumb =
+    author === null || inNetwork === undefined
+      ? []
+      : [<CrumbItem key="author" label={author} onClick={() => { showNetworkList(isRemoteRowId(inNetwork) ? 'public' : 'shared') }} />]
 
   // On the calendar's pages a crumb's depth in the stack is its level, so a
   // year, a month and a day read from their headings: the path's, the
@@ -164,9 +175,10 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
     />
   )
   const crumbs = [
-    ...visible.map((c) =>
+    ...visible.flatMap((c) => [
       crumb(c.blockId, c.index, `path-${c.index}`, () => { onNavigate(c.index) }, hoistStack[c.index - 1] === TAGS_BLOCK_ID),
-    ),
+      ...(c.index === 0 ? authorCrumb : []),
+    ]),
     ...(titleOut
       ? [
           crumb(hoistedBlockId, hoistStack.length, 'title', () => { scrollToPageTop(wrapRef.current) },

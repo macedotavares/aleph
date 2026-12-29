@@ -174,12 +174,15 @@ export function CrumbItem({ label, onClick, section, node, absent = false, named
  */
 export function EntryPath({
   ancestors,
+  node,
   onNavigate,
   libraryAlone = false,
   field,
   closedFrom,
 }: {
   ancestors: AncestorEntry[]
+  /** The entry the path is of, which names whose it is when it is the shared node itself. */
+  node?: string | undefined
   onNavigate: (index: number) => void
   /** The Trash names the Library when it was the entry's only place. */
   libraryAlone?: boolean
@@ -189,7 +192,7 @@ export function EntryPath({
   closedFrom?: number | undefined
 }) {
   const shown = useShownText()
-  const crumbs = pathCrumbs(ancestors, { libraryAlone, shown })
+  const crumbs = pathCrumbs(ancestors, { libraryAlone, shown, node })
   if (crumbs.length === 0 && field === undefined) return null
   const closed = (index: number) => closedFrom !== undefined && index >= closedFrom
   const last = ancestors.length - 1

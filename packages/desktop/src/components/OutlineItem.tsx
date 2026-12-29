@@ -79,7 +79,7 @@ function OutlineItemRow(props: OutlineItemProps) {
   const content = useRowContent(props, shape, structure, gestures, editor)
   const pointer = useRowPointer(props, { shape, structure, enter, gestures, editor, content })
   const menu = useRowMenu(props, shape, structure, gestures, content)
-  const childRows = useRowChildren(props, shape, structure, OutlineItem)
+  const childRows = useRowChildren(props, shape, structure, OutlineItem, BlockPropertiesSection)
   // The node's icon, its own or its tags', read by id: the row renders again when its own icon changes, and for no other.
   const nodeIcon = useNodeIcon(props.item.block.id, shape.tags)
   const {
@@ -234,6 +234,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     pastedAt,
     pathSlot,
     pillModeActive,
+    placedText,
     publishedMark,
     quoteTools,
     removeShownTag,
@@ -594,7 +595,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   // Keyed so React never recycles the editor div into this one.
                   <div key="pill-slot" ref={pillSlotRef} className={tagInputOpen && tagInputInline ? 'pill-with-tag-query' : 'pill-row-slot'}>
                     <PillWidget
-                      content={liveBlockContent}
+                      content={placedText ?? liveBlockContent}
                       blockId={item.block.id}
                       onAddText={(char: string, side: 'left' | 'right') => {
                         // A space typed first is the one the first letter brings
@@ -605,7 +606,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                         if (char === '#') openTagInputOnPillTarget()
                         else void onReifyOnTypeRow(char, side)
                       }}
-                      onEditCanonical={handlePillDoubleClick}
+                      onEditCanonical={placedText === null ? handlePillDoubleClick : undefined}
                       onDetach={onDeleteRow}
                       onEnterSibling={(side) => (side === 'left' ? onEnterRow('', liveBlockContent) : onEnterRow(liveBlockContent, ''))}
                       onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
@@ -634,7 +635,6 @@ function OutlineItemRow(props: OutlineItemProps) {
                   ref={divRef}
                   data-block-id={item.block.id}
                   className="block-editor-input"
-                  title={remote?.textTitle}
                   data-placeholder={untitledLabel(item.block.kind)}
                   data-code={isCodeKind ? '' : undefined}
                   data-viewed={decoration.shared?.viewed && decoration.shared.node}
@@ -772,7 +772,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             )}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
             {publishedMark}
-            {remote?.extras}
+            {remote?.mark}
             {nameTakenChip}
             {parentKind === FIELDS_KIND && tagContext && role.role === 'property-definition' && (
               // A binding inside a tag's `Fields` container carries the one

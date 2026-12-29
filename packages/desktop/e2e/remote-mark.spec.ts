@@ -278,7 +278,7 @@ for (const reduced of [false, true]) {
       // The rows: the body grows over the time a row's children take.
       await recordFrames(page, line, body)
       await editorOf(page, AFTER).click()
-      await expect(mainItem(page, EMPTY).locator('.remote-rows .outline-item-row')).toHaveCount(2, { timeout: WITHIN })
+      await expect(mainItem(page, EMPTY).locator('.remote-rows > .outline-item > .outline-item-row')).toHaveCount(2, { timeout: WITHIN })
       await page.waitForTimeout(800)
       const final = present((await framesOf(page)).at(-1)).h
       const grew = took(

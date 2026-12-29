@@ -2,39 +2,14 @@
 // step 8). A row that shows a reference holds its head in the window's store
 // (`lib/remote-nodes.ts`) while it shows; the first row to hold one asks the
 // main process for it, and every head held is asked again when the window
-// takes focus. A row that opens a node holds the rows under it, asks the
-// first page as it mounts and the next at "Show 200 more". Each
-// `remote:changed` asks again for the head and the open rows of that node.
-// The main process decides whether an ask reaches the instance (D15), so an
-// ask here costs one message between the window and the main process. With
-// reading off, nothing is held or asked, and both hooks answer null.
+// takes focus, and at each `remote:changed`. The main process decides whether
+// an ask reaches the instance (D15), so an ask here costs one message between
+// the window and the main process. With reading off, nothing is held or asked,
+// and the hook answers null. The rows under a node are read as any row's are.
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import {
-  parseRemoteRowId,
-  referencesIn,
-  remoteRowId,
-  UNDER_PAGE,
-  type RemoteHead,
-  type RemoteReference,
-  type RemoteUnder,
-  type RemoteView,
-} from '@aleph/shared'
-import {
-  headOf,
-  headsSnapshot,
-  heldParents,
-  heldReferences,
-  holdHead,
-  holdsHead,
-  holdsUnder,
-  holdUnder,
-  putHead,
-  putUnder,
-  subscribeRemoteNodes,
-  underOf,
-  type HeldUnder,
-} from '../lib/remote-nodes.js'
+import { parseRemoteRowId, referencesIn, remoteRowId, type RemoteHead, type RemoteReference, type RemoteView } from '@aleph/shared'
+import { headOf, headsSnapshot, heldReferences, holdHead, holdsHead, putHead, subscribeRemoteNodes } from '../lib/remote-nodes.js'
 import { publishedDataService as service } from '../services/published-data-service.js'
 
 /** The newest ask for each entry, so an older answer that arrives later is dropped. */
@@ -57,32 +32,9 @@ async function askHead(reference: RemoteReference): Promise<void> {
   }
 }
 
-/**
- * Asks for the rows under `parentId` from `from`, or with `again` every page
- * already held, from the first, so a changed copy replaces them whole.
- */
-async function askUnder(reference: RemoteReference, parentId: string, from: number, again = false): Promise<void> {
-  const key = `${remoteRowId(reference)} ${parentId}`
-  const ask = nextAsk(key)
-  try {
-    const held = again ? (underOf(reference, parentId)?.rows.length ?? 0) : 0
-    let page: RemoteUnder = await service.remoteUnder(reference, parentId, from)
-    // Each further page is a full one's follower, so a short page ends the reading.
-    for (let last = page.rows.length; page.rows.length < held && last === UNDER_PAGE; ) {
-      const next = await service.remoteUnder(reference, parentId, page.rows.length)
-      last = next.rows.length
-      page = { ...next, rows: [...page.rows, ...next.rows] }
-    }
-    if (asks.get(key) === ask) putUnder(reference, parentId, from, page)
-  } catch {
-    // why: as askHead's.
-  }
-}
-
-/** Asks again for the head of `reference` and for the open rows of its node. */
+/** Asks again for the head of `reference`, where a row shows it. */
 function askAgain(reference: RemoteReference): void {
   if (holdsHead(reference)) void askHead(reference)
-  for (const parentId of heldParents(reference)) void askUnder(reference, parentId, 0, true)
 }
 
 let following = false
@@ -128,40 +80,26 @@ function takeHead(reference: RemoteReference): () => void {
   return release
 }
 
-/** Holds the rows under `parentId`, and asks the first page when this row is the first to hold them. Returns the release. */
-function takeUnder(reference: RemoteReference, parentId: string): () => void {
-  const first = !holdsUnder(reference, parentId)
-  const release = holdUnder(reference, parentId)
-  if (first) void askUnder(reference, parentId, 0)
-  return release
-}
-
 /**
- * What a row holds of `reference` while it shows, read from the store by
- * `read`: `take` holds it as the row mounts and lets go as it leaves. Both
- * are given the reference back from its row id, so a new object for the same
- * reference at each render changes nothing. Null with reading off or with no
- * reference.
+ * The head of a reference a row shows, held in the store while the row shows,
+ * or null with reading off, with no reference or before the first answer. The
+ * reference is read back from its row id, so a new object for the same one at
+ * each render changes nothing.
  */
-function useHeld<T>(reference: RemoteReference | null, take: (held: RemoteReference) => () => void, read: (held: RemoteReference) => T | null): T | null {
+export function useRemoteHead(reference: RemoteReference | null): RemoteHead | null {
   const on = useReadingOn(reference !== null)
   const key = on && reference !== null ? remoteRowId(reference) : null
   useEffect(() => {
     const held = key === null ? null : parseRemoteRowId(key)
     if (held === null) return undefined
     follow()
-    return take(held)
-  }, [key, take])
+    return takeHead(held)
+  }, [key])
   const get = useCallback(() => {
     const held = key === null ? null : parseRemoteRowId(key)
-    return held === null ? null : read(held)
-  }, [key, read])
+    return held === null ? null : headOf(held)
+  }, [key])
   return useSyncExternalStore(key === null ? NO_SUBSCRIPTION : subscribeRemoteNodes, get)
-}
-
-/** The head of a reference a row shows, or null with reading off, with no reference or before the first answer. */
-export function useRemoteHead(reference: RemoteReference | null): RemoteHead | null {
-  return useHeld(reference, takeHead, headOf)
 }
 
 /**
@@ -185,26 +123,6 @@ export function useRemoteHeadsIn(content: string): void {
       for (const release of releases) release()
     }
   }, [keys])
-}
-
-/** The rows under a node as far as asked, and the ask for the next page. */
-export interface RemoteUnderView {
-  under: HeldUnder | null
-  /** Asks the next `UNDER_PAGE` rows, when some are left. */
-  more: () => void
-}
-
-/** The rows under `parentId`, in the node `reference` names, while a row has them open; null with reading off or with no reference. */
-export function useRemoteUnder(reference: RemoteReference | null, parentId: string): RemoteUnderView | null {
-  const on = useReadingOn(reference !== null)
-  const take = useCallback((held: RemoteReference) => takeUnder(held, parentId), [parentId])
-  const read = useCallback((held: RemoteReference) => underOf(held, parentId), [parentId])
-  const under = useHeld(reference, take, read)
-  const more = useCallback(() => {
-    if (under === null || under.rows.length >= under.total) return
-    void askUnder(under.reference, parentId, under.rows.length)
-  }, [under, parentId])
-  return on && reference !== null ? { under, more } : null
 }
 
 /** Every head the window holds with an answer, for the stylesheet of names. */

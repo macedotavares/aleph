@@ -70,6 +70,7 @@ import type { useRowGestures } from './useRowGestures'
 import type { useRowEditor } from './useRowEditor'
 import { useRowFormula } from './useRowFormula'
 import { useRowBuilt } from './useRowBuilt.js'
+import { usePlacedNode } from '../../hooks/usePlacedNode.js'
 import { editorTextOf } from '../../lib/built-row.js'
 import { shownFormula } from '../../lib/formula-text.js'
 import { pressCardBlank } from '../LaidOutChildren.js'
@@ -164,7 +165,10 @@ export function useRowContent(
   // child, two Backspaces delete it, and typing beside it makes the row a
   // new block holding the link and the typed text, the clipping filed in
   // the Library with its rows and its PDF.
-  const isPill = asClonePill || (isCloneRendering && decoration.pillable) || isQuoteKind
+  // A row that is someone's node reads as a clone of it, once its editor is closed.
+  const drawsNode = decoration.pillable && item.placement !== null && editingFrom === null
+  const { placedText, typeBesideNode } = usePlacedNode(item.block, drawsNode ? (fromStructure.remote?.text ?? null) : null)
+  const isPill = asClonePill || (isCloneRendering && decoration.pillable) || isQuoteKind || placedText !== null
   // The badge shows every counted place but this one. A Library entry isn't
   // counted (library-home-clones.md, D3), so on a row in the Library every
   // counted place is another one.
@@ -841,7 +845,9 @@ export function useRowContent(
   // every key, in the frame the text changes. A typed cell and a code block
   // keep theirs at the row's right edge, as a code block's text isn't a
   // line of words.
-  const inlineTags = shownTags.length > 0 && decoration.contentCell === null && !isCodeKind
+  // A row that is another person's node shows that node's tags after its own (backlog #2196).
+  const nodeTags = fromStructure.remote?.tags ?? []
+  const inlineTags = shownTags.length + nodeTags.length > 0 && decoration.contentCell === null && !isCodeKind
   // A pill row's widget stands in the text cell where the editor would, its
   // tags after it.
   const pillInCell = isPill && !isEditingPill
@@ -859,7 +865,17 @@ export function useRowContent(
     .join(' ')
   // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
   const inlineTagChips = inlineTags ? (
-    <RowTagChips tags={shownTags} built={liveBuilt} pillCaret={pillInCell || isVirtualPill} onOpen={navigateToTag} neutral={theirs} onRemove={removeShownTag} />
+    <>
+      <RowTagChips
+        tags={shownTags}
+        built={liveBuilt}
+        pillCaret={pillInCell || isVirtualPill}
+        onOpen={navigateToTag}
+        neutral={theirs}
+        onRemove={removeShownTag}
+      />
+      {nodeTags.length > 0 && <RowTagChips tags={nodeTags} built={undefined} pillCaret={false} onOpen={navigateToTag} neutral />}
+    </>
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
   // tags, or beside a line the tags pushed down) puts the caret in the text,
@@ -942,13 +958,14 @@ export function useRowContent(
     linkCardOpen,
     liveBlockContent,
     noteSlot,
-    onReifyOnTypeRow,
+    onReifyOnTypeRow: placedText === null ? onReifyOnTypeRow : typeBesideNode,
     onTextCellMouseDown: cellPress,
     openNote,
     openTagInputOnPillTarget,
     pastedAt,
     pathSlot,
     pillModeActive,
+    placedText,
     quoteTools,
     refreshVirtualPill,
     removeShownTag,

@@ -1050,8 +1050,10 @@
    4.6): the published mark's button and ink at rest, Fluent's person_circle in
    place of the globe. A state that isn't "shown" or "reading" stands back in
    the faint ink, a mark only, since the line under the row carries the words
-   (D176). The ink tweens over `quick` (motion rule 6). */
+   (D176). The ink tweens over `quick` (motion rule 6). It keeps the row's
+   right edge while the row's box hugs its text, as the count does. */
 .btn.remote-mark {
+  margin-left: auto;
   opacity: 0.55;
   transition:
     opacity var(--motion-quick) var(--ease-out),

@@ -56,7 +56,6 @@ describe('rowOf', () => {
       note: 'Bea lent me this',
       task: 'done',
       tags: ['book'],
-      moreTags: 0,
       icon: '📚',
       rows: 2,
       fields: 1,
@@ -82,13 +81,12 @@ describe('rowOf', () => {
     expect(rowOf(signed({ note: `${'n'.repeat(NOTE_MOST - 1)}\u202e` }), reference).noteCut).toBeUndefined()
   })
 
-  it(`draws ${String(TAGS_MOST)} tags of ${String(TAG_MOST)} characters at most, and counts the others`, () => {
+  it(`draws ${String(TAGS_MOST)} tags of ${String(TAG_MOST)} characters at most`, () => {
     const tags = Array.from({ length: TAGS_MOST + 5 }, (_, n) => `tag ${String(n)} ${'t'.repeat(100)}`)
 
     const row = rowOf(signed({ tags }), reference)
 
     expect(row.tags).toHaveLength(TAGS_MOST)
-    expect(row.moreTags).toBe(5)
     for (const tag of row.tags) expect(chars(tag)).toBe(TAG_MOST + 1)
   })
 

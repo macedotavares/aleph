@@ -204,11 +204,12 @@ export function useRowPointer(
     if (PROTECTED_IDS.has(item.block.id)) return
     if (isSearchKind) return // search nodes don't auto-trash on empty title — backspace-empty reverts to plain instead
     if (!tagsLoaded) return // guard: tags still loading after remount — don't auto-trash
+    // Held before the wait below: a row that is someone's node shows the node's text once the caret leaves, and its editor is gone by the time it is read.
+    const el = divRef.current
     // A row an undo just took away can blur on its way out. Its block is in
     // the trash already, or gone for good, and cleaning it up again would be
     // a new step, which empties the redo stack.
     if (await localDataService.isBlockTrashed(item.block.id)) return
-    const el = divRef.current
     const content = el ? serializeEditorDOM(el) : ''
     // A row typed inside a tag's `Fields` container resolves to a property
     // definition bound to that tag. Blur is the commit point the codebase

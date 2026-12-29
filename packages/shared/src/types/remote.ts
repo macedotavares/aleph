@@ -47,8 +47,6 @@ export interface RemoteRow {
   noteCut?: true
   task: 'todo' | 'done' | null
   tags: string[]
-  /** The tags past those in `tags`. */
-  moreTags: number
   icon: string | null
   /** The nodes under this one, and its properties. */
   rows: number
