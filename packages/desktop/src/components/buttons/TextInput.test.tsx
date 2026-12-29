@@ -172,3 +172,46 @@ describe('TextArea', () => {
     expect(ref.current).toBe(area)
   })
 })
+
+describe('a value set for the focused field', () => {
+  function Name() {
+    const [name, setName] = useState('')
+    return (
+      <TextInput
+        aria-label="Name"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') setName('')
+        }}
+      />
+    )
+  }
+
+  it('says the caret moved, which the browser doesn’t, and says nothing of what is typed', () => {
+    render(<Name />)
+    const field = screen.getByLabelText<HTMLInputElement>('Name')
+    let moves = 0
+    const count = () => {
+      moves++
+    }
+    field.focus()
+    document.addEventListener('selectionchange', count)
+    try {
+      fireEvent.input(field, { target: { value: '@bea' } })
+      expect(moves).toBe(0)
+      fireEvent.keyDown(field, { key: 'Enter' })
+      expect(field.value).toBe('')
+      expect(moves).toBe(1)
+      field.blur()
+      moves = 0
+      fireEvent.input(field, { target: { value: '@cai' } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      expect(moves).toBe(0)
+    } finally {
+      document.removeEventListener('selectionchange', count)
+    }
+  })
+})

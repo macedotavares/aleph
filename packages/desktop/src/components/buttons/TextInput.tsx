@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import { forwardRef, useCallback, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { Icon } from '../Icon.js'
 import { Button } from './Button.js'
 import { present } from '@aleph/shared'
@@ -43,6 +43,24 @@ function clearInput(input: HTMLInputElement) {
   input.focus()
 }
 
+/**
+ * A value set for the focused field, not typed in it, as when Enter takes its
+ * words and empties it, moves the caret with no event of the browser's
+ * (measured, Chromium 159), and the drawn caret stayed where the words ended.
+ * Such a value says so itself. Returns what hears the typing.
+ */
+function useCaretFollowsValue(input: { readonly current: HTMLInputElement | null }, value: unknown): (e: { currentTarget: HTMLInputElement }) => void {
+  const last = useRef(value)
+  useLayoutEffect(() => {
+    if (value === last.current) return
+    last.current = value
+    if (input.current !== null && input.current === document.activeElement) document.dispatchEvent(new Event('selectionchange'))
+  }, [input, value])
+  return (e) => {
+    last.current = e.currentTarget.value
+  }
+}
+
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
   { look = 'field', size = 'regular', dense = false, search = false, floating = false, clearable = false, boxClassName, className, type, ...rest },
   ref,
@@ -56,6 +74,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
     },
     [ref],
   )
+  const onTyped = useCaretFollowsValue(inner, rest.value)
   const held = rest.value !== undefined && String(rest.value) !== ''
   const clear: ReactNode =
     clearable && held && (look === 'field' || look === 'bare') ? (
@@ -80,7 +99,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
         <Icon name="dismiss" size={16} />
       </Button>
     ) : null
-  const field = (cls: string, kind = type) => <input ref={setRef} type={kind} className={cls} {...rest} />
+  const field = (cls: string, kind = type) => <input ref={setRef} type={kind} className={cls} onInputCapture={onTyped} {...rest} />
   if (look === 'bare') {
     return (
       <>
