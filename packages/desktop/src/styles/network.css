@@ -254,6 +254,11 @@
   margin: var(--space-1) 0 var(--space-3);
 }
 
+/* Its buttons' words stand on the line's edge when they wrap, their hover's room around them. */
+.shared-page-line .btn--text:not(.row-words-release) {
+  margin-inline: calc(-1 * var(--space-2));
+}
+
 .network-view .view-panel-field,
 .network-view .view-panel-control {
   flex-wrap: wrap;
