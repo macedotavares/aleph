@@ -61,6 +61,17 @@ export function readersBehind(node: string, store: SharedNodesStore): boolean {
   return held !== undefined && held.owner === held.you && held.audience === 'link-view' && (held.released?.changed ?? 0) > 0
 }
 
+/** Whether anyone with its link can open the shared node, as whoever can write in it should know (backlog #2193): what they can do in it, else null. */
+export function openByLink(node: string, store: SharedNodesStore): 'link-view' | 'link-edit' | null {
+  const held = store.detailsOf(node)
+  if (held === undefined || held.ended || (held.owner !== held.you && held.role === 'view')) return null
+  return held.audience === 'link-view' || held.audience === 'link-edit' ? held.audience : null
+}
+
+export function useOpenByLink(node: string, store: SharedNodesStore = windowSharedNodes()): 'link-view' | 'link-edit' | null {
+  return useSyncExternalStore(store.subscribe, () => openByLink(node, store))
+}
+
 /** The palette's hues a member takes: every tag colour but the neutral one, which reads as the muted ink of a member away. */
 const MEMBER_COLOURS = TAG_COLOR_NAMES.filter((name) => name !== 'neutral')
 

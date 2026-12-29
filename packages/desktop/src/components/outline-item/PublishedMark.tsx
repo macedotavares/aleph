@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type MouseEvent } from 'react'
 import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
-import type { Behind } from '../../hooks/useBehindOnPath.js'
+import type { Behind } from '../../hooks/useMarkOnPath.js'
 import { usePublishedState } from '../../hooks/usePublished.js'
-import { useReadersBehind } from '../../hooks/useSharedNode.js'
+import { useOpenByLink, useReadersBehind } from '../../hooks/useSharedNode.js'
+import { AUDIENCES } from '../../lib/network-words.js'
 import { openPublish } from '../../lib/publish-open.js'
 import { MARK } from '../../lib/published-words.js'
 
@@ -15,8 +16,10 @@ import { MARK } from '../../lib/published-words.js'
 // count is, in the secondary ink at the count's rest opacity; the accent's
 // filled globe says the notes changed since, with the words "Release
 // changes…" beside it (backlog #2170). A press opens the Share window, which
-// says what readers would get before anything goes out. A node read by its
-// link alone has no globe at rest and takes the same words (`ReleaseMark`).
+// says what readers would get before anything goes out. A node anyone with its
+// link can open has the link's mark in the globe's place, from the moment the
+// link opens it, so whoever writes in it knows before anyone has come
+// (backlog #2193), and takes the same words (`LinkMark`).
 //
 // Its motion (design-system, Motion): it arrives over `base` when the node is
 // published on a row already on screen, and leaves over `quick` when it is
@@ -102,11 +105,7 @@ export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkP
       title={label}
       aria-label={changed ? undefined : label}
       tabIndex={phase === 'leave' ? -1 : undefined}
-      onMouseDown={(e) => {
-        // Focus stays where it is, and the row's own listeners (the marquee, a drag) don't take the press.
-        e.preventDefault()
-        e.stopPropagation()
-      }}
+      onMouseDown={keepFocus}
       onClick={(e) => {
         e.stopPropagation()
         if (phase !== 'leave') openPublish(blockId, undefined, domain)
@@ -128,6 +127,43 @@ export function ReleaseMark({ blockId }: { blockId: string }) {
   return useReadersBehind(blockId) ? <ReleaseButton blockId={blockId} icon="link" /> : null
 }
 
+/** At a row: the link's mark on a node anyone with its link can open, or those words. */
+export function LinkMark({ blockId }: { blockId: string }) {
+  return useReadersBehind(blockId) ? <ReleaseButton blockId={blockId} icon="link" /> : <LinkButton blockId={blockId} />
+}
+
+/** The mark itself: its tooltip says what the link lets people do, and a press opens the Share window. */
+export function LinkButton({ blockId }: { blockId: string }) {
+  const open = useOpenByLink(blockId)
+  if (open === null) return null
+  const label = AUDIENCES.find(({ id }) => id === open)?.label
+  return (
+    <Button
+      variant="ghost"
+      size="small"
+      iconOnly
+      className="published-mark"
+      title={label}
+      aria-label={label}
+      onMouseDown={keepFocus}
+      onClick={shareOf(blockId)}
+    >
+      <Icon name="link" size={16} />
+    </Button>
+  )
+}
+
+/** Focus stays where it is, and the row's own listeners (the marquee, a drag) don't take the press. */
+function keepFocus(e: MouseEvent): void {
+  e.preventDefault()
+  e.stopPropagation()
+}
+
+const shareOf = (blockId: string) => (e: MouseEvent) => {
+  e.stopPropagation()
+  openPublish(blockId, 'share')
+}
+
 /** The press itself, where whoever draws it knows readers are behind. */
 export function ReleaseButton({ blockId, icon }: Behind) {
   return (
@@ -136,14 +172,8 @@ export function ReleaseButton({ blockId, icon }: Behind) {
       size="small"
       className="published-mark is-changed"
       title={icon === 'globe' ? MARK.changed : MARK.linkChanged}
-      onMouseDown={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-      }}
-      onClick={(e) => {
-        e.stopPropagation()
-        openPublish(blockId, 'share')
-      }}
+      onMouseDown={keepFocus}
+      onClick={shareOf(blockId)}
     >
       <Icon name={icon} size={16} filled={icon === 'globe'} />
       <ReleaseWords />

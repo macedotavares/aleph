@@ -8,7 +8,7 @@ import { toastSharedLock } from '../../lib/shared-lock.js'
 import { currentToast, dismissToast } from '../../lib/toast.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { SharedNodesStore } from '../../services/shared-nodes.js'
-import type { SharedReplica } from '../../hooks/useSharedNode.js'
+import { openByLink, type SharedReplica } from '../../hooks/useSharedNode.js'
 import { FLAG_SHOWS_MS, SharedBulletMarks, SharedRowMarks } from './SharedMarks.js'
 
 vi.mock('../../hooks/useOpenElsewhere.js', () => ({ useOpenElsewhere: () => () => false }))
@@ -144,6 +144,17 @@ describe('the marks of a shared node', () => {
     expect(container.querySelector('.shared-discs')?.getAttribute('title')).toBe('Shared with Bea Sousa')
     // Bea's colour is the palette's second, by her place in the roster, the owner first.
     expect(container.querySelector<HTMLElement>('.shared-disc')?.style.getPropertyValue('--shared-colour')).toBe('var(--tag-cyan)')
+  })
+
+  it('a node anyone with its link can open says so to whoever can write in it, with nobody in it yet, and not to whoever only reads', () => {
+    const says = (over: Partial<SharedNodeDetails>) => openByLink(NODE, source([details(over)]).store)
+    expect(says({ audience: 'people' })).toBeNull()
+    expect(says({ audience: 'link-edit', members: [] })).toBe('link-edit')
+    expect(says({ audience: 'link-view' })).toBe('link-view')
+    expect(says({ audience: 'link-edit', you: BEA, role: 'edit' })).toBe('link-edit')
+    expect(says({ audience: 'link-view', you: BEA, role: 'view' })).toBeNull()
+    expect(says({ audience: 'link-edit', you: BEA, role: 'edit', ended: true })).toBeNull()
+    expect(says({ audience: 'everyone' })).toBeNull()
   })
 
   it('three other members: two discs and then "+1"; the one with the node open at full strength, the others muted', async () => {

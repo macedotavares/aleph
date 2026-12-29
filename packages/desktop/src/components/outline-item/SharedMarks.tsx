@@ -41,7 +41,7 @@ import {
   type SharedRowReads,
 } from '../../hooks/useSharedNode.js'
 import type { Decoration, SharedDecoration } from '../../lib/decoration.js'
-import { ReleaseMark } from './PublishedMark.js'
+import { LinkMark } from './PublishedMark.js'
 import '../../styles/shared.css'
 
 /** How long a caret's flag shows after it moves, in milliseconds (step 8's table). */
@@ -110,7 +110,7 @@ function SharedChip({ node }: { node: string }) {
 export function withSharedChip(decoration: Decoration): Decoration {
   const { shared, trailingChips } = decoration
   return shared?.root === true
-    ? { ...decoration, trailingChips: [...trailingChips, <SharedChip key="shared" node={shared.node} />, <ReleaseMark key="release" blockId={shared.node} />] }
+    ? { ...decoration, trailingChips: [...trailingChips, <SharedChip key="shared" node={shared.node} />, <LinkMark key="link" blockId={shared.node} />] }
     : decoration
 }
 
