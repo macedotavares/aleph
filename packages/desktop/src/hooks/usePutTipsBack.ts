@@ -9,6 +9,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/history-store.js'
 import { workspaceService } from '../services/workspace-service.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
+import { identityAvailable } from './useIdentity.js'
 
 /** Idle; working, while the paste runs; failed, when it was refused. */
 export type TipsBackState = 'idle' | 'working' | 'failed'
@@ -23,7 +24,7 @@ export function usePutTipsBack(title: string, onDone: () => void): { state: Tips
   const putBack = useCallback(async () => {
     setState('working')
     try {
-      const text = await workspaceService.tipsText(title)
+      const text = await workspaceService.tipsText(title, identityAvailable())
       const pasted = await historyStore.batch('paste-rows', () =>
         localDataService.pasteRows({ target: { kind: 'end', parentId: HOME_BLOCK_ID }, payload: null, text }),
       )

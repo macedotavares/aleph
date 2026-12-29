@@ -1627,9 +1627,9 @@ export async function getOrCreateToday(): Promise<CalendarPath> {
   return invoke<CalendarPath>('get_or_create_today')
 }
 
-/** The first workspace's tips as Org text, under one row named `title`, for a paste (#72). */
-export async function tipsText(title: string): Promise<string> {
-  return invoke<string>('tips_text', { title })
+/** The first workspace's tips as Org text, under one row named `title`, for a paste (#72). `network`: this window shows Network. */
+export async function tipsText(title: string, network: boolean): Promise<string> {
+  return invoke<string>('tips_text', { title, network })
 }
 
 export async function peekToday(): Promise<CalendarPath | null> {

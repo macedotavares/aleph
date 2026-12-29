@@ -34,13 +34,25 @@ describe('the sidebar sections', () => {
     }
   })
 
-  it('leave Network out where identity is off, and move no other key for it', () => {
+  it('give Network Cmd+5, after the four above it, and close up over it where identity is off', () => {
+    const digits = () => DIGIT_SECTIONS.map((s) => [s, sectionKeys(s, ALL_ON)])
     expect(shownSections(SIDEBAR_SECTIONS, ALL_ON)).toEqual(['calendar', 'home', 'graph', 'map'])
-    expect(sectionKeys('network', ALL_ON)).toBeUndefined()
-    const keys = DIGIT_SECTIONS.slice(0, 8).map((s) => sectionKeys(s, ALL_ON))
+    expect(digits().slice(4)).toEqual([
+      ['network', undefined],
+      ['library', 'Mod+5'],
+      ['tags', 'Mod+6'],
+      ['properties', 'Mod+7'],
+      ['trash', 'Mod+8'],
+    ])
     vi.stubGlobal('aleph', { identity: true })
     expect(shownSections(SIDEBAR_SECTIONS, ALL_ON)).toEqual(['calendar', 'home', 'graph', 'map', 'network'])
-    expect(DIGIT_SECTIONS.slice(0, 8).map((s) => sectionKeys(s, ALL_ON))).toEqual(keys)
+    expect(digits().slice(4)).toEqual([
+      ['network', 'Mod+5'],
+      ['library', 'Mod+6'],
+      ['tags', 'Mod+7'],
+      ['properties', 'Mod+8'],
+      ['trash', 'Mod+9'],
+    ])
   })
 
   it('name the Notebook the same in a path', () => {

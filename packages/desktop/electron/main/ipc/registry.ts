@@ -387,7 +387,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_property_definition: (c, x) => propertyDefinitions.getPropertyDefinition(c, a(x, 'id')),
   get_or_create_today: (c) => calendarDates.getOrCreateToday(c),
   // The first workspace's tips again, from Settings (#72): Org text the window pastes.
-  tips_text: (c, x) => tips.tipsText(c, a(x, 'title')),
+  tips_text: (c, x) => tips.tipsText(c, a(x, 'title'), x.network === true),
   peek_today: (c) => calendarDates.peekToday(c),
   get_or_create_date: (c, x) => calendarDates.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
   get_day_rows: (c, x) => dayRows.getDayRows(c, a(x, 'year'), a(x, 'month')),

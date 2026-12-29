@@ -89,6 +89,8 @@ export interface IpcDeps {
   appDataDir: string
   /** The data folders of the channels whose workspaces this run never opens (../channel.ts). */
   refusedData: readonly string[]
+  /** Whether this run's sidebar shows Network, which moves the keys the first workspace's tips name. */
+  network: boolean
   getWorkspaceStatus: () => WorkspaceStatus
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
   skipBaseWait: () => void
@@ -419,7 +421,7 @@ export function registerIpc(deps: IpcDeps): void {
     { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.refusedData) },
   )
   handleFromApp('aleph:create_workspace', (_e, dir: string) =>
-    { createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },
+    { createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.network) },
   )
   handleFromApp('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   // The workspace's own settings, in its folder (docs/plans/workspace-settings.md,

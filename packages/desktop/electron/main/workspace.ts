@@ -205,13 +205,14 @@ export function openWorkspaceDir(
 /**
  * Create an empty workspace: the folder at `target`, with its `home.org`,
  * and the settings of the workspace open now, `from`, but its name and
- * emoji.
+ * emoji. `network`: this run shows Network, which the first tips' keys follow.
  */
 export function createWorkspace(
   appDataDir: string,
   target: string,
   switchTo: (dir: string) => void,
   from: string | null = null,
+  network = false,
 ): void {
   const parent = dirname(target)
   if (!existsSync(parent) || !statSync(parent).isDirectory()) {
@@ -234,7 +235,7 @@ export function createWorkspace(
   // with tips (`first-run.ts`), cut into the folder's files. Any other starts
   // with an empty `home.org`. Either way the open seeds the anchors and
   // writes every file whole.
-  const content = isFirstRun(appDataDir) ? firstRunOrg() : ''
+  const content = isFirstRun(appDataDir) ? firstRunOrg(undefined, undefined, undefined, network) : ''
   mkdirSync(target)
   // Its settings first: its home zone cuts the Library's months
   // (docs/plans/home-time-zone.md).

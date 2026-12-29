@@ -13,6 +13,8 @@
 //                                heads it ("2026", "2026-10 October",
 //                                "2026-10-12 Monday")
 //   {{today}}     today as a link to it is labelled ("Monday, 12 October")
+//   {{digit:5}}   the digit of a section after the Map, one more where
+//                 Network shows, which stands before them (backlog #2184)
 // Lines before the first heading are notes for whoever edits the template,
 // and are dropped.
 
@@ -22,20 +24,23 @@ import template from './first-run.org?raw'
 /**
  * The template, filled in. `fixed` gives a name its id instead of a fresh
  * one: the tips put back into a workspace link to the day it already has.
+ * `network`: Network shows in the sidebar, and holds ⌘5.
  */
 export function firstRunOrg(
   today: Date = nowDate(),
   newId: () => string = () => newBlockId(today.getTime()),
   fixed: Readonly<Record<string, string>> = {},
+  network = false,
 ): string {
   const ids = new Map<string, string>(Object.entries(fixed))
   const body = template.slice(Math.max(0, template.search(/^\* /m)))
   const month = present(MONTH_NAMES[today.getMonth()])
-  return body.replace(/\{\{(id:[\w-]+|year|month|day|today)\}\}/g, (_match, key: string) => {
+  return body.replace(/\{\{(id:[\w-]+|digit:\d|year|month|day|today)\}\}/g, (_match, key: string) => {
     if (key === 'year') return String(today.getFullYear())
     if (key === 'month') return monthHeading(today.getFullYear(), today.getMonth() + 1)
     if (key === 'day') return dayHeading(today.getFullYear(), today.getMonth() + 1, today.getDate())
     if (key === 'today') return formatDayLabel(today.getDate(), month, today.getFullYear())
+    if (key.startsWith('digit:')) return String(Number(key.slice('digit:'.length)) + (network ? 1 : 0))
     const name = key.slice('id:'.length)
     let id = ids.get(name)
     if (id === undefined) {
@@ -52,8 +57,14 @@ export function firstRunOrg(
  * today points at `dayId`, the day the workspace already has; the template's
  * Calendar and its other anchors are left out.
  */
-export function tipsOrg(title: string, dayId: string, today: Date = nowDate(), newId: () => string = () => newBlockId(today.getTime())): string {
-  const lines = firstRunOrg(today, newId, { today: dayId }).split('\n')
+export function tipsOrg(
+  title: string,
+  dayId: string,
+  today: Date = nowDate(),
+  newId: () => string = () => newBlockId(today.getTime()),
+  network = false,
+): string {
+  const lines = firstRunOrg(today, newId, { today: dayId }, network).split('\n')
   const notebook = lines.findIndex((line) => /^\*\* Notebook\s*$/u.test(line))
   if (notebook === -1) throw new Error('the tips template has no Notebook')
   // Past the Notebook's own drawer, up to the next heading of its level or above.

@@ -327,7 +327,7 @@ const FOLDED_KEY = 'aleph.sidebarFoldedOpen'
  * Properties and the Trash, folded behind a disclosure button, apart from
  * the three a day is spent in. Open or shut is remembered on this machine.
  * Cmd+5 to Cmd+8 open the Library, Tags, Properties and the Trash, folded
- * or not. Settings sits across from the disclosure, on its line (your word,
+ * or not, and Cmd+6 to Cmd+9 where Network shows (`DIGIT_SECTIONS`). Settings sits across from the disclosure, on its line (your word,
  * 2026-11-09), and opens and shuts the pane as Cmd+, does.
  */
 function SidebarFolded({

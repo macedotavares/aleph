@@ -16,6 +16,7 @@ import { firstRunOrg, tipsOrg } from './first-run.js'
 import { pasteRows } from './services/paste-rows.js'
 
 const TODAY = new Date(2026, 9, 12, 9, 30)
+const DAY = '1f000000-0000-4000-a000-0000000000d1'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-first-run-'))
@@ -77,6 +78,20 @@ describe('firstRunOrg', () => {
     expect(text).toContain('The tips are in the Notebook: press ~⌘2~ / ~Ctrl+2~, or click Notebook in the sidebar.')
     expect(text).toContain('Every day has a page in the Calendar (~⌘1~ / ~Ctrl+1~)')
     expect(text).toContain('~⌘⇧1~ / ~Ctrl+⇧1~ opens today’s')
+  })
+
+  it.each([
+    [false, 5],
+    [true, 6],
+  ])('names the sections after the Map by the keys they have where Network shows or not: %s', (network, library) => {
+    const key = (n: number) => `(~⌘${String(n)}~ / ~Ctrl+${String(n)}~)`
+    for (const text of [firstRunOrg(TODAY, undefined, {}, network), tipsOrg('Tips', DAY, TODAY, undefined, network)]) {
+      expect(text).toContain(`The Library ${key(library)} files`)
+      expect(text).toContain(`Tags ${key(library + 1)} holds`)
+      expect(text).toContain(`and Properties ${key(library + 2)} your`)
+      expect(text).toContain(`wait in the Trash ${key(library + 3)}`)
+      expect(text).not.toContain('{{')
+    }
   })
 
   it('writes every key for the Mac and then for Windows and Linux, ⇧ the same on both', () => {
@@ -146,7 +161,6 @@ describe('firstRunOrg', () => {
 })
 
 describe('tipsOrg, the tips put back (#72)', () => {
-  const DAY = '1f000000-0000-4000-a000-0000000000d1'
   let n = 0
   const fresh = () => `1f000000-0000-4000-a000-${String(++n).padStart(12, '0')}`
 

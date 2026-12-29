@@ -585,6 +585,7 @@ function bootstrap(): void {
     getCtx: () => current.getCtx(),
     appDataDir,
     refusedData: refusedChannelsData(app.getName(), app.getPath('appData')),
+    network: sharingOn(app.getName(), process.env),
     preferences,
     getWorkspaceStatus: () => current.getStatus(),
     skipBaseWait: () => {

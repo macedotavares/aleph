@@ -2,10 +2,12 @@ The first workspace's tips (docs/plans/first-run-tips.md). Lines before the
 first heading are dropped. The rest is written into the Welcome screen's
 workspace, with {{id:name}} a fresh id per name, {{year}}, {{month}},
 {{day}} today as the calendar heads it, and {{today}} as a link to it is
-labelled. Each tip is one row; a note is one line with no links. Keys follow
-the defaults in src/lib/action-catalog.ts, each written for the Mac and then
-for Windows and Linux, ~⌘⇧2~ / ~Ctrl+⇧2~, since the files reach every
-computer the workspace is on (docs/voice-and-words.md, Keys).
+labelled. {{digit:5}} is 5, or 6 where the sidebar shows Network, which
+stands before the Library and holds ⌘5. Each tip is one row; a note is one
+line with no links. Keys follow the defaults in src/lib/action-catalog.ts,
+each written for the Mac and then for Windows and Linux, ~⌘⇧2~ / ~Ctrl+⇧2~,
+since the files reach every computer the workspace is on
+(docs/voice-and-words.md, Keys).
 
 * Root
 :PROPERTIES:
@@ -45,10 +47,10 @@ Like this note. ⌥Enter / Alt+Enter, or Esc, goes back to the line.
 *** ~⌘F~ / ~Ctrl+F~ searches every node, and ~⌘K~ / ~Ctrl+K~ runs any action by name. Type ~/~ in a line, or right-click it, for its actions.
 *** Right-click a node and choose ~Pin to sidebar~ to keep it one click away.
 *** Aleph keeps earlier versions of your notes. Right-click a node and choose ~History~ to see its earlier versions.
-*** Write in the Notebook. The Library (~⌘5~ / ~Ctrl+5~) files every tagged node by itself, wherever you wrote it. Tags (~⌘6~ / ~Ctrl+6~) holds your tags, and Properties (~⌘7~ / ~Ctrl+7~) your properties.
+*** Write in the Notebook. The Library (~⌘{{digit:5}}~ / ~Ctrl+{{digit:5}}~) files every tagged node by itself, wherever you wrote it. Tags (~⌘{{digit:6}}~ / ~Ctrl+{{digit:6}}~) holds your tags, and Properties (~⌘{{digit:7}}~ / ~Ctrl+{{digit:7}}~) your properties.
 *** ~⌘3~ / ~Ctrl+3~ opens the Graph: your nodes and the links between them.
 *** Your notes are plain-text ~.org~ files in the folder you chose, with a file for each month of the Calendar and the Library. Any text editor opens them, and Emacs reads them as Org.
-*** Done with the tips? Press ~⌘A~ / ~Ctrl+A~ twice to select every node here, then ~Delete~. Deleted nodes wait in the Trash (~⌘8~ / ~Ctrl+8~), under the arrow at the foot of the sidebar.
+*** Done with the tips? Press ~⌘A~ / ~Ctrl+A~ twice to select every node here, then ~Delete~. Deleted nodes wait in the Trash (~⌘{{digit:8}}~ / ~Ctrl+{{digit:8}}~), under the arrow at the foot of the sidebar.
 ** Calendar
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000003
