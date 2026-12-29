@@ -431,7 +431,6 @@ describe('a toggle is drawn by the pressed look', () => {
   /** Classes of a `<Button aria-expanded>` that is no toggle: it stays unpressed. */
   const EXPANDS_UNPRESSED = new Set<string>([
     'sidebar-fold-toggle', // a disclosure, its chevron says it
-    'following-people', // a disclosure, its chevron says it
     'toast-action', // opens a menu the next press closes
     'settings-default-tag', // a dropdown
     'settings-workspace-emoji', // a picker

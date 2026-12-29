@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import { openPublish } from './publish-open.js'
 
-export type SharingDialog = { kind: 'share'; node: string } | { kind: 'join'; link: string; row: string | null }
+export type SharingDialog = { kind: 'share'; node: string } | { kind: 'join'; link: string; row: string | null } | { kind: 'following' }
 
 let current: SharingDialog | null = null
 const listeners = new Set<() => void>()
@@ -29,6 +29,11 @@ export const openShare = (node: string): void => {
 /** Opens Join on `link`, for the row `row` it was pasted on, or for a page of its own. The link is a secret: nothing logs or keeps it. */
 export const openJoin = (link: string, row: string | null = null): void => {
   show({ kind: 'join', link, row })
+}
+
+/** The people this person follows, and the field that follows someone. */
+export const openFollowing = (): void => {
+  show({ kind: 'following' })
 }
 
 export const closeSharingDialog = (): void => {

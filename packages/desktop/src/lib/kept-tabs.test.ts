@@ -20,6 +20,11 @@ describe('readView', () => {
     expect(readView(null)).toBeNull()
   })
 
+  it('reads which of Network’s lists a view was on, Shared for one that says none', () => {
+    expect(readView({ type: 'section', section: 'network', list: 'public' })).toEqual({ type: 'section', section: 'network', list: 'public' })
+    expect(readView({ type: 'section', section: 'network' })).toEqual({ type: 'section', section: 'network', list: 'shared' })
+  })
+
   it('reads the weekly review, on a week or on this one', () => {
     expect(readView({ type: 'review', week: null })).toEqual({ type: 'review', week: null })
     expect(readView({ type: 'review', week: '2026-12-14' })).toEqual({ type: 'review', week: '2026-12-14' })

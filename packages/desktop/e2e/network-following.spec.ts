@@ -1,14 +1,15 @@
 // Making a node public and following the people who do, as the prototype has
-// them (docs/plans/network-3-following.md): Following is an outline of nodes
-// with the page's own View, and opening a node takes its mark away.
+// them (docs/plans/network-3-following.md): Public is an outline of nodes with
+// the page's own View, opening a node takes its mark away, and the people are
+// behind Following.
 // `pnpm check:network` runs it.
 
-import { expect, test, type Locator } from '@playwright/test'
-import { button, dialog, follow, openShare, openTo, row, section, view, WALKS, withPeople } from './network-acts.js'
+import { expect, test } from '@playwright/test'
+import { button, dialog, entry, follow, openShare, openTo, row, section, view, WALKS, withPeople } from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
 
-const node = (person: Person, name: string) => person.page.locator('.following-row', { hasText: name })
-const marks = (person: Person) => person.page.locator('.following-outline .network-mark')
+const node = entry
+const marks = (person: Person) => person.page.locator('.network-public .network-mark')
 
 test('Done makes a node public, and stopping takes it from whoever follows', async () => {
   await withPeople(2, async (alice, bob) => {
@@ -31,13 +32,13 @@ test('Done makes a node public, and stopping takes it from whoever follows', asy
   })
 })
 
-test('an open Following takes a new release and a new node by itself, and keeps its rows still under the pointer', async () => {
+test('an open Public takes a new release and a new node by itself, and keeps its rows still under the pointer', async () => {
   await withPeople(2, async (alice, bob) => {
     const stopSharing = (id: string) => alice.page.evaluate((one) => window.aleph.publishedUnpublish(one), id)
     await openTo(alice, WALKS, 'everyone')
     await follow(bob, '@alice')
     await node(bob, 'Walks to take').locator('.outline-item-row').first().click({ button: 'right' })
-    await bob.page.getByRole('menuitem', { name: 'Mark as read' }).click()
+    await bob.page.locator('.block-context-menu-item', { hasText: 'Mark as read' }).click()
     await expect(marks(bob)).toHaveCount(0)
 
     // The pointer is on the open row while Alice makes another node public and stops sharing this one.
@@ -48,7 +49,7 @@ test('an open Following takes a new release and a new node by itself, and keeps 
     await stopSharing(WALKS)
     await expect(node(bob, 'Walks to take')).toContainText('No longer public', { timeout: 15_000 })
     await expect(row(bob, 'The river path to the mill')).toBeVisible()
-    await expect(bob.page.locator('.following-row')).toHaveCount(1)
+    await expect(bob.page.locator('.network-public .references-entry')).toHaveCount(1)
 
     await bob.page.locator('.sidebar-item', { hasText: 'Network' }).first().hover()
     await expect(node(bob, 'Notes on fermentation')).toContainText('New')
@@ -56,7 +57,7 @@ test('an open Following takes a new release and a new node by itself, and keeps 
   })
 })
 
-test('Following lists nodes: opening one or Mark as read clears its mark, and View groups and sorts them', async () => {
+test('Public lists nodes: opening one or Mark as read clears its mark, and View groups and sorts them', async () => {
   await withPeople(2, async (alice, bob) => {
     await openTo(alice, WALKS, 'everyone')
     await openTo(alice, FERMENT, 'everyone')
@@ -70,11 +71,13 @@ test('Following lists nodes: opening one or Mark as read clears its mark, and Vi
     await expect(row(bob, 'The river path to the mill')).toBeVisible()
     await expect(marks(bob)).toHaveCount(1)
     await node(bob, 'Notes on fermentation').locator('.outline-item-row').first().click({ button: 'right' })
-    await bob.page.getByRole('menuitem', { name: 'Mark as read' }).click()
+    await bob.page.locator('.block-context-menu-item', { hasText: 'Mark as read' }).click()
     await expect(marks(bob)).toHaveCount(0)
 
     const names = () =>
-      bob.page.locator('.following-row').evaluateAll((rows) => rows.map((each) => (each.textContent.includes('Walks to take') ? 'walks' : 'notes')))
+      bob.page
+        .locator('.network-public .references-entry')
+        .evaluateAll((rows) => rows.map((each) => (each.textContent.includes('Walks to take') ? 'walks' : 'notes')))
     await button(bob.page, 'View').click()
     await bob.page.getByLabel('Sort', { exact: true }).selectOption('text')
     await bob.page.getByRole('radio', { name: 'Ascending' }).click()
@@ -82,21 +85,42 @@ test('Following lists nodes: opening one or Mark as read clears its mark, and Vi
     await bob.page.getByRole('radio', { name: 'Descending' }).click()
     await expect.poll(names).toEqual(['walks', 'notes'])
     await bob.page.getByLabel('Group').selectOption('person')
-    await expect(bob.page.locator('.following-outline')).toContainText('Alice Moreau')
+    await expect(bob.page.locator('.network-public .view-group-label')).toContainText('Alice Moreau')
   })
 })
 
-test('Carla follows and stops following with nothing set up', async () => {
+test('Carla follows someone in an empty Public, and the people she follows open from Following', async () => {
   await withPeople(3, async (alice, _bob, carla) => {
     await openTo(alice, WALKS, 'everyone')
     await follow(carla, '@alice')
     await expect(node(carla, 'Walks to take')).toBeVisible()
-    // Whom she now follows comes first, before what they made public (backlog #2173).
-    const alices = view(carla).locator('.network-group .network-row', { hasText: 'Alice Moreau' })
-    await expect(alices).toBeVisible()
-    const top = async (at: Locator) => (await at.boundingBox())?.y ?? 0
-    expect(await top(alices)).toBeLessThan(await top(node(carla, 'Walks to take')))
+    await button(carla.page, 'Following (1)').click()
+    const alices = dialog(carla).locator('.share-person', { hasText: 'Alice Moreau' })
+    await expect(alices).toContainText('1 public node')
+    // Whoever was just followed comes first (backlog #2173).
+    await dialog(carla).getByLabel('Follow someone').fill('@bob')
+    await carla.page.keyboard.press('Enter')
+    await expect(dialog(carla).locator('.share-person').first()).toContainText('Nothing public yet')
     await button(alices, 'Unfollow').click()
+    await expect(alices).toHaveCount(0)
+    await button(dialog(carla), 'Done').click()
     await expect(node(carla, 'Walks to take')).toHaveCount(0)
+    await expect(view(carla)).toContainText('Nothing public to show')
+  })
+})
+
+test('Back, Forward and the sidebar return to the list Network was left on', async () => {
+  await withPeople(2, async (alice) => {
+    const shown = (name: string) => expect(alice.page.getByRole('radio', { name })).toBeChecked()
+    await section(alice, 'Network')
+    await shown('Shared')
+    await alice.page.getByRole('radio', { name: 'Public' }).click()
+    await section(alice, 'Notebook')
+    await expect(row(alice, 'Walks to take')).toBeVisible()
+    await button(alice.page, 'Back').click()
+    await shown('Public')
+    await button(alice.page, 'Forward').click()
+    await section(alice, 'Network')
+    await shown('Public')
   })
 })

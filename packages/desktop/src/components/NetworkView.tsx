@@ -1,41 +1,44 @@
-// Network (docs/plans/network.md, rules 21 to 23): what others share with
-// this person and what they share, the requests that wait for their word, and
-// what the people they follow made public. A node opens as an ordinary page;
-// it is in the person's files only once they place it.
+// Network (docs/plans/network.md, rules 21 to 23): two lists of nodes. Shared:
+// what others share with this person and what they share, with the requests
+// that wait for their word. Public: what the people they follow made public,
+// the people behind a button. A node opens as an ordinary page; it is in the
+// person's files only once they place it.
 //
 // A prototype (board note 2152): its words and its look are placeholders.
 
-import { useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { now, type NetworkPerson, type PublishedEntry, type SharedNodeDetails } from '@aleph/shared'
+import type { NetworkPerson } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useFollowed } from '../hooks/useFollowing.js'
-import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
+import { followedBy, useNetwork, type NetworkPage } from '../hooks/useNetwork.js'
 import { usePasteLinkHere } from '../hooks/usePasteLinkHere.js'
 import { usePublishedList } from '../hooks/usePublishedList.js'
 import { useTitleMenuAt } from '../hooks/useTitleMenuAt.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { isResting, keepView, keptView } from '../lib/following-view.js'
-import { FOLLOWING_WORDS, fullHandle, personName, readersHave, sharedBy } from '../lib/network-words.js'
+import { networkList, type NetworkList } from '../lib/network-list.js'
+import { FOLLOWING_WORDS, byMeLine, fullHandle, personName } from '../lib/network-words.js'
+import { openFollowing } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { ContextMenu } from './ContextMenu.js'
 import { EmptyState } from './EmptyState.js'
-import { FollowingList } from './FollowingList.js'
 import { FollowingOptions } from './FollowingOptions.js'
 import { Icon } from './Icon.js'
+import { WithMeAbout } from './NetworkAbout.js'
 import { NetworkRows } from './NetworkRows.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
+import { PublicList } from './PublicList.js'
 import { ShareButton, SharedNodeActions } from './SharedNodeActions.js'
 import { UnlockLine } from './UnlockLine.js'
 import { WaitingLinks } from './WaitingLinks.js'
 
-type Part = 'shared' | 'following'
-const PARTS: ReadonlyArray<{ id: Part; label: string }> = [
+const LISTS: ReadonlyArray<{ id: NetworkList; label: string }> = [
   { id: 'shared', label: 'Shared' },
-  { id: 'following', label: 'Following' },
+  { id: 'public', label: 'Public' },
 ]
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -108,30 +111,11 @@ function Blocked({ page }: { page: NetworkPage }) {
   )
 }
 
-/** Whether readers of a node have what it reads now (rule 21); nothing for a node without readers. */
-function ReadersHave({ node }: { node: string }) {
-  const plan = useReleasePlan(node)
-  const words = readersHave(plan?.state)
-  return words === null ? null : <span className="network-about">{words}</span>
-}
-
-/** By me's row: whether readers have the latest changes, and Share…, which says who has the node. */
-function ByMeEnd({ node, held, state }: { node: string; held: SharedNodeDetails | undefined; state: PublishedEntry['state'] | undefined }) {
-  const released = held?.released
-  return (
-    <>
-      {held === undefined && state !== undefined && <span className="network-about">{readersHave(state)}</span>}
-      {released !== undefined && <span className="network-about">{readersHave(released.changed === 0 ? 'in-step' : 'changed')}</span>}
-      {held?.audience === 'everyone' && released === undefined && <ReadersHave node={node} />}
-      <ShareButton node={node} />
-    </>
-  )
-}
-
 function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) => void }) {
   const { list } = usePublishedList()
+  const published = list?.entries ?? []
   // A node with readers and nobody else in it is an ordinary node, which publishing alone knows of.
-  const publicOnly = (list?.entries ?? []).filter(({ root }) => !page.byMe.some(({ node }) => node === root))
+  const publicOnly = published.filter(({ root }) => !page.byMe.some(({ node }) => node === root))
   return (
     <OutlinerShell collapseStorageKey="network" defaultCollapsed hoistedBlockId={SHARED_BLOCK_ID} className="outliner network-outline">
       <Requests page={page} onOpen={onOpen} />
@@ -144,16 +128,13 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
           nodes={page.withMe.map(({ node }) => node)}
           onOpen={onOpen}
           draggable
+          about={(id) => {
+            const node = page.withMe.find((one) => one.node === id)
+            return node === undefined ? null : <WithMeAbout node={node} />
+          }}
           end={(id) => {
             const node = page.withMe.find((one) => one.node === id)
-            return (
-              node !== undefined && (
-                <>
-                  <span className="network-about">{sharedBy(node, now())}</span>
-                  <SharedNodeActions node={node} act={page.act} />
-                </>
-              )
-            )
+            return node !== undefined && <SharedNodeActions node={node} act={page.act} />
           }}
         />
       </Group>
@@ -162,7 +143,13 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         <NetworkRows
           nodes={[...page.byMe.map(({ node }) => node), ...publicOnly.map(({ root }) => root)]}
           onOpen={onOpen}
-          end={(node) => <ByMeEnd node={node} held={page.byMe.find((one) => one.node === node)} state={publicOnly.find(({ root }) => root === node)?.state} />}
+          about={(id) =>
+            byMeLine(
+              page.byMe.find(({ node }) => node === id),
+              published.find(({ root }) => root === id)?.state,
+            )
+          }
+          end={(id) => <ShareButton node={id} />}
         />
       </Group>
       <Blocked page={page} />
@@ -194,18 +181,16 @@ function PageMenu({ at, onClose, onRead }: { at: { x: number; y: number }; onClo
 const NOBODY: readonly NetworkPerson[] = []
 
 export function NetworkView() {
-  const [part, setPart] = useState<Part>('shared')
   const page = useNetwork()
-  const { jumpToBlock } = useNavigationContext()
-  const open = (node: string): void => {
-    void jumpToBlock(node, 'link')
-  }
-  const people = page.people.filter((person) => person.following && !person.blocked)
-  const following = part === 'following'
-  const followed = useFollowed(following ? people : NOBODY)
+  const { view: shown, jumpToBlock, showNetworkList } = useNavigationContext()
+  const list = networkList(shown.type === 'section' ? shown.list : undefined)
+  const open = useCallback((node: string): void => void jumpToBlock(node, 'link'), [jumpToBlock])
+  const people = followedBy(page)
+  const inPublic = list === 'public'
+  const followed = useFollowed(inPublic ? people : NOBODY)
   const [view, setView] = useState(keptView)
   const [options, setOptions] = useState(false)
-  const { menuPos, closeMenu, onContextMenu } = useTitleMenuAt(following)
+  const { menuPos, closeMenu, onContextMenu } = useTitleMenuAt(inPublic)
   usePasteLinkHere()
   const readAll = (): void => {
     followed.read(followed.nodes.map(({ node }) => node))
@@ -219,7 +204,7 @@ export function NetworkView() {
           Network
         </div>
         <div className="network-actions">
-          {following && (
+          {inPublic && people.length > 0 && (
             <Button
               variant="ghost"
               iconOnly
@@ -240,8 +225,15 @@ export function NetworkView() {
       </div>
       {menuPos !== null && <PageMenu at={menuPos} onClose={closeMenu} onRead={readAll} />}
       <UnlockLine />
-      <SegmentedControl segments={PARTS} value={part} onChange={setPart} label="Network" />
-      {following && options && (
+      <div className="network-lists">
+        <SegmentedControl segments={LISTS} value={list} onChange={showNetworkList} label="Network" />
+        {inPublic && people.length > 0 && (
+          <Button variant="text" onClick={openFollowing}>
+            {FOLLOWING_WORDS.button(people.length)}
+          </Button>
+        )}
+      </div>
+      {inPublic && options && (
         <FollowingOptions
           view={view}
           people={people}
@@ -251,7 +243,7 @@ export function NetworkView() {
           }}
         />
       )}
-      {following ? <FollowingList page={page} people={people} followed={followed} view={view} /> : <Shared page={page} onOpen={open} />}
+      {inPublic ? <PublicList page={page} people={people} followed={followed} view={view} onOpen={open} /> : <Shared page={page} onOpen={open} />}
     </div>
   )
 }

@@ -18,13 +18,15 @@ import { isoOf } from '../lib/day-stream.js'
 import { reportActivity } from '../services/activity.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { MOTION } from '../lib/motion.js'
+import { keepNetworkList, lastNetworkList, type NetworkList } from '../lib/network-list.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
 export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'map' | 'network' | 'trash'
 
 export type AppView =
-  | { type: 'section'; section: Section; focusBlockId?: string }
+  /** `list`: which of Network's lists it shows. */
+  | { type: 'section'; section: Section; focusBlockId?: string; list?: NetworkList }
   /**
    * The weekly review (docs/plans/weekly-review.md): the week that starts on
    * `week`, a Monday's date, or this week for null, which moves on with the
@@ -67,6 +69,8 @@ interface NavigationContextValue {
   activeSection: Section | null
   navigateToSection: (section: Section, opts?: { resetToRoot?: boolean }) => void
   navigateToGraphFocused: (blockId: string) => void
+  /** Shows one of Network's lists in place of the other: the same page, so Back leaves Network. */
+  showNetworkList: (list: NetworkList) => void
   /** Opens the weekly review on the week of `week`, this week for null. */
   navigateToReview: (week: string | null) => void
   /** Opens the answer to "connect X to Y" as a page (TQ1). */
@@ -245,7 +249,7 @@ export function isCalendarDayView(view: AppView): boolean {
 }
 
 function sectionRoot(section: Section): AppView {
-  return { type: 'section', section }
+  return section === 'network' ? { type: 'section', section, list: lastNetworkList() } : { type: 'section', section }
 }
 
 /** The browser's view transitions, where it has them (not jsdom). */
@@ -258,7 +262,7 @@ function isSameView(a: AppView, b: AppView): boolean {
     if (a.section !== b.section) return false
     // Two graph views with different focus targets are distinct so the
     // history stack records the focus change.
-    return a.focusBlockId === (b).focusBlockId
+    return a.focusBlockId === b.focusBlockId && a.list === b.list
   }
   // A block seen from two sections is two views: a tagged node opened by a
   // link sits under the Library, the same node hoisted in Home under Home.
@@ -321,7 +325,7 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
     if (blockId === HOME_BLOCK_ID) return { type: 'section', section: 'home' }
     if (blockId === PROPERTIES_BLOCK_ID) return { type: 'section', section: 'properties' }
     if (blockId === TAGS_BLOCK_ID) return { type: 'section', section: 'tags' }
-    if (blockId === SHARED_BLOCK_ID) return { type: 'section', section: 'network' }
+    if (blockId === SHARED_BLOCK_ID) return sectionRoot('network')
     return null
   }
   return { type: 'block', rootId: present(fullPath[0]), blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
@@ -576,6 +580,14 @@ export function NavigationProvider({
   const navigateToGraphFocused = useCallback((blockId: string) => {
     pushView({ type: 'section', section: 'graph', focusBlockId: blockId }, 'graph')
   }, [pushView])
+
+  const showNetworkList = useCallback((list: NetworkList) => {
+    const next: AppView = { type: 'section', section: 'network', list }
+    keepNetworkList(list)
+    setLastMove('push')
+    setView(next)
+    viewRef.current = next
+  }, [])
 
   // Another week cross-fades as another section does.
   const navigateToReview = useCallback((week: string | null) => {
@@ -932,6 +944,7 @@ export function NavigationProvider({
     activeSection,
     navigateToSection,
     navigateToGraphFocused,
+    showNetworkList,
     navigateToReview,
     navigateToTag,
     navigateToBlock,
@@ -954,7 +967,7 @@ export function NavigationProvider({
     hasClosedTab,
   }), [
     view, lastMove, activeSection, navigateToSection,
-    navigateToGraphFocused, navigateToReview, navigateToTag, navigateToBlock, jumpToBlock, readJump, navigateBack, navigateForward,
+    navigateToGraphFocused, showNetworkList, navigateToReview, navigateToTag, navigateToBlock, jumpToBlock, readJump, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
     closeTab, cycleTab, reorderTabs, reopenTab, hasClosedTab,
   ])

@@ -1,7 +1,9 @@
 // Following (docs/plans/network.md, rule 23): what the people this person
-// follows made public, asked of each one's instance while the page shows.
+// follows made public, asked of each one's instance while Public or the window
+// of people shows. The window keeps what it was told last, so the list is there
+// as Back returns to it.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { formatOrgWebLink, referenceAddress, type NetworkPerson, type PublicNode, type RemoteReference } from '@aleph/shared'
 import { askAgain } from '../lib/ask-again.js'
 import { heldInPlace, type FollowedLists, type FollowedNode } from '../lib/following-view.js'
@@ -26,11 +28,16 @@ export interface Followed {
 const AT_ONCE = 8
 
 /** Whether the pointer is on the list, whose rows then stay where they are. */
-const pointed = (): boolean => document.querySelector('.following-outline:hover') !== null
+const pointed = (): boolean => document.querySelector('.network-public:hover') !== null
 
 /** `lists` with the marks of the nodes `ids` gone. */
 const withRead = (lists: FollowedLists, ids: ReadonlySet<string>): FollowedLists =>
   new Map([...lists].map(([who, list]) => [who, list.map((one) => (ids.has(one.reference.id) ? { ...one, mark: null } : one))]))
+
+interface Shown {
+  lists: FollowedLists
+  away: ReadonlySet<string>
+}
 
 /** What the people followed made public, as last read, and what the list shows of it. */
 class Following {
@@ -39,21 +46,59 @@ class Following {
   private away: ReadonlySet<string> = new Set()
   /** Moves when something is read here, so an answer asked for before it doesn't bring its mark back. */
   private reads = 0
+  private current: Shown = { lists: new Map(), away: new Set() }
+  private readonly listeners = new Set<() => void>()
+  private watching = 0
+  private stop: (() => void) | null = null
 
-  constructor(private readonly show: (shown: FollowedLists, away: ReadonlySet<string>) => void) {}
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  readonly snapshot = (): Shown => this.current
+
+  private show(): void {
+    this.current = { lists: this.shown, away: this.away }
+    for (const listener of this.listeners) listener()
+  }
+
+  /** Asks about `people` again and again until the returned release, once however many parts of the window show them. */
+  watch(people: () => readonly NetworkPerson[]): () => void {
+    this.watching += 1
+    if (this.watching === 1) this.start(people)
+    return () => {
+      this.watching -= 1
+      if (this.watching === 0) this.stop?.()
+    }
+  }
+
+  private start(people: () => readonly NetworkPerson[]): void {
+    const settle = (): void => {
+      this.settle()
+    }
+    const stop = askAgain(() => this.ask(people()))
+    document.addEventListener('pointermove', settle)
+    document.documentElement.addEventListener('pointerleave', settle)
+    this.stop = () => {
+      stop()
+      document.removeEventListener('pointermove', settle)
+      document.documentElement.removeEventListener('pointerleave', settle)
+    }
+  }
 
   private draw(): void {
     this.shown = pointed() ? heldInPlace(this.shown, this.latest) : this.latest
-    this.show(this.shown, this.away)
+    this.show()
   }
 
   /** The pointer left the list: what waited for it shows. */
-  settle(): void {
+  private settle(): void {
     if (this.shown !== this.latest && !pointed()) this.draw()
   }
 
   /** Asks each of `people`'s instances what they made public now. Whether anything changed. */
-  async ask(people: readonly NetworkPerson[]): Promise<boolean> {
+  private async ask(people: readonly NetworkPerson[]): Promise<boolean> {
     let moved = false
     for (let from = 0; from < people.length; from += AT_ONCE) {
       const changed = await Promise.all(people.slice(from, from + AT_ONCE).map((person) => this.askOne(person)))
@@ -93,45 +138,28 @@ class Following {
     const inStep = this.shown === this.latest
     this.latest = withRead(this.latest, ids)
     this.shown = inStep ? this.latest : withRead(this.shown, ids)
-    this.show(this.shown, this.away)
+    this.show()
     for (const { reference, at } of marked) void shareIpc.network({ do: 'seen', person: reference.author, node: reference.id, at })
   }
 }
 
+const following = new Following()
+
 /**
- * The nodes `people` made public, asked of each author's instance as Following opens, as someone is followed, and again
+ * The nodes `people` made public, asked of each author's instance as Public opens, as someone is followed, and again
  * while it shows (`askAgain`), so a node its author stops sharing leaves the list and a new release joins it. Only the
- * author's own instance is asked, by an address that says nothing of who asks.
+ * author's own instance is asked, by an address that says nothing of who asks. With nobody, it asks nothing.
  */
 export function useFollowed(people: readonly NetworkPerson[]): Followed {
-  const [{ shown, away }, setState] = useState<{ shown: FollowedLists; away: ReadonlySet<string> }>({ shown: new Map(), away: new Set() })
-  const [following] = useState(
-    () =>
-      new Following((lists, gone) => {
-        setState({ shown: lists, away: gone })
-      }),
-  )
+  const { lists, away } = useSyncExternalStore(following.subscribe, following.snapshot)
   useSyncExternalStore(subscribeRemoteNodes, headsSnapshot)
   const now = useRef(people)
   now.current = people
   const who = people.map(({ person }) => person).join(' ')
-  useEffect(() => {
-    if (who === '') return
-    const settle = (): void => {
-      following.settle()
-    }
-    const stop = askAgain(() => following.ask(now.current))
-    document.addEventListener('pointermove', settle)
-    document.documentElement.addEventListener('pointerleave', settle)
-    return () => {
-      stop()
-      document.removeEventListener('pointermove', settle)
-      document.documentElement.removeEventListener('pointerleave', settle)
-    }
-  }, [who, following])
+  useEffect(() => (who === '' ? undefined : following.watch(() => now.current)), [who])
   return {
-    nodes: people.flatMap((person) => (shown.get(person.person) ?? []).map((node) => ({ node, person, name: headOf(node.reference)?.name ?? null }))),
-    reading: people.some(({ person }) => !shown.has(person)),
+    nodes: people.flatMap((person) => (lists.get(person.person) ?? []).map((node) => ({ node, person, name: headOf(node.reference)?.name ?? null }))),
+    reading: people.some(({ person }) => !lists.has(person)),
     away: people.filter(({ person }) => away.has(person)),
     read: following.read,
   }

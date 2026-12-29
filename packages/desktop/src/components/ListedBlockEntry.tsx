@@ -1,10 +1,11 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
 import { useEntryNavigation } from '../hooks/useEntryNavigation.js'
 import { samePlaces } from '../lib/keep-rows.js'
+import type { MenuExtra } from './BlockContextMenu.js'
 import { Button } from './buttons/Button.js'
 
 /** A button an entry carries after its row, acting on the entry's block. */
@@ -26,6 +27,14 @@ interface ListedBlockEntryProps {
   action?: EntryAction | undefined
   // Words after the row that say why it is listed: the weekly review's "on 5 days".
   note?: string | undefined
+  // A line over the row in its path's place: whose a node in Network is, and when it was released.
+  about?: ReactNode
+  // Buttons at the row's end, always shown: Share… in Network.
+  end?: ReactNode
+  // Whether the row can be dragged out of the list: a node shared with you, into your outline.
+  draggable?: boolean | undefined
+  // Entries the list adds to the row's menu.
+  menuExtras?: MenuExtra[] | undefined
   // Tag-view rows are pre-deduped to canonical placements, so the breadcrumb
   // is redundant noise there. Default true preserves backlink-listing UX.
   showBreadcrumb?: boolean
@@ -43,7 +52,11 @@ function ListedBlockEntryRow({
   onNavigateAbsolute,
   action,
   note,
-  showBreadcrumb = true,
+  about,
+  end,
+  draggable = false,
+  menuExtras,
+  showBreadcrumb = about === undefined,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
@@ -57,6 +70,7 @@ function ListedBlockEntryRow({
   return (
     <div className="references-entry">
       {showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />}
+      {about !== undefined && <div className="references-entry-about">{about}</div>}
       <div className="references-entry-row">
         <OutlineItem
           item={entry}
@@ -78,7 +92,8 @@ function ListedBlockEntryRow({
           // ("Mentioned in", "Tagged with this", "Used by tags", …) showed
           // its `Options` container and hid its settings rows — the same
           // half-a-subtree the properties pane was showing.
-          decorationOverrides={listingRow({ editors: true })}
+          decorationOverrides={{ ...listingRow({ editors: true }), draggable }}
+          menuExtras={menuExtras}
           rowExtrasAppend={action ? (
             <Button
               className="references-entry-link-button"
@@ -90,7 +105,7 @@ function ListedBlockEntryRow({
             </Button>
           ) : note !== undefined ? (
             <span className="references-entry-note">{note}</span>
-          ) : undefined}
+          ) : end}
         />
       </div>
     </div>
@@ -111,6 +126,10 @@ function sameEntryProps(prev: ListedBlockEntryProps, next: ListedBlockEntryProps
     prev.action === next.action &&
     prev.note === next.note &&
     prev.showBreadcrumb === next.showBreadcrumb &&
+    prev.about === next.about &&
+    prev.end === next.end &&
+    prev.draggable === next.draggable &&
+    prev.menuExtras === next.menuExtras &&
     samePlaces(prev.siblings, next.siblings)
   )
 }

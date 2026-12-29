@@ -8,8 +8,11 @@
   align-items: stretch;
 }
 
-.network-view > .segmented {
-  align-self: flex-start;
+/* The two lists, and the people behind Public at the line's end. */
+.network-lists {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .network-group {
@@ -47,30 +50,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  container-type: inline-size;
 }
 
-/* What a list says of a node, at the end of its row. */
-.network-facts {
-  display: flex;
-  align-self: center;
-  align-items: baseline;
-  gap: var(--space-3);
-  margin-left: auto;
+/* Buttons at a row's end stand on the row's first text line, as its marks do. */
+.network-outline .outline-item-row > .network-actions {
+  align-self: flex-start;
+  margin: calc(var(--row-first-line-center) - 8px) 0 0 auto;
   padding-left: var(--space-3);
 }
 
-.network-facts > .network-about {
-  flex: 0 1 auto;
-}
-
-/* In a narrow window the facts stand under the row's words. */
-@container (max-width: 560px) {
-  .network-facts {
-    flex-basis: 100%;
-    margin-left: 0;
-    padding-left: 24px;
-  }
+/* Whose a node is leads the line over it. */
+.network-whose {
+  font-weight: var(--weight-medium);
 }
 
 .network-title {
@@ -79,8 +70,6 @@
 }
 
 .network-about {
-  /* Under the name where the window is narrow. */
-  flex: 1 1 220px;
   color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
@@ -95,10 +84,6 @@
   flex: 1;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.network-row-words > .network-about {
-  flex: none;
 }
 
 .network-actions {
@@ -189,6 +174,11 @@
   align-items: center;
 }
 
+/* A person every 52 px: the list is read by name, and Unfollow is pressed by row. */
+.share-part .following-list {
+  gap: var(--space-5);
+}
+
 .share-part .share-line {
   margin: 0;
 }
@@ -246,15 +236,6 @@
   font-weight: var(--weight-medium);
 }
 
-.network-reading {
-  padding: 0 0 var(--space-4) var(--space-5);
-}
-
-.network-page {
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
 .shared-page-line {
   display: flex;
   align-items: center;
@@ -262,66 +243,9 @@
   margin: var(--space-1) 0 var(--space-3);
 }
 
-.shared-page-line > .network-about {
-  flex: 0 1 auto;
-}
-
-/* Following as an outline: each row is the row primitive, and what Show would
-   list stands at its end, level with its first line. */
-.following-outline {
-  container-type: inline-size;
-}
-
-.following-row {
-  position: relative;
-}
-
-.following-row .outline-item-row {
-  padding-right: 280px;
-}
-
-.following-row .remote-rows .outline-item .outline-item .outline-item-row {
-  padding-right: var(--space-4);
-}
-
-.following-facts {
-  position: absolute;
-  top: 3px;
-  right: var(--space-4);
-  display: flex;
-  gap: var(--space-3);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* In a narrow window what Show would list stands over the row, which keeps its width. */
-@container (max-width: 560px) {
-  .following-row {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: var(--space-3);
-  }
-
-  .following-row .outline-item-row {
-    padding-right: var(--space-4);
-  }
-
-  .following-facts {
-    position: static;
-    flex: none;
-    order: -1;
-    padding-left: 24px;
-  }
-}
-
 .network-view .view-panel-field,
 .network-view .view-panel-control {
   flex-wrap: wrap;
-}
-
-.following-people {
-  align-self: flex-start;
-  color: var(--ink-muted);
 }
 
 .network-view-button {
@@ -342,9 +266,4 @@
   border-radius: var(--radius-full);
   corner-shape: round;
   background: var(--accent);
-}
-
-/* A public node's window has a row menu and Move to…, which stand over it. */
-body:has(.network-page) :is(.app-menu, .picker-popover) {
-  z-index: 1300;
 }

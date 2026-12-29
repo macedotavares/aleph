@@ -62,6 +62,9 @@ export const failureWords = (reason: NetworkFailure): string =>
     failed: 'That didn’t work. Try again.',
   })[reason]
 
+/** How many nodes someone made public. */
+export const publicNodes = (n: number): string => (n === 0 ? 'Nothing public yet' : `${n.toLocaleString('en')} public ${n === 1 ? 'node' : 'nodes'}`)
+
 const nodes = (n: number): string => `${n.toLocaleString('en')} ${n === 1 ? 'node' : 'nodes'}`
 
 /** What readers have of a public node, against what it reads now. */
@@ -93,7 +96,9 @@ const widerWords = (audience: NodeAudience): string | null =>
 /** Beside someone the owner named who hasn't taken the node, whatever the reason (rule 22). */
 export const NOT_YET = '· hasn’t accepted yet'
 
-/** A node's line in By me: who has it. */
+const stateOf = ({ changed }: NonNullable<SharedNodeDetails['released']>): 'in-step' | 'changed' => (changed === 0 ? 'in-step' : 'changed')
+
+/** Under the title of a node this person shares: who has it. */
 export function audienceLine(node: SharedNodeDetails): string {
   const others = node.members.filter((member) => member.person !== node.you)
   const named =
@@ -102,8 +107,27 @@ export function audienceLine(node: SharedNodeDetails): string {
       : others.length < 3
         ? others.map((member) => `${member.name ?? member.handle ?? 'someone'}${member.waiting === true ? ' (hasn’t accepted yet)' : ''}`).join(' and ')
         : `${String(others.length)} people`
-  const readers = node.released === undefined ? null : readersHave(node.released.changed === 0 ? 'in-step' : 'changed')
+  const readers = node.released === undefined ? null : readersHave(stateOf(node.released))
   return [named, widerWords(node.audience), readers].filter((part) => part !== null).join(' · ')
+}
+
+/** Who a link that was just copied opens for (backlog #2186), where the node's sharing doesn't say. */
+export const LINK_COPIED = {
+  own: 'Link copied. It opens only in your Aleph.',
+  members: 'Link copied. It opens for the people who have this node.',
+  public: 'Link copied. Anyone with it can view.',
+  waits: 'Link copied. It opens once you press Done.',
+}
+
+/** The same for a shared node's link, which its owner copies. */
+export function linkCopied(node: SharedNodeDetails | undefined): string {
+  if (node?.audience === 'link-edit') return 'Link copied. Anyone with it can edit.'
+  if (node !== undefined && node.audience !== 'people') return LINK_COPIED.public
+  const others = node?.members.filter((member) => member.person !== node.you) ?? []
+  const [first] = others
+  if (first === undefined) return 'Link copied. Nobody else can open it yet.'
+  if (others.length === 1) return `Link copied. It opens for ${first.name ?? first.handle ?? 'the person you shared with'}.`
+  return `Link copied. It opens for the ${others.length.toLocaleString('en')} people you shared with.`
 }
 
 const AGO = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
@@ -155,11 +179,25 @@ export const removeWords = (name: string): { title: string; body: string; yes: s
 })
 
 /** What readers have of a public node, after its line in By me. */
-export function readersHave(state: PublishPlan['state'] | LeftState | undefined): string | null {
+function readersHave(state: PublishPlan['state'] | LeftState | undefined): string | null {
   if (state === undefined || state === 'unknown') return null
   if (state === 'in-step') return 'up to date'
   if (state === 'new') return 'not released yet'
   return state === 'changed' ? 'changes not released' : 'no longer in your outline'
+}
+
+/**
+ * The line over a node in By me: whether anyone, by its link or its page, can open it, and whether they have the latest.
+ * It names nobody, since the Share window says who has the node (backlog #2162): null for one only named people are in.
+ * A node that only has readers is `undefined` here.
+ */
+export function byMeLine(node: SharedNodeDetails | undefined, state: PublishPlan['state'] | LeftState | undefined): string | null {
+  const audience = node?.audience ?? 'everyone'
+  const who = widerWords(audience)
+  if (who === null) return null
+  // Whoever writes in it reads it as it is written: a release is for readers.
+  const readers = readersHave(audience === 'everyone' ? state : node?.released === undefined ? undefined : stateOf(node.released))
+  return `${who.charAt(0).toUpperCase()}${[who.slice(1), readers].filter((part) => part !== null).join(' · ')}`
 }
 
 /** For the owner: the nodes inside that don't go with it. A tag homes a row in the Library, which SN3 is to answer. */
@@ -175,6 +213,9 @@ export const somePrivate = ({ count }: NodesApart): string | null => (count === 
 export const FOLLOWING_WORDS = {
   read: 'Mark as read',
   readAll: 'Mark all as read',
+  button: (n: number): string => `Following (${n.toLocaleString('en')})`,
+  people: 'People you follow',
+  someone: 'Follow someone…',
   nobody: 'Follow someone by their handle, and the nodes they make public show here.',
   nothing: 'Nothing public to show.',
   gone: 'No longer public',
@@ -186,9 +227,14 @@ export const PLACE_WORDS = {
   done: (name: string): string => `Placed in ${name === '' ? 'your outline' : name}`,
 }
 
+/** Whose a shared node is, by the name on their card. */
+export function ownerName(node: SharedNodeDetails): string {
+  const owner = node.members.find((member) => member.person === node.owner)
+  return owner?.name ?? owner?.handle ?? 'Someone'
+}
+
 /** Who shared a node with this person, what they may do in it and who else can open it (rule 4): "Alice Moreau · Can edit · everyone can view · not in your outline". */
 export function sharedBy(node: SharedNodeDetails, now: number): string {
-  const owner = node.members.find((member) => member.person === node.owner)
   const standing = node.ended
     ? 'No longer shared'
     : [
@@ -199,7 +245,7 @@ export function sharedBy(node: SharedNodeDetails, now: number): string {
       ]
         .filter((part) => part !== null)
         .join(' · ')
-  return `${owner?.name ?? owner?.handle ?? 'Someone'} · ${standing}`
+  return `${ownerName(node)} · ${standing}`
 }
 
 /** Under the title of a node its owner stopped sharing. Its rows stay in the shared document until SN4 brings them back (docs/plans/network-1-people.md, 1d). */

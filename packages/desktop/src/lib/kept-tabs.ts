@@ -1,5 +1,6 @@
 import type { AppView, Section } from '../contexts/NavigationContext.js'
 import { isIsoDate } from '@aleph/shared'
+import { networkList } from './network-list.js'
 import type { HelperTool } from '../contexts/HelperPaneContext.js'
 import type { SideTabId, SideViewId } from './side-tabs.js'
 
@@ -59,16 +60,20 @@ function readReview(week: unknown): AppView | null {
   return week === null || isIsoDate(week) ? { type: 'review', week } : null
 }
 
+/** A section's view, or null. */
+function readSection(v: Record<string, unknown>): AppView | null {
+  const section = SECTIONS.find((one) => one === v['section'])
+  if (section === undefined) return null
+  if (section === 'network') return { type: 'section', section, list: networkList(v['list']) }
+  const focus = v['focusBlockId']
+  if (focus === undefined) return { type: 'section', section }
+  return isText(focus) ? { type: 'section', section, focusBlockId: focus } : null
+}
+
 /** A view as the navigation holds one, or null. */
 export function readView(v: unknown): AppView | null {
   if (!isRecord(v)) return null
-  if (v['type'] === 'section') {
-    const section = v['section']
-    if (typeof section !== 'string' || !(SECTIONS as readonly string[]).includes(section)) return null
-    const focus = v['focusBlockId']
-    if (focus !== undefined && !isText(focus)) return null
-    return focus === undefined ? { type: 'section', section: section as Section } : { type: 'section', section: section as Section, focusBlockId: focus }
-  }
+  if (v['type'] === 'section') return readSection(v)
   if (v['type'] === 'review') return readReview(v['week'])
   if (v['type'] === 'block') {
     const { rootId, blockId, hoistStack, pathFrom } = v

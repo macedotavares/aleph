@@ -1,7 +1,7 @@
 // The demo's steps that the other network specs leave out, walked as a person
 // does them before Miguel is given them (docs/plans/network.md): History and
 // Restore in a node two people share, a node's link pasted on a row, and a
-// public node placed from Following, updated and then no longer shared.
+// public node placed from Public, updated and then no longer shared.
 // `pnpm check:network` runs it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
@@ -11,6 +11,7 @@ import {
   emptyRow,
   follow,
   linkTo,
+  listed,
   openListed,
   moveTo,
   openShare,
@@ -96,12 +97,11 @@ test('a link that can edit, pasted alone on an empty row, brings the live node; 
   })
 })
 
-test('a public node added from Following takes a release, and keeps its text when its author stops sharing it', async () => {
+test('a public node added from Public takes a release, and keeps its text when its author stops sharing it', async () => {
   await withPeople(2, async (alice, bob) => {
     await openTo(alice, WALKS, 'everyone')
     await follow(bob, '@alice')
-    const followed = bob.page.locator('.following-row', { hasText: 'Walks to take' })
-    await moveTo(bob, followed.locator('.outline-item-row').first(), 'Garden jobs')
+    await moveTo(bob, listed(bob, 'Walks to take'), 'Garden jobs')
 
     await section(alice, 'Notebook')
     await unfold(alice, 'Walks to take', 'The river path to the mill')
@@ -112,8 +112,8 @@ test('a public node added from Following takes a release, and keeps its text whe
     await alice.page.keyboard.press('Escape')
 
     await section(bob, 'Notebook')
-    // Following's row of the node leaves as the Notebook comes.
-    await expect(bob.page.locator('.following-row')).toHaveCount(0)
+    // Public's row of the node leaves as the Notebook comes.
+    await expect(listed(bob, 'Walks to take')).toHaveCount(0)
     await unfold(bob, 'Garden jobs', 'Walks to take')
     await row(bob, 'Walks to take').click({ button: 'right' })
     await bob.page.getByText('Check for changes', { exact: true }).first().click()
@@ -124,7 +124,7 @@ test('a public node added from Following takes a release, and keeps its text whe
     await button(dialog(alice), 'Stop sharing').click()
     await button(dialog(alice), 'Stop sharing').click()
     await button(dialog(alice), 'Done').click()
-    // The main pane's row: Following, beside it, lists the node too.
+    // The main pane's row: Public, beside it, lists the node too.
     const placed = bob.page.locator('.app-main:not(.app-main--side) .outline-item-row', { hasText: 'Walks to take' }).first()
     await placed.click({ button: 'right' })
     await bob.page.getByText('Check for changes', { exact: true }).first().click()

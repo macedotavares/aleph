@@ -11,8 +11,11 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { identityAvailable } from '../hooks/useIdentity.js'
 import { useJoinLanding } from '../hooks/useJoinDialog.js'
 import { useShareStateUpkeep } from '../hooks/useShareState.js'
+import { useProvideActions } from '../lib/action-registry.js'
+import { FOLLOWING_WORDS } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
-import { closeSharingDialog, openJoin, useSharingDialog } from '../lib/sharing-dialogs.js'
+import { closeSharingDialog, openFollowing, openJoin, useSharingDialog } from '../lib/sharing-dialogs.js'
+import { FollowingDialog } from './FollowingDialog.js'
 import { JoinDialog } from './JoinDialog.js'
 import { ShareDialog } from './ShareDialog.js'
 
@@ -28,7 +31,9 @@ export function SharingDialogs() {
   useJoinLanding(on, goTo)
   // Heard from the start: a link can arrive before the identity has been read, and waits in the store.
   useEffect(() => shareIpc.onJoinLink(openJoin), [])
+  useProvideActions('follow-someone', () => (on ? [{ id: 'network.follow', name: FOLLOWING_WORDS.someone, group: 'App', run: openFollowing }] : []))
   if (!on || dialog === null) return null
+  if (dialog.kind === 'following') return <FollowingDialog onClose={closeSharingDialog} />
   return dialog.kind === 'share' ? (
     <ShareDialog key={dialog.node} nodeId={dialog.node} onClose={closeSharingDialog} />
   ) : (

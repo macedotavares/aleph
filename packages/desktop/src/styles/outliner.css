@@ -6558,6 +6558,19 @@ span.file-chip-thumb {
   margin-bottom: calc(-1 * var(--space-2));
 }
 
+/* What a list says of an entry, where its path would stand: in the path's ink
+   and size, its words on the row's text edge. */
+.references-entry-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  padding: 2px 0 0 24px;
+  margin-bottom: calc(-1 * var(--space-1));
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+}
+
 .btn.references-load-more {
   padding: 4px 8px;
   margin-left: 20px;

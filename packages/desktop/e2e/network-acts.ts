@@ -35,8 +35,10 @@ export const request = (person: Person, node: string): Locator => person.page.lo
 export const row = (person: Person, words: string): Locator => person.page.locator('.app-main .outline-item-row', { hasText: words }).first()
 export const words = (person: Person, holding: string): Locator => row(person, holding).locator('.block-editor-input').first()
 
-/** A node's row in Network's Shared lists. */
-export const listed = (person: Person, node: string): Locator => person.page.locator('.network-node .outline-item-row', { hasText: node }).first()
+/** A node in one of Network's lists: its row, with whose it is and when over it. */
+export const entry = (person: Person, node: string): Locator => person.page.locator('.network-outline .references-entry', { hasText: node })
+/** The row itself. */
+export const listed = (person: Person, node: string): Locator => entry(person, node).locator('.outline-item-row').first()
 
 /** Opens a node from its row in Network's list, by its bullet. */
 export async function openListed(person: Person, node: string): Promise<void> {
@@ -129,10 +131,10 @@ export async function emptyRow(person: Person, after: string): Promise<void> {
   await expect(person.page.locator('.block-editor-input:focus')).toHaveText(/^\u200b?$/u)
 }
 
-/** Follows whoever has `handle`, from Following. */
+/** Follows whoever has `handle`: Public asks for the first person itself. */
 export async function follow(person: Person, handle: string): Promise<void> {
   await section(person, 'Network')
-  await person.page.getByText('Following', { exact: true }).click()
+  await person.page.getByRole('radio', { name: 'Public' }).click()
   await person.page.locator('.network-follow input').fill(handle)
   await person.page.keyboard.press('Enter')
 }

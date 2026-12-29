@@ -4,12 +4,11 @@
 // buttons make.
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, NodesApart, PublishPlan, SharedNodeDetails } from '@aleph/shared'
+import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, NodesApart, SharedNodeDetails } from '@aleph/shared'
 import { failureWords } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
-import { publishedCalls } from './usePublished.js'
 
 export interface NetworkPage {
   withMe: SharedNodeDetails[]
@@ -21,6 +20,9 @@ export interface NetworkPage {
   busy: boolean
   act: (action: NetworkAction) => Promise<NetworkAnswer>
 }
+
+/** The people followed, none of them blocked. */
+export const followedBy = ({ people }: Pick<NetworkPage, 'people'>): NetworkPerson[] => people.filter((person) => person.following && !person.blocked)
 
 const byTitle = (a: SharedNodeDetails, b: SharedNodeDetails): number => a.title.localeCompare(b.title)
 
@@ -56,21 +58,6 @@ export function useNetwork(): NetworkPage {
 export function useRequestCount(): number {
   const store = windowSharedNodes()
   return useSyncExternalStore(store.subscribe, () => store.requests().length)
-}
-
-/** What a release of the public node `id` would send now; null while it is read. */
-export function useReleasePlan(id: string): PublishPlan | null {
-  const [plan, setPlan] = useState<PublishPlan | null>(null)
-  useEffect(() => {
-    let live = true
-    void publishedCalls.plan(id).then((read) => {
-      if (live && read.ok) setPlan(read.value)
-    })
-    return () => {
-      live = false
-    }
-  }, [id])
-  return plan
 }
 
 /** The nodes inside the shared node `id` that some of its people don't have; null while it is read, and for a node that isn't shared. */

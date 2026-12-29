@@ -4,7 +4,7 @@
 // `pnpm check:network` runs it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
-import { button, dialog, follow, openShare, openTo, request, row, section, typeAfter, WALKS, withPeople, words } from './network-acts.js'
+import { button, dialog, entry, follow, openShare, openTo, request, row, section, typeAfter, WALKS, withPeople, words } from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
 
 const everyoneElse = (person: Person) => person.page.getByLabel('Everyone else')
@@ -31,7 +31,7 @@ test('Done publishes what was chosen, Cancel publishes nothing, and an instance 
     await expect(dialog(alice)).toHaveCount(0)
     await expect.poll(() => publicState(alice)).toBe('in-step')
     await follow(bob, '@alice')
-    await expect(bob.page.locator('.following-row', { hasText: 'Walks to take' })).toBeVisible()
+    await expect(entry(bob, 'Walks to take')).toBeVisible()
 
     // Back to no one, by the same press.
     await openShare(alice, 'Walks to take')
