@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { present } from '@aleph/shared'
-import { buttonOf, countOf, dialogOf, firstShare, group, member, withStand } from './network-support.js'
+import { NARROW, buttonOf, countOf, dialogOf, firstShare, group, member, squeezedRows, widen, withStand } from './network-support.js'
 import {
   ANA,
   ANA_TREE,
@@ -35,8 +35,9 @@ test.describe('sharing with a person', () => {
 
   test('Ana shares by handle, Bea accepts it in Network, and each reads what the other types', async () => {
     await withStand(async ({ open }) => {
-      const { page: a } = await open(ANA_TREE)
-      const { page: b } = await open(BEA_TREE)
+      const anas = await open(ANA_TREE)
+      const beas = await open(BEA_TREE)
+      const [a, b] = [anas.page, beas.page]
       await makeIdentity(a)
       await makeIdentity(b)
 
@@ -94,12 +95,15 @@ test.describe('sharing with a person', () => {
       await typeAt(a, FERRY, 'Book the ferry on Friday'.length, ', early')
       await expect.poll(() => rowText(b, FERRY)).toBe('Book the ferry on Friday, early')
 
-      // Ana's list holds the node as a row a double click on its bullet opens, and Share… at its end says who has it.
+      // Ana's list holds the node as a row a double click on its bullet opens, and Share… on the line over it says who has it.
       await gotoSection(a, 'Network')
-      const row = group(a, 'By me').locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
+      const entry = group(a, 'By me')
+        .locator('.references-entry')
+        .filter({ has: a.locator(`[data-row-block-id="${TRIP}"]`) })
+      const row = entry.locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
       await expect(row).toHaveCount(1)
       await expect(group(a, 'By me')).not.toContainText(BEA)
-      await row.getByRole('button', { name: 'Share…', exact: true }).click()
+      await entry.getByRole('button', { name: 'Share…', exact: true }).click()
       await expect(member(a, BEA)).toContainText('Can edit')
       await expect(member(a, BEA)).toContainText('@bea@')
       await closeShare(a)
@@ -110,6 +114,18 @@ test.describe('sharing with a person', () => {
       // Bea's says whose it is, and opens it.
       await gotoSection(b, 'Network')
       await expect(group(b, 'With me')).toContainText(`${ANA} · can edit`)
+      // Nothing with words stands beside a node's text, in a narrow window or a wide one (backlog #2190).
+      for (const width of [NARROW, 1280]) {
+        for (const ws of [anas, beas]) await widen(ws, width)
+        await gotoSection(a, 'Network')
+        for (const [page, list] of [
+          [a, 'By me'],
+          [b, 'With me'],
+        ] as const) {
+          await expect(group(page, list).locator('.outline-item-row')).toHaveCount(1)
+          await expect.poll(() => squeezedRows(page), { message: `${list}, ${String(width)} px wide` }).toEqual([])
+        }
+      }
       await group(b, 'With me').locator('.outline-item-bullet').first().dblclick()
       await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
       await bound(b)

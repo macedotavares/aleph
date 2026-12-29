@@ -67,3 +67,48 @@ export async function give(a: Page, role: 'Can edit' | 'Can view'): Promise<void
   await expect(dialogOf(a)).toHaveCount(0)
   await expect(a.getByText(`${BEA} ${role === 'Can edit' ? 'can edit' : 'can view'} this node now`)).toBeVisible()
 }
+
+/**
+ * The rows on screen, and the page's title, whose text gives up room to what stands after it, each with what that is. An
+ * icon or a count may stand there, in a column of its own; words never do, since they take their width from every line of the text.
+ */
+export function squeezedRows(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    /** Two columns: a mark's, and the reference count's. */
+    const COLUMNS = 64
+    const out: string[] = []
+    for (const row of document.querySelectorAll<HTMLElement>('.app-main .outline-item-row')) {
+      const cell = row.querySelector<HTMLElement>(':scope > .block-title-cell')
+      if (cell === null || row.getClientRects().length === 0) continue
+      const after = [...row.children].filter(
+        (el): el is HTMLElement => el instanceof HTMLElement && (cell.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      )
+      const beside = after.filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().left >= cell.getBoundingClientRect().right - 1)
+      const words = beside.map((el) => el.innerText.trim()).filter((text) => /\p{L}/u.test(text))
+      const taken = Math.round(row.getBoundingClientRect().right - cell.getBoundingClientRect().right)
+      const name = cell.innerText.trim().slice(0, 40)
+      if (words.length > 0) out.push(`${name}: “${words.join(' ')}” beside it`)
+      else if (taken > COLUMNS) out.push(`${name}: ${String(taken)} px of its row`)
+    }
+    for (const title of document.querySelectorAll<HTMLElement>('.app-main .hoist-title-wrapper .hoist-title')) {
+      const end = title.getBoundingClientRect().right
+      const beside = [...(title.closest('.hoist-title-wrapper')?.querySelectorAll('button, .chip') ?? [])].filter(
+        (el): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0 && el.getBoundingClientRect().left >= end - 1,
+      )
+      const words = beside.map((el) => el.innerText.trim()).filter((text) => /\p{L}/u.test(text))
+      if (words.length > 0) out.push(`the title ${title.innerText.trim().slice(0, 40)}: “${words.join(' ')}” beside it`)
+    }
+    return out
+  })
+}
+
+/** Three windows side by side on a laptop: each about this wide. */
+export const NARROW = 640
+
+/** `ws`'s window, `width` px wide. */
+export async function widen(ws: Pick<Workspace, 'app'>, width: number): Promise<void> {
+  await ws.app.evaluate(({ BrowserWindow }, w) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    window?.setSize(w, window.getSize()[1] ?? 800)
+  }, width)
+}

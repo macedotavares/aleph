@@ -23,10 +23,19 @@ vi.mock('../contexts/NavigationContext.js', () => ({
 }))
 vi.mock('./outliner/OutlinerShell.js', () => ({ OutlinerShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
 vi.mock('./NetworkRows.js', () => ({
-  NetworkRows: ({ nodes, end }: { nodes: SharedNodeDetails[]; end: (node: SharedNodeDetails) => ReactNode }) =>
+  NetworkRows: ({
+    nodes,
+    about,
+    end,
+  }: {
+    nodes: SharedNodeDetails[]
+    about?: (node: SharedNodeDetails) => string
+    end?: (node: SharedNodeDetails) => ReactNode
+  }) =>
     nodes.map((node) => (
       <div key={node.node} data-testid="row">
-        {node.title} {end(node)}
+        {node.title} {about?.(node)}
+        {end?.(node)}
       </div>
     )),
 }))

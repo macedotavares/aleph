@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
@@ -26,6 +26,10 @@ interface ListedBlockEntryProps {
   action?: EntryAction | undefined
   // Words after the row that say why it is listed: the weekly review's "on 5 days".
   note?: string | undefined
+  // A line over the row in its path's place: whose a node in Network is.
+  about?: ReactNode
+  // Buttons at the end of that line, never beside the row's text: Share… in Network.
+  end?: ReactNode
   // Tag-view rows are pre-deduped to canonical placements, so the breadcrumb
   // is redundant noise there. Default true preserves backlink-listing UX.
   showBreadcrumb?: boolean
@@ -43,7 +47,9 @@ function ListedBlockEntryRow({
   onNavigateAbsolute,
   action,
   note,
-  showBreadcrumb = true,
+  about,
+  end,
+  showBreadcrumb = about === undefined && end === undefined,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
@@ -57,6 +63,12 @@ function ListedBlockEntryRow({
   return (
     <div className="references-entry">
       {showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />}
+      {(about !== undefined || end !== undefined) && (
+        <div className="references-entry-about">
+          <span className="references-entry-about-words">{about}</span>
+          {end}
+        </div>
+      )}
       <div className="references-entry-row">
         <OutlineItem
           item={entry}
@@ -110,6 +122,8 @@ function sameEntryProps(prev: ListedBlockEntryProps, next: ListedBlockEntryProps
     prev.onNavigateAbsolute === next.onNavigateAbsolute &&
     prev.action === next.action &&
     prev.note === next.note &&
+    prev.about === next.about &&
+    prev.end === next.end &&
     prev.showBreadcrumb === next.showBreadcrumb &&
     samePlaces(prev.siblings, next.siblings)
   )

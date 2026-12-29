@@ -1,49 +1,47 @@
-// Nodes listed in Network (docs/plans/network.md, rule 21): each is the row
-// primitive, as a listing draws one, opened by its bullet. A shared node's
-// home is under the Shared node, wherever else it is placed, so its row is
-// read from there. At the row's end stands what the list says about it.
+// Nodes listed in Network (docs/plans/network.md, rule 21): each is the app's
+// listing entry (`ListedBlockEntry`), as in References, opened by its bullet. A
+// shared node's home is under the Shared node, wherever else it is placed, so
+// its row is read from there. What the list says of a node, and its buttons,
+// stand on the line over the row, where its path would: beside the text they
+// took its width (backlog #2190).
 
 import { useMemo, type ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import type { SharedNodeDetails } from '@aleph/shared'
+import type { ReferenceEntry, SharedNodeDetails } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
-import { listingRow } from '../lib/decoration.js'
-import { OutlineItem } from './OutlineItem.js'
+import { ListedBlockEntry } from './ListedBlockEntry.js'
 
 interface NetworkRowsProps {
   nodes: readonly SharedNodeDetails[]
   onOpen: (node: string) => void
-  end: (node: SharedNodeDetails) => ReactNode
+  /** What the list says of the node. */
+  about?: (node: SharedNodeDetails) => string
+  /** The node's buttons, at the end of the same line. */
+  end?: (node: SharedNodeDetails) => ReactNode
 }
 
-const ROW = listingRow({ editors: true })
-const ANCESTORS = [SHARED_BLOCK_ID]
-
-export function NetworkRows({ nodes, onOpen, end }: NetworkRowsProps) {
+export function NetworkRows({ nodes, onOpen, about, end }: NetworkRowsProps) {
   const { items } = useChildren(SHARED_BLOCK_ID, nodes.length > 0, { whole: true })
   const listed = useMemo(() => {
     const rows = new Map(items.map((item) => [item.block.id, item]))
-    return nodes.flatMap((node) => {
+    return nodes.flatMap((node): Array<{ node: SharedNodeDetails; entry: ReferenceEntry }> => {
       const item = rows.get(node.node)
-      return item === undefined ? [] : [{ node, item }]
+      return item === undefined ? [] : [{ node, entry: { ...item, ancestors: [] } }]
     })
   }, [items, nodes])
-  const siblings = useMemo(() => listed.map(({ item }) => item), [listed])
+  const siblings = useMemo(() => listed.map(({ entry }) => entry), [listed])
   return (
     <>
-      {listed.map(({ node, item }, index) => (
-        <OutlineItem
+      {listed.map(({ node, entry }, index) => (
+        <ListedBlockEntry
           key={node.node}
-          item={item}
-          parentBlockId={SHARED_BLOCK_ID}
-          grandparentBlockId={null}
+          entry={entry}
           siblings={siblings}
           selfIndex={index}
-          ancestorIds={ANCESTORS}
           onHoist={onOpen}
-          disableMorph
-          decorationOverrides={ROW}
-          rowExtrasAppend={<span className="network-facts">{end(node)}</span>}
+          onNavigateAbsolute={onOpen}
+          about={about?.(node)}
+          end={end?.(node)}
         />
       ))}
     </>

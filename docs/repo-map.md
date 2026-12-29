@@ -47,7 +47,7 @@ Showing 50 of 1228, most imported first.
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
-- `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
+- `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
@@ -298,9 +298,9 @@ Showing 60 of 2583, most imported first.
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 19 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
-- `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 17 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
+- `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files

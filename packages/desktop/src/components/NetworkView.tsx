@@ -65,7 +65,7 @@ function Waiting({ request, page, onOpen }: { request: NetworkRequest; page: Net
     })
   }
   return (
-    <li className="network-row">
+    <li className="network-row network-request">
       <div className="network-row-words">
         <span className="network-title">{request.title === '' ? 'Untitled' : request.title}</span>
         <PersonLine name={personName(from)} handle={fullHandle(from)} note={requestNote(request)} />
@@ -139,7 +139,7 @@ export function NetworkView() {
         <Group title={WITH_ME}>
           {page.withMe.length + page.fresh.length === 0 && <EmptyState size="list">{WITH_ME_EMPTY}</EmptyState>}
           <WaitingList requests={page.fresh} page={page} onOpen={open} />
-          <NetworkRows nodes={page.withMe} onOpen={open} end={(node) => <span className="network-about">{withMeLine(node)}</span>} />
+          <NetworkRows nodes={page.withMe} onOpen={open} about={withMeLine} />
         </Group>
         <Group title={BY_ME}>
           {page.byMe.length === 0 && <EmptyState size="list">{BY_ME_EMPTY}</EmptyState>}
