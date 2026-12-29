@@ -20,6 +20,8 @@ interface TitleRowMenuArgs {
   forwardedRef: React.ForwardedRef<HTMLDivElement>
   /** The block's decoration offers a checkbox (`Decoration.task`). */
   takesTask: boolean
+  /** The title is in a shared node, whose text alone changes for now: a task's prefix stays text. */
+  textOnly: boolean
   onDeleted: () => void
   /** The title's web links (`useWebLinkPill`), and its address when it is one link alone. */
   webPill: WebLinkPill
@@ -30,7 +32,7 @@ interface TitleRowMenuArgs {
   taskPrefixRef: MutableRefObject<(() => void) | null>
 }
 
-interface TitleTaskArgs extends Pick<TitleRowMenuArgs, 'blockId' | 'block' | 'takesTask' | 'taskCmdEnterRef' | 'taskPrefixRef'> {
+interface TitleTaskArgs extends Pick<TitleRowMenuArgs, 'blockId' | 'block' | 'takesTask' | 'textOnly' | 'taskCmdEnterRef' | 'taskPrefixRef'> {
   /** The row the title stands for (`useRowUnder`). */
   row: BlockWithPlacement | null
   parentId: string | null
@@ -38,12 +40,12 @@ interface TitleTaskArgs extends Pick<TitleRowMenuArgs, 'blockId' | 'block' | 'ta
 
 // The checkbox (O8), on the same terms as the row the title stands for:
 // content with a place of its own. A tag block and a container take none.
-function useTitleTask({ blockId, block, takesTask, row, parentId, taskCmdEnterRef, taskPrefixRef }: TitleTaskArgs) {
+function useTitleTask({ blockId, block, takesTask, textOnly, row, parentId, taskCmdEnterRef, taskPrefixRef }: TitleTaskArgs) {
   const taskable = takesTask && row !== null && (block?.kind ?? null) === null && parentId !== TAGS_BLOCK_ID
   const taskState = taskable ? (block?.task ?? null) : null
   const taskActions = useTaskActions(blockId, taskState, taskable)
   taskCmdEnterRef.current = taskActions.cmdEnter
-  taskPrefixRef.current = taskable && taskState === null ? taskActions.typedPrefix : null
+  taskPrefixRef.current = taskable && taskState === null && !textOnly ? taskActions.typedPrefix : null
   // The count of finished tasks under it, as its row shows it: counted by
   // the main process, so a long list held in part counts every row (EA10).
   const taskCount = useListTasks(blockId)
@@ -80,6 +82,7 @@ export function useTitleRowMenu({
   ancestorIds,
   forwardedRef,
   takesTask,
+  textOnly,
   onDeleted,
   webPill,
   soleLink,
@@ -119,7 +122,7 @@ export function useTitleRowMenu({
   const tagInput = useTitleTagInput(ref)
   const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted)
 
-  const task = useTitleTask({ blockId, block, takesTask, row, parentId, taskCmdEnterRef, taskPrefixRef })
+  const task = useTitleTask({ blockId, block, takesTask, textOnly, row, parentId, taskCmdEnterRef, taskPrefixRef })
 
   // The link's own group, as in a row (#1795), less what a title has no place for: a card, a page in place.
   const { readLink, linkItems } = useWebLinkMenu({ divRef: ref, soleLink, keepLink: webPill.keepLink, editLink: webPill.setWebLabelAnchor })

@@ -314,7 +314,7 @@ function ValuesField({
           offered={offered}
         />
       ))}
-      {isEmpty && (
+      {isEmpty && !ctx.readOnly && (
         <div className={`property-field-add-row${showRequiredHint ? ' property-field-add-row--required' : ''}`}>
           <AddBlockRow
             // Listed after the field's values by `BlockPropertiesSection`.

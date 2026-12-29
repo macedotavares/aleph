@@ -4,8 +4,7 @@ import { breakTextEdit, restartTextEdit } from '../services/history/index.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
 import { windowReplica, type SharedAnchor, type SharedBinder, type SharedHold, type SharedReplica, type SharedRow } from '../services/shared-replica.js'
 import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
-import { ringRowBell } from '../lib/row-bell.js'
-import { showSharedLock } from '../lib/shared-lock.js'
+import { refuseInShared } from '../lib/shared-lock.js'
 import { isModKey } from '../lib/keys.js'
 import { selectShared, sharedSelection } from '../lib/shared-offsets.js'
 
@@ -86,8 +85,7 @@ export function savesThroughCopy(blockId: string): boolean {
  */
 export function refusesSharedEnter(e: { altKey: boolean; metaKey: boolean; ctrlKey: boolean }, blockId: string, el: HTMLElement): boolean {
   if (isModKey(e) || e.altKey || sharedTextNode(blockId) === null) return false
-  ringRowBell(el)
-  showSharedLock()
+  refuseInShared(el)
   return true
 }
 

@@ -4,7 +4,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
 import { formatPropertyName, PROPERTIES_BLOCK_ID, displayTagName, fieldMayBeOffered } from '@aleph/shared'
-import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { ReadOnlyRows, focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -20,7 +20,9 @@ import { AdhocKeyCell } from './AdhocKeyCell.js'
 import { AddFieldPicker } from './picker/AddFieldPicker.js'
 import { dropAddedFields, useAddFieldTo } from '../hooks/useAddedFields.js'
 import { recordAddToTagFields } from '../services/history/index.js'
-import { listingRow } from '../lib/decoration.js'
+import { listingRow, sharedOf } from '../lib/decoration.js'
+import { showSharedLock } from '../lib/shared-lock.js'
+import { useSharedNodeIds } from '../hooks/useSharedNode.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useCanTick } from '../hooks/useCanTick.js'
 import { tagTintVar } from '../lib/tag-tint.js'
@@ -206,13 +208,19 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   const addFieldTo = useAddFieldTo()
   useEffect(() => () => { dropAddedFields(blockId) }, [blockId])
 
-  if (visible.length === 0 && trayFields.length === 0) return null
+  // In a shared node a property can't change yet (docs/plans/shared-node.md, D41): the table reads, as
+  // the Trash's does, and offers nothing that would take a value and lose it (backlog #2195). A press on
+  // a value says why.
+  const shared = sharedOf(useSharedNodeIds(), blockId, ancestorIds) !== undefined
+  const locked = shared || ctx.readOnly
+
+  if (visible.length === 0 && (locked || trayFields.length === 0)) return null
   return (
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
       <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade" waiting={fieldOffers.waiting}>
           {/* The tray: the fields a tag gives that wait empty, as chips, then + Add property. */}
-          <div className="property-tray dashed-add-row">
+          {!locked && <div className="property-tray dashed-add-row">
               {trayFields.map((f) => (
                 <DashedAddButton
                   key={f.id}
@@ -231,7 +239,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
               >
                 + Add property
               </DashedAddButton>
-          </div>
+          </div>}
           {addFieldButton && (
             <AddFieldPicker
               anchorEl={addFieldButton}
@@ -308,6 +316,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         // and delete the definition itself.
                         rowGestures={{
                           onDelete: () => { void removeProperty(defBlock.block.id) },
+                          canDelete: !locked,
                           deleteAs: { icon: 'dismiss', label: 'Remove from this block' },
                           onNextCell: () => { toValue(p) },
                         }}
@@ -333,8 +342,9 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                   <div
                     className="property-table-values"
                     ref={(el) => { if (el) valueCells.current.set(p.id, el); else valueCells.current.delete(p.id) }}
+                    onClickCapture={shared ? sayLocked : undefined}
                   >
-                    <PropertyField
+                    <ReadOnlyWhere on={shared}><PropertyField
                       property={p}
                       placementId={placementId}
                       // The definition's note: help text in an empty cell.
@@ -349,7 +359,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       offerMark={markFor(p, 'row')}
                       offered={offeredLeft(fieldOffers.offers.get(p.propertyId ?? ''), fieldOffers.linked, p.values.map(v => v.refBlockId))}
                       repeatable={p.propertyType === 'date' && canTick}
-                    />
+                    /></ReadOnlyWhere>
                   </div>
                 </div>
               )
@@ -358,6 +368,20 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
       </CollapsibleBody>
     </div>
   )
+}
+
+/** Its rows read-only while `on`, as a tag's drawn Template's are. */
+function ReadOnlyWhere({ on, children }: { on: boolean; children: React.ReactNode }) {
+  return on ? <ReadOnlyRows>{children}</ReadOnlyRows> : children
+}
+
+/** A press on a value of a shared node's, which can't change yet: it says so. One on a link, or on what opens or lists a node, does what it does. */
+function sayLocked(e: React.MouseEvent): void {
+  if (!(e.target instanceof Element) || e.target.closest('.inline-link, .outline-item-bullet, .outline-item-toggle, .block-reference-count') !== null) return
+  if (window.getSelection()?.isCollapsed === false) return
+  e.preventDefault()
+  e.stopPropagation()
+  showSharedLock()
 }
 
 /** A field no tag of its row gives any more: a mark after its name. */

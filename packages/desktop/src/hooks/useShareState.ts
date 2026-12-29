@@ -12,6 +12,7 @@
 import { useEffect } from 'react'
 import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
+import { sharedTakes } from '../lib/shared-lock.js'
 import { rowBlockOf, watchSettledRow } from './useGraphMembership.js'
 
 const inside = new Map<string, boolean>()
@@ -36,6 +37,12 @@ export async function refreshShareState(ids: readonly string[]): Promise<void> {
 
 /** Whether `id` sits inside a shared node, as last read. The shared node itself doesn't. */
 export const insideSharedNode = (id: string): boolean => inside.get(id) === true
+
+/** Whether what the menu's `entry` does to the block `id` is kept: in a shared node, which takes text alone for now, not every one is (backlog #2195). */
+export function menuKeeps(id: string, entry: string): boolean {
+  const inside = insideSharedNode(id)
+  return !(inside || windowSharedNodes().sharedIds().has(id)) || sharedTakes(entry, inside)
+}
 
 /** Keeps what was read in step while `on`. Mounted once, by `SharingDialogs`. */
 export function useShareStateUpkeep(on: boolean): void {

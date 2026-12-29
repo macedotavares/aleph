@@ -68,9 +68,10 @@ export function useBlockNote(blockId: string) {
  * one opened by Alt+Enter or the menu is being written. A note that becomes
  * empty while its editor is not focused (an undo, another rendering) closes;
  * one emptied by typing stays until focus leaves it. The row and the hoisted
- * title share this, so the two behave alike.
+ * title share this, so the two behave alike. `refuse` is what opening one
+ * does in a shared node, whose notes can't change yet.
  */
-export function useNoteSlot(note: string, enabled: boolean) {
+export function useNoteSlot(note: string, enabled: boolean, refuse?: () => void) {
   const [open, setOpen] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
   const focused = useRef(false)
@@ -88,9 +89,13 @@ export function useNoteSlot(note: string, enabled: boolean) {
 
   const openNote = useCallback(() => {
     if (!enabled) return
+    if (refuse !== undefined) {
+      refuse()
+      return
+    }
     setOpen(true)
     setFocusRequest((n) => n + 1)
-  }, [enabled])
+  }, [enabled, refuse])
 
   const onFocusChange = useCallback((isFocused: boolean) => {
     focused.current = isFocused

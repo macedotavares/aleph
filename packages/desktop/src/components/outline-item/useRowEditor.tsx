@@ -60,6 +60,7 @@ export function useRowEditor(
     isTagBlock,
     liveBlock,
     openNoteRef,
+    refuseChange,
     rereadRowRef,
     ringBell,
     rowKey,
@@ -90,8 +91,9 @@ export function useRowEditor(
 
   // A code block's colours, language and editor shape (C3).
   const codeLanguage = useCodeBlock(divRef, isCodeKind, codeHeader, codeSource.content)
-  // A plain row in the tree can become one by typing ```.
+  // A plain row in the tree can become one by typing ```; none in a shared node, which takes text alone for now.
   const canBecomeCode =
+    refuseChange === undefined &&
     item.placement !== null &&
     decoration.editors &&
     decoration.contentCell === null &&
@@ -229,10 +231,11 @@ export function useRowEditor(
     onDuplicate: atLibraryTop || listingOnly || !decoration.structural ? undefined : handleDuplicate,
     singleRow: atLibraryTop || listingOnly,
     onToggleTask: taskActions.cmdEnter,
-    onTaskPrefix: taskable && taskState === null ? taskActions.typedPrefix : undefined,
+    onTaskPrefix: taskable && taskState === null && refuseChange === undefined ? taskActions.typedPrefix : undefined,
     onFieldPrefix,
+    refuseTag: refuseChange,
     onSearchPrefix:
-      !PROTECTED_IDS.has(item.block.id) && !isSearchKind
+      !PROTECTED_IDS.has(item.block.id) && !isSearchKind && refuseChange === undefined
         ? async () => {
             await historyStore.batch(
               'search-prefix',

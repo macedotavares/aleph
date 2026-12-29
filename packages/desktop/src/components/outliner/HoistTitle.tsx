@@ -26,6 +26,7 @@ import { TaskCheckbox } from '../TaskCheckbox.js'
 import { TagChip } from '../TagChip.js'
 import { pasteLines, startsRow } from '../../lib/paste-lines.js'
 import { useNoteSlot } from '../../hooks/useBlockNote.js'
+import { refuseInShared } from '../../lib/shared-lock.js'
 import { useAddFirstChild } from '../../hooks/useAddFirstChild.js'
 import { useAttachFiles } from '../../hooks/useAttachFiles.js'
 import { PageViewButton } from '../PageViewButton.js'
@@ -128,7 +129,12 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // The block's note (O6), under the title: the same component and the same
   // rules as a row's.
   const note = block?.note ?? ''
-  const noteSlot = useNoteSlot(note, true)
+  const refuse = useCallback(() => {
+    refuseInShared(ref.current)
+  }, [])
+  // In a shared node, which takes changes to its text alone for now, what the title does with a gesture for its tag or its note.
+  const refuseChange = decoration.shared === undefined ? undefined : refuse
+  const noteSlot = useNoteSlot(note, true, refuseChange)
   const openNote = noteSlot.openNote
   const addFirstChild = useAddFirstChild(blockId)
   // "Attach file…" in the title's menu, as in the row's (`useAttachFiles`).
@@ -180,6 +186,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskPrefixRef,
     addTag,
     promptRequired,
+    refuseTag: refuseChange,
   })
 
   const handleKeyDown = useTitleKeys({
@@ -243,6 +250,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     ancestorIds,
     forwardedRef,
     takesTask: decoration.task,
+    textOnly: refuseChange !== undefined,
     onDeleted,
     webPill,
     soleLink: isCode ? null : soleWebLink(block?.content ?? ''),
@@ -543,6 +551,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                   }
           }
           onFocusChange={noteSlot.onFocusChange}
+          refuse={refuseChange}
           variant="title"
         />
       )}

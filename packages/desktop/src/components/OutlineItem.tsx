@@ -108,6 +108,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     ownTint,
     pillSlotRef,
     readOnly,
+    refuseChange,
     role,
     rowKey,
     selectionActionsRef,
@@ -639,7 +640,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   autoCorrect="off"
                   autoCapitalize="off"
                   onKeyDown={(e) => {
-                    if (runAddTagKeys(e)) return
+                    if (runAddTagKeys(e, refuseChange)) return
                     if (!pillModeActive && handleChipKeyDown(e)) return
                     ;(pillModeActive ? handlePillKeyDown : handleKeyDownWithMention)(e)
                   }}

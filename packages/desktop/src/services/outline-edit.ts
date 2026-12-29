@@ -12,7 +12,6 @@ import type { Command, ReplayExtras } from './history/types.js'
 import { rawLocalDataService } from './local-data-service.js'
 import { heldRows } from './held-rows.js'
 import { ringRowBell } from '../lib/row-bell.js'
-import { toastSharedLock } from '../lib/shared-lock.js'
 import { drawnAhead, drawnCommand } from './drawn-edits.js'
 import { keptFormula } from '../lib/formula-text.js'
 
@@ -161,8 +160,6 @@ function send(edit: OutlineEdit, seq: number, primaryBlockId: string | null, ans
       if (primaryBlockId !== null && !isLongWriteCancelled(err)) {
         requestAnimationFrame(() => { ringRowBell(document.querySelector(`[data-block-id="${CSS.escape(primaryBlockId)}"]`)) })
       }
-      // A shared node takes changes to its text alone, for now (D41): the bell, and one toast that says so.
-      toastSharedLock(err)
     },
   )
 }

@@ -100,6 +100,7 @@ export function useRowContent(
     noteRef,
     openNoteRef,
     readOnly,
+    refuseChange,
     removeTag,
     ringBell,
     rowKey,
@@ -176,10 +177,14 @@ export function useRowContent(
   const openTagInputOnPillTarget = useCallback(() => {
     const target = isPill ? item.block.id : parseSoleLink(item.block.content)?.id
     if (!target) return
+    if (isPill && refuseChange !== undefined) {
+      refuseChange()
+      return
+    }
     setTagInputTargetIds([target])
     setTagInputInline(true)
     setTagInputOpen(true)
-  }, [isPill, item.block.id, item.block.content, setTagInputInline, setTagInputOpen, setTagInputTargetIds])
+  }, [isPill, refuseChange, item.block.id, item.block.content, setTagInputInline, setTagInputOpen, setTagInputTargetIds])
 
   // Reify-on-type: outline-row-specific implementation of the gesture the
   // pill hook delegates to us. Creates a wrapper block via
@@ -269,7 +274,7 @@ export function useRowContent(
   // blank, until the parent refetched its children.
   const blockNote = liveBlock !== null ? (liveBlock.note ?? '') : (item.block.note ?? '')
   noteRef.current = blockNote
-  const note = useNoteSlot(blockNote, decoration.notes)
+  const note = useNoteSlot(blockNote, decoration.notes, refuseChange)
   const openNote = note.openNote
   openNoteRef.current = openNote
   // Enter in the note: a new row where Enter at the end of the row's text
@@ -310,6 +315,7 @@ export function useRowContent(
         void handleNoteEnter()
       }}
       onFocusChange={note.onFocusChange}
+      refuse={refuseChange}
     />
   ) : undefined
   // Attachments (A2, docs/plans/attachments.md). Every image link is a

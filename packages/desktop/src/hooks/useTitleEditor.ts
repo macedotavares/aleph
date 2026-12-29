@@ -42,6 +42,7 @@ import { useSaveOnUnmount } from './useSaveOnUnmount.js'
 import type { useTags } from './useTags.js'
 import type { useTitleTagMenu } from './useTitleTagMenu.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
+import { noTagHere } from '../lib/shared-lock.js'
 
 interface TitleEditorArgs {
   ref: RefObject<HTMLDivElement>
@@ -55,6 +56,8 @@ interface TitleEditorArgs {
   taskPrefixRef: MutableRefObject<(() => void) | null>
   addTag: ReturnType<typeof useTags>['addTag']
   promptRequired: (tag: string | null) => void
+  /** Where the node takes no tag, in a shared node for now: what `#` does in place of opening its list. */
+  refuseTag?: (() => void) | undefined
 }
 
 /**
@@ -69,7 +72,7 @@ interface TitleEditorArgs {
  * values at rest, open under the caret with the keys of 2.21, its live result,
  * and no picker (`onInlineFormulaKeyDown`, for the title's keys to ask first).
  */
-export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskPrefixRef, addTag, promptRequired }: TitleEditorArgs) {
+export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskPrefixRef, addTag, promptRequired, refuseTag }: TitleEditorArgs) {
   const { tagQuery, setTagQuery, setTagWordStart, tagAnchorRef, closeTag } = tagMenu
   const { bump } = useDataVersion()
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -185,6 +188,21 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   })
   outsideStored.current = outside.stored
 
+  // The `#` list, open while a `#` and what follows it stand at the caret.
+  const followTag = useCallback(
+    (at: ReturnType<typeof findTriggerQuery>) => {
+      const trigger = at?.kind === 'tag' && refuseTag ? noTagHere(at.query, refuseTag) : at
+      if (trigger?.kind === 'tag') {
+        setTagQuery(trigger.query)
+        setTagWordStart(trigger.wordStart)
+        tagAnchorRef.current = trigger.index
+      } else if (tagAnchorRef.current !== -1) {
+        closeTag()
+      }
+    },
+    [refuseTag, closeTag, setTagQuery, setTagWordStart, tagAnchorRef],
+  )
+
   const handleInput = useCallback(
     (e: React.FormEvent<HTMLDivElement>) => {
       const el = ref.current
@@ -220,13 +238,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       let trigger = pasted || inFormula ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el), formulaRef.current)
       // Inside code, typing stays text: no menu (C2).
       if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursor))) trigger = null
-      if (trigger?.kind === 'tag') {
-        setTagQuery(trigger.query)
-        setTagWordStart(trigger.wordStart)
-        tagAnchorRef.current = trigger.index
-      } else if (tagAnchorRef.current !== -1) {
-        closeTag()
-      }
+      followTag(trigger)
       // A URL becomes a link once its word is done, as in a row.
       if (!inFormula) linkifyAfterInput(el, { event: e.nativeEvent })
       const serialized = serializeEditorDOM(el)
@@ -239,7 +251,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
         void saveContent(serialized)
       }, 300)
     },
-    [blockId, saveContent, closeTag, ref, taskPrefixRef, setTagQuery, setTagWordStart, tagAnchorRef],
+    [blockId, saveContent, followTag, ref, taskPrefixRef],
   )
 
   // A composition beside a code span's hidden mark starts on an anchor of

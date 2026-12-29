@@ -224,11 +224,17 @@ export const SEARCH_RESULT = { structural: false } as const
  * Add tag's own keys, Cmd+Shift+T (your answer, 2026-10-16): the row menu's
  * Add tag, as the palette runs it, so the keys reach only a row that offers
  * it. Keys the person gave it instead run it from `useCustomShortcuts`,
- * which then keeps these from doing anything.
+ * which then keeps these from doing anything. `refuse` is what they do on a
+ * row in a shared node, which takes no tag yet.
  */
-export function runAddTagKeys(e: React.KeyboardEvent): boolean {
+export function runAddTagKeys(e: React.KeyboardEvent, refuse?: () => void): boolean {
   const keys = catalogAction('row.add-tag')?.keys
   if (keys === undefined || !eventMatches(keys, e.nativeEvent)) return false
+  if (refuse !== undefined) {
+    e.preventDefault()
+    refuse()
+    return true
+  }
   const addTag = readActions(['Row']).find((a) => a.id === 'row.add-tag')
   if (addTag === undefined) return false
   e.preventDefault()

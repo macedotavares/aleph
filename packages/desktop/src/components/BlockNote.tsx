@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useBlockNote } from '../hooks/useBlockNote.js'
+import { isModKey } from '../lib/keys.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
@@ -31,9 +32,11 @@ interface BlockNoteProps {
   /** The editor took or lost focus (`useNoteSlot` keeps a note being typed). */
   onFocusChange?: (focused: boolean) => void
   variant?: 'row' | 'title'
+  /** The note is only read, in a shared node, whose notes can't change yet: a key that would write in it does this. */
+  refuse?: (() => void) | undefined
 }
 
-export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onFocusChange, variant = 'row' }: BlockNoteProps) {
+export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onFocusChange, variant = 'row', refuse }: BlockNoteProps) {
   const spellcheck = useSpellcheck()
   const ref = useRef<HTMLTextAreaElement>(null)
   const edit = useBlockNote(blockId)
@@ -75,6 +78,11 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const el = e.currentTarget
+    if (refuse !== undefined && !isModKey(e) && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) {
+      e.preventDefault()
+      refuse()
+      return
+    }
     const atStart = el.selectionStart === 0 && el.selectionEnd === 0
     const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length
     if (e.key === 'Enter') {
@@ -110,7 +118,7 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
       e.preventDefault()
       ctx.focusNext()
     }
-  }, [onLeave, onEnter, ctx])
+  }, [onLeave, onEnter, ctx, refuse])
 
   return (
     <textarea
@@ -119,6 +127,7 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
       className={`block-note block-note--${variant}`}
       data-note-for={blockId}
       defaultValue={note}
+      readOnly={refuse !== undefined}
       placeholder="Add a note…"
       aria-label="Note"
       onFocus={() => {

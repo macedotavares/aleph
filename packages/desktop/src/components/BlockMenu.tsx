@@ -15,7 +15,7 @@ import type { PromptRendering } from '../hooks/useRequiredFieldPrompt.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
-import { refreshShareState } from '../hooks/useShareState.js'
+import { insideSharedNode, menuKeeps, refreshShareState } from '../hooks/useShareState.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { useMoveTo, useBringBackOn, fromToday } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
@@ -254,7 +254,7 @@ export function BlockMenu({
     // Inside the side pane, the other pane: the main view (your answer, 2026-11-18).
     onOpenInMainView: batch || !inSidePane ? undefined : () => void sidePane.openInMainView(blockId),
     hasCheckbox,
-    canDelete,
+    canDelete: canDelete && !insideSharedNode(blockId),
     // On a row of a multi-selection, Delete takes the whole selection.
     onDelete: batch ? batch.delete : onDelete,
     deleteAs: batch ? { icon: 'delete' as const, label: `Delete ${batch.blockIds.length} blocks` } : deleteAs,
@@ -278,7 +278,8 @@ export function BlockMenu({
     onUnwrap: batch ? undefined : onUnwrap,
     onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
     setFieldEntries,
-    offers,
+    // Read as the menu opens, and as the palette reads it, as `share` is.
+    offers: (id: string) => offers?.(id) !== false && menuKeeps(blockId, id),
   }
   const offer = useId()
   useProvideActions(`row-menu:${offer}`, () => {

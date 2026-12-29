@@ -14,7 +14,8 @@
 // them.
 
 import { useEffect, useRef } from 'react'
-import { callsInFlight, reportChangeMiss, verifiesChanges } from './ipc.js'
+import { callsInFlight } from './calls-out.js'
+import { reportChangeMiss, verifiesChanges } from './ipc.js'
 import { historyScope } from './history-scope.js'
 
 const ON = verifiesChanges()

@@ -40,7 +40,7 @@ import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToConten
 import { typedTaskPrefix } from '../lib/task.js'
 import { typedFieldPrefix, type TypedField } from '../lib/field-prefix.js'
 import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'
-import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
+import { ignoreTrigger, offeredTrigger } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { isRowHeld } from '../lib/row-hold.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
@@ -128,6 +128,8 @@ interface UseBlockEditorProps {
   onTaskPrefix?: (() => void) | undefined
   // `name::` typed first on the row (docs/plans/ad-hoc-keys.md): the typing has closed on the text as typed.
   onFieldPrefix?: ((typed: TypedField) => void) | undefined
+  // Where the row takes no tag, in a shared node for now: what `#` does in place of opening its list. The `#` stays text.
+  refuseTag?: (() => void) | undefined
   // A code block's editor (C3, docs/plans/code-and-type.md): the code as
   // typed, over many lines. Enter adds a line, Tab and Shift+Tab indent,
   // and nothing in it is a link, a menu or inline code.
@@ -190,6 +192,7 @@ export function useBlockEditor({
   onToggleTask,
   onTaskPrefix,
   onFieldPrefix,
+  refuseTag,
   code = false,
   codeLanguage = null,
   onCodeExit,
@@ -1251,10 +1254,7 @@ export function useBlockEditor({
     let trigger = prefix > 0 || pasted || inFormula ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el), formulaRef.current !== undefined)
     // Inside code, typing stays text: no menu (C2).
     if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursorOffset))) trigger = null
-    // Where mentions are off, `@` is a character like any other.
-    if (trigger?.kind === 'mention' && !mentions) trigger = null
-    // A trigger the user dismissed stays text (lib/ignored-triggers.ts).
-    if (trigger && isTriggerIgnored(blockId, trigger.kind, trigger.index)) trigger = null
+    trigger = offeredTrigger(trigger, { blockId, mentions, refuseTag })
     if (trigger?.kind === 'tag') {
       setTagQuery(trigger.query)
       setTagWordStart(trigger.wordStart)
@@ -1300,7 +1300,7 @@ export function useBlockEditor({
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     scheduleSave(serialized)
-  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, formulaTyped, onTaskPrefix, onFieldPrefix, dropSave, scheduleSave, codeChanged, mentions, closeSlash])
+  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, formulaTyped, onTaskPrefix, onFieldPrefix, refuseTag, dropSave, scheduleSave, codeChanged, mentions, closeSlash])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
   // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands

@@ -22,6 +22,7 @@ import { useIsTagBlock, useTagColors } from '../../hooks/useTagColors.js'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useOpenElsewhere } from '../../hooks/useOpenElsewhere.js'
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { refuseInShared } from '../../lib/shared-lock.js'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { blockTitleText } from '../../lib/render-links.js'
 import { useSpellcheck } from '../../lib/spellcheck.js'
@@ -297,6 +298,12 @@ export function useRowShape(props: OutlineItemProps) {
     ringRowBell(divRef.current ?? pillSlotRef.current)
   }, [])
 
+  // In a shared node, which takes changes to its text alone for now, what the row does with a gesture for its tag or its note.
+  const refuse = useCallback(() => {
+    refuseInShared(divRef.current ?? pillSlotRef.current)
+  }, [])
+  const refuseChange = decoration.shared === undefined ? undefined : refuse
+
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   // A tag that lands sweeps its colour over the row's text (D41): the
   // editor, or the pill widget when the row rests as a pill and the editor
@@ -391,6 +398,7 @@ export function useRowShape(props: OutlineItemProps) {
     ownTint,
     pillSlotRef,
     readOnly,
+    refuseChange,
     removeTag,
     rereadRowRef,
     ringBell,

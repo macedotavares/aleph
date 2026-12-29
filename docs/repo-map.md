@@ -277,7 +277,7 @@ Showing 60 of 2420, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2566, most imported first.
+Showing 60 of 2572, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -295,8 +295,8 @@ Showing 60 of 2566, most imported first.
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 19 files
+- `isModKey` (function) packages/desktop/src/lib/keys.ts, 19 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
-- `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 17 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files

@@ -2,6 +2,7 @@ import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceRenameResult, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
 import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
+import { answered, noteAnswer } from './calls-out.js'
 import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
@@ -118,36 +119,6 @@ export function invoke<T>(channel: string, args?: Record<string, unknown>): Prom
   // (P4, `DataVersion`'s edits).
   if (queued !== null) flush()
   return one<T>(channel, args)
-}
-
-// What a call's writes changed reaches the window as change sets (EA6,
-// docs/plans/ea6-every-write-says-what-it-changed.md), and each answer says
-// the last one sent while its call ran. An edit's bump lands every change set
-// up to the last answer heard (`DataVersion`), so its own writes land in its
-// commit, whichever of the answer and the change set came first.
-let upToAnswered = 0
-
-/** The last change set any answer heard so far named: an edit lands every change set up to it. */
-export function answeredUpTo(): number {
-  return upToAnswered
-}
-
-function noteAnswer(upTo: number | null | undefined): void {
-  if (typeof upTo === 'number' && upTo > upToAnswered) upToAnswered = upTo
-}
-
-// Calls sent and not yet answered: the window's check of what it shows
-// (`lib/shown-check.ts`) reads only once none are.
-let inFlight = 0
-
-/** How many calls are waiting for their answers. */
-export function callsInFlight(): number {
-  return inFlight
-}
-
-function answered<T>(call: Promise<T>): Promise<T> {
-  inFlight++
-  return call.finally(() => { inFlight-- })
 }
 
 /** One call, its answer's `upTo` noted. */
