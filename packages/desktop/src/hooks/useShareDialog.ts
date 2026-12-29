@@ -47,6 +47,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
 import { useLasting } from './useLasting.js'
+import { usePublishedView } from './usePublished.js'
 import { useSharePerson, type SharePerson } from './useSharePerson.js'
 
 /** How long a node waits for its relay to hold its room before the window says it can't reach it. */
@@ -105,8 +106,10 @@ export interface ShareWindow {
   setDraft: (value: string) => void
   /** The members' lines, you first. */
   people: Array<{ key: string; line: string; handle: string | null }>
-  /** The field that names someone by their handle; null for someone who can't share the node. */
+  /** The field that names someone by their handle; null for someone who can't share the node, or has no handle of their own. */
   add: SharePerson | null
+  /** The person shares by link alone, with no handle: a way to get one stands in the field's place. */
+  needsHandle: boolean
   /** The field and its button wait, for what `line` says. */
   addDisabled: boolean
   invitations: SharedInvitation[]
@@ -272,6 +275,18 @@ async function copyLink(nodeId: string, newName: string | null, refresh: () => P
   showToast(COPIED_TOAST)
 }
 
+/** Naming someone by their handle, which only an owner with a handle of their own does: whoever they share with sees it (rule 22). */
+function useNaming(
+  nodeId: string,
+  node: SharedNodeDetails | null,
+  { owner, stopped }: Pick<Standing, 'owner' | 'stopped'>,
+  newName: string | null,
+): Pick<ShareWindow, 'add' | 'needsHandle'> {
+  const hasHandle = usePublishedView().accounts.length > 0
+  const add = useSharePerson(nodeId, node, () => keepName(newName))
+  return { add: owner && hasHandle ? add : null, needsHandle: owner && !hasHandle && !stopped }
+}
+
 export function useShareDialog(nodeId: string): ShareWindow {
   const { identity, profile, details, name, reachable, awaited, refresh, alive } = useShareFacts(nodeId)
   const relay = useRelayDown(details, profile, reachable)
@@ -287,7 +302,7 @@ export function useShareDialog(nodeId: string): ShareWindow {
   const unnamed = needsName && draft.trim() === ''
   const canCopy = ready && !stopped && !busy && !relay.down && !unnamed
   const newName = needsName ? draft.trim() : null
-  const add = useSharePerson(nodeId, node, () => keepName(newName))
+  const naming = useNaming(nodeId, node, { owner, stopped }, newName)
 
   const copy = () => {
     if (!canCopy) return
@@ -318,7 +333,7 @@ export function useShareDialog(nodeId: string): ShareWindow {
     draft,
     setDraft,
     people,
-    add: owner ? add : null,
+    ...naming,
     // A node that is shared already takes a person while the relay is away: their grant waits with everything else.
     addDisabled: stopped || unnamed || (node === null && relay.down),
     invitations: node?.invitations ?? [],

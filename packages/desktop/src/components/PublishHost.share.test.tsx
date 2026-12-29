@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { IdentityView, PublishAccount, PublishedView } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW, SHEET_WORDS } from '../../test-support/identity-bridge.js'
+import { openHandleSetup } from '../lib/publish-open.js'
 import { closeSharingDialog, openShare, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { followSharing } from '../services/shared-nodes.js'
 import { PublishHost } from './PublishHost.js'
@@ -22,11 +23,13 @@ interface Stand {
   held?: string | null
   /** The instance can't be reached. */
   away?: boolean
+  /** The instance gives handles only to the people its operator listed, and Ana isn't one. */
+  closed?: boolean
   shared?: Array<{ node: string; owner: string; you: string }>
 }
 
 /** The three services' bridges, with the state each test sets; answers the calls the window made. */
-function stand({ identity = READY_VIEW, accounts = [], held = null, away = false, shared = [] }: Stand): string[] {
+function stand({ identity = READY_VIEW, accounts = [], held = null, away = false, closed = false, shared = [] }: Stand): string[] {
   const calls: string[] = []
   let view = identity
   let holds = accounts
@@ -63,6 +66,7 @@ function stand({ identity = READY_VIEW, accounts = [], held = null, away = false
     },
     publishedClaim: (_: string, handle: string) => {
       calls.push(`claim ${handle}`)
+      if (closed) return Promise.resolve({ ok: false, reason: 'registration-closed', domain: DOMAIN })
       holds = [{ ...ACCOUNT, handle }]
       return Promise.resolve({ ok: true, value: holds[0] })
     },
@@ -99,6 +103,7 @@ const press = async (name: string) => {
 afterEach(() => {
   act(closeSharingDialog)
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -139,6 +144,33 @@ describe('a first Share…', () => {
     await shareNode()
     expect(step()).toBeNull()
     expect(shown()).toBe(NODE)
+  })
+
+  it('goes on by link alone where the instance has to add them first, and asks no more until they want a handle', async () => {
+    const calls = stand({ closed: true })
+    await shareNode()
+    await press('Continue')
+    fireEvent.change(screen.getByLabelText('Handle'), { target: { value: 'ana' } })
+    await press('Claim handle')
+    expect(step()).toContain('aleph.example needs to add you first')
+    await press('Share by link')
+    expect(step()).toBeNull()
+    expect(shown()).toBe(NODE)
+    // The next Share… opens the window at once.
+    act(closeSharingDialog)
+    calls.length = 0
+    act(() => {
+      openShare(NODE)
+    })
+    await settle()
+    expect(shown()).toBe(NODE)
+    expect(calls).toEqual(['look'])
+    act(closeSharingDialog)
+    act(() => {
+      openHandleSetup(NODE)
+    })
+    await settle()
+    expect(step()).toContain('Where do you want your handle?')
   })
 
   it('makes the identity and shows its sheet for someone with nothing set up', async () => {

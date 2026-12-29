@@ -24,12 +24,13 @@ export const DECLINE = 'Decline'
 export const BLOCK = 'Block'
 export const UNBLOCK = 'Unblock'
 export const SHARE_BUTTON = 'Share…'
+export const PEOPLE_BUTTON = 'People…'
 
 export const WITH_ME_EMPTY = 'Nodes people share with you show here.'
 export const BY_ME_EMPTY = 'Nodes you share show here. Right-click a node and choose Share…'
 
 /** The count beside Network, as it is read out. */
-export const requestCount = (count: number): string => (count === 1 ? '1 request' : `${count.toLocaleString('en')} requests`)
+export const waitingCount = (count: number): string => (count === 1 ? '1 new node' : `${count.toLocaleString('en')} new nodes`)
 
 /** After the name of whoever shared a node: "shared it with you. You can edit it." */
 export const requestNote = (request: NetworkRequest): string => `shared it with you. You ${ROLE_WORDS[request.role]} it.`
@@ -55,6 +56,10 @@ export const HANDLE_LABEL = 'Share with'
 export const HANDLE_PLACEHOLDER = '@handle'
 export const OFFERS_LABEL = 'People you share with'
 export const FIRST_TIME = 'You haven’t shared with them before. Press Share if this is who you mean.'
+
+/** In the field's place for someone with no handle of their own, who shares by link. */
+export const NEEDS_HANDLE = 'To share with someone by their handle, you need one too. Without one, send an invitation link.'
+export const GET_HANDLE = 'Get a handle…'
 
 export const inItAlready = (name: string): string => `${name} is in this node already.`
 

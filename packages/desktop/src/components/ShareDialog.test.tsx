@@ -12,8 +12,10 @@ import type {
   SharingState,
 } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW, SHEET_WORDS } from '../../test-support/identity-bridge.js'
+import { publishedCalls } from '../hooks/usePublished.js'
 import { identityCalls } from '../hooks/useIdentity.js'
 import { followSharing } from '../services/shared-nodes.js'
+import { onPublishOpen, type PublishOpen } from '../lib/publish-open.js'
 import { closeSharingDialog, openJoin, showShare } from '../lib/sharing-dialogs.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
 import { SharingDialogs } from './SharingDialogs.js'
@@ -75,6 +77,8 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
     people: [] as NetworkPerson[],
     handles: {} as Record<string, NetworkPerson>,
     refuse: null as NetworkFailure | null,
+    /** Whether Ana holds a handle at an instance. */
+    hasHandle: true,
     answers: {} as { share?: SharingResult; join?: SharingResult },
     calls: [] as Array<[string, ...unknown[]]>,
     /** The questions whether the relay answers, apart from the calls that change something. */
@@ -100,6 +104,17 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
       return Promise.resolve({ ok: true, words: SHEET_WORDS })
     },
     onIdentityChanged: () => () => {},
+    publishedState: () =>
+      Promise.resolve({
+        on: true,
+        defaultInstance: 'aleph.example',
+        accounts: fake.hasHandle ? [{ domain: 'aleph.example', handle: 'ana', author: ANA_PERSON, registration: 'open' }] : [],
+        name: fake.name,
+        changed: [],
+        left: 0,
+        progress: null,
+      }),
+    onPublishedChanged: () => () => {},
     onSharingChanged: (callback: (state: SharingState) => void) => {
       listeners.add(callback)
       return () => listeners.delete(callback)
@@ -208,6 +223,7 @@ const join = () => {
 /** The app's sharing windows mounted, the identity read and the state the main process sends at the load heard, then `open`. */
 async function show(open?: () => void) {
   await identityCalls.refresh()
+  await publishedCalls.state()
   followSharing()
   if (current !== null && [current.nodes, current.joins, current.people].some((held) => held.length > 0)) current.emit()
   render(<SharingDialogs />)
@@ -629,6 +645,21 @@ describe('naming someone in Share…', () => {
     act(fake.emit)
     await settle()
     expect(screen.queryByLabelText('Share with')).toBeNull()
+  })
+
+  it('offers a handle in the field’s place to someone with none, who can still send a link', async () => {
+    const fake = fakeSharing()
+    fake.hasHandle = false
+    await show(shareTrip)
+    expect(screen.queryByLabelText('Share with')).toBeNull()
+    expect(screen.getByText('To share with someone by their handle, you need one too. Without one, send an invitation link.')).toBeTruthy()
+    expect(button('Copy invitation link')).toHaveProperty('disabled', false)
+    const heard: PublishOpen[] = []
+    const stop = onPublishOpen((open) => heard.push(open))
+    fireEvent.click(button('Get a handle…'))
+    stop()
+    expect(heard).toEqual([{ blockId: NODE, at: 'share', forHandle: true }])
+    expect(dialog()).toBeNull()
   })
 
   it('lists a hundred people', async () => {

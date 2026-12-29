@@ -1,0 +1,31 @@
+// Under the title of a node someone shares with this person: whose it is,
+// what they may do in it, and People… (docs/plans/network-1-people.md,
+// section 8; Miguel's word, 2026-12-29). A node of their own has no line,
+// since Share… in its menu says who has it, and nor does a past version,
+// which shares nothing.
+
+import { useHistoryInView } from '../contexts/HistoryContext.js'
+import { useSharedWithYou } from '../hooks/useNetwork.js'
+import { PEOPLE_BUTTON, withMeLine } from '../lib/network-words.js'
+import { openShare } from '../lib/sharing-dialogs.js'
+import '../styles/network.css'
+import { Button } from './buttons/Button.js'
+
+export function SharedPageLine({ blockId }: { blockId: string }) {
+  const node = useSharedWithYou(blockId)
+  const inPast = useHistoryInView()
+  if (node === null || inPast) return null
+  return (
+    <div className="shared-page-line">
+      <span className="network-about">{withMeLine(node)}</span>
+      <Button
+        variant="text"
+        onClick={() => {
+          openShare(blockId)
+        }}
+      >
+        {PEOPLE_BUTTON}
+      </Button>
+    </div>
+  )
+}

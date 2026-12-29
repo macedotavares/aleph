@@ -5,10 +5,11 @@ import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, Share
 import { ANA_PERSON, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
 import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
-import { closeSharingDialog } from '../lib/sharing-dialogs.js'
+import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
 import { followSharing } from '../services/shared-nodes.js'
 import { NetworkView } from './NetworkView.js'
+import { SharedPageLine } from './SharedPageLine.js'
 import { SectionButton } from './SectionButton.js'
 
 // Network (docs/plans/network-1-people.md, step 1a.5): each state the page
@@ -226,14 +227,42 @@ describe('Network', () => {
   })
 })
 
+describe('the line under a shared node’s title', () => {
+  it('says whose it is and what you may do, and People… opens its Share window', () => {
+    const Open = () => <output>{useSharingDialog()?.kind ?? 'none'}</output>
+    render(
+      <>
+        <SharedPageLine blockId={id(1)} />
+        <Open />
+      </>,
+    )
+    expect(screen.queryByText(/can edit/)).toBeNull()
+    tell({ nodes: [fromBea(1, 'Trip plan')] })
+    expect(screen.getByText('Bea Sousa · can edit')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'People…' }))
+    expect(screen.getByRole('status').textContent).toBe('share')
+  })
+
+  it('isn’t there on a node of yours, nor on one that isn’t shared', () => {
+    const { container } = render(
+      <>
+        <SharedPageLine blockId={id(1)} />
+        <SharedPageLine blockId={id(2)} />
+      </>,
+    )
+    tell({ nodes: [node(1, 'Reading list')] })
+    expect(container.textContent).toBe('')
+  })
+})
+
 describe('the sidebar', () => {
-  it('counts the requests beside Network, and not what people you share with sent', () => {
+  it('counts every node that waits beside Network, from people you share with too', () => {
     render(<SectionButton section="network" />)
     expect(screen.getByRole('button').textContent).toBe('Network')
     tell({ requests: [request(1, 'Trip plan'), request(2, 'Garden'), request(3, 'Notes', { ...BEA, known: true })] })
-    expect(screen.getByLabelText('2 requests').textContent).toBe('2')
+    expect(screen.getByLabelText('3 new nodes').textContent).toBe('3')
     tell({ requests: [request(1, 'Trip plan')] })
-    expect(screen.getByLabelText('1 request').textContent).toBe('1')
+    expect(screen.getByLabelText('1 new node').textContent).toBe('1')
   })
 
   function Dot({ open }: { open: boolean }) {
@@ -242,9 +271,8 @@ describe('the sidebar', () => {
 
   it('has a dot while it is hidden and a request came, until it is opened, a restart included', () => {
     const { rerender, unmount } = render(<Dot open={false} />)
-    tell({ requests: [request(3, 'Notes', { ...BEA, known: true })] })
     expect(screen.getByText('none')).toBeTruthy()
-    tell({ requests: [request(1, 'Trip plan')] })
+    tell({ requests: [request(1, 'Trip plan', { ...BEA, known: true })] })
     expect(screen.getByText('dot')).toBeTruthy()
     rerender(<Dot open />)
     expect(screen.getByText('none')).toBeTruthy()

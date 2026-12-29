@@ -9,6 +9,9 @@
 
 import { useEffect } from 'react'
 import { useShareDialog, type ShareWindow } from '../hooks/useShareDialog.js'
+import { GET_HANDLE, NEEDS_HANDLE } from '../lib/network-words.js'
+import { openHandleSetup } from '../lib/publish-open.js'
+import { closeSharingDialog } from '../lib/sharing-dialogs.js'
 import { CANCEL_INVITATION, COPY_LABEL, INVITATION_LINE, NAME_LABEL, SHARE_SENTENCE, shareTitle } from '../lib/sharing-words.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -16,7 +19,7 @@ import { ConfirmDialog } from './ConfirmDialog.js'
 import { ShareAddPerson } from './ShareAddPerson.js'
 import { SharingField } from './SharingField.js'
 
-function ShareBody({ share }: { share: ShareWindow }) {
+function ShareBody({ nodeId, share }: { nodeId: string; share: ShareWindow }) {
   return (
     <>
       <p>{SHARE_SENTENCE}</p>
@@ -26,6 +29,20 @@ function ShareBody({ share }: { share: ShareWindow }) {
         </div>
       )}
       {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} />}
+      {share.needsHandle && (
+        <div className="share-no-handle">
+          <span>{NEEDS_HANDLE}</span>
+          <Button
+            onClick={() => {
+              // The set-up's end shows this window again.
+              closeSharingDialog()
+              openHandleSetup(nodeId)
+            }}
+          >
+            {GET_HANDLE}
+          </Button>
+        </div>
+      )}
       {share.people.length > 0 && (
         <ul className="share-people" aria-label="People">
           {share.people.map((person) => (
@@ -69,11 +86,11 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
   return (
     <ConfirmDialog
       title={shareTitle(share.name)}
-      body={<ShareBody share={share} />}
+      body={<ShareBody nodeId={nodeId} share={share} />}
       confirmLabel={share.owner ? COPY_LABEL : 'Close'}
       cancelLabel={share.owner ? 'Close' : null}
       confirmDisabled={share.owner && !share.canCopy}
-      focusConfirm={share.add === null || (share.addDisabled && !share.needsName)}
+      focusConfirm={!share.needsName && (share.add === null || share.addDisabled)}
       onConfirm={share.owner ? share.copy : onClose}
       onCancel={onClose}
     />

@@ -3,6 +3,7 @@ import { HANDLE_NAME, type InstanceLimits, type PublishingResult } from '@aleph/
 import { publishedCalls } from '../hooks/usePublished.js'
 import { failureLine as identityFailureLine, keyInFours } from '../lib/identity-words.js'
 import { BUTTONS, NAME_RULE, SETUP, SHARE_SETUP, failureLine, identityLine } from '../lib/published-words.js'
+import { shareByLinkAlone } from '../lib/share-by-link.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { Button, type ButtonProps } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -183,7 +184,12 @@ function useSetupSteps({ domain, name, sharing, onDone }: { domain: string; name
     tell('name', null)
     if (await saveName()) onDone()
   })
-  return { words, step, go, typed, setTyped, handle, setHandle, nameDraft, setNameDraft, errors, busy, look, claim, keep, checkHandle }
+  /** On with no handle, by link alone: chosen on a closed instance's step. */
+  const byLink = () => {
+    if (step.step === 'closed') shareByLinkAlone(domain)
+    onDone()
+  }
+  return { words, sharing, byLink, step, go, typed, setTyped, handle, setHandle, nameDraft, setNameDraft, errors, busy, look, claim, keep, checkHandle }
 }
 
 type Steps = ReturnType<typeof useSetupSteps>
@@ -334,6 +340,8 @@ function closedDialog(s: Steps, person: string, domain: string, limits: Instance
     ),
     confirmLabel: BUTTONS.tryAgain,
     cancelLabel: BUTTONS.close,
+    // Sharing by an invitation link needs no handle, so nobody is stopped here (Miguel's word, 2026-12-29).
+    other: s.sharing ? <Button onClick={s.byLink}>{BUTTONS.byLink}</Button> : undefined,
     onConfirm: () => {
       s.go({ step: 'handle', domain, limits })
     },

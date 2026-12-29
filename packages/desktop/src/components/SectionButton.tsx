@@ -1,9 +1,9 @@
-// A main section's button in the sidebar, and the count of the requests that
+// A main section's button in the sidebar, and the count of the nodes that
 // wait beside Network's name (docs/plans/network.md, rule 22).
 
 import { useNavigationContext, type Section } from '../contexts/NavigationContext.js'
 import { useRequestCount } from '../hooks/useNetwork.js'
-import { requestCount } from '../lib/network-words.js'
+import { waitingCount } from '../lib/network-words.js'
 import { SECTION_LABELS } from '../lib/sections.js'
 import { SectionIcon } from './SectionIcon.js'
 
@@ -12,7 +12,7 @@ function RequestCount() {
   const count = useRequestCount()
   if (count === 0) return null
   return (
-    <span className="network-count" aria-label={requestCount(count)}>
+    <span className="network-count" aria-label={waitingCount(count)}>
       {count.toLocaleString('en')}
     </span>
   )

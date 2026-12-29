@@ -28,8 +28,8 @@ export interface NetworkPage {
 
 const byTitle = (a: { title: string }, b: { title: string }): number => a.title.localeCompare(b.title)
 
-/** The requests from people this person hasn't shared with, which are the ones counted. */
-export const strangers = (requests: readonly NetworkRequest[]): NetworkRequest[] => requests.filter((request) => !request.from.known)
+/** The requests from people this person hasn't shared with, which wait for a word. */
+const strangers = (requests: readonly NetworkRequest[]): NetworkRequest[] => requests.filter((request) => !request.from.known)
 
 /** One call at a time: its buttons wait for it, and a toast says why one didn't go through. */
 function useAct(): Pick<NetworkPage, 'busy' | 'act'> {
@@ -72,8 +72,15 @@ export function useNetwork(): NetworkPage {
   }
 }
 
-/** How many nodes wait for this person's word, for the sidebar. */
+/** What the main process says of `node` where someone else shares it with this person; null for any other node. */
+export function useSharedWithYou(node: string): SharedNodeDetails | null {
+  const store = windowSharedNodes()
+  const details = useSyncExternalStore(store.subscribe, () => store.detailsOf(node))
+  return details === undefined || details.owner === details.you ? null : details
+}
+
+/** How many nodes wait to be opened, whoever shares them (Miguel's word, 2026-12-29), for the sidebar. */
 export function useRequestCount(): number {
   const store = windowSharedNodes()
-  return useSyncExternalStore(store.subscribe, () => strangers(store.requests()).length)
+  return useSyncExternalStore(store.subscribe, () => store.requests().length)
 }

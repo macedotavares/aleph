@@ -7,7 +7,6 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { windowSharedNodes } from '../services/shared-nodes.js'
-import { strangers } from './useNetwork.js'
 
 const KEY = 'aleph.requestsSeen'
 
@@ -25,7 +24,7 @@ export function useUnseenRequest(sidebarOpen: boolean): boolean {
   const store = windowSharedNodes()
   const requests = useSyncExternalStore(store.subscribe, () => store.requests())
   const [seen, setSeen] = useState(kept)
-  const rooms = useMemo(() => strangers(requests).map(({ room }) => room), [requests])
+  const rooms = useMemo(() => requests.map(({ room }) => room), [requests])
   const unseen = rooms.some((room) => !seen.includes(room))
   useEffect(() => {
     if (!sidebarOpen || !unseen) return

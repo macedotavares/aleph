@@ -126,6 +126,7 @@ test.describe('sharing with a person', () => {
       await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
       await bound(b)
       await expect(countOf(b)).toHaveCount(0)
+      await expect(b.locator('.shared-page-line')).toContainText(`${ANA} · can edit`)
 
       await bound(a)
       await typeAt(b, FERRY, 'Book the ferry'.length, ' on Friday')
@@ -144,6 +145,7 @@ test.describe('sharing with a person', () => {
       await closeShare(a)
       await row.locator('.outline-item-bullet').first().dblclick()
       await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
+      await expect(a.locator('.shared-page-line')).toHaveCount(0)
 
       // Bea's says whose it is, and opens it.
       await gotoSection(b, 'Network')

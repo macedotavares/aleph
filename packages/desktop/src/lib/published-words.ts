@@ -32,6 +32,7 @@ export const BUTTONS = {
   claiming: 'Claiming…',
   checking: 'Checking…',
   copyKey: 'Copy key',
+  byLink: 'Share by link',
   copied: 'Copied',
   copyLink: 'Copy link',
   openInBrowser: 'Open in browser',
