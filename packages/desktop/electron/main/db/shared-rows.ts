@@ -102,6 +102,14 @@ export function sharedAmong(db: Database, ids: readonly string[]): Map<string, s
 }
 
 /**
+ * The condition that no shared node holds the block `column` names, for a
+ * write a tag's setup sends to every row that carries the tag or copies a row
+ * of its Template: a shared node's rows are the same for everyone in it, and
+ * one person's setup leaves them alone (docs/plans/network.md, rule 35).
+ */
+export const notSharedSql = (column: string): string => `${column} NOT IN (SELECT block_id FROM shared_blocks)`
+
+/**
  * A shared node's room as the index holds it (`shared_rooms`): the key the
  * room is named for, its relay's address and when it was opened. It is what
  * `.aleph/shared/<node>.json` holds in the folder, and the workspace's

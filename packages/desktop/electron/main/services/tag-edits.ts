@@ -29,7 +29,7 @@ import { makesTaskNow, taskStateOf, reconcileBoxes, undoTagTaskSteps, STEP_ROWS 
 import { asRelabel } from '../db/relabel.js'
 import { present, now as clockNow } from '@aleph/shared'
 import { isCalendarTag, settleCalendarTags, settleCalendarTagsOf } from './calendar-tags.js'
-import { askShared, assertNotShared } from './shared-guard.js'
+import { askShared, assertNotShared, sharedNodeOf } from './shared-guard.js'
 
 /**
  * Tag a block, seeding the tag's Template onto it. Its fields come with the
@@ -203,6 +203,11 @@ export function putTagBackSteps(ctx: Ctx, tag: string, items: readonly TagBackIt
     let done = 0
     for (const { blockId, boxes } of items) {
       alone(() => {
+        // The delete took the tag's name off a shared node's row and nothing else, so that alone comes back.
+        if (sharedNodeOf(db, blockId) !== null) {
+          statement(db, 'INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(blockId, tag, clockNow())
+          return
+        }
         const added = addTag(ctx, blockId, tag)
         // A row gone already doesn't keep the rest.
         for (const id of added.seeded) alone(() => void takeAwayMade(ctx, id))

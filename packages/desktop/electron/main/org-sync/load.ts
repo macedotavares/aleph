@@ -1347,7 +1347,7 @@ function runRepairPasses(
   //      sync after this load writes it to the file. Idempotent: a tag with
   //      a colour keeps it.
   ensureTagColors(db)
-
+  fillSharedBlocks(db) // 3c: before 4, which copies no row into a shared node, and 5, which makes no node for a link one holds (./shared-blocks.ts)
   // 4. Broadcast each tag's template. Catches drift from direct org edits and
   //    brings blocks tagged before the template existed up to date.
   //    A tag no block carries still broadcasts when a tag that extends it
@@ -1355,7 +1355,6 @@ function runRepairPasses(
   if (opts.syncTagTemplate) {
     for (const tag of carriedTagsAndAncestors(db)) opts.syncTagTemplate(db, tag, now)
   }
-  fillSharedBlocks(db) // 4b: before pass 5, which makes no node for a link a shared node's row holds (D10, ./shared-blocks.ts)
   settleUnheadedBlocks(db, now, trashedSet, opts.behind, bareNamed)
 
   // 8. Each field row's source: `tag` when a tag of its block binds it,

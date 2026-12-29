@@ -21,6 +21,7 @@ import { ensureTagColors } from './tag-colors.js'
 import { blocksAtOrBelow, lineageOf } from './tag-lineage.js'
 import { COPIED_KINDS, broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
 import { declinesUnder } from './template-declines.js'
+import { withoutShared } from './shared-guard.js'
 
 export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
   const rows = rawAll(ctx.db, 'SELECT block_id, tag, created_at FROM block_tags WHERE block_id = ? AND implied = 0 ORDER BY tag ASC', blockId)
@@ -252,10 +253,13 @@ export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, n
  * block put its `Fields` and `Template` containers, as plain blocks named
  * "Fields" and "Template", on every block tagged with `#`.
  *
+ * A shared node's row takes none (docs/plans/network.md, rule 35).
+ *
  * Returns the top-level copies made, for the caller's undo.
  */
 export function seedLineageTemplates(ctx: Ctx, blockId: string, tag: string, now: number): string[] {
   const { db } = ctx
+  if (withoutShared(db, [blockId]).length === 0) return []
   const copiesOf = (source: string): string[] =>
     rawAll(
       db,

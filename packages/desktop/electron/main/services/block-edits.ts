@@ -3,6 +3,7 @@
 // set in `task-state.ts`.
 
 import { randomUUID } from 'node:crypto'
+import { notSharedSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { touchOwnersOfOwnValue } from './field-edited.js'
 import { pluckGet, rawAll } from './sql-rows.js'
@@ -324,12 +325,13 @@ function followTemplates(ctx: Ctx, w: Written): void {
   // and the bullet-but-no-content rendering bug returns.
   if (priorContent !== undefined && priorContent !== null && priorContent !== content) {
     // Only a copy of the same kind: code never lands in a plain row's
-    // heading, nor a row's text in a code block (C3).
+    // heading, nor a row's text in a code block (C3). None in a shared
+    // node (rule 35, ../db/shared-rows.ts).
     statement(
       db,
       'UPDATE blocks SET content = ?, updated_at = ? ' +
         'WHERE template_source_id = ? AND content = ? AND kind IS ? ' +
-        'AND id NOT IN (SELECT block_id FROM trash)',
+        `AND id NOT IN (SELECT block_id FROM trash) AND ${notSharedSql('id')}`,
     ).run(content, now, id, priorContent, priorKind)
   }
 

@@ -6,6 +6,7 @@
 
 import { meaningUnderNot, searchQueryProblem, type SearchQuery, now as clockNow } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
+import { notSharedSql } from '../db/shared-rows.js'
 import { assertNotShared } from './shared-guard.js'
 
 /** What a node's stored search reads as when it can't run. */
@@ -62,7 +63,7 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
     .prepare(
       'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) ' +
         "SELECT b.id, ?, ? FROM blocks b WHERE b.template_source_id = ? AND b.kind = 'search' " +
-        'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+        `AND b.id NOT IN (SELECT block_id FROM trash) AND ${notSharedSql('b.id')} ` +
         'AND (NOT EXISTS (SELECT 1 FROM block_search_queries q WHERE q.block_id = b.id) ' +
         '  OR (SELECT q.query_json FROM block_search_queries q WHERE q.block_id = b.id) IS ?)',
     )

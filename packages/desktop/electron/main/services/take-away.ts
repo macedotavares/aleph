@@ -31,6 +31,7 @@
 import type { Database } from 'better-sqlite3'
 import { emptyRowText, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
+import { notSharedSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { inField, inFieldSql, ownBelow } from './node-places.js'
 import { moveTrashedRowsOut } from './clones.js'
@@ -144,8 +145,8 @@ function subtree(db: Database, root: string): string[] {
 /**
  * The copies of the subtree's Template rows outside it, each with the copies
  * under it, when every one is as the copying made it, so they go with their
- * source: in one place, no value naming it, none in the trash, and nothing
- * under it but copies of those rows. Null when one is not, and the subtree
+ * source: in one place, no value naming it, none in the trash or in a shared
+ * node, and nothing under it but copies of those rows. Null when one is not, and the subtree
  * then goes to the trash, as a Delete of the row takes the copies nobody
  * edited and leaves the others naming it there.
  */
@@ -163,6 +164,7 @@ function seededCopies(db: Database, own: readonly string[]): string[] | null {
     db,
     `SELECT 1 FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND (
        b.id IN (SELECT block_id FROM trash)
+       OR NOT (${notSharedSql('b.id')})
        OR (SELECT COUNT(*) FROM placements WHERE block_id = b.id) > 1
        OR ${inFieldSql('b.id')})`,
   ).get(JSON.stringify(copies))

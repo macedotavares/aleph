@@ -41,6 +41,7 @@ import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './ta
 import { ensureFieldRow, fieldRowId, nameBasedId } from './tag-fields.js'
 import { deleteTaken } from './taken-rows.js'
 import { reconcileFilingInOrder } from './library-filing.js'
+import { withoutShared } from './shared-guard.js'
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -637,13 +638,17 @@ export function reconcileBoxes(
   return { boxes, fields }
 }
 
-/** Each block's makes-task answer now, for `reconcileBoxes` after a change. */
+/**
+ * Each block's makes-task answer now, for `reconcileBoxes` after a change. A
+ * shared node's rows are left out, so a change to a tag gives them no box and
+ * takes none (docs/plans/network.md, rule 35).
+ */
 export function makesTaskNow(db: Database, blockIds: Iterable<string>): Map<string, boolean> {
   const out = new Map<string, boolean>()
   // With no tag setting tasks, no block is one by its tags, and a change
   // reaching many blocks asks nothing of each (P3).
   const any = anyTagTask(db)
-  for (const id of new Set(blockIds)) out.set(id, any && blockTaskRule(db, id).makesTask)
+  for (const id of new Set(withoutShared(db, [...blockIds]))) out.set(id, any && blockTaskRule(db, id).makesTask)
   return out
 }
 

@@ -56,6 +56,7 @@
 import type { Database } from 'better-sqlite3'
 import { TEMPLATE_KIND } from '@aleph/org'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { notSharedSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { ensureTagContainers } from '../org-sync/load.js'
 import { stubLinksToGone } from '../org-sync/links-to-gone.js'
@@ -330,7 +331,7 @@ function strayCopies(db: Database, now: number, made: readonly string[]): number
   const copies = statement(
     db,
     `SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?)) AND template_source_id IN (SELECT block_id FROM trash)
-       AND id NOT IN (SELECT block_id FROM trash)`,
+       AND id NOT IN (SELECT block_id FROM trash) AND ${notSharedSql('id')}`,
     { pluck: true },
   ).all(JSON.stringify(made)) as string[]
   const places = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', { pluck: true })

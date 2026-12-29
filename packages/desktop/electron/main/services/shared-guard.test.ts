@@ -289,7 +289,6 @@ const CASES: Case[] = [
   { channel: 'remove_tag', args: (t) => ({ blockId: t.id, tag: 'errand' }), refused: true },
   { channel: 'add_tag_to_blocks', args: (t) => ({ tag: 'errand', blockIds: [t.id] }), refused: true },
   { channel: 'remove_tag_from_blocks', args: (t) => ({ tag: 'errand', blockIds: [t.id] }), refused: true },
-  { channel: 'put_tag_back_on_blocks', args: (t) => ({ tag: 'errand', items: [{ blockId: t.id }] }) },
   { channel: 'clear_template_marks', args: (t) => ({ blockIds: [t.id] }) },
   // Properties.
   { channel: 'add_property_value', args: (t) => ({ field: t.field, value: 'East quay', refBlockId: null }), refused: true },
@@ -333,6 +332,7 @@ const EXEMPT: Record<string, string> = {
   // computer, as the tag and the property themselves do until they travel (SN3).
   rename_tag: 'a tag, across the workspace',
   delete_tag: 'a tag, across the workspace',
+  put_tag_back_on_blocks: 'the undo of delete_tag, which took the tag’s name off the row (./shared-tag-setup.test.ts)',
   replace_tag: 'a tag, across the workspace',
   set_tag_color: 'a tag’s setting',
   set_clippings_tag: 'a tag’s setting',

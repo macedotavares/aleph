@@ -2,6 +2,7 @@
 // `search.ts`): the changes a kind refuses, the template copies that follow
 // it, and the labels that follow its name. A leaf of `search.ts`.
 import { CODE_KIND, CONTAINER_KINDS, FORMULA_KIND, QUOTE_KIND, TAGS_BLOCK_ID } from '@aleph/shared'
+import { notSharedSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
@@ -57,7 +58,8 @@ export function followKindChange(ctx: Ctx, blockId: string, current: string | nu
   // A template copy follows its source while nobody edits it (spec §7.1),
   // into a code block and out of one: its text alone following would put
   // code in a plain row's heading. A formula follows too (backlog #1492): a
-  // copy is its own row, so `CHILDREN` and `ABOVE` read its own place.
+  // copy is its own row, so `CHILDREN` and `ABOVE` read its own place. One in
+  // a shared node stays as it is (rule 35, ../db/shared-rows.ts).
   const followers: string[] = []
   const follows = (k: string | null) => k === CODE_KIND || k === 'search' || k === FORMULA_KIND
   if (!follows(current) && !follows(normalized)) return followers
@@ -66,7 +68,7 @@ export function followKindChange(ctx: Ctx, blockId: string, current: string | nu
       ctx.db,
       'SELECT id FROM blocks WHERE template_source_id = ? AND kind IS ? ' +
         'AND content = (SELECT content FROM blocks WHERE id = ?) ' +
-        'AND id NOT IN (SELECT block_id FROM trash)',
+        `AND id NOT IN (SELECT block_id FROM trash) AND ${notSharedSql('id')}`,
       { pluck: true },
     ).all(blockId, current, blockId) as string[]),
   )

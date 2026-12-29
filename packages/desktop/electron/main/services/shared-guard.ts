@@ -67,6 +67,18 @@ export function asSharing<T>(db: Database, run: () => T): T {
 
 const lifted = (db: Database): boolean => (passing.get(db) ?? 0) > 0
 
+/**
+ * Those of `ids` no shared node holds, in their order: the rows a change to a
+ * tag's setup reaches (docs/plans/network.md, rule 35). Every id while the
+ * guard is lifted. A statement that writes them itself has `notSharedSql`
+ * (`../db/shared-rows.ts`).
+ */
+export function withoutShared(db: Database, ids: readonly string[]): string[] {
+  if (ids.length === 0 || lifted(db) || !sharesAny(db)) return [...ids]
+  const shared = sharedAmong(db, ids)
+  return ids.filter((id) => !shared.has(id))
+}
+
 /** Whether `id` is a shared block, or the Shared node that holds the shared nodes. */
 function isShared(db: Database, id: string): boolean {
   return id === SHARED_BLOCK_ID || sharedNodeOf(db, id) !== null

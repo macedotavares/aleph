@@ -146,6 +146,10 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   ensureTagColors(db)
   yield
 
+  // 3c: the blocks the shared nodes' files hold, as the headings written left them (./shared-blocks.ts): pass 4
+  // copies no Template row into one, and pass 5 makes no node for a link one of them holds.
+  fillSharedBlocks(db)
+
   // 4. The broadcast: a tag whose Template changed reaches every block it
   // reaches; any other tag, the blocks read anew that carry it, and the
   // carriers above a template copy read anew, whose missing rows come back.
@@ -180,9 +184,6 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   }
   yield
 
-  // 4b: the blocks the shared nodes' files hold, as the headings written left them (./shared-blocks.ts): pass 5
-  // makes no node for a link one of them holds.
-  fillSharedBlocks(db)
   // 5, 6: a block named with no heading gets a row, in the order a load
   // meets its first link; one nothing names any more goes.
   const stubs = yield* settleNamedSteps(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]), t.scope, t.names)

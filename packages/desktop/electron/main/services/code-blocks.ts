@@ -8,6 +8,7 @@
 
 import { CODE_KIND, labelOf, now as clockNow } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
+import { notSharedSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
 import { assertNotShared } from './shared-guard.js'
@@ -43,7 +44,7 @@ export function setCodeHeader(ctx: Ctx, blockId: string, header: string | null):
     'UPDATE blocks SET code_header = ?, updated_at = ? ' +
       `WHERE template_source_id = ? AND kind = '${CODE_KIND}' AND code_header IS ? ` +
       'AND content = (SELECT content FROM blocks WHERE id = ?) ' +
-      'AND id NOT IN (SELECT block_id FROM trash)',
+      `AND id NOT IN (SELECT block_id FROM trash) AND ${notSharedSql('id')}`,
   ).run(next, now, blockId, row.code_header, blockId)
   ctx.requestOrgSync()
 }

@@ -15,6 +15,7 @@ import { setDatePropertyValue } from './date-values.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { fieldRowId } from './tag-fields.js'
 import { stripOrgLinks } from './org-links.js'
+import { withoutShared } from './shared-guard.js'
 
 /** The node an option default names, `[[id:X][Label]]`, or null for text. */
 function optionTarget(raw: string): string | null {
@@ -104,7 +105,8 @@ export function applyFieldDefaults(ctx: Ctx, blockId: string, tag: string): stri
  * The blocks already tagged whose field a newly set default would fill
  * (TASKS.md, your answer of 2026-10-13): live blocks carrying a tag that
  * binds the field, itself or through a tag it extends, with the field empty
- * and not taken off. None for a Today or Now default, which says when the
+ * and not taken off, and in no shared node (docs/plans/network.md, rule 35).
+ * None for a Today or Now default, which says when the
  * tag went on and has no answer for a block tagged long ago; Block created
  * fills each block's own date.
  */
@@ -117,14 +119,14 @@ function blocksToFill(ctx: Ctx, propertyId: string): { def: Def; blocks: string[
   const tags = (db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[])
     .filter(tag => effectiveFieldIds(db, tag).includes(propertyId))
   if (tags.length === 0) return { def: d, blocks: [] }
-  const blocks = (db
+  const tagged = db
     .prepare(
       'SELECT DISTINCT block_id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?)) AND implied = 0 ' +
         'AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY block_id',
     )
     .pluck()
-    .all(JSON.stringify(tags)) as string[])
-    .filter(id => waitsForDefault(r, id, propertyId))
+    .all(JSON.stringify(tags)) as string[]
+  const blocks = withoutShared(db, tagged).filter(id => waitsForDefault(r, id, propertyId))
   return { def: d, blocks }
 }
 

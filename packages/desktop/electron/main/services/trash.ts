@@ -33,7 +33,7 @@ import { isFieldNameTaken } from './property-definitions.js'
 import { isNameHeldOnHolders } from './properties-anchor.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 import { now as clockNow } from '@aleph/shared/clock'
-import { askShared, assertNotInsideShared, assertNotShared } from './shared-guard.js'
+import { askShared, assertNotInsideShared, assertNotShared, withoutShared } from './shared-guard.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   assertNotShared(ctx, [blockId])
@@ -99,6 +99,7 @@ function* subtreeOnce(root: string, childrenOf: Statement): Generator<string> {
  *   - It has a child whose `template_source_id` is NULL (user-added).
  *   - It has more than one placement (cloned/referenced from elsewhere).
  *   - It is referenced by a property value (`block_property_values.ref_block_id`).
+ *   - A shared node holds it (docs/plans/network.md, rule 35).
  * The recursion ensures that when the user removes a deep template
  * subtree, copies of every node in that subtree get evaluated, not
  * just the directly-deleted root.
@@ -124,8 +125,8 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
   )
   const trash = statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
   for (const src of subtreeOnce(sourceId, childrenOf)) {
-    // Copies of `src` that aren't already trashed.
-    for (const copy of copiesOf.all(src) as string[]) {
+    // Copies of `src` that aren't already trashed, and no shared node holds.
+    for (const copy of withoutShared(db, copiesOf.all(src) as string[])) {
       // Multi-placement: the copy is referenced from another spot
       // (clone or @-mention reify target). Don't cascade.
       if (((placementCountOf.get(copy) as number | undefined) ?? 0) > 1) continue

@@ -19,6 +19,7 @@ import { statement } from '../db/statements.js'
 import { insertBlocksIndexedInBulk } from './full-text.js'
 import { declinedBy } from './template-declines.js'
 import { copyTrailQuestion } from './trail-question.js'
+import { withoutShared } from './shared-guard.js'
 
 /**
  * The kinds a Template row's copy keeps, as an SQL list: a code block's, a
@@ -289,7 +290,8 @@ export function broadcastTemplate(
       JSON.stringify(targets),
     ) as string[],
   )
-  if (trashed.size > 0) targets = targets.filter(id => !trashed.has(id))
+  // Nor does a shared node's row take any (rule 35, ./shared-guard.ts).
+  targets = withoutShared(db, targets).filter(id => !trashed.has(id))
   // The rows each block keeps out, whose copies you took out of it
   // (docs/plans/template-rows-you-delete.md): neither they nor anything
   // under them is copied again.
