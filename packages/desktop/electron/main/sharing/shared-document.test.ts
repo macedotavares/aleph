@@ -7,7 +7,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   formulaStoredText,
   FILE_FORMULA_OPTIONS,
@@ -59,6 +59,7 @@ const roots: string[] = []
 const open: SharedDocument[] = []
 
 afterEach(() => {
+  vi.useRealTimers()
   for (const document of open.splice(0)) document.close()
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
@@ -283,6 +284,24 @@ describe('the rows a document changed since a point', () => {
     expect(document.changedSince(document.point())).toEqual([])
     expect(document.changedSince([{ peer: '99', counter: 4 }])).toBeNull()
     expect(newDocument(3n).changedSince(kept)).toBeNull()
+  })
+})
+
+describe('when a change was made', () => {
+  it('is kept every ten seconds of one person’s typing, and reaches another copy with it (SN5)', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: CREATED })
+    const document = seeded(7n)
+    const row = rowId(0)
+    // A quarter of an hour of typing, a word every six seconds: one change, by Loro's own rule.
+    for (let word = 1; word <= 150; word++) {
+      vi.setSystemTime(CREATED + word * 6000)
+      document.setTextFrom(row, `Book the ferry${' now'.repeat(word)}`, null)
+    }
+    const heard = new loro.LoroDoc()
+    heard.import(copyOf(document, 9n).snapshot())
+    const times = [...heard.getAllChanges().values()].flat().map((change) => change.timestamp - CREATED / 1000)
+    expect(Math.max(...times.slice(1).map((at, i) => at - (times[i] ?? 0)))).toBeLessThanOrEqual(12)
+    expect(times.at(-1)).toBeGreaterThan(880)
   })
 })
 

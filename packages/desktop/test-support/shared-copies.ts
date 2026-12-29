@@ -45,6 +45,8 @@ export interface SharedHub {
   nothingShared(): HubWindow
   /** The row's text as the main process's document holds it. */
   mainText(id: string): string
+  /** When each change the main process's document holds was made, in seconds, the seed's left out. */
+  mainChangeTimes(): number[]
   /** Wait until every update and presence sent has been heard. */
   settle(): Promise<void>
 }
@@ -167,6 +169,11 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
       const text: unknown = record instanceof loro.LoroMap ? record.get(SHARED_TEXT) : null
       return text instanceof loro.LoroText ? text.toString() : ''
     },
+    mainChangeTimes: () =>
+      [...main.getAllChanges().values()]
+        .flat()
+        .filter((change) => change.peer !== '1')
+        .map((change) => change.timestamp),
     async settle() {
       // A few turns for the editors' observers to write and send, then until every update has been heard.
       for (let i = 0; i < 3 || (inFlight > 0 && i < 50); i++) await new Promise((r) => setTimeout(r, 0))

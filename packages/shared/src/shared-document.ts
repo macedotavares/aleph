@@ -22,6 +22,14 @@ export const SHARED_LISTS = 'lists'
 export const SHARED_MEMBERS = 'members'
 /** The key of a row's text in its record. */
 export const SHARED_TEXT = 'text'
+/**
+ * The seconds a person's typing goes on as one of Loro's changes, each kept
+ * with its time and its writer: how closely a shared node's History can tell
+ * what was written when (SN5). Loro's own 1,000 would make a quarter of an
+ * hour of typing one change with one time, and a node shared like that can't
+ * be put right later, so every copy that writes sets this from the first.
+ */
+export const SHARED_CHANGE_SECONDS = 10
 
 /**
  * The marks a shared row's text carries (D3): the five emphases, inline code

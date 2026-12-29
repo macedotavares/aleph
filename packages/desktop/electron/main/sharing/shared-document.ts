@@ -22,6 +22,7 @@ import {
   fromSharedText,
   markChanges,
   SHARED_BLOCKS,
+  SHARED_CHANGE_SECONDS,
   SHARED_LISTS,
   SHARED_MEMBERS,
   SHARED_TEXT,
@@ -68,6 +69,7 @@ export interface OwnSpan {
 const sameConfig = (doc: Loro.LoroDoc): Loro.LoroDoc => {
   doc.configTextStyle(SHARED_TEXT_STYLES)
   doc.setRecordTimestamp(true)
+  doc.setChangeMergeInterval(SHARED_CHANGE_SECONDS)
   return doc
 }
 

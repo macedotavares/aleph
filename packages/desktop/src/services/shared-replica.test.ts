@@ -67,6 +67,23 @@ describe('the window copy of a shared node', () => {
     expect(hub.mainText(CALL)).toBe('Call the old harbour office')
   })
 
+  it('dates what is typed every ten seconds, so History can tell when (SN5)', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.window()
+    const row = await opened(w)
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-23T10:15:00Z') })
+    try {
+      for (let word = 1; word <= 20; word++) {
+        vi.setSystemTime(Date.parse('2026-12-23T10:15:00Z') + word * 6000)
+        row.write(plain(`Call the harbour office${' now'.repeat(word)}`), null)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+    // A word every six seconds for two minutes: two words to a change, and one change by Loro's own rule.
+    expect(hub.mainChangeTimes()).toHaveLength(10)
+  })
+
   it('writes marks with the text, and the other window reads them', async () => {
     const hub = sharedHub(ROWS)
     const a = await opened(hub.window())
