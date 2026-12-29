@@ -144,6 +144,7 @@ describe('the words of a reference', () => {
   it('names the toolbar’s entries and the instances’ group as section 4.8 does', () => {
     expect(Object.values(words.MENU)).toEqual([
       'Open link',
+      'Open on the web',
       'Copy address',
       'Show node',
       'Hide node',

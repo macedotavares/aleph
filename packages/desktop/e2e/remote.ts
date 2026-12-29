@@ -188,6 +188,9 @@ export const mainRow = (page: Page, of: string): Locator => mainPane(page).locat
 /** The block of row `of` in the main pane: the row and everything drawn under it. */
 export const mainItem = (page: Page, of: string): Locator => mainPane(page).locator(`.outline-item:has(> .outline-item-row[data-row-block-id="${of}"])`).first()
 
+/** The node's own text in row `of`, which is that node and has no link's look once its editor closes. */
+export const placedIn = (page: Page, of: string): Locator => mainRow(page, of).locator('.clone-pill').first()
+
 /** The pill of the reference in row `of`. */
 export const pillIn = (page: Page, of: string): Locator => mainRow(page, of).locator('.web-link, .auto-link').first()
 
@@ -226,8 +229,16 @@ export async function openToolbar(page: Page, of: string): Promise<void> {
   await expect(toolbarOf(page)).toBeVisible()
 }
 
-/** What the pill of row `of` draws as its name: the current name over it, or the file's. */
+/** The caret right of the node row `of` is: pressed, then → out of it. */
+export async function caretBeside(page: Page, of: string): Promise<void> {
+  await placedIn(page, of).click()
+  await page.keyboard.press('ArrowRight')
+}
+
+/** What row `of` draws as the node's name: its own text on a row that is the node, else the pill's current name over it, or the file's. */
 export async function drawnName(page: Page, of: string): Promise<string> {
+  const placed = placedIn(page, of)
+  if ((await placed.count()) > 0) return (await placed.textContent()) ?? ''
   return pillIn(page, of).evaluate((pill) => {
     const after = getComputedStyle(pill, '::after').content
     if (after !== 'none' && after !== '' && after !== 'normal') return JSON.parse(after) as string

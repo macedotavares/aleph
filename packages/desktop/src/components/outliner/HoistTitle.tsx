@@ -473,7 +473,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             }}
           />
         )}
-        {mark !== null && <PublishedMark blockId={blockId} {...mark} />}
+        {mark !== null && <PublishedMark blockId={blockId} words {...mark} />}
         <ReleaseMark blockId={blockId} />
       </BlockTitleText>
       {chips.image !== null && <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} onClose={chips.closeImage} />}

@@ -1020,14 +1020,52 @@
 }
 
 .btn.published-mark.is-changed {
+  color: var(--accent);
+}
+
+.btn.published-mark.is-changed:not(.btn--icon) {
   width: auto;
   padding: 0 var(--space-1);
   gap: var(--space-1);
   font-size: var(--type-caption-size);
-  color: var(--accent);
 }
 
-/* "Release changes…", which comes with the accent and never at rest. */
+/* What a row says in words, after its text and its tags in their run of
+   lines (`RowWords`): each as tall as a tag, centred on its line as a tag is,
+   and wrapping whole. The space before them is where the line may break. */
+.row-words {
+  font-size: 0;
+  word-spacing: var(--space-2);
+}
+
+.row-words > .chip,
+.row-words > .btn {
+  height: 19px;
+  margin-block: calc((var(--type-body-size) * var(--type-body-leading) - 19px) / 2);
+  font-size: var(--type-caption-size);
+  vertical-align: top;
+  white-space: nowrap;
+  word-spacing: normal;
+}
+
+/* At a line's start it stands on the text's edge, so it has no room of its own around it. */
+.row-words > .row-words-release {
+  padding: 0;
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
+.row-words > .row-words-release:hover:not(:disabled) {
+  background: none;
+  color: var(--accent-hover);
+}
+
+.row-words > .chip + .btn {
+  margin-inline-start: var(--space-2);
+}
+
+/* "Release changes…" on a page's title and its path, which comes with the accent and never at rest. */
 .published-mark-words {
   white-space: nowrap;
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
@@ -1050,10 +1088,8 @@
    4.6): the published mark's button and ink at rest, Fluent's person_circle in
    place of the globe. A state that isn't "shown" or "reading" stands back in
    the faint ink, a mark only, since the line under the row carries the words
-   (D176). The ink tweens over `quick` (motion rule 6). It keeps the row's
-   right edge while the row's box hugs its text, as the count does. */
+   (D176). The ink tweens over `quick` (motion rule 6). */
 .btn.remote-mark {
-  margin-left: auto;
   opacity: 0.55;
   transition:
     opacity var(--motion-quick) var(--ease-out),

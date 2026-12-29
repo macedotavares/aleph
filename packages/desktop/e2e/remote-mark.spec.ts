@@ -18,6 +18,7 @@ import {
   ANA,
   EMPTY,
   READING_ENV,
+  SENTENCE,
   WITHIN,
   drawnName,
   freshSite,
@@ -28,6 +29,7 @@ import {
   markOf,
   pasteAtEnd,
   pillIn,
+  placedIn,
   readerWorkspace,
   rowLine,
   startRemote,
@@ -157,29 +159,33 @@ async function check(page: Page, of = EMPTY): Promise<void> {
   throw new Error('Check for changes never read the node again')
 }
 
-test('the pill’s mark and the row’s mark are centred on the name, with the file’s name and with a current name drawn over it, in both themes', async () => {
+test('the mark of a row that is the node, and the one of a link that mentions it, are centred on the name, before and after a rename, in both themes', async () => {
   const ws = await launchWith(workspace(), { env: READING_ENV })
   const { page, app } = ws
   try {
     await toHome(page)
+    // A sentence that mentions the node, for the pill a link to it is.
+    await pasteAtEnd(page, app, SENTENCE, `${remote.ana.proxy.origin}/@${ANA.handle}/${NODE}`)
+    await expect.poll(() => rowLine(ws.dir, SENTENCE), { timeout: WITHIN }).toContain(ana.author)
     await pasteNode(page, app, ws.dir)
-    const pill = pillIn(page, EMPTY)
+    const pill = pillIn(page, SENTENCE)
     const label = pill.locator('.web-link-label')
+    const placed = placedIn(page, EMPTY)
     for (const theme of THEMES) {
       await setTheme(page, theme)
       holdCentred(`the pill’s mark on the file’s name, ${theme}`, await pillMarkInk(page, pill), await textInk(page, label, 'OK 2026'))
-      holdCentred(`the row’s mark on the file’s name, ${theme}`, await elementInk(page, markOf(page, EMPTY)), await textInk(page, label, '2026'))
+      holdCentred(`the row’s mark on the node’s name, ${theme}`, await elementInk(page, markOf(page, EMPTY)), await textInk(page, placed, '2026'))
     }
 
     await ana.rename(NODE, 'NEW 2027')
     await check(page)
     await expect.poll(() => drawnName(page, EMPTY), { timeout: WITHIN }).toBe('NEW 2027')
+    await expect.poll(() => drawnName(page, SENTENCE)).toBe('NEW 2027')
     await page.mouse.move(2, 2)
     for (const theme of THEMES) {
       await setTheme(page, theme)
-      const name = await drawnNameInk(page, pill)
-      holdCentred(`the pill’s mark on the current name, ${theme}`, await pillMarkInk(page, pill), name)
-      holdCentred(`the row’s mark on the current name, ${theme}`, await elementInk(page, markOf(page, EMPTY)), name)
+      holdCentred(`the pill’s mark on the current name, ${theme}`, await pillMarkInk(page, pill), await drawnNameInk(page, pill))
+      holdCentred(`the row’s mark on the current name, ${theme}`, await elementInk(page, markOf(page, EMPTY)), await textInk(page, placed, '2027'))
     }
   } finally {
     await ws.close()
@@ -195,7 +201,7 @@ test('the node’s box, its tag chip and a state’s line sit on the text beside
     // The paste's yes reaches the row naming a node Ana never published.
     await expect(stateLineOf(page, GONE)).toHaveText(`${remote.ana.proxy.domain} has no node at this address.`, { timeout: WITHIN })
     await expect(markOf(page, GONE)).toHaveClass(/is-faint/)
-    const label = pillIn(page, EMPTY).locator('.web-link-label')
+    const label = placedIn(page, EMPTY)
     const box = mainRow(page, EMPTY).locator('.task-checkbox.is-remote')
     const chip = mainRow(page, EMPTY).locator('.remote-tag')
     await expect(box).toHaveAttribute('aria-checked', 'true')

@@ -1,13 +1,14 @@
 // Copy link (backlog #2186): which link it is, and who the toast says it opens for.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SharedNodeDetails } from '@aleph/shared'
+import { referenceAddress, type SharedNodeDetails } from '@aleph/shared'
 
 const details = new Map<string, SharedNodeDetails>()
 const told: string[] = []
 vi.mock('../services/shared-nodes.js', () => ({ windowSharedNodes: () => ({ detailsOf: (id: string) => details.get(id) }) }))
 vi.mock('../lib/toast.js', () => ({ showToast: (text: string) => told.push(text) }))
 vi.mock('../lib/shared-ipc.js', () => ({ shareIpc: { network: () => Promise.resolve({ ok: true, link: 'https://garden.example/@alice/n#link' }) } }))
+vi.mock('../services/public-node-page.js', () => ({ pageOf: (id: string) => Promise.resolve(id === 'placed' ? `remote:garden.example/${CARLA}/n` : id) }))
 vi.mock('./usePublished.js', () => ({ publishedCalls: { publicLink: () => Promise.resolve('https://garden.example/@alice/n') } }))
 vi.mock('./useShareState.js', () => ({ insideSharedNode: (id: string) => id === 'inside' }))
 
@@ -68,6 +69,12 @@ describe('Copy link', () => {
 
   it('is the public address of a node that only has readers', async () => {
     expect(await copy('n', 'garden.example')).toEqual(['https://garden.example/@alice/n', 'Link copied. Anyone with it can view.'])
+  })
+
+  it('is the node’s address for a row that is someone’s public node', async () => {
+    const [link, told] = await copy('placed')
+    expect(link).toBe(referenceAddress({ domain: 'garden.example', author: CARLA, id: 'n' }))
+    expect(told).toBe('Link copied. Anyone with it can view.')
   })
 
   it('opens for whoever has the node, in one that is somebody else’s or a row of a shared one', async () => {

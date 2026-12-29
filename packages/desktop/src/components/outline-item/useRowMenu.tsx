@@ -19,7 +19,7 @@ import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 import type { useRowGestures } from './useRowGestures'
 import type { useRowContent } from './useRowContent'
-import { PROTECTED_IDS, offersOnAPin, offersReadOnly } from './row-shared'
+import { PROTECTED_IDS, offersOnAPin, offersOnTheirNode, offersReadOnly } from './row-shared'
 
 export function useRowMenu(
   props: OutlineItemProps,
@@ -62,6 +62,7 @@ export function useRowMenu(
     linkCardKey,
     linkCardOpen,
     openNote,
+    placedText,
     publishedFact,
     renameChip,
     rowLinks,
@@ -232,7 +233,7 @@ export function useRowMenu(
     onWrap,
     onUnwrap,
     deleteAs: rowGestures?.deleteAs,
-    offers: readOnly ? offersReadOnly : isPinRow ? offersOnAPin : rowGestures?.menuOffers,
+    offers: readOnly ? offersReadOnly : isPinRow ? offersOnAPin : placedText !== null ? offersOnTheirNode : rowGestures?.menuOffers,
     editorRef: divRef,
     extraItems: menuChipRef.current
       ? [

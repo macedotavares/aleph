@@ -75,6 +75,7 @@ import { editorTextOf } from '../../lib/built-row.js'
 import { shownFormula } from '../../lib/formula-text.js'
 import { pressCardBlank } from '../LaidOutChildren.js'
 import { PublishedMark, usePublishedPresence } from './PublishedMark.js'
+import { RowWords } from './RowWords.js'
 
 export function useRowContent(
   props: OutlineItemProps,
@@ -628,6 +629,8 @@ export function useRowContent(
   const publishedFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
   const mark = usePublishedPresence(decoration.published ? publishedFact : undefined)
   const publishedMark = mark !== null ? <PublishedMark blockId={item.block.id} {...mark} /> : null
+  const inShared = decoration.shared?.root === true
+  const rowWords = inShared || mark !== null ? <RowWords blockId={item.block.id} shared={inShared} domain={mark?.domain} /> : null
   // The name is kept in the editor, unsaved, so the user can change it; this says why it did not stick.
   const nameTakenChip =
     nameTaken !== null ? (
@@ -847,7 +850,7 @@ export function useRowContent(
   // line of words.
   // A row that is another person's node shows that node's tags after its own (backlog #2196).
   const nodeTags = fromStructure.remote?.tags ?? []
-  const inlineTags = shownTags.length + nodeTags.length > 0 && decoration.contentCell === null && !isCodeKind
+  const inlineTags = (shownTags.length + nodeTags.length > 0 || rowWords !== null) && decoration.contentCell === null && !isCodeKind
   // A pill row's widget stands in the text cell where the editor would, its
   // tags after it.
   const pillInCell = isPill && !isEditingPill
@@ -875,6 +878,7 @@ export function useRowContent(
         onRemove={removeShownTag}
       />
       {nodeTags.length > 0 && <RowTagChips tags={nodeTags} built={undefined} pillCaret={false} onOpen={navigateToTag} neutral />}
+      {rowWords}
     </>
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
@@ -953,6 +957,7 @@ export function useRowContent(
     nameTakenChip,
     publishedFact,
     publishedMark,
+    rowWords,
     lightbox,
     linkCardKey,
     linkCardOpen,

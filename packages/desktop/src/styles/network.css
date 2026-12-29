@@ -52,11 +52,17 @@
   gap: var(--space-5);
 }
 
-/* Buttons at a row's end stand on the row's first text line, as its marks do. */
-.network-outline .outline-item-row > .network-actions {
-  align-self: flex-start;
-  margin: calc(var(--row-first-line-center) - 8px) 0 0 auto;
-  padding-left: var(--space-3);
+/* A listed node's buttons end the line over it, as the Trash's do, so its text
+   has the row's whole width (backlog #2190). */
+.references-entry-about > .network-actions {
+  flex: none;
+  color: var(--ink);
+}
+
+/* That line says who can open the node, so the row's own marks would say it twice. */
+.references-entry-row > .outline-item > .outline-item-row > .published-mark,
+.references-entry-row > .outline-item > .outline-item-row > .block-decoration-chips > .published-mark {
+  display: none;
 }
 
 /* Whose a node is leads the line over it. */
@@ -74,7 +80,11 @@
   font-size: var(--type-caption-size);
 }
 
+/* The three answers stand under the words, which keep the width. */
 .network-request {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
   padding: var(--space-3);
   background: var(--surface-sunken);
 }

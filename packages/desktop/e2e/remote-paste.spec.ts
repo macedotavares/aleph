@@ -33,6 +33,7 @@ import {
   TITLES,
   WITHIN,
   caretAtEnd,
+  caretBeside,
   drawnRow,
   fileText,
   freshSite,
@@ -45,6 +46,7 @@ import {
   openToolbar,
   pasteAtEnd,
   pillIn,
+  placedIn,
   publishAna,
   publishRui,
   readerWorkspace,
@@ -110,6 +112,9 @@ test('a page address pasted into an empty row makes the row Ana’s list, and th
     // Its editor closed, it opens the first time, with its 12 books under it.
     await editorOf(page, AFTER).click()
     await expect.poll(() => nodeRowTexts(page, EMPTY), { timeout: WITHIN }).toEqual(TITLES)
+    // The row reads as any other: the node's text, and no link.
+    await expect(placedIn(page, EMPTY)).toHaveText('Reading list')
+    await expect(pillIn(page, EMPTY)).toHaveCount(0)
     // A book opened shows its three notes.
     const book = drawnRow(page, EMPTY, ana.author, present(BOOKS[0]))
     await book.locator('.outline-item-bullet').click()
@@ -192,7 +197,7 @@ test('pasted inside a sentence the reference is a pill, and Show node opens Ana�
   }
 })
 
-test('typing in Ana’s rows, a press on her ticked box, Tab and Enter change nothing; a word beside the pill takes her rows away', async () => {
+test('typing in Ana’s rows, a press on her ticked box, Tab and Enter change nothing; a word beside the node takes her rows away', async () => {
   const ws = await launchWith(readerWorkspace(), { env: READING_ENV })
   const { page, app } = ws
   try {
@@ -216,8 +221,8 @@ test('typing in Ana’s rows, a press on her ticked box, Tab and Enter change no
     await expect(box).toHaveAttribute('aria-checked', 'true')
     expect(fileText(ws.dir)).toBe(before)
 
-    // A word beside the pill: the row mentions the node, so Ana's rows leave and the pill stays.
-    await caretAtEnd(page, EMPTY)
+    // A word beside the node: the row mentions it, so Ana's rows leave and the node is a link.
+    await caretBeside(page, EMPTY)
     await page.keyboard.type(' later')
     await expect.poll(() => rowLine(ws.dir, EMPTY)).toBe(`*** ${anaLink()} later`)
     await expect(mainItem(page, EMPTY).locator('.remote-rows')).toHaveCount(0)

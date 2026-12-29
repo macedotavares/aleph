@@ -14,12 +14,14 @@ import { MARK } from '../../lib/published-words.js'
 // the node's facts name the instance it is published on. It sits on the
 // row's first line, centred from `--row-first-line-center` as the reference
 // count is, in the secondary ink at the count's rest opacity; the accent's
-// filled globe says the notes changed since, with the words "Release
-// changes…" beside it (backlog #2170). A press opens the Share window, which
-// says what readers would get before anything goes out. A node anyone with its
+// filled globe says the notes changed since. The words "Release changes…"
+// stand beside it on the page's title (backlog #2170); a row has them after
+// its text (`RowWords`), since nothing with words stands beside a row's text.
+// A press opens the Share window, which says what readers would get before
+// anything goes out. A node anyone with its
 // link can open has the link's mark in the globe's place, from the moment the
 // link opens it, so whoever writes in it knows before anyone has come
-// (backlog #2193), and takes the same words (`LinkMark`).
+// (backlog #2193).
 //
 // Its motion (design-system, Motion): it arrives over `base` when the node is
 // published on a row already on screen, and leaves over `quick` when it is
@@ -84,26 +86,32 @@ export function usePublishedPresence(fact: MarkFact): MarkPresence | null {
 
 interface PublishedMarkProps extends MarkPresence {
   blockId: string
+  /** The words beside the globe, once the notes changed: where the mark has room of its own. */
+  words?: boolean
 }
 
 /** The class a phase adds: the fade it plays. */
 const PHASE_CLASS: Record<MarkPhase, string> = { rest: '', arrive: ' is-arriving', leave: ' is-leaving' }
 
-export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkProps) {
+export function PublishedMark({ blockId, domain, phase, onLeft, words = false }: PublishedMarkProps) {
   // The view's answer for the node, changed or in step; a leaving mark asks with the instance it had.
   const state = usePublishedState(blockId, domain)
   const changed = state === 'changed'
+  const opensByLink = useOpenByLink(blockId) !== null
   const label = changed ? MARK.changed : MARK.inStep
+  const says = words && changed
   // The words show the way; the tooltip says why.
   const look = `published-mark${changed ? ' is-changed' : ''}${PHASE_CLASS[phase]}`
+  // One mark a row: the link's says more (`LinkButton`).
+  if (opensByLink && !words) return null
   return (
     <Button
       variant="ghost"
       size="small"
-      iconOnly={!changed}
+      iconOnly={!says}
       className={look}
       title={label}
-      aria-label={changed ? undefined : label}
+      aria-label={says ? undefined : label}
       tabIndex={phase === 'leave' ? -1 : undefined}
       onMouseDown={keepFocus}
       onClick={(e) => {
@@ -115,24 +123,19 @@ export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkP
       }}
     >
       <Icon name="globe" size={16} filled={changed} />
-      {changed && <ReleaseWords />}
+      {says && <ReleaseWords />}
     </Button>
   )
 }
 
 const ReleaseWords = () => <span className="published-mark-words">{MARK.release}</span>
 
-/** The same words on a node of yours that people read by its link, while they don't have your latest; nothing for any other. */
+/** The same words on the page of a node of yours that people read by its link, while they don't have your latest; nothing for any other. */
 export function ReleaseMark({ blockId }: { blockId: string }) {
   return useReadersBehind(blockId) ? <ReleaseButton blockId={blockId} icon="link" /> : null
 }
 
-/** At a row: the link's mark on a node anyone with its link can open, or those words. */
-export function LinkMark({ blockId }: { blockId: string }) {
-  return useReadersBehind(blockId) ? <ReleaseButton blockId={blockId} icon="link" /> : <LinkButton blockId={blockId} />
-}
-
-/** The mark itself: its tooltip says what the link lets people do, and a press opens the Share window. */
+/** The link's mark, on a node anyone with its link can open: its tooltip says what the link lets people do, and a press opens the Share window. */
 export function LinkButton({ blockId }: { blockId: string }) {
   const open = useOpenByLink(blockId)
   if (open === null) return null
@@ -154,7 +157,7 @@ export function LinkButton({ blockId }: { blockId: string }) {
 }
 
 /** Focus stays where it is, and the row's own listeners (the marquee, a drag) don't take the press. */
-function keepFocus(e: MouseEvent): void {
+export function keepFocus(e: MouseEvent): void {
   e.preventDefault()
   e.stopPropagation()
 }

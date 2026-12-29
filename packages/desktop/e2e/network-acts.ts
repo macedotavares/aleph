@@ -46,10 +46,10 @@ export async function openListed(person: Person, node: string): Promise<void> {
   await listed(person, node).locator('.outline-item-bullet').click()
 }
 
-/** By me's Share… on a node's row: the Share window, where its owner reads who has it. */
+/** By me's Share… over a node's row: the Share window, where its owner reads who has it. */
 export async function shareListed(person: Person, node: string): Promise<void> {
   await section(person, 'Network')
-  await button(listed(person, node), 'Share…').click()
+  await button(entry(person, node), 'Share…').click()
   await expect(dialog(person)).toBeVisible()
 }
 
@@ -137,4 +137,37 @@ export async function follow(person: Person, handle: string): Promise<void> {
   await person.page.getByRole('radio', { name: 'Public' }).click()
   await person.page.locator('.network-follow input').fill(handle)
   await person.page.keyboard.press('Enter')
+}
+
+/** The person's window made `width` wide. */
+export const narrow = (person: Person, width: number): Promise<void> =>
+  person.app.evaluate(({ BrowserWindow }, w) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    window?.setSize(w, window.getSize()[1] ?? 800)
+  }, width)
+
+/**
+ * The rows on screen whose text gives up room to what stands after it in the row, each with what that is. An icon or a
+ * count may stand there, in a column of its own; words never do, since they take their width from every line of the text.
+ */
+export function squeezedRows({ page }: Pick<Person, 'page'>): Promise<string[]> {
+  return page.evaluate(() => {
+    /** Two columns: a mark's, and the reference count's. */
+    const COLUMNS = 64
+    const out: string[] = []
+    for (const row of document.querySelectorAll<HTMLElement>('.app-main .outline-item-row')) {
+      const cell = row.querySelector<HTMLElement>(':scope > .block-title-cell')
+      if (cell === null || row.getClientRects().length === 0) continue
+      const after = [...row.children].filter(
+        (el): el is HTMLElement => el instanceof HTMLElement && (cell.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      )
+      const beside = after.filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().left >= cell.getBoundingClientRect().right - 1)
+      const words = beside.map((el) => el.innerText.trim()).filter((text) => /\p{L}/u.test(text))
+      const taken = Math.round(row.getBoundingClientRect().right - cell.getBoundingClientRect().right)
+      const name = cell.innerText.trim().slice(0, 40)
+      if (words.length > 0) out.push(`${name}: “${words.join(' ')}” beside it`)
+      else if (taken > COLUMNS) out.push(`${name}: ${String(taken)} px of its row`)
+    }
+    return out
+  })
 }

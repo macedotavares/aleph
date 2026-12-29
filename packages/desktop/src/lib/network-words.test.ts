@@ -11,9 +11,9 @@ describe('the line over a node in By me', () => {
     expect(byMeLine(node({ audience: 'link-edit' }), 'changed')).toBe('Anyone with the link can edit')
   })
 
-  it('says whether whoever only reads has the latest, by the link or on the public page', () => {
+  it('says that whoever only reads has the latest, by the link or on the public page, and leaves waiting changes to the row’s Release changes…', () => {
     expect(byMeLine(node({ audience: 'link-view', released: { at: 0, changed: 0 } }), undefined)).toBe('Anyone with the link can view · up to date')
-    expect(byMeLine(node({ audience: 'everyone' }), 'changed')).toBe('Everyone can view · changes not released')
+    expect(byMeLine(node({ audience: 'everyone' }), 'changed')).toBe('Everyone can view')
     expect(byMeLine(undefined, 'in-step')).toBe('Everyone can view · up to date')
     expect(byMeLine(undefined, undefined)).toBe('Everyone can view')
   })

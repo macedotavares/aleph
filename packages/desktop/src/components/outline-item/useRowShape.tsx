@@ -24,7 +24,7 @@ import { useBlock } from '../../hooks/useBlock.js'
 import { useOpenElsewhere } from '../../hooks/useOpenElsewhere.js'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import { withSharedChip } from './SharedMarks.js'
+import { withLinkMark } from './SharedMarks.js'
 import { blockTitleText } from '../../lib/render-links.js'
 import { useSpellcheck } from '../../lib/spellcheck.js'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -104,7 +104,7 @@ export function useRowShape(props: OutlineItemProps) {
         ],
       }
     }
-    return withSharedChip(d)
+    return withLinkMark(d)
   })()
   /** The row's text and its properties are read and not written: a read-only outline's, and those of a node this person can only view. */
   const readOnly = outlineReadOnly || shapedDecoration.shared?.viewed === true

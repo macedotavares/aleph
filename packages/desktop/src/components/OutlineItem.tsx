@@ -236,6 +236,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     pillModeActive,
     placedText,
     publishedMark,
+    rowWords,
     quoteTools,
     removeShownTag,
     renameChip,
@@ -771,6 +772,7 @@ function OutlineItemRow(props: OutlineItemProps) {
               <BlockReferenceBadge placementId={item.placement.id} blockId={item.block.id} referenceCount={badgeCount} />
             )}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
+            {!inlineTags && rowWords}
             {publishedMark}
             {remote?.mark}
             {nameTakenChip}

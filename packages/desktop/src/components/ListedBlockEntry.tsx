@@ -29,7 +29,7 @@ interface ListedBlockEntryProps {
   note?: string | undefined
   // A line over the row in its path's place: whose a node in Network is, and when it was released.
   about?: ReactNode
-  // Buttons at the row's end, always shown: Share… in Network.
+  // Buttons at the end of that line, never beside the row's text: Share… in Network.
   end?: ReactNode
   // Whether the row can be dragged out of the list: a node shared with you, into your outline.
   draggable?: boolean | undefined
@@ -56,7 +56,7 @@ function ListedBlockEntryRow({
   end,
   draggable = false,
   menuExtras,
-  showBreadcrumb = about === undefined,
+  showBreadcrumb = about === undefined && end === undefined,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
@@ -70,7 +70,12 @@ function ListedBlockEntryRow({
   return (
     <div className="references-entry">
       {showBreadcrumb && <EntryPath ancestors={entry.ancestors} node={entry.block.id} onNavigate={handleBreadcrumbClick} />}
-      {about !== undefined && <div className="references-entry-about">{about}</div>}
+      {(about !== undefined || end !== undefined) && (
+        <div className="references-entry-about">
+          <span className="references-entry-about-words">{about}</span>
+          {end}
+        </div>
+      )}
       <div className="references-entry-row">
         <OutlineItem
           item={entry}
@@ -105,7 +110,7 @@ function ListedBlockEntryRow({
             </Button>
           ) : note !== undefined ? (
             <span className="references-entry-note">{note}</span>
-          ) : end}
+          ) : undefined}
         />
       </div>
     </div>

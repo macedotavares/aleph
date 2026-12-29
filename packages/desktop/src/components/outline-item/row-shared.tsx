@@ -200,7 +200,10 @@ export interface OutlineItemProps {
 /** The row menu's entries on a pin itself: all but Delete, which Unpin stands for. */
 export const offersOnAPin = (id: string): boolean => id !== 'delete'
 
-const READ_ONLY = new Set(['copy-link', 'link-Open link', 'link-Copy address'])
+/** A row that is someone's public node leaves Share… out: the node is theirs to share, and Copy link passes it on. */
+export const offersOnTheirNode = (id: string): boolean => id !== 'share'
+
+const READ_ONLY = new Set(['copy-link', 'link-Open link', 'link-Open on the web', 'link-Copy address'])
 
 /** The entries on a read-only row whose surface gives it a menu, as a trashed entry's: the surface's own, and what changes nothing (backlog #2156). */
 export const offersReadOnly = (id: string): boolean => READ_ONLY.has(id) || id.startsWith('extra-')

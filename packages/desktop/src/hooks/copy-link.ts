@@ -7,6 +7,7 @@ import { failureWords, LINK_COPIED, linkCopied } from '../lib/network-words.js'
 import { openPublish } from '../lib/publish-open.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
+import { pageOf } from '../services/public-node-page.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { publishedCalls } from './usePublished.js'
 import { insideSharedNode } from './useShareState.js'
@@ -33,8 +34,10 @@ async function copyPublicLink(id: string, domain: string): Promise<void> {
 
 /** A row's or a page's Copy link. `published` is the instance the node is public on. */
 export async function copyLink(id: string, published: string | undefined): Promise<void> {
-  if (isRemoteRowId(id)) {
-    const theirs = parseRemoteRowId(id)
+  // A row that is someone's public node copies that node's address, as its page does.
+  const page = await pageOf(id)
+  if (isRemoteRowId(page)) {
+    const theirs = parseRemoteRowId(page)
     if (theirs !== null) await put(referenceAddress(theirs), LINK_COPIED.public)
     return
   }

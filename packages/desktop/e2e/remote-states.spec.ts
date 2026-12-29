@@ -28,6 +28,7 @@ import {
   TITLES,
   WITHIN,
   caretAtEnd,
+  caretBeside,
   drawnName,
   drawnRow,
   fileText,
@@ -42,6 +43,7 @@ import {
   openToolbar,
   pasteAtEnd,
   pillIn,
+  placedIn,
   publishAna,
   readerWorkspace,
   requests,
@@ -146,28 +148,30 @@ test('a renamed list draws its new name in a row and in a page’s title, and th
     await expect.poll(() => drawnName(page, SECOND)).toBe('Books of 2026')
     expect(rowLine(ws.dir, EMPTY)).toBe(`*** ${anaLink()}`)
     // The pill's own text, which a save writes, stays the file's name.
-    await expect(pillIn(page, EMPTY).locator('.web-link-label')).toHaveText('Reading list')
+    await expect(pillIn(page, SECOND).locator('.web-link-label')).toHaveText('Reading list')
 
-    // A save of the row while the pill shows the new name: a word typed beside it, and taken away.
-    await caretAtEnd(page, EMPTY)
+    // A save of the row while it shows the new name: a word typed beside the node, and taken away, which leaves the row the node.
+    await caretBeside(page, EMPTY)
     await page.keyboard.type(' x')
     await expect.poll(() => rowLine(ws.dir, EMPTY)).toBe(`*** ${anaLink()} x`)
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Backspace')
     await expect.poll(() => rowLine(ws.dir, EMPTY)).toBe(`*** ${anaLink()}`)
     await editorOf(page, AFTER).click()
+    await expect(placedIn(page, EMPTY)).toHaveText('Books of 2026')
 
-    // Update name, offered while the names differ, writes the new name as one step, and goes.
-    await openToolbar(page, EMPTY)
+    // Update name on a mention, offered while the names differ, writes the new name as one step, and goes.
+    const mention = (name?: string): string => `*** Notes on ${name === undefined ? anaLink() : anaLink(name)}`
+    await openToolbar(page, SECOND)
     await toolbarOf(page).locator('[data-action="link.update-name"]').click()
-    await expect.poll(() => rowLine(ws.dir, EMPTY)).toBe(`*** ${anaLink('Books of 2026')}`)
+    await expect.poll(() => rowLine(ws.dir, SECOND)).toBe(mention('Books of 2026'))
     await page.keyboard.press('Escape')
-    await openToolbar(page, EMPTY)
+    await openToolbar(page, SECOND)
     await expect(toolbarOf(page).locator('[data-action="link.check"]')).toBeVisible()
     await expect(toolbarOf(page).locator('[data-action="link.update-name"]')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await page.keyboard.press('ControlOrMeta+z')
-    await expect.poll(() => rowLine(ws.dir, EMPTY)).toBe(`*** ${anaLink()}`)
+    await expect.poll(() => rowLine(ws.dir, SECOND)).toBe(mention())
 
     // The page of the row that mentions the list: its title draws the current name too.
     await mainPane(page).locator(`.outline-item-row[data-row-block-id="${SECOND}"] .outline-item-bullet`).first().dblclick()

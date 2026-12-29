@@ -41,7 +41,7 @@ import {
   type SharedRowReads,
 } from '../../hooks/useSharedNode.js'
 import type { Decoration, SharedDecoration } from '../../lib/decoration.js'
-import { LinkMark } from './PublishedMark.js'
+import { LinkButton } from './PublishedMark.js'
 import '../../styles/shared.css'
 
 /** How long a caret's flag shows after it moves, in milliseconds (step 8's table). */
@@ -99,19 +99,10 @@ function UnsentMark({ count }: { count: number | null }) {
   )
 }
 
-/** What a node's row says of it when the person can't change it: that it is no longer shared, or that they can only read it. Its own page says so under the title (`SharedPageLine`). */
-function SharedChip({ node }: { node: string }) {
-  const view = useSharedNode(node)
-  if (view === null || view.owner || (!view.ended && view.lock !== 'none')) return null
-  return <span className="chip chip--muted row-inline-chip">{view.ended ? 'No longer shared' : 'Can view'}</span>
-}
-
-/** `decoration` with the shared node's own chip after the others; every other row's as it came. */
-export function withSharedChip(decoration: Decoration): Decoration {
+/** `decoration` with the mark of a shared node that its link opens after its chips; every other row's as it came. What a row says in words follows its text (`RowWords`). */
+export function withLinkMark(decoration: Decoration): Decoration {
   const { shared, trailingChips } = decoration
-  return shared?.root === true
-    ? { ...decoration, trailingChips: [...trailingChips, <SharedChip key="shared" node={shared.node} />, <LinkMark key="link" blockId={shared.node} />] }
-    : decoration
+  return shared?.root === true ? { ...decoration, trailingChips: [...trailingChips, <LinkButton key="link" blockId={shared.node} />] } : decoration
 }
 
 /** The bullet's marks for a row whose decoration says it is a shared node itself; undefined for every other row. */

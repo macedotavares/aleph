@@ -84,7 +84,8 @@ function keptItems(kept: KeptPageRef[], inPlace: WebLinkMenuArgs['inPlace'], kee
  * A reference's group, while reading is on (docs/plans/n5-remote-nodes.md,
  * 4.6), in the toolbar's order: Open link, Copy address, Show node or Hide
  * node where the surface has a portal, Check for changes, Update name while
- * the file's name differs from the node's, and Remove link.
+ * the file's name differs from the node's, and Remove link. A row that is the
+ * node itself (`usePlacedNode`) takes two: Open on the web and Check for changes.
  */
 function remoteItems(
   url: string,
@@ -93,6 +94,8 @@ function remoteItems(
   unlinkable: HTMLElement | null,
   removeLink: (pill: HTMLElement) => Promise<void>,
 ): Array<{ icon: LineIcon; label: string; onSelect: () => void }> {
+  // A row that is the node draws no pill and has the node's rows under it, and its Copy link copies this address.
+  if (unlinkable === null) return [entry('open', MENU.openNode, () => void openUrl(url)), entry('arrow_sync', MENU.check, remote.check)]
   const items = openAndCopy(url)
   if (inPlace !== undefined) {
     items.push(

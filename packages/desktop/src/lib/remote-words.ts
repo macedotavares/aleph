@@ -124,6 +124,8 @@ export const cutHint = (most: number): string => `Aleph shows the first ${digits
 /** The toolbar's and the menu's entries on a reference. */
 export const MENU = {
   open: 'Open link',
+  /** On a row that is the node, which reads as no link. */
+  openNode: 'Open on the web',
   copy: 'Copy address',
   show: 'Show node',
   hide: 'Hide node',

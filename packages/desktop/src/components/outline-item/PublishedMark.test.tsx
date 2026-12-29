@@ -5,6 +5,7 @@ import { refreshPublished } from '../../services/published-data-service.js'
 import { onPublishOpen, type PublishOpen } from '../../lib/publish-open.js'
 import { MARK } from '../../lib/published-words.js'
 import { PublishedMark, usePublishedPresence, type MarkFact } from './PublishedMark.js'
+import { RowWords } from './RowWords.js'
 
 // The published mark (docs/plans/n4-publish.md, 4.12 and step 13): how a row
 // holds it as its node's fact comes and goes, which fade each change plays,
@@ -114,9 +115,9 @@ describe('PublishedMark', () => {
     expect(heard).toEqual([{ blockId: NODE, domain: DOMAIN }])
   })
 
-  it('says the notes changed since, in words and the accent’s filled globe', async () => {
+  it('says the notes changed since, in words on a title and the accent’s filled globe', async () => {
     await viewWith([NODE])
-    const { container } = render(<PublishedMark blockId={NODE} domain={DOMAIN} phase="rest" onLeft={() => {}} />)
+    const { container } = render(<PublishedMark blockId={NODE} domain={DOMAIN} phase="rest" onLeft={() => {}} words />)
     const mark = screen.getByRole('button', { name: MARK.release })
     expect(mark.classList.contains('is-changed')).toBe(true)
     expect(mark.title).toBe(MARK.changed)
@@ -126,6 +127,27 @@ describe('PublishedMark', () => {
     await viewWith([])
     const plain = render(<PublishedMark blockId={NODE} domain={DOMAIN} phase="rest" onLeft={() => {}} />)
     expect(plain.container.querySelector('path')?.getAttribute('d')).not.toBe(filled)
+  })
+
+  it('is an icon alone at a row’s end, whose words follow the row’s text', async () => {
+    await viewWith([NODE])
+    render(<PublishedMark blockId={NODE} domain={DOMAIN} phase="rest" onLeft={() => {}} />)
+    const mark = screen.getByRole('button', { name: MARK.changed })
+    expect(mark.textContent).toBe('')
+    expect(mark.className).toBe('btn btn--ghost btn--small btn--icon published-mark is-changed')
+    cleanup()
+
+    const heard: PublishOpen[] = []
+    const stop = onPublishOpen((open) => heard.push(open))
+    render(<RowWords blockId={NODE} shared={false} domain={DOMAIN} />)
+    fireEvent.click(screen.getByRole('button', { name: MARK.release }))
+    stop()
+    expect(heard).toEqual([{ blockId: NODE, domain: DOMAIN }])
+    cleanup()
+
+    await viewWith([])
+    const { container } = render(<RowWords blockId={NODE} shared={false} domain={DOMAIN} />)
+    expect(container.textContent.trim()).toBe('')
   })
 
   it('plays the fade of its phase, and a leaving mark takes no press and ends with its fade', async () => {

@@ -3633,6 +3633,11 @@ span.file-chip-thumb {
 .block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip])) {
   max-width: fit-content;
 }
+/* Nor do the marks at the row's end, whose room the cell gives back. */
+.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip])) ~ .published-mark,
+.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip])) ~ .remote-mark {
+  margin-left: auto;
+}
 .block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip]))::before,
 .outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-editor-input:focus > .inline-link[data-selected='true'])::before {
   content: '';
@@ -6536,13 +6541,21 @@ span.file-chip-thumb {
    and size, its words on the row's text edge. */
 .references-entry-about {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--space-3);
+  column-gap: var(--space-4);
   padding: 2px 0 0 24px;
   margin-bottom: calc(-1 * var(--space-1));
   color: var(--ink-muted);
   font-size: var(--type-caption-size);
+}
+
+/* The words wrap in their own room; the buttons after them keep the line's end. */
+.references-entry-about-words {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  column-gap: var(--space-3);
 }
 
 .btn.references-load-more {

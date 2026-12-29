@@ -196,7 +196,9 @@ export function byMeLine(node: SharedNodeDetails | undefined, state: PublishPlan
   const who = widerWords(audience)
   if (who === null) return null
   // Whoever writes in it reads it as it is written: a release is for readers.
-  const readers = readersHave(audience === 'everyone' ? state : node?.released === undefined ? undefined : stateOf(node.released))
+  const has = audience === 'everyone' ? state : node?.released === undefined ? undefined : stateOf(node.released)
+  // Changes that wait are said by the row's own "Release changes…" (`RowWords`).
+  const readers = has === 'changed' ? null : readersHave(has)
   return `${who.charAt(0).toUpperCase()}${[who.slice(1), readers].filter((part) => part !== null).join(' · ')}`
 }
 
