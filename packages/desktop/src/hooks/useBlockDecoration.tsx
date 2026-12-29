@@ -9,7 +9,7 @@
 
 import { useMemo } from 'react'
 import { calendarLabel, dateBlockLabel, type Block, type BlockKind, type BlockRole, type Placement } from '@aleph/shared'
-import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
+import { usePropertyType } from '../contexts/PropertyDefinitionsContext.js'
 import { applyOverrides, defaultsFor, sharedOf, type Decoration } from '../lib/decoration.js'
 import { useSharedRoles } from './useSharedNode.js'
 import { getBlockRole } from '../lib/block-role.js'
@@ -34,7 +34,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
 } {
   // One map for the whole app, so "is this a property definition" costs
   // nothing per row and does not depend on where the row is rendered.
-  const definitionTypes = usePropertyDefinitionTypes()
+  const propertyType = usePropertyType(input.block.id)
   // The shared nodes, from context: empty where nothing is shared (step 8).
   const sharedRoles = useSharedRoles()
   return useMemo(() => {
@@ -44,7 +44,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
       input.ancestorIds,
       input.parentKind,
       // Unknown until the first fetch lands; the role falls back to position.
-      definitionTypes === null ? undefined : definitionTypes.has(input.block.id),
+      propertyType === undefined ? undefined : propertyType !== null,
     )
     let decoration: Decoration = defaultsFor(role)
 
@@ -92,9 +92,8 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     input.ancestorIds.join('|'),
     input.parentKind,
     input.overrides,
-    // The map is replaced, never mutated, when definitions change — a new
-    // property's row has to re-derive its role when the set arrives.
-    definitionTypes,
+    // A new property's row has to re-derive its role when the definitions arrive.
+    propertyType,
     sharedRoles,
   ])
 }

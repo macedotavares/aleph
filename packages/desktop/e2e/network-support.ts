@@ -40,6 +40,15 @@ const WALKS = [
   heading(4, 'There is no bad weather, only the wrong coat', id(25), ':KIND: quote\n'),
 ].join('')
 
+/** The properties of her nodes, one of each type. */
+const PROPERTIES = [
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005'),
+  heading(3, 'from', id(41), ':TYPE: free\n'),
+  heading(3, 'when', id(42), ':TYPE: date\n:MULTI: false\n'),
+  heading(3, 'kilometres', id(43), ':TYPE: number\n:MULTI: false\n'),
+  heading(3, 'dogs', id(44), ':TYPE: boolean\n:MULTI: false\n'),
+].join('')
+
 const ALICE = `${HOME}${heading(3, 'Notes on fermentation', FERMENT)}${heading(4, 'Salt: two parts in a hundred, by weight', id(11))}${heading(
   4,
   'Kimchi',
@@ -48,7 +57,7 @@ const ALICE = `${HOME}${heading(3, 'Notes on fermentation', FERMENT)}${heading(4
   5,
   'Feed the starter the night before',
   id(15),
-)}${WALKS}`
+)}${WALKS}${PROPERTIES}`
 
 const BOB = `${HOME}${heading(3, 'Garden jobs', id(21))}${heading(4, 'Prune the fig', id(22))}${heading(3, 'Recipes to try', id(23))}`
 

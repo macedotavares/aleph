@@ -130,6 +130,7 @@ export function headOf(db: Db, reference: RemoteReference): RemoteHead {
     name: signed === null ? null : remoteName(signed.block.content),
     author: authorFor(db, reference),
     readAt: node.readAt,
+    ...(signed === null ? {} : { released: signed.block.published_at }),
     ...(node.since === null ? {} : { since: node.since }),
   }
 }
@@ -220,6 +221,10 @@ async function readAuthor(db: Db, client: RemoteClient, author: PublicKeyHex, do
     readAt: now,
   })
 }
+
+/** Reads who wrote the node, for a copy whose rows were read before its own block: at most once in `FRESH_MS`, as above. */
+export const readAuthorOf = (db: Db, { author }: RemoteReference, reader: Reader, domain: string): Promise<void> =>
+  readAuthor(db, reader.clientOf(domain), author, domain, reader.now())
 
 // --- refusals ----------------------------------------------------------------
 

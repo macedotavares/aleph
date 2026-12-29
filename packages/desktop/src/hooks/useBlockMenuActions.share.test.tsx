@@ -21,7 +21,7 @@ const facts = vi.hoisted((): { calendar: boolean | undefined; tag: boolean; defi
 vi.mock('../contexts/DataVersion.js', () => ({ useDataVersion: () => ({ bump: () => {} }) }))
 vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ navigateToGraphFocused: () => {} }) }))
 vi.mock('../contexts/HistoryContext.js', () => ({ useHistory: () => ({ state: null, openHistory: () => {} }) }))
-vi.mock('../contexts/PropertyDefinitionsContext.js', () => ({ usePropertyDefinitionTypes: () => facts.definitions }))
+vi.mock('../contexts/PropertyDefinitionsContext.js', () => ({ usePropertyType: (id: string) => (facts.definitions.has(id) ? 'free' : null) }))
 vi.mock('../contexts/TagColorsContext.js', () => ({ useTagColorsContext: () => ({ byId: new Map() }) }))
 vi.mock('./usePinnedBlocks.js', () => ({ useIsPinned: () => false }))
 vi.mock('./useTagColors.js', () => ({ useIsTagBlock: () => facts.tag }))

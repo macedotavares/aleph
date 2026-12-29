@@ -32,7 +32,7 @@ import {
 import type { ClientOf } from './client.js'
 import type { Own } from './own.js'
 import { NodeIndexes, type NodeChange } from './indexes.js'
-import { contentOf, hasCopy, headOf, readHead, readUnder, underOf, type Reader, type UnderRead } from './read.js'
+import { contentOf, hasCopy, headOf, readAuthorOf, readHead, readUnder, underOf, type Reader, type UnderRead } from './read.js'
 import type { Placed } from './placed.js'
 import { resolve } from './resolve.js'
 import { blockOf, childrenOf, dropUnasked, nodeOf, openRemoteDb, touchNode } from './store.js'
@@ -340,7 +340,10 @@ class RemoteReading implements RemoteService {
     const key = `${keyOf(reference)}/${parentId}`
     const domain = domainOf(db, reference)
     const before = shownOf(headOf(db, reference))
-    const read = await this.turns.run(key, domain, () => readUnder(db, reference, parentId, this.reader))
+    const read = await this.turns.run(key, domain, async () => {
+      const [rows] = await Promise.all([readUnder(db, reference, parentId, this.reader), readAuthorOf(db, reference, this.reader, domain)])
+      return rows
+    })
     // The service may have closed while the read waited.
     if (this.stopped()) return null
     if (read !== null) {

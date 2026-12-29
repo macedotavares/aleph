@@ -1,8 +1,8 @@
+import { withRemoteIcons } from './remote-icons.js'
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, remoteIdIn, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceRenameResult, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
-import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
-import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
+import type { LongWriteProgress, OriginChange, ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
@@ -113,7 +113,7 @@ export function invoke<T>(channel: string, args?: Record<string, unknown>): Prom
   // A past version's reads come from git, slower than the index's.
   if (atVersion !== null) return answered(window.aleph.invoke<T>(channel, { ...(args ?? {}), atVersion }))
   // A read of another person's node may wait for its instance, so it goes alone: the reader's rows never wait with it.
-  if (BATCHED.has(channel)) return remoteIdIn(args) === null ? send<T>(channel, args) : one<T>(channel, args)
+  if (BATCHED.has(channel)) return remoteIdIn(args) === null ? send<T>(channel, args) : one<T>(channel, args).then(withRemoteIcons)
   // The reads made before it in this tick go first: calls reach the main
   // process in the order made, so a read made before an edit never holds it
   // (P4, `DataVersion`'s edits).

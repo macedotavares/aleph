@@ -18,12 +18,14 @@ import {
   DEPTH_MOST,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
+  QUOTE_KIND,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   canonicalTagName,
   formatOrgLink,
   parseReferenceAddress,
   remoteNamedId,
+  remotePartId,
   remoteRowId,
   withWebLinks,
   type RemoteReference,
@@ -95,13 +97,13 @@ class Headings {
       return
     }
     this.placed.add(id)
-    if (signed === undefined) this.words(id, unshown ?? '', level)
+    if (signed === undefined) this.words(this.rowId(id), unshown ?? '', level)
     else this.shown(signed, level)
   }
 
   /** A row that is Aleph's words about the author's node, in place of what can't be shown of it. */
   private words(id: string, text: string, level: number): void {
-    this.rows.push({ ...plainOrgBlock(text, level), id: this.rowId(id) })
+    this.rows.push({ ...plainOrgBlock(text, level), id })
   }
 
   private shown(signed: SignedBlock, level: number): void {
@@ -113,6 +115,8 @@ class Headings {
       createdAt: Date.parse(signed.block.created_at),
       updatedAt: Date.parse(signed.block.updated_at),
       note: row.note ?? '',
+      // A quote is drawn apart and starts nothing. A block of any other kind shows its text (`rows.ts`).
+      kind: signed.block.kind === QUOTE_KIND ? QUOTE_KIND : null,
       icon: row.icon,
       tags: row.tags.map((name) => this.tag(name)).filter((name) => name !== ''),
       properties: typedFieldsOf(signed, this.reference).flatMap((field) => {
@@ -123,7 +127,7 @@ class Headings {
     if (level - 3 >= DEPTH_MOST) return
     for (const child of signed.block.children ?? []) this.place(child, level + 1)
     const end = this.copy.ends.get(id)
-    if (end !== undefined) this.words(`${id}.~end`, end, level + 1)
+    if (end !== undefined) this.words(remotePartId(this.rowId(id), 'end'), end, level + 1)
   }
 
   all(): OrgBlock[] {
@@ -158,6 +162,20 @@ function emptyIndex(): Db {
   return db
 }
 
+/** Gives each text a value holds, a block the loader made for it, the id of its place among its row's values: the author's, and the same in a newer copy. */
+function nameValues(db: Db): void {
+  const values = db
+    .prepare(
+      `SELECT v.ref_block_id AS made, p.block_id || '.~' || (ROW_NUMBER() OVER (PARTITION BY p.block_id ORDER BY p.rowid, v.position) - 1) AS id
+         FROM block_property_values v JOIN block_properties p ON p.id = v.property_id
+        WHERE p.block_id LIKE 'remote:%'`,
+    )
+    .all() as Array<{ made: string | null; id: string }>
+  const block = db.prepare("UPDATE blocks SET id = ? WHERE id = ? AND id NOT LIKE 'remote:%'")
+  const value = db.prepare('UPDATE block_property_values SET ref_block_id = ? WHERE ref_block_id = ?')
+  for (const { made, id } of values) if (made !== null && block.run(id, made).changes > 0) value.run(id, made)
+}
+
 /** The index of the node `reference` names, made from the copy kept of it. */
 export function nodeIndex(reference: RemoteReference, copy: NodeCopy): Ctx {
   const headings = new Headings(reference, copy)
@@ -167,5 +185,9 @@ export function nodeIndex(reference: RemoteReference, copy: NodeCopy): Ctx {
   // A tagged row is filed in the Library as the reader's are; here the Library is nobody's, and a path through it would say otherwise.
   db.prepare("DELETE FROM placements WHERE parent_id = ? AND block_id LIKE 'remote:%'").run(LIBRARY_BLOCK_ID)
   db.prepare("UPDATE placements SET id = block_id || '@' || parent_id WHERE block_id LIKE 'remote:%'").run()
+  db.transaction(() => {
+    db.pragma('defer_foreign_keys = ON')
+    nameValues(db)
+  })()
   return { db, requestOrgSync: () => {}, pastVersion: true }
 }

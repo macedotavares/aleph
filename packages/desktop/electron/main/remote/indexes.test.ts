@@ -6,7 +6,8 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { FRESH_MS, PROPERTIES_BLOCK_ID, remotePropertiesId, remoteRowId, type BlockWithPlacement } from '@aleph/shared'
+import { FRESH_MS, remotePropertiesId, remoteRowId, type BlockWithPlacement } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { startProxiedInstance, type ProxyInstance } from '../../../test-support/proxy-instance.js'
 import { BOOKS, LIST, NOTES } from '../../../test-support/reading-list.js'
@@ -100,11 +101,23 @@ describe('a read of another person’s node', () => {
 
   it('answers with the properties a node names, and with the list of them, from the node’s index', async () => {
     const [book] = BOOKS
-    const [rating] = await call<Array<{ key: string; propertyType: string; propertyId: string }>>('get_block_properties', { blockId: at(book ?? '') })
+    const [rating] = await call<Array<{ key: string; propertyType: string; propertyId: string; values: Array<{ refBlockId: string }> }>>(
+      'get_block_properties',
+      {
+        blockId: at(book ?? ''),
+      },
+    )
+    expect(await call('get_block', { id: rating?.values[0]?.refBlockId })).toMatchObject({ content: '5' })
     expect(rating).toMatchObject({ key: 'Rating', propertyType: 'number' })
     expect(await rowsOf(remotePropertiesId(at(book ?? '')))).toEqual(['Rating'])
     expect(await call('get_block', { id: rating?.propertyId })).toMatchObject({ content: 'Rating' })
-    expect(await call('get_block_breadcrumbs', { blockId: rating?.propertyId })).toMatchObject({ ancestors: [PROPERTIES_BLOCK_ID] })
+    // Its page stands under the node that names it, no page of the reader's.
+    const path = [SHARED_BLOCK_ID, at(book ?? '')]
+    expect(await call('get_block_breadcrumbs', { blockId: rating?.propertyId })).toMatchObject({
+      ancestors: path,
+      ancestorEntries: path.map((blockId) => ({ blockId })),
+    })
+    expect(await call('get_block_ancestors', { blockId: rating?.propertyId })).toEqual(path)
   })
 
   it('answers again after the app opened anew, from the copy, for a row, a property and a tag', async () => {

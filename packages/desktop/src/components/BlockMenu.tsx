@@ -13,7 +13,7 @@ import type { PromptRendering } from '../hooks/useRequiredFieldPrompt.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
-import { refreshShareState } from '../hooks/useShareState.js'
+import { menuKeeps, refreshShareState } from '../hooks/useShareState.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { useMoveTo, useBringBackOn, fromToday } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
@@ -268,7 +268,7 @@ export function BlockMenu({
     onUnwrap: batch ? undefined : onUnwrap,
     onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
     setFieldEntries,
-    offers,
+    offers: (id: string) => offers?.(id) !== false && menuKeeps(blockId, id),
   }
   const offer = useId()
   useProvideActions(`row-menu:${offer}`, () => {

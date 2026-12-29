@@ -7,7 +7,7 @@ import { HOME_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
-  type ActivityVia, dateOfId, present,
+  type ActivityVia, dateOfId, isRemoteRowId, present,
   now, nowDate, weekStartOf } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { localDataService } from '../services/local-data-service.js'
@@ -171,6 +171,8 @@ function viewReport(view: AppView, via: ActivityVia): ActivityReport {
   const at = now()
   // The review is no page: the log counts no time on it.
   if (view.type === 'review') return { kind: 'view', at, via, block: null }
+  // Another person's node is none of this graph's: its page counts as Network's.
+  if (view.type === 'block' && isRemoteRowId(view.blockId)) return { kind: 'view', at, via, block: null, section: 'network' }
   if (view.type === 'block') {
     return { kind: 'view', at, via, block: view.blockId, stack: view.hoistStack, pathFrom: view.pathFrom }
   }

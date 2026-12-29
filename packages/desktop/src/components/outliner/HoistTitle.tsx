@@ -2,7 +2,17 @@ import React, { Fragment, useCallback, useRef, useState } from 'react'
 import { useRowList, useRowStop } from '../../contexts/RowsModelContext.js'
 import { RANK } from '../../lib/visible-rows.js'
 import { motion } from 'motion/react'
-import { FORMULA_KIND, isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, takesLookFacts } from '@aleph/shared'
+import {
+  FORMULA_KIND,
+  isRemoteRowId,
+  isSchemaContainerKind,
+  noterPage,
+  QUOTE_KIND,
+  dateBlockLabel,
+  LIBRARY_BLOCK_ID,
+  TAGS_BLOCK_ID,
+  takesLookFacts,
+} from '@aleph/shared'
 import { tween } from '../../lib/motion.js'
 import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
 import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
@@ -572,6 +582,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               <TagChip
                 key={tag}
                 tag={tag}
+                neutral={isRemoteRowId(blockId)}
                 onOpen={() => {
                   navigateToTag(tag)
                 }}

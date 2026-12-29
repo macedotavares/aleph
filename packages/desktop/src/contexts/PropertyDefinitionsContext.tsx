@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { FieldSetBy, PrimitiveType, PropertyDefinition, ValuesMode } from '@aleph/shared'
-import { effectiveValuesMode } from '@aleph/shared'
+import { effectiveValuesMode, isRemoteRowId, remotePropertyType } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
@@ -142,8 +142,18 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
  * rows is a definition", and every definition would flash to a plain row on
  * launch.
  */
-export function usePropertyDefinitionTypes(): ReadonlyMap<string, PrimitiveType> | null {
+function usePropertyDefinitionTypes(): ReadonlyMap<string, PrimitiveType> | null {
   return useContext(PropertyDefinitionTypesContext)
+}
+
+/**
+ * The type of the property `id` is, null for a block that is none, and
+ * undefined while that is not known yet (`usePropertyDefinitionTypes`). A
+ * property that another person's node names says its type in its id.
+ */
+export function usePropertyType(id: string): PrimitiveType | null | undefined {
+  const types = usePropertyDefinitionTypes()
+  return isRemoteRowId(id) ? remotePropertyType(id) : types === null ? undefined : (types.get(id) ?? null)
 }
 
 const NO_SUBSCRIPTION = () => () => {}

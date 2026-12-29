@@ -23,7 +23,7 @@
 import { useHistoryInView } from '../../contexts/HistoryContext.js'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react'
-import type { SharedMember, SharedNodeView, TagColorName } from '@aleph/shared'
+import { isRemoteRowId, type SharedMember, type SharedNodeView, type TagColorName } from '@aleph/shared'
 import { Icon } from '../Icon.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { sharedRange } from '../../lib/shared-offsets.js'
@@ -295,7 +295,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
   )
 }
 
-/** The marks over a row's text, for a row in a shared node; undefined for every other row. */
+/** The marks over a row's text, for a row in a shared node; undefined for every other row, another person's public one included, which nobody else is in. */
 export function sharedRowMarks(blockId: string, shared: SharedDecoration | undefined) {
-  return shared === undefined ? undefined : <SharedRowMarks blockId={blockId} node={shared.node} />
+  return shared === undefined || isRemoteRowId(shared.node) ? undefined : <SharedRowMarks blockId={blockId} node={shared.node} />
 }

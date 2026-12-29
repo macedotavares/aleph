@@ -1,16 +1,15 @@
 // The window a shared node's link opens (docs/plans/network.md, rules 16 and
 // 26): whose node it is and Open, for a link that was clicked, and the name
 // and the passphrase asked of someone who has none yet, for a link they
-// clicked or pasted on a row. A public node shows here, read only. A request
+// clicked or pasted on a row. A public node opens as its page. A request
 // goes on by itself once the window is closed: `useJoinDialog` makes it, and
 // what follows it is `useJoinLanding`.
 
 import { useEffect, useRef, useState } from 'react'
-import { linkPage, parsePageAddress, sharedLinkLabel } from '@aleph/shared'
+import { remoteRowId, sharedLinkLabel } from '@aleph/shared'
 import { heldNode, useJoinDialog, type JoinWindow } from '../hooks/useJoinDialog.js'
 import { NAME_BODY, NAME_LABEL, OPEN_BODY, PAGE_AWAY, joinLine, openTitle } from '../lib/sharing-words.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
-import { PublicNodeDialog } from './PublicNode.js'
 import { SharingField } from './SharingField.js'
 import { EMPTY_DRAFT, IdentityError, PassphraseFields, draftError, draftReady, type PassphraseDraft } from './settings/PassphraseDialog.js'
 
@@ -54,7 +53,7 @@ function JoinBody({
   )
 }
 
-/** `row` is the row the link was pasted on, null for one that was clicked. `onHeld` opens a node this person has already. */
+/** `row` is the row the link was pasted on, null for one that was clicked. `onHeld` opens the page of a node this person has already, or of a public one. */
 export function JoinDialog({ link, row, onHeld, onClose }: { link: string; row: string | null; onHeld: (node: string) => void; onClose: () => void }) {
   const [held] = useState(() => (row === null ? heldNode(link)?.node : undefined))
   const goTo = useRef(onHeld)
@@ -65,12 +64,12 @@ export function JoinDialog({ link, row, onHeld, onClose }: { link: string; row: 
   const join = useJoinDialog(link, row, onClose)
   const [draft, setDraft] = useState<PassphraseDraft>(EMPTY_DRAFT)
   const [mismatch, setMismatch] = useState<string | null>(null)
-  if (held !== undefined || join.public === null) return null
-  const page = linkPage(link) ?? parsePageAddress(link)
+  const page = join.public === null || join.public === 'private' ? null : join.public
+  useEffect(() => {
+    if (page !== null) goTo.current(page.own ?? remoteRowId(page.reference))
+  }, [page])
+  if (held !== undefined || join.public !== 'private') return null
   const label = sharedLinkLabel(link)
-  if (join.public !== 'private') {
-    return <PublicNodeDialog page={{ ...join.public, handle: `@${page?.handle ?? ''}@${page?.domain ?? ''}` }} onClose={onClose} />
-  }
   if (label === null)
     return <ConfirmDialog title={openTitle('this node')} body={PAGE_AWAY} confirmLabel="Close" cancelLabel={null} onConfirm={onClose} onCancel={onClose} />
   const canSend = join.canSend && (join.passphrase === null || draftReady(join.passphrase, draft))

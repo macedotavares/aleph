@@ -13,6 +13,7 @@ import type { Database as Db } from 'better-sqlite3'
 import {
   parseRemoteNamedId,
   parseRemoteRowId,
+  remotePartOf,
   remotePropertiesId,
   remotePropertiesOf,
   remoteRowId,
@@ -87,7 +88,7 @@ export class NodeIndexes {
 
   /** The open index holding `id`, the node's own first, which is then the one asked last. */
   private holding(id: string): Open | null {
-    const at = parseRemoteRowId(id)
+    const at = parseRemoteRowId(remotePartOf(id))
     const own = at === null ? undefined : this.open.get(keyOf(at))
     const found = own ?? [...this.open.values()].reverse().find(({ ctx }) => statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined)
     if (found === undefined) return null
@@ -108,7 +109,7 @@ export class NodeIndexes {
 
   /** An index holding `id`, made from what is kept, or read when nothing of it is; null when it can't be. */
   private async made(id: string): Promise<Open | null> {
-    const at = parseRemoteRowId(id)
+    const at = parseRemoteRowId(remotePartOf(id))
     if (at === null) return this.naming(id)
     const kept = nodesKeeping(this.o.db(), at.author, at.id)
     for (const reference of kept) {

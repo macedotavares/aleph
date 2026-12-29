@@ -1,6 +1,17 @@
 // The row's content: reify on type, note, link chips, attachments, the slots under and beside the text, and its pill.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
-import { hasFigure, isRestingView, LIBRARY_BLOCK_ID, OPTIONS_KIND, displayTagName, noterPage, type NoterPlace, present, now as clockNow } from '@aleph/shared'
+import {
+  hasFigure,
+  isRemoteRowId,
+  isRestingView,
+  LIBRARY_BLOCK_ID,
+  OPTIONS_KIND,
+  displayTagName,
+  noterPage,
+  type NoterPlace,
+  present,
+  now as clockNow,
+} from '@aleph/shared'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   hasLinks,
@@ -39,7 +50,7 @@ import { useIsCalendarBlock } from '../../hooks/useIsCalendarBlock.js'
 import { useLinkRowCloneOf } from '../../hooks/useLinkRowCloneOf.js'
 import { linkTagsSnapshot, subscribeLinkTags } from '../../lib/link-tags.js'
 import { blendTagTints, tagTintVar } from '../../lib/tag-tint.js'
-import { usePropertyDefinitionTypes } from '../../contexts/PropertyDefinitionsContext.js'
+import { usePropertyType } from '../../contexts/PropertyDefinitionsContext.js'
 import { bulletGlyphFor } from '../../lib/bullet-glyph.js'
 import { useTags } from '../../hooks/useTags.js'
 import { bulletTitle, usePlaceLine } from '../../lib/place-lines.js'
@@ -751,7 +762,7 @@ export function useRowContent(
   // (D133), from the tags its links bring (`lib/link-tags.ts`).
   const soleLinkTags = useSyncExternalStore(subscribeLinkTags, () => (standsFor === null ? null : (linkTagsSnapshot().get(standsFor) ?? null)))
   const soleLinkTint = useMemo((): string | undefined => {
-    if (standsFor === null) return undefined
+    if (standsFor === null || isRemoteRowId(standsFor)) return undefined
     const ownName = tagColors.byId.get(standsFor)
     const ownColor = ownName === undefined ? undefined : tagColors.byName.get(ownName)
     if (ownColor !== undefined) return tagTintVar(ownColor)
@@ -764,20 +775,21 @@ export function useRowContent(
   }, [tagColors, standsFor, soleLinkTags])
   // The bullet's shape says what the block is (lib/bullet-glyph.ts); a
   // field's comes from its definition's type.
-  const definitionTypes = usePropertyDefinitionTypes()
+  const propertyType = usePropertyType(item.block.id)
   const bulletGlyph = bulletGlyphFor({
     isSearch: isSearchKind,
     // The fact wins over the placement: a tag block drawn anywhere takes
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,
     isFormula,
-    fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
+    fieldType: isPropertyDefinition ? (propertyType ?? null) : null,
     isClone: isCloneRendering || isVirtualPill || !!asClonePill || decoration.cloneGlyph === true,
   })
   // A row that is only a link stands for its target (a mention just made,
   // before leaving the row makes it a clone): it shows the target's tags,
   // the ones `#` puts there, and a chip's × takes one off the target.
   const linkTargetTags = useTags(standsFor)
+  const theirs = isRemoteRowId(item.block.id)
   const shownTags = standsFor !== null ? linkTargetTags.tags : tags
   // The bullet's tooltip: its times, under them where it was made, and
   // where it came from when it wasn't typed here, or the app that changed
@@ -847,7 +859,7 @@ export function useRowContent(
     .join(' ')
   // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
   const inlineTagChips = inlineTags ? (
-    <RowTagChips tags={shownTags} built={liveBuilt} pillCaret={pillInCell || isVirtualPill} onOpen={navigateToTag} onRemove={removeShownTag} />
+    <RowTagChips tags={shownTags} built={liveBuilt} pillCaret={pillInCell || isVirtualPill} onOpen={navigateToTag} neutral={theirs} onRemove={removeShownTag} />
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
   // tags, or beside a line the tags pushed down) puts the caret in the text,

@@ -14,6 +14,7 @@ import { NAME_MOST } from './remote-limits.js'
 import { contentToPlainText } from './row-text.js'
 import { HEX_64, ID } from './signed-shape.js'
 import { LinkScan } from './text-scan.js'
+import type { PrimitiveType } from './types/block.js'
 import type { PublicKeyHex } from './types/identity.js'
 import type { RemoteReference } from './types/remote.js'
 
@@ -90,12 +91,26 @@ export const remoteNamedId = ({ domain, author }: Pick<RemoteReference, 'domain'
   `remote:${domain}/${author}/~${kind}:${encodeURIComponent(name)}`
 
 const NAMED_ID = /^remote:([^/]+)\/([0-9a-f]{64})\/~/u
+const PROPERTY_ID = /\/~property:(free|number|date|boolean)%3A/u
 
 /** The author whose nodes name what `remoteNamedId` made `id` for; null for any other id. */
 export function parseRemoteNamedId(id: string): Pick<RemoteReference, 'domain' | 'author'> | null {
   const [, domain, author] = NAMED_ID.exec(id) ?? []
   return domain === undefined || author === undefined || !DOMAIN.test(domain) ? null : { domain, author }
 }
+
+/** The type of the property an author's nodes name, by the id `remoteNamedId` made for it; null for any other id. */
+export function remotePropertyType(id: string): PrimitiveType | null {
+  return isRemoteRowId(id) ? ((PROPERTY_ID.exec(id)?.[1] as PrimitiveType | undefined) ?? null) : null
+}
+
+/** The id of a part of another person's row that has none of its author's: the words its list ends with (`end`), or its nth value. */
+export const remotePartId = (rowId: string, part: 'end' | number): string => `${rowId}.~${String(part)}`
+
+const PART = /\.~[^/]*$/u
+
+/** The row whose part `id` is (`remotePartId`), and any other id as it is. */
+export const remotePartOf = (id: string): string => (isRemoteRowId(id) ? id.replace(PART, '') : id)
 
 const PROPERTIES = '/~properties'
 

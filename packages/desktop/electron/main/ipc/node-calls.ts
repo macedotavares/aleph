@@ -8,6 +8,7 @@
 import {
   PROPERTIES_BLOCK_ID,
   formatOrgWebLink,
+  parseRemoteNamedId,
   parseRemoteRowId,
   referenceAddress,
   remoteIdIn,
@@ -15,10 +16,13 @@ import {
   type CopiedRows,
   type CopyRowsRequest,
 } from '@aleph/shared'
+import { SHARED_BLOCK_ID, SHARED_LABEL } from '@aleph/org'
 import type { RemoteService } from '../remote/service.js'
 import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
+import { fetchAncestorEntries, getBlockAncestors, getBlockBreadcrumbs, type BlockBreadcrumbs } from '../services/breadcrumbs.js'
 import { AppError, type Ctx } from '../services/context.js'
 import { copyRows } from '../services/rows-clipboard.js'
+import { pluckGet } from '../services/sql-rows.js'
 
 export type NodeReads = Pick<RemoteService, 'index' | 'indexNow'>
 type Args = Record<string, unknown>
@@ -45,6 +49,22 @@ const SEVERAL: Readonly<Record<string, readonly [list: string, answers: 'in orde
   count_rows_under: ['blockIds', 'count'],
 }
 
+/** The reads of a path. A property's or a tag's runs through the node that names it: Properties and Tags are pages of the reader's own. */
+const PATHS: ReadonlySet<string> = new Set(['get_block_ancestors', 'get_block_breadcrumbs'])
+
+/** The path to `id` in a node's index, or to a node that can't be read, whose page says why. */
+function pathTo(ctx: Ctx | null, channel: string, id: string): string[] | BlockBreadcrumbs {
+  if (ctx !== null && parseRemoteNamedId(id) === null) return channel === 'get_block_ancestors' ? getBlockAncestors(ctx, id) : getBlockBreadcrumbs(ctx, id)
+  const node = ctx === null ? undefined : pluckGet<string>(ctx.db, 'SELECT block_id FROM placements WHERE parent_id = ?', SHARED_BLOCK_ID)
+  const ancestors = [SHARED_BLOCK_ID, ...(node === undefined ? [] : [node])]
+  if (channel === 'get_block_ancestors') return ancestors
+  return {
+    ancestors,
+    ancestorEntries: ctx === null ? [{ blockId: SHARED_BLOCK_ID, content: SHARED_LABEL }] : fetchAncestorEntries(ctx, ancestors),
+    solePlace: ancestors,
+  }
+}
+
 /** `args` as the index reads them: the list of the properties a node names is, in its index, the one under Properties. */
 function asIndexed(args: Args): Args {
   const indexed = (value: unknown): unknown => {
@@ -67,7 +87,13 @@ export function nodeCall(channel: string, given: Args | undefined, nodes: NodeRe
   if (several !== undefined) return each(several, args, ofNode, answers)
   // A list among the arguments of any other read qualifies the one node it is about.
   const id = remoteIdIn(Object.fromEntries(Object.entries(args).filter(([, value]) => typeof value === 'string')))
-  return id === null ? null : ofNode(id, args)
+  if (id === null) return null
+  if (PATHS.has(channel))
+    return nodes
+      .index(id, false)
+      .catch(() => /* why: a node that can't be read has a page all the same, under Network. */ null)
+      .then((ctx) => pathTo(ctx, channel, id))
+  return ofNode(id, args)
 }
 
 async function existing(ids: readonly string[], answers: Answers): Promise<string[]> {

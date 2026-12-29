@@ -8,11 +8,13 @@ import {
   takesLookFacts,
   displayTagName,
   isPublishedId,
+  parseRemoteRowId,
+  referenceAddress,
   type BlockKind,
   type Placement,
   type StoppedBuild,
 } from '@aleph/shared'
-import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
+import { usePropertyType } from '../contexts/PropertyDefinitionsContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
@@ -163,7 +165,7 @@ export function useBlockMenuActions(
   // or a property's options in one click. A definition is written as a
   // synthesised heading that has no room for a kind at all. Neither is
   // offered the conversion; the main process refuses it as well.
-  const definitionTypes = usePropertyDefinitionTypes()
+  const isDefinition = (usePropertyType(blockId) ?? null) !== null
   // A year, month or day of the calendar keeps no kind (the main process
   // refuses one), so it is offered none.
   const calendar = useIsCalendarBlock(blockId)
@@ -172,7 +174,7 @@ export function useBlockMenuActions(
     surfaceKindFixed ||
     isCalendar ||
     (blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) ||
-    (definitionTypes?.has(blockId) ?? false)
+    isDefinition
 
   const turnIntoSearch = useCallback(async () => {
     await historyStore.batch('turn-into-search', async () => {
@@ -232,7 +234,7 @@ export function useBlockMenuActions(
     !protectedBlock &&
     !ANCHOR_BLOCK_IDS.has(blockId) &&
     !isTag &&
-    !(definitionTypes?.has(blockId) ?? false) &&
+    !isDefinition &&
     !(blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) &&
     isPublishedId(blockId)
   // A day can't be shared, and not known yet counts as one: the answer is read as the row mounts.
@@ -242,11 +244,12 @@ export function useBlockMenuActions(
     !ANCHOR_BLOCK_IDS.has(blockId) &&
     calendar === false &&
     !isTag &&
-    !(definitionTypes?.has(blockId) ?? false) &&
+    !isDefinition &&
     !CONTAINER_KINDS.includes(blockKind as BlockKind) &&
     !insideSharedNode(blockId)
   // One way to make a node public (docs/plans/network.md, rule 1): Share… wherever it is offered. A day keeps N4's entries.
   const marked = publishingOn && !shareable && published !== undefined ? published : null
+  const theirs = parseRemoteRowId(blockId)
   // The tag that builds a stopped row again, by the name its chip shows.
   const buildTextTag = useTagColorsContext().byId.get(buildStopped?.tag ?? '')
 
@@ -270,8 +273,8 @@ export function useBlockMenuActions(
       return () => { navigateToGraphFocused(node ?? blockId) }
     },
     share: () => (shareable ? () => { openShare(blockId) } : undefined),
-    // Every block, a section's anchor included: its link opens its page.
-    onCopyLink: () => void navigator.clipboard.writeText(blockUrl(blockId)),
+    // Every block, a section's anchor included: its link opens its page. Another person's node has its public address.
+    onCopyLink: () => void navigator.clipboard.writeText(theirs === null ? blockUrl(blockId) : referenceAddress(theirs)),
     onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,
     onTurnIntoSearch: !isSearchKind && !isCodeKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : undefined,
@@ -289,6 +292,6 @@ export function useBlockMenuActions(
     iconAllowed:
       !protectedBlock &&
       !isCodeKind &&
-      takesLookFacts({ id: blockId, tag: isTag, definition: definitionTypes?.has(blockId) ?? false, file: fileNodeOf(blockId)?.path ?? null }),
+      takesLookFacts({ id: blockId, tag: isTag, definition: isDefinition, file: fileNodeOf(blockId)?.path ?? null }),
   }
 }

@@ -10,6 +10,7 @@
 // nothing.
 
 import { useEffect } from 'react'
+import { isRemoteRowId, parseRemoteRowId } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { rowBlockOf, watchSettledRow } from './useGraphMembership.js'
@@ -36,6 +37,17 @@ export async function refreshShareState(ids: readonly string[]): Promise<void> {
 
 /** Whether `id` sits inside a shared node, as last read. The shared node itself doesn't. */
 export const insideSharedNode = (id: string): boolean => inside.get(id) === true
+
+/** What the menu of another person's public node offers: ways to open it, and its address. */
+const OPENS: ReadonlySet<string> = new Set(['open-in-new-tab', 'open-to-side', 'open-in-main-view', 'copy-link'])
+
+/** Whether the menu's `entry` has something to do on the block `id`: another person's node is opened and read, and nothing of it is this person's to change. */
+export function menuKeeps(id: string, entry: string): boolean {
+  if (!isRemoteRowId(id)) return true
+  // A property of theirs has a page here and no address.
+  if (entry === 'copy-link') return parseRemoteRowId(id) !== null
+  return OPENS.has(entry) || entry.startsWith('link-') || entry.startsWith('extra-')
+}
 
 /**
  * Whether what publishing was asked of node `id` is the Share window's to do. Taking a public node down is a question of

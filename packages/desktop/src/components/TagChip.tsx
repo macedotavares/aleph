@@ -20,7 +20,7 @@ interface TagChipProps {
   /**
    * Drawn in no tag's colour, as a label: another person's tag, whose colour
    * and page belong to the reader's own tag of that name, if they have one
-   * (docs/plans/n5-remote-nodes.md, D23).
+   * (docs/plans/n5-remote-nodes.md, D23). It opens nothing and has no cross.
    */
   neutral?: boolean | undefined
 }
@@ -40,7 +40,7 @@ export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown,
   const kept = useTagColors().byName.get(tag)
   const color = neutral ? undefined : (shown ?? kept)
   const style = color !== undefined ? ({ '--tag-tint': tagTintVar(color), '--tag-ink': tagInkVar(color) } as CSSProperties) : undefined
-  if (readOnly) {
+  if (readOnly || neutral) {
     return (
       <span className={neutral ? 'block-tag block-tag--readonly remote-tag' : 'block-tag block-tag--readonly'} style={style} title={note}>
         <TagIcon className="block-tag-icon" />

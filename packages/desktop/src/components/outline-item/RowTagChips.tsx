@@ -7,7 +7,7 @@
 // had first (backlog #31, docs/plans/built-text.md D8): the other's chip says
 // so on hover.
 
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { displayTagName, type BuiltText } from '@aleph/shared'
 import { useTagColorsContext } from '../../contexts/TagColorsContext.js'
 import { TagChip } from '../TagChip.js'
@@ -20,11 +20,13 @@ interface RowTagChipsProps {
   /** A pill row's caret right of its pill stands after its tags (D133): the drawn caret reads this marker then (`pillCaretSlot`). */
   pillCaret: boolean
   onOpen: (tag: string) => void
+  /** The row is another person's public one, and so are its tags. */
+  neutral?: boolean | undefined
   /** Takes a tag off the row; absent where the row is only read. */
   onRemove?: ((tag: string) => unknown) | undefined
 }
 
-export function RowTagChips({ tags, built, pillCaret, onOpen, onRemove }: RowTagChipsProps) {
+export function RowTagChips({ tags, built, pillCaret, onOpen, neutral, onRemove }: RowTagChipsProps) {
   const notBuilding = useNotBuildingWords(built)
   return (
     <span className="block-tags-inline">
@@ -38,11 +40,37 @@ export function RowTagChips({ tags, built, pillCaret, onOpen, onRemove }: RowTag
             }}
             onRemove={onRemove && (() => void onRemove(tag))}
             note={notBuilding(tag)}
+            neutral={neutral}
           />
         </Fragment>
       ))}
       {pillCaret && <span className="caret-slot caret-after-tags" data-caret-after-tags="" aria-hidden />}
     </span>
+  )
+}
+
+interface RowTagsBesideProps extends Pick<RowTagChipsProps, 'tags' | 'onOpen' | 'neutral' | 'onRemove'> {
+  /** What the row shows after its tags. */
+  children?: ReactNode
+}
+
+/** The tags of a row whose content is no text they could follow (a code block, a figure), beside it. */
+export function RowTagsBeside({ tags, onOpen, neutral, onRemove, children }: RowTagsBesideProps) {
+  return (
+    <div className="block-tags">
+      {tags.map((tag) => (
+        <TagChip
+          key={tag}
+          tag={tag}
+          neutral={neutral}
+          onOpen={() => {
+            onOpen(tag)
+          }}
+          onRemove={onRemove && (() => void onRemove(tag))}
+        />
+      ))}
+      {children}
+    </div>
   )
 }
 

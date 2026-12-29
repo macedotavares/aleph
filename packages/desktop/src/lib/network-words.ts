@@ -1,8 +1,19 @@
 // The words of the Share window and of Network (docs/plans/network.md), in
 // one place. They are a prototype's: the copy pass writes the finished ones.
 
-import type { LeftState, NetworkFailure, NetworkPerson, NodeAudience, NodesApart, PublishPlan, SharedNodeDetails } from '@aleph/shared'
-import { inWords } from './published-words.js'
+import type {
+  LeftState,
+  NetworkFailure,
+  NetworkPerson,
+  NodeAudience,
+  NodesApart,
+  PrimitiveType,
+  PublishPlan,
+  SharedNodeDetails,
+  RemoteAuthor,
+} from '@aleph/shared'
+import { PROPERTY_TYPE_LABELS } from './property-type-labels.js'
+import { identityLine, inWords } from './published-words.js'
 
 export const PEOPLE = 'People'
 export const EVERYONE_ELSE = 'Everyone else'
@@ -105,6 +116,17 @@ export function releasedAgo(at: number, now: number): string {
   const hours = Math.round(minutes / 60)
   return `Released ${hours > -24 ? AGO.format(hours, 'hour') : AGO.format(Math.round(hours / 24), 'day')}`
 }
+
+/** Under a public node's title: whose it is and when they released it. */
+export const releasedBy = (author: RemoteAuthor | null, at: number, now: number): string =>
+  [author === null ? null : personLine(author), releasedAgo(at, now)].filter((part) => part !== null).join(' · ')
+
+/** The line under the title of a property that another person's node names. */
+export const propertyBy = (author: RemoteAuthor | null, type: PrimitiveType): string =>
+  [author === null ? null : personLine(author), `Property of type ${PROPERTY_TYPE_LABELS[type]}`].filter((part) => part !== null).join(' · ')
+
+/** An author in one line, with the full handle, which tells two people of one name apart. */
+const personLine = ({ name, handle, domain }: RemoteAuthor): string | null => (handle === null ? name : identityLine(name, handle, domain))
 
 const listed = new Intl.ListFormat('en', { type: 'conjunction' })
 

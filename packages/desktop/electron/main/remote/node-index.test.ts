@@ -2,9 +2,10 @@
 
 import { describe, expect, it } from 'vitest'
 import { PROPERTIES_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
-import { remoteNamedId, remoteRowId, type PublishedBlock, type SignedBlock } from '@aleph/shared'
+import { remoteNamedId, remotePartId, remoteRowId, type PublishedBlock, type SignedBlock } from '@aleph/shared'
 import { getBlockBreadcrumbs } from '../services/breadcrumbs.js'
 import { getBlockProperties } from '../services/block-properties.js'
+import { getBlock } from '../services/block-reads.js'
 import { getChildren } from '../services/child-rows.js'
 import { nodeIndex, type NodeCopy } from './node-index.js'
 
@@ -70,6 +71,22 @@ describe('nodeIndex', () => {
     ])
     expect(getChildren(ctx, PROPERTIES_BLOCK_ID).map((r) => r.block.content)).toEqual(['From', 'Ready', 'First'])
     expect(read[2]?.values[0]?.refBlockId).toBe(at('coast'))
+  })
+
+  it('names each value after its place among its row’s, the same in a newer copy, and leaves a value that is a node of theirs its own id', () => {
+    const ids = () => getBlockProperties(nodeIndex(reference, copy(WALKS)), at('walks')).map((p) => p.values.map((v) => v.refBlockId))
+    expect(ids()).toEqual([[remotePartId(at('walks'), 0)], [remotePartId(at('walks'), 1)], [at('coast')]])
+    expect(getBlock(nodeIndex(reference, copy(WALKS)), remotePartId(at('walks'), 1)).content).toBe('true')
+  })
+
+  it('draws a quote as one, and shows a search and a code block as their words', () => {
+    const kinds = ['quote', 'search', 'code'].map((kind) => signed({ id: kind, kind }))
+    const ctx = nodeIndex(reference, copy([signed({ id: 'walks', children: ['quote', 'search', 'code'] }), ...kinds]))
+    expect(getChildren(ctx, at('walks')).map((r) => [r.block.content, r.block.kind])).toEqual([
+      ['quote', 'quote'],
+      ['search', null],
+      ['code', null],
+    ])
   })
 
   it('keeps each row’s place in the index of a newer copy', () => {

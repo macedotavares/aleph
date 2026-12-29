@@ -19,7 +19,7 @@
 // contract-property-defs.md` for the architectural rationale.
 
 import type { ReactNode } from 'react'
-import type { BlockRole, MemberRole } from '@aleph/shared'
+import { isRemoteRowId, type BlockRole, type MemberRole } from '@aleph/shared'
 
 type BulletKind =
   | 'block'              // Standard block bullet (round / diamond clone form).
@@ -242,9 +242,11 @@ export interface SharedDecoration {
  * The row `id`'s place among the shared nodes, `roles` being what this person
  * may do in each and `ancestorIds` its ancestors on the page: in the nearest
  * shared node above it or itself, or in none. Where nothing is shared, the map
- * is empty, and that one check is all a row pays.
+ * is empty, and that check and one of the id are all a row pays.
  */
 export function sharedOf(roles: ReadonlyMap<string, MemberRole>, id: string, ancestorIds: readonly string[]): SharedDecoration | undefined {
+  // Another person's public node (docs/plans/network-2-links.md, section 8) is read and never written, whatever is shared here.
+  if (isRemoteRowId(id)) return { node: id, root: false, viewed: true }
   if (roles.size === 0) return undefined
   const placeIn = (node: string, role: MemberRole): SharedDecoration => ({ node, root: node === id, ...(role === 'view' ? { viewed: true } : {}) })
   const own = roles.get(id)
@@ -266,7 +268,9 @@ export function sharedOf(roles: ReadonlyMap<string, MemberRole>, id: string, anc
 export function viewedRow(decoration: Decoration): Decoration {
   const { shared } = decoration
   if (shared?.viewed !== true) return decoration
-  return { ...decoration, editors: false, mentions: false, ...(shared.root ? {} : { structural: false, draggable: false, pillable: false }) }
+  const read: Decoration = { ...decoration, editors: false, mentions: false, ...(shared.root ? {} : { structural: false, draggable: false, pillable: false }) }
+  // What points at another person's node and whether it is published are facts of this person's graph, which holds none of it.
+  return isRemoteRowId(shared.node) ? { ...read, referenceCount: false, published: false } : read
 }
 
 /**

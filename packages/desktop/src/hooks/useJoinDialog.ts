@@ -108,7 +108,7 @@ export async function openLinkAtRow(
 
 export interface JoinWindow {
   /** What the link's page is, once it is known; `private` for a node only its owner's Aleph opens. */
-  public: { reference: Extract<Awaited<ReturnType<typeof publicAt>>, object>['reference']; name: string } | 'private' | null
+  public: Pick<Extract<Awaited<ReturnType<typeof publicAt>>, object>, 'reference' | 'own'> | 'private' | null
   needsName: boolean
   draft: string
   setDraft: (value: string) => void

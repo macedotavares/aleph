@@ -3,7 +3,7 @@ import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
-import { formatPropertyName, PROPERTIES_BLOCK_ID, displayTagName, fieldMayBeOffered } from '@aleph/shared'
+import { formatPropertyName, PROPERTIES_BLOCK_ID, displayTagName, fieldMayBeOffered, isRemoteRowId, remotePropertiesId } from '@aleph/shared'
 import { ReadOnlyRows, focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -54,7 +54,9 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   // cell that points at the def. Falls back to a plain label if the
   // def block can't be resolved (e.g. trashed-but-not-yet-filtered
   // orphan).
-  const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
+  // Another person's node names properties of its own.
+  const theirs = isRemoteRowId(blockId)
+  const { items: propertyDefBlocks } = useChildren(theirs ? remotePropertiesId(blockId) : PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
   const defBlocksById = useMemo(
     () => new Map(propertyDefBlocks.map(b => [b.block.id, b])),
     [propertyDefBlocks],
@@ -253,7 +255,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
               const defBlock = propertyId === null ? undefined : defBlocksById.get(propertyId)
               // F6: the block's tags that do not bind this property yet.
               const unbindingTags =
-                propertyId === null ? [] : tags.filter(t => !(tagSchemas.get(t)?.has(propertyId) ?? false))
+                propertyId === null || theirs ? [] : tags.filter(t => !(tagSchemas.get(t)?.has(propertyId) ?? false))
               return (
                 <div key={p.id} className="property-table-row">
                   <div
@@ -289,7 +291,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         grandparentBlockId={null}
                         siblings={propertyDefBlocks}
                         selfIndex={propertyDefBlocks.findIndex(b => b.block.id === defBlock.block.id)}
-                        ancestorIds={[PROPERTIES_BLOCK_ID]}
+                        // A property of theirs has no walk here, since Properties lists the reader's own: it opens under the node that names it.
+                        ancestorIds={theirs ? [] : [PROPERTIES_BLOCK_ID]}
                         onHoist={onHoist}
                         // A key cell names the property; its note would crowd
                         // the table. The definition's note shows on its page.

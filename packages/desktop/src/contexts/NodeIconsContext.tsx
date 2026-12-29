@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { iconOfTags, takesLookFacts } from '@aleph/shared'
+import { iconOfTags, isRemoteRowId, takesLookFacts } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { listNodeIcons } from '../services/node-looks.js'
 import { LOOKS_TOPIC } from '../lib/land-changes.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
+import { remoteIcon, subscribeRemoteIcons } from '../lib/remote-icons.js'
 import { linkTagsSnapshot, subscribeLinkTags, type LinkTags } from '../lib/link-tags.js'
 
 // Every node's icon, fetched once for the whole app
@@ -51,8 +52,10 @@ export function publishNodeIcons(next: ReadonlyMap<string, string>): ReadonlyMap
 
 function subscribeNodeIcons(listener: () => void): () => void {
   listeners.add(listener)
+  const off = subscribeRemoteIcons(listener)
   return () => {
     listeners.delete(listener)
+    off()
   }
 }
 
@@ -116,7 +119,7 @@ export function NodeIconsProvider({ children }: { children: ReactNode }) {
  */
 export function useNodeIcon(id: string | null | undefined, tags?: readonly string[]): string | undefined {
   return useSyncExternalStore(tags === undefined ? subscribeNames : subscribeNodeIcons, () =>
-    id == null ? undefined : (fetched.get(id) ?? tagsIcon(id, tags ?? linkTagsSnapshot().get(id))),
+    id == null ? undefined : isRemoteRowId(id) ? remoteIcon(id) : (fetched.get(id) ?? tagsIcon(id, tags ?? linkTagsSnapshot().get(id))),
   )
 }
 

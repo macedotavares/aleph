@@ -1,19 +1,81 @@
 // Under the title of a shared node's page: who shared it and what this person
 // may do in it, or who the owner shares it with, and the node's buttons
-// (docs/plans/network.md). Nothing on any other page.
+// (docs/plans/network.md). On another person's public node, who made it public
+// and when, with the way to put it in the outline (rule 23), or why it can't be
+// read. Nothing on any other page.
 
-import { now } from '@aleph/shared'
+import { useEffect } from 'react'
+import { isRemoteRowId, now, parseRemoteRowId, remotePropertyType, type RemoteReference } from '@aleph/shared'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { useHistoryInView } from '../contexts/HistoryContext.js'
+import { useBlock } from '../hooks/useBlock.js'
+import { placePublic } from '../hooks/useFollowing.js'
 import { useNetwork, useNodesApart } from '../hooks/useNetwork.js'
+import { useRemoteHead } from '../hooks/useRemoteNode.js'
 import { useSharedRoles } from '../hooks/useSharedNode.js'
-import { SHARED_WITH_NO_ONE, audienceLine, sharedBy, somePrivate } from '../lib/network-words.js'
+import { PLACE_WORDS, SHARED_WITH_NO_ONE, audienceLine, propertyBy, releasedBy, sharedBy, somePrivate } from '../lib/network-words.js'
+import { shareIpc } from '../lib/shared-ipc.js'
+import { stateLine } from '../lib/remote-words.js'
 import '../styles/network.css'
+import { PlaceButton } from './PlaceButton.js'
 import { SharedNodeActions } from './SharedNodeActions.js'
 
-export function SharedPageLine({ blockId }: { blockId: string }) {
+/** `under`: the node the page's path runs through last, which names the property the page is of. */
+export function SharedPageLine({ blockId, under }: { blockId: string; under: string | undefined }) {
   // A past version is read, and shares nothing.
   const inPast = useHistoryInView()
-  return useSharedRoles().has(blockId) && !inPast ? <Line blockId={blockId} /> : null
+  const shared = useSharedRoles().has(blockId)
+  if (isRemoteRowId(blockId)) {
+    const reference = parseRemoteRowId(blockId)
+    return reference === null ? <PropertyLine blockId={blockId} node={parseRemoteRowId(under ?? '')} /> : <PublicLine blockId={blockId} reference={reference} />
+  }
+  return shared && !inPast ? <Line blockId={blockId} /> : null
+}
+
+/** On a property that another person's node names: whose it is, and its type. */
+function PropertyLine({ blockId, node }: { blockId: string; node: RemoteReference | null }) {
+  const head = useRemoteHead(node)
+  const type = remotePropertyType(blockId)
+  return type === null ? null : (
+    <div className="shared-page-line">
+      <span className="network-about">{propertyBy(head?.author ?? null, type)}</span>
+    </div>
+  )
+}
+
+/** On another person's node: whose it is, when they released it, and Move to…; under it, why what shows is old, or why nothing does. */
+function PublicLine({ blockId, reference }: { blockId: string; reference: RemoteReference }) {
+  const head = useRemoteHead(reference)
+  const { missing } = useBlock(blockId)
+  const { bump } = useDataVersion()
+  const released = head?.released
+  const readable = head !== null && head.row !== null
+  // The page opened before the node could be read, and now it can.
+  useEffect(() => {
+    if (missing && readable) bump([`block:${blockId}`, `children:${blockId}`, `properties:${blockId}`, `tags:${blockId}`])
+  }, [missing, readable, blockId, bump])
+  // A release whose page opened is read: Following marks it New or Updated no longer.
+  const { author, id } = reference
+  useEffect(() => {
+    if (released !== undefined) void shareIpc.network({ do: 'seen', person: author, node: id, at: released })
+  }, [released, author, id])
+  if (head === null) return null
+  const state = stateLine(head, now())
+  return (
+    <>
+      {released !== undefined && (
+        <div className="shared-page-line">
+          <span className="network-about">{releasedBy(head.author, Date.parse(released), now())}</span>
+          <PlaceButton label={PLACE_WORDS.menu} field={PLACE_WORDS.menu} onPick={(under) => void placePublic(reference, head.name ?? '', under)} />
+        </div>
+      )}
+      {state !== null && (
+        <p className="remote-note remote-note--state" role="status">
+          {state}
+        </p>
+      )}
+    </>
+  )
 }
 
 function Line({ blockId }: { blockId: string }) {

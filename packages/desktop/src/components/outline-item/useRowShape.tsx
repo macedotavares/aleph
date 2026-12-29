@@ -10,6 +10,7 @@ import {
   QUOTE_KIND,
   FIELDS_KIND,
   displayTagName,
+  isRemoteRowId,
   tickEdit,
   configRowOf,
   type TaskState,
@@ -321,7 +322,10 @@ export function useRowShape(props: OutlineItemProps) {
   const tagColors = useTagColors()
   // The tints themselves, one a tag, in the order the tags stand on the row:
   // the halo draws them as a gradient (`haloGradient`), the glyph their blend.
+  // Another person's tags are theirs by name alone, whatever colour one of that name has here.
+  const theirs = isRemoteRowId(item.block.id)
   const ownTints = useMemo((): readonly string[] => {
+    if (theirs) return []
     const ownName = tagColors.byId.get(item.block.id)
     const ownColor = ownName === undefined ? undefined : tagColors.byName.get(ownName)
     if (ownColor !== undefined) return [tagTintVar(ownColor)]
@@ -335,7 +339,7 @@ export function useRowShape(props: OutlineItemProps) {
     }
     const templateColor = item.block.templateTag ? tagColors.byName.get(item.block.templateTag) : undefined
     return templateColor === undefined ? [] : [tagTintVar(templateColor)]
-  }, [tagColors, item.block.id, tags, item.block.templateTag])
+  }, [tagColors, item.block.id, tags, item.block.templateTag, theirs])
   const ownTint = useMemo((): string | undefined => blendTagTints(ownTints) ?? undefined, [ownTints])
   // Where the row shows can colour its bullet alone (a field's name in a
   // Properties table, its tag's colour); a pill keeps the row's own.
@@ -424,6 +428,7 @@ export function useRowShape(props: OutlineItemProps) {
     tickBox: readOnly ? null : taskActions.click,
     taskState,
     taskable,
+    theirs,
     unboxTask,
   }
 }

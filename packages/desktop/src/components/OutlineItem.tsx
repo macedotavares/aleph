@@ -22,7 +22,7 @@ import { WebLinkOverlays, webLinkOverlaysOpen } from './WebLinkPillSlots.js'
 import { untitledLabel } from '../lib/render-links.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
-import { TagChip } from './TagChip.js'
+import { RowTagsBeside } from './outline-item/RowTagChips.js'
 import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { FIELDS_KIND, now, type BlockWithPlacement } from '@aleph/shared'
@@ -123,6 +123,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     tags,
     taskActions,
     taskState,
+    theirs,
     tickBox,
   } = shape
 
@@ -529,7 +530,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             glyph={bulletGlyph}
             onHoist={hoistFromBullet}
             onOpenElsewhere={openElsewhere}
-            tinted={tags.length > 0 || isLiveTag || decoration.bulletTint !== undefined}
+            tinted={(tags.length > 0 && !theirs) || isLiveTag || decoration.bulletTint !== undefined}
             templated={!!item.block.templateTag}
             tint={bulletTint}
             tints={bulletTints}
@@ -718,12 +719,9 @@ function OutlineItemRow(props: OutlineItemProps) {
             {/* The sidebar shows a row's name alone, its bullet in its
               tags' colour (your answer, 2026-11-16). */}
             {shownTags.length > 0 && !inlineTags && decoration.sidebar !== true && (
-              <div className="block-tags">
-                {shownTags.map((tag) => (
-                  <TagChip key={tag} tag={tag} onOpen={() => navigateToTag(tag)} onRemove={removeShownTag && (() => void removeShownTag(tag))} />
-                ))}
+              <RowTagsBeside tags={shownTags} neutral={theirs} onOpen={navigateToTag} onRemove={removeShownTag}>
                 {detailsSlot}
-              </div>
+              </RowTagsBeside>
             )}
             {tagInputOpen && !tagInputInline && tagInputField}
             {tagQuery !== null && (

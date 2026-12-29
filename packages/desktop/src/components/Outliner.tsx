@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence } from 'motion/react'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, TRAIL_KIND } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, TRAIL_KIND, isRemoteRowId } from '@aleph/shared'
 import { usePageBlock } from '../hooks/useBlock.js'
 import { useHoistNavigation } from '../hooks/useHoistNavigation.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
@@ -88,10 +88,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // day's; a year and a month list the calendar.
   // Whether the page is titled by its node (`HoistTitle`), which takes a cover above it.
   const hoistTitled = title ? hoistedBlockId !== rootId : showHoistTitle
-  const pageTakesView = Boolean(title) || (showCalendarTitle ? calendarDepth === 3 : showHoistTitle)
+  // Another person's public node (docs/plans/network-2-links.md, section 8): its page is read, and leaves out what is
+  // this workspace's own: History, View, and what refers or relates to a node here.
+  const theirs = isRemoteRowId(hoistedBlockId)
+  const pageTakesView = !theirs && (Boolean(title) || (showCalendarTitle ? calendarDepth === 3 : showHoistTitle))
   // The palette's History, for the page whose title offers it: a node's, a
   // year's, a month's or a day's, and the Notebook's and the Library's own.
-  const historyPage = dayStream ? null : hoistedBlockId !== rootId ? hoistedBlockId : title && sectionOffersHistory(rootId) ? rootId : null
+  const historyPage = dayStream || theirs ? null : hoistedBlockId !== rootId ? hoistedBlockId : title && sectionOffersHistory(rootId) ? rootId : null
   usePageHistoryAction(historyPage)
 
   // Per-view collapse storage key. Each section root (calendar/library/
@@ -140,7 +143,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             </AnimatePresence>
           ) : null}
           {showHoistTitle && !writing && <MadeInLine blockId={hoistedBlockId} />}
-          {showHoistTitle && !writing && <SharedPageLine blockId={hoistedBlockId} />}
+          {showHoistTitle && !writing && <SharedPageLine blockId={hoistedBlockId} under={hoistStack.at(-1)} />}
           {/* The page's View options, in line under its title and above its Properties (the answer of 2026-12-09). */}
           {pageTakesView && <PageViewCard key={hoistedBlockId} blockId={hoistedBlockId} />}
           {hoistedBlockId !== rootId && !writing && (
@@ -171,12 +174,12 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             // A trail's question asked live, under its rows (TQ3).
             <TrailAgainSection key={`again-${hoistedBlockId}`} trailId={hoistedBlockId} />
           )}
-          {hoistedBlockId !== rootId && !writing && (
+          {hoistedBlockId !== rootId && !writing && !theirs && (
             // What points at the page's node, by name: below its content,
             // above References, under Relations (your answer of 2026-11-17).
             <InverseRelationsSection blockId={hoistedBlockId} atPage onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
           )}
-          {hoistedBlockId !== rootId && !writing && (
+          {hoistedBlockId !== rootId && !writing && !theirs && (
             <ReferencesSection
               key={`refs-${hoistedBlockId}`}
               blockId={hoistedBlockId}
@@ -188,7 +191,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
               onNavigateAbsolute={navigateAbsolute}
             />
           )}
-          {hoistedBlockId !== rootId && !writing && (
+          {hoistedBlockId !== rootId && !writing && !theirs && (
             // The blocks nearest the page in meaning that nothing ties to it (RB1).
             <RelatedSection key={`related-${hoistedBlockId}`} blockId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
           )}

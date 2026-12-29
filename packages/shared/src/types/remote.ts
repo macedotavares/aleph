@@ -66,6 +66,8 @@ export interface RemoteHead {
   name: string | null
   author: RemoteAuthor | null
   readAt: number | null
+  /** When its author released the copy shown, as they signed it. */
+  released?: string
   /** The date of an unpublishing or of a leaving. */
   since?: string
 }
