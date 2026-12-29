@@ -12,7 +12,7 @@ import {
   type BlockWithPlacement,
   type Block,
 } from '@aleph/shared'
-import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/org'
+import { FIELDS_KIND, OPTIONS_KIND, SHARED_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { builtSql, toBlock, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { countOr, rawAll } from './sql-rows.js'
@@ -91,10 +91,12 @@ export const PROPERTY_HOMES_SQL = `(block_id IN (SELECT id FROM property_definit
 /**
  * How many of each block's placements References never lists: its Library
  * entry, which filing makes and the user never placed
- * (docs/plans/library-home-clones.md, D3), and its pin under Favorites, a
- * bookmark the sidebar draws. A reference count takes both out, so it counts
- * what the list shows: a pinned search node on Home read "1" over an empty
- * References panel.
+ * (docs/plans/library-home-clones.md, D3), its pin under Favorites, a
+ * bookmark the sidebar draws, and a shared node's home under Shared, which
+ * sharing or joining makes (docs/plans/shared-node.md, D8). A reference count
+ * takes them out, so it counts what the list shows (`cloneParentIds`,
+ * ./references.ts): a pinned search node on Home read "1" over an empty
+ * References panel, and so did every shared node (backlog #2194).
  */
 export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<string, number> {
   const out = new Map<string, number>()
@@ -104,9 +106,10 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
   for (const [id, n] of rawAll(
     ctx.db,
     `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
-       WHERE parent_id IN (?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
+       WHERE parent_id IN (?, ?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
+    SHARED_BLOCK_ID,
     JSON.stringify(blockIds),
   )) {
     out.set(id as string, Number(n))
@@ -216,8 +219,8 @@ export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): strin
  * Finish a batch of rows. Reference counts start as placements plus values:
  * add the links mentioning each block and, for a tag, the blocks carrying it
  * (`batchTaggedCounts`), and take out the placements References never
- * lists, its Library entry and its pin (`batchUnlistedPlacements`). Mark
- * each row a clone or not, by the rule
+ * lists, its Library entry, its pin and its home under Shared
+ * (`batchUnlistedPlacements`). Mark each row a clone or not, by the rule
  * above. The raw placement count is left alone: structure and cleanup still
  * see every placement. Gives each row its facts too, unless `facts` is
  * `later`: a list a view orders gives them in its order (`getChildren`),

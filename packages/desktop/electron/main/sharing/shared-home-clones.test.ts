@@ -5,13 +5,16 @@
 // and on the owner's, where its first place became a link line.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HOME_BLOCK_ID } from '@aleph/shared'
+import { HOME_BLOCK_ID, present } from '@aleph/shared'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { getOrCreateToday } from '../services/calendar-dates.js'
+import { getChildren } from '../services/child-rows.js'
+import { referenceParts } from '../services/complete-rows.js'
+import { createPlacement } from '../services/placement-edits.js'
 import { getBlockReferences } from '../services/references.js'
 import type { Ctx } from '../services/context.js'
-import { EMPTY_WORKSPACE, MAPS, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+import { EMPTY_WORKSPACE, MAPS, NOTES, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay
@@ -44,6 +47,12 @@ function clonedIn(ctx: Ctx, through: string | null): { parents: string[]; total:
   return { parents: refs.clonedIn.map((entry) => entry.parent.block.id), total: refs.clonedInTotal }
 }
 
+/** The number beside the trip plan where it stands under `parent`, and the parts its tooltip names. */
+function countUnder(ctx: Ctx, parent: string): { others: number; places: number } {
+  const row = getChildren(ctx, parent).find((r) => r.block.id === TRIP)
+  return { others: present(row).referenceCount - 1, places: referenceParts(ctx, TRIP).places }
+}
+
 describe('a shared node’s home under Shared', () => {
   it('is no place "Cloned in" lists, for the member who joined and for the owner', async () => {
     const a = computer('ana', TRIP_WORKSPACE)
@@ -62,5 +71,11 @@ describe('a shared node’s home under Shared', () => {
     // Ana's lists Home, where she shared it from.
     expect(clonedIn(a.ctx, null)).toEqual({ parents: [HOME_BLOCK_ID], total: 1 })
     expect(clonedIn(a.ctx, HOME_BLOCK_ID)).toEqual({ parents: [], total: 0 })
+    // So the count beside each row is of what the panel lists: nothing yet, then the one clone (backlog #2194).
+    expect(countUnder(b.ctx, today)).toEqual({ others: 0, places: 1 })
+    expect(countUnder(a.ctx, HOME_BLOCK_ID)).toEqual({ others: 0, places: 1 })
+    createPlacement(a.ctx, TRIP, NOTES, 'a5')
+    expect(clonedIn(a.ctx, HOME_BLOCK_ID)).toEqual({ parents: [NOTES], total: 1 })
+    expect(countUnder(a.ctx, HOME_BLOCK_ID)).toEqual({ others: 1, places: 2 })
   })
 })
