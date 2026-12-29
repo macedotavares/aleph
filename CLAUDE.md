@@ -193,8 +193,8 @@ carry the most weight:
 
 ## Your notes stay out of the repo
 
-Never put names, places or text from the user's notes into the repository: docs,
-tests, fixtures, comments, commit messages. Invent examples (the user's rule,
-2026-11-23). The repository is public (2026-12-18). `pnpm private-scan --workspace
-<folder>` lists any match and runs before every push; no CI check can hold it, since
-it reads the user's workspace.
+Never put names, places or text from the user's notes into the repository: docs, tests,
+fixtures, comments, commit messages. Invent examples (the user's rule, 2026-11-23). It is
+public, its history cleaned on 2026-12-18: never push a clone or branch from before then
+(`pnpm check:push-history`). `pnpm private-scan --workspace <folder>` lists any match and
+runs before every push; no CI check can hold it, since it reads the user's workspace.
