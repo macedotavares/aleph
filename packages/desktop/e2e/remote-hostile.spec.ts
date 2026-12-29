@@ -15,7 +15,7 @@
 // and text is invented.
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { LIST_FIRST_WINDOW, NAME_MOST, present } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, NAME_MOST, ROW_TEXT_MOST, present } from '@aleph/shared'
 import { publishHostile, type HostileNodes, type RemoteAuthorFixture } from '../test-support/remote-author.js'
 import {
   AFTER,
@@ -108,10 +108,10 @@ test('a name of 10,000 characters writes one heading whose link’s name is one 
     expect(codePoints(name.replace(/…$/u, '').replaceAll('\u200b', ''))).toBeLessThanOrEqual(NAME_MOST)
     expect(name.endsWith('…')).toBe(true)
     expect(name).not.toMatch(/[\n\u202e]|\]\]|\[\[/u)
-    // The pill draws no more than the file's name, and the page's other styles still apply.
     await expect(markOf(page, EMPTY)).toBeVisible({ timeout: WITHIN })
     const drawn = await drawnName(page, EMPTY)
-    expect(codePoints(drawn.replace(/…$/u, ''))).toBeLessThanOrEqual(NAME_MOST)
+    // The row is the node, so it draws the node's own text, as long as any row's of it may be.
+    expect(codePoints(drawn.replace(/…$/u, ''))).toBeLessThanOrEqual(ROW_TEXT_MOST)
     expect(drawn).not.toMatch(/[\n\u202e]/u)
     expect(await known.evaluate((el) => getComputedStyle(el).color)).toBe(colour)
   } finally {
@@ -241,7 +241,7 @@ test('no file of the workspace’s folder changes while the hostile nodes are re
 
     // Opened: a page of more rows, and a level of the chain.
     await mainItem(page, EMPTY).locator('.outline-show-more').click()
-    await expect.poll(async () => (await nodeRowTexts(page, EMPTY)).length, { timeout: WITHIN }).toBe(250)
+    await expect.poll(async () => (await nodeRowTexts(page, EMPTY)).length, { timeout: WITHIN }).toBe(2 * LIST_FIRST_WINDOW)
     await drawnRows(page, SECOND).first().locator('.outline-item-bullet').click()
     await expect(drawnRows(page, SECOND)).toHaveCount(2, { timeout: WITHIN })
     // Read again: Check for changes on each, once its ten seconds have passed.

@@ -32,7 +32,8 @@ rows there is the next thing to be built (backlog #2163).
      It reads as a row of his own, with a small sign of whose it is at the end. Its tags follow the text,
      its properties are the same table, and each row under it opens a page. Its menu has Open on the web.
   5. Alice: make the text of "Walks to take" longer. Release changes… follows its last word. Press it.
-     Make her window narrow, here and in Network: the text keeps the whole width of its row.
+     Make her window narrow, here, in Network and on the node's own page: a text keeps the whole width of its row,
+     and a title its line, with the words about the node under it.
      Bob: the row takes the change within five minutes, or at once with Check for changes in its menu.
   6. Alice: right-click any node, Copy link. There is one now, and what it says afterwards tells who it opens for.
      Try a node that is only yours, one shared with @bob, one anyone with the link can edit, and a public one.
