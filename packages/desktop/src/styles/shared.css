@@ -132,6 +132,13 @@
 .shared-caret:hover > .shared-flag {
   opacity: 1;
 }
+/* A row's own rows are clipped at their edges (`CollapsibleBody`'s
+   `clipAlways`), and the name over a caret in the first of them stands above
+   that edge: the clip reaches past the name (backlog #2183). A plain length,
+   past the largest caption: Chromium takes no calc() here (measured, 159). */
+.outline-item-children:has(> .outline-item:first-child > .outline-item-row .shared-caret) {
+  overflow-clip-margin: 32px;
+}
 
 /* Another member's selection: a tint of their colour behind the text. */
 ::highlight(shared-purple) {

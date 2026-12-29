@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
-import { elementInk, inkIn, textInk } from './ink.js'
+import { elementInk, inkIn, mainColour, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection, workspaceFiles } from './workspace.js'
 import {
@@ -346,6 +346,19 @@ test.describe('a shared node between two apps', () => {
         expectWithin('Ana’s caret against the "B" beside it', theme, centre(await elementInk(b, caret, 1)) - centre(await textInk(b, row, 'B')))
       }
       await setTheme(b, 'light')
+
+      // Bea's name stands whole over the first row under "Trip plan" in Ana's Notebook, whose list clips its rows (#2183).
+      await selectIn(b, FERRY, 'Book'.length)
+      const beas = a.locator(`${MAIN} .outline-item-row[data-row-block-id="${FERRY}"] .shared-caret`)
+      await expect(beas).toHaveCount(1)
+      await beas.hover()
+      const flag = present(await beas.locator('.shared-flag').boundingBox())
+      expect(flag.y, 'the name stands past its list’s edge').toBeLessThan(
+        present(await beas.locator('xpath=ancestor::*[contains(@class,"outline-item-children")][1]').boundingBox()).y,
+      )
+      const strip = (y: number) => mainColour(a, { x: flag.x + flag.width / 4, y, width: flag.width / 2, height: 2 })
+      expect(await strip(flag.y), 'its top edge is painted as its foot is').toEqual(await strip(flag.y + flag.height - 2))
+      await a.mouse.move(0, 0)
 
       // Ana's bullet for the node shows Bea's initial, on Bea's colour while Bea has a caret in the node.
       await selectIn(b, CALL, 'Call'.length)
