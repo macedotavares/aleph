@@ -7,6 +7,7 @@ import type { DeleteEntry } from '../lib/row-gestures.js'
 import { ContextMenu } from './ContextMenu.js'
 import { MenuEntry } from './MenuEntry.js'
 import type { BlockMenuActions } from '../hooks/useBlockMenuActions.js'
+import { useAltHeld } from '../hooks/useAltHeld.js'
 
 /** An entry a surface adds to a row's menu (`OutlineItem`'s `menuExtras`). */
 export interface MenuExtra {
@@ -84,6 +85,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   onShowInGraph?: (() => void) | undefined
   /** Share… (docs/plans/shared-node.md, step 9): omitted where the node can't be shared, and where identity is off. */
   onShare?: (() => void) | undefined
+  /** Copy private link, which ⌥ gives in place of Copy link: omitted where Copy link gives it already. */
+  onCopyPrivateLink?: (() => void) | undefined
   // Connect…: the paths from this block to one picked next (TQ1,
   // docs/plans/trail-queries.md). Hidden for anchor blocks and selections.
   onConnect?: (() => void) | undefined
@@ -137,6 +140,8 @@ export interface BlockMenuEntry {
    * it (2026-11-19).
    */
   clickKeys?: string
+  /** The entry this one takes the place of while ⌥ is down: the menu draws one of the two, the palette lists both. */
+  insteadOf?: string
 }
 
 type EntryProps = Omit<BlockContextMenuProps, 'x' | 'y' | 'onClose'>
@@ -236,6 +241,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       add('connect', 'flow', 'Connect…', p.onConnect)
       add('history', 'history', 'History', p.onShowHistory)
       add('copy-link', 'link', 'Copy link', p.onCopyLink)
+      add('copy-private-link', 'link', 'Copy private link', p.onCopyPrivateLink, { insteadOf: 'copy-link' })
       add('share', 'people', 'Share…', p.onShare)
       // Publishing (docs/plans/n4-publish.md, 4.12), after the node's own link.
       add('publish', 'globe', MENU.publish, p.onPublish)
@@ -253,6 +259,13 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       },
     ),
   }
+}
+
+/** The entries of `group` the menu draws with ⌥ down or up. */
+function shownFor(group: MenuGroup, alt: boolean): MenuGroup {
+  if (!alt) return group.filter((entry) => entry.insteadOf === undefined)
+  const replaced = new Set(group.map((entry) => entry.insteadOf))
+  return group.filter((entry) => !replaced.has(entry.id))
 }
 
 /** Groups in order, `'divider'` between one and the next. */
@@ -281,8 +294,9 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
 // across both, and the surface's own entries and Delete close across both.
 export function BlockContextMenu({ x, y, onClose, ...entryProps }: BlockContextMenuProps) {
   const { lead, change, see, end } = blockMenuLayout(entryProps)
+  const alt = useAltHeld()
   const rows = (groups: MenuGroup[]) =>
-    withDividers(groups).map((entry, i) =>
+    withDividers(groups.map((group) => shownFor(group, alt))).map((entry, i) =>
       entry === 'divider' ? <Divider key={`divider-${i}`} /> : <EntryRow key={entry.id} entry={entry} onClose={onClose} />,
     )
   const body: Array<{ part: string; node: ReactNode }> = []

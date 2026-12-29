@@ -18,7 +18,7 @@ import type { OutlineItemProps } from './outline-item/row-shared'
 //
 // They stand in the outline without joining it: no arrow stops in them, no
 // selection of the reader's takes them, and each starts folded. A row opened
-// takes the path of the node on Network (`keepsOwnPath`, `lib/paths.ts`).
+// takes the path down to it, through the place the reader gave the node.
 //
 // Motion: the rows arrive as a row's children do, the body held shut until
 // they are read (`RevealGate`, then the row's `CollapsibleBody` over `slow`).

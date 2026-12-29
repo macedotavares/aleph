@@ -2,7 +2,7 @@ import { openingRow } from './useDrawnTemplate.js'
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { isRemoteRowId, type ActivityVia, type CalendarPath } from '@aleph/shared'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
-import { keepsOwnPath, resultSolePlace } from '../lib/paths.js'
+import { resultSolePlace } from '../lib/paths.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -145,12 +145,10 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
       // link, a value, or Cmd+. with no row: through the node's one place
       // outside the Library, with it as the path, or where it lives, with
       // none (`jumpPlace`). A path that runs through the block itself (a
-      // clone inside its own subtree) can't be walked, so it jumps too, and so
-      // does someone's public node opened from the outline (`keepsOwnPath`).
+      // clone inside its own subtree) can't be walked, so it jumps too.
       const seen = fullPath !== undefined && fullPath.length > 0 ? fullPath : null
       const walked = seen === null && ancestorIds.length > 0 ? ancestorIds : null
-      const asked = seen ?? walked
-      const cameFrom = asked !== null && keepsOwnPath(blockId, asked) ? null : asked
+      const cameFrom = seen ?? walked
       // The first rendering of the block in the current view, for a hoist
       // that no bullet started (Cmd+.): its row's BlockRowShell stamps the
       // placement onto `data-placement-id`. The morph's origin is read from

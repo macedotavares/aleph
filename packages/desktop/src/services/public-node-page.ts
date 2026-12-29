@@ -1,7 +1,7 @@
 // The page a block opens (docs/plans/network-2-links.md, section 8): its own,
 // but for a row that is someone's public node, a link to it and nothing else
-// with nothing under it, whose page is the node's. Its path is the node's own
-// too (`keepsOwnPath`, `lib/paths.ts`).
+// with nothing under it, whose page is the node's. Its path is the way you
+// came, as any row's is: back to where you placed it, or through Network.
 
 import { remoteRowId, soleReference, type Block } from '@aleph/shared'
 import { historyScope } from '../lib/history-scope.js'

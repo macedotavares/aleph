@@ -157,7 +157,7 @@ export function BlockMenu({
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
   // cell offering three of the seven entries.
-  const { otherNamesAllowed, iconAllowed, showInGraph, share, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
+  const { otherNamesAllowed, iconAllowed, showInGraph, share, privateLink, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
     protectedBlock,
     kindFixed: kindFixed ?? false,
     onKindChanged,
@@ -253,6 +253,7 @@ export function BlockMenu({
     onShowInGraph: features.graph ? showInGraph() : undefined,
     // One node's share: not offered on a multi-selection.
     onShare: batch ? undefined : share(),
+    onCopyPrivateLink: batch ? undefined : privateLink(),
     // An anchor joins nothing as an end (TQ1): offered on any other block, a
     // title's included, in its tab of the side pane (TQ5).
     onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !sidePane.available
@@ -275,7 +276,11 @@ export function BlockMenu({
     const editor = editorRef.current
     const active = document.activeElement
     if (editor === null || active === null || !(editor === active || editor.contains(active))) return []
-    const now = { onShowInGraph: features.graph ? showInGraph() : undefined, onShare: batch ? undefined : share() }
+    const now = {
+      onShowInGraph: features.graph ? showInGraph() : undefined,
+      onShare: batch ? undefined : share(),
+      onCopyPrivateLink: batch ? undefined : privateLink(),
+    }
     return blockMenuEntries({ ...entryProps, ...now, onEditLinkLabel: undefined }).flatMap((e) =>
       e === 'divider' || e.disabled ? [] : [{ id: `row.${e.id}`, name: e.label, group: 'Row' as const, keys: e.keys, run: e.run }],
     )

@@ -31,7 +31,7 @@ import { identityAvailable } from '../services/identity-service.js'
 import { openShare } from '../lib/sharing-dialogs.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
 import { openPublish } from '../lib/publish-open.js'
-import { copyLink } from './copy-link.js'
+import { copyLink, copyPrivateLink, hasPublicLink } from './copy-link.js'
 import { usePublishedState, usePublishingOn } from './usePublished.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
@@ -70,8 +70,10 @@ export interface BlockMenuActions {
    * their containers.
    */
   share: () => (() => void) | undefined
-  /** The block's aleph://id/<uuid> link to the clipboard (packages/shared/src/url-scheme.ts). */
+  /** The node's one link to the clipboard (`copyLink`): what others open it by, or its own aleph:// link. */
   onCopyLink?: (() => void) | undefined
+  /** "Copy private link", the aleph:// link of a node whose Copy link gives the other one (backlog #2186): a getter as `share` is, since a node is shared with its row on screen. */
+  privateLink: () => (() => void) | undefined
   /** The node's page as it was, version by version (H2, docs/plans/history.md). */
   onShowHistory?: (() => void) | undefined
   // "Turn into" a search node, and a search node back into a plain block.
@@ -263,6 +265,7 @@ export function useBlockMenuActions(
     share: () => (shareable ? () => { openShare(blockId) } : undefined),
     // Every block, a section's anchor included: its link opens its page.
     onCopyLink: () => void copyLink(blockId, published),
+    privateLink: () => (hasPublicLink(blockId, published) ? () => void copyPrivateLink(blockId) : undefined),
     onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,
     onTurnIntoSearch: !isSearchKind && !isCodeKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : undefined,

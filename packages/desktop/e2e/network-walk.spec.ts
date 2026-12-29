@@ -131,3 +131,34 @@ test('a public node added from Public takes a release, and keeps its text when i
     await expect(row(bob, 'The river path to the mill and back')).toBeVisible()
   })
 })
+
+/** The path above the page, without the page's own name. */
+const path = (person: Person) => person.page.locator('.app-main:not(.app-main--side) nav.breadcrumb-bar .crumb')
+
+test('someone’s public node opens with the way you came: back to its place in your outline, or through Network', async () => {
+  await withPeople(2, async (alice, bob) => {
+    await openTo(alice, WALKS, 'everyone')
+    await follow(bob, '@alice')
+    await moveTo(bob, listed(bob, 'Walks to take'), 'Garden jobs')
+    await section(bob, 'Network')
+    await listed(bob, 'Walks to take').locator('.outline-item-bullet').dblclick()
+    await expect(path(bob).last()).toHaveText(/alice/iu)
+
+    await section(bob, 'Notebook')
+    await unfold(bob, 'Garden jobs', 'Walks to take')
+    await row(bob, 'Walks to take').locator('.outline-item-bullet').first().dblclick()
+    await expect(bob.page.locator('.hoist-title')).toHaveText([/Walks to take/u])
+    await expect(path(bob).last()).toHaveText('Garden jobs')
+    // The page says whose it is under its title.
+    await expect(bob.page.locator('.shared-page-line')).toContainText(/alice/iu)
+
+    // A row inside it goes on from there, and the crumbs lead back up.
+    await row(bob, 'The river path to the mill').locator('.outline-item-bullet').first().dblclick()
+    await expect(path(bob).last()).toContainText('Walks to take')
+    await path(bob).last().click()
+    await expect(bob.page.locator('.hoist-title')).toHaveText([/Walks to take/u])
+    await path(bob).last().click()
+    await expect(bob.page.locator('.hoist-title')).toHaveText([/Garden jobs/u])
+    await expect(row(bob, 'Walks to take')).toBeVisible()
+  })
+})

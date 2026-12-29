@@ -12,7 +12,7 @@ vi.mock('../services/public-node-page.js', () => ({ pageOf: (id: string) => Prom
 vi.mock('./usePublished.js', () => ({ publishedCalls: { publicLink: () => Promise.resolve('https://garden.example/@alice/n') } }))
 vi.mock('./useShareState.js', () => ({ insideSharedNode: (id: string) => id === 'inside' }))
 
-const { copyLink } = await import('./copy-link.js')
+const { copyLink, copyPrivateLink, hasPublicLink } = await import('./copy-link.js')
 
 const ALICE = 'a'.repeat(64)
 const BOB = 'b'.repeat(64)
@@ -69,6 +69,21 @@ describe('Copy link', () => {
 
   it('is the public address of a node that only has readers', async () => {
     expect(await copy('n', 'garden.example')).toEqual(['https://garden.example/@alice/n', 'Link copied. Anyone with it can view.'])
+  })
+
+  it('leaves the aleph:// link to be had of a node that has the other one, and says who has the node', async () => {
+    expect(hasPublicLink('n', undefined)).toBe(false)
+    expect(hasPublicLink('n', 'garden.example')).toBe(true)
+    await copyPrivateLink('n')
+    expect([copied, told.at(-1)]).toEqual(['aleph://id/n', 'Link copied. It opens only in your Aleph.'])
+    share('people', [{ person: BOB, role: 'edit', name: 'Bob Tan' }])
+    expect(hasPublicLink('n', undefined)).toBe(true)
+    await copyPrivateLink('n')
+    expect([copied, told.at(-1)]).toEqual(['aleph://id/n', 'Link copied. It opens for the people who have this node.'])
+    // Someone else's: Copy link gives this one already, or the node's public address.
+    share('link-edit', [{ person: ALICE, role: 'edit' }], BOB)
+    expect(hasPublicLink('n', undefined)).toBe(false)
+    expect(hasPublicLink(`remote:garden.example/${CARLA}/n`, 'garden.example')).toBe(false)
   })
 
   it('is the node’s address for a row that is someone’s public node', async () => {

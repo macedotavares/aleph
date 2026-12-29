@@ -5,7 +5,6 @@ import { FAVORITES_BLOCK_ID,
 import { formatBlockLabel } from './calendar.js'
 import { ANCHOR_LABELS } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { isRemoteRowId } from '@aleph/shared'
 import { sharedAuthor } from './shared-author.js'
 
 /** What a surface shows for a node it names by `text` (`useShownText`). */
@@ -27,13 +26,6 @@ export function isLeftOutOfPath(blockId: string): boolean {
 
 /** The name of the section that others' nodes are in: the node their files are under has no page of its own. */
 export const NETWORK = 'Network'
-
-/**
- * Whether a page's path is its own, whichever row it was opened from: someone's
- * public node is on Network under their name, and a row of the outline that is
- * the node opens it there (your word of 2026-12-29).
- */
-export const keepsOwnPath = (blockId: string, ancestorIds: readonly string[]): boolean => isRemoteRowId(blockId) && ancestorIds[0] !== SHARED_BLOCK_ID
 
 /** One crumb of a path, with its index in the full path for navigation. */
 export interface PathCrumb {

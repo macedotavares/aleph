@@ -1,6 +1,8 @@
 // Copy link (backlog #2186): a node has one link, and the toast says who it
 // opens for. A shared or public node's is the `https` link other people open;
-// any other's is its `aleph://` link, which is this person's own.
+// any other's is its `aleph://` link, which is this person's own. The menu
+// gives that one for a shared or public node too, under ⌥: it opens straight
+// in Aleph and outlasts the sharing (Miguel, 2026-12-29).
 
 import { blockUrl, isRemoteRowId, parseRemoteRowId, referenceAddress } from '@aleph/shared'
 import { failureWords, LINK_COPIED, linkCopied } from '../lib/network-words.js'
@@ -32,6 +34,22 @@ async function copyPublicLink(id: string, domain: string): Promise<void> {
   else await put(address, LINK_COPIED.public)
 }
 
+/** Whether this person shares `id`, with someone in it or anyone able to come. */
+function sharedByMe(id: string): boolean {
+  const shared = windowSharedNodes().detailsOf(id)
+  return shared !== undefined && shared.owner === shared.you && (shared.audience !== 'people' || shared.members.length > 1)
+}
+
+/** Whether Copy link gives the link others open `id` by, one of this person's own nodes. */
+export const hasPublicLink = (id: string, published: string | undefined): boolean => !isRemoteRowId(id) && (published !== undefined || sharedByMe(id))
+
+/** The node's `aleph://` link, copied: it opens in the Aleph of whoever has the node. */
+export async function copyPrivateLink(id: string): Promise<void> {
+  const shared = windowSharedNodes().detailsOf(id)
+  const others = shared !== undefined && (shared.owner !== shared.you || shared.members.length > 1)
+  await put(blockUrl(id), others || insideSharedNode(id) ? LINK_COPIED.members : LINK_COPIED.own)
+}
+
 /** A row's or a page's Copy link. `published` is the instance the node is public on. */
 export async function copyLink(id: string, published: string | undefined): Promise<void> {
   // A row that is someone's public node copies that node's address, as its page does.
@@ -41,12 +59,10 @@ export async function copyLink(id: string, published: string | undefined): Promi
     if (theirs !== null) await put(referenceAddress(theirs), LINK_COPIED.public)
     return
   }
-  const shared = windowSharedNodes().detailsOf(id)
-  const mine = shared !== undefined && shared.owner === shared.you
-  if (mine && (shared.audience !== 'people' || shared.members.length > 1)) {
+  if (sharedByMe(id)) {
     const refused = await copySharedLink(id)
     if (refused !== null) showToast(refused)
   } else if (published !== undefined) await copyPublicLink(id, published)
   // Its owner alone has a shared node's link: in it, the node's own opens for whoever has it.
-  else await put(blockUrl(id), (shared !== undefined && !mine) || insideSharedNode(id) ? LINK_COPIED.members : LINK_COPIED.own)
+  else await copyPrivateLink(id)
 }

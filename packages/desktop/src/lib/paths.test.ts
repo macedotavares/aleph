@@ -4,10 +4,10 @@
 // Library alone names it (the user's answer of 2026-11-15).
 
 import { describe, expect, it } from 'vitest'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, remoteRowId, type AncestorEntry, type SharedNodeDetails } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type AncestorEntry, type SharedNodeDetails } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { windowSharedNodes } from '../services/shared-nodes.js'
-import { keepsOwnPath, pathCrumbs, resultSolePlace } from './paths.js'
+import { pathCrumbs, resultSolePlace } from './paths.js'
 
 const at = (blockId: string, content: string): AncestorEntry => ({ blockId, content })
 const ROOT = at(ROOT_BLOCK_ID, 'Root')
@@ -61,13 +61,6 @@ describe('a path', () => {
     expect(pathCrumbs([ROOT, SHARED], { node: PAGE.blockId }).map((c) => c.label)).toEqual(['Network', 'Ana Lima'])
     expect(pathCrumbs([ROOT, SHARED], { node: OWN })).toEqual([])
     windowSharedNodes().take({ nodes: [], joins: [], requests: [], people: [] })
-  })
-
-  it('is its own for someone’s public node, opened from a row of yours, and goes on below that node', () => {
-    const theirs = remoteRowId({ domain: 'instance.test', author: 'a'.repeat(64), id: '019b0000-0000-7000-8000-000000000001' })
-    expect(keepsOwnPath(theirs, [ROOT_BLOCK_ID, HOME.blockId])).toBe(true)
-    expect(keepsOwnPath(theirs, [SHARED_BLOCK_ID, theirs])).toBe(false)
-    expect(keepsOwnPath(PAGE.blockId, [ROOT_BLOCK_ID, HOME.blockId])).toBe(false)
   })
 })
 

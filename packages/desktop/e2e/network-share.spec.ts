@@ -115,3 +115,28 @@ test('a page inside a released node says so on its path, while its readers are b
     await expect(onPath).toHaveCount(0)
   })
 })
+
+test('⌥ in the menu of a node others can open gives its private link in place of the one they open it by', async () => {
+  await withPeople(2, async (alice) => {
+    const links = alice.page.locator('.block-context-menu-label', { hasText: 'link' })
+    await section(alice, 'Notebook')
+    await row(alice, 'Walks to take').click({ button: 'right' })
+    await expect(links).toHaveText(['Copy link'])
+    await alice.page.keyboard.down('Alt')
+    await expect(links).toHaveText(['Copy link'])
+    await alice.page.keyboard.up('Alt')
+    await alice.page.keyboard.press('Escape')
+
+    await openTo(alice, WALKS, 'everyone')
+    await section(alice, 'Notebook')
+    await row(alice, 'Walks to take').click({ button: 'right' })
+    await expect(links).toHaveText(['Copy link'])
+    const wide = await alice.page.locator('.block-context-menu').boundingBox()
+    await alice.page.keyboard.down('Alt')
+    await expect(links).toHaveText(['Copy private link'])
+    expect((await alice.page.locator('.block-context-menu').boundingBox())?.width).toBe(wide?.width)
+    await links.click()
+    await alice.page.keyboard.up('Alt')
+    await expect(alice.page.getByText('Link copied. It opens only in your Aleph.')).toBeVisible()
+  })
+})

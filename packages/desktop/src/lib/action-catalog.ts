@@ -62,6 +62,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.history', name: 'History', group: 'Row' },
   { id: 'row.share', name: 'Share…', group: 'Row' },
   { id: 'row.copy-link', name: 'Copy link', group: 'Row' },
+  { id: 'row.copy-private-link', name: 'Copy private link', group: 'Row' },
   // Publishing (docs/plans/n4-publish.md, 4.12): the row's entries, no keys of their own.
   { id: 'row.publish', name: MENU.publish, group: 'Row' },
   { id: 'row.publish-changes', name: MENU.publishChanges, group: 'Row' },

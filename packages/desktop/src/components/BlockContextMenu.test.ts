@@ -4,7 +4,7 @@
 // columns when the block has entries on both sides (backlog #1625).
 
 import { createElement } from 'react'
-import { render } from '@testing-library/react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { catalogAction } from '../lib/action-catalog.js'
 import { bindKeys, resetKeymap } from '../lib/keymap.js'
@@ -106,6 +106,23 @@ describe('the parts the row menu draws its entries in', () => {
     expect(right).toEqual(['Open in new tab', 'Pin to sidebar', 'Show in graph', 'History', 'Copy link', 'Share…'])
     // Delete is in neither: it closes the menu across both.
     expect([...left, ...right]).not.toContain('Delete block')
+  })
+
+  it('gives Copy private link in place of Copy link while ⌥ is down, and the palette both', () => {
+    const props = { ...every, onCopyPrivateLink: run }
+    expect(ids(blockMenuEntries(props))).toEqual(expect.arrayContaining(['copy-link', 'copy-private-link']))
+    expect(drawn(props).right).toEqual(['Open in new tab', 'Pin to sidebar', 'Show in graph', 'History', 'Copy link', 'Share…'])
+    const names = () => [...document.querySelectorAll('.block-context-menu-label')].map((el) => el.textContent).filter((name) => name.includes('link'))
+    fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+    expect(names()).toEqual(['Copy private link'])
+    fireEvent.keyUp(window, { key: 'Alt', altKey: false })
+    expect(names()).toEqual(['Copy link'])
+    // ⌥ down before the menu opens.
+    cleanup()
+    fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+    drawn(props)
+    expect(names()).toEqual(['Copy private link'])
+    fireEvent.keyUp(window, { key: 'Alt', altKey: false })
   })
 
   it('draws one column when the surface offers one side only', () => {

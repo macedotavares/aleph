@@ -12,7 +12,6 @@ import { HOME_BLOCK_ID,
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { localDataService } from '../services/local-data-service.js'
 import { pageOf } from '../services/public-node-page.js'
-import { keepsOwnPath } from '../lib/paths.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
 import { historyScope } from '../lib/history-scope.js'
@@ -789,7 +788,7 @@ export function NavigationProvider({
   const openInNewTab = useCallback(async (blockId: string, ancestorIds: readonly string[] = []) => {
     const here = viewRef.current
     const page = await pageOf(blockId)
-    if (ancestorIds.length > 0 && !ancestorIds.includes(page) && !keepsOwnPath(page, ancestorIds)) {
+    if (ancestorIds.length > 0 && !ancestorIds.includes(page)) {
       const opens = blockView(page, [...ancestorIds], here.type === 'block' ? here.pathFrom : 0)
       if (opens !== null) {
         // why: read the page first, as jumpToBlock does, so the tab's title
