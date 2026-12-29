@@ -35,7 +35,6 @@ type FromTheBlock =
   | 'buildTextTag'
   | 'onPublish'
   | 'onPublishChanges'
-  | 'onCopyPublicLink'
   | 'onUnpublish'
 
 interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
@@ -241,7 +240,6 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       // Publishing (docs/plans/n4-publish.md, 4.12), after the node's own link.
       add('publish', 'globe', MENU.publish, p.onPublish)
       add('publish-changes', 'globe_sync', MENU.publishChanges, p.onPublishChanges)
-      add('copy-public-link', 'share', MENU.copyLink, p.onCopyPublicLink)
       add('unpublish', 'globe_off', MENU.unpublish, p.onUnpublish)
     }),
     end: groups(

@@ -12,7 +12,6 @@ import { formatBytes } from './byte-size.js'
 export const MENU = {
   publish: 'Publish…',
   publishChanges: 'Publish changes…',
-  copyLink: 'Copy public link',
   unpublish: 'Unpublish…',
 }
 

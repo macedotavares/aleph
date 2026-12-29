@@ -24,12 +24,13 @@ import {
   type PublishPlan,
   type SharedNodeDetails,
 } from '@aleph/shared'
-import { failureWords, keepWords, NOT_SENT, removeWords, STOP_WORDS } from '../lib/network-words.js'
+import { failureWords, keepWords, LINK_COPIED, NOT_SENT, removeWords, STOP_WORDS } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { shareFailure } from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
+import { copySharedLink } from './copy-link.js'
 import { publishedCalls } from './usePublished.js'
 
 /** A node's name as its page shows it, '' for one with none or one the index doesn't answer for. */
@@ -219,17 +220,6 @@ function usePlan(nodeId: string, asks: boolean) {
   return { plan, readPlan }
 }
 
-/** The node's one link, copied: null, or why it wasn't. */
-async function copyNodeLink(nodeId: string): Promise<string | null> {
-  const refused = await ensureShared(nodeId)
-  if (refused !== null) return refused
-  const answer = await shareIpc.network({ do: 'link', node: nodeId })
-  if (!answer.ok || answer.link === undefined) return failureWords(answer.ok ? 'failed' : answer.reason)
-  await navigator.clipboard.writeText(answer.link)
-  showToast('Link copied')
-  return null
-}
-
 /** Who else can open the node: the choice, the link, and what readers of a public node have. */
 function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, ask }: Jobs) {
   const [chosen, setChosen] = useState<NodeAudience | null>(null)
@@ -317,14 +307,14 @@ function useEveryoneElse(nodeId: string, node: SharedNodeDetails | null, { run, 
         const { address } = plan
         run(async () => {
           await navigator.clipboard.writeText(address)
-          showToast(pending ? 'Link copied. It opens once you press Done.' : 'Link copied')
+          showToast(pending ? LINK_COPIED.waits : LINK_COPIED.public)
           return null
         })
         return
       }
       settle(
         () => Promise.resolve(null),
-        () => copyNodeLink(nodeId),
+        async () => (await ensureShared(nodeId)) ?? copySharedLink(nodeId),
       )
     },
   }

@@ -117,19 +117,19 @@ describe('the parts the row menu draws its entries in', () => {
 // Publishing's entries (docs/plans/n4-publish.md, 4.12): in the see group, after the node's own link, in
 // the same order on the menu, the palette and `/`, and with the catalog's names.
 describe('the row menu’s publishing entries', () => {
-  const publishing = { onPublish: run, onPublishChanges: run, onCopyPublicLink: run, onUnpublish: run }
-  const ids = new Set(['publish', 'publish-changes', 'copy-public-link', 'unpublish'])
+  const publishing = { onPublish: run, onPublishChanges: run, onUnpublish: run }
+  const ids = new Set(['publish', 'publish-changes', 'unpublish'])
 
   it('follows Copy link in the see group, in the order the plan gives', () => {
     const { see } = blockMenuLayout({ ...every, ...publishing })
     expect(see.map((group) => group.map((e) => e.id))).toEqual([
-      ['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'share', 'publish', 'publish-changes', 'copy-public-link', 'unpublish'],
+      ['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link', 'share', 'publish', 'publish-changes', 'unpublish'],
     ])
   })
 
   it('names each entry as the catalog does, with no keys of its own', () => {
     const entries = blockMenuEntries({ ...every, ...publishing }).flatMap((e) => (e === 'divider' || !ids.has(e.id) ? [] : [e]))
-    expect(entries.map((e) => e.label)).toEqual(['Publish…', 'Publish changes…', 'Copy public link', 'Unpublish…'])
+    expect(entries.map((e) => e.label)).toEqual(['Publish…', 'Publish changes…', 'Unpublish…'])
     for (const e of entries) {
       expect(catalogAction(`row.${e.id}`)?.name).toBe(e.label)
       expect(e.keys).toBeUndefined()
@@ -137,8 +137,8 @@ describe('the row menu’s publishing entries', () => {
   })
 
   it('draws only the entries the block gives: a published node in step has no Publish… or Publish changes…', () => {
-    const drawn = blockMenuEntries({ ...every, onCopyPublicLink: run, onUnpublish: run }).flatMap((e) => (e === 'divider' ? [] : [e.id]))
-    expect(drawn.filter((id) => ids.has(id))).toEqual(['copy-public-link', 'unpublish'])
+    const drawn = blockMenuEntries({ ...every, onUnpublish: run }).flatMap((e) => (e === 'divider' ? [] : [e.id]))
+    expect(drawn.filter((id) => ids.has(id))).toEqual(['unpublish'])
   })
 })
 
@@ -179,7 +179,6 @@ describe('the icons the row menu draws', () => {
     onPickIcon: run,
     onView: run,
     onConnect: run,
-    onCopyPublicLink: run,
     onUnpublish: run,
     onBuildText: run,
     buildTextTag: 'meeting',
@@ -194,7 +193,7 @@ describe('the icons the row menu draws', () => {
     { icon: 'link_dismiss' as const, label: 'Remove link', onSelect: run },
   ]
   const states: Record<string, Parameters<typeof blockMenuEntries>[0]> = {
-    'a plain row': { ...both, onPublish: run, onCopyPublicLink: undefined, onUnpublish: undefined },
+    'a plain row': { ...both, onPublish: run, onUnpublish: undefined },
     'a row with a note and a checkbox, pinned, published and changed since': {
       ...both,
       hasNote: true,

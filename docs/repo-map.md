@@ -281,7 +281,7 @@ Showing 60 of 2528, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2682, most imported first.
+Showing 60 of 2684, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 77 files
@@ -290,8 +290,8 @@ Showing 60 of 2682, most imported first.
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 41 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 35 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 34 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 27 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 26 files
@@ -310,12 +310,12 @@ Showing 60 of 2682, most imported first.
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 17 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 15 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 15 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 15 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 14 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files
@@ -335,6 +335,7 @@ Showing 60 of 2682, most imported first.
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
+- `shareIpc` (const) packages/desktop/src/lib/shared-ipc.ts, 11 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
@@ -342,4 +343,3 @@ Showing 60 of 2682, most imported first.
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SegmentedControl` (function) packages/desktop/src/components/buttons/SegmentedControl.tsx, 10 files
 - `publishedCalls` (const) packages/desktop/src/hooks/usePublished.ts, 10 files
-- `shareIpc` (const) packages/desktop/src/lib/shared-ipc.ts, 10 files

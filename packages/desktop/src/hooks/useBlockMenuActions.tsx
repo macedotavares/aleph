@@ -4,12 +4,9 @@ import {
   CODE_KIND,
   CONTAINER_KINDS,
   PROPERTIES_BLOCK_ID,
-  blockUrl,
   takesLookFacts,
   displayTagName,
   isPublishedId,
-  parseRemoteRowId,
-  referenceAddress,
   type BlockKind,
   type Placement,
   type StoppedBuild,
@@ -34,7 +31,8 @@ import { identityAvailable } from '../services/identity-service.js'
 import { openShare } from '../lib/sharing-dialogs.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
 import { openPublish } from '../lib/publish-open.js'
-import { publishedCalls, usePublishedState, usePublishingOn } from './usePublished.js'
+import { copyLink } from './copy-link.js'
+import { usePublishedState, usePublishingOn } from './usePublished.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -103,12 +101,10 @@ export interface BlockMenuActions {
   /**
    * Publishing (docs/plans/n4-publish.md, 4.12): "Publish…" on a node that
    * can be published and isn't; "Publish changes…" on a published node whose
-   * notes changed since; "Copy public link" and "Unpublish…" on any published
-   * node. None while publishing is off.
+   * notes changed since; "Unpublish…" on any published node. None while publishing is off.
    */
   onPublish?: (() => void) | undefined
   onPublishChanges?: (() => void) | undefined
-  onCopyPublicLink?: (() => void) | undefined
   onUnpublish?: (() => void) | undefined
 }
 
@@ -137,13 +133,6 @@ export interface BlockMenuOptions {
   buildStopped?: StoppedBuild | undefined
   /** The row's `published` fact: the instance the node is published on, absent on a node that isn't. */
   published?: string | undefined
-}
-
-/** The node's public address to the clipboard, or, when no handle of the person's can be found for it, the flow's dialog, which says why. */
-async function copyPublicLink(blockId: string, domain: string): Promise<void> {
-  const address = await publishedCalls.publicLink(blockId, domain)
-  if (address === null) openPublish(blockId, undefined, domain)
-  else await navigator.clipboard.writeText(address)
 }
 
 export function useBlockMenuActions(
@@ -249,7 +238,6 @@ export function useBlockMenuActions(
     !insideSharedNode(blockId)
   // One way to make a node public (docs/plans/network.md, rule 1): Share… wherever it is offered. A day keeps N4's entries.
   const marked = publishingOn && !shareable && published !== undefined ? published : null
-  const theirs = parseRemoteRowId(blockId)
   // The tag that builds a stopped row again, by the name its chip shows.
   const buildTextTag = useTagColorsContext().byId.get(buildStopped?.tag ?? '')
 
@@ -273,8 +261,8 @@ export function useBlockMenuActions(
       return () => { navigateToGraphFocused(node ?? blockId) }
     },
     share: () => (shareable ? () => { openShare(blockId) } : undefined),
-    // Every block, a section's anchor included: its link opens its page. Another person's node has its public address.
-    onCopyLink: () => void navigator.clipboard.writeText(theirs === null ? blockUrl(blockId) : referenceAddress(theirs)),
+    // Every block, a section's anchor included: its link opens its page.
+    onCopyLink: () => void copyLink(blockId, published),
     onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,
     onTurnIntoSearch: !isSearchKind && !isCodeKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : undefined,
@@ -285,7 +273,6 @@ export function useBlockMenuActions(
     buildTextTag: buildTextTag === undefined ? undefined : displayTagName(buildTextTag),
     onPublish: publishable && !shareable && published === undefined ? () => { openPublish(blockId) } : undefined,
     onPublishChanges: marked !== null && publishedState === 'changed' ? () => { openPublish(blockId, undefined, marked) } : undefined,
-    onCopyPublicLink: marked !== null ? () => void copyPublicLink(blockId, marked) : undefined,
     onUnpublish: marked !== null ? () => { openPublish(blockId, 'unpublish', marked) } : undefined,
     otherNamesAllowed:
       !protectedBlock && !ANCHOR_BLOCK_IDS.has(blockId) && !isTag && !kindIsFixed && !namesFixed && !isCodeKind && placement != null,

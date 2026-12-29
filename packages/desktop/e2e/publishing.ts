@@ -79,8 +79,8 @@ export const buttonOf = (page: Page, name: string): Locator => dialogOf(page).ge
 export const refusalOf = (page: Page): Locator => dialogOf(page).locator('.publish-refusal')
 export const toastOf = (page: Page): Locator => page.locator('.toast')
 
-/** The four entries publishing adds to a row's menu. */
-const PUBLISHING = ['Publish…', 'Publish changes…', 'Copy public link', 'Unpublish…']
+/** The three entries publishing adds to a row's menu. */
+const PUBLISHING = ['Publish…', 'Publish changes…', 'Unpublish…']
 
 /** The Notebook, where the list's row is. */
 export async function toNotebook(page: Page): Promise<void> {

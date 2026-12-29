@@ -65,7 +65,6 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   // Publishing (docs/plans/n4-publish.md, 4.12): the row's entries, no keys of their own.
   { id: 'row.publish', name: MENU.publish, group: 'Row' },
   { id: 'row.publish-changes', name: MENU.publishChanges, group: 'Row' },
-  { id: 'row.copy-public-link', name: MENU.copyLink, group: 'Row' },
   { id: 'row.unpublish', name: MENU.unpublish, group: 'Row' },
   { id: 'row.delete', name: 'Delete block', group: 'Row' },
   { id: 'text.bold', name: 'Bold', group: 'Text', keys: 'Mod+B' },

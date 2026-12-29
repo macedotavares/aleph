@@ -234,7 +234,7 @@ test.describe('publishing a node', () => {
     try {
       await publishList(ws, instance)
       // The row's fact arrives with the mark's write, a moment after the toast.
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Copy public link', 'Unpublish…'])
+      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Unpublish…'])
       await expect.poll(() => markedIn(ws)).toBe(true)
 
       const answer = await fetch(addressOf(instance, LIST))
@@ -263,7 +263,7 @@ test.describe('publishing a node', () => {
       expect(html).not.toContain(BEA)
       expect(json).not.toContain(BEA)
 
-      await choose(page, 'Copy public link')
+      await choose(page, 'Copy link')
       await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(addressOf(instance, LIST))
     } finally {
       await ws.close()
@@ -277,7 +277,7 @@ test.describe('publishing a node', () => {
       await publishList(ws, instance)
       await showRow(page, present(BOOKS[3]), [LIST])
       await typeAtEnd(page, present(BOOKS[3]), ' revisited')
-      await expect.poll(() => publishingEntries(page), { timeout: 5_000 }).toEqual(['Publish changes…', 'Copy public link', 'Unpublish…'])
+      await expect.poll(() => publishingEntries(page), { timeout: 5_000 }).toEqual(['Publish changes…', 'Unpublish…'])
 
       await choose(page, 'Publish changes…')
       await expect(titleOf(page)).toHaveText('Publish changes to “Reading list”?', { timeout: WITHIN })
@@ -286,7 +286,7 @@ test.describe('publishing a node', () => {
       await buttonOf(page, 'Publish changes').click()
       await expect(toastOf(page)).toContainText('Published your changes to “Reading list”', { timeout: WITHIN })
       expect(textOf(await (await fetch(addressOf(instance, LIST))).text())).toContain('The Lantern Clerk revisited')
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Copy public link', 'Unpublish…'])
+      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Unpublish…'])
     } finally {
       await ws.close()
     }
@@ -381,7 +381,7 @@ test.describe('publishing a node', () => {
       await expect.poll(() => publishingEntries(ws.page), { timeout: WITHIN }).toContain('Publish changes…')
       const page = await ws.relaunch()
       await toNotebook(page)
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Publish changes…', 'Copy public link', 'Unpublish…'])
+      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Publish changes…', 'Unpublish…'])
       expect(markedIn(ws)).toBe(true)
     } finally {
       await ws.close()

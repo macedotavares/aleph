@@ -134,7 +134,7 @@ describe('the sentences with counts', () => {
 
 describe('the fixed words', () => {
   it('names the menu’s entries, the mark’s two states and the name’s rule as the plan does', () => {
-    expect(Object.values(words.MENU)).toEqual(['Publish…', 'Publish changes…', 'Copy public link', 'Unpublish…'])
+    expect(Object.values(words.MENU)).toEqual(['Publish…', 'Publish changes…', 'Unpublish…'])
     expect(words.MARK.changed).toBe('Published. Your changes since aren’t public yet.')
     expect(words.BUTTONS.claim).toBe('Claim handle')
     expect(words.SETTINGS_WORDS.state.changed).toBe('Changes not published')
