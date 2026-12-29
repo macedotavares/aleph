@@ -35,7 +35,7 @@ const values = ':port: East quay\n:leaves: <2026-12-01 Tue>\n'
 
 /** "Trip plan" and "Garden jobs", each tagged #trip, with a port and a date and an empty cost; "Garden jobs" stays Ana's own. */
 const TREE = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000001')}** Notebook
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Trip plan :trip:
 ${drawer(TRIP, values)}${heading(4, 'Book the ferry', FERRY)}Before noon.
 ${heading(4, 'Call the harbour office', CALL)}*** Garden jobs :trip:

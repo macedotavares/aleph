@@ -10,9 +10,9 @@
 // on them — so none of them were touched.
 
 import { rawAll, pluckGet } from './sql-rows.js'
-import { present, type Block, type ContentKind, type Placement, type BlockWithPlacement, type ValueHolder } from '@aleph/shared'
+import { present, type Block, type Placement, type BlockWithPlacement, type ValueHolder } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
-import type { Ctx } from './context.js'
+import { blockOfColumns, type Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { batchCountBlockMentions, batchUnlistedPlacements } from './complete-rows.js'
 import { pathParentId, buildAncestorPaths } from './ancestor-paths.js'
@@ -59,14 +59,7 @@ export const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, 
  * times.
  */
 export function blockOfRow(row: unknown[]): Block {
-  return {
-    id: row[0] as string,
-    content: row[1] as string,
-    type: row[2] as ContentKind | null,
-    kind: row[12] as Block['kind'],
-    createdAt: row[3] as number,
-    updatedAt: row[4] as number,
-  }
+  return { ...blockOfColumns(row), kind: row[12] as Block['kind'] }
 }
 
 /** The placement of such a row, columns 5 to 9. Neither list reaches the reify rule. */

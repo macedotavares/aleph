@@ -25,18 +25,18 @@ export const CALL = '7a000000-0000-4000-8000-000000000004'
 export const CAMPING = '7a000000-0000-4000-8000-000000000005'
 export const SHARED_ROWS = [FERRY, PACK, CALL] as const
 
-/** Ana's Home holds "Trip plan" with three rows, one naming "Camping list", a node of hers outside it. */
+/** Ana's Notebook holds "Trip plan" with three rows, one naming "Camping list", a node of hers outside it. */
 export const ANA_TREE = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000001')}** Notebook
 ${drawer('00000000-0000-0000-0000-000000000008')}${heading(3, 'Trip plan', TRIP)}${heading(4, 'Book the ferry', FERRY)}${heading(
   4,
   `Pack [[id:${CAMPING}][Camping list]] and maps`,
   PACK,
 )}${heading(4, 'Call the harbour office', CALL)}${heading(3, 'Camping list', CAMPING)}`
 
-/** Bea's Home holds a node of her own and nothing of Ana's. */
+/** Bea's Notebook holds a node of her own and nothing of Ana's. */
 export const BEA_TREE = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000001')}** Notebook
 ${drawer('00000000-0000-0000-0000-000000000008')}${heading(3, 'Garden jobs', '7b000000-0000-4000-8000-000000000001')}`
 
 /** A passphrase for each app's own throwaway key store. */
