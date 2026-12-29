@@ -143,6 +143,7 @@ main > .closing { max-width: 100%; margin: 6rem 0 2rem; padding: 3.5rem 2.5rem; 
 .closing h2 { margin: 0 0 0.75rem; }
 .closing p { margin: 0; }
 .closing p:has(> .button) { margin: 1.75rem 0 0; }
+.closing p:has(> .button) + p { margin: 1.25rem 0 0; }
 /* The Features page's list of smaller features, two columns on a wide screen. */
 main > .more { max-width: 100%; columns: 2; column-gap: 3rem; font-size: 0.9375rem; line-height: 1.55; }
 .more > p { margin: 0 0 0.75rem; font-size: 1.0625rem; break-after: avoid; }
