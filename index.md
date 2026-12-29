@@ -62,4 +62,4 @@ Aleph is free, and there's no account to create. Your notes go into a folder you
 
 [Download for Mac](https://alephweb.org/download) [Read the FAQ](https://alephweb.org/faq)
 
-Got a question or an idea? [Come chat with us](https://alephweb.zulipchat.com/join/ulqw354evysjjc66qwl7k4hh/)
+Got a question or an idea? [Come chat with us](https://alephweb.zulipchat.com/join/aypaj4vhbhc7k4227x54sxsv/)
