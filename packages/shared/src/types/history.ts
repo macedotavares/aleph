@@ -22,6 +22,8 @@ export interface NodeVersion {
   changed: number
   /** The first version: history starts here. */
   first: boolean
+  /** Who made it, in a node shared with other people: each by name, null for you and '' for someone with no name here. */
+  by?: Array<string | null>
 }
 
 /** What a version changed on the page it was opened for, as placements `parent>child` and blocks. */
@@ -51,6 +53,15 @@ export interface RestoreReceipt {
   /** Rows the restore put back, made, and copied: for undo's wash. */
   restored: number
   copied: number
+  /** In a shared node, the texts Restore wrote, in place of the rows: undo takes them back and leaves what others typed since. */
+  shared?: { node: string; texts: RestoredText[] }
+}
+
+/** A row of a shared node whose text a Restore wrote. */
+export interface RestoredText {
+  id: string
+  before: string
+  after: string
 }
 
 /** Rows by table, as SQLite returns them. Opaque to the renderer. */

@@ -392,3 +392,34 @@ describe('a text another path wrote (D42)', () => {
     expect(document.rowContent(rowId(9), labelOf)).toBe(`Please pack [[id:${CAMPING}][Camping list]] and maps, then rest`)
   })
 })
+
+describe('what History reads of a document (SN5)', () => {
+  it('names each change’s peer, time and rows, and each row’s text where the document stood after it', () => {
+    const owner = newDocument(1n)
+    seedPlain(owner)
+    const seeded = new Map(owner.counters())
+    const member = newDocument(2n)
+    member.take(owner.snapshot())
+    member.setTextFrom(rowId(0), 'Book the bus', null)
+    owner.take(member.updatesSince(owner.version()))
+    owner.setTextFrom(rowId(0), 'Book the train', null)
+
+    const changes = owner.changes()
+    expect(changes.map(({ peer, rows }) => [peer, rows])).toEqual([
+      ['1', [rowId(0), rowId(1)]],
+      ['2', [rowId(0)]],
+      ['1', [rowId(0)]],
+    ])
+    expect(Math.abs((changes[1]?.at ?? 0) - Date.now())).toBeLessThan(60_000)
+    const textAfter = (counters: ReadonlyMap<string, number>) => owner.textsAt(owner.pointOf(counters), labelOf)?.get(rowId(0))
+    expect(textAfter(seeded)).toBe('Book the ferry')
+    expect(textAfter(new Map([...seeded, ['2', present(changes[1]).end]]))).toBe('Book the bus')
+    expect(owner.rowContent(rowId(0), labelOf)).toBe('Book the train')
+    expect(owner.textsAt([{ peer: '77', counter: 3 }], labelOf)).toBeNull()
+  })
+})
+
+function seedPlain(document: SharedDocument): void {
+  const row = (at: number, content: string): SeedRow => ({ id: rowId(at), created: CREATED, updated: CREATED, kind: null, content, children: [] })
+  document.seed([row(0, 'Book the ferry'), row(1, 'Pack')], card('ana'))
+}

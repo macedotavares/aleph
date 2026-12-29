@@ -20,6 +20,7 @@
 // change at once. The sizes come from the bullet's box and the type scale's
 // smallest step (`styles/shared.css`).
 
+import { useHistoryInView } from '../../contexts/HistoryContext.js'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react'
 import type { MemberRole, SharedMember, SharedNodeView, TagColorName } from '@aleph/shared'
@@ -176,8 +177,12 @@ function markPrivate(editor: HTMLElement, reads: SharedRowReads, words: string):
   }
 }
 
-/** The marks over the text of row `blockId`, in the shared node `node`. */
-export function SharedRowMarks({ blockId, node, replica, store }: { blockId: string; node: string } & Sources) {
+/** The marks over the text of row `blockId`, in the shared node `node`: on the live page alone, since nobody types in a past version. */
+export function SharedRowMarks(props: { blockId: string; node: string } & Sources) {
+  return useHistoryInView() ? null : <RowCarets {...props} />
+}
+
+function RowCarets({ blockId, node, replica, store }: { blockId: string; node: string } & Sources) {
   const view = useSharedNode(node, replica, store)
   const reads = useSharedRow(blockId, replica)
   const host = useRef<HTMLSpanElement>(null)

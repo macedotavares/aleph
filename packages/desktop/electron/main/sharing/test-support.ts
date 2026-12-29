@@ -22,7 +22,17 @@ import {
   signProfile,
 } from '@aleph/identity'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
-import { HOME_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCKS, SHARED_MEMBERS, SHARED_TEXT, SHARED_TEXT_STYLES, hostTimeZone, type SignedProfile } from '@aleph/shared'
+import {
+  HOME_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  SHARED_BLOCKS,
+  SHARED_CHANGE_SECONDS,
+  SHARED_MEMBERS,
+  SHARED_TEXT,
+  SHARED_TEXT_STYLES,
+  hostTimeZone,
+  type SignedProfile,
+} from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import type { Device, Key } from '../../../../relay/src/test-support/parties.js'
 import { openDatabase } from '../db/index.js'
@@ -350,6 +360,8 @@ export class TestWindow {
     if (opened === null) throw new Error('the service holds no document of this node')
     this.doc = loro.LoroDoc.fromSnapshot(opened.snapshot)
     this.doc.configTextStyle(SHARED_TEXT_STYLES)
+    this.doc.setRecordTimestamp(true)
+    this.doc.setChangeMergeInterval(SHARED_CHANGE_SECONDS)
     this.unsubscribe = this.doc.subscribeLocalUpdates((bytes) => {
       service.update(node, id, bytes)
     })

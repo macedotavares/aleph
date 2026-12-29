@@ -319,6 +319,31 @@ export class Projection {
     if (this.changed.size > 0) this.soon()
   }
 
+  /**
+   * Writes rows' texts for everyone in the node, as this person's own act (a
+   * Restore, its undo): into the document, each merged with what changed since
+   * its `base` where one is given, and then into the index, which holds them
+   * once this resolves. It runs in slices on the node's own line, as a check does.
+   */
+  async rewrite(rows: ReadonlyArray<{ id: string; text: string; base: string | null }>): Promise<void> {
+    const { document } = this.host
+    const peers = new Set<string>()
+    const before = document.version()
+    let began = performance.now()
+    for (const { id, text, base } of rows) {
+      const peer = document.setTextFrom(id, text, base)
+      if (peer !== null) {
+        peers.add(peer)
+        this.changed.add(id)
+      }
+      if (performance.now() - began < CHECK_MS) continue
+      await nextTask()
+      began = performance.now()
+    }
+    if (peers.size > 0) this.host.merged([...peers], document.updatesSince(before))
+    await this.flush()
+  }
+
   /** Some rows of a check, and what merging them gave the document handed on to be sent and shown. */
   private page(rows: ReadonlyArray<[id: string, content: string]>, labelOf: LabelOf, moved: ReadonlySet<string> | null): void {
     const { document } = this.host

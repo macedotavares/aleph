@@ -1,4 +1,5 @@
 import type { NodeVersion } from '@aleph/shared'
+import { namesInWords } from './name-words.js'
 
 // A node's version as the History bar and its list name it (H2,
 // docs/plans/history.md): what it changed and where it came from, a whole
@@ -44,7 +45,19 @@ const VERSION_LINES: Record<NodeVersion['writer'], {
   },
 }
 
+/** Who made a version of a shared node, as its line starts: "You", "Ana Lima", "Ana Lima and you". */
+function whoLine(by: ReadonlyArray<string | null>): string {
+  const names = by.flatMap((name) => (name === null ? [] : [name === '' ? 'Someone' : name]))
+  if (names.length === 0) return 'You'
+  return namesInWords(by.includes(null) ? [...names, 'you'] : names)
+}
+
 export function versionLine(v: NodeVersion): string {
+  if (v.by !== undefined) return v.first ? 'Shared' : `${whoLine(v.by)}: ${changedLine(v).toLowerCase()}`
+  return changedLine(v)
+}
+
+function changedLine(v: NodeVersion): string {
   if (v.first) return 'History starts'
   const lines = VERSION_LINES[v.writer]
   const n = v.changed.toLocaleString('en')

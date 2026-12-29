@@ -437,6 +437,8 @@ export interface VersionsPort {
   /** A context on the version `scope` names. */
   ctx(scope: string): Ctx
   openVersion(commit: string, blockId: string): Promise<OpenedVersion>
+  /** The same for a version of a shared node, which its document keeps (`services/shared-versions.ts`). */
+  openShared(live: Ctx, version: string, blockId: string): OpenedVersion
   cleanDb(scope: string): Database
   closeAll(): void
 }

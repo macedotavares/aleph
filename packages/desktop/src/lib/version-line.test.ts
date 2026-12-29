@@ -24,4 +24,12 @@ describe('what the History bar says of a version (H2)', () => {
     expect(versionLine(version({ writer: 'phone', self: true, changed: 1 }))).toBe('This node and 1 under it, on the phone')
     expect(versionLine(version({ writer: 'phone' }))).toBe('Nodes under it then, on the phone')
   })
+
+  it('says who made a shared node’s version, you last, and which one it was shared with (SN5)', () => {
+    expect(versionLine(version({ by: ['Ana Lima'], self: true, changed: 2 }))).toBe('Ana Lima: this node and 2 under it')
+    expect(versionLine(version({ by: [null], changed: 1 }))).toBe('You: 1 node under it')
+    expect(versionLine(version({ by: [null, 'Ana Lima'], self: true }))).toBe('Ana Lima and you: this node')
+    expect(versionLine(version({ by: ['Ana Lima', '', null], changed: 3 }))).toBe('Ana Lima, Someone and you: 3 nodes under it')
+    expect(versionLine(version({ by: ['Ana Lima'], first: true, self: true }))).toBe('Shared')
+  })
 })

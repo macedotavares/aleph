@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1227, most imported first.
+Showing 50 of 1228, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 293 files
 - `now` (function) packages/shared/src/clock.ts, 137 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 75 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 76 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -212,11 +212,11 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2421, most imported first.
+Showing 60 of 2434, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 186 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 187 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 186 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 67 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 21 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -226,10 +226,10 @@ Showing 60 of 2421, most imported first.
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 12 files

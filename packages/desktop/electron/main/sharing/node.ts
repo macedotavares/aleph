@@ -128,8 +128,7 @@ export class LiveNode {
         host.emit({ kind: 'changed' })
       },
     })
-    state.own[document.peer] ??= 0
-    state.peers[document.peer] ??= host.actor.device
+    this.own(document.peer)
     this.projection = new Projection({
       ctx: host.ctx,
       node: state.node,
@@ -344,12 +343,16 @@ export class LiveNode {
       this.host.note('record', 'unreadable')
       return
     }
+    // The signer's person was checked with the record; a checkpoint's table is another member's word, for devices never heard.
+    const persons = (state.persons ??= {})
+    persons[record.device] = record.author
     if (record.kind === 'update') {
       state.peers[record.peer] ??= record.device
       state.since.records += 1
       state.since.bytes += size
     } else {
       for (const [peer, device] of Object.entries(record.peers)) state.peers[peer] ??= device
+      for (const [device, person] of Object.entries(record.persons)) persons[device] ??= person
       state.since = { records: 0, bytes: 0 }
       // A snapshot this computer was cutting covers no more than the checkpoint just heard.
       this.away.drop()
@@ -401,7 +404,10 @@ export class LiveNode {
   /** Names `peer` as this computer's own, before any of its operations is kept. */
   own(peer: string): void {
     this.state.own[peer] ??= 0
-    this.state.peers[peer] ??= this.host.actor.device
+    const { actor } = this.host
+    this.state.peers[peer] ??= actor.device
+    const persons = (this.state.persons ??= {})
+    persons[actor.device] = actor.person
   }
 
   /** The state written now. */

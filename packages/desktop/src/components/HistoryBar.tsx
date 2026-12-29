@@ -13,13 +13,8 @@ import { versionLine } from '../lib/version-line.js'
 // the list of every one, by day; Restore writes the page back, inside
 // itself; Close returns to today. The buttons are the `.btn` primitive.
 //
-// History leaves a shared node's file out of its versions until SN5
-// (docs/plans/shared-node.md, D12), so on the page of a shared node, or of a
-// node inside one, the bar says so. The page and its path are the ones the
-// page's title is drawn with, so the line and the title's shared mark agree.
-
-/** What the bar says on a shared node's page, and on the page of a node inside one. */
-export const SHARED_HISTORY_NOTE = 'History doesn’t keep versions of shared nodes yet.'
+// A shared node's versions come from its document (docs/plans/shared-node.md,
+// SN5): each says who made it, and Restore reaches everyone in the node.
 
 function dayOf(ms: number): string {
   const d = new Date(ms)
@@ -34,6 +29,12 @@ function dayOf(ms: number): string {
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
+/** What Restore does, on its hover. */
+function restoreTitle(shared: boolean, readsOnly: boolean): string {
+  if (readsOnly) return 'You can only view this node.'
+  return shared ? 'Put the page back as it was in this version, for everyone in the node.' : 'Put the page back as it was in this version. Nodes added since stay.'
+}
+
 interface HistoryBarProps {
   /** The page in view, and the nodes above it on its path. */
   pageId: string
@@ -42,7 +43,8 @@ interface HistoryBarProps {
 
 export function HistoryBar({ pageId, ancestorIds }: HistoryBarProps) {
   const { state, show, restore, close } = useHistory()
-  const shared = sharedOf(useSharedRoles(), pageId, ancestorIds) !== undefined
+  const shared = sharedOf(useSharedRoles(), pageId, ancestorIds)
+  const readsOnly = shared?.viewed === true
   const whenRef = useRef<HTMLButtonElement>(null)
   const [list, setList] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -92,11 +94,10 @@ export function HistoryBar({ pageId, ancestorIds }: HistoryBarProps) {
         Newer
       </Button>
       <span className="history-bar-spacer" />
-      {shared && <span className="history-bar-note">{SHARED_HISTORY_NOTE}</span>}
       {opened !== null && !opened.exists && <span className="history-bar-note">Not in this version</span>}
       <Button
-        disabled={busy || !opened?.exists}
-        title="Put the page back as it was in this version. Nodes added since stay."
+        disabled={busy || readsOnly || !opened?.exists}
+        title={restoreTitle(shared !== undefined, readsOnly)}
         onClick={() => { run(restore) }}
       >
         Restore

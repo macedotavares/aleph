@@ -77,6 +77,8 @@ export interface NodeState {
   own: Record<string, number>
   /** The device each Loro peer belongs to: the device whose record first named it (D29). */
   peers: Record<string, PublicKeyHex>
+  /** The person of each device whose record or checkpoint table named them, for History's names. Absent before any was heard. */
+  persons?: Record<PublicKeyHex, PublicKeyHex>
   invitations: KeptInvitation[]
   /** The records and sealed bytes taken since the room's last checkpoint (D28). */
   since: { records: number; bytes: number }

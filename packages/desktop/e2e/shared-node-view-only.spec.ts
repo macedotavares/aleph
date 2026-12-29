@@ -6,7 +6,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { buttonOf, countOf, dialogOf, firstShare, group, member, withStand } from './network-support.js'
+import { buttonOf, countOf, dialogOf, firstShare, give, group, member, withStand } from './network-support.js'
 import {
   ANA,
   ANA_TREE,
@@ -26,19 +26,6 @@ import {
   typeAt,
 } from './shared-node-support.js'
 import { gotoSection } from './workspace.js'
-
-/** Opens Ana's Share window on the node, gives Bea `role`, and presses Share. */
-async function give(a: Page, role: 'Can edit' | 'Can view'): Promise<void> {
-  await showTrip(a)
-  await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
-  await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
-  const choice = dialogOf(a).getByLabel(`What ${BEA} can do`, { exact: true })
-  await expect(buttonOf(a, 'Done')).toBeEnabled()
-  await choice.selectOption(role)
-  await buttonOf(a, 'Share').click()
-  await expect(dialogOf(a)).toHaveCount(0)
-  await expect(a.getByText(`${BEA} ${role === 'Can edit' ? 'can edit' : 'can view'} this node now`)).toBeVisible()
-}
 
 /** Counts the rows and titles of the page that ring their bell from now on (`data-bell`); the way to read it. */
 async function countBells(page: Page): Promise<() => Promise<number>> {

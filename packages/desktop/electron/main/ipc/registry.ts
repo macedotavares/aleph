@@ -31,6 +31,7 @@ import {
   type RestoreReceipt,
   type SearchQuery,
   type SetFieldReceipt,
+  isSharedVersionId,
   type SetFieldRequest,
   type TagTextBy,
   type TrashValueFrom,
@@ -135,6 +136,7 @@ import * as fieldDefaults from '../services/field-defaults.js'
 import * as fieldFromParent from '../services/field-from-parent.js'
 import * as quickCapture from '../services/quick-capture.js'
 import * as nodeHistory from '../history/restore.js'
+import { applySharedReceipt, restoreSharedVersion, sharedVersionIn } from '../history/shared-history.js'
 import * as textCopy from '../services/text-copy.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
@@ -145,6 +147,12 @@ export type Handler = (ctx: Ctx, args: Args) => unknown
 /** Read a required argument, failing loudly rather than passing undefined on. */
 function a<T>(args: Args, key: string): T {
   return (args as Record<string, unknown>)[key] as T
+}
+
+/** Undo or redo of a Restore: a shared node's goes to its document, any other's to the index. */
+function writeRestoreReceipt(c: Ctx, receipt: RestoreReceipt, side: 'before' | 'after'): void | Promise<void> {
+  if (receipt.shared !== undefined) return applySharedReceipt(c, receipt.shared, side)
+  nodeHistory.applyRestoreReceipt(c, receipt, side)
 }
 
 const UNCHECKED: Record<string, Handler> = {
@@ -602,7 +610,11 @@ const UNCHECKED: Record<string, Handler> = {
   // --- a node's history (H2, docs/plans/history.md) ---------------------------
   // Always the live workspace's, history open or not (`ipc/index.ts`).
   history_versions: (c, x) => nodeHistory.nodeVersions(c, a(x, 'blockId')),
-  history_open: (c, x) => c.versions?.openVersion(a(x, 'commit'), a(x, 'blockId')) ?? null,
+  history_open: (c, x) => {
+    const commit = a<string>(x, 'commit')
+    const id = a<string>(x, 'blockId')
+    return (isSharedVersionId(commit) ? c.versions?.openShared(c, commit, id) : c.versions?.openVersion(commit, id)) ?? null
+  },
   history_close: (c) => c.versions?.closeAll(),
   history_cut: (c) => c.cutVersion?.(),
   // A block as it is today, read while a past version is in view (history_
@@ -617,20 +629,19 @@ const UNCHECKED: Record<string, Handler> = {
     }
   },
   history_restore: (c, x) => {
+    const scope = a<string>(x, 'scope')
+    const shared = sharedVersionIn(scope)
+    if (shared !== null) return restoreSharedVersion(c, shared, a(x, 'blockId'))
     if (c.versions === undefined) throw new Error('No history in this session')
-    const version = c.versions.cleanDb(a(x, 'scope'))
+    const version = c.versions.cleanDb(scope)
     try {
       return nodeHistory.restoreVersion(c, version, a(x, 'blockId'))
     } finally {
       version.close()
     }
   },
-  history_undo_restore: (c, x) => {
-    nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'before')
-  },
-  history_redo_restore: (c, x) => {
-    nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'after')
-  },
+  history_undo_restore: (c, x) => writeRestoreReceipt(c, a(x, 'receipt'), 'before'),
+  history_redo_restore: (c, x) => writeRestoreReceipt(c, a(x, 'receipt'), 'after'),
 }
 
 /**

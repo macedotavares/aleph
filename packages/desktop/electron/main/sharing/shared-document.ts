@@ -33,7 +33,6 @@ import {
   type DocumentEntry,
   type LabelOf,
   type PublicKeyHex,
-  type SharedDeltaPiece,
   type SharedRowText,
   type SignedProfile,
 } from '@aleph/shared'
@@ -49,6 +48,14 @@ const SEED_TELLS = 128
 
 /** A point of the document's history, as Loro names one. */
 export type DocumentPoint = Loro.OpId[]
+
+/** A run of one peer's operations as Loro keeps it, for History (`versions.ts`): the counter it ends before, when it began, and the rows whose text it changed. */
+export interface DocumentChange {
+  peer: string
+  end: number
+  at: number
+  rows: string[]
+}
 
 /** A row as it is seeded: its text as the index stores it, or null for a row that doesn't come back exactly from the shared form. */
 export interface SeedRow {
@@ -103,6 +110,37 @@ function writeText(text: Loro.LoroText, target: SharedRowText): void {
   for (const mark of clear) text.unmark({ start: mark.start, end: mark.end }, mark.key)
   for (const mark of set) text.mark({ start: mark.start, end: mark.end }, mark.key, mark.value)
 }
+
+/** Whether a path in the document leads to a row's text: the row, else null. */
+const rowOf = (path: Array<string | number> | undefined): string | null => {
+  const [top, id, key] = path ?? []
+  return top === SHARED_BLOCKS && typeof id === 'string' && key === SHARED_TEXT ? id : null
+}
+
+/** What `read` makes of the record `doc` holds of the row `id`; null for a row it holds none of. */
+function recordIn<T>(doc: Loro.LoroDoc, id: string, read: (record: Loro.LoroMap) => T): T | null {
+  const blocks = doc.getMap(SHARED_BLOCKS)
+  const record: unknown = blocks.get(id)
+  try {
+    return record instanceof loro.LoroMap ? read(record as Loro.LoroMap) : null
+  } finally {
+    release(record)
+    blocks.free()
+  }
+}
+
+/** The text `doc` holds of the row `id`, as the index stores one; null for a row it holds no text of. */
+const contentIn = (doc: Loro.LoroDoc, id: string, labelOf: LabelOf): string | null =>
+  recordIn(doc, id, (record) => {
+    const text: unknown = record.get(SHARED_TEXT)
+    const kind = record.get('kind')
+    try {
+      if (!(text instanceof loro.LoroText)) return null
+      return fromSharedText(sharedRowOfDelta(text.toDelta()), labelOf, typeof kind === 'string' ? (kind as BlockKind) : null)
+    } finally {
+      release(text)
+    }
+  })
 
 /** The text a row's projection record keeps; null for a record that keeps none. */
 function keptText(names: string): string | null {
@@ -173,8 +211,8 @@ export class SharedDocument {
   private listen(): () => void {
     return this.doc.subscribe((batch) => {
       for (const event of batch.events) {
-        const [top, id, key] = event.path
-        if (top === SHARED_BLOCKS && typeof id === 'string' && key === SHARED_TEXT) this.changed.add(id)
+        const id = rowOf(event.path)
+        if (id !== null) this.changed.add(id)
       }
     })
   }
@@ -185,26 +223,7 @@ export class SharedDocument {
   }
 
   private record<T>(id: string, read: (record: Loro.LoroMap) => T): T | null {
-    const blocks = this.doc.getMap(SHARED_BLOCKS)
-    const record: unknown = blocks.get(id)
-    try {
-      return record instanceof loro.LoroMap ? read(record as Loro.LoroMap) : null
-    } finally {
-      release(record)
-      blocks.free()
-    }
-  }
-
-  private text<T>(id: string, read: (text: Loro.LoroText, kind: BlockKind | null) => T): T | null {
-    return this.record(id, (record) => {
-      const text: unknown = record.get(SHARED_TEXT)
-      const kind = record.get('kind')
-      try {
-        return text instanceof loro.LoroText ? read(text, typeof kind === 'string' ? (kind as BlockKind) : null) : null
-      } finally {
-        release(text)
-      }
-    })
+    return recordIn(this.doc, id, read)
   }
 
   /** Whether the document holds a record of the row `id`. */
@@ -258,7 +277,7 @@ export class SharedDocument {
 
   /** A row's text as the index stores it, a mention labelled by `labelOf`; null for a row the document holds no text of. */
   rowContent(id: string, labelOf: LabelOf): string | null {
-    return this.text(id, (text, kind) => fromSharedText(sharedRowOfDelta(text.toDelta() as SharedDeltaPiece[]), labelOf, kind))
+    return contentIn(this.doc, id, labelOf)
   }
 
   /**
@@ -416,13 +435,72 @@ export class SharedDocument {
       for (const change of since.changes) for (const op of change.ops) containers.add(op.container)
       const ids = new Set<string>()
       for (const container of containers) {
-        const [top, id, key] = this.doc.getPathToContainer(container) ?? []
-        if (top === SHARED_BLOCKS && typeof id === 'string' && key === SHARED_TEXT) ids.add(id)
+        const id = rowOf(this.doc.getPathToContainer(container))
+        if (id !== null) ids.add(id)
       }
       return [...ids].sort()
     } catch {
       // why: a point of another document's history is no point of this one.
       return null
+    }
+  }
+
+  /** Every change the document holds, in an order where none comes before one it builds on. */
+  changes(): DocumentChange[] {
+    this.doc.commit()
+    const all = [...this.doc.getAllChanges()].flatMap(([peer, changes]) => changes.map((change) => ({ ...change, peer })))
+    all.sort((a, b) => a.lamport - b.lamport || (a.peer < b.peer ? -1 : 1))
+    return all.map(({ peer, counter, length, timestamp }) => {
+      const rows = new Set<string>()
+      for (const container of this.doc.getChangedContainersIn({ peer, counter }, length)) {
+        const id = rowOf(this.doc.getPathToContainer(container))
+        if (id !== null) rows.add(id)
+      }
+      return { peer, end: counter + length, at: timestamp * 1000, rows: [...rows].sort() }
+    })
+  }
+
+  /** The point where each peer's operations end before the counter given; none of any other peer's. */
+  pointOf(counters: ReadonlyMap<string, number>): DocumentPoint {
+    const upTo = new loro.VersionVector(new Map(counters) as Map<Loro.PeerID, number>)
+    try {
+      return this.doc.vvToFrontiers(upTo)
+    } finally {
+      upTo.free()
+    }
+  }
+
+  /**
+   * Each row's text as the document held it at `point`; null for a point it
+   * doesn't hold. The past is built again from the operations up to there:
+   * Loro's own way back (`forkAt`, `checkout`) works out each row against each
+   * change, 71 s at 10,000 rows and 20,000 changes, where this takes 0.2 s.
+   */
+  textsAt(point: DocumentPoint, labelOf: LabelOf): Map<string, string> | null {
+    this.doc.commit()
+    const past = sameConfig(new loro.LoroDoc())
+    try {
+      const upTo = this.doc.frontiersToVV(point)
+      const spans = [...upTo.toJSON()].map(([peer, len]) => ({ id: { peer, counter: 0 }, len }))
+      upTo.free()
+      past.import(this.doc.export({ mode: 'updates-in-range', spans }))
+    } catch {
+      // why: a point of another document's history is no point of this one, and the caller says so.
+      past.free()
+      return null
+    }
+    try {
+      const blocks = past.getMap(SHARED_BLOCKS)
+      const ids = blocks.keys() as string[]
+      blocks.free()
+      return new Map(
+        ids.flatMap((id) => {
+          const content = contentIn(past, id, labelOf)
+          return content === null ? [] : [[id, content] as const]
+        }),
+      )
+    } finally {
+      past.free()
     }
   }
 

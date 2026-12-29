@@ -34,10 +34,18 @@ import { peersIn } from './shared-document.js'
 /** Why this computer didn't apply a record: the record's own refusals, a peer that isn't the signer's, a checkpoint that doesn't read, or a content key it doesn't hold yet. */
 type TakeRefusal = RecordRefusal | 'wrong-peer' | 'bad-checkpoint' | 'no-roster' | 'no-key'
 
-/** A record that passed its checks: its bytes, and for a checkpoint the table of peers it carries. */
+/** A record that passed its checks: its bytes, and for a checkpoint the tables it carries, of peers and of the devices' persons. */
 export type TakenRecord =
   | { ok: true; kind: 'update'; bytes: Uint8Array; author: PublicKeyHex; device: PublicKeyHex; peer: string }
-  | { ok: true; kind: 'checkpoint'; bytes: Uint8Array; author: PublicKeyHex; device: PublicKeyHex; peers: Record<string, PublicKeyHex> }
+  | {
+      ok: true
+      kind: 'checkpoint'
+      bytes: Uint8Array
+      author: PublicKeyHex
+      device: PublicKeyHex
+      peers: Record<string, PublicKeyHex>
+      persons: Record<PublicKeyHex, PublicKeyHex>
+    }
   | { ok: false; reason: TakeRefusal }
 
 /** What a check of a record reads of its room on this computer. */
@@ -118,25 +126,37 @@ export function readHeadedFrame(frame: Uint8Array): { head: unknown; rest: Uint8
   }
 }
 
-/** A checkpoint's bytes before they are sealed: the table of peers, then the snapshot. */
-export function checkpointFrame(snapshot: Uint8Array, peers: Readonly<Record<string, PublicKeyHex>>): Uint8Array {
-  return headedFrame({ v: 1, peers }, snapshot)
+/** A checkpoint's bytes before they are sealed: the device of each peer and the person of each device, then the snapshot. */
+export function checkpointFrame(
+  snapshot: Uint8Array,
+  peers: Readonly<Record<string, PublicKeyHex>>,
+  persons: Readonly<Record<PublicKeyHex, PublicKeyHex>> = {},
+): Uint8Array {
+  return headedFrame({ v: 1, peers, persons }, snapshot)
 }
 
-/** A checkpoint's frame read: its snapshot and its table, or null for bytes that are no frame. Never throws. */
-export function readCheckpointFrame(frame: Uint8Array): { snapshot: Uint8Array; peers: Record<string, PublicKeyHex> } | null {
+/** A table of a checkpoint's head, each name of the form `name` and each value a key; null for anything else. */
+function tableOf(table: unknown, name: RegExp): Record<string, PublicKeyHex> | null {
+  if (typeof table !== 'object' || table === null || Array.isArray(table)) return null
+  const out: Record<string, PublicKeyHex> = {}
+  for (const [key, value] of Object.entries(table)) {
+    if (!name.test(key) || typeof value !== 'string' || !KEY.test(value)) return null
+    out[key] = value
+  }
+  return out
+}
+
+/** A checkpoint's frame read: its snapshot and its tables, or null for bytes that are no frame. One written before the persons were kept names none. Never throws. */
+export function readCheckpointFrame(
+  frame: Uint8Array,
+): { snapshot: Uint8Array; peers: Record<string, PublicKeyHex>; persons: Record<PublicKeyHex, PublicKeyHex> } | null {
   const read = readHeadedFrame(frame)
   if (read === null) return null
   const { head } = read
   if (typeof head !== 'object' || head === null || (head as { v?: unknown }).v !== 1) return null
-  const table = (head as { peers?: unknown }).peers
-  if (typeof table !== 'object' || table === null || Array.isArray(table)) return null
-  const peers: Record<string, PublicKeyHex> = {}
-  for (const [peer, device] of Object.entries(table)) {
-    if (!PEER.test(peer) || typeof device !== 'string' || !KEY.test(device)) return null
-    peers[peer] = device
-  }
-  return { snapshot: read.rest, peers }
+  const { peers, persons = {} } = head as { peers?: unknown; persons?: unknown }
+  const [devices, owners] = [tableOf(peers, PEER), tableOf(persons, KEY)]
+  return devices === null || owners === null ? null : { snapshot: read.rest, peers: devices, persons: owners }
 }
 
 /**
@@ -171,7 +191,7 @@ export function checkAndOpen(
     const frame = readCheckpointFrame(bytes)
     return frame === null
       ? { ok: false, reason: 'bad-checkpoint' }
-      : { ok: true, kind: 'checkpoint', bytes: frame.snapshot, author, device, peers: frame.peers }
+      : { ok: true, kind: 'checkpoint', bytes: frame.snapshot, author, device, peers: frame.peers, persons: frame.persons }
   }
   const owner = known.peers[opened.peer]
   if (owner !== undefined && owner !== device) return { ok: false, reason: 'wrong-peer' }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { fromSharedText, spliceOf, toSharedText, type SharedRowText } from '@aleph/shared'
+import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { breakTextEdit, restartTextEdit } from '../services/history/index.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
 import { windowReplica, type SharedAnchor, type SharedBinder, type SharedHold, type SharedReplica, type SharedRow } from '../services/shared-replica.js'
@@ -44,11 +45,14 @@ export function useSharedText(
   const menu = useRef(menuOpen)
   menu.current = menuOpen
   const binding = useRef<EditorBinding | null>(null)
+  const inPast = useHistoryInView()
 
   // The editable can be swapped (pill mode): follow whatever the ref holds after each render.
   useEffect(() => {
-    const el = ref.current
+    // A past version's rows are read from its own index, and no copy that goes on changing draws in them.
+    const el = inPast ? null : ref.current
     const now = binding.current
+    if (now === null && el === null) return
     if (now !== null && now.el === el && now.blockId === blockId && now.replica === replica) return
     now?.stop()
     binding.current = el === null ? null : new EditorBinding(el, blockId, replica, () => menu.current())

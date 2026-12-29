@@ -8,7 +8,7 @@ import { makeMemberGrant, makeMemberRemoval, makeRemoval, makeRoomOpen, sealChan
 import type { PublicKeyHex, RoomControl, SignedChange } from '@aleph/shared'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop, tripPlan, type Device } from '../../../../relay/src/test-support/parties.js'
 import { loro } from '../document/loro.js'
-import { checkAndOpen, checkpointFrame, openPresence, readCheckpointFrame, Rosters, sealPresence, sealRecord, type RoomKnown } from './envelope.js'
+import { checkAndOpen, checkpointFrame, headedFrame, openPresence, readCheckpointFrame, Rosters, sealPresence, sealRecord, type RoomKnown } from './envelope.js'
 import type { HeardControl } from './node-store.js'
 import { testActor } from './test-support.js'
 
@@ -199,10 +199,16 @@ describe('check 5: every operation belongs to the peer the record names', () => 
 describe('a checkpoint', () => {
   const peers = { '5': beaLaptop.key, '6': anaDesktop.key }
 
-  it('carries the device of each Loro peer in its snapshot, and gives both back', () => {
+  const persons = { [beaLaptop.key]: bea.key, [anaDesktop.key]: ana.key }
+
+  it('carries the device of each Loro peer in its snapshot and the person of each device, and gives all back', () => {
     const snapshot = updateOf(5n)
-    const taken = checkAndOpen(record(beaLaptop, checkpointFrame(snapshot, peers), { kind: 'checkpoint' }), known(), rosterAt(4), [])
-    expect(taken).toEqual({ ok: true, kind: 'checkpoint', bytes: snapshot, author: bea.key, device: beaLaptop.key, peers })
+    const taken = checkAndOpen(record(beaLaptop, checkpointFrame(snapshot, peers, persons), { kind: 'checkpoint' }), known(), rosterAt(4), [])
+    expect(taken).toEqual({ ok: true, kind: 'checkpoint', bytes: snapshot, author: bea.key, device: beaLaptop.key, peers, persons })
+  })
+
+  it('names no person where the one who wrote it named none', () => {
+    expect(readCheckpointFrame(headedFrame({ v: 1, peers }, new Uint8Array()))).toMatchObject({ peers, persons: {} })
   })
 
   it('is refused when its bytes are no frame', () => {
@@ -210,6 +216,7 @@ describe('a checkpoint', () => {
     expect(reasonOf(record(beaLaptop, new Uint8Array([0, 0, 0, 9, 1]), { kind: 'checkpoint' }))).toBe('bad-checkpoint')
     expect(readCheckpointFrame(checkpointFrame(new Uint8Array(), { 'not a peer': beaLaptop.key }))).toBeNull()
     expect(readCheckpointFrame(checkpointFrame(new Uint8Array(), { '5': 'not a key' }))).toBeNull()
+    expect(readCheckpointFrame(checkpointFrame(new Uint8Array(), peers, { [beaLaptop.key]: 'not a key' }))).toBeNull()
   })
 
   it('is held to the first four checks as an update is', () => {

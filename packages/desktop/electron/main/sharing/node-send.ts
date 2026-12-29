@@ -207,7 +207,7 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
   const built = (keys.node !== null && !state.seeded ? node.seed.checkpoint(document) : null) ?? node.away.take()
   if (built === null && (node.away.making || cutAway(node))) return
   const covers = built?.covers ?? state.heard.record
-  const frame = checkpointFrame(built?.snapshot ?? document.snapshot(), state.peers)
+  const frame = checkpointFrame(built?.snapshot ?? document.snapshot(), state.peers, state.persons)
   const sealed = await sealRecord(host.actor, { room: state.room, epoch: writing.epoch, kind: 'checkpoint', peer: document.peer, bytes: frame }, writing.key)
   const answer = await client.request({ type: 'put-record', room: state.room, envelope: sealed.envelope, bytes: sealed.bytes, covers })
   await node.enqueue(() => {

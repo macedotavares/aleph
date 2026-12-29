@@ -34,35 +34,18 @@ import {
 import type { Ctx } from '../services/context.js'
 import { readShowFields, storedCardPicture, writeViewRow, type ViewRow } from '../services/views.js'
 import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets } from '../services/library-filing.js'
-import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
+import { sharedNodeVersions } from './shared-history.js'
+import { subtreeIds } from './subtree.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 import { statement } from '../db/statements.js'
 import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
 import { assertNotShared } from '../services/shared-guard.js'
 
-/**
- * Live blocks under `rootId`, itself included: through every row, and
- * through a field to a value that lives there (`node-places.ts`).
- */
-export function subtreeIds(db: Database, rootId: string): Set<string> {
-  const live = (id: string) => `${id} NOT IN (SELECT block_id FROM trash)`
-  const rows = db
-    .prepare(
-      `WITH RECURSIVE sub(id) AS (
-         SELECT ?
-         UNION ${rowsBelowArm('sub', live('p.block_id'))}
-         UNION ${ownFieldsBelowArm('sub', live('v.ref_block_id'))}
-       )
-       SELECT id FROM sub`,
-    )
-    .pluck()
-    .all(rootId) as string[]
-  return new Set(rows)
-}
-
 /** `blockId`'s versions, newest first, with what each changed under it as it is now. */
 export async function nodeVersions(ctx: Ctx, blockId: string): Promise<NodeVersion[]> {
+  const shared = sharedNodeVersions(ctx, blockId)
+  if (shared !== null) return shared
   if (ctx.history === undefined) return []
   // The edit just made is a version before the list is read.
   await ctx.settleVersion?.()

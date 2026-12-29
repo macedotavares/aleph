@@ -22,6 +22,11 @@ export function isCommitId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{40}$/.test(value)
 }
 
+/** A version of a shared node: where its document stood, as Loro names a point of it (`electron/main/sharing/versions.ts`). */
+export function isSharedVersionId(value: unknown): value is string {
+  return typeof value === 'string' && /^shared-\d+@\d+(?:\+\d+@\d+)*$/.test(value)
+}
+
 const isText = (value: unknown): value is string => typeof value === 'string'
 const hasNul = (value: string): boolean => value.includes('\0')
 
@@ -256,7 +261,7 @@ export function checkAppChannelArguments(channel: string, args: readonly unknown
 /** The registry's channels, whose arguments arrive as one object. */
 const REGISTRY_CHANNELS: Record<string, (args: Record<string, unknown>) => string | null> = {
   history_open: ({ commit, blockId }) => {
-    if (!isCommitId(commit)) return 'A past version is named by its full commit id'
+    if (!isCommitId(commit) && !isSharedVersionId(commit)) return 'A past version is named by its full commit id'
     return isText(blockId) && blockId !== '' && !hasNul(blockId) ? null : 'A past version belongs to a block'
   },
 }

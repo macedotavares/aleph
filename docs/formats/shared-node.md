@@ -214,18 +214,22 @@ A member's app runs D29's last check on them. It reads which peers the bytes hol
 refuses the record (`wrong-peer`) when they hold a peer other than the one the envelope
 names, or when that peer was first named by a record of another device. The app keeps
 the table that joins each peer to the device that first named it, and a checkpoint
-carries it, so a member who starts from a checkpoint holds the same table.
+carries it, so a member who starts from a checkpoint holds the same table. Beside it
+the app keeps the person of each device, from the records it checked, and a checkpoint
+carries that too: History names who made a change by it. For a device the app has heard
+from itself, its own record holds over a checkpoint's.
 
 A checkpoint's bytes, once opened, are a frame:
 
-| Part     | Bytes                     | Holds                                                                                |
-| -------- | ------------------------- | ------------------------------------------------------------------------------------ |
-| length   | 4, an integer, big-endian | The length of the head.                                                              |
-| head     | as many as `length` says  | JSON in UTF-8: `{ "v": 1, "peers": { "<peer>": "<device key>" } }`, the table above. |
-| snapshot | the rest                  | Loro's snapshot of the whole document.                                               |
+| Part     | Bytes                     | Holds                                                                                                                                    |
+| -------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| length   | 4, an integer, big-endian | The length of the head.                                                                                                                  |
+| head     | as many as `length` says  | JSON in UTF-8: `{ "v": 1, "peers": { "<peer>": "<device key>" }, "persons": { "<device key>": "<person key>" } }`, the two tables above. |
+| snapshot | the rest                  | Loro's snapshot of the whole document.                                                                                                   |
 
 A frame that doesn't read (a length past the bytes, a head that is no JSON or of another
-version, a peer or a key out of its form) is refused (`bad-checkpoint`). The `peer` of a
+version, a peer or a key out of its form) is refused (`bad-checkpoint`). A head
+without `persons` reads as one that names none. The `peer` of a
 checkpoint's envelope is the peer of the copy that wrote it, and is not checked against
 the snapshot, which holds every member's operations.
 
