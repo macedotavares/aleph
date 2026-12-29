@@ -57,8 +57,9 @@ body {
 }
 
 /* What a person types into: an editor, a field. Zero specificity, so a rule
-   that turns selection off on one of them (a pill row) still wins. */
-:where([contenteditable]:not([contenteditable='false']), input, textarea) {
+   that turns selection off on one of them (a pill row) still wins. The text of
+   a shared node this person can only view is read and copied the same way. */
+:where([contenteditable]:not([contenteditable='false']), [data-viewed], input, textarea) {
   -webkit-user-select: text;
   user-select: text;
 }

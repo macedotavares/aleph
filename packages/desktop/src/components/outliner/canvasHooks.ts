@@ -233,9 +233,9 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       additiveBase = null
       pendingToggle = null
       inMarqueeMode = false
-      // A press on a text cell's blank (beside inline tags, right of a formula
-      // row) is one on its text, or its pill: the row puts the caret there.
-      originEditor = (e.target.closest('[contenteditable="true"]')
+      // A press on a text cell's blank (beside inline tags, right of a formula row) is one on its text, or its pill:
+      // the row puts the caret there. Text this person can only view (`data-viewed`) is selected as an editor's is.
+      originEditor = (e.target.closest('[contenteditable="true"], [data-viewed]')
         ?? e.target.closest('.block-title-cell:is(.has-inline-tags, .is-formula)')?.querySelector('.block-editor-input[contenteditable="true"], [data-pill-widget]')
         ?? null) as HTMLElement | null
 
@@ -1022,12 +1022,12 @@ export function useSelectionActions(
         bellAtSelection()
         return
       }
-      // Its rows are this workspace's: a paste of them can paint at the key.
-      rememberCopied(copied.payload)
-      const payload = { ...copied.payload, collapsed: rowsClipboardRef.current.collapsedOf(copied.payload.placements) }
+      // Its rows are this workspace's: a paste of them can paint at the key. Another person's have no payload, and paste from their words.
+      if (copied.payload !== null) rememberCopied(copied.payload)
+      const payload = copied.payload && { ...copied.payload, collapsed: rowsClipboardRef.current.collapsedOf(copied.payload.placements) }
       e.clipboardData?.setData('text/plain', copied.plain)
       if (copied.html !== '') e.clipboardData?.setData('text/html', copied.html)
-      e.clipboardData?.setData(ROWS_CLIPBOARD_MIME, JSON.stringify(payload))
+      if (payload !== null) e.clipboardData?.setData(ROWS_CLIPBOARD_MIME, JSON.stringify(payload))
       // A cut is the selection's delete: one step, which a paste of it undoes into a move.
       if (cut) void actionsRef.current?.deleteSelected()
     }

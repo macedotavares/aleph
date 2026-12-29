@@ -21,31 +21,34 @@
 // `membersOf` and `memberColour`, exported when it does.
 
 import { createContext, createElement, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { TAG_COLOR_NAMES, type SharedMember, type SharedNodeDetails, type SharedNodeView, type SharedSendState, type TagColorName } from '@aleph/shared'
+import {
+  TAG_COLOR_NAMES,
+  type MemberRole,
+  type SharedMember,
+  type SharedNodeDetails,
+  type SharedNodeView,
+  type SharedSendState,
+  type TagColorName,
+} from '@aleph/shared'
 import { namesInWords } from '../lib/field-offer-words.js'
 import { windowReplica, type SharedCaret, type SharedPeople, type SharedReplica } from '../services/shared-replica.js'
 import { windowSharedNodes, type SharedNodesStore } from '../services/shared-nodes.js'
 
 export type { SharedCaret, SharedNodesStore, SharedReplica }
 
-const NOTHING_SHARED: ReadonlySet<string> = new Set()
+const NOTHING_SHARED: ReadonlyMap<string, MemberRole> = new Map()
 
-const SharedNodeIds = createContext<ReadonlySet<string>>(NOTHING_SHARED)
+const SharedRoles = createContext<ReadonlyMap<string, MemberRole>>(NOTHING_SHARED)
 
-/** Hands every row the set of shared nodes, read once for the window: a row reads it from context, with no subscription of its own. */
+/** Hands every row the shared nodes and what this person may do in each, read once for the window: a row reads them from context, with no subscription of its own. */
 export function SharedNodesProvider({ children, store = windowSharedNodes() }: { children: ReactNode; store?: SharedNodesStore }) {
-  const ids = useSyncExternalStore(store.subscribe, store.sharedIds)
-  return createElement(SharedNodeIds.Provider, { value: ids }, children)
+  const roles = useSyncExternalStore(store.subscribe, store.roles)
+  return createElement(SharedRoles.Provider, { value: roles }, children)
 }
 
-/** The block ids of the shared nodes; empty where nothing is shared. */
-export function useSharedNodeIds(): ReadonlySet<string> {
-  return useContext(SharedNodeIds)
-}
-
-/** Whether this person may read the shared node `node` and not change it; false for none. */
-export function useReadsOnly(node: string | undefined, store: SharedNodesStore = windowSharedNodes()): boolean {
-  return useSyncExternalStore(store.subscribe, () => node !== undefined && store.detailsOf(node)?.role === 'view')
+/** The shared nodes by block id, each with what this person may do in it; empty where nothing is shared. */
+export function useSharedRoles(): ReadonlyMap<string, MemberRole> {
+  return useContext(SharedRoles)
 }
 
 /** Whether whoever reads this person's node by its link has an older version than it reads now. */

@@ -30,7 +30,7 @@ export function useRowChildren(
   Row: ComponentType<OutlineItemProps>,
 ) {
   const { item } = props
-  const { decoration, hasSettingsRows, readOnly } = fromShape
+  const { decoration, hasSettingsRows, outlineReadOnly } = fromShape
   const {
     children,
     childrenHeld,
@@ -54,7 +54,7 @@ export function useRowChildren(
   // The children as the view lays them out (V1), and their keys in that order for the visible-rows model.
   const listedChildren = ownRows.listed
   // As tabs (docs/plans/page-layouts.md) only the chosen child is drawn and held; its siblings stay the whole list.
-  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, !isSearchKind && !readOnly)
+  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, !isSearchKind && !outlineReadOnly)
   const moreKey = `stop:more:${item.block.id}`
   // A list held as its first rows and a run at its end (a Tab into it,
   // EA10, §4): the press for the rows between stands between them. Counted
@@ -81,8 +81,7 @@ export function useRowChildren(
   )
   // A grid of cards ends in the + a page of them ends in (backlog #1698): Enter in this row was the one way to add a card.
   // A list held in part ends in Show more instead, where a card made last would stand out of sight.
-  const endsInAdd =
-    childListLayout?.layout === 'cards' && hasChildren && !collapsed && !isSearchKind && !readOnly && moreChildren === 0 && props.belowSlotAppend == null
+  const endsInAdd = childListLayout?.layout === 'cards' && moreChildren === 0 && props.belowSlotAppend == null && takesCard(fromShape, fromStructure)
   const showMore =
     moreChildren > 0 ? (
       <ShowMoreRows
@@ -123,6 +122,12 @@ export function useRowChildren(
     valuesKeys,
   }
 }
+
+/** Whether an open row's cards can take one more: not in a search's answer, a read-only outline or a node this person can only view. */
+const takesCard = (
+  { decoration, outlineReadOnly }: ReturnType<typeof useRowShape>,
+  { collapsed, hasChildren, isSearchKind }: ReturnType<typeof useRowStructure>,
+): boolean => hasChildren && !collapsed && !isSearchKind && !outlineReadOnly && decoration.shared?.viewed !== true
 
 /** A formula's list, or another person's rows, while its row is folded: nothing drawn, and not nothing. */
 const FOLDED_LIST = <></>

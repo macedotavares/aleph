@@ -2015,7 +2015,7 @@ p.remote-note {
   visibility: visible;
 }
 
-.block-tag:not(.block-tag--readonly):hover .block-tag-icon {
+.block-tag:has(.block-tag-remove):hover .block-tag-icon {
   opacity: 0;
 }
 
@@ -2028,7 +2028,7 @@ p.remote-note {
     transform: none;
   }
 
-  .block-tag:not(.block-tag--readonly):hover .block-tag-icon {
+  .block-tag:has(.block-tag-remove):hover .block-tag-icon {
     transform: translateY(1px) scale(0);
   }
 }
@@ -7364,8 +7364,14 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
     background var(--motion-quick) var(--ease-out);
 }
 
-.task-checkbox:hover {
+.task-checkbox:not([aria-readonly='true']):hover {
   border-color: var(--accent);
+}
+
+/* In a node this person can only view, the box shows the task's state and
+   takes no press. */
+.task-checkbox[aria-readonly='true'] {
+  cursor: default;
 }
 
 .task-checkbox.is-done {

@@ -19,7 +19,7 @@ const inside = new Map<string, boolean>()
 /** Reads whether each of `ids` sits inside a shared node; resolves once read. */
 export async function refreshShareState(ids: readonly string[]): Promise<void> {
   try {
-    const shared = windowSharedNodes().sharedIds()
+    const shared = windowSharedNodes().roles()
     if (shared.size === 0) return
     await Promise.all(
       ids.map(async (id) => {
@@ -58,12 +58,12 @@ export function useShareStateUpkeep(on: boolean): void {
   useEffect(() => {
     if (!on) return
     const store = windowSharedNodes()
-    let shared = store.sharedIds()
+    let shared = store.roles()
     const stopSettled = watchSettledRow((row) => void refreshShareState([row]))
     // A node shared or let go, and only then: what was read of each row may be wrong now.
     const stopChanged = store.subscribe(() => {
-      if (store.sharedIds() === shared) return
-      shared = store.sharedIds()
+      if (store.roles() === shared) return
+      shared = store.roles()
       inside.clear()
       const row = rowBlockOf()
       void refreshShareState(row === null ? [] : [row])

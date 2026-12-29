@@ -16,7 +16,7 @@ import {
   present,
   now,
 } from '@aleph/shared'
-import { listingRow, sidebarRow } from '../../lib/decoration.js'
+import { listingRow, sidebarRow, viewedRow } from '../../lib/decoration.js'
 import { rowKeyFor } from '../../lib/row-key.js'
 import { useIsTagBlock, useTagColors } from '../../hooks/useTagColors.js'
 import { useBlock } from '../../hooks/useBlock.js'
@@ -69,7 +69,7 @@ export function useRowShape(props: OutlineItemProps) {
     ancestorIds,
     parentKind,
   })
-  const { readOnly, sidebar } = useOutlinerContext()
+  const { readOnly: outlineReadOnly, sidebar } = useOutlinerContext()
   const shapedDecoration = (() => {
     let d = roleDecoration
     if (disableMorph) d = { ...d, motion: false }
@@ -82,7 +82,9 @@ export function useRowShape(props: OutlineItemProps) {
     if (sidebar) d = { ...d, ...sidebarRow() }
     // A read-only outline (the Trash): every row as a listing's, with no
     // editors, no hoist, no drag.
-    if (readOnly) d = { ...d, ...listingRow({ editors: false }), hoistable: false }
+    if (outlineReadOnly) d = { ...d, ...listingRow({ editors: false }), hoistable: false }
+    // A row of a node someone shares with this person to view alone.
+    d = viewedRow(d)
     // A Library node nothing uses (O7): no place outside the Library,
     // nothing naming it, tagged or not (2026-11-14). The text stays at full
     // strength; the chip says why it is worth a decision.
@@ -103,6 +105,8 @@ export function useRowShape(props: OutlineItemProps) {
     }
     return withSharedChip(d)
   })()
+  /** The row's text and its properties are read and not written: a read-only outline's, and those of a node this person can only view. */
+  const readOnly = outlineReadOnly || shapedDecoration.shared?.viewed === true
   // The Library files itself (O7): a row at its top level takes no
   // siblings and doesn't leave by keyboard. Enter, a merge, Tab and
   // Shift+Tab do nothing there; hoist the node to add under it.
@@ -253,7 +257,7 @@ export function useRowShape(props: OutlineItemProps) {
   // cycle's own rendering (its key is given) or a row of a read-only or side
   // surface. 0 for none.
   const docDepth =
-    collapseKey === undefined && propertyValueId === undefined && decoration.header !== true && decoration.sidebar !== true && !readOnly
+    collapseKey === undefined && propertyValueId === undefined && decoration.header !== true && decoration.sidebar !== true && !outlineReadOnly
       ? documentDepth(documentLayout, ancestorIds)
       : 0
   // A document reads whole: every row open, whatever its fold says. A search
@@ -262,7 +266,7 @@ export function useRowShape(props: OutlineItemProps) {
   // A child of a node laid out as tabs or cards (docs/plans/page-layouts.md),
   // on the same terms: a card stays closed, the open tab's heading open.
   const listDress =
-    collapseKey === undefined && propertyValueId === undefined && decoration.header !== true && decoration.sidebar !== true && !readOnly
+    collapseKey === undefined && propertyValueId === undefined && decoration.header !== true && decoration.sidebar !== true && !outlineReadOnly
       ? dressOf(listLayout, ancestorIds)
       : null
   const dressFold = listDress === null ? null : listDress === 'card'
@@ -393,6 +397,7 @@ export function useRowShape(props: OutlineItemProps) {
     ownTint,
     pillSlotRef,
     readOnly,
+    outlineReadOnly,
     removeTag,
     rereadRowRef,
     ringBell,
@@ -416,6 +421,7 @@ export function useRowShape(props: OutlineItemProps) {
     tags,
     tagsLoaded,
     taskActions,
+    tickBox: readOnly ? null : taskActions.click,
     taskState,
     taskable,
     unboxTask,

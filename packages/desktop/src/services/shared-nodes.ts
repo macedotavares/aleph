@@ -16,17 +16,17 @@
 // before the answer to anything the window asks, the workspace's status
 // among them: what the window draws of the workspace holds it already.
 
-import type { NetworkPerson, NetworkRequest, SharedJoin, SharedNodeDetails, SharingState } from '@aleph/shared'
+import type { MemberRole, NetworkPerson, NetworkRequest, SharedJoin, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { sharingIpc, type SharingSource } from '../lib/shared-ipc.js'
 
-const NOTHING_SHARED: ReadonlySet<string> = new Set()
+const NOTHING_SHARED: ReadonlyMap<string, MemberRole> = new Map()
 const NOTHING: SharingState = { nodes: [], joins: [], requests: [], people: [] }
 
 /** What the main process last said of sharing in this window. */
 export class SharedNodesStore {
   private details = new Map<string, SharedNodeDetails>()
   private state: SharingState = NOTHING
-  private ids: ReadonlySet<string> = NOTHING_SHARED
+  private held: ReadonlyMap<string, MemberRole> = NOTHING_SHARED
   private readonly listeners = new Set<() => void>()
   private version = 0
 
@@ -42,15 +42,16 @@ export class SharedNodesStore {
   take(state: SharingState): void {
     this.state = state
     this.details = new Map(state.nodes.map((node) => [node.node, node]))
-    const ids = new Set(this.details.keys())
-    if (ids.size !== this.ids.size || [...ids].some((id) => !this.ids.has(id))) this.ids = ids.size === 0 ? NOTHING_SHARED : ids
+    const { held } = this
+    if (state.nodes.length !== held.size || state.nodes.some(({ node, role }) => held.get(node) !== role))
+      this.held = state.nodes.length === 0 ? NOTHING_SHARED : new Map(state.nodes.map(({ node, role }) => [node, role]))
     this.emit()
   }
 
   private forget(): void {
     this.state = NOTHING
     this.details = new Map()
-    this.ids = NOTHING_SHARED
+    this.held = NOTHING_SHARED
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -60,8 +61,8 @@ export class SharedNodesStore {
     }
   }
 
-  /** The block ids of the shared nodes: the same set until one is shared or let go. */
-  readonly sharedIds = (): ReadonlySet<string> => this.ids
+  /** The shared nodes by block id, each with what this person may do in it: the same map until one is shared or let go, or that changes. */
+  readonly roles = (): ReadonlyMap<string, MemberRole> => this.held
 
   /** Moves with every state the main process sends. */
   readonly changes = (): number => this.version

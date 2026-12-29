@@ -5,7 +5,7 @@
 import { now } from '@aleph/shared'
 import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { useNetwork, useNodesApart } from '../hooks/useNetwork.js'
-import { useSharedNodeIds } from '../hooks/useSharedNode.js'
+import { useSharedRoles } from '../hooks/useSharedNode.js'
 import { SHARED_WITH_NO_ONE, audienceLine, sharedBy, somePrivate } from '../lib/network-words.js'
 import '../styles/network.css'
 import { SharedNodeActions } from './SharedNodeActions.js'
@@ -13,7 +13,7 @@ import { SharedNodeActions } from './SharedNodeActions.js'
 export function SharedPageLine({ blockId }: { blockId: string }) {
   // A past version is read, and shares nothing.
   const inPast = useHistoryInView()
-  return useSharedNodeIds().has(blockId) && !inPast ? <Line blockId={blockId} /> : null
+  return useSharedRoles().has(blockId) && !inPast ? <Line blockId={blockId} /> : null
 }
 
 function Line({ blockId }: { blockId: string }) {

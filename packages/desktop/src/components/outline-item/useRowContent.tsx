@@ -788,7 +788,7 @@ export function useRowContent(
   // The edited time comes from the store a change set naming only that time lands in, so a keystroke in a value renders this row alone (#1910).
   const editedAt = useEditedAt(item.block.id, item.block.updatedAt)
   const bulletTimesTitle = bulletTitle(blockTimesTitle(item.block.createdAt, editedAt), madeAtLine, originSaid)
-  const removeShownTag = standsFor !== null ? linkTargetTags.removeTag : removeTag
+  const removeShownTag = readOnly ? undefined : standsFor !== null ? linkTargetTags.removeTag : removeTag
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
   // gestures that flow through it. We give it the data-derived `isPill`,
@@ -847,13 +847,7 @@ export function useRowContent(
     .join(' ')
   // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
   const inlineTagChips = inlineTags ? (
-    <RowTagChips
-      tags={shownTags}
-      built={liveBuilt}
-      pillCaret={pillInCell || isVirtualPill}
-      onOpen={navigateToTag}
-      onRemove={(tag) => void removeShownTag(tag)}
-    />
+    <RowTagChips tags={shownTags} built={liveBuilt} pillCaret={pillInCell || isVirtualPill} onOpen={navigateToTag} onRemove={removeShownTag} />
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
   // tags, or beside a line the tags pushed down) puts the caret in the text,

@@ -4,7 +4,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
 import { formatPropertyName, PROPERTIES_BLOCK_ID, displayTagName, fieldMayBeOffered } from '@aleph/shared'
-import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { ReadOnlyRows, focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -20,7 +20,8 @@ import { AdhocKeyCell } from './AdhocKeyCell.js'
 import { AddFieldPicker } from './picker/AddFieldPicker.js'
 import { dropAddedFields, useAddFieldTo } from '../hooks/useAddedFields.js'
 import { recordAddToTagFields } from '../services/history/index.js'
-import { listingRow } from '../lib/decoration.js'
+import { listingRow, sharedOf } from '../lib/decoration.js'
+import { useSharedRoles } from '../hooks/useSharedNode.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useCanTick } from '../hooks/useCanTick.js'
 import { tagTintVar } from '../lib/tag-tint.js'
@@ -206,13 +207,17 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   const addFieldTo = useAddFieldTo()
   useEffect(() => () => { dropAddedFields(blockId) }, [blockId])
 
-  if (visible.length === 0 && trayFields.length === 0) return null
+  // A node this person can only view: the table reads, as the Trash's does, and offers nothing that takes a value.
+  const viewed = sharedOf(useSharedRoles(), blockId, ancestorIds)?.viewed === true
+  const locked = viewed || ctx.readOnly
+
+  if (visible.length === 0 && (locked || trayFields.length === 0)) return null
   return (
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
       <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade" waiting={fieldOffers.waiting}>
           {/* The tray: the fields a tag gives that wait empty, as chips, then + Add property. */}
-          <div className="property-tray dashed-add-row">
+          {!locked && <div className="property-tray dashed-add-row">
               {trayFields.map((f) => (
                 <DashedAddButton
                   key={f.id}
@@ -231,7 +236,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
               >
                 + Add property
               </DashedAddButton>
-          </div>
+          </div>}
           {addFieldButton && (
             <AddFieldPicker
               anchorEl={addFieldButton}
@@ -309,6 +314,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         rowGestures={{
                           onDelete: () => { void removeProperty(defBlock.block.id) },
                           deleteAs: { icon: 'dismiss', label: 'Remove from this block' },
+                          canDelete: !locked,
                           onNextCell: () => { toValue(p) },
                         }}
                         menuExtras={unbindingTags.map(tag => ({
@@ -334,7 +340,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                     className="property-table-values"
                     ref={(el) => { if (el) valueCells.current.set(p.id, el); else valueCells.current.delete(p.id) }}
                   >
-                    <PropertyField
+                    <ReadOnlyWhere on={viewed}><PropertyField
                       property={p}
                       placementId={placementId}
                       // The definition's note: help text in an empty cell.
@@ -349,7 +355,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       offerMark={markFor(p, 'row')}
                       offered={offeredLeft(fieldOffers.offers.get(p.propertyId ?? ''), fieldOffers.linked, p.values.map(v => v.refBlockId))}
                       repeatable={p.propertyType === 'date' && canTick}
-                    />
+                    /></ReadOnlyWhere>
                   </div>
                 </div>
               )
@@ -358,6 +364,11 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
       </CollapsibleBody>
     </div>
   )
+}
+
+/** Its rows read-only while `on`, as a tag's drawn Template's are. */
+function ReadOnlyWhere({ on, children }: { on: boolean; children: React.ReactNode }) {
+  return on ? <ReadOnlyRows>{children}</ReadOnlyRows> : children
 }
 
 /** A field no tag of its row gives any more: a mark after its name. */

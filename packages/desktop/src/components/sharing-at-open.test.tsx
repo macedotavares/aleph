@@ -57,12 +57,12 @@ function recordingBridge(identity: boolean): string[] {
 /** What the window mounts of sharing as it opens, from modules loaded afresh, then a few turns of the event loop for whatever it asks. */
 async function openWindow(): Promise<void> {
   vi.resetModules()
-  const { SharedNodesProvider, useSharedNode, useSharedNodeIds } = await import('../hooks/useSharedNode.js')
+  const { SharedNodesProvider, useSharedNode, useSharedRoles } = await import('../hooks/useSharedNode.js')
   const { windowReplica } = await import('../services/shared-replica.js')
   const { SharingDialogs } = await import('./SharingDialogs.js')
   /** A row as it mounts: its marks read its node's sharing, and its editor asks the window's copies whether it is shared. */
   function Row() {
-    useSharedNodeIds()
+    useSharedRoles()
     useSharedNode(ROW)
     windowReplica().row(ROW)
     return <div className="outline-item-row" />

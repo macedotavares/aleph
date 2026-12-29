@@ -19,7 +19,7 @@
 // contract-property-defs.md` for the architectural rationale.
 
 import type { ReactNode } from 'react'
-import type { BlockRole } from '@aleph/shared'
+import type { BlockRole, MemberRole } from '@aleph/shared'
 
 type BulletKind =
   | 'block'              // Standard block bullet (round / diamond clone form).
@@ -224,33 +224,49 @@ export interface Decoration {
   /**
    * The row is in a node shared with other people (docs/plans/shared-node.md,
    * step 8): `node` is the shared node, `root` whether the row is that node
-   * itself. Its bullet then shows the members' initials, and its text the
+   * itself, `viewed` whether this person can only view it (`viewedRow`). Its bullet then shows the members' initials, and its text the
    * other members' carets (`outline-item/SharedMarks.tsx`). Absent for every
    * row outside a shared node, and for every row where nothing is shared.
    */
   shared?: SharedDecoration
 }
 
-/** Where a row stands among the shared nodes: in `node`, and whether it is that node. */
+/** Where a row stands among the shared nodes: in `node`, whether it is that node, and whether this person can view it and not change it. */
 export interface SharedDecoration {
   node: string
   root: boolean
+  viewed?: true
 }
 
 /**
- * The row `id`'s place among the shared nodes `ids`, its ancestors on the page
- * being `ancestorIds`: in the nearest shared node above it or itself, or in
- * none. Where nothing is shared, the set is empty, and that one check is all a
- * row pays.
+ * The row `id`'s place among the shared nodes, `roles` being what this person
+ * may do in each and `ancestorIds` its ancestors on the page: in the nearest
+ * shared node above it or itself, or in none. Where nothing is shared, the map
+ * is empty, and that one check is all a row pays.
  */
-export function sharedOf(ids: ReadonlySet<string>, id: string, ancestorIds: readonly string[]): SharedDecoration | undefined {
-  if (ids.size === 0) return undefined
-  if (ids.has(id)) return { node: id, root: true }
+export function sharedOf(roles: ReadonlyMap<string, MemberRole>, id: string, ancestorIds: readonly string[]): SharedDecoration | undefined {
+  if (roles.size === 0) return undefined
+  const placeIn = (node: string, role: MemberRole): SharedDecoration => ({ node, root: node === id, ...(role === 'view' ? { viewed: true } : {}) })
+  const own = roles.get(id)
+  if (own !== undefined) return placeIn(id, own)
   for (let i = ancestorIds.length - 1; i >= 0; i--) {
     const node = ancestorIds[i]
-    if (node !== undefined && ids.has(node)) return { node, root: false }
+    const role = node === undefined ? undefined : roles.get(node)
+    if (node !== undefined && role !== undefined) return placeIn(node, role)
   }
   return undefined
+}
+
+/**
+ * `decoration` for a row of a node this person can only view (backlog #2198):
+ * its text is read and copied as a read-only outline's is, and none of the
+ * block's own editors show. The node itself keeps the place it has in this
+ * person's outline, which is theirs to move; a row inside it keeps its place.
+ */
+export function viewedRow(decoration: Decoration): Decoration {
+  const { shared } = decoration
+  if (shared?.viewed !== true) return decoration
+  return { ...decoration, editors: false, mentions: false, ...(shared.root ? {} : { structural: false, draggable: false, pillable: false }) }
 }
 
 /**

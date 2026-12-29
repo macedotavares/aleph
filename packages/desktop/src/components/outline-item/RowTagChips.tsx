@@ -20,7 +20,8 @@ interface RowTagChipsProps {
   /** A pill row's caret right of its pill stands after its tags (D133): the drawn caret reads this marker then (`pillCaretSlot`). */
   pillCaret: boolean
   onOpen: (tag: string) => void
-  onRemove: (tag: string) => void
+  /** Takes a tag off the row; absent where the row is only read. */
+  onRemove?: ((tag: string) => unknown) | undefined
 }
 
 export function RowTagChips({ tags, built, pillCaret, onOpen, onRemove }: RowTagChipsProps) {
@@ -35,9 +36,7 @@ export function RowTagChips({ tags, built, pillCaret, onOpen, onRemove }: RowTag
             onOpen={() => {
               onOpen(tag)
             }}
-            onRemove={() => {
-              onRemove(tag)
-            }}
+            onRemove={onRemove && (() => void onRemove(tag))}
             note={notBuilding(tag)}
           />
         </Fragment>

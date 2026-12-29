@@ -27,7 +27,7 @@ import { OutlineItem } from '../OutlineItem.js'
 import { RowWindow } from './RowWindow.js'
 import { numbered, useListNumbers } from '../../contexts/RowNumberContext.js'
 import { listNumbers, plainEntries } from '../../lib/row-number.js'
-import { useSharedNodeIds } from '../../hooks/useSharedNode.js'
+import { useSharedRoles } from '../../hooks/useSharedNode.js'
 import { sharedOf } from '../../lib/decoration.js'
 import { useWritingMode } from '../../contexts/WritingModeContext.js'
 import type { OnHoist } from './types.js'
@@ -56,7 +56,7 @@ function ResultLayout({ resultKey, children }: { resultKey: string; children: Re
 function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar }: OutlinerInnerProps) {
   const orphansOnly = useOrphansOnly(hoistedBlockId)
   const writing = useWritingMode().on
-  const inShared = sharedOf(useSharedNodeIds(), hoistedBlockId, hoistStack) !== undefined
+  const inShared = sharedOf(useSharedRoles(), hoistedBlockId, hoistStack) !== undefined
   const {
     hoistedBlock,
     isSearchKind,

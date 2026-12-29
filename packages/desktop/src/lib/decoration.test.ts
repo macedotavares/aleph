@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { BlockRole } from '@aleph/shared'
-import { defaultsFor, listingRow, propertyValueRow, sidebarRow, unwrittenRow, type Decoration } from './decoration.js'
+import { defaultsFor, listingRow, propertyValueRow, sidebarRow, unwrittenRow, viewedRow, type Decoration } from './decoration.js'
 
 const ROLES: BlockRole[] = [
   { role: 'regular' },
@@ -179,5 +179,26 @@ describe('the decorations of the rows that are no ordinary row', () => {
     // No other surface's row takes one.
     expect(listingRow({ editors: true }).formulaValue).toBeUndefined()
     expect(sidebarRow().formulaValue).toBeUndefined()
+  })
+})
+
+describe('a row of a node this person can only view', () => {
+  const all = defaultsFor({ role: 'regular' })
+
+  it('takes no change to its text, its rows or its place', () => {
+    const row = viewedRow({ ...all, shared: { node: 'trip', root: false, viewed: true } })
+    expect(CAPABILITIES.map((cap) => row[cap])).toEqual([false, false, false, false])
+    expect(row.mentions).toBe(false)
+  })
+
+  it('keeps its place where it is the node itself, which is this person’s to move', () => {
+    const row = viewedRow({ ...all, shared: { node: 'trip', root: true, viewed: true } })
+    expect(CAPABILITIES.map((cap) => row[cap])).toEqual([false, true, true, true])
+  })
+
+  it('is any other row where they may edit, or where nothing is shared', () => {
+    const edited: Decoration = { ...all, shared: { node: 'trip', root: false } }
+    expect(viewedRow(edited)).toBe(edited)
+    expect(viewedRow(all)).toBe(all)
   })
 })

@@ -958,7 +958,7 @@ function windowBridge(): SharedBridge {
   const store = windowSharedNodes()
   return {
     ...sharedIpc,
-    nodes: () => Promise.resolve([...store.sharedIds()]),
+    nodes: () => Promise.resolve([...store.roles().keys()]),
     onChanged: store.subscribe,
   }
 }

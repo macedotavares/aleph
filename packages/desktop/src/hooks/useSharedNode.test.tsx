@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render } from '@testing-library/react'
 import type { SharedNodeDetails } from '@aleph/shared'
-import { SharedNodesProvider, useSharedNode, useSharedNodeIds } from './useSharedNode.js'
+import { SharedNodesProvider, useSharedNode, useSharedRoles } from './useSharedNode.js'
 
 // The window's shared nodes as the main process sends them
 // (docs/plans/shared-node.md, step 8): every change carries the whole state,
@@ -68,9 +68,9 @@ function mainProcess() {
 
 /** What a row of the node shows of it: whether it is shared, and how many changes wait. */
 function Marks() {
-  const ids = useSharedNodeIds()
+  const roles = useSharedRoles()
   const view = useSharedNode(NODE)
-  return <output>{`${ids.has(NODE) ? 'shared' : 'private'} · ${view === null ? 'none' : `${view.members.length} people, ${view.send.state}`}`}</output>
+  return <output>{`${roles.has(NODE) ? 'shared' : 'private'} · ${view === null ? 'none' : `${view.members.length} people, ${view.send.state}`}`}</output>
 }
 
 afterEach(() => {

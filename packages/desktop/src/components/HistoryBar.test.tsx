@@ -13,12 +13,9 @@ const TRIP = 'ab000000-0000-4000-a000-000000000002'
 const FERRY = 'ab000000-0000-4000-a000-000000000003'
 const NOTES = 'ab000000-0000-4000-a000-000000000004'
 
-const held = vi.hoisted((): { shared: Set<string>; state: unknown; readsOnly: boolean } => ({ shared: new Set(), state: null, readsOnly: false }))
+const held = vi.hoisted((): { shared: Map<string, string>; state: unknown } => ({ shared: new Map(), state: null }))
 
-vi.mock('../hooks/useSharedNode.js', () => ({
-  useSharedNodeIds: () => held.shared,
-  useReadsOnly: (node: string | undefined) => node !== undefined && held.readsOnly,
-}))
+vi.mock('../hooks/useSharedNode.js', () => ({ useSharedRoles: () => held.shared }))
 vi.mock('../contexts/HistoryContext.js', () => ({
   useHistory: () => ({ state: held.state, show: () => Promise.resolve(), restore: () => Promise.resolve(), close: () => Promise.resolve() }),
 }))
@@ -33,16 +30,15 @@ function viewing(node: string, exists = true, version: Partial<NodeVersion> = {}
 
 afterEach(() => {
   cleanup()
-  held.shared = new Set()
+  held.shared = new Map()
   held.state = null
-  held.readsOnly = false
 })
 
 describe('History’s bar and shared nodes (SN5)', () => {
   const restore = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Restore' })
 
   it('says who made a version, and that Restore is for everyone, on the shared node’s page and inside it', () => {
-    held.shared = new Set([TRIP])
+    held.shared = new Map([[TRIP, 'edit']])
     viewing(TRIP, true, { first: false, changed: 2, by: ['Ana Lima', null] })
     render(<HistoryBar pageId={TRIP} ancestorIds={[HOME]} />)
     expect(screen.getByText('Ana Lima and you: this node and 2 under it')).toBeTruthy()
@@ -55,16 +51,14 @@ describe('History’s bar and shared nodes (SN5)', () => {
   })
 
   it('keeps Restore from someone who can only view', () => {
-    held.shared = new Set([TRIP])
-    held.readsOnly = true
+    held.shared = new Map([[TRIP, 'view']])
     viewing(TRIP)
     render(<HistoryBar pageId={TRIP} ancestorIds={[HOME]} />)
     expect([restore().disabled, restore().title]).toEqual([true, 'You can only view this node.'])
   })
 
   it('says nothing of sharing on any other page', () => {
-    held.shared = new Set([TRIP])
-    held.readsOnly = true
+    held.shared = new Map([[TRIP, 'view']])
     viewing(NOTES)
     render(<HistoryBar pageId={NOTES} ancestorIds={[HOME]} />)
     expect(screen.getByText('History starts')).toBeTruthy()
@@ -72,7 +66,7 @@ describe('History’s bar and shared nodes (SN5)', () => {
   })
 
   it('draws no bar, and no line, while no history is in view', () => {
-    held.shared = new Set([TRIP])
+    held.shared = new Map([[TRIP, 'edit']])
     const { container } = render(<HistoryBar pageId={TRIP} ancestorIds={[HOME]} />)
     expect(container.innerHTML).toBe('')
   })

@@ -55,12 +55,12 @@ Showing 50 of 1295, most imported first.
 - `SharedNodeDetails` (interface) packages/shared/src/types/shared-node.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 17 files
+- `MemberRole` (type) packages/shared/src/types/network.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 15 files
-- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 
 ## packages/look
 

@@ -10,6 +10,7 @@ import { morphOrigin } from '../../lib/hoist-morph.js'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useWritingMode } from '../../contexts/WritingModeContext.js'
 import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
+import { viewedRow } from '../../lib/decoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useHistoryInView } from '../../contexts/HistoryContext.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
@@ -103,11 +104,14 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // detection (property-definition / calendar-day / anchor) matches
   // the canonical placement's behavior.
   const syntheticPlacement = ancestorIds.length > 0 ? { parentId: ancestorIds[ancestorIds.length - 1] ?? null } : { parentId: null }
-  const { role, decoration } = useBlockDecoration({
+  const { role, decoration: drawn } = useBlockDecoration({
     block: block ?? { id: blockId, kind: null, content: '' },
     placement: syntheticPlacement,
     ancestorIds,
   })
+  const decoration = viewedRow(drawn)
+  /** The title is read and not written: someone shares the node with this person to view alone. */
+  const viewed = decoration.shared?.viewed === true
   // The page's own published mark, on its title's first line as on its row (docs/plans/n4-publish.md, D21).
   const mark = usePublishedPresence(decoration.published ? (block === null ? null : block.published) : undefined)
 
@@ -211,7 +215,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // A plain press on a web link or a file's chip selects it, as in a row
   // (`useTitleChips`, backlog #75 and #1794). A title has no place under it for
   // a page or an image, so an image opens large over the window.
-  const chips = useTitleChips({ divRef: ref, blockId, readOnly: isCode })
+  const chips = useTitleChips({ divRef: ref, blockId, readOnly: isCode || viewed })
   const webPill = chips.pill
 
   const {
@@ -322,7 +326,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         const besideFormula = isFormula && e.target instanceof HTMLElement && e.target.matches('.hoist-title-morph, .hoist-title-run, .formula-result')
         if (e.target !== e.currentTarget && !onMorph && !besideFormula) return
         const el = ref.current
-        if (!el) return
+        if (!el?.isContentEditable) return
         // A formula at rest keeps its editor out of sight: the line is the run's.
         const box = ((formula.rest ? el.closest('.hoist-title-morph') : null) ?? el).getBoundingClientRect()
         if (e.clientY < box.top || e.clientY > box.bottom) return
@@ -352,7 +356,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           .filter(Boolean)
           .join(' ')}
       >
-        {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={taskActions.click} />}
+        {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={viewed ? null : taskActions.click} />}
         {takesIcon && <TitleIcon blockId={blockId} tags={tags} editable={coverable} />}
         {fileTitle !== null ? (
           // A file node's page: the file's name as its title
@@ -379,7 +383,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               data-task-count={taskCountShown}
               data-placeholder={untitledLabel(block?.kind)}
               data-code={isCode ? '' : undefined}
-              contentEditable={!isCode}
+              data-viewed={decoration.shared?.viewed && decoration.shared.node}
+              contentEditable={!isCode && !viewed}
               suppressContentEditableWarning
               spellCheck={spellcheck && !isCode}
               onKeyDown={(e) => {
@@ -476,7 +481,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
       )}
       {/* Writing mode leaves out the buttons under the pointer, View, Add icon and
           Add cover, as it leaves the page's tags (docs/plans/writing-mode.md). */}
-      {hasMenu && !isCode && takesView && !writing && (
+      {hasMenu && !isCode && takesView && !writing && !viewed && (
         // View… one click away (V1 review); a code block's page keeps this
         // corner for its tools.
         <PageViewButton blockId={blockId} view={block?.view} />
@@ -570,9 +575,13 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                 onOpen={() => {
                   navigateToTag(tag)
                 }}
-                onRemove={() => {
-                  void removeTag(tag)
-                }}
+                onRemove={
+                  viewed
+                    ? undefined
+                    : () => {
+                        void removeTag(tag)
+                      }
+                }
               />
             ))}
           {tagInputOpen && (

@@ -38,7 +38,7 @@ export function useRowMenu(
     menuPos,
     menuRowRef,
     pillSlotRef,
-    readOnly,
+    outlineReadOnly: readOnly,
     rowKey,
     atLibraryTop,
     selectedIds,
