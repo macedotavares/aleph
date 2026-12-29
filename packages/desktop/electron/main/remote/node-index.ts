@@ -50,6 +50,9 @@ export interface NodeCopy {
 
 const anchor = (id: string, title: string): OrgBlock => ({ ...plainOrgBlock(title, id === ROOT_BLOCK_ID ? 1 : 2), id })
 
+/** What no author dated has no time, so an index made from a newer copy reads the same but for what changed. */
+const UNDATED = { createdAt: 0, updatedAt: 0 }
+
 class Headings {
   private readonly tags = new Map<string, OrgBlock>()
   private readonly properties = new Map<string, OrgBlock>()
@@ -77,14 +80,14 @@ class Headings {
   private property(name: string, type: string, multi: boolean): string {
     const id = remoteNamedId(this.reference, 'property', `${type}:${name}`)
     const known = this.properties.get(id)
-    if (known === undefined) this.properties.set(id, { ...plainOrgBlock(name, 3), id, propType: type, propMulti: multi })
+    if (known === undefined) this.properties.set(id, { ...plainOrgBlock(name, 3), ...UNDATED, id, propType: type, propMulti: multi })
     else if (multi) known.propMulti = true
     return id
   }
 
   private tag(name: string): string {
     const tag = canonicalTagName(name)
-    if (tag !== '' && !this.tags.has(tag)) this.tags.set(tag, { ...plainOrgBlock(tag, 3), id: remoteNamedId(this.reference, 'tag', tag) })
+    if (tag !== '' && !this.tags.has(tag)) this.tags.set(tag, { ...plainOrgBlock(tag, 3), ...UNDATED, id: remoteNamedId(this.reference, 'tag', tag) })
     return tag
   }
 
@@ -104,7 +107,7 @@ class Headings {
 
   /** A row that is Aleph's words about the author's node, in place of what can't be shown of it. */
   private words(id: string, text: string, level: number): void {
-    this.rows.push({ ...plainOrgBlock(text, level), id })
+    this.rows.push({ ...plainOrgBlock(text, level), ...UNDATED, id })
   }
 
   private shown(signed: SignedBlock, level: number): void {
@@ -173,7 +176,7 @@ function nameValues(db: Db): void {
         WHERE p.block_id LIKE 'remote:%'`,
     )
     .all() as Array<{ made: string | null; id: string }>
-  const block = db.prepare("UPDATE blocks SET id = ? WHERE id = ? AND id NOT LIKE 'remote:%'")
+  const block = db.prepare("UPDATE blocks SET id = ?, created_at = 0, updated_at = 0 WHERE id = ? AND id NOT LIKE 'remote:%'")
   const value = db.prepare('UPDATE block_property_values SET ref_block_id = ? WHERE ref_block_id = ?')
   for (const { made, id } of values) if (made !== null && block.run(id, made).changes > 0) value.run(id, made)
 }
@@ -186,7 +189,10 @@ export function nodeIndex(reference: RemoteReference, copy: NodeCopy): Ctx {
   loadWorkspace(db, headings.all(), { graph: false, days: false })
   // A tagged row is filed in the Library as the reader's are; here the Library is nobody's, and a path through it would say otherwise.
   db.prepare("DELETE FROM placements WHERE parent_id = ? AND block_id LIKE 'remote:%'").run(LIBRARY_BLOCK_ID)
-  db.prepare("UPDATE placements SET id = block_id || '@' || parent_id WHERE block_id LIKE 'remote:%'").run()
+  db.prepare(
+    `UPDATE placements SET id = block_id || '@' || parent_id, created_at = (SELECT created_at FROM blocks WHERE id = block_id)
+      WHERE block_id LIKE 'remote:%'`,
+  ).run()
   db.transaction(() => {
     db.pragma('defer_foreign_keys = ON')
     nameValues(db)

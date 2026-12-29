@@ -3,7 +3,7 @@ import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
 import type { Behind } from '../../hooks/useMarkOnPath.js'
 import { usePublishedState } from '../../hooks/usePublished.js'
-import { useOpenByLink, useReadersBehind } from '../../hooks/useSharedNode.js'
+import { useOpenByLink } from '../../hooks/useSharedNode.js'
 import { AUDIENCES } from '../../lib/network-words.js'
 import { openPublish } from '../../lib/publish-open.js'
 import { MARK } from '../../lib/published-words.js'
@@ -15,11 +15,10 @@ import { MARK } from '../../lib/published-words.js'
 // row's first line, centred from `--row-first-line-center` as the reference
 // count is, in the secondary ink at the count's rest opacity; the accent's
 // filled globe says the notes changed since. The words "Release changes…"
-// stand beside it on the page's title (backlog #2170); a row has them after
-// its text (`RowWords`), since nothing with words stands beside a row's text.
-// A press opens the Share window, which says what readers would get before
-// anything goes out. A node anyone with its
-// link can open has the link's mark in the globe's place, from the moment the
+// follow a row's text (`RowWords`), and stand in the line under a page's title
+// (`SharedPageLine`): nothing with words stands beside a node's text (backlog
+// #2190). A press opens the Share window, which says what readers would get
+// before anything goes out. A node anyone with its link can open has the link's mark in the globe's place, from the moment the
 // link opens it, so whoever writes in it knows before anyone has come
 // (backlog #2193).
 //
@@ -86,32 +85,28 @@ export function usePublishedPresence(fact: MarkFact): MarkPresence | null {
 
 interface PublishedMarkProps extends MarkPresence {
   blockId: string
-  /** The words beside the globe, once the notes changed: where the mark has room of its own. */
-  words?: boolean
 }
 
 /** The class a phase adds: the fade it plays. */
 const PHASE_CLASS: Record<MarkPhase, string> = { rest: '', arrive: ' is-arriving', leave: ' is-leaving' }
 
-export function PublishedMark({ blockId, domain, phase, onLeft, words = false }: PublishedMarkProps) {
+export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkProps) {
   // The view's answer for the node, changed or in step; a leaving mark asks with the instance it had.
   const state = usePublishedState(blockId, domain)
   const changed = state === 'changed'
   const opensByLink = useOpenByLink(blockId) !== null
   const label = changed ? MARK.changed : MARK.inStep
-  const says = words && changed
-  // The words show the way; the tooltip says why.
   const look = `published-mark${changed ? ' is-changed' : ''}${PHASE_CLASS[phase]}`
   // One mark a row: the link's says more (`LinkButton`).
-  if (opensByLink && !words) return null
+  if (opensByLink) return null
   return (
     <Button
       variant="ghost"
       size="small"
-      iconOnly={!says}
+      iconOnly
       className={look}
       title={label}
-      aria-label={says ? undefined : label}
+      aria-label={label}
       tabIndex={phase === 'leave' ? -1 : undefined}
       onMouseDown={keepFocus}
       onClick={(e) => {
@@ -123,16 +118,8 @@ export function PublishedMark({ blockId, domain, phase, onLeft, words = false }:
       }}
     >
       <Icon name="globe" size={16} filled={changed} />
-      {says && <ReleaseWords />}
     </Button>
   )
-}
-
-const ReleaseWords = () => <span className="published-mark-words">{MARK.release}</span>
-
-/** The same words on the page of a node of yours that people read by its link, while they don't have your latest; nothing for any other. */
-export function ReleaseMark({ blockId }: { blockId: string }) {
-  return useReadersBehind(blockId) ? <ReleaseButton blockId={blockId} icon="link" /> : null
 }
 
 /** The link's mark, on a node anyone with its link can open: its tooltip says what the link lets people do, and a press opens the Share window. */
@@ -167,7 +154,7 @@ const shareOf = (blockId: string) => (e: MouseEvent) => {
   openPublish(blockId, 'share')
 }
 
-/** The press itself, where whoever draws it knows readers are behind. */
+/** Release changes… at the end of a page's path, while the readers of the node it is in are behind. */
 export function ReleaseButton({ blockId, icon }: Behind) {
   return (
     <Button
@@ -179,7 +166,7 @@ export function ReleaseButton({ blockId, icon }: Behind) {
       onClick={shareOf(blockId)}
     >
       <Icon name={icon} size={16} filled={icon === 'globe'} />
-      <ReleaseWords />
+      <span className="published-mark-words">{MARK.release}</span>
     </Button>
   )
 }

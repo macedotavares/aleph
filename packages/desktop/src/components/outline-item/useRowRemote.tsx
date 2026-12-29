@@ -21,10 +21,10 @@
 
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { isRemoteRowId, NOTE_MOST, soleReference, type RemoteHead, type RemoteReference, type RemoteRow } from '@aleph/shared'
+import { isRemoteRowId, NOTE_MOST, parseRemoteRowId, remoteRowId, soleReference, type RemoteHead, type RemoteReference, type RemoteRow } from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
-import { useReadingOn, useRemoteHead } from '../../hooks/useRemoteNode.js'
+import { rowsRead, useReadingOn, useRemoteHead } from '../../hooks/useRemoteNode.js'
 import { setEditorContent } from '../../lib/editor-dom.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { cutHint, stateLine } from '../../lib/remote-words.js'
@@ -80,20 +80,29 @@ export function useRowRemote(item: OutlineItemProps['item'], own: { rows: boolea
  * rows under it (4.6), whether an edit made it or not: a row seeded from the
  * file, from another computer or from Emacs opens as soon as the node is read.
  * A row its open editor has changed, as a paste does, opens when the editor
- * closes. `editingFrom` is the text the row held as its editor opened, null
- * with no editor. What was shown is kept beside the fold state, under a
- * `remoteshown:` key, so a row the reader folds again stays folded.
+ * closes. The rows are read first, for however long their instance takes: a
+ * body opened before them stood empty, and they came in one frame.
+ * `editingFrom` is the text the row held as its editor opened, null with no
+ * editor. What was shown is kept beside the fold state, under a `remoteshown:`
+ * key, so a row the reader folds again stays folded.
  */
 export function useOpensFirstNode(remote: RowRemote | null, block: { id: string; content: string }, editingFrom: string | null, collapseKey: string): void {
   const { isCollapsed, ensureExpanded } = useCollapseContext()
-  const node = remote?.holds === true && !isRemoteRowId(block.id) ? remote.reference.id : null
+  const node = remote?.holds === true && !isRemoteRowId(block.id) ? remoteRowId(remote.reference) : null
   const changing = editingFrom !== null && editingFrom !== block.content
   useEffect(() => {
     if (node === null || changing) return
-    const shown = `remoteshown:${collapseKey}:${node}`
+    const shown = `remoteshown:${collapseKey}:${parseRemoteRowId(node)?.id ?? node}`
     if (!isCollapsed(shown)) return
-    ensureExpanded(shown)
-    ensureExpanded(collapseKey)
+    let current = true
+    void rowsRead(node).then(() => {
+      if (!current) return
+      ensureExpanded(shown)
+      ensureExpanded(collapseKey)
+    })
+    return () => {
+      current = false
+    }
   }, [node, changing, collapseKey, isCollapsed, ensureExpanded])
 }
 

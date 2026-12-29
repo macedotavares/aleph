@@ -180,10 +180,10 @@ export const removeWords = (name: string): { title: string; body: string; yes: s
 
 /** What readers have of a public node, after its line in By me. */
 function readersHave(state: PublishPlan['state'] | LeftState | undefined): string | null {
-  if (state === undefined || state === 'unknown') return null
+  // Changes that wait are said by "Release changes…", on the row and on its page (`ReleaseWords`).
+  if (state === undefined || state === 'unknown' || state === 'changed') return null
   if (state === 'in-step') return 'up to date'
-  if (state === 'new') return 'not released yet'
-  return state === 'changed' ? 'changes not released' : 'no longer in your outline'
+  return state === 'new' ? 'not released yet' : 'no longer in your outline'
 }
 
 /**
@@ -196,9 +196,7 @@ export function byMeLine(node: SharedNodeDetails | undefined, state: PublishPlan
   const who = widerWords(audience)
   if (who === null) return null
   // Whoever writes in it reads it as it is written: a release is for readers.
-  const has = audience === 'everyone' ? state : node?.released === undefined ? undefined : stateOf(node.released)
-  // Changes that wait are said by the row's own "Release changes…" (`RowWords`).
-  const readers = has === 'changed' ? null : readersHave(has)
+  const readers = readersHave(audience === 'everyone' ? state : node?.released === undefined ? undefined : stateOf(node.released))
   return `${who.charAt(0).toUpperCase()}${[who.slice(1), readers].filter((part) => part !== null).join(' · ')}`
 }
 
@@ -249,6 +247,9 @@ export function sharedBy(node: SharedNodeDetails, now: number): string {
         .join(' · ')
   return `${ownerName(node)} · ${standing}`
 }
+
+/** Under the title of a node everyone can view, and nobody writes in with its owner. */
+export const SHARED_WITH_EVERYONE = 'Shared: everyone can view'
 
 /** Under the title of a node its owner stopped sharing. Its rows stay in the shared document until SN4 brings them back (docs/plans/network-1-people.md, 1d). */
 export const SHARED_WITH_NO_ONE = 'Shared with no one now. It can’t take new rows yet.'

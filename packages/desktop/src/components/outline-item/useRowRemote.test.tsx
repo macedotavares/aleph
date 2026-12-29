@@ -33,6 +33,8 @@ let states: number
 let heads: number
 let subscriptions: number
 let node: RemoteRow
+/** Lets the rows under the node arrive, for a test that holds them. */
+let rowsCome: Promise<void>
 
 beforeEach(() => {
   vi.resetModules()
@@ -41,7 +43,9 @@ beforeEach(() => {
   heads = 0
   subscriptions = 0
   node = row(LIST.id, { rows: 3, task: 'todo', note: 'Books for the winter', tags: ['winter'] })
+  rowsCome = Promise.resolve()
   vi.stubGlobal('aleph', {
+    invoke: () => rowsCome.then(() => []),
     remoteState: () => {
       states += 1
       return Promise.resolve({ on, instances: {} })
@@ -145,7 +149,16 @@ describe('a row of the reader’s', () => {
     await settle()
     // Not while that editor is open.
     expect(view.result.current.isCollapsed('place')).toBe(true)
+    // Closed, it waits for the rows, so that it opens on them and not on nothing.
+    let come = () => {}
+    rowsCome = new Promise((resolve) => {
+      come = resolve
+    })
     view.rerender({ editingFrom: null, content: LINKED })
+    await settle()
+    expect(view.result.current.isCollapsed('place')).toBe(true)
+    come()
+    await settle()
     expect(view.result.current.isCollapsed('place')).toBe(false)
     // Folded by hand, it stays folded, through an edit and as the node is read again.
     act(() => {

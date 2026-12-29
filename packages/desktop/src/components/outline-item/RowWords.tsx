@@ -28,8 +28,8 @@ function RoleWords({ node }: { node: string }) {
   return <span className="chip chip--muted">{view.ended ? 'No longer shared' : 'Can view'}</span>
 }
 
-/** On a node of yours whose readers have an older version: the words that open the Share window, which says what they would get. */
-function ReleaseWords({ blockId, domain }: Pick<RowWordsProps, 'blockId' | 'domain'>) {
+/** On a node of yours whose readers have an older version: the words that open the Share window, which says what they would get. On its page they stand in the line under the title (`SharedPageLine`), whose text wraps as a row's does. */
+export function ReleaseWords({ blockId, domain }: Pick<RowWordsProps, 'blockId' | 'domain'>) {
   const changed = usePublishedState(blockId, domain) === 'changed'
   const behind = useReadersBehind(blockId)
   if (!changed && !behind) return null

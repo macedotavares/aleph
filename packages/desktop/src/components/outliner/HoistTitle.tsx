@@ -64,7 +64,7 @@ import { useTitleRowMenu } from '../../hooks/useTitleRowMenu.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { TitleSettingsRows, TitleTagSettingsRows } from './TitleSettingsRows.js'
 import { useRowBuilt } from '../outline-item/useRowBuilt.js'
-import { PublishedMark, ReleaseMark, usePublishedPresence } from '../outline-item/PublishedMark.js'
+import { PublishedMark, usePublishedPresence } from '../outline-item/PublishedMark.js'
 import { useRowFormula } from '../outline-item/useRowFormula.js'
 import type { OnHoist } from './types.js'
 
@@ -473,8 +473,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             }}
           />
         )}
-        {mark !== null && <PublishedMark blockId={blockId} words {...mark} />}
-        <ReleaseMark blockId={blockId} />
+        {mark !== null && <PublishedMark blockId={blockId} {...mark} />}
       </BlockTitleText>
       {chips.image !== null && <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} onClose={chips.closeImage} />}
       {clipPdf !== null && (

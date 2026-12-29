@@ -1,6 +1,6 @@
 // Another person's node answers the app's own reads (docs/plans/network-2-links.md, section 8).
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PROPERTIES_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { DEPTH_MOST, remoteNamedId, remotePartId, remoteRowId, type PublishedBlock, type SignedBlock } from '@aleph/shared'
 import { getBlockBreadcrumbs } from '../services/breadcrumbs.js'
@@ -77,6 +77,23 @@ describe('nodeIndex', () => {
     const ids = () => getBlockProperties(nodeIndex(reference, copy(WALKS)), at('walks')).map((p) => p.values.map((v) => v.refBlockId))
     expect(ids()).toEqual([[remotePartId(at('walks'), 0)], [remotePartId(at('walks'), 1)], [at('coast')]])
     expect(getBlock(nodeIndex(reference, copy(WALKS)), remotePartId(at('walks'), 1)).content).toBe('true')
+  })
+
+  it('reads the same when it is made again later: nothing in it carries the time it was made', () => {
+    const read = () => {
+      const ctx = nodeIndex(reference, copy(WALKS))
+      return ['blocks', 'placements'].map((table) =>
+        ctx.db.prepare(`SELECT * FROM ${table} WHERE ${table === 'blocks' ? 'id' : 'block_id'} LIKE 'remote:%' ORDER BY id`).all(),
+      )
+    }
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const first = read()
+      vi.setSystemTime(Date.now() + 60_000)
+      expect(read()).toEqual(first)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('draws a quote as one, and shows a search and a code block as their words', () => {

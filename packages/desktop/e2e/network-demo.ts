@@ -15,41 +15,37 @@
 import { openNetwork, type Network } from './network-support.js'
 
 const TRY = `
-Things to try, a fifth round (what changed since the fourth is marked *):
-  1. Bob: hide the sidebar. Alice: right-click "Notes on fermentation" in the Notebook, Share…, type @bob
-     and share it. Bob's sidebar button gets a dot, and Alice reads "hasn't accepted yet".
-     Bob: Network, Accept.
-   * Bob places it by the title's menu, Move to…, or by dragging its row out of With me. There is no button
-     for it, and the line that follows says where it landed.
-   * Alice: Network, By me. Her node is a row like Bob's, with Share… at its end.
-  2. Type in the node in both windows at once. Then right-click its title, History:
-     who changed what, and Restore, which puts it back for both.
-  3. Alice: share another node, Everyone else, "Anyone with the link can edit", Copy link.
-   * Bob: paste it alone on an empty row. The row reads as Alice's node, says what it waits for, and the node
-     takes its place. Paste another in the middle of a sentence: it reads as the node's name, and follows a rename.
-   * Paste one in Network with no row chosen. "Links you opened" lists it while it waits, with Cancel.
-     There is no Open a link… any more.
-  4. * Alice: open Share… on "Walks to take" and pick "Everyone can view". Nothing is public until Done,
-     and Cancel leaves it as it was. Press Done.
-   * Alice: change the node. "Release changes…" stands at the end of its row and beside its title.
-     It opens the Share window, which says what would go out.
-  5. Bob: Network, Following, type @alice and follow.
-   * She is the first thing under the field, before the list of nodes.
-   * Leave Following open on Bob's side. Alice: release changes, make another node public, then stop sharing one.
-     Bob's list follows within half a minute, or at once when you click his window.
-     Under the pointer a node that went says "No longer public" until you move away.
-     The button at the top right is View: sort, group by person, one person alone.
-  6. Bob: in Following, right-click a node, Move to…. Alice: change it, and press Release changes.
-     Bob's row looks for a release every five minutes, or at once with Check for changes in its menu.
-     Then Alice stops sharing it, and Bob's row keeps the text.
-  7. Alice: remove Bob from a node, or stop sharing it. Then share it with Bob again.
-  With --three, Carla starts with nothing set up. In Network she pastes a public node's address, which opens it
-  to read, or a link that can edit, which asks for a name. She can follow @alice too. Or press Share… there.
+Things to try, a sixth round. Every step is something that changed since the fifth.
+Inside a node shared with people only the text of its rows can change, for everyone: adding, moving and deleting
+rows there is the next thing to be built (backlog #2163).
+  1. Alice: Share… on "Walks to take", Everyone can view, Done. Then the same on "Notes on fermentation".
+     Bob: open Network. It has two lists now, Shared and Public. Choose Public.
+     With nobody followed yet, the field is right there: type @alice and follow.
+  2. Bob: over each row stand whose it is and when it was released, with New on what he hasn't seen.
+     Following (1), at the right, opens the people he follows. Unfollow is there, and on a row's menu.
+     Go to the Calendar and back, with the sidebar and with Back: Network opens on Public again.
+  3. Bob: double-click the bullet of "Walks to take". It opens as a page, with the properties in the app's own
+     table. A property's bullet, and a value's, open pages too. Try the side pane and a new tab.
+     Inside, the path reads Network's icon, Alice Moreau, then the node, wherever he opened it from.
+     Type in it: nothing happens, and no caret shows.
+  4. Bob: put "Walks to take" in the Notebook (Move to… in its row's menu) and open the row.
+     It reads as a row of his own, with a small sign of whose it is at the end. Its tags follow the text,
+     its properties are the same table, and each row under it opens a page. Its menu has Open on the web.
+  5. Alice: make the text of "Walks to take" longer. Release changes… follows its last word. Press it.
+     Make her window narrow, here and in Network: the text keeps the whole width of its row.
+     Bob: the row takes the change within five minutes, or at once with Check for changes in its menu.
+  6. Alice: right-click any node, Copy link. There is one now, and what it says afterwards tells who it opens for.
+     Try a node that is only yours, one shared with @bob, one anyone with the link can edit, and a public one.
+  7. Alice: Share… on another node, "Anyone with the link can edit", Done. Before anyone has joined, its row
+     carries a link sign, and so does the path of any page inside it.
+  8. Alice: Network, Shared. Over each row in By me: who can open it, whether readers have the latest, and Share….
+     Share a node with @bob alone: no line over it, since the Share window says who has it.
+     Bob: accept it, and look at With me. Then Alice stops sharing it: Bob's row says so once.
+  With --three, Carla starts with nothing set up. Her Public list asks whom to follow, and a link that can edit,
+  pasted there or on an empty row, asks for a name.
 
-Not built yet: new rows, moves and deletes inside a node shared with people, and deleting one. Its tags,
-properties, checkboxes and icon, and any row with a tag, stay with its owner (Miguel's answer 30 changes that,
-and the Mac builds it). A node that is only public
-is yours to change as ever.
+Not in this round: sharing and choosing who can open a node with one press (backlog #2182), and copying a public
+node with its tags' setup.
 `
 
 const has = (flag: string): boolean => process.argv.includes(flag)

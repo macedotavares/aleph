@@ -761,11 +761,11 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   --text-inset: calc(24px + 2px + 14px + 6px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
 }
 
-/* Another person's tags: chips at a tag's size in no tag's colour, since a
+/* Another person's tags: chips at a tag's size (D1) in no tag's colour, since a
    tag's colour belongs to the reader's own tag of that name (D23). They open
    nothing and take no remove. */
 .block-tag.block-tag--readonly.remote-tag {
-  height: 20px;
+  height: 19px;
   padding: 0 6px 0 4px;
   --tag-tint: var(--ink-faint);
   --tag-ink: var(--ink-muted);

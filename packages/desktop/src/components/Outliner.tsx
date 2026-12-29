@@ -143,7 +143,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             </AnimatePresence>
           ) : null}
           {showHoistTitle && !writing && <MadeInLine blockId={hoistedBlockId} />}
-          {showHoistTitle && !writing && <SharedPageLine blockId={hoistedBlockId} under={hoistStack.at(-1)} />}
+          {(showHoistTitle || showCalendarTitle) && !writing && <SharedPageLine blockId={hoistedBlockId} under={hoistStack.at(-1)} />}
           {/* The page's View options, in line under its title and above its Properties (the answer of 2026-12-09). */}
           {pageTakesView && <PageViewCard key={hoistedBlockId} blockId={hoistedBlockId} />}
           {hoistedBlockId !== rootId && !writing && (

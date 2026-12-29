@@ -101,8 +101,10 @@ function UnsentMark({ count }: { count: number | null }) {
 
 /** `decoration` with the mark of a shared node that its link opens after its chips; every other row's as it came. What a row says in words follows its text (`RowWords`). */
 export function withLinkMark(decoration: Decoration): Decoration {
-  const { shared, trailingChips } = decoration
-  return shared?.root === true ? { ...decoration, trailingChips: [...trailingChips, <LinkButton key="link" blockId={shared.node} />] } : decoration
+  const { shared, sidebar, trailingChips } = decoration
+  return shared?.root === true && sidebar !== true
+    ? { ...decoration, trailingChips: [...trailingChips, <LinkButton key="link" blockId={shared.node} />] }
+    : decoration
 }
 
 /** The bullet's marks for a row whose decoration says it is a shared node itself; undefined for every other row. */

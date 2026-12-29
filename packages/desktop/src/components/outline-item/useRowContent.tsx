@@ -629,7 +629,7 @@ export function useRowContent(
   const publishedFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
   const mark = usePublishedPresence(decoration.published ? publishedFact : undefined)
   const publishedMark = mark !== null ? <PublishedMark blockId={item.block.id} {...mark} /> : null
-  const inShared = decoration.shared?.root === true
+  const inShared = decoration.shared?.root === true && decoration.sidebar !== true
   const rowWords = inShared || mark !== null ? <RowWords blockId={item.block.id} shared={inShared} domain={mark?.domain} /> : null
   // The name is kept in the editor, unsaved, so the user can change it; this says why it did not stick.
   const nameTakenChip =

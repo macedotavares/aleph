@@ -1,6 +1,7 @@
 // Under the title of a shared node's page: who shared it and what this person
-// may do in it, or who the owner shares it with, and the node's buttons
-// (docs/plans/network.md). On another person's public node, who made it public
+// may do in it, or who the owner shares it with, whether readers are behind,
+// and the node's buttons (docs/plans/network.md). None of it stands beside the
+// title, whose text has its line to itself (backlog #2190). On another person's public node, who made it public
 // and when, with the way to put it in the outline (rule 23), or why it can't be
 // read. Nothing on any other page.
 
@@ -13,12 +14,13 @@ import { placePublic } from '../hooks/useFollowing.js'
 import { useNetwork, useNodesApart } from '../hooks/useNetwork.js'
 import { useRemoteHead } from '../hooks/useRemoteNode.js'
 import { useSharedRoles } from '../hooks/useSharedNode.js'
-import { PLACE_WORDS, SHARED_WITH_NO_ONE, audienceLine, propertyBy, releasedBy, sharedBy, somePrivate } from '../lib/network-words.js'
+import { PLACE_WORDS, SHARED_WITH_EVERYONE, SHARED_WITH_NO_ONE, audienceLine, propertyBy, releasedBy, sharedBy, somePrivate } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { stateLine } from '../lib/remote-words.js'
 import '../styles/network.css'
 import { PlaceButton } from './PlaceButton.js'
-import { SharedNodeActions } from './SharedNodeActions.js'
+import { SharedNodeActions, ShareButton } from './SharedNodeActions.js'
+import { ReleaseWords } from './outline-item/RowWords.js'
 
 /** `under`: the node the page's path runs through last, which names the property the page is of. */
 export function SharedPageLine({ blockId, under }: { blockId: string; under: string | undefined }) {
@@ -29,7 +31,20 @@ export function SharedPageLine({ blockId, under }: { blockId: string; under: str
     const reference = parseRemoteRowId(blockId)
     return reference === null ? <PropertyLine blockId={blockId} node={parseRemoteRowId(under ?? '')} /> : <PublicLine blockId={blockId} reference={reference} />
   }
-  return shared && !inPast ? <Line blockId={blockId} /> : null
+  if (inPast) return null
+  return shared ? <Line blockId={blockId} /> : <EveryoneLine blockId={blockId} />
+}
+
+/** On a node of this person's own that everyone can view, and nobody writes in with them. */
+function EveryoneLine({ blockId }: { blockId: string }) {
+  const domain = useBlock(blockId).block?.published
+  return domain === undefined ? null : (
+    <div className="shared-page-line">
+      <span className="network-about">{SHARED_WITH_EVERYONE}</span>
+      <ReleaseWords blockId={blockId} domain={domain} />
+      <ShareButton node={blockId} />
+    </div>
+  )
 }
 
 /** On a property that another person's node names: whose it is, and its type. */
@@ -81,6 +96,7 @@ function PublicLine({ blockId, reference }: { blockId: string; reference: Remote
 function Line({ blockId }: { blockId: string }) {
   const { withMe, byMe, stopped, act } = useNetwork()
   const node = [...withMe, ...byMe, ...stopped].find((held) => held.node === blockId)
+  const domain = useBlock(blockId).block?.published
   const apart = useNodesApart(node !== undefined && node.owner !== node.you ? blockId : undefined)
   if (node === undefined) return null
   const about =
@@ -92,6 +108,7 @@ function Line({ blockId }: { blockId: string }) {
   return (
     <div className="shared-page-line">
       <span className="network-about">{about}</span>
+      {node.owner === node.you && <ReleaseWords blockId={blockId} domain={domain} />}
       <SharedNodeActions node={node} act={act} />
     </div>
   )

@@ -147,8 +147,8 @@ export const narrow = (person: Person, width: number): Promise<void> =>
   }, width)
 
 /**
- * The rows on screen whose text gives up room to what stands after it in the row, each with what that is. An icon or a
- * count may stand there, in a column of its own; words never do, since they take their width from every line of the text.
+ * The rows on screen, and the page's title, whose text gives up room to what stands after it, each with what that is. An
+ * icon or a count may stand there, in a column of its own; words never do, since they take their width from every line of the text.
  */
 export function squeezedRows({ page }: Pick<Person, 'page'>): Promise<string[]> {
   return page.evaluate(() => {
@@ -167,6 +167,14 @@ export function squeezedRows({ page }: Pick<Person, 'page'>): Promise<string[]> 
       const name = cell.innerText.trim().slice(0, 40)
       if (words.length > 0) out.push(`${name}: “${words.join(' ')}” beside it`)
       else if (taken > COLUMNS) out.push(`${name}: ${String(taken)} px of its row`)
+    }
+    for (const title of document.querySelectorAll<HTMLElement>('.app-main .hoist-title-wrapper .hoist-title')) {
+      const end = title.getBoundingClientRect().right
+      const beside = [...(title.closest('.hoist-title-wrapper')?.querySelectorAll('button, .chip') ?? [])].filter(
+        (el): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0 && el.getBoundingClientRect().left >= end - 1,
+      )
+      const words = beside.map((el) => el.innerText.trim()).filter((text) => /\p{L}/u.test(text))
+      if (words.length > 0) out.push(`the title ${title.innerText.trim().slice(0, 40)}: “${words.join(' ')}” beside it`)
     }
     return out
   })

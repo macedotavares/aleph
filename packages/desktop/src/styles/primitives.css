@@ -1048,15 +1048,15 @@
   word-spacing: normal;
 }
 
-/* At a line's start it stands on the text's edge, so it has no room of its own around it. */
-.row-words > .row-words-release {
+/* At a line's start it stands on the text's edge, so it has no room of its own around it. Under a page's title it is one of the line's buttons. */
+.btn.row-words-release {
   padding: 0;
   color: var(--accent);
   font-weight: var(--weight-medium);
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
 }
 
-.row-words > .row-words-release:hover:not(:disabled) {
+.btn.row-words-release:hover:not(:disabled) {
   background: none;
   color: var(--accent-hover);
 }
@@ -1065,7 +1065,7 @@
   margin-inline-start: var(--space-2);
 }
 
-/* "Release changes…" on a page's title and its path, which comes with the accent and never at rest. */
+/* "Release changes…" at the end of a page's path, which comes with the accent and never at rest. */
 .published-mark-words {
   white-space: nowrap;
   animation: aleph-fade-in var(--motion-base) var(--ease-out);

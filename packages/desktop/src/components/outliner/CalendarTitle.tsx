@@ -27,7 +27,7 @@ import { PublishedMark, usePublishedPresence, type MarkFact } from '../outline-i
  */
 function TitleMark({ blockId, fact }: { blockId: string; fact: MarkFact }) {
   const mark = usePublishedPresence(fact)
-  return mark === null ? null : <PublishedMark blockId={blockId} words {...mark} />
+  return mark === null ? null : <PublishedMark blockId={blockId} {...mark} />
 }
 
 /** The date a day's page is for, from its heading; null off a day. */

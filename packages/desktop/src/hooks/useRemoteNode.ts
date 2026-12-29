@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { parseRemoteRowId, referencesIn, remoteRowId, type RemoteHead, type RemoteReference, type RemoteView } from '@aleph/shared'
 import { headOf, headsSnapshot, heldReferences, holdHead, holdsHead, putHead, subscribeRemoteNodes } from '../lib/remote-nodes.js'
+import { localDataService } from '../services/local-data-service.js'
 import { publishedDataService as service } from '../services/published-data-service.js'
 
 /** The newest ask for each entry, so an older answer that arrives later is dropped. */
@@ -29,6 +30,15 @@ async function askHead(reference: RemoteReference): Promise<void> {
     if (asks.get(key) === ask) putHead(head)
   } catch {
     // why: a window with no reading bridge, or a closed workspace, keeps what it shows.
+  }
+}
+
+/** Resolves once the main process holds the rows under the node `rowId`, or can't have them now: a list opened then shows them at once. */
+export async function rowsRead(rowId: string): Promise<void> {
+  try {
+    await localDataService.getChildren(rowId)
+  } catch {
+    // why: the list opened next says why it shows nothing.
   }
 }
 

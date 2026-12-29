@@ -115,10 +115,10 @@ describe('PublishedMark', () => {
     expect(heard).toEqual([{ blockId: NODE, domain: DOMAIN }])
   })
 
-  it('says the notes changed since, in words on a title and the accent’s filled globe', async () => {
+  it('says the notes changed since, in its tooltip and the accent’s filled globe', async () => {
     await viewWith([NODE])
-    const { container } = render(<PublishedMark blockId={NODE} domain={DOMAIN} phase="rest" onLeft={() => {}} words />)
-    const mark = screen.getByRole('button', { name: MARK.release })
+    const { container } = render(<PublishedMark blockId={NODE} domain={DOMAIN} phase="rest" onLeft={() => {}} />)
+    const mark = screen.getByRole('button', { name: MARK.changed })
     expect(mark.classList.contains('is-changed')).toBe(true)
     expect(mark.title).toBe(MARK.changed)
     // The filled drawing differs from the outline's.
