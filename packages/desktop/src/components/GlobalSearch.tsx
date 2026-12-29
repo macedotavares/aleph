@@ -236,7 +236,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
   return (
     <div
       ref={backdropRef}
-      className="global-search-backdrop"
+      className="modal-backdrop global-search-backdrop"
       onMouseDown={e => {
         if (e.target === e.currentTarget) leave(false)
       }}

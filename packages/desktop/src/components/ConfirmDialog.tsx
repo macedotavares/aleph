@@ -83,7 +83,7 @@ export function ConfirmDialog({
   useEscapeLayer(onCancel)
 
   return createPortal(
-    <div ref={backdropRef} className="confirm-backdrop" onMouseDown={onCancel}>
+    <div ref={backdropRef} className="modal-backdrop confirm-backdrop" onMouseDown={onCancel}>
       <div
         className={`overlay-surface confirm-dialog${wide ? ' confirm-dialog--wide' : ''}`}
         role="alertdialog"

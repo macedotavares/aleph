@@ -106,8 +106,10 @@
   :root:has(.recovery-sheet) body > .confirm-backdrop:has(.recovery-sheet):not(#root) {
     display: block !important;
     position: static;
-    background: none;
-    animation: none;
+  }
+
+  .modal-backdrop:has(.recovery-sheet)::before {
+    display: none;
   }
 
   :root:has(.recovery-sheet) .confirm-dialog {

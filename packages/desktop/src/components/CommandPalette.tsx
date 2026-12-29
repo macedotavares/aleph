@@ -62,7 +62,7 @@ export function CommandPalette({
   return (
     <div
       ref={backdropRef}
-      className="global-search-backdrop"
+      className="modal-backdrop global-search-backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose(null)
       }}

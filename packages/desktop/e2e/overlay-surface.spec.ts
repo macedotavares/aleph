@@ -12,6 +12,9 @@
 // has to.
 
 import { expect, test } from '@playwright/test'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Page } from 'playwright'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
@@ -175,35 +178,64 @@ test.describe('overlays are painted', () => {
 // root for everything inside it, so the scrim's blur and the modal's glass
 // had nothing to blur until the fade ended (D38). The blurring layers fade
 // themselves; the container never does.
-test("Cmd+F's scrim blurs as it darkens: the container never fades", async () => {
+// A dialog's had a scrim of its own, with the same fault and no blur at all
+// (2026-12-29, of the Share window): they are one scrim now.
+interface ScrimFrame {
+  container: number
+  scrim: number
+  blur: string
+}
+
+/** The modal's container and its scrim, frame by frame for 600 ms, while `open` opens it. */
+async function scrimFrames(page: Page, open: () => Promise<void>): Promise<ScrimFrame[]> {
+  const sampling = page.evaluate(
+    () =>
+      new Promise<ScrimFrame[]>((resolve) => {
+        const frames: ScrimFrame[] = []
+        const start = performance.now()
+        const tick = () => {
+          const backdrop = document.querySelector('.modal-backdrop')
+          if (backdrop) {
+            const scrim = getComputedStyle(backdrop, '::before')
+            frames.push({ container: parseFloat(getComputedStyle(backdrop).opacity), scrim: parseFloat(scrim.opacity), blur: scrim.backdropFilter })
+          }
+          if (performance.now() - start < 600) requestAnimationFrame(tick)
+          else resolve(frames)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+  await open()
+  return sampling
+}
+
+test("a modal's scrim blurs as it darkens, Cmd+F's and a dialog's alike: the container never fades", async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
+    // A file no node links to, so Storage offers Clean up, which asks in a dialog.
+    mkdirSync(join(ws.dir, 'assets'), { recursive: true })
+    writeFileSync(join(ws.dir, 'assets', 'unused.txt'), 'nothing links here')
     await gotoSection(page, 'Library')
-    const sampling = page.evaluate(() => new Promise<Array<{ container: number; scrim: number }>>((resolve) => {
-      const samples: Array<{ container: number; scrim: number }> = []
-      const start = performance.now()
-      const tick = () => {
-        const backdrop = document.querySelector('.global-search-backdrop')
-        if (backdrop) {
-          samples.push({
-            container: parseFloat(getComputedStyle(backdrop).opacity),
-            scrim: parseFloat(getComputedStyle(backdrop, '::before').opacity),
-          })
-        }
-        if (performance.now() - start < 600) requestAnimationFrame(tick)
-        else resolve(samples)
-      }
-      requestAnimationFrame(tick)
-    }))
-    await page.keyboard.press('ControlOrMeta+f')
-    const samples = await sampling
-    expect(samples.length).toBeGreaterThan(0)
-    expect(samples.every((s) => s.container === 1)).toBe(true)
-    // The scrim itself fades in.
-    expect(samples.some((s) => s.scrim < 1)).toBe(true)
-    expect(present(samples[samples.length - 1]).scrim).toBe(1)
+    const search = await scrimFrames(page, () => page.keyboard.press('ControlOrMeta+f'))
     await page.keyboard.press('Escape')
+    await expect(page.locator('.modal-backdrop')).toHaveCount(0)
+
+    await page.keyboard.press('ControlOrMeta+,')
+    await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
+    const cleanUp = page.locator('.settings-item .btn', { hasText: 'Clean up…' })
+    await expect(cleanUp).toBeVisible()
+    const dialog = await scrimFrames(page, () => cleanUp.click())
+    await expect(page.locator('.confirm-dialog')).toBeVisible()
+
+    for (const frames of [search, dialog]) {
+      expect(frames.length).toBeGreaterThan(0)
+      expect(frames.every((f) => f.container === 1)).toBe(true)
+      expect(frames.every((f) => f.blur === 'blur(2px)')).toBe(true)
+      // The scrim itself fades in.
+      expect(frames.some((f) => f.scrim < 1)).toBe(true)
+      expect(present(frames.at(-1)).scrim).toBe(1)
+    }
   } finally {
     await ws.close()
   }
