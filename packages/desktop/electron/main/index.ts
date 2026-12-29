@@ -36,7 +36,7 @@ import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from '.
 import { identityWindowArgs } from './identity/gate.js'
 import { systemSignals } from './system-signals.js'
 import { sharingOn } from './sharing/gate.js'
-import { startRemote, stopRemote } from './remote-ipc.js'
+import { remoteNodes, startRemote, stopRemote } from './remote-ipc.js'
 import { startWritingMode } from './writing-mode.js'
 import { assetFileFor } from './services/asset-arrival.js'
 import { CARD_THUMBS_DIR } from './services/card-thumbs.js'
@@ -604,6 +604,7 @@ function bootstrap(): void {
     connections,
     places,
     mapPieces: () => openMapPieces?.() ?? null,
+    nodes: remoteNodes,
   })
 }
 

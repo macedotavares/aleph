@@ -12,6 +12,7 @@
 
 import { join } from 'node:path'
 import { now, type RemoteCheck, type RemoteHead, type RemoteReference, type RemoteResolved, type RemoteUnder, type RemoteView } from '@aleph/shared'
+import { sendRemoteRows } from './ipc/graph-changed.js'
 import { handleFromApp } from './ipc/guard.js'
 import { folderOf } from './published/workspace.js'
 import { allow, allowed, instancesOf } from './remote/allowed.js'
@@ -20,7 +21,8 @@ import { readingOn } from './remote/gate.js'
 import { ownOf } from './remote/own.js'
 import { placedIn } from './remote/placed.js'
 import { makeRemote, type RemoteService, type YesList } from './remote/service.js'
-import type { Ctx } from './services/context.js'
+import type { NodeReads } from './ipc/node-calls.js'
+import { AppError, type Ctx } from './services/context.js'
 
 /** The event that tells the windows a node's kept copy or state changed, with its reference. */
 const REMOTE_CHANGED_CHANNEL = 'remote:changed'
@@ -97,6 +99,7 @@ function serviceNow(on: RemoteStart): RemoteService | null {
     changed: (reference) => {
       tellWindows(on, REMOTE_CHANGED_CHANNEL, reference)
     },
+    rowsChanged: sendRemoteRows,
   })
   open = { dir, service }
   return service
@@ -164,6 +167,12 @@ export function startRemote(options: RemoteStart): void {
   }
   start = options
   register()
+}
+
+/** Where the app's own reads of another person's node are answered (`ipc/node-calls.ts`): the open workspace's service. */
+export const remoteNodes: NodeReads = {
+  index: (id, list) => (start === null ? null : serviceNow(start))?.index(id, list) ?? Promise.reject(AppError.notFound(id)),
+  indexNow: (id) => (start === null ? null : serviceNow(start))?.indexNow(id) ?? null,
 }
 
 /** Closes the open workspace's service. Every later call answers as with no workspace open. */

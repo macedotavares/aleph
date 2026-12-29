@@ -123,9 +123,9 @@ export interface LoadOptions {
  * The order is load-then-seed, and it is not interchangeable: the fold wipes
  * `placements`, so an anchor the org file does not mention (one deleted in
  * Emacs) loses its placement and disappears from the outline. Seeding afterwards puts it back. Callers should use this rather
- * than calling the two directly.
+ * than calling the two directly. Another person's node comes as its headings (`remote/node-index.ts`): it was never a file.
  */
-export function loadWorkspace(db: Database, content: string, opts: LoadOptions = {}): void {
+export function loadWorkspace(db: Database, content: string | OrgBlock[], opts: LoadOptions = {}): void {
   loadIntoSqlite(db, content, opts)
   seedIfNeeded(db)
 }
@@ -139,7 +139,7 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
  * would un-delete every soft-deleted block on each reload, which is the
  * historic pill-resurrection bug.
  */
-function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
+function loadIntoSqlite(db: Database, content: string | OrgBlock[], opts: LoadOptions = {}): void {
   const now = opts.now ?? clockNow()
   const zone = opts.zone ?? hostTimeZone()
   const grafted = readHeadings(content, opts.trash, zone, now)
@@ -236,7 +236,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     }
     // The lines before the first heading, which belong to no block. The
     // writer puts them back first.
-    const preamble = parsePreamble(content)
+    const preamble = typeof content === 'string' ? parsePreamble(content) : ''
     if (preamble !== '') db.prepare('INSERT INTO org_preamble (id, text) VALUES (1, ?)').run(preamble)
     // The zone the times read in, which every render writes them in.
     recordIndexZone(db, zone)

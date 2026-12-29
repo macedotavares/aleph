@@ -79,6 +79,57 @@ export function remoteRowId({ domain, author, id }: RemoteReference): string {
   return `remote:${domain}/${author}/${id}`
 }
 
+/** The beginning of every id `remoteRowId` makes. */
+const REMOTE_ROW = 'remote:'
+
+/** Whether `id` is of another person's node: one of its rows, or a tag or a property it names. No block of the reader's has it. */
+export const isRemoteRowId = (id: string): boolean => id.startsWith(REMOTE_ROW)
+
+/** The id of what an author's nodes name and isn't a node: a tag, or a property of one type, told by its name. No published id holds a `~`. */
+export const remoteNamedId = ({ domain, author }: Pick<RemoteReference, 'domain' | 'author'>, kind: 'property' | 'tag', name: string): string =>
+  `remote:${domain}/${author}/~${kind}:${encodeURIComponent(name)}`
+
+const NAMED_ID = /^remote:([^/]+)\/([0-9a-f]{64})\/~/u
+
+/** The author whose nodes name what `remoteNamedId` made `id` for; null for any other id. */
+export function parseRemoteNamedId(id: string): Pick<RemoteReference, 'domain' | 'author'> | null {
+  const [, domain, author] = NAMED_ID.exec(id) ?? []
+  return domain === undefined || author === undefined || !DOMAIN.test(domain) ? null : { domain, author }
+}
+
+const PROPERTIES = '/~properties'
+
+/** The list of the properties that the node holding the row `rowId` names, as the reader's own are listed under Properties. */
+export const remotePropertiesId = (rowId: string): string => `${rowId}${PROPERTIES}`
+
+/** The row whose node's properties the list `id` holds; null for any other id. */
+export const remotePropertiesOf = (id: string): string | null => (isRemoteRowId(id) && id.endsWith(PROPERTIES) ? id.slice(0, -PROPERTIES.length) : null)
+
+/**
+ * The first id of another person's node among a call's arguments, one of a
+ * list and a read of a list's rows included; null for a call about the
+ * reader's own graph. Only what starts as such an id is taken as one, and a
+ * text a call carries (`content`, `note`, `text`, `query`, `value`, `label`) never is.
+ */
+export function remoteIdIn(args: Readonly<Record<string, unknown>> | undefined): string | null {
+  for (const [key, value] of Object.entries(args ?? {})) {
+    if (TEXTS.has(key)) continue
+    const found: unknown = Array.isArray(value) ? value.find((one: unknown) => idOf(one) !== null) : value
+    const id = idOf(found)
+    if (id !== null) return id
+  }
+  return null
+}
+
+const TEXTS: ReadonlySet<string> = new Set(['content', 'note', 'text', 'query', 'value', 'label'])
+
+/** `value` as an id of another person's node, or the one it names: the parent of a list to read, or a row to copy. */
+function idOf(value: unknown): string | null {
+  const { parentId, blockId } = typeof value === 'object' && value !== null ? (value as { parentId?: unknown; blockId?: unknown }) : { parentId: value }
+  const id = parentId ?? blockId
+  return typeof id === 'string' && isRemoteRowId(id) ? id : null
+}
+
 /** The reference `remoteRowId` was given; null for any other id. */
 export function parseRemoteRowId(rowId: string): RemoteReference | null {
   const [, domain, author, id] = ROW_ID.exec(rowId) ?? []

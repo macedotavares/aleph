@@ -105,6 +105,24 @@ export function keptUnder(db: Db, node: { author: PublicKeyHex; id: string }): A
   ).all(node.author, node.id, node.id) as Array<[string, string]>
 }
 
+/** Each block the node keeps, its own included, as the cache holds it. */
+export function keptBlocks(db: Db, node: { author: PublicKeyHex; id: string }): KeptBlock[] {
+  return statement(db, `${BLOCK} members m CROSS JOIN blocks b ON b.author = m.author AND b.id = m.block WHERE m.author = ? AND m.node = ?`).all(
+    node.author,
+    node.id,
+  ) as KeptBlock[]
+}
+
+/** The nodes that keep `block`, or with none given all of the author's, the one it is first, then the one looked at last. */
+export function nodesKeeping(db: Db, author: PublicKeyHex, block: string | null): RemoteReference[] {
+  return statement(
+    db,
+    `SELECT n.domain, n.author, n.id FROM nodes n WHERE n.author = @author
+       AND (@block IS NULL OR EXISTS (SELECT 1 FROM members m WHERE m.author = n.author AND m.node = n.id AND m.block = @block))
+     ORDER BY n.id IS @block DESC, n.looked_at DESC`,
+  ).all({ author, block }) as RemoteReference[]
+}
+
 /** Whether the node a reference names keeps `block`, which a read of the rows under that block then counts against. */
 export const keeps = (db: Db, node: { author: PublicKeyHex; id: string }, block: string): boolean => holds(db, node.author, node.id, block)
 

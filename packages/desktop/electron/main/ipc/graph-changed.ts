@@ -242,6 +242,11 @@ export function sendLists(lists: ReadonlyArray<string | null>): void {
   send({ seq: ++seq, from: [], blocks: [], lists: [...lists], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] })
 }
 
+/** Rows of another person's node that differ in the copy just read (`../remote/indexes.ts`), and the lists read again with them. */
+export function sendRemoteRows({ blocks, lists }: { blocks: string[]; lists: string[] }): void {
+  send({ seq: ++seq, from: [], blocks, lists, places: [], tags: blocks, tagNames: [], fields: blocks, refs: [], queries: [], results: [], related: [], globals: [] })
+}
+
 /** How far a large write of your own has got, and its end, to every window. */
 export function sendLongWrite(progress: LongWriteProgress): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(LONG_WRITE_CHANNEL, progress)

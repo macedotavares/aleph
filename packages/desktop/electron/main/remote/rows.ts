@@ -21,6 +21,7 @@ import {
   TAGS_MOST,
   VALUE_MOST,
   VALUES_MOST,
+  type PrimitiveType,
   type PublishedValue,
   type RemoteField,
   type RemoteReference,
@@ -92,4 +93,29 @@ export function fieldsOf(signed: SignedBlock, reference: RemoteReference): Remot
     name: remoteText(property.name, FIELD_NAME_MOST),
     values: property.values.slice(0, VALUES_MOST).map((value) => valueOf(value, reference)),
   }))
+}
+
+/** A property as the property table takes it: its type, and each value as it was typed, for the table to draw. */
+export interface TypedField {
+  name: string
+  type: PrimitiveType
+  values: string[]
+}
+
+const TYPES: ReadonlySet<string> = new Set<PrimitiveType>(['number', 'boolean', 'date'])
+
+/** The properties of `signed` for an index of its own (`node-index.ts`), held to the same limits. A type the reader doesn't know is text. */
+export function typedFieldsOf(signed: SignedBlock, reference: RemoteReference): TypedField[] {
+  return (signed.block.properties ?? []).slice(0, FIELDS_MOST).map((property) => {
+    const type = property.values[0]?.type ?? ''
+    return {
+      name: remoteText(property.name, FIELD_NAME_MOST),
+      type: TYPES.has(type) ? (type as PrimitiveType) : 'free',
+      values: property.values
+        .slice(0, VALUES_MOST)
+        .map((value) =>
+          value.refBlockId === undefined ? remoteContent(value.raw, reference.domain, reference.author, VALUE_MOST).content : valueOf(value, reference),
+        ),
+    }
+  })
 }

@@ -66,8 +66,8 @@ export interface RowsClipboardPayload {
 
 /** What a copy puts on the clipboard. */
 export interface CopiedRows {
-  /** Aleph's flavour, before the renderer adds `collapsed` and writes it. */
-  payload: RowsClipboardPayload
+  /** Aleph's flavour, before the renderer adds `collapsed` and writes it. Null for rows of another person's node, which paste from their words. */
+  payload: RowsClipboardPayload | null
   /** `text/plain`: Org headings without drawers (stars, `:tags:`, links as links). */
   plain: string
   /** `text/html`: a nested list of the rows' text, links as their labels. */

@@ -82,6 +82,12 @@ const WITHDRAWN: ReadonlySet<RemoteState> = new Set(['unpublished', 'withheld', 
 const showsCopy = (db: Db, reference: RemoteReference, state: RemoteState): boolean =>
   SHOWS_COPY.has(state) || (FREEZES.has(state) && keeps(db, reference, reference.id))
 
+/** Whether the node has a copy to show now. */
+export function hasCopy(db: Db, reference: RemoteReference): boolean {
+  const node = nodeOf(db, reference.author, reference.id)
+  return node !== null && showsCopy(db, reference, node.state)
+}
+
 const parsed = (signed: string): SignedBlock => JSON.parse(signed) as SignedBlock
 const signerKey = ({ person, device }: Signer): string => `${person}/${device}`
 

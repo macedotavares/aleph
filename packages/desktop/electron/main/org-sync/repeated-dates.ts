@@ -253,9 +253,12 @@ export function joinRepeatedDates(grafted: GraftedTrash, now: number): JoinedDat
   }
 }
 
-/** The headings of the files and of the Trash's file as a load reads them, each date of the Calendar once (backlog #1635). */
-export function readHeadings(content: string, trash: string | undefined, zone: string, now: number): GraftedTrash {
-  const { grafted, joined } = joinRepeatedDates(graftTrash(parse(content, zone), trash === undefined ? [] : parse(trash, zone)), now)
+/** The headings of the files, or ones already read, and of the Trash's file as a load reads them, each date of the Calendar once (backlog #1635). */
+export function readHeadings(content: string | OrgBlock[], trash: string | undefined, zone: string, now: number): GraftedTrash {
+  const { grafted, joined } = joinRepeatedDates(
+    graftTrash(typeof content === 'string' ? parse(content, zone) : content, trash === undefined ? [] : parse(trash, zone)),
+    now,
+  )
   if (joined > 0) console.log(`[org] joined ${joined} ${joined === 1 ? 'heading' : 'headings'} to the date written before it`)
   return grafted
 }

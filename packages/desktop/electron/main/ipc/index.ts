@@ -60,6 +60,7 @@ import type { Ctx, WriteSteps } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
+import { copyOfNode, nodeCall, type NodeReads } from './node-calls.js'
 import { auditCall } from '../audit.js'
 import { assetArrived } from '../services/asset-arrival.js'
 import { assetStorageStats, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets, type AssetJudge } from '../services/assets.js'
@@ -119,6 +120,8 @@ export interface IpcDeps {
   places?: Places | null
   /** The map's pieces, opened at the first ask (docs/plans/map-section.md). */
   mapPieces?: () => MapPieces | null
+  /** Other people's nodes, whose rows the app's own reads answer for (./node-calls.ts). */
+  nodes?: NodeReads
 }
 
 const noWorkspace = () => AppError.invalidInput('No workspace is open')
@@ -274,16 +277,32 @@ export function registerIpc(deps: IpcDeps): void {
     return deps.getCtx()?.line?.cancel(id) ?? false
   })
 
-  handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown> | undefined) =>
-    inTurn(() => {
+  /** One call of the window `sender`, in the workspace's turn. Its writes name its window (W1): the others land them once they pause. */
+  const ownCall = (sender: number, channel: string, given: Record<string, unknown> | undefined): unknown =>
+    inTurn(() => asWindow(sender, () => invokeChannel(channel, given), isGesture(channel, given ?? {})))
+
+  /** The answer of a call about another person's node (./node-calls.ts), or null for one about the reader's own graph. */
+  const ofNode = (sender: number, channel: string, given: Record<string, unknown> | undefined): Promise<unknown> | null => {
+    const handler = HANDLERS[channel]
+    if (deps.nodes === undefined || handler === undefined) return null
+    return (
+      nodeCall(channel, given, deps.nodes, { from: handler, live: (args) => ownCall(sender, channel, args) })?.catch((err: unknown) => {
+        throw ipcFailure(channel, given ?? {}, err)
+      }) ?? null
+    )
+  }
+
+  handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown> | undefined) => {
+    const theirs = ofNode(event.sender.id, channel, given)
+    if (theirs !== null) return theirs.then((value) => ({ value, upTo: null }))
+    return inTurn(() => {
       const before = changeSeq()
-      // Its writes name its window (W1): the others land them once they pause.
       const out = asWindow(event.sender.id, () => invokeChannel(channel, given), isGesture(channel, given ?? {}))
       return out instanceof Promise
         ? out.then((value: unknown) => ({ value, upTo: upTo(before) }))
         : { value: out, upTo: upTo(before) }
-    }),
-  )
+    })
+  })
 
   // Several calls in one round trip (2026-10-16): what a page asks in one
   // tick, each row's reads as it mounts, crosses once. Each call runs as
@@ -293,7 +312,7 @@ export function registerIpc(deps: IpcDeps): void {
     const before = changeSeq()
     const started = calls.map(([channel, given]) => {
       try {
-        return Promise.resolve(inTurn(() => asWindow(event.sender.id, () => invokeChannel(channel, given), isGesture(channel, given ?? {}))))
+        return ofNode(event.sender.id, channel, given) ?? Promise.resolve(ownCall(event.sender.id, channel, given))
       } catch (err) {
         // why: the throw is kept as a rejection, settled with the other calls below.
         return Promise.reject(err)
@@ -399,7 +418,8 @@ export function registerIpc(deps: IpcDeps): void {
       if (live === null) throw new Error('No workspace is open; cannot copy rows')
       // Rows copied from a past version are its rows (H2).
       const { ctx, args } = scoped(live, 'copy_rows', request as unknown as Record<string, unknown>, true)
-      event.returnValue = { ok: true, value: copyRows(ctx, args as unknown as CopyRowsRequest) }
+      const theirs = deps.nodes === undefined ? null : copyOfNode(request, deps.nodes)
+      event.returnValue = { ok: true, value: theirs ?? copyRows(ctx, args as unknown as CopyRowsRequest) }
     } catch (err) {
       console.error('[ipc] copy-rows-sync failed:', err)
       event.returnValue = { ok: false, error: err instanceof Error ? err.message : String(err) }

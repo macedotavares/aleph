@@ -9,34 +9,34 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1295, most imported first.
+Showing 50 of 1300, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 145 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 98 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 88 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 50 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 45 files
 - `Block` (interface) packages/shared/src/types/block.ts, 39 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 34 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
+- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 32 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
-- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 31 files
 - `nowDate` (function) packages/shared/src/clock.ts, 31 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
+- `formatOrgLink` (function) packages/shared/src/org-label.ts, 29 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 28 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 28 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
-- `formatOrgLink` (function) packages/shared/src/org-label.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 27 files
@@ -48,19 +48,19 @@ Showing 50 of 1295, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
+- `RemoteReference` (interface) packages/shared/src/types/remote.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
-- `RemoteReference` (interface) packages/shared/src/types/remote.ts, 17 files
 - `SharedNodeDetails` (interface) packages/shared/src/types/shared-node.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 17 files
 - `MemberRole` (type) packages/shared/src/types/network.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
+- `canonicalTagName` (function) packages/shared/src/tag-name.ts, 16 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
-- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 15 files
 
 ## packages/look
 
@@ -78,11 +78,11 @@ Showing 7 of 7, most imported first.
 
 Showing 40 of 147, most imported first.
 
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 29 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 30 files
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 22 files
+- `OrgBlock` (interface) packages/org/src/types.ts, 12 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
-- `OrgBlock` (interface) packages/org/src/types.ts, 11 files
 - `joinFolder` (function) packages/org/src/folder.ts, 11 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 10 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
@@ -93,6 +93,7 @@ Showing 40 of 147, most imported first.
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
 - `normalizeNote` (function) packages/org/src/note.ts, 5 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
+- `plainOrgBlock` (function) packages/org/src/types.ts, 5 files
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 4 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 4 files
@@ -101,13 +102,13 @@ Showing 40 of 147, most imported first.
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
-- `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `scanSections` (function) packages/org/src/sections.ts, 4 files
 - `sharedFile` (function) packages/org/src/folder.ts, 4 files
 - `startsSharedFile` (function) packages/org/src/folder.ts, 4 files
 - `HeadingCut` (class) packages/org/src/cut.ts, 3 files
 - `HeldRows` (type) packages/org/src/serialize-types.ts, 3 files
 - `HeldRun` (interface) packages/org/src/serialize-types.ts, 3 files
+- `SHARED_LABEL` (const) packages/org/src/types.ts, 3 files
 - `VALUE_HEADING_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
@@ -117,7 +118,6 @@ Showing 40 of 147, most imported first.
 - `labelAsText` (const) packages/org/src/links.ts, 3 files
 - `libraryFile` (function) packages/org/src/folder.ts, 3 files
 - `linkedNames` (function) packages/org/src/property-values.ts, 3 files
-- `monthFile` (function) packages/org/src/folder.ts, 3 files
 
 ## packages/identity
 
@@ -216,11 +216,11 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2509, most imported first.
+Showing 60 of 2526, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 191 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 188 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 192 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 192 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 71 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 21 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
