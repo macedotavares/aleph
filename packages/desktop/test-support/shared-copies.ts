@@ -15,6 +15,7 @@ import {
   SHARED_TEXT_STYLES,
   toSharedText,
   type BlockKind,
+  type MemberRole,
   type SharedNodePresence,
   type SharedNodeUpdate,
 } from '@aleph/shared'
@@ -35,6 +36,8 @@ export interface HubWindow {
   sent: Uint8Array[]
   /** How often the window asked which nodes are shared, opened one, and loaded Loro. */
   asked: { nodes: number; open: number; load: number; ancestors: number }
+  /** What the window's person may do in the node, from now on. */
+  become(role: MemberRole): void
 }
 
 export interface SharedHub {
@@ -101,20 +104,24 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
   const make = (shares: boolean, who: { person: string; device: string }): HubWindow => {
     const sent: Uint8Array[] = []
     const asked = { nodes: 0, open: 0, load: 0, ancestors: 0 }
+    let role: MemberRole = 'edit'
+    let changed: (() => void) | null = null
     let hearUpdate: ((update: SharedNodeUpdate) => void) | null = null
     let hearPresence: ((presence: SharedNodePresence) => void) | null = null
     const bridge: SharedBridge = {
       nodes: () => {
         asked.nodes++
-        return Promise.resolve(shares ? [node] : [])
+        return Promise.resolve(new Map<string, MemberRole>(shares ? [[node, role]] : []))
       },
       open: (asked_) => {
         asked.open++
-        return Promise.resolve(asked_ === node ? { snapshot: main.export({ mode: 'snapshot' }), role: 'edit' as const } : null)
+        return Promise.resolve(asked_ === node ? { snapshot: main.export({ mode: 'snapshot' }), role } : null)
       },
       close: () => undefined,
       send: (to, update) => {
         sent.push(update)
+        // As the main process does, whatever the window believes it may do.
+        if (role !== 'edit') return
         main.import(update)
         // The main process sends an update to every window but the one it came from.
         for (const listener of updates)
@@ -140,7 +147,12 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
         presences.add(callback)
         return () => presences.delete(callback)
       },
-      onChanged: () => () => undefined,
+      onChanged: (callback) => {
+        changed = callback
+        return () => {
+          changed = null
+        }
+      },
     }
     const deps: ReplicaDeps = {
       bridge,
@@ -154,7 +166,15 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
       },
       label: (id) => Promise.resolve(LABELS.get(id) ?? null),
     }
-    return { replica: createSharedReplica(deps), sent, asked }
+    return {
+      replica: createSharedReplica(deps),
+      sent,
+      asked,
+      become: (next) => {
+        role = next
+        changed?.()
+      },
+    }
   }
   let count = 0
   return {

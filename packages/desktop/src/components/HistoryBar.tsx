@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { DAY_NAMES, MONTH_NAMES, type NodeVersion, nowDate } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
-import { useSharedNodeIds } from '../hooks/useSharedNode.js'
+import { useSharedRoles } from '../hooks/useSharedNode.js'
 import { sharedOf } from '../lib/decoration.js'
 import { ContextMenu } from './ContextMenu.js'
 import { Button } from './buttons/Button.js'
@@ -42,7 +42,7 @@ interface HistoryBarProps {
 
 export function HistoryBar({ pageId, ancestorIds }: HistoryBarProps) {
   const { state, show, restore, close } = useHistory()
-  const shared = sharedOf(useSharedNodeIds(), pageId, ancestorIds) !== undefined
+  const shared = sharedOf(useSharedRoles(), pageId, ancestorIds) !== undefined
   const whenRef = useRef<HTMLButtonElement>(null)
   const [list, setList] = useState(false)
   const [busy, setBusy] = useState(false)

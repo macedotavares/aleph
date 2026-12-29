@@ -24,8 +24,8 @@ import { bridgeOrNone } from './bridge-or-none.js'
 
 /** What the window's copies of shared nodes talk to: the main process, or a test's stand-in. */
 export interface SharedBridge {
-  /** The block ids of the shared nodes this computer holds a document of. */
-  nodes(): Promise<string[]>
+  /** The shared nodes this computer holds a document of, by block id, each with what this person may do in it. */
+  nodes(): Promise<ReadonlyMap<string, MemberRole>>
   /** The node's document to start a copy from, and what this person may do; null for a node with none. The window hears its updates from this call on. */
   open(node: string): Promise<{ snapshot: Uint8Array; role: MemberRole } | null>
   /** The window stopped showing the node. */
@@ -38,7 +38,7 @@ export interface SharedBridge {
   onUpdate(callback: (update: SharedNodeUpdate) => void): () => void
   /** Another member's caret; returns the way to stop listening. */
   onPresence(callback: (presence: SharedNodePresence) => void): () => void
-  /** The shared nodes changed: one was shared, joined or let go. Returns the way to stop listening. */
+  /** The shared nodes changed: one was shared, joined or let go, or what this person may do in one. Returns the way to stop listening. */
   onChanged(callback: () => void): () => void
 }
 

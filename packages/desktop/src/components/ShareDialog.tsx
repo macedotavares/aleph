@@ -1,28 +1,48 @@
 // Share… (docs/plans/shared-node.md, step 9; docs/plans/network-1-people.md,
 // step 1a.5): the field that names someone by their handle, who is in the
-// node, the owner's invitations that wait, and the link that invites someone
-// with no handle. `useShareDialog` reads and does what it shows.
+// node and what each may do, the owner's invitations that wait, and the link
+// that invites someone with no handle. `useShareDialog` reads and does what it shows.
 //
 // It is a `ConfirmDialog` with one confirming button (backlog #2182): Share
-// while someone in the list isn't shared with yet, with Cancel beside it, and
-// Done while nobody is. Nobody is shared with before that press. Copying a
+// while someone in the list isn't shared with yet or would be given other
+// rights, with Cancel beside it, and Done while there is nothing to do.
+// Nothing takes effect before that press. Copying a
 // link is another way on, at the actions' left, and leaves the window open, so
 // the invitation it made shows in the list. A member who isn't the owner sees
 // the members and one button, which closes it.
 
 import { useEffect } from 'react'
+import type { MemberRole, PublicKeyHex } from '@aleph/shared'
 import { useShareDialog, type ShareWindow } from '../hooks/useShareDialog.js'
 import { GET_HANDLE, NEEDS_HANDLE, NOT_SHARED_YET, dropPerson, fullHandle, personName } from '../lib/network-words.js'
 import { openHandleSetup } from '../lib/publish-open.js'
 import { closeSharingDialog } from '../lib/sharing-dialogs.js'
-import { CANCEL_INVITATION, COPY_LABEL, INVITATION_LINE, NAME_LABEL, SHARE_SENTENCE, YOU_NOTE, shareTitle } from '../lib/sharing-words.js'
+import { CANCEL_INVITATION, COPY_LABEL, INVITATION_LINE, NAME_LABEL, ROLE_LABELS, SHARE_SENTENCE, roleChoice, shareTitle } from '../lib/sharing-words.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
+import { Select } from './buttons/Select.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareAddPerson } from './ShareAddPerson.js'
 import { SharingField } from './SharingField.js'
+
+/** What someone may do in the node, for its owner to choose. */
+function RoleChoice({ share, person, name, role }: { share: ShareWindow; person: PublicKeyHex; name: string; role: MemberRole }) {
+  return (
+    <Select
+      aria-label={roleChoice(name)}
+      value={role}
+      disabled={share.addDisabled}
+      onChange={(e) => {
+        share.chooseRole(person, e.target.value === 'view' ? 'view' : 'edit')
+      }}
+    >
+      <option value="edit">{ROLE_LABELS.edit}</option>
+      <option value="view">{ROLE_LABELS.view}</option>
+    </Select>
+  )
+}
 
 /** Who is in the node, whoever waits for Share, and the invitations nobody used yet. */
 function SharePeople({ share }: { share: ShareWindow }) {
@@ -32,15 +52,17 @@ function SharePeople({ share }: { share: ShareWindow }) {
     <ul className="share-people" aria-label="People">
       {people.map((person) => (
         <li key={person.key} className="share-person">
-          <PersonLine name={person.name} handle={person.handle} note={person.you ? YOU_NOTE : undefined} />
-          <span className="share-standing">{person.standing}</span>
+          <PersonLine name={person.name} handle={person.handle} note={person.note} />
+          <span className="share-standing">
+            {'role' in person ? <RoleChoice share={share} person={person.key} name={person.name} role={person.role} /> : person.standing}
+          </span>
         </li>
       ))}
-      {picked.map((person) => (
+      {picked.map(({ person, role }) => (
         <li key={person.person} className="share-person share-person--picked">
-          <PersonLine name={personName(person)} handle={fullHandle(person)} />
+          <PersonLine name={personName(person)} handle={fullHandle(person)} note={NOT_SHARED_YET} />
           <span className="share-standing">
-            {NOT_SHARED_YET}
+            <RoleChoice share={share} person={person.person} name={personName(person)} role={role} />
             <RemoveButton
               title={dropPerson(personName(person))}
               onClick={() => {

@@ -1,0 +1,139 @@
+// A node someone can only view (docs/plans/network-1-people.md, step 1d; backlog #2198, #2212), end
+// to end in two copies of the app: Ana shares "Trip plan" with Bea, changes what Bea can do in the
+// Share window, and changes it back. Bea reads what Ana types all along; while she can only view, no
+// row or title takes a change, and no key rings. A tag, a checkbox and a note don't travel before
+// step 1c: `src/components/viewed-parts.test.tsx` holds how they read. Every name is invented.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { buttonOf, countOf, dialogOf, firstShare, group, member, withStand } from './network-support.js'
+import {
+  ANA,
+  ANA_TREE,
+  BEA,
+  BEA_TREE,
+  FERRY,
+  MAIN,
+  SHARED_ROWS,
+  bound,
+  closeShare,
+  makeIdentity,
+  rowEditor,
+  rowText,
+  selected,
+  showTrip,
+  tripRow,
+  typeAt,
+} from './shared-node-support.js'
+import { gotoSection } from './workspace.js'
+
+/** Opens Ana's Share window on the node, gives Bea `role`, and presses Share. */
+async function give(a: Page, role: 'Can edit' | 'Can view'): Promise<void> {
+  await showTrip(a)
+  await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
+  await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+  const choice = dialogOf(a).getByLabel(`What ${BEA} can do`, { exact: true })
+  await expect(buttonOf(a, 'Done')).toBeEnabled()
+  await choice.selectOption(role)
+  await buttonOf(a, 'Share').click()
+  await expect(dialogOf(a)).toHaveCount(0)
+  await expect(a.getByText(`${BEA} ${role === 'Can edit' ? 'can edit' : 'can view'} this node now`)).toBeVisible()
+}
+
+/** Counts the rows and titles of the page that ring their bell from now on (`data-bell`); the way to read it. */
+async function countBells(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const counted = window as Window & { __bells?: number }
+    counted.__bells = 0
+    new MutationObserver((changes) => {
+      for (const { target } of changes) if (target instanceof HTMLElement && target.hasAttribute('data-bell')) counted.__bells = (counted.__bells ?? 0) + 1
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-bell'], subtree: true })
+  })
+  return () => page.evaluate(() => (window as Window & { __bells?: number }).__bells ?? -1)
+}
+
+test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies, changes nothing, and writes again once she may', async () => {
+  test.setTimeout(300_000)
+  await withStand(async ({ open }) => {
+    const { page: a } = await open(ANA_TREE)
+    const { page: b } = await open(BEA_TREE)
+    await makeIdentity(a)
+    await makeIdentity(b)
+    await gotoSection(b, 'Notebook')
+    await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
+    await closeShare(b)
+    await showTrip(a)
+    await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+    // Ana's own line is there before anyone else's (#2187).
+    await expect(member(a, ANA)).toContainText('Owner')
+    const field = dialogOf(a).getByLabel('Share with', { exact: true })
+    await field.fill('@bea')
+    await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
+    await field.press('Enter')
+    await expect(member(a, BEA)).toContainText('Not shared yet')
+    await buttonOf(a, 'Share').click()
+    await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
+    await expect(countOf(b)).toHaveText('1', { timeout: 15_000 })
+    await gotoSection(b, 'Network')
+    await group(b, 'Requests').getByRole('button', { name: 'Accept', exact: true }).click()
+    await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
+    await bound(b)
+
+    // A shared node takes no row yet, so its page offers none, whatever she may do in it (D41).
+    const rows = b.locator(`${MAIN} .outline-item-row`)
+    const shown = await rows.count()
+    await expect(b.locator(`${MAIN} .outline-item-add-row`)).toHaveCount(0)
+
+    // Taken away while she types: her caret goes, one line says why, and nothing she types after lands.
+    await typeAt(b, FERRY, 'Book the ferry'.length, ' on Friday')
+    await expect.poll(() => rowText(a, FERRY)).toBe('Book the ferry on Friday')
+    await give(a, 'Can view')
+    await expect(b.getByText(`${ANA} changed what you can do here. You can view this node now, not edit it.`)).toBeVisible({ timeout: 15_000 })
+    await expect(b.locator('.shared-page-line')).toContainText(`${ANA} · can view`)
+    for (const id of SHARED_ROWS) await expect(rowEditor(b, id)).toHaveAttribute('contenteditable', 'false')
+    await expect(b.locator(`${MAIN} .drawn-caret:visible`)).toHaveCount(0)
+    const bells = await countBells(b)
+    await b.keyboard.type('x')
+    expect(await rowText(b, FERRY)).toBe('Book the ferry on Friday')
+    // With nothing focused, a key starts a row on any other page.
+    expect(await rows.count()).toBe(shown)
+
+    // A press puts no caret in a row or the title, and a key rings nothing.
+    for (const text of [rowEditor(b, FERRY), b.locator(`${MAIN} .hoist-title`)]) {
+      await text.click()
+      expect(await b.evaluate(() => document.activeElement?.closest('[contenteditable="true"]') ?? null)).toBeNull()
+      await b.keyboard.type('x')
+      await b.keyboard.press('Enter')
+    }
+    expect(await rowText(b, FERRY)).toBe('Book the ferry on Friday')
+    await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
+
+    // Her words are selected by a drag, as an editor's are, and never start a selection of rows.
+    const words = await rowEditor(b, FERRY).boundingBox()
+    if (words === null) throw new Error('the row has no box')
+    await b.mouse.move(words.x + 1, words.y + words.height / 2)
+    await b.mouse.down()
+    await b.mouse.move(words.x + words.width - 1, words.y + words.height / 2, { steps: 5 })
+    await b.mouse.up()
+    expect(await selected(b)).toContain('Book the ferry')
+    await expect(b.locator('.outline-item-row.is-selected, .marquee-rect')).toHaveCount(0)
+
+    // Nothing on the page adds to the node, and nothing rang all along.
+    await expect(b.getByText('Add property')).toHaveCount(0)
+    await expect(b.locator(`${MAIN} .hoist-title-wrapper`).getByRole('button', { name: /^(View|Add icon|Add cover)$/ })).toHaveCount(0)
+    expect(await bells()).toBe(0)
+
+    // Bea reads what Ana types all the same.
+    await typeAt(a, FERRY, 'Book the ferry on Friday'.length, ', early')
+    await expect.poll(() => rowText(b, FERRY)).toBe('Book the ferry on Friday, early')
+
+    // Given back, her rows take her words again, with no window opened anew.
+    await give(a, 'Can edit')
+    await bound(b)
+    await typeAt(b, FERRY, 0, 'Now: ')
+    await expect.poll(() => rowText(a, FERRY)).toBe('Now: Book the ferry on Friday, early')
+    // The counter hears a bell: Enter in a shared row she can edit rings one, for now (D41).
+    await b.keyboard.press('Enter')
+    await expect.poll(bells).toBe(1)
+  })
+})

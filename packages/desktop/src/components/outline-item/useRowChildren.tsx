@@ -28,7 +28,7 @@ export function useRowChildren(
   Row: ComponentType<OutlineItemProps>,
 ) {
   const { item } = props
-  const { decoration, hasSettingsRows, readOnly } = fromShape
+  const { decoration, hasSettingsRows, outlineReadOnly } = fromShape
   const {
     children,
     childrenHeld,
@@ -52,7 +52,7 @@ export function useRowChildren(
   // The children as the view lays them out (V1), and their keys in that order for the visible-rows model.
   const listedChildren = ownRows.listed
   // As tabs (docs/plans/page-layouts.md) only the chosen child is drawn and held; its siblings stay the whole list.
-  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, !isSearchKind && !readOnly)
+  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, !isSearchKind && !outlineReadOnly)
   const moreKey = `stop:more:${item.block.id}`
   // A list held as its first rows and a run at its end (a Tab into it,
   // EA10, §4): the press for the rows between stands between them. Counted

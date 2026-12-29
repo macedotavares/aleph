@@ -9,6 +9,8 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { usePortalTarget } from '../hooks/usePortalTarget.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { useSharedRoles } from '../hooks/useSharedNode.js'
+import { sharedOf } from '../lib/decoration.js'
 import { createRowAt } from '../lib/new-row.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
@@ -55,6 +57,7 @@ function PortalPanel({
   onClose,
 }: PortalViewProps) {
   const state = usePortalTarget(linkId)
+  const roles = useSharedRoles()
   // The body around it grows once the target is here; the target's rows
   // and fields hold it too, as they load (`useChildren`).
   useHoldReveal(state.status === 'loading')
@@ -117,6 +120,7 @@ function PortalPanel({
   }
 
   const { target } = state
+  const shared = sharedOf(roles, linkId, target.ancestors) !== undefined
   // Cycle guard: if the linked block is itself up the host's ancestor
   // chain, the portal would let the user expand back into a position the
   // host already lives under. Default-collapse the inner subtree (same
@@ -171,7 +175,8 @@ function PortalPanel({
           // Always show an "add child" row at the bottom of the portal —
           // it's the affordance that makes the panel useful for childless,
           // property-less nodes (where it'd otherwise be a no-op view).
-          belowSlotAppend={<AddBlockRow onAdd={handleAddChild} makesRow />}
+          // A shared node takes no row yet (docs/plans/shared-node.md, D41).
+          belowSlotAppend={shared ? <></> : <AddBlockRow onAdd={handleAddChild} makesRow />}
         />
         </ExpansionDepthBoundary>
         </InsidePortal.Provider>

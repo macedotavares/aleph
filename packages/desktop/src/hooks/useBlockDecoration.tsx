@@ -11,7 +11,7 @@ import { useMemo } from 'react'
 import { calendarLabel, dateBlockLabel, type Block, type BlockKind, type BlockRole, type Placement } from '@aleph/shared'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { applyOverrides, defaultsFor, sharedOf, type Decoration } from '../lib/decoration.js'
-import { useSharedNodeIds } from './useSharedNode.js'
+import { useSharedRoles } from './useSharedNode.js'
 import { getBlockRole } from '../lib/block-role.js'
 
 export interface BlockDecorationInput {
@@ -36,7 +36,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
   // nothing per row and does not depend on where the row is rendered.
   const definitionTypes = usePropertyDefinitionTypes()
   // The shared nodes, from context: empty where nothing is shared (step 8).
-  const sharedIds = useSharedNodeIds()
+  const sharedRoles = useSharedRoles()
   return useMemo(() => {
     const role = getBlockRole(
       input.block,
@@ -80,7 +80,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     // answered: the settings moved from the right of the row into the
     // outline. Keeping the chips as well would be the parallel renderer
     // this program exists to remove.
-    const shared = sharedOf(sharedIds, input.block.id, input.ancestorIds)
+    const shared = sharedOf(sharedRoles, input.block.id, input.ancestorIds)
     if (shared !== undefined) decoration = { ...decoration, shared }
 
     return { role, decoration: applyOverrides(decoration, input.overrides) }
@@ -95,7 +95,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     // The map is replaced, never mutated, when definitions change — a new
     // property's row has to re-derive its role when the set arrives.
     definitionTypes,
-    sharedIds,
+    sharedRoles,
   ])
 }
 

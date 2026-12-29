@@ -5,7 +5,8 @@
 import type { IdentityView, SharingFailure } from '@aleph/shared'
 import { cutName } from './name-words.js'
 
-export const SHARE_SENTENCE = 'People you invite see this node and everything under it, and can edit it. They keep a copy if they leave.'
+export const SHARE_SENTENCE =
+  'People you invite see this node and everything under it. Someone who joins by link can edit it, until you choose Can view. They keep a copy if they leave.'
 export const NAME_LABEL = 'Your name, as others see it'
 export const COPY_LABEL = 'Copy invitation link'
 export const COPIED_TOAST = 'Invitation link copied'
@@ -50,12 +51,18 @@ export function identityLine(view: IdentityView, doing: 'share' | 'join'): strin
 export const YOU_NOTE = '(you)'
 export const NO_NAME = 'Someone without a name'
 
-/** At the end of a member's line: whether the node is theirs, or what they may do once they accepted. `waiting`: the owner named them, and nothing says they took the node. */
-export function memberStanding(owner: boolean, role: 'edit' | 'view', waiting = false): string {
-  if (owner) return 'Owner'
-  if (waiting) return 'Hasn’t accepted yet'
-  return role === 'edit' ? 'Can edit' : 'Can view'
-}
+/** You, in the same list, before you have a name. */
+export const YOU = 'You'
+/** After the name of someone the owner named, while nothing says they took the node. */
+export const NOT_ACCEPTED_YET = '· Hasn’t accepted yet'
+
+/** What someone may do in the node, in the owner's choice of it and at a member's line. */
+export const ROLE_LABELS = { edit: 'Can edit', view: 'Can view' } as const
+/** The name of the owner's choice for `name`, for assistive technology. */
+export const roleChoice = (name: string): string => `What ${name} can do`
+
+/** At the end of a line nobody chooses at: whether the node is theirs, or what they may do. */
+export const memberStanding = (owner: boolean, role: 'edit' | 'view'): string => (owner ? 'Owner' : ROLE_LABELS[role])
 
 /** Why Join asks someone new for a passphrase, on a computer with no key store. */
 export const PASSPHRASE_WHY =

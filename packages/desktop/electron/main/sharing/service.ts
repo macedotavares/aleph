@@ -41,7 +41,7 @@ import { tookIt } from './accepted.js'
 import { Joins, landJoin } from './join.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
 import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
-import { Network, shownMembers, titleOf } from './network.js'
+import { Network, membersNow, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
 import {
@@ -870,7 +870,7 @@ export class SharingService {
       opened: state.opened,
       owner: state.owner,
       role,
-      members: shownMembers(node, roster?.members ?? [{ person: state.owner, role: 'edit' }], people),
+      members: shownMembers(node, membersNow(node), people),
       you,
       keyed: node.keys.node !== null,
       invitations: node.keys.node === null ? [] : openInvitations(node, this.clock()).map(shownInvitation),

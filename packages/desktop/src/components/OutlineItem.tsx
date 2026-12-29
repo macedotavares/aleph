@@ -124,6 +124,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     tags,
     taskActions,
     taskState,
+    tickBox,
   } = shape
 
   const {
@@ -542,7 +543,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             {props.numbered === true && <RowNumber placementId={item.placement?.id} />}
             {sharedRowMarks(item.block.id, decoration.shared)}
             {/* A task's box (O8) and the node's icon (docs/plans/page-icons-and-covers.md), each mounted only when the row has one. */}
-            {taskState !== null && <TaskCheckbox blockId={item.block.id} state={taskState} onToggle={taskActions.click} />}
+            {taskState !== null && <TaskCheckbox blockId={item.block.id} state={taskState} onToggle={tickBox} />}
             {nodeIconMark(nodeIcon, 'node-icon--row')}
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
@@ -634,6 +635,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   className="block-editor-input"
                   data-placeholder={untitledLabel(item.block.kind)}
                   data-code={isCodeKind ? '' : undefined}
+                  data-viewed={decoration.shared?.viewed && decoration.shared.node}
                   contentEditable={!readOnly}
                   suppressContentEditableWarning
                   spellCheck={spellcheck && !isCodeKind}
@@ -717,14 +719,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             {shownTags.length > 0 && !inlineTags && decoration.sidebar !== true && (
               <div className="block-tags">
                 {shownTags.map((tag) => (
-                  <TagChip
-                    key={tag}
-                    tag={tag}
-                    onOpen={() => navigateToTag(tag)}
-                    onRemove={() => {
-                      void removeShownTag(tag)
-                    }}
-                  />
+                  <TagChip key={tag} tag={tag} onOpen={() => navigateToTag(tag)} onRemove={removeShownTag && (() => void removeShownTag(tag))} />
                 ))}
                 {detailsSlot}
               </div>

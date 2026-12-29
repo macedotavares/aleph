@@ -235,7 +235,8 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       inMarqueeMode = false
       // A press on a text cell's blank (beside inline tags, right of a formula
       // row) is one on its text, or its pill: the row puts the caret there.
-      originEditor = (e.target.closest('[contenteditable="true"]')
+      // The text of a node this person can only view (`data-viewed`) is selected as an editor's is.
+      originEditor = (e.target.closest('[contenteditable="true"], [data-viewed]')
         ?? e.target.closest('.block-title-cell:is(.has-inline-tags, .is-formula)')?.querySelector('.block-editor-input[contenteditable="true"], [data-pill-widget]')
         ?? null) as HTMLElement | null
 

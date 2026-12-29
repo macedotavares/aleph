@@ -306,6 +306,8 @@ export type SharedLock = 'text' | 'none'
 
 /** What a gesture a shared block refuses says (D41): the main process's refusal, and the toast the window shows for it. */
 export const SHARED_TEXT_ONLY = 'A shared node takes changes to text only, for now.'
+/** The same to a member who can view, whatever the gesture was. */
+export const SHARED_VIEW_ONLY = 'You can view this node, not change it.'
 
 /** What a window shows of one shared node. */
 export interface SharedNodeView {

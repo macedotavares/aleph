@@ -2,7 +2,7 @@
 // network.md, rules 21, 22 and 25), in one place so the windows and the tests
 // read them alike.
 
-import type { NetworkFailure, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
+import type { MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
 import { namesInWords } from './name-words.js'
 import { relayHost, shareFailure } from './sharing-words.js'
 
@@ -36,12 +36,17 @@ export const waitingCount = (count: number): string => (count === 1 ? '1 new nod
 /** After the name of whoever shared a node: "shared it with you. You can edit it." */
 export const requestNote = (request: NetworkRequest): string => `shared it with you. You ${ROLE_WORDS[request.role]} it.`
 
-/** At the end of a row in With me: who shares the node, and what this person may do in it. */
-export function withMeLine(node: SharedNodeDetails): string {
+/** Who shares the node, by their name, else by their handle. */
+function ownerName(node: SharedNodeDetails): string {
   const owner = node.members.find((member) => member.person === node.owner)
-  const name = owner?.name ?? (owner === undefined ? null : fullHandle(owner)) ?? 'Someone without a name'
-  return `${name} · ${ROLE_WORDS[node.role]}`
+  return owner?.name ?? (owner === undefined ? null : fullHandle(owner)) ?? 'Someone without a name'
 }
+
+/** At the end of a row in With me: who shares the node, and what this person may do in it. */
+export const withMeLine = (node: SharedNodeDetails): string => `${ownerName(node)} · ${ROLE_WORDS[node.role]}`
+
+/** The toast when the owner took away the right to edit while this person's caret was in the node. */
+export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(node)} changed what you can do here. You can view this node now, not edit it.`
 
 /** Network's line while the relay is out of reach. */
 export const relayAwayLine = (relay: string): string =>
@@ -58,7 +63,7 @@ export const HANDLE_PLACEHOLDER = '@handle'
 export const OFFERS_LABEL = 'People you share with'
 export const FIRST_TIME = 'First time sharing with them'
 /** Beside someone in the Share window's list who gets the node at the press of Share. */
-export const NOT_SHARED_YET = 'Not shared yet'
+export const NOT_SHARED_YET = '· Not shared yet'
 export const dropPerson = (name: string): string => `Don’t share with ${name}`
 
 /** In the field's place for someone with no handle of their own, who shares by link. */
@@ -67,6 +72,13 @@ export const GET_HANDLE = 'Get a handle…'
 
 export const inItAlready = (name: string): string => `${name} is in this node already.`
 export const namedAlready = (name: string): string => `${name} is in the list already.`
+/** The toast once the window changed what people in the node may do. */
+export function rolesChanged(changed: ReadonlyArray<{ name: string; role: MemberRole }>): string {
+  const [first] = changed
+  return changed.length === 1 && first !== undefined
+    ? `${first.name} ${ROLE_WORDS[first.role]} this node now`
+    : `Changed what ${changed.length.toLocaleString('en')} people can do in this node`
+}
 /** The toast once people have the node, and the hover of a shared node's bullet. */
 export const sharedWith = (names: readonly string[]): string => `Shared with ${namesInWords(names)}`
 

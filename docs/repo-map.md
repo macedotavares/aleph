@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1226, most imported first.
+Showing 50 of 1227, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 293 files
 - `now` (function) packages/shared/src/clock.ts, 137 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 72 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 75 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -51,6 +51,7 @@ Showing 50 of 1226, most imported first.
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
+- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 18 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 17 files
@@ -60,7 +61,6 @@ Showing 50 of 1226, most imported first.
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
-- `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 
 ## packages/look
 
@@ -129,7 +129,6 @@ Showing 25 of 134, most imported first.
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 5 files
-- `roleOf` (function) packages/identity/src/shared-node.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
 - `verifyStatement` (function) packages/identity/src/statements.ts, 5 files
 - `checkSigned` (function) packages/identity/src/statements.ts, 4 files
@@ -137,6 +136,7 @@ Showing 25 of 134, most imported first.
 - `makeProfile` (function) packages/identity/src/profile.ts, 4 files
 - `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
 - `requestWordOf` (function) packages/identity/src/recovery.ts, 4 files
+- `roleOf` (function) packages/identity/src/shared-node.ts, 4 files
 - `signProfile` (function) packages/identity/src/profile.ts, 4 files
 - `AuthoredKind` (interface) packages/identity/src/acts-for.ts, 3 files
 - `PURPOSES` (const) packages/identity/src/shapes.ts, 3 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2420, most imported first.
+Showing 60 of 2421, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 186 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 186 files
@@ -277,7 +277,7 @@ Showing 60 of 2420, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2572, most imported first.
+Showing 60 of 2583, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -287,7 +287,7 @@ Showing 60 of 2572, most imported first.
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 41 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 29 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 30 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 22 files
@@ -331,6 +331,7 @@ Showing 60 of 2572, most imported first.
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
@@ -338,4 +339,3 @@ Showing 60 of 2572, most imported first.
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
-- `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files

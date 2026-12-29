@@ -20,12 +20,16 @@
 // (`landJoin`). Where a node nobody placed lives is the trial's to say
 // (docs/plans/network-1-people.md, section 5): `accept` is where that changes.
 //
-// Taking a person out of a node, or changing what they may do, isn't here:
-// both wait for the owner's numbered controls (step 1a.2) and SN4.
+// Changing what someone may do is one more statement about them, signed like
+// the first (step 1d). It takes no new content key, since they go on reading:
+// from its place in the room's log on, the relay and every member's Aleph
+// refuse what someone who can view writes. Taking a person out of a node isn't
+// here: it waits for the owner's numbered controls (step 1a.2) and SN4.
 
-import { makeMemberGrant, roleOf } from '@aleph/identity'
+import { makeMemberGrant } from '@aleph/identity'
 import {
   plainInline,
+  type MemberGrant,
   type MemberRole,
   type NetworkAction,
   type NetworkAnswer,
@@ -33,6 +37,7 @@ import {
   type NetworkRequest,
   type PublicKeyHex,
   type RelayServerMessage,
+  type RoomControl,
   type NodeMember,
 } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
@@ -85,6 +90,35 @@ export function shownMembers(node: LiveNode, members: ReadonlyArray<{ person: Pu
   })
 }
 
+/** The owner's statements about people that the relay hasn't taken yet, oldest first. */
+const waitingGrants = (node: LiveNode): MemberGrant[] => node.state.pending.filter((control): control is MemberGrant => 'role' in control)
+
+/** What each person in the node may do, as the owner last said it: the roster's word, then that of the statements still on their way to the relay. */
+export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: MemberRole }> {
+  const roles = new Map((node.roster()?.members ?? [{ person: node.state.owner, role: 'edit' as const }]).map(({ person, role }) => [person, role]))
+  for (const { subject, role } of waitingGrants(node)) roles.set(subject, role)
+  return [...roles].map(([person, role]) => ({ person, role }))
+}
+
+/**
+ * The time a statement about `person` is signed at: past every one before it. Of two about one person the later holds,
+ * their times are whole seconds, and another of the owner's computers may have a clock ahead of this one.
+ */
+function timeOver(node: LiveNode, person: PublicKeyHex): number {
+  const before = [...node.state.controls.map(({ control }) => control), ...node.state.pending].flatMap((control) =>
+    'subject' in control && 'issued_at' in control && control.subject === person ? [Date.parse(control.issued_at) + 1000] : [],
+  )
+  return Math.max(node.host.clock(), ...before)
+}
+
+/** Queues what the owner says about the node's people, in one write, and sends it. */
+function say(node: LiveNode, ...controls: RoomControl[]): void {
+  node.state.pending.push(...controls)
+  node.save()
+  node.host.emit({ kind: 'changed' })
+  node.host.pump(node)
+}
+
 /** `person` named in the node with `role`, and its content key wrapped for them. False when this computer can't act for the owner now. */
 async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, people: People): Promise<boolean> {
   const { keys, state, host, document } = node
@@ -93,22 +127,16 @@ async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, peo
   const epochKey = keys.epochs.get(epoch)
   if (keys.node === null || epochKey === undefined) return false
   const wrap = await host.actor.wrap({ room: state.room, epoch, epochKey, to: person, kind: 'person' })
-  // The grant and the wrap are queued in one write: a stop between them would leave a member who can read nothing.
-  state.pending.push(makeMemberGrant(keys.node, { person, role, at: host.clock() }), wrap)
   // The card their instance answered with goes into the node, so every member reads the name at once.
   const card = people.cardFor(person)
   if (card !== null && !document.members().has(person)) node.writeCard(card)
-  node.save()
-  host.emit({ kind: 'changed' })
-  host.pump(node)
+  // The grant and the wrap are queued in one write: a stop between them would leave a member who can read nothing.
+  say(node, makeMemberGrant(keys.node, { person, role, at: timeOver(node, person) }), wrap)
   return true
 }
 
-/** Whether `person` is in the node, or on their way in: named here, with the relay still to hear of it. */
-function isNamed(node: LiveNode, person: PublicKeyHex): boolean {
-  const roster = node.roster()
-  return (roster !== null && roleOf(roster, person) !== null) || node.state.pending.some((control) => 'role' in control && control.subject === person)
-}
+/** What `person` may do in the node, or null for someone who isn't in it, nor on their way in. */
+const roleNow = (node: LiveNode, person: PublicKeyHex): MemberRole | null => membersNow(node).find((member) => member.person === person)?.role ?? null
 
 export class Network {
   /** The rooms whose word was turned away while their owner is blocked: the relay says each once a connection, so an unblock takes them up from here. */
@@ -141,11 +169,17 @@ export class Network {
   /** One thing a window asks. A look-up runs beside the others, since it changes nothing and waits for an instance. */
   act(action: NetworkAction): Promise<NetworkAnswer> {
     if (action.do === 'find') return this.host.people.find(action.typed)
-    const run = this.line.then(() => (action.do === 'share' ? this.share(action) : action.do === 'unblock' ? this.unblock(action.person) : this.answer(action)))
+    const run = this.line.then(() => this.change(action))
     this.line = run.catch(() => {
       // why: the caller hears the failure; the next call runs all the same.
     })
     return run
+  }
+
+  private change(action: Exclude<NetworkAction, { do: 'find' }>): NetworkAnswer | Promise<NetworkAnswer> {
+    if (action.do === 'share') return this.share(action)
+    if (action.do === 'role') return this.setRole(action)
+    return action.do === 'unblock' ? this.unblock(action.person) : this.answer(action)
   }
 
   private async share({ node: id, person, role }: Extract<NetworkAction, { do: 'share' }>): Promise<NetworkAnswer> {
@@ -161,10 +195,25 @@ export class Network {
     const node = nodes().get(id)
     if (node === undefined) return refused('failed')
     if (node.keys.node === null) return refused('not-owner')
-    if (isNamed(node, person)) return refused('already-member')
+    if (roleNow(node, person) !== null) return refused('already-member')
     if ((await node.run(() => grant(node, person, role, people))) !== true) return refused('failed')
     people.note(person, { known: true, blocked: false })
     return { ok: true, node: id }
+  }
+
+  /** Changes what someone in the node may do. Said again as it stands, it says nothing. */
+  private async setRole({ node: id, person, role }: Extract<NetworkAction, { do: 'role' }>): Promise<NetworkAnswer> {
+    const node = this.host.nodes().get(id)
+    if (node === undefined) return refused('not-found')
+    if (node.keys.node === null || person === node.state.owner) return refused('not-owner')
+    const done = await node.run(() => {
+      const seed = node.keys.node
+      const now = roleNow(node, person)
+      if (seed === null || now === null) return Promise.resolve(false)
+      if (now !== role) say(node, makeMemberGrant(seed, { person, role, at: timeOver(node, person) }))
+      return Promise.resolve(true)
+    })
+    return done === true ? { ok: true, node: id } : refused('not-found')
   }
 
   private unblock(person: PublicKeyHex): NetworkAnswer {

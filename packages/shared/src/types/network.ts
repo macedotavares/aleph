@@ -41,6 +41,8 @@ export type NetworkAction =
   | { do: 'find'; typed: string }
   /** Shares `node` with someone `find` answered, and first shares the node itself when it isn't yet. */
   | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
+  /** Changes what someone in `node` may do, for its owner. */
+  | { do: 'role'; node: string; person: PublicKeyHex; role: MemberRole }
   /** The word on a node that waits, by its room. The sender hears nothing of a no. */
   | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
   | { do: 'unblock'; person: PublicKeyHex }

@@ -210,6 +210,71 @@ describe('a node shared with a handle', () => {
     expect(b.text(NOTES)).toBeUndefined()
   }, 60_000)
 
+  it('is only read by someone its owner gave a view of it, until they may edit it again', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    await shareWithBea(a)
+    await b.service.network({ do: 'accept', room: (await requestAt(b)).room })
+    const roleAtBea = async () => (await b.service.nodes())[0]?.role
+    const open = b.window(TRIP)
+
+    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
+    // Ana reads it at once, before the relay has it.
+    expect(await beaAtAna(a)).toMatchObject({ role: 'view' })
+    await until('Bea hears she can only view', async () => (await roleAtBea()) === 'view')
+    // What her open window sends is refused, and she reads what Ana writes all the same.
+    open.type(FERRY, 0, 'Today: ')
+    expect(b.text(FERRY)).toBe('Book the ferry')
+    a.window(TRIP).type(FERRY, 'Book the ferry'.length, ' at noon')
+    await until('Bea reads Ana’s words', () => b.text(FERRY) === 'Book the ferry at noon')
+    expect(a.text(FERRY)).toBe('Book the ferry at noon')
+
+    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    await until('Bea hears she can edit', async () => (await roleAtBea()) === 'edit')
+    b.window(TRIP).type(FERRY, 0, 'Now: ')
+    await until('Ana reads Bea’s words', () => a.text(FERRY) === 'Now: Book the ferry at noon')
+    expect([a.notes, b.notes]).toEqual([[], ['[sharing] update: refused']])
+  }, 60_000)
+
+  it('is shared to view alone from the start, and the request says so', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    await a.service.network({ do: 'find', typed: '@bea' })
+    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
+    const request = await requestAt(b)
+    expect(request.role).toBe('view')
+    await b.service.network({ do: 'accept', room: request.room })
+    expect((await b.service.nodes())[0]).toMatchObject({ node: TRIP, role: 'view' })
+    expect(b.text(FERRY)).toBe('Book the ferry')
+  }, 60_000)
+
+  it('gives what its owner said last, when they changed their mind within the second', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    await shareWithBea(a)
+    await b.service.network({ do: 'accept', room: (await requestAt(b)).room })
+    // The clock stands still here, and a statement is dated by the second: each has to be dated after the one before.
+    for (const role of ['view', 'edit', 'view'] as const) await a.service.network({ do: 'role', node: TRIP, person: bea.key, role })
+    await until('Bea hears the last of them', async () => (await b.service.nodes())[0]?.role === 'view')
+    expect(await beaAtAna(a)).toMatchObject({ role: 'view' })
+    // Said again as it stands, it is no statement at all.
+    const state = () => a.service.peek(TRIP)?.state
+    await until('the relay has them all', () => state()?.pending.length === 0)
+    const before = state()?.controls.length
+    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
+    expect([state()?.controls.length, state()?.pending.length]).toEqual([before, 0])
+  }, 60_000)
+
+  it('changes what people may do for its owner alone, and never for the owner', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: false, reason: 'not-found' })
+    await shareWithBea(a)
+    await b.service.network({ do: 'accept', room: (await requestAt(b)).room })
+    const refusals = [
+      await b.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'edit' }),
+      await a.service.network({ do: 'role', node: TRIP, person: ana.key, role: 'view' }),
+      await a.service.network({ do: 'role', node: TRIP, person: 'ca'.repeat(32), role: 'view' }),
+    ]
+    expect(refusals.map((answer) => !answer.ok && answer.reason)).toEqual(['not-owner', 'not-owner', 'not-found'])
+  }, 60_000)
+
   it('is shared by the same step when it wasn’t yet, and not at all with oneself or by someone who doesn’t own it', async () => {
     const [a, b] = [start('ana'), start('bea')]
     expect(await a.service.network({ do: 'share', node: TRIP, person: ana.key, role: 'edit' })).toEqual({ ok: false, reason: 'yourself' })

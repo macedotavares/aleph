@@ -721,7 +721,8 @@ class RowHandle implements SharedRow {
 
 /** The window's copies: which node holds a row, and each node's copy. */
 class Copies implements SharedReplica, SharedTextSteps {
-  private nodes: Set<string> | null = null
+  /** The shared nodes, each with what this person may do in it; null until the first answer. */
+  private nodes: ReadonlyMap<string, MemberRole> | null = null
   private asking = false
   private stopChanged: (() => void) | null = null
   /** Each row asked about: the node that holds it, or null for none. */
@@ -806,20 +807,27 @@ class Copies implements SharedReplica, SharedTextSteps {
       this.askNodes()
     })
     this.deps.bridge.nodes().then(
-      (ids) => {
-        this.settleNodes(new Set(ids))
+      (nodes) => {
+        this.settleNodes(nodes)
       },
       (e: unknown) => {
         console.error('[shared] the shared nodes could not be read', e)
-        this.settleNodes(new Set())
+        this.settleNodes(new Map())
       },
     )
   }
 
-  private settleNodes(nodes: Set<string>): void {
+  /** Whether `copy` can go on as what this person may do in its node is `role`: one they may write in again takes that as it is. */
+  private goesOn(copy: NodeCopy, role: MemberRole | undefined): boolean {
+    if (role === 'edit') copy.role = role
+    // One they can only view from now on opens anew: it may hold what they typed as the word came, which the main process refused.
+    return role !== undefined && (copy.state === 'opening' || copy.role === role)
+  }
+
+  private settleNodes(nodes: ReadonlyMap<string, MemberRole>): void {
     this.nodes = nodes
     for (const [node, copy] of this.copies) {
-      if (nodes.has(node)) continue
+      if (this.goesOn(copy, nodes.get(node))) continue
       copy.close()
       this.copies.delete(node)
     }
@@ -835,7 +843,7 @@ class Copies implements SharedReplica, SharedTextSteps {
     this.asked.add(id)
     this.deps.ancestors(id).then(
       (path) => {
-        const nodes = this.nodes ?? new Set()
+        const nodes = this.nodes ?? new Map<string, MemberRole>()
         const home = [...path].reverse().find((ancestor) => nodes.has(ancestor)) ?? null
         this.homes.set(id, home)
         if (home !== null) this.copyOf(home)
@@ -857,6 +865,8 @@ class Copies implements SharedReplica, SharedTextSteps {
       node,
       this.deps,
       () => {
+        // The word may have come while it opened.
+        copy.role = this.nodes?.get(node) ?? copy.role
         this.tell()
         this.tellMarks()
       },
@@ -952,7 +962,7 @@ function windowBridge(): SharedBridge {
   const store = windowSharedNodes()
   return {
     ...sharedIpc,
-    nodes: () => Promise.resolve([...store.sharedIds()]),
+    nodes: () => Promise.resolve(store.roles()),
     onChanged: store.subscribe,
   }
 }

@@ -14,9 +14,9 @@ const TRIP = 'ab000000-0000-4000-a000-000000000002'
 const FERRY = 'ab000000-0000-4000-a000-000000000003'
 const NOTES = 'ab000000-0000-4000-a000-000000000004'
 
-const held = vi.hoisted((): { shared: Set<string>; state: unknown } => ({ shared: new Set(), state: null }))
+const held = vi.hoisted((): { shared: Map<string, string>; state: unknown } => ({ shared: new Map(), state: null }))
 
-vi.mock('../hooks/useSharedNode.js', () => ({ useSharedNodeIds: () => held.shared }))
+vi.mock('../hooks/useSharedNode.js', () => ({ useSharedRoles: () => held.shared }))
 vi.mock('../contexts/HistoryContext.js', () => ({
   useHistory: () => ({ state: held.state, show: () => Promise.resolve(), restore: () => Promise.resolve(), close: () => Promise.resolve() }),
 }))
@@ -31,13 +31,13 @@ function viewing(node: string, exists = true): void {
 
 afterEach(() => {
   cleanup()
-  held.shared = new Set()
+  held.shared = new Map()
   held.state = null
 })
 
 describe('History’s bar and shared nodes (D12)', () => {
   it('says on a shared node’s page that History keeps no versions of shared nodes yet', () => {
-    held.shared = new Set([TRIP])
+    held.shared = new Map([[TRIP, 'edit']])
     viewing(TRIP)
     render(<HistoryBar pageId={TRIP} ancestorIds={[HOME]} />)
     expect(SHARED_HISTORY_NOTE).toBe('History doesn’t keep versions of shared nodes yet.')
@@ -45,14 +45,14 @@ describe('History’s bar and shared nodes (D12)', () => {
   })
 
   it('says it on the page of a node inside a shared node', () => {
-    held.shared = new Set([TRIP])
+    held.shared = new Map([[TRIP, 'edit']])
     viewing(FERRY)
     render(<HistoryBar pageId={FERRY} ancestorIds={[HOME, TRIP]} />)
     expect(screen.getByText(SHARED_HISTORY_NOTE)).toBeTruthy()
   })
 
   it('stands beside the note of a version that doesn’t hold the node', () => {
-    held.shared = new Set([TRIP])
+    held.shared = new Map([[TRIP, 'edit']])
     viewing(TRIP, false)
     render(<HistoryBar pageId={TRIP} ancestorIds={[HOME]} />)
     expect(screen.getByText(SHARED_HISTORY_NOTE)).toBeTruthy()
@@ -60,7 +60,7 @@ describe('History’s bar and shared nodes (D12)', () => {
   })
 
   it('says nothing of it on a page outside every shared node, beside one or with nothing shared', () => {
-    held.shared = new Set([TRIP])
+    held.shared = new Map([[TRIP, 'edit']])
     viewing(NOTES)
     render(<HistoryBar pageId={NOTES} ancestorIds={[HOME]} />)
     expect(screen.getByRole('navigation', { name: 'History' })).toBeTruthy()
@@ -70,14 +70,14 @@ describe('History’s bar and shared nodes (D12)', () => {
     render(<HistoryBar pageId={HOME} ancestorIds={[]} />)
     expect(screen.queryByText(SHARED_HISTORY_NOTE)).toBeNull()
     cleanup()
-    held.shared = new Set()
+    held.shared = new Map()
     viewing(TRIP)
     render(<HistoryBar pageId={TRIP} ancestorIds={[HOME]} />)
     expect(screen.queryByText(SHARED_HISTORY_NOTE)).toBeNull()
   })
 
   it('draws no bar, and no line, while no history is in view', () => {
-    held.shared = new Set([TRIP])
+    held.shared = new Map([[TRIP, 'edit']])
     const { container } = render(<HistoryBar pageId={TRIP} ancestorIds={[HOME]} />)
     expect(container.innerHTML).toBe('')
   })

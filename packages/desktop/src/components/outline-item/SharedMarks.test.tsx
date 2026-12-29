@@ -116,9 +116,10 @@ describe('the marks of a shared node', () => {
   })
 
   it('none: a workspace that shares nothing marks no row, and asks nothing past its one answer', async () => {
-    expect(sharedOf(new Set(), FERRY, [NODE])).toBeUndefined()
-    expect(sharedOf(new Set([NODE]), FERRY, ['root', NODE])).toEqual({ node: NODE, root: false })
-    expect(sharedOf(new Set([NODE]), NODE, ['root'])).toEqual({ node: NODE, root: true })
+    expect(sharedOf(new Map(), FERRY, [NODE])).toBeUndefined()
+    expect(sharedOf(new Map([[NODE, 'edit']]), FERRY, ['root', NODE])).toEqual({ node: NODE, root: false })
+    expect(sharedOf(new Map([[NODE, 'edit']]), NODE, ['root'])).toEqual({ node: NODE, root: true })
+    expect(sharedOf(new Map([[NODE, 'view']]), FERRY, ['root', NODE])).toEqual({ node: NODE, root: false, viewed: true })
     const window = hub.nothingShared()
     const { store } = source([])
     const { container } = render(<SharedBulletMarks node={NODE} replica={window.replica} store={store} />)
@@ -126,7 +127,7 @@ describe('the marks of a shared node', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(container.innerHTML).toBe('')
-    expect(store.sharedIds().size).toBe(0)
+    expect(store.roles().size).toBe(0)
     expect(window.asked.load).toBe(0)
   })
 

@@ -22,7 +22,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react'
-import type { SharedMember, SharedNodeView, TagColorName } from '@aleph/shared'
+import type { MemberRole, SharedMember, SharedNodeView, TagColorName } from '@aleph/shared'
 import { Icon } from '../Icon.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { sharedRange } from '../../lib/shared-offsets.js'
@@ -75,7 +75,7 @@ export function SharedBulletMarks({ node, replica, store }: { node: string } & S
           {more > 0 && <span className="shared-more">+{more.toLocaleString('en')}</span>}
         </span>
       )}
-      <UnsentMark count={view.send.state === 'waiting' ? view.send.count : null} />
+      <UnsentMark count={view.send.state === 'waiting' ? view.send.count : null} role={view.role} />
     </span>
   )
 }
@@ -89,9 +89,9 @@ function MemberDisc({ member }: { member: SharedMember }) {
 }
 
 /** The "not yet sent" mark: mounted with the bullet's marks, shown while changes wait (`count`), faded in and out over `quick` by its CSS. */
-function UnsentMark({ count }: { count: number | null }) {
+function UnsentMark({ count, role }: { count: number | null; role: MemberRole }) {
   return (
-    <span className="shared-unsent" data-shown={count === null ? undefined : ''} title={count === null ? undefined : unsentWords(count)} role="status">
+    <span className="shared-unsent" data-shown={count === null ? undefined : ''} title={count === null ? undefined : unsentWords(count, role)} role="status">
       <Icon name="history" size={16} />
     </span>
   )

@@ -21,26 +21,34 @@
 // `membersOf` and `memberColour`, exported when it does.
 
 import { createContext, createElement, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { TAG_COLOR_NAMES, type SharedMember, type SharedNodeDetails, type SharedNodeView, type SharedSendState, type TagColorName } from '@aleph/shared'
+import {
+  TAG_COLOR_NAMES,
+  type MemberRole,
+  type SharedMember,
+  type SharedNodeDetails,
+  type SharedNodeView,
+  type SharedSendState,
+  type TagColorName,
+} from '@aleph/shared'
 import { sharedWith } from '../lib/network-words.js'
 import { windowReplica, type SharedCaret, type SharedPeople, type SharedReplica } from '../services/shared-replica.js'
 import { windowSharedNodes, type SharedNodesStore } from '../services/shared-nodes.js'
 
 export type { SharedCaret, SharedNodesStore, SharedReplica }
 
-const NOTHING_SHARED: ReadonlySet<string> = new Set()
+const NOTHING_SHARED: ReadonlyMap<string, MemberRole> = new Map()
 
-const SharedNodeIds = createContext<ReadonlySet<string>>(NOTHING_SHARED)
+const SharedRoles = createContext<ReadonlyMap<string, MemberRole>>(NOTHING_SHARED)
 
-/** Hands every row the set of shared nodes, read once for the window: a row reads it from context, with no subscription of its own. */
+/** Hands every row the shared nodes and what this person may do in each, read once for the window: a row reads them from context, with no subscription of its own. */
 export function SharedNodesProvider({ children, store = windowSharedNodes() }: { children: ReactNode; store?: SharedNodesStore }) {
-  const ids = useSyncExternalStore(store.subscribe, store.sharedIds)
-  return createElement(SharedNodeIds.Provider, { value: ids }, children)
+  const roles = useSyncExternalStore(store.subscribe, store.roles)
+  return createElement(SharedRoles.Provider, { value: roles }, children)
 }
 
-/** The block ids of the shared nodes; empty where nothing is shared. */
-export function useSharedNodeIds(): ReadonlySet<string> {
-  return useContext(SharedNodeIds)
+/** The shared nodes by block id, each with what this person may do in it; empty where nothing is shared. */
+export function useSharedRoles(): ReadonlyMap<string, MemberRole> {
+  return useContext(SharedRoles)
 }
 
 /** The palette's hues a member takes: every tag colour but the neutral one, which reads as the muted ink of a member away. */
@@ -82,9 +90,11 @@ export function sharedWithWords(others: readonly SharedMember[]): string {
   return sharedWith(others.map((member) => member.name))
 }
 
-/** The "not yet sent" mark's tooltip. */
-export function unsentWords(count: number): string {
+/** The "not yet sent" mark's tooltip. What someone wrote and hadn't sent when they could edit no more stays with them. */
+export function unsentWords(count: number, role: MemberRole = 'edit'): string {
   const one = count === 1
+  if (role === 'view')
+    return `${count.toLocaleString('en')} ${one ? 'change' : 'changes'} of yours only you have. ${one ? 'It wasn’t' : 'They weren’t'} sent before you could only view this node.`
   return `${count.toLocaleString('en')} ${one ? 'change' : 'changes'} not yet sent. Aleph sends ${one ? 'it' : 'them'} when it reaches the relay.`
 }
 

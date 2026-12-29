@@ -1,7 +1,8 @@
 // The sharing windows and what they need that outlives them
 // (docs/plans/shared-node.md, step 9), mounted once in the app: Share…, Join,
 // the palette's "Join a shared node…", an aleph://join link opened outside the
-// app, the page a joined node opens as, and the state Share… is offered by.
+// app, the page a joined node opens as, the state Share… is offered by, and the
+// line that says a node became view only as someone typed in it.
 // All of it is off where identity is, as sharing is, which the window knows
 // from its start: mounted at the window's open, it asks the main process
 // nothing (the shared nodes and the requests come from the window's store).
@@ -11,6 +12,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { identityAvailable } from '../hooks/useIdentity.js'
 import { useJoinLanding } from '../hooks/useJoinDialog.js'
 import { useShareStateUpkeep } from '../hooks/useShareState.js'
+import { useViewOnlyNotice } from '../hooks/useViewOnlyNotice.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { closeSharingDialog, openJoin, useSharingDialog } from '../lib/sharing-dialogs.js'
@@ -23,6 +25,7 @@ export function SharingDialogs() {
   const dialog = useSharingDialog()
   const { jumpToBlock } = useNavigationContext()
   useShareStateUpkeep(on)
+  useViewOnlyNotice()
   useJoinLanding(on, (node) => {
     closeSharingDialog()
     void jumpToBlock(node, 'link')

@@ -304,6 +304,7 @@ describe('the sharing channels', () => {
     for (const action of [
       { do: 'find', typed: '@bea' },
       { do: 'share', node: NODE, person: KEY, role: 'view' },
+      { do: 'role', node: NODE, person: KEY, role: 'edit' },
       { do: 'accept', room: KEY },
       { do: 'decline', room: KEY },
       { do: 'block', room: KEY },
@@ -317,6 +318,8 @@ describe('the sharing channels', () => {
       { do: 'find' },
       { do: 'find', typed: 'a'.repeat(321) },
       { do: 'share', node: NODE, person: KEY, role: 'own' },
+      { do: 'role', node: NODE, person: KEY },
+      { do: 'role', person: KEY, role: 'view' },
       { do: 'share', node: NODE, person: '@bea', role: 'edit' },
       { do: 'share', node: '../../etc', person: KEY, role: 'edit' },
       { do: 'accept', room: NODE },

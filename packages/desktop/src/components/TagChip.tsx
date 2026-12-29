@@ -8,6 +8,7 @@ import { tagInkVar, tagTintVar } from '../lib/tag-tint.js'
 interface TagChipProps {
   tag: string
   onOpen?: (() => void) | undefined
+  /** Takes the tag off; without it the chip has no cross. */
   onRemove?: (() => void) | undefined
   // A label only: no remove cross and nothing to open. The suggestion rows
   // draw their tags this way.
@@ -50,11 +51,13 @@ export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown,
       onClick={onOpen}
     >
       <TagIcon className="block-tag-icon" />
-      <button
-        className="block-tag-remove"
-        onClick={(e) => { e.stopPropagation(); onRemove?.() }}
-        aria-label={`Remove tag ${name}`}
-      ><Icon name="dismiss" size={12} /></button>
+      {onRemove !== undefined && (
+        <button
+          className="block-tag-remove"
+          onClick={(e) => { e.stopPropagation(); onRemove() }}
+          aria-label={`Remove tag ${name}`}
+        ><Icon name="dismiss" size={12} /></button>
+      )}
       <button className="block-tag-name">{name}</button>
     </span>
   )

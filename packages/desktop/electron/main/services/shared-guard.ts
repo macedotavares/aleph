@@ -18,7 +18,7 @@
 // the Trash.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_TEXT_ONLY, type SharedLock } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_TEXT_ONLY, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
@@ -33,8 +33,9 @@ interface Db {
 /** What a refused gesture says: the toast's words, which the window matches (`src/lib/shared-lock.ts`). */
 export { SHARED_TEXT_ONLY }
 
-function refuse(): never {
-  throw AppError.invalidInput(SHARED_TEXT_ONLY)
+/** Refuses a gesture on `ids`, in the words for what this person may do: someone who can only view one of them is told that. */
+function refuse(db: Database, ...ids: string[]): never {
+  throw AppError.invalidInput(ids.some((id) => sharedLockOf(db, id) === 'none') ? SHARED_VIEW_ONLY : SHARED_TEXT_ONLY)
 }
 
 /**
@@ -93,7 +94,7 @@ export function assertNotShared(ctx: Db, ids: Iterable<string | null | undefined
   const { db } = ctx
   if (lifted(db) || !sharesAny(db)) return
   const asked = [...ids].filter((id) => id != null)
-  if (asked.includes(SHARED_BLOCK_ID) || sharedAmong(db, asked).size > 0) refuse()
+  if (asked.includes(SHARED_BLOCK_ID) || sharedAmong(db, asked).size > 0) refuse(db, ...asked)
 }
 
 /**
@@ -131,12 +132,12 @@ export function askSharedPlaces(ctx: Db, placementIds: readonly string[]): void 
 export function assertSharedTextMayChange(ctx: Db, id: string, type: string | null): void {
   const { db } = ctx
   if (lifted(db) || !sharesAny(db)) return
-  if (id === SHARED_BLOCK_ID) refuse()
+  if (id === SHARED_BLOCK_ID) refuse(db)
   const lock = sharedLockOf(db, id)
   if (lock === null) return
-  if (lock === 'none') refuse()
+  if (lock === 'none') refuse(db, id)
   const was = statement(db, 'SELECT type FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined
-  if ((was ?? null) !== type) refuse()
+  if ((was ?? null) !== type) refuse(db, id)
 }
 
 /** Refuse a change to the field row `fieldId` (a `block_properties` row) of a shared block. */
@@ -157,7 +158,7 @@ export function assertValueNotShared(ctx: Db, valueId: string | null | undefined
 export function assertNotInsideShared(ctx: Db, id: string | null | undefined): void {
   const { db } = ctx
   if (id == null || lifted(db) || !sharesAny(db)) return
-  if (isShared(db, id)) refuse()
+  if (isShared(db, id)) refuse(db, id)
   assertNotShared(ctx, statement(db, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(id) as Array<string | null>)
 }
 
@@ -181,9 +182,9 @@ export function assertSharedPlaceMade(ctx: Db, blockId: string, parentId: string
  * place inside a shared node, and for a place of a row of one.
  */
 function ownPlaceOf(db: Database, blockId: string, parentId: string | null): string | null {
-  if (parentId !== null && isShared(db, parentId)) refuse()
+  if (parentId !== null && isShared(db, parentId)) refuse(db, parentId)
   const node = blockId === SHARED_BLOCK_ID ? '' : sharedNodeOf(db, blockId)
-  if (node !== null && node !== blockId) refuse()
+  if (node !== null && node !== blockId) refuse(db, blockId)
   return node
 }
 
@@ -195,7 +196,7 @@ function ownPlaceOf(db: Database, blockId: string, parentId: string | null): str
 export function assertSharedPlaceMoves(ctx: Db, blockId: string, fromParentId: string | null, toParentId: string | null): void {
   const { db } = ctx
   if (lifted(db) || !sharesAny(db)) return
-  if (fromParentId !== null && isShared(db, fromParentId)) refuse()
+  if (fromParentId !== null && isShared(db, fromParentId)) refuse(db, fromParentId)
   assertSharedPlaceMade(ctx, blockId, toParentId)
 }
 
@@ -214,7 +215,7 @@ export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string
     { pluck: true },
   ).get(blockId) as number
   const pin = parentId === FAVORITES_BLOCK_ID || parentId === LIBRARY_BLOCK_ID
-  if (!pin && own <= 1) refuse()
+  if (!pin && own <= 1) refuse(db)
 }
 
 /** `assertSharedPlaceGoes` for the placement `placementId`: one that isn't there is passed over. */

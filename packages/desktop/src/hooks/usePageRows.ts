@@ -2,6 +2,8 @@ import { useMemo, useRef } from 'react'
 import { FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type SearchQuery } from '@aleph/shared'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useOwnRows } from './useOwnRows.js'
+import { sharedOf } from '../lib/decoration.js'
+import { useSharedRoles } from './useSharedNode.js'
 import { isWhole } from '../lib/held-list.js'
 import { usePageDrawnRows } from './useDrawnTemplate.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
@@ -95,8 +97,10 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
   // Search-kind children are computed from the filter, so the "+" doesn't
   // belong there either — adding rows to a search view would write blocks
   // that the next refilter wouldn't recognize. The Library files itself
-  // (O7): new rows go to the Notebook.
-  const showAddRow = !listsCalendar && !isSearchKind && !isLibraryRoot
+  // (O7): new rows go to the Notebook. A shared node takes no row yet (docs/plans/shared-node.md, D41), and never
+  // one from someone who can only view it: the page offers none, and a key typed with nothing focused starts none.
+  const shared = sharedOf(useSharedRoles(), hoistedBlockId, hoistStack) !== undefined
+  const showAddRow = !listsCalendar && !isSearchKind && !isLibraryRoot && !shared
   // A tag holds Fields and Template and nothing else, so its page offers
   // those two places to add a row in place of the bare +.
   const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0

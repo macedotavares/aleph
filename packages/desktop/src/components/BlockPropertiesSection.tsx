@@ -22,7 +22,7 @@ import { dropAddedFields, useAddFieldTo } from '../hooks/useAddedFields.js'
 import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow, sharedOf } from '../lib/decoration.js'
 import { showSharedLock } from '../lib/shared-lock.js'
-import { useSharedNodeIds } from '../hooks/useSharedNode.js'
+import { useSharedRoles } from '../hooks/useSharedNode.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useCanTick } from '../hooks/useCanTick.js'
 import { tagTintVar } from '../lib/tag-tint.js'
@@ -210,8 +210,9 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
 
   // In a shared node a property can't change yet (docs/plans/shared-node.md, D41): the table reads, as
   // the Trash's does, and offers nothing that would take a value and lose it (backlog #2195). A press on
-  // a value says why.
-  const shared = sharedOf(useSharedNodeIds(), blockId, ancestorIds) !== undefined
+  // a value says why, except to someone who can only view the node, whose line under its title does.
+  const place = sharedOf(useSharedRoles(), blockId, ancestorIds)
+  const shared = place !== undefined
   const locked = shared || ctx.readOnly
 
   if (visible.length === 0 && (locked || trayFields.length === 0)) return null
@@ -342,7 +343,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                   <div
                     className="property-table-values"
                     ref={(el) => { if (el) valueCells.current.set(p.id, el); else valueCells.current.delete(p.id) }}
-                    onClickCapture={shared ? sayLocked : undefined}
+                    onClickCapture={shared && place.viewed !== true ? sayLocked : undefined}
                   >
                     <ReadOnlyWhere on={shared}><PropertyField
                       property={p}

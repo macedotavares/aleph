@@ -3,7 +3,7 @@
 // held in `components/outline-item/SharedMarks.test.tsx`.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SHARED_TEXT_ONLY } from '@aleph/shared'
+import { SHARED_TEXT_ONLY, SHARED_VIEW_ONLY } from '@aleph/shared'
 import { ignoreTrigger, offeredTrigger } from './ignored-triggers.js'
 import { addTag } from './ipc.js'
 import { noTagHere, sharedTakes } from './shared-lock.js'
@@ -22,6 +22,12 @@ describe('a change the main process refused in a shared node', () => {
     vi.stubGlobal('aleph', { invoke: () => Promise.reject(new Error(`Error invoking remote method 'aleph:add_tag': ${REFUSED}`)) })
     await expect(addTag('row', 'errand')).rejects.toThrow(SHARED_TEXT_ONLY)
     expect(currentToast()?.text).toBe(SHARED_TEXT_ONLY)
+  })
+
+  it('tells someone who can only view the node that, in place of what it takes', async () => {
+    vi.stubGlobal('aleph', { invoke: () => Promise.reject(new Error(`AppError: InvalidInput: ${SHARED_VIEW_ONLY}`)) })
+    await expect(addTag('row', 'errand')).rejects.toThrow(SHARED_VIEW_ONLY)
+    expect(currentToast()?.text).toBe('You can view this node, not change it.')
   })
 
   it('leaves any other failure to its caller', async () => {

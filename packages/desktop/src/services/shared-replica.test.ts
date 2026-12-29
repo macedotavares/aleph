@@ -84,6 +84,38 @@ describe('the window copy of a shared node', () => {
     expect(hub.mainChangeTimes()).toHaveLength(10)
   })
 
+  it('opens anew for someone who can only view it from now on, without what was refused as the word came', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.window()
+    const row = await opened(w)
+    const binder = quiet()
+    row.bind(binder)
+    w.become('view')
+    // Typed before the window heard: the main process takes none of it.
+    row.write(plain('Call the harbour office now'), null)
+    await hub.settle()
+    expect(binder.released).toHaveBeenCalled()
+    expect(hub.mainText(CALL)).toBe('Call the harbour office')
+    const viewed = await opened(w)
+    expect(viewed.read().text).toBe('Call the harbour office')
+    expect(viewed.node).toBe('node-trip')
+  })
+
+  it('takes writes again, with no copy opened again, once they may edit', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.window()
+    w.become('view')
+    await opened(w)
+    await hub.settle()
+    const opens = w.asked.open
+    w.become('edit')
+    await hub.settle()
+    const row = await opened(w)
+    row.write(plain('Call the old harbour office'), 13)
+    expect(hub.mainText(CALL)).toBe('Call the old harbour office')
+    expect(w.asked.open).toBe(opens)
+  })
+
   it('writes marks with the text, and the other window reads them', async () => {
     const hub = sharedHub(ROWS)
     const a = await opened(hub.window())

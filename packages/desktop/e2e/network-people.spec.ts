@@ -1,12 +1,11 @@
 // Sharing a node with a person (docs/plans/network-1-people.md, step 1a.5 and 1a.6), end to end in two copies of the
 // app: Ana names Bea by her handle, Bea finds the request in Network and accepts it, and both write in the same rows;
 // and Cai, with nothing set up, joins by an invitation link with a name alone. Each test starts a relay, an instance
-// that gives handles, and its copies (`shared-node-support.ts`), and stops them after. Every name is invented.
+// that gives handles, and its copies (`network-support.ts`), and stops them after. Every name is invented.
 
 import { expect, test } from '@playwright/test'
-import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
-import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
+import { buttonOf, countOf, dialogOf, firstShare, group, member, withStand } from './network-support.js'
 import {
   ANA,
   ANA_TREE,
@@ -25,61 +24,11 @@ import {
   makeIdentity,
   rowText,
   shareTrip,
-  sharingEnv,
   showTrip,
-  startRelay,
   tripRow,
   typeAt,
-  type Relay,
 } from './shared-node-support.js'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
-
-const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
-const buttonOf = (page: Page, name: string): Locator => dialogOf(page).getByRole('button', { name, exact: true })
-/** `name`'s line in the Share window. */
-const member = (page: Page, name: string): Locator => dialogOf(page).locator('.share-person', { hasText: name })
-const group = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true })
-const countOf = (page: Page): Locator => page.locator('.network-count')
-
-interface Stand {
-  relay: Relay
-  instance: ScratchInstance
-  open: (org: string) => Promise<Workspace>
-}
-
-/** Runs `body` with a relay, an instance and the copies it opens, and stops them all after. */
-async function withStand(body: (stand: Stand) => Promise<void>): Promise<void> {
-  const relay = await startRelay()
-  const instance = await startScratchInstance({ registration: 'open' })
-  const opened: Workspace[] = []
-  try {
-    await body({
-      relay,
-      instance,
-      open: async (org) => {
-        const ws = await launchWith(org, { env: sharingEnv(relay, instance.domain) })
-        opened.push(ws)
-        return ws
-      },
-    })
-  } finally {
-    for (const ws of opened) await ws.close().catch(() => undefined)
-    await instance.stop()
-    await relay.stop()
-  }
-}
-
-/** Share… on a node of `page`'s own, which walks the handle's set-up the first time. */
-async function firstShare(page: Page, row: Locator, title: string, name: string, handle: string): Promise<void> {
-  await row.locator('.block-editor-input').first().click({ button: 'right' })
-  await page.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
-  await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Where do you want your handle?')
-  await buttonOf(page, 'Continue').click()
-  await dialogOf(page).getByLabel('Handle', { exact: true }).fill(handle)
-  await dialogOf(page).getByLabel('Name', { exact: true }).fill(name)
-  await buttonOf(page, 'Claim handle').click()
-  await expect(dialogOf(page).locator('.confirm-title')).toHaveText(`Share ${title}`, { timeout: 15_000 })
-}
+import { gotoSection } from './workspace.js'
 
 test.describe('sharing with a person', () => {
   test.describe.configure({ timeout: 300_000 })

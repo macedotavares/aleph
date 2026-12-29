@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, SHARED_VIEW_ONLY, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { restoreVersion } from '../history/restore.js'
 import { HANDLERS } from '../ipc/registry.js'
@@ -499,7 +499,7 @@ describe('the text of a shared row', () => {
     expect([toasted(typed.error), typed.changed]).toEqual([true, []])
     db.prepare("UPDATE shared_nodes SET role = 'view' WHERE node_id = ?").run(TRIP)
     const viewed = attempt(() => HANDLERS['update_block']?.(ctx, { id: FERRY, content: 'Book the early ferry', blockType: null }))
-    expect([toasted(viewed.error), viewed.changed]).toEqual([true, []])
+    expect([viewed.error?.endsWith(SHARED_VIEW_ONLY), viewed.changed]).toEqual([true, []])
   })
 })
 

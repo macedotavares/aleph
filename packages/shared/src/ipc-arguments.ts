@@ -154,6 +154,7 @@ function networkAction(value: unknown): string | null {
     case 'find':
       return isText(action['typed']) && action['typed'].length <= SHARING_HANDLE_LIMIT ? null : 'A handle must be text of a sensible length'
     case 'share':
+    case 'role':
       return (
         sharedNodeId(action['node']) ??
         sharingKey(action['person'], 'A person') ??

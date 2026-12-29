@@ -20,7 +20,7 @@ const inside = new Map<string, boolean>()
 /** Reads whether each of `ids` sits inside a shared node; resolves once read. */
 export async function refreshShareState(ids: readonly string[]): Promise<void> {
   try {
-    const shared = windowSharedNodes().sharedIds()
+    const shared = windowSharedNodes().roles()
     if (shared.size === 0) return
     await Promise.all(
       ids.map(async (id) => {
@@ -41,7 +41,7 @@ export const insideSharedNode = (id: string): boolean => inside.get(id) === true
 /** Whether what the menu's `entry` does to the block `id` is kept: in a shared node, which takes text alone for now, not every one is (backlog #2195). */
 export function menuKeeps(id: string, entry: string): boolean {
   const inside = insideSharedNode(id)
-  return !(inside || windowSharedNodes().sharedIds().has(id)) || sharedTakes(entry, inside)
+  return !(inside || windowSharedNodes().roles().has(id)) || sharedTakes(entry, inside)
 }
 
 /** Keeps what was read in step while `on`. Mounted once, by `SharingDialogs`. */
@@ -49,12 +49,12 @@ export function useShareStateUpkeep(on: boolean): void {
   useEffect(() => {
     if (!on) return
     const store = windowSharedNodes()
-    let shared = store.sharedIds()
+    let shared = store.roles()
     const stopSettled = watchSettledRow((row) => void refreshShareState([row]))
     // A node shared or let go, and only then: what was read of each row may be wrong now.
     const stopChanged = store.subscribe(() => {
-      if (store.sharedIds() === shared) return
-      shared = store.sharedIds()
+      if (store.roles() === shared) return
+      shared = store.roles()
       inside.clear()
       const row = rowBlockOf()
       void refreshShareState(row === null ? [] : [row])

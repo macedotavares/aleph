@@ -7,13 +7,13 @@
 // fields and values under a row, `#`, a note, and what typed characters turn a
 // row into. Enter in a bound row is refused before the row is cut.
 
-import { SHARED_TEXT_ONLY } from '@aleph/shared'
+import { SHARED_TEXT_ONLY, SHARED_VIEW_ONLY } from '@aleph/shared'
 import { ringRowBell } from './row-bell.js'
 import { currentToast, showToast } from './toast.js'
 
-/** The refusal's toast, once while it is up: for a gesture the window refuses itself, after ringing the row's bell. */
-export function showSharedLock(): void {
-  if (currentToast()?.text !== SHARED_TEXT_ONLY) showToast(SHARED_TEXT_ONLY)
+/** The refusal's toast, once while it is up: for a gesture the window refuses itself, after ringing the row's bell, in the main process's words where it refused one. */
+export function showSharedLock(words: string = SHARED_TEXT_ONLY): void {
+  if (currentToast()?.text !== words) showToast(words)
 }
 
 /** A gesture the window refuses itself: the bell on the row that holds `from`, and the toast. */
@@ -58,7 +58,8 @@ export function sharedTakes(id: string, inside: boolean): boolean {
 /** Whether `err` is a shared node's refusal. When it is, its toast shows, once while it is up. */
 export function toastSharedLock(err: unknown): boolean {
   // The bridge and the service put their prefixes before the words (`error-words.ts`).
-  if (!(err instanceof Error) || !err.message.endsWith(SHARED_TEXT_ONLY)) return false
-  showSharedLock()
+  const said = err instanceof Error ? [SHARED_TEXT_ONLY, SHARED_VIEW_ONLY].find((words) => err.message.endsWith(words)) : undefined
+  if (said === undefined) return false
+  showSharedLock(said)
   return true
 }

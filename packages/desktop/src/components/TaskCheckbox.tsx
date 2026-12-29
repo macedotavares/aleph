@@ -16,7 +16,8 @@ export function TaskCheckbox({
   blockId,
 }: {
   state: TaskState
-  onToggle: () => void
+  /** Null where the box is only read: in a node this person can view and not change. */
+  onToggle: (() => void) | null
   /** What the box names for a screen reader, where it ticks something other than a task (Settings › Storage's list of unused files). */
   label?: string
   /** A place's own margins, in place of the row's. */
@@ -36,7 +37,8 @@ export function TaskCheckbox({
       type="button"
       role="checkbox"
       aria-checked={done}
-      aria-label={label ?? (done ? 'Mark as not done' : 'Mark as done')}
+      aria-readonly={onToggle === null || undefined}
+      aria-label={label ?? (onToggle === null ? 'Task' : done ? 'Mark as not done' : 'Mark as done')}
       className={`task-checkbox${done ? ' is-done' : ''}${className === undefined ? '' : ` ${className}`}`}
       // Ticking leaves the caret where it was.
       onMouseDown={(e) => {
@@ -44,7 +46,7 @@ export function TaskCheckbox({
       }}
       onClick={(e) => {
         e.stopPropagation()
-        onToggle()
+        onToggle?.()
       }}
     >
       {/* Always there, and clipped away while open, so a tick draws it in

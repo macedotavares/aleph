@@ -1,29 +1,35 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type {
-  IdentityView,
-  NetworkAction,
-  NetworkAnswer,
-  NetworkFailure,
-  NetworkPerson,
-  SharedJoin,
-  SharedNodeDetails,
-  SharingResult,
-  SharingState,
-} from '@aleph/shared'
-import { ANA_PERSON, NONE_VIEW, READY_VIEW, SHEET_WORDS } from '../../test-support/identity-bridge.js'
-import { publishedCalls } from '../hooks/usePublished.js'
-import { identityCalls } from '../hooks/useIdentity.js'
-import { followSharing } from '../services/shared-nodes.js'
-import { onPublishOpen, type PublishOpen } from '../lib/publish-open.js'
-import { closeSharingDialog, openJoin, showShare } from '../lib/sharing-dialogs.js'
-import { currentToast, dismissToast } from '../lib/toast.js'
-import { LOOKS_AFTER_MS } from '../hooks/useSharePerson.js'
-import { SharingDialogs } from './SharingDialogs.js'
+// The Share window (docs/plans/shared-node.md, step 9; docs/plans/network-1-people.md,
+// 1a.5 and 1d): each state the plans list, with its words, over a stand-in for
+// the sharing service. Every name and address here is invented.
 
-// The Share and Join windows (docs/plans/shared-node.md, step 9): each state
-// the plan lists, with its words, over a stand-in for the sharing service.
-// Every name and address here is invented.
+import { describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import type { NetworkAction, NetworkPerson } from '@aleph/shared'
+import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
+import {
+  BEA,
+  BEA_PERSON,
+  KEY_WAITING,
+  LINK,
+  NODE,
+  NODE_WAITING,
+  UNREACHABLE,
+  button,
+  dialog,
+  fakeSharing,
+  nameField,
+  node,
+  settle,
+  shareTrip,
+  show,
+  wait,
+  written,
+  resetSharingWindow,
+} from '../../test-support/sharing-window.js'
+import { LOOKS_AFTER_MS } from '../hooks/useSharePerson.js'
+import { onPublishOpen, type PublishOpen } from '../lib/publish-open.js'
+import { closeSharingDialog } from '../lib/sharing-dialogs.js'
+import { currentToast } from '../lib/toast.js'
 
 const jump = vi.fn(() => Promise.resolve())
 /** What the shared node is called. */
@@ -36,222 +42,24 @@ vi.mock('../services/local-data-service.js', () => ({
   },
 }))
 
-const NODE = 'ab000000-0000-4000-a000-000000000001'
-const ROOM = 'c'.repeat(64)
-const BEA_PERSON = 'be'.repeat(32)
-const LINK = `aleph://join?r=wss%3A%2F%2Frelay.example&n=${ROOM}&i=${'d'.repeat(32)}&s=${'e'.repeat(64)}`
-const OK: SharingResult = { ok: true }
-const BEA: NetworkPerson = { person: BEA_PERSON, name: 'Bea Sousa', handle: 'bea', domain: 'aleph.example', known: false, blocked: false }
+resetSharingWindow()
 
-function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
-  return {
-    node: NODE,
-    title: 'Trip plan',
-    relay: 'wss://relay.example',
-    online: true,
-    opened: true,
-    owner: ANA_PERSON,
-    role: 'edit',
-    members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }],
-    you: ANA_PERSON,
-    keyed: true,
-    invitations: [],
-    unsent: 0,
-    ...over,
-  }
-}
-
-/** The stand-in the case stood up last, whose state the window is sent as it loads. */
-let current: ReturnType<typeof fakeSharing> | null = null
-
-/** The sharing service as the preload bridge shows it: what the test sets, and the calls a window made. */
-function fakeSharing(view: IdentityView = READY_VIEW) {
-  const listeners = new Set<(state: SharingState) => void>()
-  const linkListeners = new Set<(link: string) => void>()
-  const fake = {
-    name: 'Ana Lima' as string | null,
-    relay: 'wss://relay.example' as string | null,
-    reachable: true,
-    nodes: [] as SharedNodeDetails[],
-    /** The shared nodes this computer holds no document of yet. */
-    awaited: [] as string[],
-    joins: [] as SharedJoin[],
-    /** The people Ana shares with, and who each handle names at the instance. */
-    people: [] as NetworkPerson[],
-    handles: {} as Record<string, NetworkPerson>,
-    refuse: null as NetworkFailure | null,
-    /** Whether Ana holds a handle at an instance. */
-    hasHandle: true,
-    answers: {} as { share?: SharingResult; join?: SharingResult },
-    calls: [] as Array<[string, ...unknown[]]>,
-    /** The questions whether the relay answers, apart from the calls that change something. */
-    asked: [] as string[],
-    /** The main process sends every window the state, whole. */
-    emit: () => {
-      for (const listener of listeners) listener({ nodes: fake.nodes, joins: fake.joins, requests: [], people: fake.people })
-    },
-    openLink: (link: string) => {
-      for (const listener of linkListeners) listener(link)
-    },
-  }
-  const call = (name: string, ...args: unknown[]) => {
-    fake.calls.push([name, ...args])
-  }
-  let shownView = view
-  vi.stubGlobal('aleph', {
-    identity: true,
-    identityState: () => Promise.resolve(shownView),
-    identityCreate: (passphrase: string | null) => {
-      call('create', passphrase)
-      shownView = READY_VIEW
-      return Promise.resolve({ ok: true, words: SHEET_WORDS })
-    },
-    onIdentityChanged: () => () => {},
-    publishedState: () =>
-      Promise.resolve({
-        on: true,
-        defaultInstance: 'aleph.example',
-        accounts: fake.hasHandle ? [{ domain: 'aleph.example', handle: 'ana', author: ANA_PERSON, registration: 'open' }] : [],
-        name: fake.name,
-        changed: [],
-        left: 0,
-        progress: null,
-      }),
-    onPublishedChanged: () => () => {},
-    onSharingChanged: (callback: (state: SharingState) => void) => {
-      listeners.add(callback)
-      return () => listeners.delete(callback)
-    },
-    onJoinLink: (callback: (link: string) => void) => {
-      linkListeners.add(callback)
-      return () => linkListeners.delete(callback)
-    },
-    sharingProfile: () => Promise.resolve({ ready: true, name: fake.name, relay: fake.relay }),
-    sharingAwaited: () => Promise.resolve(fake.awaited),
-    sharingReach: () => {
-      fake.asked.push('reach')
-      return Promise.resolve(fake.relay === null ? { ok: false, reason: 'no-relay' } : { ok: true, online: fake.reachable })
-    },
-    sharingUnreach: () => {
-      fake.asked.push('unreach')
-      return Promise.resolve(null)
-    },
-    sharingSetName: (name: string) => {
-      call('setName', name)
-      fake.name = name
-      fake.emit()
-      return Promise.resolve(OK)
-    },
-    sharingShare: (id: string) => {
-      call('share', id)
-      const answer = fake.answers.share ?? OK
-      if (answer.ok) {
-        fake.nodes = [node({ online: fake.reachable, opened: fake.reachable, members: [{ person: ANA_PERSON, role: 'edit' }] })]
-        fake.emit()
-      }
-      return Promise.resolve(answer)
-    },
-    sharingInvite: (id: string) => {
-      call('invite', id)
-      const invitation = { id: 'f'.repeat(32), made_at: '2026-12-26T09:00:00Z', ends_at: '2027-01-02T09:00:00Z' }
-      fake.nodes = fake.nodes.map((held) => ({ ...held, invitations: [...held.invitations, invitation] }))
-      fake.emit()
-      return Promise.resolve({ ok: true, link: LINK, invitation })
-    },
-    sharingCancelInvite: (id: string, invitation: string) => {
-      call('cancelInvite', id, invitation)
-      fake.nodes = fake.nodes.map((held) => ({ ...held, invitations: held.invitations.filter((i) => i.id !== invitation) }))
-      fake.emit()
-      return Promise.resolve(OK)
-    },
-    sharingJoin: (link: string) => {
-      call('join', link)
-      const answer = fake.answers.join ?? OK
-      if (answer.ok) {
-        fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-26T09:00:00Z', state: 'waiting' }]
-        fake.emit()
-      }
-      return Promise.resolve(answer)
-    },
-    sharingNetwork: (action: NetworkAction): Promise<NetworkAnswer> => {
-      call('network', action)
-      if (fake.refuse !== null) return Promise.resolve({ ok: false, reason: fake.refuse })
-      if (action.do === 'find') {
-        const person = fake.handles[action.typed]
-        return Promise.resolve(person === undefined ? { ok: false, reason: 'nobody' } : { ok: true, person })
-      }
-      if (action.do !== 'share') return Promise.resolve({ ok: true })
-      const [held = node()] = fake.nodes
-      const person = [...fake.people, ...Object.values(fake.handles)].find((one) => one.person === action.person)
-      const { name, handle, domain } = person ?? BEA
-      fake.nodes = [
-        {
-          ...held,
-          members: [...held.members, { person: action.person, role: action.role, name: name ?? '', handle: handle ?? '', domain: domain ?? '', waiting: true }],
-        },
-      ]
-      fake.emit()
-      return Promise.resolve({ ok: true, node: NODE })
-    },
-    sharingDismissJoin: (room: string) => {
-      call('dismissJoin', room)
-      fake.joins = fake.joins.filter((join) => join.room !== room)
-      fake.emit()
-      return Promise.resolve()
-    },
+/** Each person's line as it reads: a choice by what it shows, not by all it offers. */
+const lines = () =>
+  Array.from(screen.getByRole('list', { name: 'People' }).querySelectorAll('li'), (li) => {
+    const read = li.cloneNode(true) as HTMLElement
+    const shown = Array.from(li.querySelectorAll('select'), (select) => select.selectedOptions[0]?.textContent ?? '')
+    read.querySelectorAll('select').forEach((select, i) => {
+      select.replaceWith(shown[i] ?? '')
+    })
+    return read.textContent
   })
-  current = fake
-  return fake
+const choice = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name: `What ${name} can do` })
+const choose = (name: string, role: 'edit' | 'view') => {
+  fireEvent.change(choice(name), { target: { value: role } })
 }
-
-const written = vi.fn((_text: string) => Promise.resolve())
-const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
-const settle = () => wait(0)
-const button = (name: string) => screen.getByRole('button', { name })
-const dialog = () => screen.queryByRole('alertdialog')
-const nameField = () => screen.queryByLabelText('Your name, as others see it')
-const linkField = () => screen.getByPlaceholderText('Paste an invitation link…')
-const UNREACHABLE = 'Aleph can’t reach the relay at relay.example. The link is ready once it does.'
-const KEY_WAITING = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
-const NODE_WAITING = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'
-
-const shareTrip = () => {
-  // The window itself: the set-up before a first one is `PublishHost.share.test.tsx`'s.
-  showShare(NODE)
-}
-const join = () => {
-  openJoin()
-}
-
-/** The app's sharing windows mounted, the identity read and the state the main process sends at the load heard, then `open`. */
-async function show(open?: () => void) {
-  await identityCalls.refresh()
-  await publishedCalls.state()
-  followSharing()
-  if (current !== null && [current.nodes, current.joins, current.people].some((held) => held.length > 0)) current.emit()
-  render(<SharingDialogs />)
-  await settle()
-  if (open !== undefined) {
-    act(open)
-    await settle()
-  }
-}
-
-beforeEach(() => {
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: written }, configurable: true })
-})
-
-afterEach(() => {
-  act(closeSharingDialog)
-  cleanup()
-  vi.unstubAllGlobals()
-  vi.clearAllMocks()
-  const shown = currentToast()
-  if (shown !== null) dismissToast(shown.id)
-})
-
-/** The people of the Share window, a line each as it reads. */
-const lines = () => Array.from(screen.getByRole('list', { name: 'People' }).querySelectorAll('li'), (li) => li.textContent)
+/** Ana's own line, the same before the node is shared as after: it is hers already, by the handle this computer knows (#2187). */
+const ANA_OWNS = 'AAna Lima (you)@ana@aleph.exampleOwner'
 
 describe('Share…', () => {
   it('names the node, says what people can do, and asks your name the first time', async () => {
@@ -259,11 +67,17 @@ describe('Share…', () => {
     fake.name = null
     await show(shareTrip)
     expect(screen.getByRole('alertdialog').textContent).toContain('Share Trip plan')
-    expect(screen.getByText('People you invite see this node and everything under it, and can edit it. They keep a copy if they leave.')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'People you invite see this node and everything under it. Someone who joins by link can edit it, until you choose Can view. They keep a copy if they leave.',
+      ),
+    ).toBeTruthy()
     expect(nameField()).toBe(document.activeElement)
-    expect(screen.queryByRole('list', { name: 'People' })).toBeNull()
+    // The node is yours before you have a name to show (#2187).
+    expect(lines()).toEqual(['YYou@ana@aleph.exampleOwner'])
     expect(button('Copy invitation link')).toHaveProperty('disabled', true)
     fireEvent.change(screen.getByLabelText('Your name, as others see it'), { target: { value: '  Ana Lima ' } })
+    expect(lines()).toEqual([ANA_OWNS])
     expect(button('Copy invitation link')).toHaveProperty('disabled', false)
     // Opening the window shares nothing.
     expect(fake.calls).toEqual([])
@@ -298,7 +112,7 @@ describe('Share…', () => {
     expect(currentToast()?.text).toBe('Invitation link copied')
     // The window stays, with the invitation it made.
     expect(nameField()).toBeNull()
-    expect(lines()).toEqual(['AAna Lima (you)Owner', 'Invitation · not used yetCancel invitation'])
+    expect(lines()).toEqual([ANA_OWNS, 'Invitation · not used yetCancel invitation'])
     expect(button('Cancel invitation')).toBeTruthy()
   })
 
@@ -325,11 +139,11 @@ describe('Share…', () => {
       }),
     ]
     await show(shareTrip)
-    expect(lines()).toEqual(['AAna Lima (you)Owner', 'BBea SousaCan edit', 'Invitation · not used yetCancel invitation'])
+    expect(lines()).toEqual([ANA_OWNS, 'BBea SousaCan edit', 'Invitation · not used yetCancel invitation'])
     fireEvent.click(button('Cancel invitation'))
     await settle()
     expect(fake.calls).toEqual([['cancelInvite', NODE, invitation.id]])
-    expect(lines()).toEqual(['AAna Lima (you)Owner', 'BBea SousaCan edit'])
+    expect(lines()).toEqual([ANA_OWNS, 'BBea SousaCan edit'])
   })
 
   it('shows a member who isn’t the owner the people, and no way to invite', async () => {
@@ -371,7 +185,7 @@ describe('Share…', () => {
     fake.nodes = [node({ keyed: false })]
     await show(shareTrip)
     // The window is the owner's, with its people, and its button waits.
-    expect(lines()).toEqual(['AAna Lima (you)Owner'])
+    expect(lines()).toEqual([ANA_OWNS])
     expect(button('Copy invitation link')).toHaveProperty('disabled', true)
     // A key that arrives within a second draws no line.
     expect(screen.queryByText(KEY_WAITING)).toBeNull()
@@ -564,7 +378,7 @@ describe('naming someone in Share…', () => {
     await enter()
     expect(offered()).toBeNull()
     expect(field().value).toBe('')
-    expect(lines()).toEqual(['AAna Lima (you)Owner', 'BBea Sousa@bea@aleph.exampleNot shared yet'])
+    expect(lines()).toEqual([ANA_OWNS, 'BBea Sousa · Not shared yet@bea@aleph.exampleCan edit'])
     // Nothing has left yet.
     expect(asked(fake)).toEqual(['find'])
     expect(button('Cancel')).toBeTruthy()
@@ -576,7 +390,7 @@ describe('naming someone in Share…', () => {
     // Opened again, it lists them as in the node, and nobody waits.
     act(shareTrip)
     await settle()
-    expect(lines()).toEqual(['AAna Lima (you)Owner', 'BBea Sousa@bea@aleph.exampleHasn’t accepted yet'])
+    expect(lines()).toEqual([ANA_OWNS, 'BBea Sousa · Hasn’t accepted yet@bea@aleph.exampleCan edit'])
     expect(button('Done')).toBeTruthy()
   })
 
@@ -611,7 +425,87 @@ describe('naming someone in Share…', () => {
     expect(fake.calls).toEqual([])
     act(shareTrip)
     await settle()
-    expect(lines()).toEqual(['AAna Lima (you)Owner'])
+    expect(lines()).toEqual([ANA_OWNS])
+  })
+
+  it('shares with someone to view alone, chosen before the one Share', async () => {
+    const fake = fakeSharing()
+    fake.people = [{ ...BEA, known: true }]
+    await show(shareTrip)
+    write('bea')
+    await enter()
+    choose('Bea Sousa', 'view')
+    expect(lines().at(-1)).toBe('BBea Sousa · Not shared yet@bea@aleph.exampleCan view')
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(fake.calls).toEqual([['network', { do: 'share', node: NODE, person: BEA_PERSON, role: 'view' }]])
+    expect(currentToast()?.text).toBe('Shared with Bea Sousa')
+  })
+
+  it('changes what people in the node may do at the one Share, and nothing for one put back', async () => {
+    const fake = fakeSharing()
+    const members = [
+      ...node().members,
+      { person: BEA_PERSON, role: 'edit' as const, name: 'Bea Sousa' },
+      { person: CAI.person, role: 'view' as const, name: 'Cai Rocha' },
+    ]
+    fake.nodes = [node({ members })]
+    await show(shareTrip)
+    // The owner's own line offers no choice: the node is theirs.
+    expect(screen.getAllByRole('combobox')).toHaveLength(2)
+    choose('Bea Sousa', 'view')
+    expect(button('Share')).toHaveProperty('disabled', false)
+    expect(button('Cancel')).toBeTruthy()
+    choose('Bea Sousa', 'edit')
+    expect(button('Done')).toBeTruthy()
+    choose('Bea Sousa', 'view')
+    expect(fake.calls).toEqual([])
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(fake.calls).toEqual([['network', { do: 'role', node: NODE, person: BEA_PERSON, role: 'view' }]])
+    expect(dialog()).toBeNull()
+    expect(currentToast()?.text).toBe('Bea Sousa can view this node now')
+    act(shareTrip)
+    await settle()
+    expect(lines().slice(1)).toEqual(['BBea SousaCan view', 'CCai RochaCan view'])
+  })
+
+  it('shares with someone new and changes someone else at one press, and keeps what couldn’t be done with why', async () => {
+    const fake = fakeSharing()
+    fake.people = [CAI]
+    fake.nodes = [node({ members: [...node().members, { person: BEA_PERSON, role: 'edit', name: 'Bea Sousa' }] })]
+    await show(shareTrip)
+    choose('Bea Sousa', 'view')
+    write('cai')
+    await enter()
+    fake.refuse = 'unreachable'
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(screen.getByRole('alert').textContent).toBe('Aleph can’t reach the relay. Try again in a moment.')
+    expect(lines().slice(1)).toEqual(['BBea SousaCan view', 'CCai Rocha · Not shared yet@cai@aleph.exampleCan edit'])
+    fake.refuse = null
+    fake.calls = []
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(asked(fake)).toEqual(['share', 'role'])
+    expect(dialog()).toBeNull()
+  })
+
+  it('gives someone shared with from another window meanwhile what was chosen in this one', async () => {
+    const fake = fakeSharing()
+    fake.people = [CAI]
+    await show(shareTrip)
+    write('cai')
+    await enter()
+    choose('Cai Rocha', 'view')
+    fake.already = [CAI.person]
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(fake.calls.map(([, action]) => action)).toEqual([
+      { do: 'share', node: NODE, person: CAI.person, role: 'view' },
+      { do: 'role', node: NODE, person: CAI.person, role: 'view' },
+    ])
+    expect(dialog()).toBeNull()
   })
 
   it('keeps whoever couldn’t be shared with in the list, with why, and tries again', async () => {
@@ -624,7 +518,7 @@ describe('naming someone in Share…', () => {
     fireEvent.click(button('Share'))
     await wait(20)
     expect(screen.getByRole('alert').textContent).toBe('Aleph can’t reach the relay. Try again in a moment.')
-    expect(lines().at(-1)).toBe('CCai Rocha@cai@aleph.exampleNot shared yet')
+    expect(lines().at(-1)).toBe('CCai Rocha · Not shared yet@cai@aleph.exampleCan edit')
     fake.refuse = null
     fireEvent.click(button('Share'))
     await wait(20)
@@ -661,7 +555,7 @@ describe('naming someone in Share…', () => {
     expect(screen.queryByText(/Nobody has that handle/)).toBeNull()
     write('rocha')
     fireEvent.click(screen.getByRole('button', { name: /Cai Rocha/ }))
-    expect(lines().at(-1)).toBe('CCai Rocha@cai@aleph.exampleNot shared yet')
+    expect(lines().at(-1)).toBe('CCai Rocha · Not shared yet@cai@aleph.exampleCan edit')
     // Someone in the list already isn't offered again.
     write('rocha')
     expect(offered()).toBeNull()
@@ -762,233 +656,5 @@ describe('naming someone in Share…', () => {
     fake.nodes = [node({ members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }, ...members] })]
     await show(shareTrip)
     expect(lines()).toHaveLength(101)
-  })
-})
-
-describe('Join a shared node…', () => {
-  async function send(link = LINK) {
-    fireEvent.change(linkField(), { target: { value: link } })
-    fireEvent.keyDown(linkField(), { key: 'Enter' })
-    await wait(20)
-  }
-
-  /** The owner's Aleph answers: the request leaves the list and the node is here. */
-  async function land(fake: ReturnType<typeof fakeSharing>) {
-    fake.joins = []
-    fake.nodes = [
-      node({
-        you: BEA_PERSON,
-        members: [
-          { person: ANA_PERSON, role: 'edit', name: 'Ana Lima' },
-          { person: BEA_PERSON, role: 'edit', name: 'Bea Sousa' },
-        ],
-      }),
-    ]
-    act(fake.emit)
-    await wait(20)
-  }
-
-  it('takes a pasted link, and waits for the owner’s Aleph to answer', async () => {
-    const fake = fakeSharing()
-    fake.name = 'Bea Sousa'
-    await show(join)
-    expect(screen.getByRole('alertdialog').textContent).toContain('Join a shared node')
-    expect(linkField()).toBe(document.activeElement)
-    expect(button('Join')).toHaveProperty('disabled', true)
-    await send()
-    expect(fake.calls).toEqual([['join', LINK]])
-    expect(screen.getByText('Waiting for the other person’s Aleph to answer…')).toBeTruthy()
-    expect(linkField()).toHaveProperty('value', '')
-  })
-
-  it('names who it waits for when it knows', async () => {
-    const fake = fakeSharing()
-    fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-26T09:00:00Z', state: 'waiting', inviter: 'Ana' }]
-    await show(join)
-    expect(screen.getByText('Waiting for Ana’s Aleph to answer…')).toBeTruthy()
-  })
-
-  it('asks your name first when you have none', async () => {
-    const fake = fakeSharing()
-    fake.name = null
-    await show(join)
-    expect(nameField()).toBe(document.activeElement)
-    fireEvent.change(linkField(), { target: { value: LINK } })
-    expect(button('Join')).toHaveProperty('disabled', true)
-    fireEvent.change(screen.getByLabelText('Your name, as others see it'), { target: { value: 'Bea Sousa' } })
-    fireEvent.click(button('Join'))
-    await wait(20)
-    expect(fake.calls).toEqual([
-      ['setName', 'Bea Sousa'],
-      ['join', LINK],
-    ])
-  })
-
-  it('takes a name alone from someone with nothing set up, and makes their key as they join', async () => {
-    const fake = fakeSharing(NONE_VIEW)
-    fake.name = null
-    await show(join)
-    expect(screen.queryByText(/Set up your identity/)).toBeNull()
-    expect(screen.queryByLabelText('Passphrase')).toBeNull()
-    fireEvent.change(linkField(), { target: { value: LINK } })
-    fireEvent.change(screen.getByLabelText('Your name, as others see it'), { target: { value: 'Bea Sousa' } })
-    // Nothing is made until they join.
-    expect(fake.calls).toEqual([])
-    fireEvent.click(button('Join'))
-    await wait(20)
-    expect(fake.calls).toEqual([
-      ['create', null],
-      ['setName', 'Bea Sousa'],
-      ['join', LINK],
-    ])
-    // The recovery sheet waits for the first node they share.
-    expect(screen.getByRole('alertdialog').textContent).not.toContain('recovery sheet')
-    expect(screen.getByText('Waiting for the other person’s Aleph to answer…')).toBeTruthy()
-  })
-
-  it('asks for a passphrase too where the computer has no key store', async () => {
-    const fake = fakeSharing({ ...NONE_VIEW, keyStore: 'passphrase' })
-    fake.name = null
-    await show(join)
-    expect(nameField()).toBe(document.activeElement)
-    fireEvent.change(linkField(), { target: { value: LINK } })
-    fireEvent.change(screen.getByLabelText('Your name, as others see it'), { target: { value: 'Bea Sousa' } })
-    expect(button('Join')).toHaveProperty('disabled', true)
-    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'a long passphrase' } })
-    fireEvent.change(screen.getByLabelText('Type it again'), { target: { value: 'a long passphrasf' } })
-    fireEvent.click(button('Join'))
-    expect(screen.getByRole('alert').textContent).toBe('The two don’t match.')
-    expect(fake.calls).toEqual([])
-    fireEvent.change(screen.getByLabelText('Type it again'), { target: { value: 'a long passphrase' } })
-    fireEvent.click(button('Join'))
-    await wait(20)
-    expect(fake.calls[0]).toEqual(['create', 'a long passphrase'])
-    expect(fake.calls.at(-1)).toEqual(['join', LINK])
-    expect(screen.queryByLabelText('Passphrase')).toBeNull()
-  })
-
-  it('makes no second key when the first link was refused', async () => {
-    const fake = fakeSharing(NONE_VIEW)
-    fake.name = null
-    fake.answers.join = { ok: false, reason: 'bad-link' }
-    await show(join)
-    fireEvent.change(screen.getByLabelText('Your name, as others see it'), { target: { value: 'Bea Sousa' } })
-    await send('https://example.org')
-    expect(screen.getByRole('alert').textContent).toBe('That isn’t an invitation link.')
-    fake.answers.join = OK
-    await send()
-    expect(fake.calls.map(([name]) => name)).toEqual(['create', 'setName', 'join', 'join'])
-  })
-
-  it('sends someone whose workspace holds an identity already to Settings', async () => {
-    const fake = fakeSharing({ ...NONE_VIEW, folderIdentity: { person: ANA_PERSON, madeOn: 'Studio Mac' } })
-    await show(join)
-    await send()
-    expect(screen.getByText('Set up your identity in Settings › Identity before you join.')).toBeTruthy()
-    expect(fake.calls).toEqual([])
-  })
-
-  it('can be closed, and the request goes on', async () => {
-    const fake = fakeSharing()
-    await show(join)
-    await send()
-    fireEvent.click(button('Close'))
-    expect(dialog()).toBeNull()
-    expect(fake.calls).toEqual([['join', LINK]])
-    act(join)
-    await settle()
-    expect(screen.getByText('Waiting for the other person’s Aleph to answer…')).toBeTruthy()
-  })
-
-  it('says the node joined, and opens it as a page', async () => {
-    const fake = fakeSharing()
-    fake.name = 'Bea Sousa'
-    await show(join)
-    await send()
-    await land(fake)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
-    expect(jump).toHaveBeenCalledWith(NODE, 'link')
-    expect(dialog()).toBeNull()
-  })
-
-  it('says so when the node lands after the window was closed', async () => {
-    const fake = fakeSharing()
-    await show(join)
-    await send()
-    fireEvent.click(button('Close'))
-    await land(fake)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
-    expect(jump).toHaveBeenCalledWith(NODE, 'link')
-  })
-
-  it('says it too when the owner answers before the request is read back', async () => {
-    const fake = fakeSharing()
-    await show(join)
-    fireEvent.change(linkField(), { target: { value: LINK } })
-    // The node is here before any read saw the request waiting.
-    window.aleph.sharingJoin = () => {
-      fake.nodes = [node({ you: BEA_PERSON })]
-      fake.emit()
-      return Promise.resolve(OK)
-    }
-    fireEvent.keyDown(linkField(), { key: 'Enter' })
-    await wait(20)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
-  })
-
-  it('says nothing of a node that no request of yours brought', async () => {
-    const fake = fakeSharing()
-    await show()
-    fake.nodes = [node({ you: BEA_PERSON })]
-    act(fake.emit)
-    await wait(20)
-    expect(currentToast()).toBeNull()
-    expect(jump).not.toHaveBeenCalled()
-  })
-
-  for (const [state, words] of [
-    ['used', 'This invitation was used already. Ask Ana for a new one.'],
-    ['ended', 'This invitation ended after seven days. Ask Ana for a new one.'],
-  ] as const) {
-    it(`says when the invitation is ${state}, until you dismiss it`, async () => {
-      const fake = fakeSharing()
-      fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-18T09:00:00Z', state, inviter: 'Ana' }]
-      await show(join)
-      expect(screen.getByText(words)).toBeTruthy()
-      fireEvent.click(button('Dismiss'))
-      await settle()
-      expect(fake.calls).toEqual([['dismissJoin', ROOM]])
-      expect(screen.queryByText(words)).toBeNull()
-    })
-  }
-
-  it('asks the person who invited you, when it doesn’t know their name', async () => {
-    const fake = fakeSharing()
-    fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-18T09:00:00Z', state: 'ended' }]
-    await show(join)
-    expect(screen.getByText('This invitation ended after seven days. Ask the person who invited you for a new one.')).toBeTruthy()
-  })
-
-  it('refuses text that is no invitation, and a node you’re in', async () => {
-    const fake = fakeSharing()
-    await show(join)
-    fake.answers.join = { ok: false, reason: 'bad-link' }
-    await send('https://example.org')
-    expect(screen.getByRole('alert').textContent).toBe('That isn’t an invitation link.')
-    fake.answers.join = { ok: false, reason: 'already-member' }
-    await send()
-    expect(screen.getByRole('alert').textContent).toBe('You’re in this shared node already.')
-  })
-
-  it('opens with the link filled in when one is opened outside the app', async () => {
-    const fake = fakeSharing()
-    await show()
-    act(() => {
-      fake.openLink(LINK)
-    })
-    await settle()
-    expect(linkField()).toHaveProperty('value', LINK)
-    // Nothing is sent until the person says so.
-    expect(fake.calls).toEqual([])
   })
 })
