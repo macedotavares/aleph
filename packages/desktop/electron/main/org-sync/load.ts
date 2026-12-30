@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present, now as clockNow, escapeOrgLabel } from '@aleph/shared'
+import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present, now as clockNow, wordsAsText } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -1238,7 +1238,7 @@ export function settleUnheadedBlocks(
       if (contentLinked.has(uuid) || (label === '' && bareNamed.has(uuid) && keepBareValueAsText(db, uuid, trashedSet, behind))) continue
       // A node a rename's catch-up left behind takes the name its note gives: its holders' labels
       // read its old name here and its new one there (EA15b part 2d). A value's label is plain, and takes its escape (#1860).
-      createStub(uuid, behind?.get(uuid)?.name ?? escapeOrgLabel(label), false)
+      createStub(uuid, behind?.get(uuid)?.name ?? wordsAsText(label), false)
     }
   }
 
