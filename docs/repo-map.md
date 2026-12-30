@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1280, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 296 files
+- `present` (function) packages/shared/src/present.ts, 298 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 100 files
@@ -49,10 +49,10 @@ Showing 50 of 1280, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
+- `DocumentEntry` (interface) packages/shared/src/document.ts, 20 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
@@ -212,10 +212,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2496, most imported first.
+Showing 60 of 2503, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
