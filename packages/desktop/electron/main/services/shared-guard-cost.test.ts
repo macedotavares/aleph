@@ -48,6 +48,7 @@ import type { Ctx, WriteSteps } from './context.js'
 import { getChildren } from './child-rows.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { getPinnedBlocks, pinBlock } from './favorites.js'
+import { settleGraph } from './graph-kept.js'
 import { applyOutlineEdit, outlineEditSteps } from './outline-edit.js'
 import { pasteRows, pasteRowsSteps } from './paste-rows.js'
 import { createPlacement, removePlacement } from './placement-edits.js'
@@ -62,6 +63,7 @@ const ZONE = hostTimeZone()
 const STAMP = '[2026-09-30 Wed 12:00]'
 const TRIP = '019b5a10-0000-7000-8000-00000000a001'
 const FERRY = '019b5a10-0000-7000-8000-00000000a002'
+const MINE = '019b5a10-0000-7000-8000-00000000a003'
 const row = (n: number): string => `019b5a10-0000-7000-8000-${String(100_000 + n).padStart(12, '0')}`
 const place = (n: number): string => `019b5a10-0000-7000-9000-${String(100_000 + n).padStart(12, '0')}`
 
@@ -497,6 +499,47 @@ describe('what placing costs a read, and a member’s delete', () => {
       })
       expect(answer).toMatchObject({ kind: 'detached', outOfOutline: true })
       return of
+    }
+    expect(await cost(1000)).toEqual(await cost(100))
+  }, 120_000)
+})
+
+describe("what leaving out an unplaced node costs the Graph's settle (docs/plans/network-1-people.md, 1b.3)", () => {
+  // These are the numbers read before step 4. Step 4 reads the nodes someone
+  // else shared in the settle's one read of its log, so it changes `named`
+  // from 0 to 1 and must leave `runs` as it is.
+  it.each([
+    ['shares nothing', false, 46],
+    ['shares a node of its own', true, 46],
+  ])(
+    'a settle after a link typed, in a workspace that %s, runs the statements it ran before',
+    async (_name, shares, expected) => {
+      const ctx = workspace(100, shares)
+      settleGraph(ctx.db)
+      updateBlock(ctx, row(1), `Row 1, see [[id:${row(2)}][Row 2]]`, null)
+      const of = await asked(() => {
+        settleGraph(ctx.db)
+      })
+      expect({ ...of, runs }).toEqual({ named: 0, whole: 0, theirs: 0, runs: expected })
+    },
+    120_000,
+  )
+
+  it("with someone else's node left out, a settle after a link typed in a row of the person's runs as many statements for a node of 1,000 rows as for one of 100", async () => {
+    /** The statements of that settle, the node someone else shared holding `rows` rows. */
+    const cost = async (rows: number) => {
+      const ctx = workspace(0, false)
+      for (const [i, position] of generateNKeysBetween(null, null, rows).entries()) {
+        createBlock(ctx, `Row ${i + 1}`, null, FERRY, position, { id: row(i + 1) })
+      }
+      createBlock(ctx, 'Mine', null, HOME_BLOCK_ID, 'zz', { id: MINE })
+      moveHomeToShared(ctx, TRIP, { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: true })
+      removePlacement(ctx, ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, HOME_BLOCK_ID) as string)
+      settleGraph(ctx.db)
+      updateBlock(ctx, MINE, `Mine, see [[id:${row(1)}][Row 1]]`, null)
+      return counted(() => {
+        settleGraph(ctx.db)
+      })
     }
     expect(await cost(1000)).toEqual(await cost(100))
   }, 120_000)
