@@ -8,7 +8,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { colourDistance, mainColour, patchesApart, textInk, type Rgb } from './ink.js'
+import { centreBelow, colourDistance, elementInk, mainColour, patchesApart, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
@@ -618,6 +618,78 @@ test('the search finds your places at once, and the world’s after a yes, one o
     await ws.close()
     await photon.close()
     await nominatim.close()
+  }
+})
+
+// Backlog #2296: a place of the world only looked at stayed marked until it was added.
+test('a place the search marks is let go by its ×, Escape, a click on the map or an emptied search, and nothing is added', async () => {
+  const photon = await server(() => ({
+    features: [{ geometry: { coordinates: [-8.6146, 41.1457] }, properties: { name: 'Torre dos Clérigos', type: 'house', osm_key: 'tourism', osm_value: 'attraction', city: 'Porto', country: 'Portugal' } }],
+  }))
+  const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9', ALEPH_PHOTON_URL: photon.url, ALEPH_PLACES_URL: 'http://127.0.0.1:9' } })
+  try {
+    const { page } = ws
+    await openMapOffline(page)
+    const search = page.getByRole('searchbox', { name: 'Search places' })
+    const results = page.getByRole('listbox', { name: 'Places' })
+    const card = page.getByRole('group', { name: 'Torre dos Clérigos' })
+    const mark = async () => {
+      await search.fill('Torre')
+      await results.getByRole('option', { name: /^Torre dos Clérigos/ }).click()
+      await expect(card).toBeVisible()
+      await settled(page)
+    }
+    await search.fill('Torre')
+    await results.getByRole('button', { name: 'Search the world' }).click()
+    await mark()
+
+    // Its ×, whose glyph stands on the line of the name's capitals.
+    const close = card.getByRole('button', { name: 'Close' })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
+      await settled(page)
+      const glyph = await elementInk(page, close.locator('svg'))
+      const name = await textInk(page, card.locator('.map-world-name'), 'T')
+      expect(Math.abs(centreBelow(glyph, name)), theme).toBeLessThanOrEqual(0.75)
+    }
+    await close.click()
+    await expect(card).toHaveCount(0)
+
+    // Escape: the search's list first, then the card, the words staying in the field.
+    await mark()
+    await search.fill('Torr')
+    await expect(results).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(results).toHaveCount(0)
+    await expect(card).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(card).toHaveCount(0)
+    await expect(search).toHaveValue('Torr')
+
+    // The map moved keeps it; clicked, it goes.
+    await mark()
+    await jumpTo(page, -8.62, 41.15, 13)
+    await expect(card).toBeVisible()
+    await page.locator('.map-canvas').click({ position: { x: 600, y: 600 } })
+    await expect(card).toHaveCount(0)
+
+    // The search emptied.
+    await mark()
+    await page.locator('.map-search').getByRole('button', { name: 'Clear' }).click()
+    await expect(card).toHaveCount(0)
+
+    // One of your own places picked.
+    await mark()
+    await search.fill('Casa')
+    await results.getByRole('option', { name: /^Casa/ }).first().click()
+    await expect(card).toHaveCount(0)
+    await expect(pin(page, CASA)).toHaveAttribute('data-selected', 'true')
+
+    // Nothing was added.
+    await expect(page.locator('.map-view [aria-label^="Torre dos Clérigos"]')).toHaveCount(0)
+  } finally {
+    await ws.close()
+    await photon.close()
   }
 })
 

@@ -381,6 +381,7 @@
 }
 
 .map-world-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -391,7 +392,15 @@
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
+.map-world-close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+}
+
+/* Clear of the × at the card's corner. */
 .map-world-name {
+  padding-right: var(--space-7);
   color: var(--ink);
   font-size: var(--type-body-size);
   font-weight: var(--weight-semibold);
