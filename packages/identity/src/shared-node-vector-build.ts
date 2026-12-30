@@ -19,12 +19,13 @@ import { signChange } from './change.js'
 import { signBytes } from './keys.js'
 import { makeProfile, signProfile } from './profile.js'
 import { sealChangeWith } from './sealed-change.js'
-import { signingBytes } from './shapes.js'
+import { signingBytes, stampOf } from './shapes.js'
 import {
   joinProofOf,
   makeEpoch,
   makeJoinAnswerWith,
   makeJoinRequestWith,
+  makeMemberAccept,
   makeMemberGrant,
   makeMemberLeave,
   makeMemberRemoval,
@@ -66,6 +67,7 @@ const GRANTED_AT = '2026-12-23T10:05:00Z'
 const OPENED = at(OPENED_AT)
 const GRANTED = at(GRANTED_AT)
 const LEFT = at('2026-12-23T18:00:00Z')
+const ACCEPTED = at('2026-12-23T10:20:00Z')
 const REMOVED = at('2026-12-24T09:00:00Z')
 const INVITE = '0f1e2d3c4b5a69788796a5b4c3d2e1f0'
 const CHALLENGE = createHash('sha256').update('aleph test challenge 1', 'utf8').digest('hex')
@@ -219,6 +221,7 @@ function roomDocuments() {
     beaRemoved: makeMemberRemoval(node, { person: keys.bea, seq: 3, at: REMOVED }),
     epoch1: makeEpoch(node, { epoch: 1, seq: 4, at: REMOVED }),
     beaLeaves: makeMemberLeave({ room: ROOM, grant: 1, at: LEFT }, beaLaptop.seed, beaLaptop.proof),
+    beaAccepts: makeMemberAccept({ room: ROOM, grant: 1, at: ACCEPTED }, beaLaptop.seed, beaLaptop.proof),
     wrapForBea: makeWrapWith({ room: ROOM, to: keys.bea, kind: 'person', epoch: 0, epochKey: bytesOfText(TEXTS.epoch0) }, anaDesktop.seed, anaDesktop.proof, {
       oneTime: oneTimeOf('bea'),
       nonce: nonceOf('wrap bea'),
@@ -310,7 +313,18 @@ function documentVectors(): DocumentVector[] {
       'wrong-person',
     ),
     no('leave-no-grant', 'A leave that names no grant, signed by Bea’s laptop as it stands.', leaveNamingNothing(leaveBody), 'malformed'),
+    ok('accept', 'Bea’s laptop says she took the node, naming her grant, number 1.', d.beaAccepts, 'member-accept', keys.bea),
+    no('accept-for-another', 'Bea’s laptop accepts for Cai.', acceptBy(beaLaptop, { person: keys.cai, grant: 2 }), 'wrong-person'),
+    no('accept-no-grant', 'An accept that names no grant, signed by Bea’s laptop as it stands.', acceptBy(beaLaptop, { grant: undefined }), 'malformed'),
+    no('accept-removed', 'An accept by Bea’s laptop, which Bea has removed.', d.beaAccepts, 'removed', [removalOf('bea', BEA_LAPTOP)]),
   ]
+}
+
+/** An accept of the room signed by `device` as it stands, for Bea's grant number 1 unless `fields` says otherwise. A field given as undefined is left out. */
+function acceptBy(device: { seed: Uint8Array; proof: SignerProof }, fields: Record<string, unknown>): object {
+  const all: Record<string, unknown> = { v: 1, room: ROOM, person: keys.bea, grant: 1, accepted_at: stampOf(ACCEPTED), ...fields }
+  const body = Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined))
+  return { accept: body, sig: signAs('member-accept', body, device.seed), signer: device.proof }
 }
 
 /** A leave whose body has no `grant`, signed by Bea's laptop as it stands. */
@@ -319,24 +333,91 @@ function leaveNamingNothing(leaveBody: { grant: number }): object {
   return { leave: body, sig: signAs('member-leave', body, beaLaptop.seed), signer: beaLaptop.proof }
 }
 
-/** A roster's member, with the number of the grant that holds for them. */
-const member = (person: PublicKeyHex, role: 'edit' | 'view', seq: number, since: string) => ({ person, role, seq, since })
+/** A roster's member, with the number of the grant that holds for them, and whether the log says they took the node. */
+const member = (person: PublicKeyHex, role: 'edit' | 'view', seq: number, since: string, accepted = false) => ({ person, role, seq, since, accepted })
+/** Ana in a roster of her room: its owner, who needs no accept. */
+const ANA_OWNS = member(keys.ana, 'edit', 0, OPENED_AT, true)
+/** The roster a case expects of the bookshops room. */
+const rosterWith = (epoch: number, seq: number, ...members: Roster['members']): Roster => ({ room: ROOM, node: NODE, owner: keys.ana, epoch, seq, members })
+const rosterCase = (name: string, says: string, controls: object[], expect: Roster | null, removals: DeviceRemoval[] = []): RosterVector => ({
+  name,
+  says,
+  room: ROOM,
+  controls,
+  removals,
+  expect,
+})
+const AGAIN_AT = '2026-12-25T09:00:00Z'
+/** Bea named again with view, as the node's key's statement number 5. */
+const beaNamedAgain = () => makeMemberGrant(seeds.bookshops, { person: keys.bea, role: 'view', seq: 5, at: at(AGAIN_AT) })
+
+/** The cases of an accept (rule 5 of the roster): when the log says a member took the node. */
+function acceptRosterVectors(): RosterVector[] {
+  const d = roomDocuments()
+  const beaAgain = beaNamedAgain()
+  const bea = (accepted: boolean) => member(keys.bea, 'edit', 1, GRANTED_AT, accepted)
+  const beaAfter = (accepted: boolean) => member(keys.bea, 'view', 5, AGAIN_AT, accepted)
+  return [
+    rosterCase('accepted', 'Bea’s laptop accepted her grant: she took the node.', [d.open, d.beaEdits, d.beaAccepts], rosterWith(0, 1, ANA_OWNS, bea(true))),
+    rosterCase(
+      'accept-before-its-grant',
+      'The accept arrives before the grant it names: the answer is the same in every order.',
+      [d.open, d.beaAccepts, d.beaEdits],
+      rosterWith(0, 1, ANA_OWNS, bea(true)),
+    ),
+    rosterCase(
+      'accepted-then-role-changed',
+      'Bea accepted grant 1 and her role changed with grant 5: the accept still counts.',
+      [d.open, d.beaEdits, d.beaAccepts, beaAgain],
+      rosterWith(0, 5, ANA_OWNS, beaAfter(true)),
+    ),
+    rosterCase(
+      'accept-of-no-grant',
+      'Bea’s accept names number 2, which is Cai’s grant: it counts for nothing.',
+      [d.open, d.beaEdits, d.caiViews, acceptBy(beaLaptop, { grant: 2 })],
+      rosterWith(0, 2, ANA_OWNS, bea(false), member(keys.cai, 'view', 2, GRANTED_AT)),
+    ),
+    rosterCase(
+      'accepted-removed-named-again',
+      'Bea accepted grant 1, was removed and is named again: she owes a new accept.',
+      [d.open, d.beaEdits, d.beaAccepts, d.beaRemoved, beaAgain],
+      rosterWith(0, 5, ANA_OWNS, beaAfter(false)),
+    ),
+    rosterCase(
+      'accepted-again',
+      'Named again, Bea accepts grant 5.',
+      [d.open, d.beaEdits, d.beaAccepts, d.beaRemoved, beaAgain, acceptBy(beaLaptop, { grant: 5 })],
+      rosterWith(0, 5, ANA_OWNS, beaAfter(true)),
+    ),
+    rosterCase(
+      'accepted-left-named-again',
+      'Bea accepted grant 1, left and is named again: she owes a new accept.',
+      [d.open, d.beaEdits, d.beaAccepts, d.beaLeaves, beaAgain],
+      rosterWith(0, 5, ANA_OWNS, beaAfter(false)),
+    ),
+    rosterCase(
+      'accept-removed-device',
+      'Bea’s accept is by a laptop she has removed, so it counts for nothing.',
+      [d.open, d.beaEdits, d.beaAccepts],
+      rosterWith(0, 1, ANA_OWNS, bea(false)),
+      [removalOf('bea', BEA_LAPTOP)],
+    ),
+    rosterCase(
+      'accept-signed-for-another',
+      'Bea’s laptop accepts for Cai, which fails its check: Cai hasn’t accepted.',
+      [d.open, d.caiViews, acceptBy(beaLaptop, { person: keys.cai, grant: 2 })],
+      rosterWith(0, 2, ANA_OWNS, member(keys.cai, 'view', 2, GRANTED_AT)),
+    ),
+  ]
+}
 
 function rosterVectors(): RosterVector[] {
   const d = roomDocuments()
   const node = seeds.bookshops
-  const roster = (epoch: number, seq: number, ...members: Roster['members']): Roster => ({ room: ROOM, node: NODE, owner: keys.ana, epoch, seq, members })
-  const ana = member(keys.ana, 'edit', 0, OPENED_AT)
-  const vector = (name: string, says: string, controls: object[], expect: Roster | null, removals: DeviceRemoval[] = []): RosterVector => ({
-    name,
-    says,
-    room: ROOM,
-    controls,
-    removals,
-    expect,
-  })
-  const AGAIN_AT = '2026-12-25T09:00:00Z'
-  const beaAgain = makeMemberGrant(node, { person: keys.bea, role: 'view', seq: 5, at: at(AGAIN_AT) })
+  const roster = rosterWith
+  const ana = ANA_OWNS
+  const vector = rosterCase
+  const beaAgain = beaNamedAgain()
   const beaViewsAtOne = makeMemberGrant(node, { person: keys.bea, role: 'view', seq: 1, at: GRANTED })
   const beaEditsAtThree = makeMemberGrant(node, { person: keys.bea, role: 'edit', seq: 3, at: REMOVED })
   // Two changes of Bea's role signed in the second of her first grant.
@@ -411,6 +492,7 @@ function rosterVectors(): RosterVector[] {
       roster(0, 0, ana),
     ),
     vector('no-open', 'A log whose first document is a grant opens no room.', [d.beaEdits, d.open], null),
+    ...acceptRosterVectors(),
   ]
 }
 
@@ -542,8 +624,7 @@ function recordVectors(): RecordVector[] {
   const noPeer = signChange({ room: ROOM, author: keys.ana, bytes: record.sealed, epoch: 0, kind: 'update' }, anaDesktop.seed, anaDesktop.proof)
   const changed = Uint8Array.from(record.sealed)
   changed[20] = (changed[20] ?? 0) ^ 1
-  const ana = member(keys.ana, 'edit', 0, OPENED_AT)
-  const roster: Roster = { room: ROOM, node: NODE, owner: keys.ana, epoch: 0, seq: 1, members: [ana, member(keys.bea, 'view', 1, GRANTED_AT)] }
+  const roster: Roster = rosterWith(0, 1, ANA_OWNS, member(keys.bea, 'view', 1, GRANTED_AT))
   const vector = (
     name: string,
     says: string,

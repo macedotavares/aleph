@@ -43,8 +43,7 @@ import {
 } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import type { Ctx } from '../services/context.js'
-import { sayHere, waitsFor } from './accepted.js'
-import { sendPresence } from './node-duties.js'
+import { waitsFor } from './accepted.js'
 import type { LiveNode } from './node.js'
 import type { People } from './people.js'
 import { labelsOf } from './projection.js'
@@ -241,7 +240,7 @@ export class Network {
     return { ok: true, node: node.id }
   }
 
-  /** A node that waited opened here: its rows are made in the index, and its owner's Aleph is told. */
+  /** A node that waited opened here: its rows are made in the index, and the pass that sends signs this person's accept, which the room's log keeps for its owner (`accepted.ts`). */
   async open(node: LiveNode): Promise<void> {
     await node.run(async () => {
       delete node.state.waiting
@@ -252,7 +251,6 @@ export class Network {
       await node.host.land(node)
       node.host.pump(node)
     })
-    sayHere(node, sendPresence)
   }
 
   private async refuse(node: LiveNode, word: 'decline' | 'block'): Promise<NetworkAnswer> {

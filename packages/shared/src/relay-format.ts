@@ -160,6 +160,14 @@ const LEAVE: DeviceSigned = {
     time(body['left_at'], field(at, 'left_at'), out)
   },
 }
+const ACCEPT: DeviceSigned = {
+  member: 'accept',
+  rules: (body, at, out) => {
+    key(body['person'], field(at, 'person'), out)
+    count(body['grant'], field(at, 'grant'), out)
+    time(body['accepted_at'], field(at, 'accepted_at'), out)
+  },
+}
 const WRAP: DeviceSigned = {
   member: 'wrap',
   rules: (body, at, out) => {
@@ -191,6 +199,7 @@ const HELLO: DeviceSigned = {
 function controlProblems(doc: unknown, at: string, room: unknown, out: Out): void {
   if (!isObj(doc)) out.push(`${at} is not an object`)
   else if (doc['leave'] !== undefined) deviceSignedProblems(doc, at, room, LEAVE, out)
+  else if (doc['accept'] !== undefined) deviceSignedProblems(doc, at, room, ACCEPT, out)
   else if (doc['wrap'] !== undefined) deviceSignedProblems(doc, at, room, WRAP, out)
   else keySignedProblems(doc, at, room, out)
 }

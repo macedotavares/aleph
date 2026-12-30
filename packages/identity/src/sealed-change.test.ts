@@ -24,9 +24,9 @@ const roster: Roster = {
   epoch: 0,
   seq: 2,
   members: [
-    { person: keys.ana, role: 'edit', seq: 0, since: '2026-12-23T10:00:00Z' },
-    { person: keys.bea, role: 'edit', seq: 1, since: '2026-12-23T10:05:00Z' },
-    { person: keys.cai, role: 'view', seq: 2, since: '2026-12-23T10:05:00Z' },
+    { person: keys.ana, role: 'edit', seq: 0, since: '2026-12-23T10:00:00Z', accepted: true },
+    { person: keys.bea, role: 'edit', seq: 1, since: '2026-12-23T10:05:00Z', accepted: true },
+    { person: keys.cai, role: 'view', seq: 2, since: '2026-12-23T10:05:00Z', accepted: true },
   ],
 }
 const known = { removals: [], roster }

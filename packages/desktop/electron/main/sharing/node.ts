@@ -65,8 +65,6 @@ export interface NodeHost {
   pump: (node: LiveNode) => void
   /** What a device does for the room's other members (`node-duties.ts`). */
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
-  /** A change `person` made arrived: they have the node (`accepted.ts`). */
-  took: (node: LiveNode, person: PublicKeyHex) => void
   /** A joined node's document holds its rows: they are made in the index (`join.ts`). */
   land: (node: LiveNode) => Promise<void>
   /** The jobs process's host, null where there is none: every node's work is then done here. */
@@ -100,8 +98,6 @@ export class LiveNode {
   landRefused = false
   /** The relay refused an owner wrap for a reason another try meets again: none is sent until the next start (`node-send.ts`). */
   ownerWrapsRefused = false
-  /** This computer said on this line that the node is here (`accepted.ts`). */
-  greeted = false
   /**
    * Whether the relay said `caught-up` on the line that stands (docs/formats/shared-node.md, The line to a relay).
    * A follow replays the room's log in the order it was stored, so until then this computer holds a part of it, and
@@ -373,10 +369,8 @@ export class LiveNode {
       )
       if (!opened.ok && (opened.reason === 'no-key' || opened.reason === 'no-roster')) break
       this.held.shift()
-      if (opened.ok) {
-        this.apply(opened, record.sealed.length)
-        this.host.took(this, opened.author)
-      } else this.host.note('record', opened.reason)
+      if (opened.ok) this.apply(opened, record.sealed.length)
+      else this.host.note('record', opened.reason)
       state.heard.record = Math.max(state.heard.record, record.n)
       took = true
     }

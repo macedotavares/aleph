@@ -3,7 +3,18 @@
 // and the hello. Each test starts a relay on port 0 and talks to it with Node's own
 // WebSocket. Every value is invented.
 
-import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap, openOwnerWrap, roleOf, rosterOf, signBytes, signingBytes } from '@aleph/identity'
+import {
+  makeMemberAccept,
+  makeMemberRemoval,
+  makeRelayHello,
+  makeRoomOpen,
+  makeWrap,
+  openOwnerWrap,
+  roleOf,
+  rosterOf,
+  signBytes,
+  signingBytes,
+} from '@aleph/identity'
 import type { PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -258,6 +269,40 @@ describe('caught-up (docs/formats/shared-node.md, The line to a relay)', () => {
     // Read a document at a time, the log says she can edit, then that she was removed, and only whole that she can view.
     expect([beaIn(2), beaIn(3), beaIn(4)]).toEqual(['edit', null, 'view'])
     expect(heard.findIndex((m) => m.type === 'caught-up')).toBe(4)
+  })
+})
+
+describe('an accept (docs/formats/shared-node.md, Accepting)', () => {
+  const acceptBy = (device: typeof beaLaptop, grant = 1) => makeMemberAccept({ room, grant, at: AT + 6 * 60_000 }, device.seed, device.proof)
+
+  it('is kept in the room’s log from a member’s own device, heard by the owner at once and by a computer that follows later', async () => {
+    const ana = await start()
+    await openRoom(ana, 'view')
+    ana.send({ type: 'follow', room, control: 2, record: 0 })
+    await ana.drain()
+    const bea = await device(beaLaptop)
+    expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: acceptBy(beaLaptop) })).toMatchObject({ type: 'ack', n: 3 })
+    expect(await ana.next('control')).toMatchObject({ n: 3, control: { accept: { person: beaPerson.key, grant: 1 } } })
+    // Ana's laptop wasn't running: it reads the same word from the log.
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 0, record: 0 })
+    const documents = (await laptop.drain()).flatMap((m) => (m.type === 'control' ? [m.control] : []))
+    expect(rosterOf(room, documents, { removals: [] })?.members.map((member) => [member.person, member.accepted])).toEqual([
+      [anaPerson.key, true],
+      [beaPerson.key, true],
+    ])
+  })
+
+  it('is taken from no one but a member’s own device', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    // Ana's desktop puts the accept Bea's laptop signed, and Cai, whom nobody named, puts one of their own.
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: acceptBy(beaLaptop) })).toMatchObject({ type: 'error', code: 'not-allowed' })
+    const cai = await device(caiLaptop)
+    expect(await cai.ask({ type: 'put-control', id: nextId(), room, control: acceptBy(caiLaptop) })).toMatchObject({ type: 'error', code: 'not-allowed' })
+    const bea = await device(beaLaptop)
+    const changed = { ...acceptBy(beaLaptop), accept: { ...acceptBy(beaLaptop).accept, grant: 2 } }
+    expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: changed })).toMatchObject({ type: 'error', code: 'bad-document' })
   })
 })
 

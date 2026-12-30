@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { relayClientMessageProblems, relayServerMessageProblems } from './relay-format.js'
 import type { RelayClientMessage, RelayServerMessage } from './types/relay.js'
-import type { EpochDoc, JoinAnswer, JoinRequest, KeyWrap, MemberGrant, MemberLeave, MemberRemoval, OwnerWrap, RoomOpen } from './types/shared-node.js'
+import type {
+  EpochDoc,
+  JoinAnswer,
+  JoinRequest,
+  KeyWrap,
+  MemberAccept,
+  MemberGrant,
+  MemberLeave,
+  MemberRemoval,
+  OwnerWrap,
+  RoomOpen,
+} from './types/shared-node.js'
 import type { DeviceStatement } from './types/identity.js'
 import type { SignedChange } from './types/published.js'
 
@@ -21,6 +32,7 @@ const GRANT: MemberGrant = { v: 1, purpose: 'member-grant', issuer: ROOM, seq: 1
 const REMOVAL: MemberRemoval = { v: 1, purpose: 'member-removal', issuer: ROOM, seq: 2, subject: BEA, issued_at: AT, sig: SIG }
 const EPOCH: EpochDoc = { v: 1, purpose: 'epoch', issuer: ROOM, seq: 3, epoch: 1, issued_at: AT, sig: SIG }
 const LEAVE: MemberLeave = { leave: { v: 1, room: ROOM, person: BEA, grant: 1, left_at: AT }, sig: SIG, signer: SIGNER }
+const ACCEPT: MemberAccept = { accept: { v: 1, room: ROOM, person: BEA, grant: 1, accepted_at: AT }, sig: SIG, signer: SIGNER }
 const WRAP: KeyWrap = { wrap: { v: 1, room: ROOM, to: BEA_LAPTOP, kind: 'device', epoch: 0, box: BYTES }, sig: SIG, signer: SIGNER }
 const REQUEST: JoinRequest = {
   request: { v: 1, room: ROOM, invite: 'c1'.repeat(16), person: BEA, proof: 'c2'.repeat(32), card: BYTES, requested_at: AT },
@@ -68,6 +80,7 @@ const C = {
   removal: { type: 'put-control', id: 3, room: ROOM, control: REMOVAL },
   epoch: { type: 'put-control', id: 4, room: ROOM, control: EPOCH },
   leave: { type: 'put-control', id: 5, room: ROOM, control: LEAVE },
+  accept: { type: 'put-control', id: 5, room: ROOM, control: ACCEPT },
   wrap: { type: 'put-control', id: 6, room: ROOM, control: WRAP },
   update: { type: 'put-record', id: 7, room: ROOM, envelope: UPDATE, bytes: BYTES },
   checkpoint: { type: 'put-record', id: 8, room: ROOM, envelope: CHECKPOINT, bytes: BYTES, covers: 41 },
@@ -87,6 +100,7 @@ const CLIENT: Array<[string, RelayClientMessage]> = [
   ['put-control with a removal', C.removal],
   ['put-control with an epoch', C.epoch],
   ['put-control with a leave', C.leave],
+  ['put-control with an accept', C.accept],
   ['put-control with a wrap', C.wrap],
   ['put-record with an update', C.update],
   ['put-record with a checkpoint', C.checkpoint],
@@ -214,6 +228,11 @@ describe('the shape of a relay message', () => {
     ['a removal whose number is text', C.removal, 'control.seq', '2', 'control.seq is not an integer from 0 to 9007199254740991'],
     ['an epoch numbered past what a number holds', C.epoch, 'control.seq', 2 ** 53, 'control.seq is not an integer from 0 to 9007199254740991'],
     ['a leave that names no grant', C.leave, 'control.leave.grant', undefined, 'control.leave.grant is not an integer from 0 to 9007199254740991'],
+    ['an accept that names no grant', C.accept, 'control.accept.grant', undefined, 'control.accept.grant is not an integer from 0 to 9007199254740991'],
+    ['an accept of another room', C.accept, 'control.accept.room', ANA, "control.accept.room names another room than the message's"],
+    ['an accept for no one', C.accept, 'control.accept.person', 'bea', 'control.accept.person is not 64 lowercase hex characters'],
+    ['an accept with no time', C.accept, 'control.accept.accepted_at', undefined, 'control.accept.accepted_at is not a time such as 2026-12-23T10:15:00Z'],
+    ['an accept with no proof', C.accept, 'control.signer', undefined, 'control.signer is not an object'],
     ['a leave of another room', C.leave, 'control.leave.room', ANA, "control.leave.room names another room than the message's"],
     ['a leave with no proof', C.leave, 'control.signer', undefined, 'control.signer is not an object'],
     ['a leave of another version', C.leave, 'control.leave.v', 2, 'control.leave.v is not 1'],

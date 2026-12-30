@@ -3,47 +3,42 @@
 // someone until that person's Aleph says the node is theirs. A person who
 // declined or blocked says nothing, so the owner can't tell a no from silence.
 //
-// The word is an empty presence: sealed and proved as a caret is, by any
-// member, one who can only view among them. The relay never keeps one, so a
-// member's Aleph says it as it accepts and at each welcome, and the owner's
-// asks with an empty presence of its own at each welcome while someone it
-// named hasn't said it. A change a member made says the same.
+// The word is an accept (docs/formats/shared-node.md, Accepting): a small
+// document a device of the member's signs, kept in the room's log. Every
+// computer of the owner's reads it there, whichever of them was running when
+// it was said, and another computer of the member's reads it too and says
+// nothing more. It names the grant that held for the member, and counts until
+// they are removed or leave: a change of role asks for no new one.
 //
-// This stands in for a word the room keeps, which waits for the numbered
-// controls of docs/plans/network-1-people.md (step 1a.2, finding 11). What
-// reads it asks `waitsFor` alone.
+// A member's Aleph signs one when the node is open here, the room's log is
+// whole (`LiveNode.caughtUp`) and the roster doesn't count this person as
+// having accepted: after they say yes to a node they were named in, and after
+// a request to join by a link was granted. A node that waits for this
+// person's answer, and one they declined, sign nothing.
 
 import type { PublicKeyHex } from '@aleph/shared'
 import type { LiveNode } from './node.js'
 
-/** The bytes of the word: a caret's are never empty. */
-const HERE = new Uint8Array(0)
-
-/** Whether the owner named `person` and hasn't heard that they accepted, on a computer that holds the node's key. */
-export const waitsFor = ({ state, keys }: LiveNode, person: PublicKeyHex): boolean =>
-  keys.node !== null && person !== state.owner && state.accepted?.includes(person) !== true
-
-/** How the word goes out: `sendPresence` of `node-duties.ts`, false while this computer holds no key to seal it with. */
-type Send = (node: LiveNode, bytes: Uint8Array) => boolean
-
-/** Says that this person has the node, or asks its members when it is this person's own and one of them hasn't said so. False when it couldn't be said now. */
-export function sayHere(node: LiveNode, send: Send): boolean {
-  const { state, host } = node
-  if (state.waiting === true) return true
-  const speaks = state.owner !== host.actor.person || (node.roster()?.members ?? []).some((member) => waitsFor(node, member.person))
-  return !speaks || send(node, HERE)
+/** Whether this person owns the node, named `person` in it and hasn't read in the room's log that they accepted. */
+export function waitsFor(node: LiveNode, person: PublicKeyHex): boolean {
+  const { owner } = node.state
+  if (owner !== node.host.actor.person || person === owner) return false
+  return node.roster()?.members.find((member) => member.person === person)?.accepted !== true
 }
 
-/** `person` has the node: kept on the owner's computer that heard it. */
-export function tookIt(node: LiveNode, person: PublicKeyHex): void {
-  if (!waitsFor(node, person)) return
-  ;(node.state.accepted ??= []).push(person)
-  node.saveSoon()
-  node.host.emit({ kind: 'changed' })
-}
-
-/** An empty presence of `person`'s arrived: the word of a member, or the owner asking for this person's. */
-export function heardHere(node: LiveNode, person: PublicKeyHex, send: Send): void {
-  tookIt(node, person)
-  if (person === node.state.owner && person !== node.host.actor.person) sayHere(node, send)
+/**
+ * This person's accept of the node, signed and queued for the relay when one is owed. It runs on the node's own line, so
+ * two passes sign one between them, and it asks nothing of a node that waits for this person or isn't open here yet.
+ */
+export async function sayAccepted(node: LiveNode): Promise<void> {
+  await node.enqueue(async () => {
+    const { state, host } = node
+    if (!node.caughtUp || state.waiting === true || state.stage !== 'open' || node.closed) return
+    const mine = node.roster()?.members.find((member) => member.person === host.actor.person)
+    if (mine === undefined || mine.accepted || state.pending.some((control) => 'accept' in control)) return
+    state.pending.push(await host.actor.accept({ room: state.room, grant: mine.seq, at: host.clock() }))
+    node.save()
+    // The pass that asked goes round once more, and sends it with the control documents that wait.
+    host.pump(node)
+  })
 }

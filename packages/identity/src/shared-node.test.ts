@@ -16,6 +16,7 @@ import {
   makeEpoch,
   makeJoinAnswer,
   makeJoinRequest,
+  makeMemberAccept,
   makeMemberGrant,
   makeMemberLeave,
   makeMemberRemoval,
@@ -52,6 +53,11 @@ const open = makeRoomOpen(node, { owner: keys.ana, node: NODE, at: T('10:00') })
 const grant = (person: PartyName, role: 'edit' | 'view', seq: number, hour = '10:05'): MemberGrant =>
   makeMemberGrant(node, { person: keys[person], role, seq, at: T(hour) })
 const removal = (person: PartyName, seq: number, hour = '11:00') => makeMemberRemoval(node, { person: keys[person], seq, at: T(hour) })
+/** An accept of the grant numbered `of`, by Bea's laptop unless another device is given. */
+const accept = (of: number, device = beaLaptop) => makeMemberAccept({ room: ROOM, grant: of, at: T('10:20') }, device.seed, device.proof)
+/** Who the roster says took the node, by their party's name. */
+const took = (roster: Roster | null): string[] =>
+  (roster?.members ?? []).flatMap((member) => (member.accepted ? [Object.entries(keys).find(([, key]) => key === member.person)?.[0] ?? member.person] : []))
 /** Bea's leave, which gives up the grant numbered `of`. */
 const leave = (of: number, hour = '12:00') => makeMemberLeave({ room: ROOM, grant: of, at: T(hour) }, beaLaptop.seed, beaLaptop.proof)
 const roles = (roster: Roster | null): Record<string, string> | null =>
@@ -68,6 +74,7 @@ describe('the makers', () => {
       [removal('bea', 2), 'member-removal', null],
       [makeEpoch(node, { epoch: 1, seq: 3, at: T('11:00') }), 'epoch', null],
       [leave(1), 'member-leave', keys.bea],
+      [accept(1), 'member-accept', keys.bea],
       [makeWrap({ room: ROOM, to: keys.bea, kind: 'person', epoch: 0, epochKey }, anaDesktop.seed, anaDesktop.proof), 'wrap', keys.ana],
     ] as const
     for (const [doc, purpose, person] of docs) {
@@ -105,6 +112,13 @@ describe('the makers', () => {
     for (const purpose of ['room-open', 'member-grant', 'member-removal', 'epoch']) {
       expect(() => signAs(purpose, { v: 1 }, anaDesktop.seed)).toThrow(`A device never signs under the format's own purpose "${purpose}".`)
     }
+  })
+
+  it('write an accept as its device’s word for its own person, naming the grant', () => {
+    const doc = accept(3)
+    expect(doc.accept).toEqual({ v: 1, room: ROOM, person: keys.bea, grant: 3, accepted_at: '2026-12-23T10:20:00Z' })
+    expect(doc.sig).toBe(signAs('member-accept', doc.accept, beaLaptop.seed))
+    expect(() => accept(-1)).toThrow('makeMemberAccept: a reader would refuse the document (malformed).')
   })
 })
 
@@ -144,6 +158,21 @@ describe('checkControl', () => {
     expect(checkControl(leave(1), ROOM, { removals: [removalOf('bea', 'bea-laptop')] })).toEqual({ ok: false, reason: 'removed' })
   })
 
+  it('answers wrong-person for a device that accepts for someone else, removed for a removed device, and bad-signature for an accept changed after signing', () => {
+    const body = { v: 1, room: ROOM, person: keys.cai, grant: 2, accepted_at: '2026-12-23T10:20:00Z' }
+    expect(checkControl({ accept: body, sig: signAs('member-accept', body, beaLaptop.seed), signer: beaLaptop.proof }, ROOM, NONE)).toEqual({
+      ok: false,
+      reason: 'wrong-person',
+    })
+    expect(checkControl(accept(1), ROOM, { removals: [removalOf('bea', 'bea-laptop')] })).toEqual({ ok: false, reason: 'removed' })
+    const signed = accept(1)
+    expect(checkControl({ ...signed, accept: { ...signed.accept, grant: 2 } }, ROOM, NONE)).toEqual({ ok: false, reason: 'bad-signature' })
+    // A leave's signature is no accept's: the purpose is part of what a device signs.
+    const left = leave(1)
+    const asAccept = { accept: { v: 1, room: ROOM, person: keys.bea, grant: 1, accepted_at: left.leave.left_at }, sig: left.sig, signer: left.signer }
+    expect(checkControl(asAccept, ROOM, NONE)).toEqual({ ok: false, reason: 'bad-signature' })
+  })
+
   it.each([null, 'grant', [], {}, { purpose: 'member-grant' }, { purpose: 'publish-grant', issuer: ROOM }])(
     'answers malformed for %j, and never throws',
     (value) => {
@@ -160,7 +189,7 @@ describe('rosterOf', () => {
       owner: keys.ana,
       epoch: 0,
       seq: 0,
-      members: [{ person: keys.ana, role: 'edit', seq: 0, since: '2026-12-23T10:00:00Z' }],
+      members: [{ person: keys.ana, role: 'edit', seq: 0, since: '2026-12-23T10:00:00Z', accepted: true }],
     })
   })
 
@@ -253,6 +282,53 @@ describe('rosterOf', () => {
     expect(rosterOf(ROOM, [], NONE)).toBeNull()
     expect(rosterOf(ROOM, [grant('bea', 'edit', 1), open], NONE)).toBeNull()
     expect(rosterOf(keys.cai, [open], NONE)).toBeNull()
+  })
+})
+
+describe('rosterOf, on who took the node', () => {
+  it('counts the owner as accepted, and a member only once an accept of theirs names their grant', () => {
+    expect(took(rosterOf(ROOM, [open, grant('bea', 'edit', 1), grant('cai', 'view', 2)], NONE))).toEqual(['ana'])
+    expect(took(rosterOf(ROOM, [open, grant('bea', 'edit', 1), grant('cai', 'view', 2), accept(1)], NONE))).toEqual(['ana', 'bea'])
+    expect(took(rosterOf(ROOM, [open, accept(1), grant('cai', 'view', 2), grant('bea', 'edit', 1)], NONE))).toEqual(['ana', 'bea'])
+  })
+
+  it('counts no accept that names a number that is no grant of theirs', () => {
+    expect(took(rosterOf(ROOM, [open, grant('bea', 'edit', 1), grant('cai', 'view', 2), accept(2)], NONE))).toEqual(['ana'])
+    expect(took(rosterOf(ROOM, [open, grant('bea', 'edit', 1), accept(7)], NONE))).toEqual(['ana'])
+    expect(took(rosterOf(ROOM, [open, grant('bea', 'edit', 1), accept(0)], NONE))).toEqual(['ana'])
+  })
+
+  it('keeps an accept through a change of role, which asks for no new one', () => {
+    const roster = rosterOf(ROOM, [open, grant('bea', 'edit', 1), accept(1), grant('bea', 'view', 2), grant('bea', 'edit', 3)], NONE)
+    expect([roles(roster), took(roster)]).toEqual([{ ana: 'edit', bea: 'edit' }, ['ana', 'bea']])
+  })
+
+  it('asks someone removed, or who left, and named again for a new accept', () => {
+    const removedAndBack = [open, grant('bea', 'edit', 1), accept(1), removal('bea', 2), grant('bea', 'edit', 3)]
+    expect(took(rosterOf(ROOM, removedAndBack, NONE))).toEqual(['ana'])
+    expect(took(rosterOf(ROOM, [...removedAndBack, accept(3)], NONE))).toEqual(['ana', 'bea'])
+    const leftAndBack = [open, grant('bea', 'edit', 1), accept(1), leave(1), grant('bea', 'edit', 2)]
+    expect(took(rosterOf(ROOM, leftAndBack, NONE))).toEqual(['ana'])
+    expect(took(rosterOf(ROOM, [...leftAndBack, accept(2)], NONE))).toEqual(['ana', 'bea'])
+    // The same documents in another order give the same answer.
+    expect(took(rosterOf(ROOM, [open, accept(3), grant('bea', 'edit', 3), removal('bea', 2), accept(1), grant('bea', 'edit', 1)], NONE))).toEqual([
+      'ana',
+      'bea',
+    ])
+  })
+
+  it('counts no accept by a device that was removed, by another person’s device, or signed for someone else', () => {
+    const controls = [open, grant('bea', 'edit', 1), accept(1)]
+    expect(took(rosterOf(ROOM, controls, { removals: [removalOf('bea', 'bea-laptop')] }))).toEqual(['ana'])
+    expect(took(rosterOf(ROOM, [open, grant('bea', 'edit', 1), accept(1, caiLaptop)], NONE))).toEqual(['ana'])
+    const body = { v: 1, room: ROOM, person: keys.bea, grant: 1, accepted_at: '2026-12-23T10:20:00Z' }
+    const forged = { accept: body, sig: signAs('member-accept', body, caiLaptop.seed), signer: caiLaptop.proof }
+    expect(took(rosterOf(ROOM, [open, grant('bea', 'edit', 1), forged], NONE))).toEqual(['ana'])
+  })
+
+  it('lets an accept change neither who is a member nor the roster’s number', () => {
+    const roster = rosterOf(ROOM, [open, accept(1)], NONE)
+    expect([roles(roster), roster?.seq]).toEqual([{ ana: 'edit' }, 0])
   })
 })
 

@@ -76,6 +76,12 @@ async function requestAt(b: Member, count = 1): Promise<NetworkRequest> {
   return request
 }
 
+/** The accepts the room's log holds, as `one` heard them: who each is for, and the grant it names. */
+const acceptsAt = (one: Member, node = TRIP): Array<[string, number]> =>
+  (one.service.peek(node)?.state.controls ?? []).flatMap(({ control }) =>
+    'accept' in control ? [[control.accept.person, control.accept.grant] as [string, number]] : [],
+  )
+
 /** What Ana reads of Bea in the trip plan. */
 const beaAtAna = async (a: Member) => (await a.service.nodes()).find(({ node }) => node === TRIP)?.members.find(({ person }) => person === bea.key)
 
@@ -138,14 +144,53 @@ describe('a node shared with a handle', () => {
     expect(again.text(FERRY)).toBe('Book the ferry')
   }, 60_000)
 
+  it('keeps the yes in the room’s log, where its owner reads it on a computer that wasn’t running, and it is said once', async () => {
+    const first = start('ana')
+    await shareWithBea(first)
+    const sent = () => first.service.peek(TRIP)?.state
+    await until('the relay holds the node, the grant and Bea’s key', () => sent()?.pending.length === 0 && sent()?.seeded === true)
+    // Ana's Aleph is closed when Bea accepts.
+    await first.service.stop()
+    const b = start('bea')
+    await b.service.network({ do: 'accept', room: (await requestAt(b)).room })
+    await until('the relay holds Bea’s accept', () => acceptsAt(b).length === 1 && b.service.peek(TRIP)?.state.pending.length === 0)
+    expect(acceptsAt(b)).toEqual([[bea.key, 1]])
+    // The word names her grant, and is her own device's: nothing of the owner's signs it.
+    expect(
+      b.service
+        .peek(TRIP)
+        ?.roster()
+        ?.members.find((one) => one.person === bea.key),
+    ).toMatchObject({ seq: 1, accepted: true })
+
+    const a = start('ana', first)
+    await until('Ana reads that Bea has it', async () => (await beaAtAna(a))?.waiting === undefined && acceptsAt(a).length === 1)
+
+    // A change of role asks for no new accept, and neither does Bea's Aleph starting again.
+    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
+    await until('Bea hears she can only view', async () => (await b.service.nodes())[0]?.role === 'view')
+    await b.service.stop()
+    const again = start('bea', b)
+    await until('Bea’s Aleph holds the whole log again', () => again.service.peek(TRIP)?.caughtUp === true)
+    await again.service.idle()
+    await again.service.peek(TRIP)?.sending
+    expect([acceptsAt(a), acceptsAt(again), again.service.peek(TRIP)?.state.pending]).toEqual([[[bea.key, 1]], [[bea.key, 1]], []])
+    expect(await beaAtAna(a)).toMatchObject({ role: 'view' })
+    expect((await beaAtAna(a))?.waiting).toBeUndefined()
+    expect([a.notes, again.notes]).toEqual([[], []])
+  }, 60_000)
+
   it('goes from their computer when they decline, and its owner is told nothing', async () => {
     const [a, b] = [start('ana'), start('bea')]
     await shareWithBea(a)
     const request = await requestAt(b)
+    // While it waits for her answer, and once she said no, her Aleph signs nothing: the room's log holds no word of hers.
+    expect(acceptsAt(a)).toEqual([])
     expect(await b.service.network({ do: 'decline', room: request.room })).toEqual({ ok: true })
     expect(await requestsOf(b)).toEqual([])
     expect(existsSync(join(b.indexDir, 'shared', TRIP))).toBe(false)
     expect(await beaAtAna(a)).toMatchObject({ waiting: true })
+    expect(acceptsAt(a)).toEqual([])
     // The relay names the room again at the next start, and it stays declined.
     await b.service.stop()
     const again = start('bea', b)

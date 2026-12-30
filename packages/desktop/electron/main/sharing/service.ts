@@ -36,7 +36,6 @@ import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { sharedRoomOf } from '../db/shared-rows.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
-import { tookIt } from './accepted.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
 import { adoptOwnNodes, awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
@@ -521,7 +520,6 @@ export class SharingService {
       },
       pump,
       duty,
-      took: tookIt,
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
       bigFrom: this.deps.bigFrom ?? BIG_NODE_ROWS,

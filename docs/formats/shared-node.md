@@ -237,8 +237,9 @@ it was given.
   granted. It names the grant that holds for them then.
 - **Once is enough.** A change of role gives the person a grant with a higher number,
   and the accept of the earlier one still counts (rule 5). Another computer of theirs
-  reads the accept in the log and writes none. Someone removed, or who left, and named
-  again owes a new one.
+  that reads the accept in the log writes none. One that opens the node before the
+  accept reached it writes its own, and two accepts of one grant say the same thing.
+  Someone removed, or who left, and named again owes a new one.
 - **A no writes nothing.** Declining a node, and blocking its owner, write no document
   and send nothing. The owner can't tell either from someone who hasn't answered.
 - **Who may put one.** The relay takes an accept from a device of the member it names,

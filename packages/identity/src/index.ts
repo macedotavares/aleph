@@ -40,6 +40,7 @@ export {
   makeJoinAnswer,
   makeJoinRequest,
   makeMemberGrant,
+  makeMemberAccept,
   makeMemberLeave,
   makeMemberRemoval,
   makeOwnerWrap,

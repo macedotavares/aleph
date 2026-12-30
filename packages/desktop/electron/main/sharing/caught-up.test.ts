@@ -59,12 +59,13 @@ async function shared(): Promise<{ a: Member; b: Member; atAna: LiveNode; atBea:
   await until('Bea has the node, and its log whole', () => b.service.peek(TRIP)?.caughtUp === true && b.text(FERRY) === 'Book the ferry')
   const [atAna, atBea] = [a.service.peek(TRIP), b.service.peek(TRIP)]
   if (atAna === null || atBea === null) throw new Error('the node is not open on both computers')
-  // The log stands still once Ana's computer wrapped the content key for Bea's laptop, and both heard it.
-  const forLaptop = ({ control }: { control: RoomControl }): boolean => 'wrap' in control && control.wrap.to === beaLaptop.key
-  await until(
-    'the room’s log stands still',
-    () => atBea.state.controls.some(forLaptop) && atAna.state.pending.length === 0 && atAna.state.heard.control === atBea.state.heard.control,
-  )
+  // The log stands still once Ana's computer wrapped the content key for Bea's laptop, Bea's said she took the node, and both heard it all.
+  const holds = (node: LiveNode, is: (control: RoomControl) => boolean): boolean => node.state.controls.some(({ control }) => is(control))
+  const settled = (node: LiveNode): boolean =>
+    node.state.pending.length === 0 &&
+    holds(node, (control) => 'wrap' in control && control.wrap.to === beaLaptop.key) &&
+    holds(node, (control) => 'accept' in control)
+  await until('the room’s log stands still', () => settled(atAna) && settled(atBea) && atAna.state.heard.control === atBea.state.heard.control)
   return { a, b, atAna, atBea }
 }
 

@@ -22,6 +22,8 @@ export const MEMBER_GRANT_PURPOSE = 'member-grant'
 export const MEMBER_REMOVAL_PURPOSE = 'member-removal'
 /** The purpose a member's device signs under to leave a room. */
 export const MEMBER_LEAVE_PURPOSE = 'member-leave'
+/** The purpose a member's device signs under to say its person took the node they were named in. */
+export const MEMBER_ACCEPT_PURPOSE = 'member-accept'
 /** The purpose of the statement in which the node's key starts a new content key. */
 export const EPOCH_PURPOSE = 'epoch'
 /** The purpose a device signs a wrap of the content key under. */
@@ -108,6 +110,27 @@ export interface MemberLeaveBody {
 export interface MemberLeave {
   leave: MemberLeaveBody
   sig: SignatureHex // by a device of leave.person, purpose 'member-leave'
+  signer: SignerProof
+}
+
+/**
+ * The body a member's device signs to say its person took the node (docs/formats/shared-node.md,
+ * Accepting). `grant` is the number of the grant that holds for them as they accept. The
+ * room's log keeps it, so every computer of the owner's reads the same answer. It counts
+ * until a removal or a leave of theirs with that number or a higher one: a change of role
+ * asks for no new one. Declining and blocking write nothing.
+ */
+export interface MemberAcceptBody {
+  v: 1
+  room: PublicKeyHex
+  person: PublicKeyHex
+  grant: number
+  accepted_at: string // '2026-12-23T10:15:00Z'
+}
+/** A member's accept as it travels. */
+export interface MemberAccept {
+  accept: MemberAcceptBody
+  sig: SignatureHex // by a device of accept.person, purpose 'member-accept'
   signer: SignerProof
 }
 
@@ -203,7 +226,7 @@ export type OwnerWrapRefusal = 'malformed' | 'wrong-room' | 'bad-signature'
 export type OwnerWrapCheck = { ok: true; to: PublicKeyHex; kind: 'person' | 'device' } | { ok: false; reason: OwnerWrapRefusal }
 
 /** The documents a room's control log holds, which the relay numbers and every member checks. A request to join travels apart, as a knock. */
-export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | EpochDoc | KeyWrap
+export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | MemberAccept | EpochDoc | KeyWrap
 
 /** A member as a room's control documents leave them. */
 export interface RosterMember {
@@ -213,6 +236,11 @@ export interface RosterMember {
   seq: number
   /** When the grant that stands was issued; the room's open for the owner. */
   since: string
+  /**
+   * Whether they took the node: an accept of theirs names a grant of theirs in the log, above every removal and
+   * every leave of theirs. Always true for the owner, who needs none.
+   */
+  accepted: boolean
 }
 /** Who a room's members are, read from its control documents (D24): the owner first, then by the number of the grant that stands. */
 export interface Roster {
@@ -227,18 +255,18 @@ export interface Roster {
   members: RosterMember[]
 }
 
-/** The purposes of a room's control documents: four the node's key signs, two a member's device signs. */
-export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'member-leave' | 'wrap'
+/** The purposes of a room's control documents: four the node's key signs, three a member's device signs. */
+export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'member-leave' | 'member-accept' | 'wrap'
 
 /**
  * Why a control document was refused: its shape (`malformed`), another room
  * than the one asked about (`wrong-room`), its signature, its device's proof
- * (N1's reasons), or a leave signed for another person (`wrong-person`).
+ * (N1's reasons), or a leave or an accept signed for another person (`wrong-person`).
  */
 export type ControlRefusal = 'malformed' | 'wrong-room' | 'bad-statement' | 'wrong-device' | 'bad-signature' | 'removed' | 'wrong-person'
 /**
  * The answer of a control document's check. `person` and `device` name who
- * signed a leave or a wrap, and are null for what the node's key signs.
+ * signed a leave, an accept or a wrap, and are null for what the node's key signs.
  */
 export type ControlCheck =
   | { ok: true; purpose: ControlPurpose; person: PublicKeyHex | null; device: PublicKeyHex | null }

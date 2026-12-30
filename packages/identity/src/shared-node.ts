@@ -3,6 +3,7 @@ import {
   EPOCH_PURPOSE,
   JOIN_ANSWER_PURPOSE,
   JOIN_REQUEST_PURPOSE,
+  MEMBER_ACCEPT_PURPOSE,
   MEMBER_GRANT_PURPOSE,
   MEMBER_LEAVE_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
@@ -25,6 +26,7 @@ import {
   type JoinRequestBody,
   type KeyWrap,
   type KeyWrapBody,
+  type MemberAccept,
   type MemberGrant,
   type MemberLeave,
   type MemberRemoval,
@@ -33,6 +35,7 @@ import {
   type OwnerWrapCheck,
   type PublicKeyHex,
   type RelayHello,
+  type RoomControl,
   type RoomOpen,
   type Roster,
   type RosterMember,
@@ -128,6 +131,17 @@ export function makeMemberLeave(input: { room: PublicKeyHex; grant: number; at: 
   return checked('makeMemberLeave', { leave, sig: signAs(MEMBER_LEAVE_PURPOSE, leave, deviceSeed), signer }, input.room)
 }
 
+/**
+ * A member's device says its person took the node (docs/formats/shared-node.md, Accepting),
+ * signed with the device's seed. `grant` is the number of the grant that holds for them, which
+ * the roster gives (`RosterMember.seq`). The room's log keeps it, so the owner's every computer
+ * reads the same answer.
+ */
+export function makeMemberAccept(input: { room: PublicKeyHex; grant: number; at: number }, deviceSeed: Uint8Array, signer: SignerProof): MemberAccept {
+  const accept = { v: 1 as const, room: input.room, person: personOf(signer), grant: input.grant, accepted_at: stampOf(input.at) }
+  return checked('makeMemberAccept', { accept, sig: signAs(MEMBER_ACCEPT_PURPOSE, accept, deviceSeed), signer }, input.room)
+}
+
 /** What a wrap says of the key it holds: for whom, and for which epoch of which room. */
 export interface WrapInput {
   room: PublicKeyHex
@@ -169,21 +183,30 @@ export function openKeyWrap(wrap: unknown, seed: Uint8Array): Uint8Array | null 
 
 // The check of a control document.
 
-/** The room a control document names: its `issuer` for what the node's key signs, its body's `room` for a leave or a wrap. */
-function roomNamed(doc: Record<string, unknown>): unknown {
-  if (isRecord(doc.leave)) return doc.leave.room
-  if (isRecord(doc.wrap)) return doc.wrap.room
-  return doc.issuer
+/** The control documents a member's device signs, by the member that holds each one's body: its purpose, and whether the body names the person it speaks for. */
+const DEVICE_SIGNED = [
+  { member: 'leave', purpose: MEMBER_LEAVE_PURPOSE, forPerson: true },
+  { member: 'accept', purpose: MEMBER_ACCEPT_PURPOSE, forPerson: true },
+  { member: 'wrap', purpose: WRAP_PURPOSE, forPerson: false },
+] as const
+
+/** The body a device signed in `doc`, with what kind of document it makes it, or null for what the node's key signs. */
+function deviceSigned(doc: Record<string, unknown>): { body: Record<string, unknown>; purpose: ControlPurpose; forPerson: boolean } | null {
+  for (const { member, purpose, forPerson } of DEVICE_SIGNED) {
+    const body = doc[member]
+    if (isRecord(body)) return { body, purpose, forPerson }
+  }
+  return null
 }
 
-/** The device-signed check of a leave or a wrap, with the leave's person held to the signer's. */
-function deviceControl(doc: Record<string, unknown>, known: Known): ControlCheck {
-  const leaving = isRecord(doc.leave)
-  const body = leaving ? doc.leave : doc.wrap
-  const purpose: ControlPurpose = leaving ? MEMBER_LEAVE_PURPOSE : WRAP_PURPOSE
+/** The room a control document names: its `issuer` for what the node's key signs, its body's `room` for a leave, an accept or a wrap. */
+const roomNamed = (doc: Record<string, unknown>): unknown => deviceSigned(doc)?.body.room ?? doc.issuer
+
+/** The device-signed check of a leave, an accept or a wrap, with a leave's and an accept's person held to the signer's. */
+function deviceControl(doc: Record<string, unknown>, { body, purpose, forPerson }: NonNullable<ReturnType<typeof deviceSigned>>, known: Known): ControlCheck {
   const signed = checkSigned({ purpose, body, sig: doc.sig as SignatureHex, signer: doc.signer as SignerProof }, known.removals)
   if (!signed.ok) return signed
-  if (leaving && isRecord(body) && body.person !== signed.person) return { ok: false, reason: 'wrong-person' }
+  if (forPerson && body.person !== signed.person) return { ok: false, reason: 'wrong-person' }
   return { ok: true, purpose, person: signed.person, device: (doc.signer as SignerProof).device }
 }
 
@@ -194,10 +217,10 @@ function deviceControl(doc: Record<string, unknown>, known: Known): ControlCheck
  * 2. the room it names is `room` (`wrong-room`);
  * 3. for what the node's key signs (the open, a grant, a removal, an epoch), the signature of
  *    every field but `sig` verifies under `room` for the document's purpose (`bad-signature`);
- * 4. for a leave or a wrap, N1's `checkSigned` passes for the purpose `member-leave` or `wrap`,
- *    with `known.removals`, and its reason comes back as it is; a leave's `person` is the
- *    person who vouches for the device (`wrong-person`).
- * Whether a leave's or a wrap's person is a member is the roster's to say, not this check's.
+ * 4. for a leave, an accept or a wrap, N1's `checkSigned` passes for the purpose `member-leave`,
+ *    `member-accept` or `wrap`, with `known.removals`, and its reason comes back as it is; a
+ *    leave's and an accept's `person` is the person who vouches for the device (`wrong-person`).
+ * Whether that person is a member is the roster's to say, and this check never asks.
  */
 export function checkControl(doc: unknown, room: PublicKeyHex, known: Known): ControlCheck {
   if (!isRecord(doc)) return { ok: false, reason: 'malformed' }
@@ -205,7 +228,8 @@ export function checkControl(doc: unknown, room: PublicKeyHex, known: Known): Co
   const own = isPublicKey(named) ? named : room
   if (relayClientMessageProblems({ type: 'put-control', id: 0, room: own, control: doc }).length > 0) return { ok: false, reason: 'malformed' }
   if (named !== room) return { ok: false, reason: 'wrong-room' }
-  if (isRecord(doc.leave) || isRecord(doc.wrap)) return deviceControl(doc, known)
+  const byDevice = deviceSigned(doc)
+  if (byDevice !== null) return deviceControl(doc, byDevice, known)
   const purpose = doc.purpose as ControlPurpose
   if (!verifiesUnder(room, purpose, bodyOf(doc, 'sig'), doc.sig)) return { ok: false, reason: 'bad-signature' }
   return { ok: true, purpose, person: null, device: null }
@@ -220,32 +244,73 @@ interface Standing {
   role: MemberRole | null
 }
 
+/** What a grant, a removal or a leave says about a person: at which number, and the role it gives, null for none. */
+interface Claim extends Standing {
+  person: PublicKeyHex
+}
+
 /** Of two claims of one number about one person, the one that holds ranks lower: a removal or a leave, then `view`, then `edit`. */
 const rankOf = (role: MemberRole | null): number => (role === null ? 0 : role === 'view' ? 1 : 2)
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
-/** One claim about `person` at the number `seq`: it holds over a lower number, and at one number by its rank. */
-function stand(standings: Map<PublicKeyHex, Standing>, person: unknown, seq: unknown, stamp: unknown, role: MemberRole | null): void {
-  if (!isPublicKey(person) || !isNumber(seq)) return
+/** One claim about a person: it holds over a lower number, and at one number by its rank. */
+function stand(standings: Map<PublicKeyHex, Standing>, { person, seq, stamp, role }: Claim): void {
   const held = standings.get(person)
   if (held !== undefined && (held.seq > seq || (held.seq === seq && rankOf(held.role) <= rankOf(role)))) return
-  standings.set(person, { seq, stamp: String(stamp), role })
+  standings.set(person, { seq, stamp, role })
 }
 
-/** What a room's log leaves beside its members' standings: the epoch, and the highest number of the node's key. */
+/**
+ * What a room's log says of one person's accepting: the numbers of their grants, the grants
+ * their accepts name, and the highest number a removal or a leave of theirs gave up, -1 for none.
+ */
+interface Taking {
+  grants: Set<number>
+  accepts: number[]
+  ended: number
+}
+
+/** What a room's log leaves beside its members' standings: the epoch, the highest number of the node's key, and each person's accepting. */
 interface Tally {
   epoch: number
   seq: number
+  takings: Map<PublicKeyHex, Taking>
 }
 
-/** What one checked document changes in the standings, the epoch and the highest number. */
-function applyControl(doc: Record<string, unknown>, purpose: ControlPurpose, standings: Map<PublicKeyHex, Standing>, tally: Tally): void {
-  if (isNumber(doc.seq)) tally.seq = Math.max(tally.seq, doc.seq)
-  if (purpose === MEMBER_GRANT_PURPOSE) stand(standings, doc.subject, doc.seq, doc.issued_at, doc.role as MemberRole)
-  else if (purpose === MEMBER_REMOVAL_PURPOSE) stand(standings, doc.subject, doc.seq, doc.issued_at, null)
-  else if (purpose === MEMBER_LEAVE_PURPOSE && isRecord(doc.leave)) stand(standings, doc.leave.person, doc.leave.grant, doc.leave.left_at, null)
-  else if (purpose === EPOCH_PURPOSE && typeof doc.epoch === 'number') tally.epoch = Math.max(tally.epoch, doc.epoch)
+function takingOf(tally: Tally, person: PublicKeyHex): Taking {
+  const held = tally.takings.get(person)
+  if (held !== undefined) return held
+  const made: Taking = { grants: new Set(), accepts: [], ended: -1 }
+  tally.takings.set(person, made)
+  return made
+}
+
+/** Whether the log says `person` took the node: an accept of theirs names a grant of theirs, above every removal and every leave of theirs. */
+function tookIt(tally: Tally, person: PublicKeyHex): boolean {
+  const taking = tally.takings.get(person)
+  return taking?.accepts.some((grant) => taking.grants.has(grant) && grant > taking.ended) === true
+}
+
+/** The claim a grant, a removal or a leave makes, or null for a document that makes none. */
+function claimOf(doc: RoomControl): Claim | null {
+  if ('leave' in doc) return { person: doc.leave.person, seq: doc.leave.grant, stamp: doc.leave.left_at, role: null }
+  if (!('purpose' in doc)) return null
+  if (doc.purpose === MEMBER_GRANT_PURPOSE) return { person: doc.subject, seq: doc.seq, stamp: doc.issued_at, role: doc.role }
+  return doc.purpose === MEMBER_REMOVAL_PURPOSE ? { person: doc.subject, seq: doc.seq, stamp: doc.issued_at, role: null } : null
+}
+
+/** What one document that passed `checkControl` changes in the standings, the epoch, the highest number and the accepting. */
+function applyControl(doc: RoomControl, standings: Map<PublicKeyHex, Standing>, tally: Tally): void {
+  if ('accept' in doc) takingOf(tally, doc.accept.person).accepts.push(doc.accept.grant)
+  if ('seq' in doc) tally.seq = Math.max(tally.seq, doc.seq)
+  if ('epoch' in doc) tally.epoch = Math.max(tally.epoch, doc.epoch)
+  const claim = claimOf(doc)
+  if (claim === null) return
+  stand(standings, claim)
+  const taking = takingOf(tally, claim.person)
+  if (claim.role === null) taking.ended = Math.max(taking.ended, claim.seq)
+  else taking.grants.add(claim.seq)
 }
 
 /**
@@ -255,26 +320,30 @@ function applyControl(doc: Record<string, unknown>, purpose: ControlPurpose, sta
  * removals and the leaves that pass `checkControl` with `known.removals`, the highest number
  * holds: a grant's and a removal's `seq`, and the `grant` a leave names. At one number a removal
  * or a leave holds over a grant, and of two grants `view` holds over `edit`, so the answer is the
- * same in every order, and no time is compared. A document that fails its check, and a second
- * open, change nothing. The epoch is the highest an epoch document started, 0 for none, and
- * `seq` the highest number a statement of the node's key carries. Members come owner first,
- * then by the number of the grant that holds, then by key.
+ * same in every order, and no time is compared. A member has accepted when an accept of theirs
+ * that passes its check names a grant of theirs, above every removal and every leave of theirs;
+ * the owner needs none. A document that fails its check, and a second open, change nothing.
+ * The epoch is the highest an epoch document started, 0 for none, and `seq` the highest number a
+ * statement of the node's key carries. Members come owner first, then by the number of the
+ * grant that holds, then by key.
  */
 export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known: Known): Roster | null {
   const [first, ...rest] = controls
   const opened = checkControl(first, room, known)
   if (!opened.ok || opened.purpose !== ROOM_OPEN_PURPOSE) return null
   const open = first as RoomOpen
+  const owner = open.subject
   const standings = new Map<PublicKeyHex, Standing>()
-  stand(standings, open.subject, open.seq, open.issued_at, 'edit')
-  const tally: Tally = { epoch: 0, seq: 0 }
+  stand(standings, { person: owner, seq: open.seq, stamp: open.issued_at, role: 'edit' })
+  const tally: Tally = { epoch: 0, seq: 0, takings: new Map() }
   for (const doc of rest) {
     const check = checkControl(doc, room, known)
-    if (check.ok && check.purpose !== ROOM_OPEN_PURPOSE) applyControl(doc as Record<string, unknown>, check.purpose, standings, tally)
+    if (check.ok && check.purpose !== ROOM_OPEN_PURPOSE) applyControl(doc as RoomControl, standings, tally)
   }
   const members: RosterMember[] = []
-  for (const [person, { role, seq, stamp }] of standings) if (role !== null) members.push({ person, role, seq, since: stamp })
-  const owner = open.subject
+  for (const [person, { role, seq, stamp }] of standings) {
+    if (role !== null) members.push({ person, role, seq, since: stamp, accepted: person === owner || tookIt(tally, person) })
+  }
   members.sort((a, b) => Number(b.person === owner) - Number(a.person === owner) || a.seq - b.seq || (a.person < b.person ? -1 : 1))
   return { room, node: open.node, owner, epoch: tally.epoch, seq: tally.seq, members }
 }
