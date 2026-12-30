@@ -158,6 +158,7 @@ function blockStatements(db: DatabaseSync) {
 function deviceStatements(db: DatabaseSync) {
   const add = db.prepare('INSERT INTO devices (person, device, statement, first_seen_at) VALUES (?, ?, ?, ?) ON CONFLICT (person, device) DO NOTHING')
   const readAll = db.prepare('SELECT statement AS document FROM devices WHERE person = ? ORDER BY first_seen_at, device')
+  const kept = db.prepare('SELECT 1 FROM devices WHERE person = ? AND device = ?')
   const known = db.prepare('SELECT 1 FROM authors WHERE author = ? UNION ALL SELECT 1 FROM devices WHERE person = ? LIMIT 1')
   const addRemoval = db.prepare('INSERT INTO removals (person, device, removal, received_at) VALUES (?, ?, ?, ?) ON CONFLICT (person, device) DO NOTHING')
   const readRemovals = db.prepare('SELECT removal AS document FROM removals WHERE person = ? ORDER BY received_at, device')
@@ -167,6 +168,8 @@ function deviceStatements(db: DatabaseSync) {
     /** Keeps the first statement seen for a person's device. Answers whether this one was stored. */
     putDevice: (person: string, device: string, statement: Uint8Array, at: string) => Number(add.run(person, device, statement, at).changes) > 0,
     devicesOf: (person: string) => documents(rowsOf(readAll, person)),
+    /** Whether a statement is kept for this device of the person. */
+    deviceKept: (person: string, device: string) => kept.get(person, device) !== undefined,
     /** Whether the person is an author here, or one of their devices has signed something kept here. */
     personKnown: (person: string) => known.get(person, person) !== undefined,
     /** Keeps the first removal of a device, which is permanent. Answers whether this one was stored. */

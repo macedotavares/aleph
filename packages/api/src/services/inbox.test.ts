@@ -354,6 +354,46 @@ describe('a copied request', () => {
   })
 })
 
+describe('a computer that reads its inbox', () => {
+  const statementsOf = (person: Party, on = instance) => {
+    const listed = on.signers.devicesOf(person.key)
+    return listed.ok ? listed.value.statements : []
+  }
+
+  it('is listed among its person’s computers from then on, though it signed nothing the instance keeps', () => {
+    // Ana's desktop claimed her name. Her laptop has signed nothing here.
+    expect(statementsOf(ana)).toEqual([anaDesktop.proof.statement])
+    expect(inboxOf(ana, anaLaptop)).toEqual([])
+    // Both were first seen at the same second, so the list goes by their keys.
+    expect(statementsOf(ana)).toEqual([anaLaptop.proof.statement, anaDesktop.proof.statement])
+    // A second read notes nothing more, and the statement counts toward her bytes as every other does.
+    const held = instance.store.countHeld(ana.key).bytes
+    expect(inboxOf(ana, anaLaptop)).toEqual([])
+    expect(statementsOf(ana)).toHaveLength(2)
+    expect(instance.store.authorRow(ana.key)?.bytes).toBe(held)
+    expect(held).toBeGreaterThan(new TextEncoder().encode(JSON.stringify(anaLaptop.proof.statement)).byteLength)
+  })
+
+  it('is noted for no request the instance refused', () => {
+    const asked = readOf({ by: anaLaptop, domain: 'other.example' })
+    expect(instance.inbox.read(ana.key, asked, AT)).toEqual(refused('wrong-domain'))
+    expect(instance.inbox.read(ana.key, readOf({ by: anaLaptop, at: AT - 6 * MINUTE }), AT)).toEqual(refused('expired'))
+    expect(instance.inbox.read(ana.key, readOf({ by: caiLaptop }), AT)).toEqual(refused('wrong-person'))
+    expect(statementsOf(ana)).toEqual([anaDesktop.proof.statement])
+    expect(statementsOf(cai)).toEqual([])
+  })
+
+  it('reads all the same when its person’s bytes take no statement more, and is not listed', () => {
+    const held = invitationOf()
+    expect(leave(held)).toEqual(answered('stored'))
+    const full = newInstance({ bytes_per_author: instance.store.countHeld(ana.key).bytes }, instance.store)
+    expect(inboxOf(ana, anaLaptop, full)).toEqual([held])
+    expect(statementsOf(ana, full)).toEqual([anaDesktop.proof.statement])
+    // A computer listed already reads as before.
+    expect(inboxOf(ana, anaDesktop, full)).toEqual([held])
+  })
+})
+
 describe('deleting an invitation', () => {
   it('deletes the one the request names, and leaves a later one that took its place', () => {
     const first = invitationOf()

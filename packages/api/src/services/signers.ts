@@ -68,6 +68,23 @@ export function makeSigners(store: Store, limits: InstanceLimits) {
      * device, and answers whether it was. A caller holds its person to the quota (`quotaOf`).
      */
     noteDevice: (proof: SignerProof, at: number): boolean => store.putDevice(proof.statement.issuer, proof.device, bytesOf(proof.statement), stampOf(at)),
+    /**
+     * Keeps the statement of a device whose request the instance answered and kept nothing of: a
+     * computer that only reads its person's inbox signs nothing else here, and whoever shares with
+     * the person wraps an invitation for the computers listed (`devicesOf`). The statement counts
+     * toward its person's bytes as every other does. A request that keeps nothing is never refused
+     * for quota, so a statement that would take its person past their bytes is left out, and the
+     * person's bytes are counted only for a device seen for the first time. Answers whether it was kept.
+     */
+    noteReader(proof: SignerProof, at: number): boolean {
+      const { issuer } = proof.statement
+      if (store.deviceKept(issuer, proof.device)) return false
+      const statement = bytesOf(proof.statement)
+      if (store.countHeld(issuer).bytes + statement.byteLength > limits.bytes_per_author) return false
+      const kept = store.putDevice(issuer, proof.device, statement, stampOf(at))
+      store.countHeld(issuer)
+      return kept
+    },
     storeRemoval: (path: DeviceAddress, body: unknown, at: number) => storeRemoval(store, limits, path, body, at),
     /** The statements seen for a person and the removals held, both empty for someone the instance never saw. */
     devicesOf: (person: PublicKeyHex): ServiceResult<DevicesAnswer> =>

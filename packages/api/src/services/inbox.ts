@@ -4,7 +4,9 @@
 // its box's and the number of its wraps), a count for each inbox and one for each sender's key,
 // and the keys the operator barred. Reading and
 // deleting take a request a device signs. A request is answered once: its fingerprint is noted
-// until its time has passed, so a copy of one is refused while it is fresh and after.
+// until its time has passed, so a copy of one is refused while it is fresh and after. A read
+// notes the statement of the computer that signed it, so that a computer which only reads its
+// inbox is listed among its person's (`readDevices`) and the next invitation is wrapped for it.
 //
 // A sender must not learn from the instance that the person deleted an invitation, since a
 // decline and a block both leave "hasn't accepted yet" with the sender
@@ -135,9 +137,13 @@ function readInbox(services: Services, person: PublicKeyHex, body: unknown, at: 
   const { store, signers } = services
   const checked = checkInboxRead(body, { removals: signers.removalsFor(body) })
   if (!checked.ok) return refuse(checked.reason)
-  const { read } = body as InboxReadRequest
+  const { read, signer } = body as InboxReadRequest
   if (read.person !== person) return refuse('address-mismatch')
-  return once(services, checked, read, at, () => inboxBytes(store.inboxOf(person)))
+  return once(services, checked, read, at, () => {
+    // A computer that only reads signs nothing the instance keeps, and would be listed for no sender to wrap for.
+    signers.noteReader(signer, at)
+    return inboxBytes(store.inboxOf(person))
+  })
 }
 
 /**

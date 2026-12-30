@@ -213,7 +213,9 @@ GET /v1/blocks/<ana>/<row>/tree
 
 The answer lists the statements of the computers that have signed something the
 instance accepted for the person, and the removals it holds. Both lists are
-empty for someone it never saw.
+empty for someone it never saw. A computer that has read its person's inbox is
+listed too, though the instance keeps nothing of a request to read (The inbox,
+The two requests).
 
 Someone who shares a node with the person reads this list to learn which
 computers an invitation is wrapped for ([shared-node.md](shared-node.md), The
@@ -730,7 +732,18 @@ use at any time.
 
 A read then answers every invitation in the inbox, each as the bytes that were
 verified, in the order they arrived. It answers the whole inbox at once, which
-`invitations_per_inbox` keeps small. A delete removes the invitation it names
+`invitations_per_inbox` keeps small.
+
+**A read notes the computer that signed it.** A phone, or a second computer
+approved with the code words, may sign nothing else on the instance, and
+`readDevices` would never list it, so no sender would wrap an invitation for it.
+So the instance keeps the device statement of a request to read that it
+answered, as it keeps the statement of a block's signer, and the statement
+counts toward the person's `bytes_per_author`. A read is never refused for
+quota: when the statement would take the person past their bytes it is left
+out, and the read is answered all the same. A request the instance refused
+notes nothing. A computer listed this way opens the invitations made after its
+first read. For one made before, it has no wrap. A delete removes the invitation it names
 and answers `deleted`, or `unchanged` when the inbox holds none from that sender
 for that room, or holds one signed at another time.
 
