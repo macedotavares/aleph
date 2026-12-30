@@ -42,6 +42,7 @@ import {
   testActor,
   type Member,
 } from './sharing/test-support.js'
+import { nodeDir } from './sharing/node-store.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -360,4 +361,98 @@ describe('a node a person joined on one of their computers', () => {
     }
     expect(b.notes).toEqual([])
   }, 90_000)
+})
+
+describe('a node its owner stops sharing on one computer while another runs', () => {
+  /** How `one` holds the trip plan: what its index keeps of the sharing, its places, and whether a document of it runs. */
+  const held = (one: Computer): { shared: number; places: string[]; trashed: boolean; live: boolean; files: boolean } => {
+    const { db } = ctxOf(one)
+    const count = (table: string): number => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get() as number
+    return {
+      shared: count('shared_nodes') + count('shared_rooms') + count('shared_blocks'),
+      places: db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(TRIP) as string[],
+      trashed: db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TRIP) !== undefined,
+      live: one.service.peek(TRIP) !== null,
+      files: existsSync(nodeDir(present(ctxOf(one).indexDir), TRIP)),
+    }
+  }
+  const TEXTS = ['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map']
+  const texts = (one: Computer): Array<string | undefined> => [TRIP, FERRY, PACK, MAPS].map((id) => text(one, id))
+
+  /** Ana's two computers with the trip plan shared from the desktop, and the laptop holding its document and its key. */
+  async function shared(): Promise<{ desktop: Computer; laptop: Computer; dirs: readonly [string, string] }> {
+    const made = await twoComputers()
+    const { desktop, laptop } = made
+    expect(await desktop.service.share(TRIP)).toEqual({ ok: true })
+    const room = desktop.service.peek(TRIP)?.state.room ?? ''
+    await until('the laptop’s index holds the shared node', () => holdsShared(laptop))
+    await until('the laptop holds the node’s document and its key', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsNodeKey(laptop, room))
+    return made
+  }
+
+  it('is the person’s own again on both, with every row, and what is typed after crosses as any row’s does', async () => {
+    const { desktop, laptop, dirs } = await shared()
+    expect(await desktop.service.network({ do: 'stop', node: TRIP })).toMatchObject({ ok: true })
+    const own = held(desktop)
+    expect(own).toMatchObject({ shared: 0, trashed: false, live: false, files: false })
+    expect(own.places).toHaveLength(1)
+    await until('the laptop holds the node as Ana’s own, and lets its document go', () => JSON.stringify(held(laptop)) === JSON.stringify(own))
+    typeOn(desktop, FERRY, 'Book the early ferry')
+    await until('the laptop reads the desktop’s words', () => text(laptop, FERRY) === 'Book the early ferry')
+    typeOn(laptop, PACK, 'Pack the tide tables')
+    await until('the desktop reads the laptop’s words', () => text(desktop, PACK) === 'Pack the tide tables')
+    // And it stays so: past the folder's next polls, no computer has taken a row away.
+    await new Promise((done) => setTimeout(done, 12_000))
+    for (const one of [desktop, laptop]) {
+      expect(texts(one)).toEqual(['Trip plan', 'Book the early ferry', 'Pack the tide tables', 'The harbour map'])
+      expect(held(one)).toEqual(own)
+      expect(one.notes).toEqual([])
+    }
+    for (const dir of dirs) {
+      expect(readFileSync(join(dir, 'home.org'), 'utf8')).toContain('Book the early ferry')
+      expect(existsSync(join(dir, sharedFile(TRIP)))).toBe(false)
+      expect(existsSync(join(dir, manifest(TRIP)))).toBe(false)
+    }
+    // Shared again, as an undo of the stop does, it reaches the laptop as a node shared for the first time does.
+    expect(await desktop.service.share(TRIP)).toEqual({ ok: true })
+    const room = desktop.service.peek(TRIP)?.state.room ?? ''
+    await until('the laptop’s index holds the shared node again', () => holdsShared(laptop))
+    await until('the laptop holds the node’s document and its new key', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsNodeKey(laptop, room))
+    for (const one of [desktop, laptop]) expect(texts(one)).toEqual(['Trip plan', 'Book the early ferry', 'Pack the tide tables', 'The harbour map'])
+  }, 180_000)
+
+  it('is the person’s own on a computer that was off through the stop, which opens no document of it at its start', async () => {
+    const { desktop, laptop, dirs } = await shared()
+    const { actor } = laptop
+    computers.splice(computers.indexOf(laptop), 1)
+    await laptop.service.stop()
+    laptop.session.close()
+    expect(await desktop.service.network({ do: 'stop', node: TRIP })).toMatchObject({ ok: true })
+    const own = held(desktop)
+    typeOn(desktop, FERRY, 'Book the early ferry')
+    await until('the desktop’s file holds the node as Ana’s own', () => readFileSync(join(dirs[0], 'home.org'), 'utf8').includes('Book the early ferry'))
+    await until('the laptop’s copy of the folder holds it too', () => readFileSync(join(dirs[1], 'home.org'), 'utf8').includes('Book the early ferry'))
+    const again = await startComputer(all(), 'laptop', dirs[1], anaLaptop, { holdsPersonKey: false, devices: () => [anaDesktop.key, anaTablet.key] }, actor)
+    await again.service.settle()
+    await until('the laptop holds the node as Ana’s own', () => JSON.stringify(held(again)) === JSON.stringify(own))
+    expect(texts(again)).toEqual(['Trip plan', 'Book the early ferry', 'Pack the maps', 'The harbour map'])
+    typeOn(again, PACK, 'Pack the tide tables')
+    await until('the desktop reads the laptop’s words', () => text(desktop, PACK) === 'Pack the tide tables')
+    expect(held(desktop)).toEqual(own)
+    expect(again.notes).toEqual([])
+  }, 120_000)
+
+  it('is in the Trash on both when the stop was a delete, with every row under it', async () => {
+    const { desktop, laptop } = await shared()
+    expect(await desktop.service.network({ do: 'stop', node: TRIP, trash: true })).toMatchObject({ ok: true })
+    const gone = held(desktop)
+    expect(gone).toMatchObject({ shared: 0, trashed: true, live: false, files: false })
+    await until('the laptop holds the node in its Trash, and lets its document go', () => JSON.stringify(held(laptop)) === JSON.stringify(gone))
+    await new Promise((done) => setTimeout(done, 12_000))
+    for (const one of [desktop, laptop]) {
+      expect(texts(one)).toEqual(TEXTS)
+      expect(held(one)).toEqual(gone)
+      expect(one.notes).toEqual([])
+    }
+  }, 120_000)
 })

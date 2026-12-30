@@ -867,7 +867,7 @@ function windowBridge(): SharedBridge {
   const store = windowSharedNodes()
   return {
     ...sharedIpc,
-    nodes: () => Promise.resolve(store.roles()),
+    nodes: () => Promise.resolve(store.liveRoles()),
     onChanged: store.subscribe,
   }
 }
@@ -891,7 +891,7 @@ export function windowReplica(): SharedReplica {
  * write. Where no node is shared, nothing is asked.
  */
 export function writeAtKey(ops: readonly OutlineOp[]): void {
-  if (windowSharedNodes().roles().size === 0) return
+  if (windowSharedNodes().liveRoles().size === 0) return
   const made: MadeRow[] = []
   const texts: Array<{ id: string; content: string }> = []
   for (const op of ops) {

@@ -76,7 +76,7 @@ const request = (n: number, title: string, from: NetworkPerson = BEA): NetworkRe
   from,
 })
 
-const EMPTY: SharingState = { nodes: [], joins: [], requests: [], people: [] }
+const EMPTY: SharingState = { nodes: [], joins: [], requests: [], people: [], ended: [] }
 let tell: (state: Partial<SharingState>) => void = () => undefined
 let calls: NetworkAction[] = []
 let answer: NetworkAnswer = { ok: true }

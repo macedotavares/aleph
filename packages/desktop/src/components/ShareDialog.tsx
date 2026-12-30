@@ -9,12 +9,17 @@
 // Nothing takes effect before that press. Copying a
 // link is another way on, at the actions' left, and leaves the window open, so
 // the invitation it made shows in the list. A member who isn't the owner sees
-// the members and one button, which closes it.
+// the members, the button that closes it, and Leave….
+//
+// Ending the sharing asks first, in a window that takes this one's place
+// (`EndSharingDialog.tsx`, SN4 step 3): the owner takes someone out by the
+// button on their line, and stops sharing the node by Stop sharing….
 
 import { useEffect } from 'react'
 import type { MemberRole, PublicKeyHex } from '@aleph/shared'
 import { useShareDialog, type ShareWindow } from '../hooks/useShareDialog.js'
-import { NOT_SHARED_YET, dropPerson, fullHandle, personName } from '../lib/network-words.js'
+import { LEAVE_BUTTON, NOT_SHARED_YET, STOP_SHARING_BUTTON, dropPerson, fullHandle, personName, removePerson } from '../lib/network-words.js'
+import { openEnding } from '../lib/sharing-dialogs.js'
 import { CANCEL_INVITATION, COPY_LABEL, INVITATION_LINE, NAME_LABEL, ROLE_LABELS, SHARE_SENTENCE, roleChoice, shareTitle } from '../lib/sharing-words.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -43,7 +48,7 @@ function RoleChoice({ share, person, name, role }: { share: ShareWindow; person:
 }
 
 /** Who is in the node, whoever waits for Share, and the invitations nobody used yet. */
-function SharePeople({ share }: { share: ShareWindow }) {
+function SharePeople({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
   const { people, picked, invitations } = share
   if (people.length + picked.length + invitations.length === 0) return null
   return (
@@ -53,6 +58,14 @@ function SharePeople({ share }: { share: ShareWindow }) {
           <PersonLine name={person.name} handle={person.handle} note={person.note} />
           <span className="share-standing">
             {'role' in person ? <RoleChoice share={share} person={person.key} name={person.name} role={person.role} /> : person.standing}
+            {'role' in person && (
+              <RemoveButton
+                title={removePerson(person.name)}
+                onClick={() => {
+                  if (!share.sharing) openEnding({ how: 'remove', node: nodeId, person: person.key, name: person.name })
+                }}
+              />
+            )}
           </span>
         </li>
       ))}
@@ -86,7 +99,7 @@ function SharePeople({ share }: { share: ShareWindow }) {
   )
 }
 
-function ShareBody({ share }: { share: ShareWindow }) {
+function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
   return (
     <>
       <p>{SHARE_SENTENCE}</p>
@@ -96,7 +109,7 @@ function ShareBody({ share }: { share: ShareWindow }) {
         </div>
       )}
       {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} onDone={share.shareAll} />}
-      <SharePeople share={share} />
+      <SharePeople share={share} nodeId={nodeId} />
       {share.line !== null && (
         <p key={share.line} className="share-line" role="status">
           {share.line}
@@ -128,15 +141,35 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
           {title}
         </span>
       }
-      body={<ShareBody share={share} />}
+      body={<ShareBody share={share} nodeId={nodeId} />}
       confirmLabel={share.waits ? 'Share' : share.owner ? 'Done' : 'Close'}
       confirmDisabled={share.waits && !share.canShare}
       cancelLabel={share.waits ? 'Cancel' : null}
       cancelDisabled={share.sharing}
       other={
         share.owner ? (
-          <Button disabled={!share.canCopy} onClick={share.copy}>
-            {COPY_LABEL}
+          <>
+            <Button disabled={!share.canCopy} onClick={share.copy}>
+              {COPY_LABEL}
+            </Button>
+            {share.ends === 'stop' && (
+              <Button
+                disabled={share.sharing}
+                onClick={() => {
+                  openEnding({ how: 'stop', node: nodeId })
+                }}
+              >
+                {STOP_SHARING_BUTTON}
+              </Button>
+            )}
+          </>
+        ) : share.ends === 'leave' ? (
+          <Button
+            onClick={() => {
+              openEnding({ how: 'leave', node: nodeId })
+            }}
+          >
+            {LEAVE_BUTTON}
           </Button>
         ) : undefined
       }

@@ -258,19 +258,15 @@ describe('the node’s key on the owner’s computers (D23)', () => {
     owner.close()
     await until('Bea’s computer heard the removal', () => node.roster()?.members.some((one) => one.person === bea.key) === false)
 
-    // Removed, her computer is refused the room when it comes back, hears no wrap, and opens none it kept or is handed.
-    b.offline()
-    b.online()
-    await until('Bea’s computer was refused the room', () => b.notes.includes('[sharing] relay: not-allowed'))
-    await b.service.idle()
-    expect(node.keys.node).toBeNull()
+    // Removed, her computer lets the node go and keeps a copy (`frozen-copy.test.ts`): it opens no wrap it kept or is handed.
+    await until('Bea’s computer let the node go', () => b.service.peek(TRIP) === null)
     for (const wrap of stored(room)) {
       expect(await b.actor.openOwnerWrap(wrap, room)).toBeNull()
       node.hear({ type: 'owner-wrap', room, wrap })
     }
     await b.service.idle()
     expect(node.keys.node).toBeNull()
-    expect(await b.service.invite(TRIP)).toEqual({ ok: false, reason: 'not-owner' })
+    expect((await b.service.invite(TRIP)).ok).toBe(false)
     expect(a.notes).toEqual([])
   }, 60_000)
 

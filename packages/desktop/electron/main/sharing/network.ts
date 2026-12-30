@@ -25,12 +25,11 @@
 // close the two are in time. It takes no new content key, since they go on
 // reading: from its place in the room's log on, the relay and every member's
 // Aleph refuse what someone who can view writes. Taking a person out of a
-// node isn't here: it waits for SN4.
+// node, leaving one and stopping its sharing are `endings.ts`'s (SN4 step 3).
 
 import { makeMemberGrant, nextSeq } from '@aleph/identity'
 import {
   plainInline,
-  type MemberGrant,
   type MemberRole,
   type NetworkAction,
   type NetworkAnswer,
@@ -48,6 +47,9 @@ import type { LiveNode } from './node.js'
 import type { People } from './people.js'
 import { labelsOf } from './projection.js'
 
+/** What ends someone's time in a node, or the node's sharing. */
+export type EndingAction = Extract<NetworkAction, { do: 'remove' | 'leave' | 'stop' }>
+
 /** The relay's word that a room's owner named this person. */
 export type Granted = Extract<RelayServerMessage, { type: 'granted' }>
 
@@ -64,6 +66,8 @@ export interface NetworkHost {
   follow: (word: Granted) => void
   /** Takes a node that waits off this computer: it stops, and its files go. */
   drop: (node: LiveNode) => Promise<void>
+  /** Takes someone out of a node, leaves one, or stops sharing one (`endings.ts`). */
+  end: (action: EndingAction) => Promise<NetworkAnswer>
   changed: () => void
 }
 
@@ -90,14 +94,14 @@ export function shownMembers(node: LiveNode, members: ReadonlyArray<{ person: Pu
   })
 }
 
-/** The owner's statements about people that the relay hasn't taken yet, oldest first. */
-const waitingGrants = (node: LiveNode): MemberGrant[] => node.state.pending.filter((control): control is MemberGrant => 'role' in control)
-
-/** What each person in the node may do, as the owner last said it: the roster's word, then that of the statements still on their way to the relay. */
+/**
+ * What each person in the node may do, as the owner last said it: the roster of the room's log and of the statements
+ * still on their way to the relay, placed by their numbers. Someone whose removal waits is no member here.
+ */
 export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: MemberRole }> {
-  const roles = new Map((node.roster()?.members ?? [{ person: node.state.owner, role: 'edit' as const }]).map(({ person, role }) => [person, role]))
-  for (const { subject, role } of waitingGrants(node)) roles.set(subject, role)
-  return [...roles].map(([person, role]) => ({ person, role }))
+  const { state, host } = node
+  const said = node.rosters.said(state.room, state.controls, state.pending, host.removals())
+  return (said?.members ?? [{ person: state.owner, role: 'edit' as const }]).map(({ person, role }) => ({ person, role }))
 }
 
 /**
@@ -106,7 +110,7 @@ export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: 
  * one person the higher number holds, so two changes of one second have an order, and a clock that runs ahead on
  * another of the owner's computers changes nothing (docs/formats/shared-node.md, The numbers of the node's key).
  */
-const signedNext = (node: LiveNode): { seq: number; at: number } => ({ seq: nextSeq(node.roster(), node.state.pending), at: node.host.clock() })
+export const signedNext = (node: LiveNode): { seq: number; at: number } => ({ seq: nextSeq(node.roster(), node.state.pending), at: node.host.clock() })
 
 /** Queues what the owner says about the node's people, in one write, and sends it. */
 function say(node: LiveNode, ...controls: RoomControl[]): void {
@@ -176,6 +180,7 @@ export class Network {
   private change(action: Exclude<NetworkAction, { do: 'find' }>): NetworkAnswer | Promise<NetworkAnswer> {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
+    if (action.do === 'remove' || action.do === 'leave' || action.do === 'stop') return this.host.end(action)
     return action.do === 'unblock' ? this.unblock(action.person) : this.answer(action)
   }
 

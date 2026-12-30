@@ -21,7 +21,8 @@
 //
 //   state   `found`, the files or the workspace's document name the node and
 //           this computer holds no document of it; `open`, its document and
-//           keys are here.
+//           keys are here; `ended`, it is no longer shared with this person,
+//           and its rows are a copy that stays as it is (rule 19).
 //   role    this person's role in the room, `edit` or `view`.
 //   owner   the owner's person key.
 //
@@ -32,7 +33,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
+import { isRelayUrl, plainInline, type MemberRole, type PublicKeyHex, type SharedEnding, type SharedNodeManifest } from '@aleph/shared'
 import { forgetShared, setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
@@ -83,6 +84,11 @@ function writeManifest(folder: string, nodeId: string, manifest: SharedNodeManif
     `${JSON.stringify({ v: 1, node: manifest.node, relay: manifest.relay, opened_at: manifest.opened_at }, null, 2)}\n`,
   )
   return true
+}
+
+/** The manifest of a node its owner stopped sharing, removed from `folder` where this computer writes the folder's files. */
+export function removeManifest(folder: string, nodeId: string, writes: boolean): void {
+  if (writes) rmSync(join(folder, SETTINGS_DIR, manifestName(nodeId)), { force: true })
 }
 
 /**
@@ -165,12 +171,13 @@ export function foundNodes(db: Database): FoundNode[] {
   return rows.filter((row) => HEX_KEY.test(row.room) && isRelayUrl(row.relay))
 }
 
-/** The shared nodes the index holds, out of the Trash, whose document this computer doesn't hold: one statement, by the placements' index. */
+/** The shared nodes the index holds, out of the Trash, whose document this computer doesn't hold and waits for: one statement, by the placements' index. A copy of a node no longer shared waits for none. */
 export function awaitedNodes(db: Database): string[] {
   return statement(
     db,
     `SELECT p.block_id FROM placements p LEFT JOIN shared_nodes n ON n.node_id = p.block_id
-     WHERE p.parent_id = ? AND n.state IS NOT 'open' AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.block_id`,
+     WHERE p.parent_id = ? AND n.state IS NOT 'open' AND n.state IS NOT 'ended' AND p.block_id NOT IN (SELECT block_id FROM trash)
+     ORDER BY p.block_id`,
     { pluck: true },
   ).all(SHARED_BLOCK_ID) as string[]
 }
@@ -227,6 +234,25 @@ export function setSharedNode(db: Database, row: SharedNodeRow): void {
   // Whose the node is may have changed, which a transaction keeps its read of (`../db/shared-rows.ts`).
   forgetShared(db)
   setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt })
+}
+
+/**
+ * The shared node `nodeId` marked as no longer shared with this person (docs/plans/network.md, rule 19): its rows stay
+ * in the index and in its file as a copy that takes no change (`../services/shared-guard.ts`). Its room stays too, so a
+ * start asks the relay once whether the node is shared with them again (`foundNodes`).
+ */
+export function markEnded(db: Database, nodeId: string): void {
+  statement(db, "UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(nodeId)
+}
+
+/** The copies the index holds of nodes no longer shared with this person, out of the Trash, each with its name as plain text and who shared it. */
+export function endedNodes(db: Database): SharedEnding[] {
+  const rows = statement(
+    db,
+    `SELECT n.node_id AS node, n.owner, b.content FROM shared_nodes n JOIN blocks b ON b.id = n.node_id
+     WHERE n.state = 'ended' AND n.node_id NOT IN (SELECT block_id FROM trash) ORDER BY n.node_id`,
+  ).all() as Array<{ node: string; owner: string | null; content: string }>
+  return rows.map(({ node, owner, content }) => ({ node, owner, title: plainInline(content.split('\n')[0] ?? '').trim() }))
 }
 
 /** Who hears that another of the person's computers named a shared node's room in a workspace's index: the sharing service. */

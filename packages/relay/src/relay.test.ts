@@ -585,7 +585,7 @@ describe('the node’s key for its owner (D23)', () => {
     // Removed, Bea's computer is refused the room, and hears nothing with the refusal.
     const removed = await device(beaLaptop)
     removed.send({ type: 'follow', room, control: 0, record: 0 })
-    expect((await removed.drain()).map((m) => m.type)).toEqual(['error'])
+    expect((await removed.drain()).map((m) => m.type)).toEqual(['control', 'error'])
     expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
     expect(await removed.drain()).toEqual([])
     expect(await bea.drain()).toEqual([])

@@ -12,6 +12,7 @@ import type {
   NetworkAnswer,
   NetworkFailure,
   NetworkPerson,
+  SharedEnding,
   SharedJoin,
   SharedNodeDetails,
   SharingResult,
@@ -65,6 +66,8 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     /** The shared nodes this computer holds no document of yet. */
     awaited: [] as string[],
     joins: [] as SharedJoin[],
+    /** The copies Ana keeps of nodes no longer shared with her. */
+    ended: [] as SharedEnding[],
     /** The people Ana shares with, and who each handle names at the instance. */
     people: [] as NetworkPerson[],
     handles: {} as Record<string, NetworkPerson>,
@@ -77,7 +80,7 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     asked: [] as string[],
     /** The main process sends every window the state, whole. */
     emit: () => {
-      for (const listener of listeners) listener({ nodes: fake.nodes, joins: fake.joins, requests: [], people: fake.people })
+      for (const listener of listeners) listener({ nodes: fake.nodes, joins: fake.joins, requests: [], people: fake.people, ended: fake.ended })
     },
     openLink: (link: string) => {
       for (const listener of linkListeners) listener(link)
@@ -222,7 +225,7 @@ export async function show(open?: () => void) {
   await identityCalls.refresh()
   await publishedCalls.state()
   followSharing()
-  if (current !== null && [current.nodes, current.joins, current.people].some((held) => held.length > 0)) current.emit()
+  if (current !== null && [current.nodes, current.joins, current.people, current.ended].some((held) => held.length > 0)) current.emit()
   render(<SharingDialogs />)
   await settle()
   if (open !== undefined) {

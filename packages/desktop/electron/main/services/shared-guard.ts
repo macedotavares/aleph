@@ -23,7 +23,7 @@
 // the delete is refused in words of its own (backlog #2229).
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_NODE_STAYS, SHARED_NOT_YET, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_ENDED, SHARED_NODE_STAYS, SHARED_NOT_YET, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
@@ -38,9 +38,18 @@ interface Db {
 /** What a refused gesture says: the toast's words, which the window matches (`src/lib/shared-lock.ts`). */
 export { SHARED_NOT_YET }
 
-/** Refuses a gesture on `ids`, in the words for what this person may do: someone who can only view one of them is told that. */
+/** Refuses a gesture on `ids`, in the words for what this person may do: a copy no longer shared with them says so, and someone who can only view is told that. */
 function refuse(db: Database, ...ids: string[]): never {
+  if (ids.some((id) => standingOf(db, id)?.state === 'ended')) throw AppError.invalidInput(SHARED_ENDED)
   throw AppError.invalidInput(ids.some((id) => sharedLockOf(db, id) === 'none') ? SHARED_VIEW_ONLY : SHARED_NOT_YET)
+}
+
+/** How the index holds the shared node `id` is a block of: this person's role in it, and `ended` once it is no longer shared with them. Null for a block that isn't shared. */
+function standingOf(db: Database, id: string): { role: string | null; state: string } | null {
+  const node = sharedNodeOf(db, id)
+  if (node === null) return null
+  const held = statement(db, 'SELECT role, state FROM shared_nodes WHERE node_id = ?').get(node) as { role: string | null; state: string } | undefined
+  return held ?? { role: null, state: 'found' }
 }
 
 /** Refuses a delete of a shared node itself, or of the last place it has in this person's outline, whatever they may do in it. */
@@ -51,13 +60,13 @@ function refuseDelete(): never {
 /**
  * What changes the shared block `id` takes: `text`, a change to its text and
  * to the rows under it, for a member who can edit; `none`, for a member who
- * can view. Null for a block that isn't shared, which takes every change.
+ * can view, and for a copy of a node no longer shared with this person. Null
+ * for a block that isn't shared, which takes every change.
  */
 export function sharedLockOf(db: Database, id: string): SharedLock | null {
-  const node = sharedNodeOf(db, id)
-  if (node === null) return null
-  const role = statement(db, 'SELECT role FROM shared_nodes WHERE node_id = ?', { pluck: true }).get(node) as string | null | undefined
-  return role === 'view' ? 'none' : 'text'
+  const held = standingOf(db, id)
+  if (held === null) return null
+  return held.role === 'view' || held.state === 'ended' ? 'none' : 'text'
 }
 
 const passing = new WeakMap<Database, number>()

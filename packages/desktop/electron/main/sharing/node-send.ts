@@ -43,6 +43,7 @@ import { makeOwnerWrap } from '@aleph/identity'
 import type { PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { sayAccepted } from './accepted.js'
 import { checkpointFrame, sealRecord } from './envelope.js'
+import { epochRefused } from './removal.js'
 import type { LiveNode } from './node.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
 
@@ -72,10 +73,12 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
     const opening = isOpen(control)
     const answer = await client.request(opening ? { type: 'open', room: state.room, control } : { type: 'put-control', room: state.room, control })
     if (later(answer)) return false
-    await node.enqueue(() => {
+    await node.enqueue(async () => {
       if (state.pending[0] === control) state.pending.shift()
       if (answer.ok) node.addControl(answer.n, node.seen, control)
       else if (!(opening && answer.code === 'room-exists')) node.host.note('control', answer.code)
+      // An epoch the relay refused was started first by another of the owner's computers (`removal.ts`).
+      if (!answer.ok && 'purpose' in control && control.purpose === 'epoch') await epochRefused(node, control.epoch)
       if (opening) {
         // An open the relay holds already was this computer's own, sent before a line dropped: the follow brings it back with its number.
         state.opened = true
@@ -84,6 +87,8 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
       }
       node.settleRole()
       node.save()
+      // A document of this computer's own took its place in the log, as one heard does: a removal that landed after another computer's epoch is owed a key of its own (`standing.ts`).
+      await node.host.stand(node, false)
     })
   }
 }
@@ -173,6 +178,8 @@ function checkpointDue(node: LiveNode): boolean {
   const { state, keys } = node
   if (node.waiting || node.checkpointRefused || !allSent(node)) return false
   if (keys.node !== null && !state.seeded) return true
+  // A new epoch's checkpoint, once the room is in it (D27).
+  if (state.rekeyed !== undefined && node.writing()?.epoch === state.rekeyed) return true
   return state.since.records >= CHECKPOINT_RECORDS || state.since.bytes >= CHECKPOINT_BYTES
 }
 
@@ -230,6 +237,7 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
         ? { records: 0, bytes: 0 }
         : { records: Math.max(0, state.since.records - built.since.records), bytes: Math.max(0, state.since.bytes - built.since.bytes) }
     state.seeded = true
+    if (state.rekeyed !== undefined && state.rekeyed <= writing.epoch) delete state.rekeyed
     node.acked(answer.n, 0)
     state.since = after
     node.seed.remove()

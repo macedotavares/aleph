@@ -155,8 +155,8 @@ function wrapNoteOf(doc: unknown): { epoch: number; recipient: PublicKeyHex; kin
 /**
  * Adds a control document to `room`'s log: a grant, a removal, an epoch, a leave, an accept or
  * a wrap that passes its check (D24 to D27), put by whom `mayPutControl` allows. A grant to someone
- * new is held to the room's members, and every document to the room's bytes. A grant answers
- * the person's knock in the same write.
+ * new is held to the room's members, and every document to the room's bytes. An epoch is the
+ * one after the room's own. A grant answers the person's knock in the same write.
  */
 export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<{ n: number; records: number; purpose: ControlPurpose }> {
   const found = roomOf(ctx, room)
@@ -174,6 +174,10 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   const subject = (doc as { subject?: PublicKeyHex }).subject
   if (check.purpose === 'member-grant' && subject !== undefined && !isMember(roster, subject) && (roster?.members.length ?? 0) >= limits.members) {
     return refuse('too-many-members', `A room has at most ${limits.members} members here.`)
+  }
+  // An epoch follows the room's own, one at a time: of two of the owner's computers that start one at the same moment, the first holds.
+  if (check.purpose === 'epoch' && (doc as { epoch: number }).epoch !== (roster?.epoch ?? 0) + 1) {
+    return refuse('stale-epoch', 'An epoch document starts the epoch after the room’s own.')
   }
   const bytes = bytesOf(doc)
   if (row.bytes + bytes.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
@@ -353,6 +357,18 @@ export function ownerWrapsFor(ctx: RoomContext, caller: Caller, room: PublicKeyH
 /** The documents of the room's control log after `from`, as stored. */
 export const controlsAfter = (ctx: RoomContext, room: PublicKeyHex, from: number) =>
   ctx.store.controls(room, from).map((control) => ({ n: control.n, records: control.records, control: parse(control.document) }))
+
+/**
+ * The documents after `from` that ended `person`'s time in `room`: each removal the room's key signed about them, and
+ * each leave of their own. A device refused at its follow is handed them, so it acts on what was signed and never on
+ * the relay's refusal alone (SN4 step 3). Someone the room never named is handed none.
+ */
+export const endingsFor = (ctx: RoomContext, room: PublicKeyHex, person: PublicKeyHex, from: number) =>
+  controlsAfter(ctx, room, from).filter(({ control }) => {
+    if (!isRecord(control)) return false
+    if (control['purpose'] === 'member-removal') return control['subject'] === person
+    return isRecord(control['leave']) && control['leave']['person'] === person
+  })
 
 /** A stored record as it travels: its envelope, and its sealed bytes as base64. */
 export const recordOut = (record: { envelope: Uint8Array; sealed: Uint8Array }) => ({

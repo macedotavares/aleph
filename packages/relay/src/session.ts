@@ -23,6 +23,7 @@ import {
 import {
   answerFor,
   controlsAfter,
+  endingsFor,
   knock,
   knocksOf,
   mayFollow,
@@ -176,6 +177,10 @@ function makeHandlers(hub: Hub) {
     follow(session, caller, m) {
       const allowed = mayFollow(ctx, caller, m.room)
       if (!allowed.ok) {
+        // Someone who was a member hears what ended it, as it was signed, before the refusal.
+        if (allowed.code === 'not-allowed')
+          for (const control of endingsFor(ctx, m.room, caller.person, m.control))
+            hub.deliver(session.line, { type: 'control', room: m.room, ...control } as RelayServerMessage)
         fail(session, allowed, { room: m.room })
         // A person the owner turned away hears why, however long after the answer they ask again.
         const answered = allowed.code === 'not-allowed' ? answerFor(ctx, m.room, caller.person) : undefined

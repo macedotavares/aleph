@@ -57,7 +57,7 @@ function mainProcess() {
     calls,
     send: (nodes: SharedNodeDetails[]) =>
       act(async () => {
-        for (const callback of heard) callback({ nodes, joins: [], requests: [], people: [] })
+        for (const callback of heard) callback({ nodes, joins: [], requests: [], people: [], ended: [] })
         await new Promise((resolve) => setTimeout(resolve, 10))
       }),
   }

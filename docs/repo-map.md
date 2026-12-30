@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1278, most imported first.
+Showing 50 of 1280, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 294 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -42,10 +42,10 @@ Showing 50 of 1278, most imported first.
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 24 files
+- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 23 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
-- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 22 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
@@ -123,12 +123,13 @@ Showing 25 of 152, most imported first.
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 13 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
 - `signAs` (function) packages/identity/src/statements.ts, 11 files
-- `checkSignedProfile` (function) packages/identity/src/profile.ts, 8 files
+- `checkSignedProfile` (function) packages/identity/src/profile.ts, 9 files
 - `isRecord` (function) packages/identity/src/shapes.ts, 8 files
 - `signingBytes` (function) packages/identity/src/shapes.ts, 8 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
 - `checkSigned` (function) packages/identity/src/statements.ts, 6 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 6 files
+- `roleOf` (function) packages/identity/src/shared-node.ts, 6 files
 - `verifyStatement` (function) packages/identity/src/statements.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
@@ -143,7 +144,6 @@ Showing 25 of 152, most imported first.
 - `makeDeviceStatement` (function) packages/identity/src/statements.ts, 4 files
 - `proofOf` (const) packages/identity/src/vector-parties.ts, 4 files
 - `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
-- `removalOf` (const) packages/identity/src/vector-parties.ts, 4 files
 
 ## packages/api
 
@@ -167,7 +167,7 @@ Showing 15 of 66, most imported first.
 
 ## packages/relay
 
-Showing 15 of 38, most imported first.
+Showing 15 of 39, most imported first.
 
 - `RelayConfig` (interface) packages/relay/src/config.ts, 3 files
 - `RelayStore` (type) packages/relay/src/store.ts, 3 files
@@ -212,15 +212,15 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2455, most imported first.
+Showing 60 of 2472, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 188 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 190 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
+- `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
-- `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 18 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 17 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
@@ -228,9 +228,9 @@ Showing 60 of 2455, most imported first.
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
+- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
-- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 13 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
@@ -243,6 +243,7 @@ Showing 60 of 2455, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
+- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 10 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 10 files
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
@@ -250,6 +251,7 @@ Showing 60 of 2455, most imported first.
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
+- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 9 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 9 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 9 files
@@ -264,7 +266,6 @@ Showing 60 of 2455, most imported first.
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
-- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 8 files
 - `WorkspaceJobs` (interface) packages/desktop/electron/main/workspace-jobs.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
@@ -273,28 +274,27 @@ Showing 60 of 2455, most imported first.
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
-- `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 8 files
 
 ## packages/desktop/src
 
-Showing 60 of 2592, most imported first.
+Showing 60 of 2609, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 61 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 56 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 41 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 31 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 34 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 22 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 21 files
+- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
-- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 19 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
@@ -312,6 +312,7 @@ Showing 60 of 2592, most imported first.
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
@@ -331,11 +332,10 @@ Showing 60 of 2592, most imported first.
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 11 files
+- `Command` (type) packages/desktop/src/services/history/types.ts, 10 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
-- `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files

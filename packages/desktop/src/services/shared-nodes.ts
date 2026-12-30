@@ -16,17 +16,25 @@
 // before the answer to anything the window asks, the workspace's status
 // among them: what the window draws of the workspace holds it already.
 
-import type { MemberRole, NetworkPerson, NetworkRequest, SharedJoin, SharedNodeDetails, SharingState } from '@aleph/shared'
+import type { MemberRole, NetworkPerson, NetworkRequest, SharedEnding, SharedJoin, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { sharingIpc, type SharingSource } from '../lib/shared-ipc.js'
 
 const NOTHING_SHARED: ReadonlyMap<string, MemberRole> = new Map()
-const NOTHING: SharingState = { nodes: [], joins: [], requests: [], people: [] }
+const NOTHING: SharingState = { nodes: [], joins: [], requests: [], people: [], ended: [] }
+
+/** `was` while it names `nodes` with their roles, else a new map of them. */
+function sameOrNew(was: ReadonlyMap<string, MemberRole>, nodes: ReadonlyArray<{ node: string; role: MemberRole }>): ReadonlyMap<string, MemberRole> {
+  if (nodes.length === was.size && nodes.every(({ node, role }) => was.get(node) === role)) return was
+  return nodes.length === 0 ? NOTHING_SHARED : new Map(nodes.map(({ node, role }) => [node, role]))
+}
 
 /** What the main process last said of sharing in this window. */
 export class SharedNodesStore {
   private details = new Map<string, SharedNodeDetails>()
   private state: SharingState = NOTHING
   private held: ReadonlyMap<string, MemberRole> = NOTHING_SHARED
+  private live: ReadonlyMap<string, MemberRole> = NOTHING_SHARED
+  private copies = new Map<string, SharedEnding>()
   private readonly listeners = new Set<() => void>()
   private version = 0
 
@@ -42,16 +50,19 @@ export class SharedNodesStore {
   take(state: SharingState): void {
     this.state = state
     this.details = new Map(state.nodes.map((node) => [node.node, node]))
-    const { held } = this
-    if (state.nodes.length !== held.size || state.nodes.some(({ node, role }) => held.get(node) !== role))
-      this.held = state.nodes.length === 0 ? NOTHING_SHARED : new Map(state.nodes.map(({ node, role }) => [node, role]))
+    this.copies = new Map(state.ended.map((ended) => [ended.node, ended]))
+    this.live = sameOrNew(this.live, state.nodes)
+    // A copy of a node no longer shared with this person is read as one they can view: its rows take no change.
+    this.held = sameOrNew(this.held, [...state.nodes, ...state.ended.map(({ node }) => ({ node, role: 'view' as const }))])
     this.emit()
   }
 
   private forget(): void {
     this.state = NOTHING
     this.details = new Map()
+    this.copies = new Map()
     this.held = NOTHING_SHARED
+    this.live = NOTHING_SHARED
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -61,8 +72,19 @@ export class SharedNodesStore {
     }
   }
 
-  /** The shared nodes by block id, each with what this person may do in it: the same map until one is shared or let go, or that changes. */
+  /**
+   * The shared nodes by block id, each with what this person may do in it, and the copies they keep of nodes no longer
+   * shared with them, which they can view: the same map until one is shared or let go, or that changes.
+   */
   readonly roles = (): ReadonlyMap<string, MemberRole> => this.held
+
+  /** The shared nodes this computer holds a document of, without the copies: what a window opens a copy of the document for. */
+  readonly liveRoles = (): ReadonlyMap<string, MemberRole> => this.live
+
+  /** The copy this person keeps of `node`, which is no longer shared with them; undefined for any other node. */
+  endedOf(node: string): SharedEnding | undefined {
+    return this.copies.get(node)
+  }
 
   /** Moves with every state the main process sends. */
   readonly changes = (): number => this.version

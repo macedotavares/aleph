@@ -14,7 +14,7 @@ import { ANCHOR_BLOCK_IDS, ROOT_BLOCK_ID, generateKeyBetween, now as clockNow } 
 import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
-import { fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
+import { fillSharedBlocks, fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { AppError, type Ctx } from './context.js'
 import { reconcileLibraryFiling } from './library-filing.js'
@@ -77,6 +77,25 @@ export function sharedHomePlace(ctx: Ctx, nodeId: string): { parent: string; pos
  */
 export function moveHomeToShared(ctx: Ctx, nodeId: string, room?: SharedRoom): string[] {
   return ctx.db.transaction(() => runSteps(moveHomeToSharedSteps(ctx, nodeId, room)))()
+}
+
+/**
+ * The inverse of `moveHomeToShared`, for a node its owner stops sharing (docs/plans/shared-node.md, SN4 step 3): its
+ * place under the Shared node goes, so its heading is written at its first place in the outline again and its file
+ * leaves `shared/`, its blocks leave `shared_blocks`, and the index forgets its room. The caller holds the
+ * transaction and has lifted the guard. The blocks that left. False for a node that isn't a shared node.
+ */
+export function moveHomeFromShared(ctx: Ctx, nodeId: string): string[] | false {
+  const { db } = ctx
+  if (sharedNodeOf(db, nodeId) !== nodeId) return false
+  statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(nodeId, SHARED_BLOCK_ID)
+  // Its places in the outline are its own again: one alone is no clone, and the Library files it as any node.
+  reconcileLibraryFiling(ctx, nodeId)
+  const { left } = fillSharedBlocks(db)
+  statement(db, 'DELETE FROM shared_nodes WHERE node_id = ?').run(nodeId)
+  statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(nodeId)
+  ctx.requestOrgSync()
+  return left
 }
 
 /** What a row under a node being adopted is: the node's own, the workspace's own, or the workspace's own in the Trash. */

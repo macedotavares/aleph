@@ -142,7 +142,10 @@ export function formatCardPicture(picture: CardPicture | null | undefined, field
 
 /** `:CARD_PICTURE:` read back: its source, the field's key, and whether it fits; null for text it doesn't know. */
 export function parseCardPicture(text: string | null | undefined): { source: CardPictureSource; fieldKey: string | null; fit: boolean } | null {
-  const words = (text ?? '').trim().split(/\s+/).filter(w => w !== '')
+  const words = (text ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w !== '')
   const fit = words[words.length - 1]?.toLowerCase() === PICTURE_FIT
   if (fit) words.pop()
   const head = words[0]?.toLowerCase()
@@ -199,9 +202,10 @@ export function viewChangeTravels(before: BlockView | null | undefined, after: B
   const was = before ?? NO_VIEW
   const now = after ?? NO_VIEW
   if (formatViewWhere(was.where) !== formatViewWhere(now.where) || was.hideDone !== now.hideDone) return false
-  const sameSort = was.sort === null || now.sort === null
-    ? was.sort === now.sort
-    : was.sort.by === now.sort.by && was.sort.propertyId === now.sort.propertyId && was.sort.desc === now.sort.desc
+  const sameSort =
+    was.sort === null || now.sort === null
+      ? was.sort === now.sort
+      : was.sort.by === now.sort.by && was.sort.propertyId === now.sort.propertyId && was.sort.desc === now.sort.desc
   return !sameSort || was.groupPropertyId !== now.groupPropertyId
 }
 
@@ -222,12 +226,7 @@ export function restingView(blockId: string): BlockView {
 export function isRestingView(blockId: string, view: BlockView | null | undefined): boolean {
   if (blockId !== LIBRARY_BLOCK_ID) return isNoView(view)
   if (view == null) return false
-  return (
-    view.sort !== null &&
-    view.sort.by === RESTING_SORT.by &&
-    view.sort.desc === RESTING_SORT.desc &&
-    isNoView({ ...view, sort: null })
-  )
+  return view.sort !== null && view.sort.by === RESTING_SORT.by && view.sort.desc === RESTING_SORT.desc && isNoView({ ...view, sort: null })
 }
 
 /**
@@ -321,7 +320,10 @@ export function formatViewSort(sort: ViewSort, fieldKey: string | null): string 
 
 /** `:SORT:` read back: the key, the field's drawer key, the direction. */
 export function parseViewSort(text: string): { by: ViewSortKey; fieldKey: string | null; desc: boolean } | null {
-  const words = text.trim().split(/\s+/).filter(w => w !== '')
+  const words = text
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w !== '')
   const desc = words[words.length - 1]?.toLowerCase() === 'desc'
   if (desc) words.pop()
   else if (words[words.length - 1]?.toLowerCase() === 'asc') words.pop()
@@ -382,7 +384,7 @@ export const SHOW_NONE = 'none'
  * field, comma-separated; `none` when it is empty.
  */
 export function formatViewShow(path: boolean, fieldKeys: readonly string[]): string {
-  const items = [...(path ? [SHOW_PATH] : []), ...fieldKeys.map(k => `field ${k}`)]
+  const items = [...(path ? [SHOW_PATH] : []), ...fieldKeys.map((k) => `field ${k}`)]
   return items.length === 0 ? SHOW_NONE : items.join(', ')
 }
 
@@ -391,7 +393,10 @@ export function parseViewShow(text: string): { path: boolean; fieldKeys: string[
   let path = false
   const fieldKeys: string[] = []
   for (const item of text.split(',')) {
-    const words = item.trim().split(/\s+/).filter(w => w !== '')
+    const words = item
+      .trim()
+      .split(/\s+/)
+      .filter((w) => w !== '')
     const head = words[0]?.toLowerCase()
     if (head === SHOW_PATH && words.length === 1) path = true
     else if (head === 'field' && words.length === 2 && !fieldKeys.includes(present(words[1]))) fieldKeys.push(present(words[1]))

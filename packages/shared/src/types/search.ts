@@ -216,24 +216,20 @@ export const THIS_NODE_LABELS: Readonly<Record<ThisNode, string>> = {
 }
 
 /** The tree with each "this" named by its block, or `missing` where there is none. */
-export function resolveThisNodes(
-  node: FilterNode,
-  resolve: (which: ThisNode) => string | null,
-  missing: string,
-): FilterNode {
+export function resolveThisNodes(node: FilterNode, resolve: (which: ThisNode) => string | null, missing: string): FilterNode {
   switch (node.kind) {
     case 'all':
     case 'any':
-      return { ...node, children: node.children.map(c => resolveThisNodes(c, resolve, missing)) }
+      return { ...node, children: node.children.map((c) => resolveThisNodes(c, resolve, missing)) }
     case 'not':
       return { ...node, child: resolveThisNodes(node.child, resolve, missing) }
     case 'relation':
       return isThisNode(node.target) ? { ...node, target: resolve(node.target) ?? missing } : node
     case 'property':
-      return node.values.some(v => isThisNode(v.refBlockId))
+      return node.values.some((v) => isThisNode(v.refBlockId))
         ? {
             ...node,
-            values: node.values.map(v => (isThisNode(v.refBlockId) ? { ...v, refBlockId: resolve(v.refBlockId) ?? missing } : v)),
+            values: node.values.map((v) => (isThisNode(v.refBlockId) ? { ...v, refBlockId: resolve(v.refBlockId) ?? missing } : v)),
           }
         : node
     default:
@@ -392,9 +388,7 @@ export function meaningUnderNot(node: FilterNode): boolean {
 }
 
 /** A tag filter's op and tags; absent, an empty `has-any`, which matches nothing. */
-export function tagFilterParts(
-  node: Extract<FilterNode, { kind: 'tag' }>,
-): { op: TagOp; tags: string[] } {
+export function tagFilterParts(node: Extract<FilterNode, { kind: 'tag' }>): { op: TagOp; tags: string[] } {
   return { op: node.op ?? 'has-any', tags: node.tags ?? [] }
 }
 

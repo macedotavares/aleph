@@ -3,6 +3,7 @@ import type { Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, textOpLabels, type TextOp, now } from '@aleph/shared'
 import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
+import { applyEndSharing } from './end-sharing-step.js'
 import { applySharedText } from './shared-text-step.js'
 
 type Dir = 'undo' | 'redo'
@@ -125,6 +126,7 @@ const HANDLERS: Handlers = {
       await svc.trashBlock(cmd.blockId)
     }
   },
+  endSharing: (svc, cmd, dir) => applyEndSharing(svc, cmd, dir),
   restoreFromTrash: async (svc, cmd, dir, rebase) => {
     if (cmd.relinked === undefined && cmd.from === undefined) {
       if (dir === 'undo') await svc.trashBlock(cmd.blockId)

@@ -194,6 +194,15 @@ export class People {
     return this.cards.get(person) ?? null
   }
 
+  /**
+   * A card `person` wrote in a node this person stops sharing, kept for this run where their instance gave none:
+   * shared with them again, as an undo of the stop does, the node names them at once.
+   */
+  keepCard(person: PublicKeyHex, profile: SignedProfile): void {
+    const card = cardOf(profile, person)
+    if (card !== null && !this.cards.has(person)) this.cards.set(person, card)
+  }
+
   declined(person: PublicKeyHex, room: PublicKeyHex): boolean {
     return this.kept.get(person)?.declined.includes(room) === true
   }

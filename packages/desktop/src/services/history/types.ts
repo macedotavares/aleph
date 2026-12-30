@@ -1,5 +1,42 @@
-import type { ConnectionStep, OriginChange, OutlineEditAnswer, OwnTagRole, RelinkedFromTrash, TagTextBy, TrashValueFrom } from '@aleph/shared'
-import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow, SetFieldReceipt, SetFieldRequest } from '@aleph/shared'
+import type {
+  ConnectionStep,
+  MemberRole,
+  OriginChange,
+  OutlineEditAnswer,
+  OwnTagRole,
+  PublicKeyHex,
+  RelinkedFromTrash,
+  TagTextBy,
+  TrashValueFrom,
+} from '@aleph/shared'
+import type {
+  BlockWithPlacement,
+  PasteReceipt,
+  RelabelReceipt,
+  AddedTag,
+  ClearedTemplateMark,
+  FieldAddress,
+  SetTagTaskResult,
+  TaskBoxChange,
+  TaskFieldSnapshot,
+  RepeatReceipt,
+  BlockKind,
+  BoundFieldRow,
+  DissolvedLibraryNode,
+  TaskState,
+  PromotedAdhocKey,
+  NodeNames,
+  PropertyDefinitionPatch,
+  TagFieldSettingPatch,
+  SearchQuery,
+  BlockView,
+  RestoreReceipt,
+  HiddenBlockField,
+  DateRepeatChange,
+  RemovedRow,
+  SetFieldReceipt,
+  SetFieldRequest,
+} from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -64,6 +101,12 @@ export type Command =
       blockType?: string | null
     }
   | { kind: 'trashBlock'; blockId: string }
+  /**
+   * A node's owner ended its sharing (docs/plans/network.md, rule 20): took people out of it (`remove`), stopped
+   * sharing it, or deleted it, which stops sharing it and sends it to the Trash. Undo brings the node back from the
+   * Trash where it went there, and shares it again with `people`, each as they were. Redo ends it again.
+   */
+  | { kind: 'endSharing'; node: string; how: 'remove' | 'stop' | 'delete'; people: Array<{ person: PublicKeyHex; role: MemberRole }> }
   // An empty row the caret left, gone for good (it held nothing for the
   // Trash to keep): undo makes it again as it was; redo takes it again.
   // A block brought back from the Trash view (TV1): undo puts it back in the trash.

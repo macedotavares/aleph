@@ -33,12 +33,13 @@ import {
 import type { Database } from 'better-sqlite3'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
-import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { sharedRoomOf } from '../db/shared-rows.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
+import { unsharedElsewhere } from './unshared.js'
+import { Endings } from './endings.js'
 import { Joins, landJoin, lostRows } from './join.js'
-import { LineWatch, type SystemSignals } from './line-watch.js'
-import { adoptOwnNodes, awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
+import { LineWatch } from './line-watch.js'
+import { adoptOwnNodes, awaitedNodes, endedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
@@ -55,59 +56,19 @@ import {
   type NodeKeys,
   type NodeState,
 } from './node-store.js'
-import { LiveNode, type NodeHost, type SharingEvent } from './node.js'
+import { LiveNode, type NodeHost } from './node.js'
 import { People } from './people.js'
-import { relayClient, type Dial, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { relayClient, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode } from './rows.js'
+import type { SharingDeps } from './service-deps.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
+import { standing } from './standing.js'
 import { openSharedDocument, peersIn } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
 import { laterBy, offerVersions } from './versions.js'
 
 export type { SharingEvent } from './node.js'
-
-export interface SharingDeps {
-  /** Sharing is on in this run (`gate.ts`). */
-  on: boolean
-  /** The identity service's actor: this computer as it signs, null when it can't. */
-  actor: () => Promise<Actor | null>
-  /** The open workspace's context, null with none open. */
-  getCtx: () => Ctx | null
-  /** The open workspace's folder. */
-  folder: () => string | null
-  /** Whether this computer writes the folder's files now (D11). */
-  writesFiles: () => boolean
-  /** The relay new nodes are shared through, null with none set (D40). */
-  relayUrl: () => string | null
-  /**
-   * A node the workspace's document named was made in the index, from its room: the entries that
-   * place it in the outline waited for the block, and the session reads them again now. Absent,
-   * they are read at the session's next look at the folder.
-   */
-  placed?: () => void
-  /** `asWindow(NO_WINDOW, fn)`, handed in because this folder imports nothing of `ipc`. */
-  asNoWindow: <T>(fn: () => T) => T
-  /** Tells the windows the index changed. */
-  announce: () => void
-  /** Sends an event to the windows. */
-  emit: (event: SharingEvent) => void
-  /** The jobs process's host, which builds the document of a node of many rows (`share.ts`); absent, every node is built here. */
-  jobs?: () => WorkspaceJobs | null
-  /** The rows from which a node's whole-document work leaves the main process's one go, where a test asks for fewer than `BIG_NODE_ROWS`. */
-  bigFrom?: number
-  clock?: () => number
-  dial?: Dial
-  wait?: Wait
-  /** What the system says of this computer's line out; absent in a test that needs none. */
-  system?: SystemSignals
-  /**
-   * Where the people this person met are kept, and their instance: the domain a handle with none is on, and whether this
-   * person holds a handle there, by which others can share with them.
-   */
-  people: { dir: string; home: () => string; held: () => boolean; fetch: typeof fetch }
-  /** Where a note goes: the console's warning, unless a test takes it. */
-  log?: (line: string) => void
-}
+export type { SharingDeps } from './service-deps.js'
 
 /** How long the removals this computer knows are read once for. */
 const REMOVALS_MS = 10_000
@@ -139,7 +100,7 @@ interface Attached {
   joins: Joins
   /** The person's other computers as the identity listed them at the last settle (D23). */
   devices: readonly PublicKeyHex[]
-  /** The shared nodes whose rooms this computer asked to follow with no document of its own, by their block ids (`followFound`). */
+  /** The rooms this computer asked to follow with no document of its own: a node shared anew has another, and is asked for again (`followFound`). */
   found: Set<string>
   /** The manifests this computer wrote, or found written, each by its node and what it holds (`writeManifests`). */
   manifests: Set<string>
@@ -150,7 +111,8 @@ interface Attached {
 const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
 
 /** Whether the windows are shown anything of `attached`: a node, a request to join, or someone this person knows. A workspace with neither tells them nothing as it opens or closes. */
-const shows = (attached: Attached): boolean => attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0
+const shows = (attached: Attached): boolean =>
+  attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0 || endedNodes(attached.db).length > 0
 
 export class SharingService {
   private attached: Attached | null = null
@@ -166,6 +128,26 @@ export class SharingService {
   private readonly clock: () => number
   private readonly wait: Wait
   private readonly lines: LineWatch | null
+
+  private readonly endings = new Endings({
+    nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
+    ctx: () => (this.deps.getCtx()?.indexDir === this.attached?.indexDir ? this.deps.getCtx() : null),
+    release: (node) => this.attached?.nodes.delete(node.id) === true,
+    unused: (relay) => {
+      this.dropUnused(relay)
+    },
+    changed: () => {
+      this.deps.announce()
+      this.deps.emit({ kind: 'changed' })
+    },
+    note: (what, code) => {
+      this.note(what, code)
+    },
+    deps: () => this.deps,
+    indexDir: () => this.attached?.indexDir ?? null,
+    client: (relay) => this.client(relay),
+    people: () => this.attached?.people ?? null,
+  })
 
   constructor(private readonly deps: SharingDeps) {
     this.clock = deps.clock ?? Date.now
@@ -208,6 +190,7 @@ export class SharingService {
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
     const attached = this.attached
     if (attached === null) return
+    await this.endings.letGo(ctx)
     this.settleManifests(attached)
     this.settleDevices(attached, actor)
     this.followFound(attached, ctx)
@@ -261,13 +244,14 @@ export class SharingService {
    * workspace with no such node reads one statement and no file.
    */
   private followFound(attached: Attached, ctx: Ctx): void {
-    const found = foundNodes(ctx.db).filter(({ node }) => !attached.found.has(node) && !attached.nodes.has(node) && !this.sharing.has(node))
+    const found = foundNodes(ctx.db).filter(({ node, room }) => !attached.found.has(room) && !attached.nodes.has(node) && !this.sharing.has(node))
     if (found.length === 0) return
     const kept = new Set(keptNodes(attached.indexDir))
     for (const { node, room, relay } of found) {
       // A node this computer keeps files for is opened from them, or noted when they don't open: it is never joined a second time.
-      if (kept.has(node)) continue
-      attached.found.add(node)
+      // One this person left, whose leave the relay doesn't hold yet, is not asked for again.
+      if (kept.has(node) || this.endings.owes(room)) continue
+      attached.found.add(room)
       attached.joins.find(node, room, relay)
     }
   }
@@ -326,13 +310,18 @@ export class SharingService {
         changed: () => {
           this.deps.emit({ kind: 'changed' })
         },
+        ended: (node) => {
+          this.endings.found(node)
+        },
       }),
     }
     this.attached = attached
+    await this.endings.finish(ctx, indexDir)
     offerVersions(attached)
     // A node whose share runs now is no leftover of a stop: its share makes it live.
     for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)
     attached.joins.start()
+    this.endings.start()
     return attached
   }
 
@@ -369,6 +358,7 @@ export class SharingService {
         if (relay !== null) this.attached?.joins.find(node, room, relay)
       },
       drop: (node) => this.drop(node),
+      end: (action) => this.endings.act(action),
       changed: () => {
         this.deps.emit({ kind: 'changed' })
       },
@@ -423,7 +413,8 @@ export class SharingService {
     const dir = nodeDir(attached.indexDir, id)
     const state = readNodeState(dir)
     // A share that stopped before its write landed left an index that never shared the node: its files go, whatever they hold.
-    if (state?.stage === 'sharing' && !isSharedNode(ctx.db, id)) {
+    // So did a node another of this person's computers un-shared while this one was off (`unshared.ts`).
+    if (state !== null && ((state.stage === 'sharing' && !isSharedNode(ctx.db, id)) || unsharedElsewhere(ctx.db, state, attached.actor.person))) {
       removeNodeFiles(dir)
       return
     }
@@ -520,6 +511,7 @@ export class SharingService {
       },
       pump,
       duty,
+      stand: standing(this.endings),
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
       bigFrom: this.deps.bigFrom ?? BIG_NODE_ROWS,
@@ -641,6 +633,7 @@ export class SharingService {
       [...(attached?.nodes.values() ?? [])].some((node) => node.state.relay === relay) ||
       attached?.joins.uses(relay) === true ||
       this.sharing.size > 0 ||
+      this.endings.uses(relay) ||
       this.listensTo(relay)
     if (used) return
     this.clients.get(relay)?.client.stop()
@@ -894,10 +887,10 @@ export class SharingService {
   /** What the windows are told at each change (`SharingState`), with no member's name: the router adds them from each node's cards. */
   async state(): Promise<SharingState> {
     const ready = await this.ready()
-    if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [] }
+    if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [], ended: [] }
     const { attached, ctx } = ready
     const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
-    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all() }
+    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list(ctx) }
   }
 
   /**
@@ -909,6 +902,11 @@ export class SharingService {
     const ctx = this.deps.getCtx()
     if (!ready.ok || ctx?.indexDir !== ready.attached.indexDir) return []
     return awaitedNodes(ctx.db)
+  }
+
+  /** How many documents this computer signed to leave a node, or to stop sharing one, still wait for a relay. */
+  async owed(): Promise<number> {
+    return (await this.ready()).ok ? this.endings.owed() : 0
   }
 
   private liveNode(nodeId: string): LiveNode | null {

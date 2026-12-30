@@ -7,13 +7,20 @@
 // as the person's own is given its home under the Shared node in the same transaction (`adoptSharedNode`): its
 // rows then read as their shared node's document's to keep, and the take leaves them and the lists under them as
 // they stand. The sharing service follows the room once the take has landed (`session/devices.ts`, `roomsTaken`).
+//
+// A take un-shares a node the same way round (docs/plans/shared-node.md, SN4 step 3): the computer that stopped
+// sharing it, or sent a copy it kept to the Trash, deleted the room's row and wrote the node's records back into the
+// workspace's document. Here the node's home leaves the Shared node first (`moveHomeFromShared`), so its rows read
+// as the workspace's own before the take's records are read, and the take writes them as any row's. Left shared
+// here, this computer's translator took the records out of the document again, and every computer lost the rows.
+// The sharing service lets the node's document go once the take has landed (`../sharing/unshared.ts`).
 
 import type { Database } from 'better-sqlite3'
 import { present, type DocumentEntry } from '@aleph/shared'
 import { setSharedRoom, sharedRoomOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
-import { adoptSharedNode, type AdoptedRow } from '../services/shared-home.js'
+import { adoptSharedNode, moveHomeFromShared, type AdoptedRow } from '../services/shared-home.js'
 import type { DocumentSide } from './document-side.js'
 import { SETTINGS, type DocumentReader } from './reader.js'
 
@@ -30,11 +37,20 @@ export interface Adopted {
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
+/**
+ * A node whose room the document no longer holds, and this index holds as shared, made the workspace's own again:
+ * its home leaves the Shared node and its room's row goes, in the take's transaction. Whether it was.
+ */
+function unshare(db: Database, side: DocumentSide, node: string): boolean {
+  if (side.settings(ROOMS, node).length > 0 || sharedRoomOf(db, node) === null) return false
+  return asSharing(db, () => moveHomeFromShared({ db, requestOrgSync: () => undefined }, node)) !== false
+}
+
 /** The room the document holds for `node` written into the index where it reads differently; whether it was. */
 function writeRoom(db: Database, side: DocumentSide, node: string): boolean {
   const value = side.settings(ROOMS, node)[0]?.value
   const [room, relay, openedAt] = [text(value?.['room']), text(value?.['relay']), text(value?.['opened_at'])]
-  // No take un-shares a node yet: a row the document holds none of, or half of, leaves the index's as it is.
+  // A row the document holds half of leaves the index's as it is.
   if (room === null || relay === null || openedAt === null) return false
   const had = sharedRoomOf(db, node)
   if (had !== null && had.room === room && had.relay === relay && had.openedAt === openedAt) return false
@@ -68,6 +84,10 @@ export function adoptRooms(db: Database, side: DocumentSide, rooms: ReadonlySet<
     return 'trashed'
   }
   for (const node of rooms) {
+    if (unshare(db, side, node)) {
+      adopted.settings++
+      continue
+    }
     if (writeRoom(db, side, node)) adopted.settings++
     if (sharedRoomOf(db, node) === null) continue
     const out = asSharing(db, () => adoptSharedNode(db, node, rowIs))
