@@ -793,6 +793,17 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(named(live, FILM, SUMMARY)).toEqual([TYPED])
     expect(trashRow(live, added)).toBeDefined()
   })
+
+  it('C17: a holder the version does not hold keeps the value typed into it since, once', () => {
+    const version = index(`${ROOT}${HOME}${definitions()}`)
+    const live = index(`${ROOT}${HOME}${filmAt(3)}${definitions()}`)
+    expect(named(live, FILM, SUMMARY)).toEqual([TYPED])
+    restoreVersion(live, version.db, FILM)
+    expect(named(live, FILM, SUMMARY)).toEqual([TYPED])
+    expect(one(live, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', TYPED)).toBe(1)
+    expect(rowsUnder(live, TYPED)).toEqual([SCENE])
+    expect(unnamed(live)).toBe(0)
+  })
 })
 
 // Backlog #96, step 9: what the walk through properties costs. A screen frame is 16 ms; a gesture's answer, 250 ms.

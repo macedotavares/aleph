@@ -479,8 +479,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       else leaving.push({ id: v.ref, from: heldFrom(live, id, v.ref) })
     }
   }
+  // A node the version doesn't hold keeps its tables as they are (`copyOwnTables` writes none), and every value with them.
+  const inBoth = (id: string) => exists(id) && rowsOf('version', id) !== null
   for (const id of retable) {
-    if (!exists(id)) continue
+    if (!inBoth(id)) continue
     planOldLines(id)
     planTypedSince(id)
   }
