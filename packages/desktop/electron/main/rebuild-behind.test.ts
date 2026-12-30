@@ -212,8 +212,8 @@ describe('the rebuild behind the window', () => {
   })
 })
 
-describe('a row taken from another computer just before the swap (#2031)', () => {
-  it('keeps its record while the open index holds an edit the files lack', async () => {
+describe('a row taken from another computer just before the swap (#2031, #2050)', () => {
+  it('comes back into the index and the files, and keeps its record, while the open index holds an edit the files lack', async () => {
     builtByAnotherLoad()
     const build = heldBuild()
     const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
@@ -237,6 +237,7 @@ describe('a row taken from another computer just before the swap (#2031)', () =>
       other.open()
       other.settle()
       other.store.takeOutbox()
+      const beforeHalf = readFileSync(home, 'utf8')
       // Another app is half way through a line: no save lands over it, so the index stays ahead of the files.
       writeFileSync(home, `${readFileSync(home, 'utf8')}*** Half a li`)
       const row = createBlock({ db, requestOrgSync: () => {} }, 'Buy oat milk', null, HOME, positionAfterLast(db, HOME)).block.id
@@ -247,12 +248,19 @@ describe('a row taken from another computer just before the swap (#2031)', () =>
       build.go()
       // The swapped index has no record of the files yet: the half line still holds the save back.
       await waitUntil(() => readOrgFileState(ctx().db)?.loadVersion !== 'load:0')
+      // The row the files missed is in the swapped index, under Home (#2050).
+      expect(ctx().db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(row, HOME), 'the row under Home').toBeDefined()
+      // The other app finishes: its half line goes, and the next save writes the row.
+      writeFileSync(home, beforeHalf)
+      updateBlock(ctx(), NOTE, 'Saved once the line went', null)
+      await waitUntil(() => readFileSync(home, 'utf8').includes('Buy oat milk'), 10_000)
       s.close()
       session = null
       other.take()
       otherWrote()
       expect(documentState(other.store).blocks[row], "the row's record").toBeDefined()
       expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row)).toBe('Buy oat milk')
+      expect(db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(row, HOME), "the other computer's row under Home").toBeDefined()
     } finally {
       other.close()
       db.close()

@@ -415,7 +415,7 @@ function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, { 
     ...(builtBy === undefined ? {} : { builtBy }),
     leftOut: run.left,
     ...(heldBack === true ? { heldBack } : {}),
-    ...(dropped === undefined || dropped.blocks.length === 0 ? {} : { dropped }),
+    ...(dropped === undefined || (dropped.blocks.length === 0 && dropped.missed === undefined) ? {} : { dropped }),
     unread: run.unread,
   }
 }

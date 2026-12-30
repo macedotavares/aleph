@@ -13,8 +13,7 @@ import { renderWorkspace } from '../electron/main/org-sync/sync.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import type { WorkspaceTexts } from '../electron/main/org-sync/reload-types.js'
 import { droppedBy, readLocalState } from '../electron/main/local-state.js'
-import { nameDropped } from '../electron/main/document/triggers.js'
-import { namedWhileWaiting } from '../electron/main/document/unplaced.js'
+import { followRebuild } from '../electron/main/document/missed-rows.js'
 import { throughFolder } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { WorkspaceDocument } from '../electron/main/document/document.js'
@@ -203,7 +202,9 @@ export function savedTexts(d: Device): WorkspaceTexts {
  * index held that the new one lacks is named for the record (`droppedBy`,
  * `nameDropped`), as the session names a rebuild's drops (#2031). `written`
  * keeps the names to Aleph's last write, as a rebuild that can't vouch for
- * the old index does (`lastWriteIds`).
+ * the old index does (`lastWriteIds`): what the files missed, when `written`
+ * is given, comes back from the record, and the rest is named for it
+ * (`followRebuild`), as the session follows a rebuild (#2031, #2050).
  */
 export function rebuiltFrom(
   d: Device,
@@ -214,10 +215,11 @@ export function rebuiltFrom(
   const was = present(readLocalState(old))
   const db = openDatabase(join(present(d.dir), `rebuilt-${String(builds++)}`))
   loadWorkspace(db, texts.text, { zone: hostTimeZone(), trash: texts.trash })
+  const dropped = droppedBy(db, was, written)
   d.doc.flush()
   d.ctx = { ...d.ctx, db }
   d.doc.reopened(db, intoIndex)
-  nameDropped(db, namedWhileWaiting(d.doc.store, droppedBy(db, was, written)))
+  followRebuild(db, d.doc.store, dropped, d.clock.now)
   old.close()
   settled(d)
 }

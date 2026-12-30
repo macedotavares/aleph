@@ -107,7 +107,7 @@ describe("a rebuild's drops reach the record, across two computers (#2031)", () 
       (a, b) => {
         const row = createBlock(b.ctx, 'Buy oat milk', null, HOME, positionAfterLast(b.ctx.db, HOME)).block.id
         settled(b)
-        // The drops named even so: the worst case, had the session's rule (`nameRebuilt`) been missing.
+        // The drops named even so: the worst case, had the session's rule (`settleRebuilt`) been missing.
         rebuiltFrom(b, savedTexts(a), { intoIndex: true })
         exchange([a, b])
         for (const d of [a, b]) {

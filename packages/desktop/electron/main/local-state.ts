@@ -15,7 +15,7 @@ import { settleCalendarTags } from './services/calendar-tags.js'
 import { keepLayout, layoutById } from './services/graph-kept.js'
 import { readRecords, recordFile, type LocalCopies } from './workspace-files.js'
 import { placeholders, quoteIdent } from './db/sql.js'
-import type { Dropped } from './document/triggers.js'
+import type { Dropped, Missed } from './document/triggers.js'
 import { readOrgFileRecords, type OrgFileRecord } from './org-file-state.js'
 
 /** What a load can't rebuild: the graph's node positions and image rows'
@@ -121,16 +121,32 @@ function readDirtyIfAny(db: Database): boolean {
  * what the rebuild dropped, which the shared record then drops too, as a
  * write's triggers would have named it (#2016, #2031). `written`, when
  * given, keeps it to the blocks Aleph's last write of the files held: the
- * rebuild can't vouch for the rest (`lastWriteIds`).
+ * rebuild can't vouch for the rest (`lastWriteIds`). Those the last write
+ * lacked are no drop: the files missed them (`missed`, #2050), and the
+ * session brings them back from the record (`followRebuild`).
  */
 export function droppedBy(db: Database, was: Pick<LocalState, 'blocks' | 'placements'>, written: ReadonlySet<string> | null = null): Dropped {
   const before = was.blocks ?? []
   if (before.length === 0) return { blocks: [], lists: [] }
   const held = new Set(db.prepare('SELECT id FROM blocks').pluck().all() as string[])
-  const blocks = before.filter((id) => !held.has(id) && (written === null || written.has(id)))
-  const gone = new Set(blocks)
-  const lists = [...new Set(was.placements.flatMap((p) => (gone.has(p.block_id) && p.parent_id !== null ? [p.parent_id] : [])))]
-  return { blocks, lists }
+  const lost = before.filter((id) => !held.has(id))
+  const blocks = written === null ? lost : lost.filter((id) => written.has(id))
+  const dropped: Dropped = { blocks, lists: listsHolding(was.placements, blocks) }
+  const missed = written === null ? [] : lost.filter((id) => !written.has(id))
+  return missed.length === 0 ? dropped : { ...dropped, missed: missedOf(was.placements, missed) }
+}
+
+/** The parents `placements` place any of `ids` under. */
+function listsHolding(placements: LocalState['placements'], ids: readonly string[]): string[] {
+  const of = new Set(ids)
+  return [...new Set(placements.flatMap((p) => (of.has(p.block_id) && p.parent_id !== null ? [p.parent_id] : [])))]
+}
+
+/** What the files missed, by whether the index before the rebuild placed each, with the lists the placed ones stood in. */
+function missedOf(placements: LocalState['placements'], ids: readonly string[]): Missed {
+  const placedIds = new Set(placements.flatMap((p) => (p.parent_id === null ? [] : [p.block_id])))
+  const placed = ids.filter((id) => placedIds.has(id))
+  return { placed, lists: listsHolding(placements, placed), unplaced: ids.filter((id) => !placedIds.has(id)) }
 }
 
 /** The blocks an open index holds and their placements: what `droppedBy` reads of the index a swap lets go (#2031). */

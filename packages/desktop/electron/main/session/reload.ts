@@ -36,7 +36,7 @@ import { renderTrash, type Carried } from '../org-sync/trash-render.js'
 import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs, type Found } from './context.js'
 import { statement } from '../db/statements.js'
 import { rowsBackNote, withBack } from './returning.js'
-import { nameRebuilt } from './document.js'
+import { settleRebuilt } from './document.js'
 
 /**
  * A reload's places for the toast (your answer of 2026-11-13): each the row
@@ -454,8 +454,8 @@ export function installReload(s: SessionOpen): void {
         return 'failed'
       }
       s.takeIndex(opened.db)
-      // What the rebuild dropped of what the old index held goes from the record too (#2016, #2031).
-      nameRebuilt(s, opened.dropped, true)
+      // What the rebuild dropped of what the old index held goes from the record too (#2016, #2031), and what the files missed comes back (none here: the rebuild loads the index's own render, #2050).
+      settleRebuilt(s, opened.dropped, true)
       applyLibraryView(opened.db, settingsFromIndex(opened.db).library, clockNow())
       // What the load wrote back, as the files now hold it, named for the others (EA13b).
       const rebuilt = readOrgFileRecords(s.db)

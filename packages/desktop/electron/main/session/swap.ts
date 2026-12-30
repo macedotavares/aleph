@@ -22,7 +22,7 @@ import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { holdsBack, readIndexZone, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 import { installBesideIndex } from './copies.js'
-import { nameRebuilt } from './document.js'
+import { settleRebuilt } from './document.js'
 
 /** How long the swap of an index built behind the window waits before it asks again whether a large write has ended (EA15b part 3). */
 const SWAP_RETRY_MS = 100
@@ -242,7 +242,9 @@ function heldTexts(s: SessionOpen): WorkspaceTexts {
  * what the folder's files hold, it lacks, without the role or with files held
  * back, edits the document holds (`intoIndex`, EA13b). What the kept index
  * held that the built one lacks goes from the record too, unless the document
- * is read into it (#2016, #2031). False when the built index would not open.
+ * is read into it (#2016, #2031). Nothing is missed here: the catch-up read
+ * the kept index's own render, so the built index holds what it held (#2076,
+ * #2050). False when the built index would not open.
  */
 function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropped): boolean {
   s.releaseIndex()
@@ -254,7 +256,7 @@ function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropp
     s.stopped = true
     return false
   }
-  nameRebuilt(s, dropped, !intoIndex)
+  settleRebuilt(s, dropped, !intoIndex)
   return true
 }
 

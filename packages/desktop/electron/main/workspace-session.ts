@@ -677,7 +677,7 @@ export function createWorkspaceSession(
       // why: last-open.json is a diagnostic of the launch's path; without it the workspace opens the same and no user data is lost.
     }
     installServices(s)
-    installDocument(s)
+    const broughtBack = installDocument(s)
     installKept(s)
     installCopies(s)
     installState(s)
@@ -792,6 +792,8 @@ export function createWorkspaceSession(
       history: s.history,
       windowMisses: s.verifying ? join(dir, 'window-change-misses.log') : null,
     }
+    // The rows the rebuild's files missed, back from the record (#2050): the next save writes them.
+    if (broughtBack > 0) s.requestOrgSync()
     // What the other devices wrote since this one last ran, then the role,
     // before the first save (EA13b).
     s.takeFromDevices()

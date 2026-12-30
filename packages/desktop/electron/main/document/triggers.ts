@@ -242,6 +242,23 @@ export function joinChanges(into: DocumentChanges, more: DocumentChanges): void 
 export interface Dropped {
   blocks: readonly string[]
   lists: readonly string[]
+  /** What the files missed, which is no drop (#2050). */
+  missed?: Missed
+}
+
+/**
+ * Of what a rebuild built the index without, the blocks Aleph's last write of
+ * the files never held: the files missed them, and the record brings them back
+ * (`followRebuild`, #2050). Named only when the rebuild can't vouch for the
+ * index before it (`lastWriteIds`).
+ */
+export interface Missed {
+  /** Those the index before it placed somewhere. */
+  placed: readonly string[]
+  /** The lists those stood in there. */
+  lists: readonly string[]
+  /** Those it placed nowhere: a value's node, or a node the files write nowhere. */
+  unplaced: readonly string[]
 }
 
 /**

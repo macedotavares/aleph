@@ -94,6 +94,8 @@ describe("an open's rebuild names what the old index held and the new one lacks 
       expect(opened.dropped?.blocks).toContain(ANOTHER)
       expect(opened.dropped?.blocks).not.toContain(NOTE)
       expect(opened.dropped?.lists).toContain(HOME_ID)
+      // A clean index: the rebuild vouches for it, so nothing is missed (#2050).
+      expect(opened.dropped?.missed).toBeUndefined()
       opened.db.close()
     })
   })
@@ -110,6 +112,9 @@ describe("an open's rebuild names what the old index held and the new one lacks 
       expect(opened.path).toBe('rebuilt')
       expect(opened.dropped?.blocks).toContain(ANOTHER)
       expect(opened.dropped?.blocks).not.toContain(typed)
+      // The files missed it, and the record brings it back (#2050).
+      expect(opened.dropped?.missed?.placed).toContain(typed)
+      expect(opened.dropped?.missed?.lists).toContain(HOME_ID)
       opened.db.close()
     })
   })
@@ -144,6 +149,7 @@ describe("what an open's rebuild keeps in the record (#2031)", () => {
       expect(opened.dropped?.blocks).toContain(ANOTHER)
       expect(opened.dropped?.blocks).not.toContain(PAGE)
       expect(opened.dropped?.blocks).not.toContain(ROW)
+      expect(opened.dropped?.missed?.placed).toEqual(expect.arrayContaining([PAGE, ROW]))
       opened.db.close()
     }, WITH_MONTH)
   })

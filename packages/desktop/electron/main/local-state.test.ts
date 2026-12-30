@@ -84,8 +84,28 @@ describe('what a rebuild names for the shared record (#2031)', () => {
       const dropped = droppedBy(fresh, was)
       expect([...dropped.blocks].sort()).toEqual(['id-milk', 'id-plumber'])
       expect(dropped.lists).toEqual(['id-home'])
-      expect(droppedBy(fresh, was, new Set(['id-plumber']))).toEqual({ blocks: ['id-plumber'], lists: ['id-home'] })
+      expect(droppedBy(fresh, was, new Set(['id-plumber']))).toEqual({
+        blocks: ['id-plumber'],
+        lists: ['id-home'],
+        missed: { placed: ['id-milk'], lists: ['id-home'], unplaced: [] },
+      })
       expect(droppedBy(fresh, { blocks: [], placements: was.placements })).toEqual({ blocks: [], lists: [] })
+    } finally {
+      fresh.close()
+    }
+  })
+
+  it('droppedBy names an unplaced block the last write lacked as missed, unplaced', () => {
+    block(db, 'id-home')
+    db.prepare("INSERT INTO blocks (id, content, created_at, updated_at) VALUES ('id-loose', '', 0, 0)").run()
+    const was = readLocalState(db)
+    if (was === null) throw new Error('the old index did not read')
+    const fresh = openDatabase(join(root, 'fresh'))
+    try {
+      block(fresh, 'id-home')
+      const missed = droppedBy(fresh, was, new Set<string>()).missed
+      expect(missed?.unplaced).toContain('id-loose')
+      expect(missed?.placed).not.toContain('id-loose')
     } finally {
       fresh.close()
     }
