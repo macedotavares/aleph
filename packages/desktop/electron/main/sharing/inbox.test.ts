@@ -1,0 +1,233 @@
+// The inboxes a share by handle travels through (docs/plans/network-1-people.md,
+// step 1a.3), over a real relay and instances in the test's process
+// (`test-instance.ts`): an invitation left on another instance, one that waits
+// for an instance that was away, a person's two computers, and what takes an
+// invitation back. Every person and every domain is invented.
+
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { NetworkRequest } from '@aleph/shared'
+import { ana, anaDesktop, bea, beaDesktop, beaLaptop } from '../../../../relay/src/test-support/parties.js'
+import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { heldAs } from './test-endings.js'
+import { acceptRequest, readInbox, requestAt, testInstance, type TestInstance } from './test-instance.js'
+import { EMPTY_WORKSPACE, FERRY, NOTES, TEST_INSTANCE, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+
+const ELSEWHERE = 'pub.example'
+const roots: string[] = []
+let relay: TestRelay
+let members: Member[] = []
+let instance: TestInstance
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(AT)
+  relay = await startTestRelay()
+  instance = testInstance([
+    { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+    { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa', domain: ELSEWHERE },
+  ])
+})
+
+afterEach(async () => {
+  for (const one of members) await one.close()
+  members = []
+  await relay.close()
+  removeRoots(roots)
+  vi.useRealTimers()
+})
+
+/** Ana's computer, on the test's first instance. */
+function startAna(): Member {
+  const made = member({ actor: testActor(ana, anaDesktop, 'Ana Lima'), relay: relay.address, text: TRIP_WORKSPACE, clock: () => Date.now(), roots, instance })
+  members.push(made)
+  void made.service.settle()
+  return made
+}
+
+/** A computer of Bea's, on the other instance: her laptop, or a desktop approved with a code word, which holds its own key alone. */
+function startBea(which: 'laptop' | 'desktop' = 'laptop'): Member {
+  const actor = which === 'laptop' ? testActor(bea, beaLaptop, 'Bea Sousa') : testActor(bea, beaDesktop, 'Bea Sousa', { holdsPersonKey: false })
+  const made = member({
+    actor,
+    relay: relay.address,
+    text: EMPTY_WORKSPACE,
+    clock: () => Date.now(),
+    roots,
+    instance: { fetch: instance.fetch, home: ELSEWHERE },
+  })
+  members.push(made)
+  void made.service.settle()
+  return made
+}
+
+/** Ana shares `node` with Bea by the handle she goes by on the other instance. */
+async function shareWithBea(a: Member, node = TRIP): Promise<void> {
+  const found = await a.service.network({ do: 'find', typed: `@bea@${ELSEWHERE}` })
+  if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
+  expect(await a.service.network({ do: 'share', node, person: found.person.person, role: 'edit' })).toEqual({ ok: true, node })
+}
+
+const requestsOf = async (one: Member): Promise<NetworkRequest[]> => (await one.service.state()).requests
+
+const [readAt, accept] = [readInbox, acceptRequest]
+const inboxOfBea = (): number => instance.inbox(bea.key).length
+
+describe('an invitation in an inbox', () => {
+  it('reaches someone on another instance, who reads who it is from at that person’s own', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    const request = await requestAt(b)
+    expect(request).toMatchObject({ node: TRIP, title: 'Trip plan', role: 'edit' })
+    // The handle Ana states is shown once her instance says it is hers.
+    await until('Bea reads who it is from', async () => (await requestsOf(b))[0]?.from.handle === 'ana')
+    expect((await requestsOf(b))[0]?.from).toMatchObject({ person: ana.key, name: 'Ana Lima', handle: 'ana', domain: TEST_INSTANCE })
+    expect(await accept(b, request)).toEqual({ ok: true, node: TRIP })
+    expect(b.text(FERRY)).toBe('Book the ferry')
+    // Ana keeps Bea with the instance her inbox is on.
+    expect((await a.service.state()).people).toMatchObject([{ handle: 'bea', domain: ELSEWHERE, known: true }])
+    expect([a.notes, b.notes]).toEqual([[], []])
+  }, 60_000)
+
+  it('is left once the person’s instance answers again, and read once the reader’s does', async () => {
+    const a = startAna()
+    const found = await a.service.network({ do: 'find', typed: `@bea@${ELSEWHERE}` })
+    if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
+    instance.away = true
+    // The share stands with the instance away: the grant is the relay's, and the invitation is owed.
+    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    const b = startBea()
+    await until('Ana’s Aleph tried the instance', () => instance.count(`/authors/${ana.key}`) > 0)
+    await until('Bea’s Aleph tried the instance', () => instance.count('/inbox/read') > 0)
+    expect(inboxOfBea()).toBe(0)
+    expect(a.service.peek(TRIP)?.state.inbox).toEqual([{ person: bea.key, domain: ELSEWHERE }])
+    instance.away = false
+    // Nothing asks either Aleph to try again: each does at its own pace.
+    await until('the invitation is left', () => inboxOfBea() === 1)
+    await until('Bea reads it', async () => (await requestsOf(b)).length === 1)
+    expect(a.service.peek(TRIP)?.state.inbox).toMatchObject([{ person: bea.key, left: '2026-12-26T10:00:00Z' }])
+    expect([a.notes, b.notes]).toEqual([[], []])
+  }, 60_000)
+
+  it('opens on a second computer that holds its own key alone, and a no on one holds on the other', async () => {
+    // The desktop read the inbox before, so the instance lists it and Ana's Aleph wraps the invitation's key for it.
+    const desktop = startBea('desktop')
+    await desktop.service.inbox()
+    const [a, laptop] = [startAna(), startBea()]
+    await shareWithBea(a)
+    expect(await requestAt(desktop)).toMatchObject({ node: TRIP, title: 'Trip plan', from: { name: 'Ana Lima' } })
+    const request = await requestAt(laptop)
+    expect(
+      instance
+        .inbox(bea.key)[0]
+        ?.invitation.wraps.map((wrap) => wrap.to)
+        .sort(),
+    ).toEqual([bea.key, beaLaptop.key, beaDesktop.key].sort())
+    expect(await laptop.service.network({ do: 'decline', room: request.room, from: ana.key })).toEqual({ ok: true })
+    await until('the laptop’s delete reached the instance', async () => (await readAt(laptop)).length === 0 && inboxOfBea() === 0)
+    expect(await readAt(desktop)).toEqual([])
+    expect([desktop.notes, laptop.notes]).toEqual([[], []])
+  }, 60_000)
+
+  it('shows nothing on a computer approved after it was made, which the others open', async () => {
+    const [a, laptop] = [startAna(), startBea()]
+    await shareWithBea(a)
+    await requestAt(laptop)
+    const desktop = startBea('desktop')
+    expect(await readAt(desktop)).toEqual([])
+    expect(desktop.notes).toEqual(['[sharing] inbox: no-wrap'])
+  }, 60_000)
+
+  it('is taken back when its person is taken out of the node, and when the node is no longer shared', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    await requestAt(b)
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('Ana’s Aleph took the invitation back', async () => {
+      await a.service.inbox()
+      return inboxOfBea() === 0
+    })
+    expect(instance.deleted(bea.key)).toBe(0)
+    expect(await readAt(b)).toEqual([])
+    expect(a.service.peek(TRIP)?.state.inbox).toEqual([])
+
+    await shareWithBea(a, NOTES)
+    expect((await requestAt(b)).node).toBe(NOTES)
+    expect(await a.service.network({ do: 'stop', node: NOTES })).toMatchObject({ ok: true })
+    await until('Ana’s Aleph took the second back', async () => {
+      await a.service.inbox()
+      return inboxOfBea() === 0
+    })
+    expect(await readAt(b)).toEqual([])
+    expect([a.notes, b.notes]).toEqual([[], []])
+  }, 60_000)
+
+  it('stays a request when its relay can’t be reached, and brings nothing to the computer until it can', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    const request = await requestAt(b)
+    b.offline()
+    expect(await accept(b, request)).toEqual({ ok: false, reason: 'unreachable' })
+    expect(await requestsOf(b)).toHaveLength(1)
+    expect(existsSync(join(b.indexDir, 'shared', TRIP))).toBe(false)
+    expect(inboxOfBea()).toBe(1)
+    b.online()
+    expect(await accept(b, request)).toEqual({ ok: true, node: TRIP })
+    expect(b.text(FERRY)).toBe('Book the ferry')
+  }, 60_000)
+
+  it('answers that the node is no longer there when its owner took the person out since, and can be declined', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    const request = await requestAt(b)
+    // Ana's delete can't reach Bea's instance, so the invitation outlives the membership.
+    instance.away = true
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    const state = () => a.service.peek(TRIP)?.state
+    await until('the relay holds the removal', () => state()?.pending.length === 0)
+    expect(await accept(b, request)).toEqual({ ok: false, reason: 'not-found' })
+    expect(existsSync(join(b.indexDir, 'shared', TRIP))).toBe(false)
+    expect(b.text(TRIP)).toBeUndefined()
+    instance.away = false
+    expect(await b.service.network({ do: 'decline', room: request.room, from: ana.key })).toEqual({ ok: true })
+    expect(await requestsOf(b)).toEqual([])
+  }, 60_000)
+
+  it('is read at the relay’s word, with no window asking, while a line is open for another node', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    await accept(b, await requestAt(b))
+    const reads = instance.count('/inbox/read')
+    await shareWithBea(a, NOTES)
+    // Nothing reads Bea's inbox here but her Aleph, told by the relay that she was named.
+    // The read that comes every five minutes is 6 s away at this test's pace.
+    await until('the second request shows', async () => (await requestsOf(b)).some(({ node }) => node === NOTES), 3000)
+    expect(instance.count('/inbox/read')).toBeGreaterThan(reads)
+  }, 60_000)
+
+  it('is not waited for by a copy the person kept, which goes live again at the relay’s word while a line is open', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    await accept(b, await requestAt(b))
+    await shareWithBea(a, NOTES)
+    await accept(b, await requestAt(b))
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('Bea keeps a copy of the trip plan', () => heldAs(b)?.state === 'ended' && b.service.peek(TRIP) === null)
+    a.window(TRIP).type(FERRY, 0, 'Early: ')
+    await until('Ana’s words are in her index', () => a.text(FERRY)?.startsWith('Early: ') === true)
+    // No instance answers, so no invitation is left and none is read: the relay's word is all Bea's Aleph has.
+    instance.away = true
+    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    await until('the copy is live again', () => heldAs(b)?.state === 'open' && b.service.peek(TRIP)?.writing() !== null)
+    await until('Bea reads what she missed', () => b.text(FERRY)?.startsWith('Early: ') === true)
+    expect(await requestsOf(b)).toEqual([])
+    expect(inboxOfBea()).toBe(0)
+    // Once the instance answers, an invitation Ana's Aleph still left is no request: the node is open, and it is deleted.
+    instance.away = false
+    await until('nothing waits in Bea’s inbox', async () => {
+      await a.service.inbox()
+      return (await readAt(b)).length === 0 && inboxOfBea() === 0
+    })
+  }, 60_000)
+})

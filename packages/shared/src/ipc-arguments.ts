@@ -164,6 +164,12 @@ function endingAction(action: Record<string, unknown>): string | null {
   return action['trash'] === undefined || typeof action['trash'] === 'boolean' ? null : 'A node goes to the Trash or stays'
 }
 
+/** What names someone in a node, or changes what they may do there. */
+const memberAction = (action: Record<string, unknown>): string | null =>
+  sharedNodeId(action['node']) ??
+  sharingKey(action['person'], 'A person') ??
+  (action['role'] === 'edit' || action['role'] === 'view' ? null : 'Someone can edit a shared node or view it')
+
 /** What the Share window and Network ask (`NetworkAction`): each by its own name, with its own fields. */
 function networkAction(value: unknown): string | null {
   const action = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
@@ -172,17 +178,15 @@ function networkAction(value: unknown): string | null {
       return isText(action['typed']) && action['typed'].length <= SHARING_HANDLE_LIMIT ? null : 'A handle must be text of a sensible length'
     case 'share':
     case 'role':
-      return (
-        sharedNodeId(action['node']) ??
-        sharingKey(action['person'], 'A person') ??
-        (action['role'] === 'edit' || action['role'] === 'view' ? null : 'Someone can edit a shared node or view it')
-      )
+      return memberAction(action)
     case 'accept':
     case 'decline':
     case 'block':
-      return sharingKey(action['room'], 'A shared node')
+      return sharingKey(action['room'], 'A shared node') ?? sharingKey(action['from'], 'A person')
     case 'unblock':
       return sharingKey(action['person'], 'A person')
+    case 'look':
+      return null
     case 'remove':
     case 'leave':
     case 'stop':

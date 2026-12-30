@@ -13,11 +13,20 @@
 // A member's Aleph signs one when the node is open here, the room's log is
 // whole (`LiveNode.caughtUp`) and the roster doesn't count this person as
 // having accepted: after they say yes to a node they were named in, and after
-// a request to join by a link was granted. A node that waits for this
-// person's answer, and one they declined, sign nothing.
+// a request to join by a link was granted. A node this person hasn't answered
+// for, and one they declined, is on no computer of theirs, so nothing is
+// signed for it (`inbox-reader.ts`). With the accept goes the person's own
+// card, where they may write and the node holds none of theirs: their
+// instance may have had no card to give the owner.
 
 import type { PublicKeyHex } from '@aleph/shared'
 import type { LiveNode } from './node.js'
+
+/** This person's own card written into the node they just took, where they may write and it holds none of theirs. */
+function nameSelf(node: LiveNode, role: string): void {
+  const card = node.host.actor.card()
+  if (card !== null && role === 'edit' && !node.document.members().has(card.profile.author)) node.writeCard(card)
+}
 
 /** Whether this person owns the node, named `person` in it and hasn't read in the room's log that they accepted. */
 export function waitsFor(node: LiveNode, person: PublicKeyHex): boolean {
@@ -28,15 +37,16 @@ export function waitsFor(node: LiveNode, person: PublicKeyHex): boolean {
 
 /**
  * This person's accept of the node, signed and queued for the relay when one is owed. It runs on the node's own line, so
- * two passes sign one between them, and it asks nothing of a node that waits for this person or isn't open here yet.
+ * two passes sign one between them, and it asks nothing of a node that isn't open here yet.
  */
 export async function sayAccepted(node: LiveNode): Promise<void> {
   await node.enqueue(async () => {
     const { state, host } = node
-    if (!node.caughtUp || state.waiting === true || state.stage !== 'open' || node.closed) return
+    if (!node.caughtUp || state.stage !== 'open' || node.closed) return
     const mine = node.roster()?.members.find((member) => member.person === host.actor.person)
     if (mine === undefined || mine.accepted || state.pending.some((control) => 'accept' in control)) return
     state.pending.push(await host.actor.accept({ room: state.room, grant: mine.seq, at: host.clock() }))
+    nameSelf(node, mine.role)
     node.save()
     // The pass that asked goes round once more, and sends it with the control documents that wait.
     host.pump(node)

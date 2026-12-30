@@ -327,8 +327,6 @@ async function takeOwnerWrap(node: LiveNode, wrap: OwnerWrap): Promise<void> {
 
 /** What the relay sent that asks this computer to act for another member, or that is for an owner's computer alone. */
 export async function duty(node: LiveNode, event: RelayEvent): Promise<void> {
-  // Someone who hasn't opened the node does nothing for its members yet.
-  if (node.state.waiting === true) return
   if (event.type === 'knock') await answerKnock(node, event.request)
   else if (event.type === 'needs-wrap') await answerNeedsWrap(node, event.epoch, event.devices)
   else if (event.type === 'presence') takePresence(node, event)

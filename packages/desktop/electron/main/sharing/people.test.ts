@@ -1,6 +1,7 @@
-// The people this person shares with (docs/plans/network-1-people.md, step
-// 1a.4): who a handle names, what is kept of the people met and where, and the
-// two copies brought together. Every person and every handle is invented.
+// The people this person shares with (docs/plans/network-1-people.md, steps
+// 1a.3 and 1a.4): who a handle names on its instance, what is kept of the
+// people met and where, and the two copies brought together. Every person and
+// every handle is invented.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,14 +10,15 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop, cai, caiLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT } from '../../../../relay/src/test-support/relay.js'
 import { handleIn, People, type PeopleHost } from './people.js'
-import { TEST_INSTANCE, removeRoots, testInstance, type TestHandle } from './test-support.js'
+import { testInstance, type TestHandle } from './test-instance.js'
+import { TEST_INSTANCE, removeRoots } from './test-support.js'
 
 const roots: string[] = []
 afterEach(() => {
   removeRoots(roots)
 })
 
-const ROOM = 'c4'.repeat(32)
+const ELSEWHERE = 'pub.example'
 const BEA: TestHandle = { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa' }
 const ANA: TestHandle = { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' }
 
@@ -99,10 +101,28 @@ describe('looking someone up by their handle', () => {
     expect(await away.find('@bea')).toEqual({ ok: false, reason: 'instance-away' })
   })
 
-  it('asks no other instance, since nothing sent by handle arrives there yet', async () => {
-    const instance = testInstance([BEA])
-    expect(await computer(instance).people().find('@bea@pub.example')).toEqual({ ok: false, reason: 'elsewhere' })
-    expect(instance.asked).toEqual([])
+  it('finds someone on another instance by the instance their handle names, and nobody there by a bare handle', async () => {
+    const instance = testInstance([{ ...BEA, domain: ELSEWHERE }])
+    const people = computer(instance).people()
+    expect(await people.find('@bea')).toEqual({ ok: false, reason: 'nobody' })
+    expect(await people.find(`@bea@${ELSEWHERE}`)).toEqual({
+      ok: true,
+      person: { person: bea.key, name: 'Bea Sousa', handle: 'bea', domain: ELSEWHERE, known: false, blocked: false },
+    })
+    // Kept once this person shares with them, with the instance their inbox is on.
+    people.note(bea.key, { known: true })
+    expect(people.all()).toMatchObject([{ handle: 'bea', domain: ELSEWHERE }])
+  })
+
+  it('takes no handle an instance gives someone who claimed it on another', async () => {
+    // The instance at pub.example answers with Bea's claim of the name on aleph.example.
+    const home = testInstance([BEA])
+    const lying: typeof fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input)
+      url.host = TEST_INSTANCE
+      return home.fetch(url.href, init)
+    }
+    expect(await computer({ fetch: lying }).people().find(`@bea@${ELSEWHERE}`)).toEqual({ ok: false, reason: 'nobody' })
   })
 
   it('finds someone by a name they had before, and shows the one they have now', async () => {
@@ -153,10 +173,11 @@ describe('the people met', () => {
     const first = one.people()
     await first.find('@bea')
     first.note(bea.key, { known: true })
-    first.decline(cai.key, ROOM, true)
+    first.note(cai.key, { blocked: true })
     const other = computer(instance, { sharedFolder: one.folder }).people()
-    expect(other.all().map((person) => person.handle)).toEqual(['bea'])
-    expect(other.declined(cai.key, ROOM)).toBe(true)
+    expect(other.all().map((person) => person.handle)).toEqual([null, 'bea'])
+    // A block holds on each of this person's computers.
+    expect(other.of(cai.key).blocked).toBe(true)
   })
 
   it('hold the later of two words on one person, whichever file it is in', () => {
@@ -219,6 +240,36 @@ describe('someone named by their key alone', () => {
     expect(one.told()).toBe(1)
     // Someone in a node is not someone this person shared with: nothing is kept of them.
     expect(existsSync(join(one.dir, 'people.json'))).toBe(false)
+  })
+
+  it('is asked about at the instance an invitation of theirs states, and shown by a handle only once their own claim of it there is read', async () => {
+    const instance = testInstance([{ ...BEA, domain: ELSEWHERE }])
+    const people = computer(instance).people()
+    people.states(bea.key, ELSEWHERE)
+    // Stated, and checked by nobody yet.
+    expect(people.of(bea.key)).toMatchObject({ handle: null, domain: null })
+    people.learn(bea.key)
+    await people.answered()
+    expect(people.of(bea.key)).toMatchObject({ name: 'Bea Sousa', handle: 'bea', domain: ELSEWHERE })
+    // Someone who states an instance where they hold no handle is shown by none.
+    people.states(cai.key, ELSEWHERE)
+    people.learn(cai.key)
+    await people.answered()
+    expect(people.of(cai.key)).toMatchObject({ handle: null, domain: null })
+    expect(instance.asked).toEqual([`/v1/authors/${bea.key}`, `/v1/authors/${cai.key}`])
+  })
+
+  it('answers this person’s own handle from their instance, asked once, and none while they hold none', async () => {
+    const instance = testInstance([ANA])
+    const people = computer(instance).people()
+    expect(await people.self()).toEqual({ handle: 'ana', domain: TEST_INSTANCE })
+    expect(await people.self()).toEqual({ handle: 'ana', domain: TEST_INSTANCE })
+    expect(instance.asked).toEqual([`/v1/authors/${ana.key}`])
+    expect(
+      await computer(testInstance([BEA]))
+        .people()
+        .self(),
+    ).toBeNull()
   })
 
   it('loses a handle that isn’t theirs any more', async () => {

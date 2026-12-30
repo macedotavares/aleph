@@ -2,7 +2,9 @@
 // others shared with this person, the ones they share, the requests that wait
 // for their word and the people they blocked, all from the window's store
 // (`services/shared-nodes.ts`), which asks nothing; and the call its buttons
-// make.
+// make. Opening it has this person's inbox read, and again every 30 seconds
+// while it shows, so what was shared with them a moment ago shows without a
+// wait (docs/formats/instance-api.md, The inbox).
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedEnding, SharedNodeDetails } from '@aleph/shared'
@@ -25,6 +27,9 @@ export interface NetworkPage {
   busy: boolean
   act: (action: NetworkAction) => Promise<NetworkAnswer>
 }
+
+/** How often the inbox is read while Network shows. */
+const LOOK_EVERY_MS = 30_000
 
 const byTitle = (a: { title: string }, b: { title: string }): number => a.title.localeCompare(b.title)
 
@@ -57,6 +62,18 @@ function useAct(): Pick<NetworkPage, 'busy' | 'act'> {
 export function useNetwork(): NetworkPage {
   const store = windowSharedNodes()
   useSyncExternalStore(store.subscribe, store.changes)
+  useEffect(() => {
+    const look = (): void => {
+      void shareIpc.network({ do: 'look' }).catch(() => {
+        // why: with no identity or no workspace there is no inbox to read, and the page says so itself.
+      })
+    }
+    look()
+    const again = setInterval(look, LOOK_EVERY_MS)
+    return () => {
+      clearInterval(again)
+    }
+  }, [])
   const nodes = [...store.nodes()].sort(byTitle)
   const requests = store.requests()
   const down = nodes.find((node) => !node.online)?.relay ?? null

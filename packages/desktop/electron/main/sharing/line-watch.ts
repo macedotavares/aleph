@@ -2,7 +2,8 @@
 // a wake from sleep dials them at once, and so does the network's return.
 // Electron has an event for the first (`system-signals.ts`) and none for the
 // second, so the system is asked whether it has a network every 5 s, only
-// while a line is down with a request waiting.
+// while a line is down with a request waiting. A wake is also told to whoever
+// waits for an instance, with no line of their own to wake (`inbox.ts`).
 
 import type { RelayClient, Wait } from './relay-client.js'
 
@@ -29,9 +30,12 @@ export class LineWatch {
     private readonly system: SystemSignals,
     private readonly lines: () => readonly WatchedLine[],
     private readonly wait: Wait,
+    woke?: () => void,
   ) {
     system.onWake(() => {
-      if (!this.stopped) for (const line of this.lines()) line.wake()
+      if (this.stopped) return
+      for (const line of this.lines()) line.wake()
+      woke?.()
     })
   }
 

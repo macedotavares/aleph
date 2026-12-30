@@ -1,7 +1,8 @@
-// Sharing a node with a person (docs/plans/network-1-people.md, step 1a.5 and 1a.6), end to end in two copies of the
-// app: Ana names Bea by her handle, Bea finds the request in Network and accepts it, and both write in the same rows;
-// and Cai, with nothing set up, joins by an invitation link with a name alone. Each test starts an instance
-// that gives handles and runs the relay, and its copies (`network-support.ts`), and stops them after. Every name is invented.
+// Sharing a node with a person (docs/plans/network-1-people.md, steps 1a.3, 1a.5 and 1a.6), end to end in two copies
+// of the app: Ana names Bea by her handle, which leaves an invitation in Bea's inbox at the instance; Bea's Aleph reads
+// it when she opens Network, she accepts it, and both write in the same rows; and Cai, with nothing set up, joins by an
+// invitation link with a name alone. Each test starts an instance that gives handles, keeps the inboxes and runs the
+// relay, and its copies (`network-support.ts`), and stops them after. Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import { present } from '@aleph/shared'
@@ -75,7 +76,9 @@ test.describe('sharing with a person', () => {
       await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
       await expect(dialogOf(a)).toHaveCount(0)
 
-      await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 15_000 })
+      // Bea shares nothing yet, so no relay tells her Aleph: it reads her inbox as she opens Network, and every 30 seconds while it shows.
+      await b.keyboard.press('ControlOrMeta+5')
+      await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 60_000 })
       await b.getByRole('button', { name: /Show sidebar/ }).click()
       await expect(countOf(b)).toHaveText('1')
       await expect(b.locator('.titlebar-dot')).toHaveCount(0)

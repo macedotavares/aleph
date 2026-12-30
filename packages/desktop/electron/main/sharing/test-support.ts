@@ -16,11 +16,14 @@ import {
   makeProfile,
   makeMemberLeave,
   makeRelayHello,
+  makeInboxInvitation,
   makeWrap,
+  openInboxInvitation,
   openKeyWrap,
   openOwnerWrap,
   sealChange,
-  signHandleClaim,
+  signInboxDelete,
+  signInboxRead,
   signProfile,
 } from '@aleph/identity'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
@@ -134,8 +137,22 @@ export function testActor(
       return Promise.resolve(card)
     },
     removalsFor: () => [],
+    invite: (input) => Promise.resolve(makeInboxInvitation(input, device.seed, device.proof)),
+    openInvitation(invitation) {
+      const known = { removals: [] }
+      // A computer approved with a code word holds its own key alone, and opens through the wrap made for it.
+      if (options.holdsPersonKey === false || invitation.invitation.wraps.some((wrap) => wrap.to === device.key))
+        return Promise.resolve(openInboxInvitation(invitation, device.seed, known))
+      return Promise.resolve(openInboxInvitation(invitation, person.seed, known))
+    },
+    inboxRead: ({ domain, at }) => Promise.resolve(signInboxRead({ domain, person: person.key, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
+    inboxDelete: ({ at, ...named }) => Promise.resolve(signInboxDelete({ ...named, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
   }
 }
+
+let nonces = 0
+/** A nonce no other request of the test's run carries. */
+const nonce = (): string => (nonces++).toString(16).padStart(64, '0')
 
 /** The instance the tests' people hold handles on. */
 export const TEST_INSTANCE = 'aleph.example'
@@ -150,40 +167,6 @@ export const nobody = (root: string): SharingDeps['people'] => ({
   held: () => false,
   fetch: noInstance,
 })
-
-/** Someone who holds a handle on the test's instance. */
-export interface TestHandle {
-  handle: string
-  person: Key
-  device: Device
-  /** The name on their card there; null for someone who gave none. */
-  name: string | null
-}
-
-/** An instance that answers who a handle names and what someone is called, from `people` as it stands at each question, and what it was asked. */
-export function testInstance(people: TestHandle[]): { fetch: typeof fetch; asked: string[] } {
-  const asked: string[] = []
-  const answer = (status: number, body: unknown): Response => Response.json(body, { status })
-  return {
-    asked,
-    fetch(input) {
-      const { pathname } = new URL(input instanceof Request ? input.url : input)
-      asked.push(pathname)
-      const [, handle] = /^\/v1\/handles\/(.+)$/u.exec(pathname) ?? []
-      const [, author] = /^\/v1\/authors\/(.+)$/u.exec(pathname) ?? []
-      const one = people.find((held) => held.handle === handle || held.person.key === author)
-      if (one === undefined) return Promise.resolve(answer(404, { error: { code: 'not-found', message: 'Nobody here goes by that.' } }))
-      const at = Date.parse('2026-12-21T09:00:00Z')
-      const { device, person, name } = one
-      const claim = signHandleClaim({ name: one.handle, domain: TEST_INSTANCE, author: person.key, claimedAt: at }, device.seed, device.proof)
-      const profile = name === null ? {} : { profile: signProfile(makeProfile({ author: person.key, name, issuedAt: at }), device.seed, device.proof) }
-      const held = { author: person.key, claim, ...profile }
-      return Promise.resolve(
-        answer(200, handle === undefined ? { ...held, name: one.handle, blocks: 0 } : { ...held, name: handle, domain: TEST_INSTANCE, current: one.handle }),
-      )
-    },
-  }
-}
 
 /** A wait a fiftieth as long as the one asked for: the service's 300 ms and 30 s pass in a test's time. */
 export const quickWait: Wait = (ms, then) => {
@@ -241,8 +224,8 @@ export interface MemberOptions {
   actorNow?: () => Actor | null
   /** What the system says of this computer's line out. */
   system?: SystemSignals
-  /** The instance the test's people hold handles on (`testInstance`), and whether this person holds one. None unless given: nobody is found, and no line is kept for them. */
-  instance?: { fetch: typeof fetch; held?: boolean }
+  /** The instance the test's people hold handles on (`testInstance` in `test-instance.ts`), and whether this person holds one. None unless given: nobody is found, and no inbox is read. */
+  instance?: { fetch: typeof fetch; held?: boolean; home?: string }
   /** The service's timer, in place of the one that passes every wait in a fiftieth of its time. */
   wait?: Wait
 }
@@ -269,6 +252,12 @@ export function testWorkspace(text: string, roots: string[]): TestWorkspace {
   const db = openDatabase(indexDir)
   loadWorkspace(db, joinFolder(splitText(text, ZONE)).text, { zone: ZONE })
   return { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
+}
+
+/** What the service is given of people: app data under `root`, and the test's instance when one was given, on which this person holds a handle unless told otherwise. */
+function peopleOf(root: string, instance: MemberOptions['instance']): SharingDeps['people'] {
+  if (instance === undefined) return nobody(root)
+  return { ...nobody(root), home: () => instance.home ?? TEST_INSTANCE, held: () => instance.held !== false, fetch: instance.fetch }
 }
 
 /** A member's computer over a workspace loaded from `text`. Its folders go when the test removes `roots`. */
@@ -303,7 +292,7 @@ export function member(options: MemberOptions): Member {
       if (event.kind === 'update') for (const window of windows) if (event.to.includes(window.id) && event.node === window.node) window.take(event.update)
     },
     clock: options.clock,
-    people: options.instance === undefined ? nobody(root) : { ...nobody(root), held: () => options.instance?.held !== false, fetch: options.instance.fetch },
+    people: peopleOf(root, options.instance),
     dial,
     wait: options.wait ?? quickWait,
     ...(options.system === undefined ? {} : { system: options.system }),

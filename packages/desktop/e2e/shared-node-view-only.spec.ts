@@ -61,8 +61,9 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
     await expect(member(a, BEA)).toContainText('Not shared yet')
     await buttonOf(a, 'Share').click()
     await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
-    await expect(countOf(b)).toHaveText('1', { timeout: 15_000 })
+    // Her Aleph reads her inbox as Network opens, and every 30 seconds while it shows.
     await gotoSection(b, 'Network')
+    await expect(countOf(b)).toHaveText('1', { timeout: 60_000 })
     await group(b, 'Requests').getByRole('button', { name: 'Accept', exact: true }).click()
     await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
     await bound(b)

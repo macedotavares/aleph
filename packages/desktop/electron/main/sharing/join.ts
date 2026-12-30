@@ -36,6 +36,12 @@
 // A relay that refuses, because this person is no member of that room, is
 // asked again at the next welcome and no sooner.
 //
+// A node shared with this person by name is followed the same way once they
+// accept it (`arrival.ts`): the invitation in their inbox names the room, its
+// relay, the node's block and who shares it, and the room's first document is
+// held to all three. A relay that refuses such a room is asked no more: the
+// person is told, and the invitation stays theirs to decline.
+//
 // A request the owner hasn't answered after seven days reads `ended` (D33).
 // One whose invitation was used, cancelled or ended is turned away by the
 // owner's Aleph: an answer the node's key signs, which the relay keeps for
@@ -81,6 +87,25 @@ export interface JoinsHost {
    * this person: the relay refused its room and handed over what ended their time in it (`endings.ts`).
    */
   ended: (node: string) => void
+  /** The room an invitation named gave no node: its relay refused it, or its first document is another node's or another owner's. */
+  refused: (room: PublicKeyHex) => void
+}
+
+/** A room followed with no request: its relay, its block, and for one an invitation named, who shares it. */
+interface Found {
+  relay: string
+  node: string
+  owner?: PublicKeyHex
+}
+
+/**
+ * Why a room's open isn't the one a found room was followed for, or null. A manifest names its node by its file's
+ * name, and an invitation names its block: a room opened for another block is not theirs. An invitation is held to the
+ * room's owner too, who is its sender (docs/formats/shared-node.md, Opening one).
+ */
+function misfit(found: Found, open: RoomOpen): 'bad-node' | 'bad-owner' | null {
+  if (found.node !== open.node) return 'bad-node'
+  return found.owner !== undefined && found.owner !== open.subject ? 'bad-owner' : null
 }
 
 /** The requests to join that wait for their owners, and the asking that goes with each. */
@@ -88,8 +113,8 @@ export class Joins {
   private kept: KeptJoin[]
   /** Each waiting room's next ask, to cancel. */
   private readonly asking = new Map<PublicKeyHex, () => void>()
-  /** The rooms of the shared nodes the files hold that are followed with no request, each with its relay and its block (`find`). */
-  private readonly found = new Map<PublicKeyHex, { relay: string; node: string }>()
+  /** The rooms followed with no request, of the shared nodes the files hold and of the invitations this person accepted (`find`). */
+  private readonly found = new Map<PublicKeyHex, Found>()
   private stopped = false
 
   constructor(private readonly host: JoinsHost) {
@@ -123,14 +148,36 @@ export class Joins {
 
   /**
    * Follows the room of a shared node the folder's files hold, with no request: `node` is its
-   * block, and `room` and `relay` are what its manifest names. Once for a room.
+   * block, and `room` and `relay` are what its manifest names. Once for a room. With `owner`,
+   * the room is one an invitation in this person's inbox names, shared by `owner`.
    */
-  find(node: string, room: PublicKeyHex, relay: string): void {
+  find(node: string, room: PublicKeyHex, relay: string, owner?: PublicKeyHex): void {
     if (this.stopped || this.found.has(room) || this.host.follows(room)) return
-    this.found.set(room, { relay, node })
+    this.found.set(room, { relay, node, ...(owner === undefined ? {} : { owner }) })
     const client = this.host.client(relay)
     client.start()
     client.follow(room, () => ({ control: 0, record: 0 }))
+  }
+
+  /** Stops following a found room nothing came of. */
+  forget(room: PublicKeyHex): void {
+    const found = this.found.get(room)
+    if (found === undefined) return
+    this.found.delete(room)
+    this.host.client(found.relay).unfollow(room)
+  }
+
+  /** The room an invitation named gives no node: it is followed no more, and whoever waits for it is told. */
+  private refuse(room: PublicKeyHex, code: string): null {
+    this.host.note('join', code)
+    this.forget(room)
+    this.host.refused(room)
+    return null
+  }
+
+  /** Whether `room` is followed for an invitation this person accepted, with no request of theirs waiting for it. */
+  private invited(room: PublicKeyHex | undefined): room is PublicKeyHex {
+    return room !== undefined && this.found.get(room)?.owner !== undefined && !this.has(room)
   }
 
   /** Whether a request for `room` waits. */
@@ -194,43 +241,55 @@ export class Joins {
       void this.turnedAway(event.room, event.answer)
       return null
     }
+    // A relay that lets this person into no room an invitation named: the owner took them out since, or the room is elsewhere.
+    if (event.type === 'error') return event.code === 'not-allowed' && this.invited(event.room) ? this.refuse(event.room, 'not-allowed') : null
     if (event.type !== 'control') return null
     const { room } = event
     const kept = this.kept.find((held) => held.room === room)
-    const found = this.found.get(room)
-    const asked = kept ?? (found === undefined ? undefined : { room, relay: found.relay })
-    if (asked === undefined) return null
-    const check = controlOf(event.control, asked.room, [])
+    const found = kept === undefined ? this.found.get(room) : undefined
+    const relay = kept?.relay ?? found?.relay
+    if (relay === undefined) return null
+    const check = controlOf(event.control, room, [])
+    if (!check.ok) return null
     // A found room whose first word is this person's removal or leave: the relay hands it over as it refuses the follow.
-    if (kept === undefined && found !== undefined && check.ok && this.endsHere(check.purpose, event.control)) {
-      this.found.delete(room)
-      this.host.ended(found.node)
-      return null
-    }
-    if (!check.ok || check.purpose !== 'room-open') return null
+    if (found !== undefined && this.endsHere(check.purpose, event.control)) return this.endFound(room, found)
+    if (check.purpose !== 'room-open') return null
     const open = event.control as RoomOpen
-    // A manifest names its node by its file's name: a room opened for another block is not the one the files hold.
-    if (kept === undefined && found?.node !== open.node) {
-      this.host.note('join', 'bad-node')
-      return null
-    }
+    const wrong = found === undefined ? null : misfit(found, open)
+    return wrong === null ? this.make(room, relay, open, found) : this.giveUp(room, found, wrong)
+  }
+
+  /** The room a found node's files name is no longer this person's. One an invitation named gives no node; the copy of any other is marked. */
+  private endFound(room: PublicKeyHex, found: Found): null {
+    if (found.owner !== undefined) return this.refuse(room, 'ended')
+    this.found.delete(room)
+    this.host.ended(found.node)
+    return null
+  }
+
+  /** A room's open that makes no node here: a room an invitation named is given up, and any other is noted and goes on waiting. */
+  private giveUp(room: PublicKeyHex, found: Found | undefined, code: string): null {
+    if (found?.owner !== undefined) return this.refuse(room, code)
+    this.host.note('join', code)
+    return null
+  }
+
+  /** The node of a room whose open arrived, made in app data in the stage `joining` and handed to the service. */
+  private make(room: PublicKeyHex, relay: string, open: RoomOpen, found: Found | undefined): LiveNode | null {
     let dir: string
     try {
       dir = nodeDir(this.host.indexDir, open.node)
     } catch {
-      // why: a room whose open names no block's id names no folder; the request stays, and is never answered.
-      this.host.note('join', 'bad-node')
-      return null
+      // why: a room whose open names no block's id names no folder; a request for it stays, and is never answered.
+      return this.giveUp(room, found, 'bad-node')
     }
-    if (existsSync(join(dir, 'state.json'))) {
-      this.host.note('join', 'node-exists')
-      return null
-    }
+    // Another room's node holds this block's folder.
+    if (existsSync(join(dir, 'state.json'))) return this.giveUp(room, found, 'node-exists')
     const state: NodeState = {
       v: 1,
       node: open.node,
-      room: asked.room,
-      relay: asked.relay,
+      room,
+      relay,
       owner: open.subject,
       role: 'view',
       opened_at: open.issued_at,
@@ -247,9 +306,9 @@ export class Joins {
     }
     makeNodeDir(dir)
     writeNodeState(dir, state)
-    this.asking.get(asked.room)?.()
-    this.asking.delete(asked.room)
-    this.found.delete(asked.room)
+    this.asking.get(room)?.()
+    this.asking.delete(room)
+    this.found.delete(room)
     return this.host.adopt(dir, state)
   }
 

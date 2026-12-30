@@ -32,14 +32,14 @@ export interface SharePerson {
 
 const bare = (typed: string): string => typed.trim().toLowerCase().replace(/^@/, '')
 
-/** The people whose handle or name holds `typed`, without those in `out` and those blocked. */
+/** The people whose handle or name holds `typed`, without those in `out`, those blocked, and those with no handle, whom no invitation reaches. */
 function offersFor(typed: string, out: ReadonlySet<string>): NetworkPerson[] {
   const wanted = bare(typed)
   if (wanted === '') return []
   const isMeant = ({ handle, name }: NetworkPerson): boolean => (handle ?? '').includes(wanted) || (name ?? '').toLowerCase().includes(wanted)
   return windowSharedNodes()
     .people()
-    .filter((person) => person.known && !person.blocked && !out.has(person.person) && isMeant(person))
+    .filter((person) => person.known && !person.blocked && person.handle !== null && !out.has(person.person) && isMeant(person))
     .slice(0, OFFERS)
 }
 

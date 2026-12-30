@@ -6,7 +6,7 @@
 
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { present } from '@aleph/shared'
+import { present, type NetworkRequest } from '@aleph/shared'
 import type { Device, Key } from '../../relay/src/test-support/parties.js'
 import type { Actor } from '../electron/main/identity/actor.js'
 import { asWindow } from '../electron/main/ipc/graph-changed.js'
@@ -49,6 +49,8 @@ export interface Computers {
   listeners: Array<() => void>
   /** The git History runs; without it no history is kept. */
   git?: string
+  /** The instance the person holds a handle on (`testInstance`), where a node shared with it is left in their inbox. Without it they hold none. */
+  instance?: typeof fetch
 }
 
 export const ctxOf = (one: Computer): Ctx => present(one.session.getCtx())
@@ -58,6 +60,21 @@ export const until = (what: string, check: () => boolean, ms = 20_000): Promise<
   waitUntil(check, ms, 25).catch(() => {
     throw new Error(`timed out waiting until ${what}`)
   })
+
+/** The one node shared with the person that waits for their word on `one`, once its inbox holds the invitation. */
+export async function requestOn(one: Computer): Promise<NetworkRequest> {
+  let found: NetworkRequest | undefined
+  for (let tries = 0; tries < 400 && found === undefined; tries++) {
+    await one.service.inbox()
+    ;[found] = (await one.service.state()).requests
+    if (found === undefined) await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  if (found === undefined) throw new Error('timed out waiting until the request is in the inbox')
+  return found
+}
+
+/** `one`'s yes to `request`. */
+export const acceptOn = (one: Computer, { room, from }: NetworkRequest) => one.service.network({ do: 'accept', room, from: from.person })
 
 /**
  * A computer over the copy of the folder in `dir`, signing as `device`, its app data in `app-<name>` under the test's
@@ -111,8 +128,8 @@ export async function startComputer(
     },
     announce: () => undefined,
     emit: () => undefined,
-    // The person holds a handle, so a node shared with it reaches each of their computers with nothing shared yet.
-    people: { ...nobody(app), held: () => true },
+    // On an instance the person holds a handle, so a node shared with it waits in their inbox for each of their computers.
+    people: all.instance === undefined ? nobody(app) : { ...nobody(app), held: () => true, fetch: all.instance },
     dial: (url) => webSocket(url),
     wait: quickWait,
     log: (line) => notes.push(line),

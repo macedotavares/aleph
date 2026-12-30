@@ -129,7 +129,7 @@ describe('Network', () => {
     expect(group('By me')?.textContent).toBe('By meNodes you share show here. Right-click a node and choose Share…')
     expect(group('Requests')).toBeNull()
     expect(group('Blocked')).toBeNull()
-    expect(calls).toEqual([])
+    expect(calls).toEqual([{ do: 'look' }])
   })
 
   it('lists what others share with who shares it, and what you share with Share…, each by name', () => {
@@ -158,8 +158,15 @@ describe('Network', () => {
     expect(group('Requests')?.textContent).toContain('@bea@aleph.example')
     answer = { ok: true, node: id(1) }
     await press('Accept')
-    expect(calls).toEqual([{ do: 'accept', room: '1'.repeat(64) }])
+    expect(calls).toEqual([{ do: 'look' }, { do: 'accept', room: '1'.repeat(64), from: BEA.person }])
     expect(jump).toHaveBeenCalledWith(id(1), 'link')
+  })
+
+  it('has the inbox read as it opens, and marks a title its invitation cut', () => {
+    render(<NetworkView />)
+    expect(calls).toEqual([{ do: 'look' }])
+    tell({ requests: [{ ...request(1, 'Notes from the long walk along the'), cut: true }] })
+    expect(group('Requests')?.textContent).toContain('Notes from the long walk along the…')
   })
 
   it.each([
@@ -170,7 +177,7 @@ describe('Network', () => {
     tell({ requests: [request(1, '')] })
     expect(group('Requests')?.textContent).toContain('Untitled')
     await press(name)
-    expect(calls).toEqual([{ do: word, room: '1'.repeat(64) }])
+    expect(calls).toEqual([{ do: 'look' }, { do: word, room: '1'.repeat(64), from: BEA.person }])
     expect(jump).not.toHaveBeenCalled()
   })
 
@@ -197,7 +204,7 @@ describe('Network', () => {
     expect(group('Blocked')?.textContent).toContain('Bea Sousa')
     expect(group('Blocked')?.textContent).not.toContain('Cai Rocha')
     await press('Unblock')
-    expect(calls).toEqual([{ do: 'unblock', person: BEA.person }])
+    expect(calls).toEqual([{ do: 'look' }, { do: 'unblock', person: BEA.person }])
   })
 
   it('says so when an answer didn’t go through', async () => {

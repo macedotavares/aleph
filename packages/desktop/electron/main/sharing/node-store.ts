@@ -12,8 +12,9 @@
 //
 // `state.json` holds the room's control log as the relay numbered it, the
 // numbers heard, the documents still to send, how far each of this computer's
-// Loro peers was acknowledged, which device each peer belongs to, and the
-// invitations the owner made, without their secrets. `keys.sealed` holds the
+// Loro peers was acknowledged, which device each peer belongs to, the
+// invitations the owner made, without their secrets, and the invitations owed
+// to the inboxes of the people the owner named. `keys.sealed` holds the
 // content key of each epoch, each open invitation's secret and, on the
 // owner's computers, the node's key: made on the computer that shared, and
 // read by the owner's others from the owner wraps the relay keeps (D23). Nothing here is in the workspace's
@@ -56,6 +57,15 @@ export interface KeptInvitation {
   cancelled?: true
 }
 
+/** An invitation the owner's computer owes a person's inbox, or left there (`inbox-sender.ts`). */
+export interface KeptInvite {
+  person: PublicKeyHex
+  /** The instance their inbox is on. */
+  domain: string
+  /** When the invitation their instance took was signed, which a delete of it names; absent until the instance has one. */
+  left?: string
+}
+
 /** What `state.json` holds. */
 export interface NodeState {
   v: 1
@@ -96,8 +106,8 @@ export interface NodeState {
    * index to tell which side of that write a stop fell on.
    */
   stage: 'sharing' | 'joining' | 'open'
-  /** Someone shared the node with this person, who hasn't opened it: its rows are in no index and no file, whatever the stage's own work has done (`network.ts`). */
-  waiting?: true
+  /** The invitations this computer owes, or left, for the people its person named in the node. Absent before any was named here. */
+  inbox?: KeptInvite[]
   /** The epoch this computer started that still waits for its checkpoint under the new key (D27, `removal.ts`). */
   rekeyed?: number
 }

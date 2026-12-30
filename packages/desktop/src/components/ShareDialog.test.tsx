@@ -592,8 +592,7 @@ describe('naming someone in Share…', () => {
   it.each([
     ['bad-handle', 'That isn’t a handle. One looks like @name.'],
     ['yourself', 'That’s your own handle.'],
-    ['instance-away', 'Aleph can’t reach your instance to look them up. Try again in a moment.'],
-    ['elsewhere', 'That person is on another instance. You can only share with people on yours for now. Send them an invitation link instead.'],
+    ['instance-away', 'Aleph can’t reach their instance to look them up. Try again in a moment.'],
     ['failed', 'Aleph couldn’t share this node. Try again.'],
   ] as const)('says why nobody was found, once the typing rests: %s', async (reason, words) => {
     const fake = fakeSharing()

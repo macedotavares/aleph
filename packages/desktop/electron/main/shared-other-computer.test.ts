@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, type Device } from '../../../relay/src/test-support/parties.js'
 import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
 import type { FolderSync } from '../../test-support/folder-sync.js'
-import { ctxOf, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
+import { acceptOn, ctxOf, requestOn, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { movePlacement } from './services/placement-edits.js'
@@ -43,6 +43,7 @@ import {
   type Member,
 } from './sharing/test-support.js'
 import { nodeDir } from './sharing/node-store.js'
+import { testInstance } from './sharing/test-instance.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -69,12 +70,23 @@ afterEach(async () => {
     one.session.close()
   }
   for (const one of others.splice(0)) await one.close()
+  instance = undefined
   await relay.close()
   removeRoots(roots)
   rmSync(root, { recursive: true, force: true })
 })
 
-const all = (): Computers => ({ root, relay: relay.address, person: ana, name: 'Ana Lima', made: computers, listeners })
+/** The instance Ana and Bea hold handles on, for the test that shares by handle. */
+let instance: typeof fetch | undefined
+const all = (): Computers => ({
+  root,
+  relay: relay.address,
+  person: ana,
+  name: 'Ana Lima',
+  made: computers,
+  listeners,
+  ...(instance === undefined ? {} : { instance }),
+})
 
 /** A computer of Ana's over the copy of the folder in `dir`, signing as `device`. */
 const computer = (name: string, dir: string, device: Device, options: Parameters<typeof testActor>[3] = {}): Promise<Computer> =>
@@ -325,24 +337,28 @@ describe('a node a person joined on one of their computers', () => {
     expect(b.notes).toEqual([])
   }, 90_000)
 
-  it('shared with their handle, waits on both, and opens on the other once they accept on one', async () => {
+  it('shared with their handle, waits in their inbox for both, and opens on the other once they accept on one', async () => {
+    const held = testInstance([
+      { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+      { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Nunes' },
+    ])
+    instance = held.fetch
     const { desktop, laptop } = await twoComputers(true, EMPTY_WORKSPACE + heading(3, 'Notes', NOTES))
-    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots, instance: held })
     others.push(b)
+    expect(await b.service.network({ do: 'find', typed: '@ana' })).toMatchObject({ ok: true })
     expect(await b.service.network({ do: 'share', node: TRIP, person: ana.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
-    const isWaiting = (one: Computer): boolean => {
-      const node = one.service.peek(TRIP)
-      return node?.state.waiting === true && node.document.has(TRIP)
-    }
-    await until('both of Ana’s computers have the request', () => isWaiting(desktop) && isWaiting(laptop))
+    // Both read the request from the invitation: neither holds anything of the node.
     for (const one of [desktop, laptop]) {
-      expect((await one.service.state()).requests).toMatchObject([{ node: TRIP, title: 'Trip plan', from: { person: bea.key, known: false } }])
+      expect(await requestOn(one)).toMatchObject({ node: TRIP, title: 'Trip plan', from: { person: bea.key, known: false } })
+      expect(one.service.peek(TRIP)).toBeNull()
       expect(text(one, TRIP)).toBeUndefined()
     }
-    const room = present(desktop.service.peek(TRIP)).room
-    expect(await desktop.service.network({ do: 'accept', room })).toEqual({ ok: true, node: TRIP })
+    expect(await acceptOn(desktop, await requestOn(desktop))).toEqual({ ok: true, node: TRIP })
     await until('the laptop holds the node', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsShared(laptop))
     expect((await laptop.service.state()).requests).toEqual([])
+    // The invitation is deleted from Ana's inbox, and taken back whole once Bea's Aleph reads the yes.
+    await until('Ana’s inbox holds nothing of it', () => held.inbox(ana.key).length === 0)
     // Bea reads the yes in the room's log, where either of Ana's computers put it, for the grant that named her.
     await until(
       'Bea reads that Ana has the node',

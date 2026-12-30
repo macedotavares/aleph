@@ -16,7 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import type { LiveNode } from './node.js'
-import { EMPTY_WORKSPACE, FERRY, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, testInstance, until, type Member } from './test-support.js'
+import { acceptRequest, requestAt, testInstance } from './test-instance.js'
+import { EMPTY_WORKSPACE, FERRY, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay
@@ -53,9 +54,7 @@ async function shared(): Promise<{ a: Member; b: Member; atAna: LiveNode; atBea:
   const [a, b] = [start('ana'), start('bea')]
   await a.service.network({ do: 'find', typed: '@bea' })
   expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
-  await until('Bea has the request', async () => (await b.service.state()).requests.length === 1)
-  const [request] = (await b.service.state()).requests
-  await b.service.network({ do: 'accept', room: request?.room ?? '' })
+  await acceptRequest(b, await requestAt(b))
   await until('Bea has the node, and its log whole', () => b.service.peek(TRIP)?.caughtUp === true && b.text(FERRY) === 'Book the ferry')
   const [atAna, atBea] = [a.service.peek(TRIP), b.service.peek(TRIP)]
   if (atAna === null || atBea === null) throw new Error('the node is not open on both computers')

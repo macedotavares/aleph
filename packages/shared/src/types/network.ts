@@ -20,9 +20,9 @@ export interface NetworkPerson {
 }
 
 /**
- * A node someone shared with this person that isn't open here yet. One from
- * someone they don't know waits in Requests for their word. One from someone
- * they know (`from.known`) needs none, and is listed with what is shared with them.
+ * A node someone shared with this person that isn't open here yet, as the invitation in their
+ * inbox says it (`inbox.ts`). One from someone they don't know waits in Requests for their word.
+ * One from someone they know (`from.known`) needs none, and is listed with what is shared with them.
  */
 export interface NetworkRequest {
   /** The node's key: the room. */
@@ -31,13 +31,15 @@ export interface NetworkRequest {
   node: string
   /** The node's name as plain text, '' for an unnamed one. */
   title: string
+  /** The sender sealed a longer title, and `title` is its first 200 characters. */
+  cut?: true
   role: MemberRole
   from: NetworkPerson
 }
 
 /** What a window asks of the network. */
 export type NetworkAction =
-  /** Who the exact handle `typed` names: `@bob` on this person's instance, or `@bob@domain`. */
+  /** Who the exact handle `typed` names: `@bob` on this person's instance, or `@bob@domain` on any other. */
   | { do: 'find'; typed: string }
   /** Shares `node` with someone `find` answered, and first shares the node itself when it isn't yet. */
   | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
@@ -53,9 +55,11 @@ export type NetworkAction =
    * (docs/plans/network.md, rule 20).
    */
   | { do: 'stop'; node: string; trash?: true }
-  /** The word on a node that waits, by its room. The sender hears nothing of a no. */
-  | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
+  /** The word on a node that waits, by its room and who shared it. The sender hears nothing of a no. */
+  | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex; from: PublicKeyHex }
   | { do: 'unblock'; person: PublicKeyHex }
+  /** A window opened Network: this person's inbox is read now, where the last read is older than a moment. */
+  | { do: 'look' }
 
 /** Why a call was refused, beside what sharing itself refuses for. */
 export type NetworkFailure =
@@ -65,10 +69,9 @@ export type NetworkFailure =
   | 'nobody'
   /** The handle is this person's own. */
   | 'yourself'
-  /** The handle is on another instance, where nothing sent by handle arrives yet. */
-  | 'elsewhere'
   /** The handle's instance didn't answer. */
   | 'instance-away'
+  /** The person goes by no handle on any instance, so they have no inbox to be told in. */
   | SharingFailure
 
 /** A call's answer: the person a handle names, the node that was accepted, or that it was done. */

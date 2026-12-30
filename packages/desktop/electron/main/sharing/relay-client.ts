@@ -497,3 +497,27 @@ export class RelayClient {
 export function relayClient(options: RelayClientOptions): RelayClient {
   return new RelayClient(options)
 }
+
+/**
+ * Whether the relay welcomes this computer within `ms`: at once when `client`'s line is up. `welcomed` holds who waits
+ * for the welcome, which the line's owner calls as it comes up.
+ */
+export function welcomedWithin(client: RelayClient, welcomed: Set<() => void>, wait: Wait, ms: number): Promise<boolean> {
+  client.start()
+  if (client.online) return Promise.resolve(true)
+  client.dialNow()
+  return new Promise((resolve) => {
+    const done = (answer: boolean): void => {
+      welcomed.delete(then)
+      cancel()
+      resolve(answer)
+    }
+    const then = (): void => {
+      done(true)
+    }
+    welcomed.add(then)
+    const cancel = wait(ms, () => {
+      done(client.online)
+    })
+  })
+}

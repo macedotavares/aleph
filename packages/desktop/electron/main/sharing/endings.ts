@@ -13,8 +13,8 @@
 //
 // Someone taken out keeps the node where they opened it, as a copy that stays as it is (rule 19): its rows stay in
 // the index and in its file, the index marks the node `ended`, every change to it is refused
-// (`../services/shared-guard.ts`), and its document and keys leave this computer. A node that still waited for
-// their answer was never in their workspace, and goes whole. The room stays in the index, so each start asks the
+// (`../services/shared-guard.ts`), and its document and keys leave this computer. A node whose rows were still on
+// their way was never in their workspace, and goes whole. The room stays in the index, so each start asks the
 // relay once, and a node shared with them again goes live as one found in the files does (`manifest.ts`).
 
 import { checkSignedProfile, makeMemberRemoval } from '@aleph/identity'
@@ -149,7 +149,7 @@ export class Endings {
   private async keepCopy(node: LiveNode): Promise<void> {
     const { host } = this
     if (!host.release(node)) return
-    const kept = node.state.stage === 'open' && node.state.waiting !== true
+    const kept = node.state.stage === 'open'
     const ctx = host.ctx()
     const dir = host.indexDir()
     if (kept && dir !== null) keepEndedName(dir, node.id, ownerNameOf(node))

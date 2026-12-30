@@ -3,8 +3,9 @@
 // nothing. No file in app data, no trigger or table in the index, no socket
 // to a relay, and nothing in the folder. Each appears only once a node is
 // shared, which the second half shows, so the first half's checks can fail.
-// Someone who holds a handle has a line kept up, since a node shared with it
-// is heard of there and nowhere else (docs/plans/network-1-people.md, finding 3).
+// Someone who holds a handle has their inbox read at their instance, where a
+// node shared with them is left (docs/plans/network-1-people.md, step 1a.3):
+// that takes one request and no line to a relay.
 
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,7 +13,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { updateBlock } from '../services/block-edits.js'
-import { FERRY, NOTES, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, testInstance, until, type Member } from './test-support.js'
+import { testInstance } from './test-instance.js'
+import { FERRY, NOTES, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay | null = null
@@ -68,18 +70,20 @@ describe('a workspace that shares nothing', () => {
     expect(a.text(FERRY)).toBe('Book the ferry')
   }, 30_000)
 
-  it('keeps one line to the relay and asks for nothing on it, once its person holds a handle others can share with', async () => {
+  it('reads its person’s inbox once and keeps no line to a relay, once they hold a handle others can share with', async () => {
     relay = await startTestRelay()
-    const instance = testInstance([])
+    const instance = testInstance([{ handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' }])
     const a = member({ actor: testActor(ana, anaDesktop, 'Ana Lima'), relay: relay.address, text: TRIP_WORKSPACE, clock: () => AT, roots, instance })
     one = a
     const before = temporary(a)
     await a.service.settle()
     await a.service.settle()
     await a.service.idle()
-    expect(a.dials()).toBe(1)
-    expect(instance.asked).toEqual([])
+    await until('the inbox was read', () => instance.asked.length > 0)
+    expect(a.dials()).toBe(0)
+    expect(instance.asked).toEqual([`/v1/people/${ana.key}/inbox/read`])
     expect(existsSync(join(a.indexDir, 'shared'))).toBe(false)
+    expect(existsSync(join(a.root, 'app', 'identity'))).toBe(false)
     expect(temporary(a)).toEqual(before)
     expect(readdirSync(a.folder)).toEqual(['home.org'])
     expect(a.notes).toEqual([])

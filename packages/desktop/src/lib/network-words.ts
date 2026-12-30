@@ -33,6 +33,9 @@ export const BY_ME_EMPTY = 'Nodes you share show here. Right-click a node and ch
 /** The count beside Network, as it is read out. */
 export const waitingCount = (count: number): string => (count === 1 ? '1 new node' : `${count.toLocaleString('en')} new nodes`)
 
+/** The title of a node that waits, as its invitation gives it: a longer one was cut, and one with no text has a name all the same. */
+export const requestTitle = ({ title, cut }: NetworkRequest): string => (title === '' ? 'Untitled' : cut === true ? `${title}…` : title)
+
 /** After the name of whoever shared a node: "shared it with you. You can edit it." */
 export const requestNote = (request: NetworkRequest): string => `shared it with you. You ${ROLE_WORDS[request.role]} it.`
 
@@ -165,10 +168,8 @@ export function networkFailure(reason: NetworkFailure): string {
       return 'Nobody has that handle. Check how it’s spelled.'
     case 'yourself':
       return 'That’s your own handle.'
-    case 'elsewhere':
-      return 'That person is on another instance. You can only share with people on yours for now. Send them an invitation link instead.'
     case 'instance-away':
-      return 'Aleph can’t reach your instance to look them up. Try again in a moment.'
+      return 'Aleph can’t reach their instance to look them up. Try again in a moment.'
     case 'already-member':
       return 'They’re in this node already.'
     case 'not-owner':

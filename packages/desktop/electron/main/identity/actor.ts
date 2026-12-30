@@ -10,30 +10,40 @@
 // actor. A call that can't reach its key throws an `ActorError`, whose
 // message is a reason's name and never what a key or a document held.
 
+import { randomBytes } from 'node:crypto'
 import {
   joinAnswerCard,
+  makeInboxInvitation,
   makeJoinRequest,
   makeMemberLeave,
   makeMemberAccept,
   makeProfile,
   makeRelayHello,
   makeWrap,
+  openInboxInvitation,
   openKeyWrap,
   openOwnerWrap,
   publicKeyOf,
   sealChange,
+  signInboxDelete,
+  signInboxRead,
   signProfile,
   type Invitation,
+  type InvitationInput,
   type RecordInput,
   type WrapInput,
 } from '@aleph/identity'
 import type {
   DeviceRemoval,
+  InboxDeleteRequest,
+  InboxInvitation,
+  InboxReadRequest,
   JoinAnswer,
   JoinRequest,
   KeyWrap,
   MemberLeave,
   MemberAccept,
+  OpenedInvitation,
   OwnerWrap,
   PublicKeyHex,
   RelayHello,
@@ -88,6 +98,20 @@ export interface Actor {
   joinRequest(input: { link: Invitation; card: SignedProfile; at: number }): Promise<JoinRequest>
   /** The owner's card an answer to this device's request carries, opened with this device's key; null when it holds none that opens and checks. */
   answerCard(answer: JoinAnswer): Promise<SignedProfile | null>
+  /** An invitation for a person's inbox at their instance, signed by this device (docs/formats/shared-node.md, An invitation in an inbox). */
+  invite(input: InvitationInput): Promise<InboxInvitation>
+  /**
+   * What an invitation in this person's inbox says, opened with the wrap made for this device or, on a computer that
+   * holds it, the one made for the person's key. `invitation` passed its check already.
+   */
+  openInvitation(invitation: InboxInvitation): Promise<OpenedInvitation>
+  /** This device's request to read its person's inbox at the instance at `domain` (docs/formats/instance-api.md, The two requests). */
+  inboxRead(input: { domain: string; at: number }): Promise<InboxReadRequest>
+  /**
+   * This device's request to delete one invitation from `person`'s inbox at `domain`: the one from `from` for `room`
+   * signed at `sentAt`. This person is the inbox's, or the invitation's sender.
+   */
+  inboxDelete(input: { domain: string; person: PublicKeyHex; from: PublicKeyHex; room: PublicKeyHex; sentAt: string; at: number }): Promise<InboxDeleteRequest>
   /** The person's profile card, null before they gave a name. */
   card(): SignedProfile | null
   /** Signs a card with `name` and keeps it as the person's. Throws for a name the card's rules refuse. */
@@ -95,6 +119,9 @@ export interface Actor {
   /** The removals a check of `signer`'s signature takes on this computer. */
   removalsFor(signer: SignerProof): DeviceRemoval[]
 }
+
+/** 64 lowercase hex characters drawn at random, so two requests of one second are two documents. */
+const nonce = (): string => randomBytes(32).toString('hex')
 
 /** The person's card `profile.json` holds, when it is this person's. A card's signature is checked by whoever reads it from another. */
 function cardOf(ctx: Context, person: PublicKeyHex): SignedProfile | null {
@@ -161,6 +188,16 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     hello: (input) => withDevice((seed) => makeRelayHello(input, seed, proof)),
     joinRequest: (input) => withDevice((seed) => makeJoinRequest(input, seed, proof)),
     answerCard: (answer) => withDevice((seed) => joinAnswerCard(answer, seed)),
+    invite: (input) => withDevice((seed) => makeInboxInvitation(input, seed, proof)),
+    async openInvitation(invitation) {
+      const known = { removals: removalsFor(ctx, invitation.signer) }
+      // A computer approved with the code words holds its own key alone: the sender wrapped for it when its statement was listed.
+      if (invitation.invitation.wraps.some((wrap) => wrap.to === device)) return withDevice((seed) => openInboxInvitation(invitation, seed, known))
+      const opened = await withPersonKey(ctx, person, (seed) => openInboxInvitation(invitation, seed, known))
+      return opened.ok ? opened.value : { ok: false, reason: 'no-wrap' }
+    },
+    inboxRead: ({ domain, at }) => withDevice((seed) => signInboxRead({ domain, person, askedAt: at, nonce: nonce() }, seed, proof)),
+    inboxDelete: ({ at, ...named }) => withDevice((seed) => signInboxDelete({ ...named, askedAt: at, nonce: nonce() }, seed, proof)),
     card: () => cardOf(ctx, person),
     async setName(name) {
       const profile = makeProfile({ author: person, name: name.trim(), issuedAt: ctx.clock() })

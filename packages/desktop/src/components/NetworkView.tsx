@@ -36,6 +36,7 @@ import {
   personName,
   relayAwayLine,
   requestNote,
+  requestTitle,
   withMeLine,
 } from '../lib/network-words.js'
 import { openShare } from '../lib/sharing-dialogs.js'
@@ -60,25 +61,25 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 function Waiting({ request, page, onOpen }: { request: NetworkRequest; page: NetworkPage; onOpen: (node: string) => void }) {
   const { room, from } = request
   const accept = (): void => {
-    void page.act({ do: 'accept', room }).then((answer) => {
+    void page.act({ do: 'accept', room, from: from.person }).then((answer) => {
       if (answer.ok && answer.node !== undefined) onOpen(answer.node)
     })
   }
   return (
     <li className="network-row network-request">
       <div className="network-row-words">
-        <span className="network-title">{request.title === '' ? 'Untitled' : request.title}</span>
+        <span className="network-title">{requestTitle(request)}</span>
         <PersonLine name={personName(from)} handle={fullHandle(from)} note={requestNote(request)} />
       </div>
       <div className="network-actions">
         <Button variant="primary" disabled={page.busy} onClick={accept}>
           {from.known ? OPEN : ACCEPT}
         </Button>
-        <Button disabled={page.busy} onClick={() => void page.act({ do: 'decline', room })}>
+        <Button disabled={page.busy} onClick={() => void page.act({ do: 'decline', room, from: from.person })}>
           {DECLINE}
         </Button>
         {!from.known && (
-          <Button disabled={page.busy} onClick={() => void page.act({ do: 'block', room })}>
+          <Button disabled={page.busy} onClick={() => void page.act({ do: 'block', room, from: from.person })}>
             {BLOCK}
           </Button>
         )}

@@ -11,20 +11,8 @@ import { present, SHARED_VIEW_ONLY, type NodeVersion } from '@aleph/shared'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { GIT } from '../../../test-support/session-waits.js'
-import {
-  EMPTY_WORKSPACE,
-  FERRY,
-  MAPS,
-  PACK,
-  TRIP,
-  TRIP_WORKSPACE,
-  member,
-  removeRoots,
-  testActor,
-  testInstance,
-  until,
-  type Member,
-} from '../sharing/test-support.js'
+import { EMPTY_WORKSPACE, FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from '../sharing/test-support.js'
+import { acceptRequest, requestAt, testInstance } from '../sharing/test-instance.js'
 import { nodeVersions } from './restore.js'
 import { applySharedReceipt, restoreSharedVersion, sharedVersionIn } from './shared-history.js'
 import { VersionIndexes } from './version-indexes.js'
@@ -65,8 +53,7 @@ async function pair(): Promise<[a: Member, b: Member]> {
   await b.service.settle()
   await a.service.network({ do: 'find', typed: '@bea' })
   expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
-  await until('Bea has the request', async () => (await b.service.state()).requests.length === 1)
-  await b.service.network({ do: 'accept', room: present((await b.service.state()).requests[0]).room })
+  await acceptRequest(b, await requestAt(b))
   await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
   return [a, b]
 }

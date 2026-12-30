@@ -3,7 +3,17 @@
 import { rmSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { present } from '@aleph/shared'
-import { checkRelayHello, checkSignedProfile, makeOwnerWrap, openFrom, publicKeyOf, verifyStatement } from '@aleph/identity'
+import {
+  checkInboxDelete,
+  checkInboxInvitation,
+  checkInboxRead,
+  checkRelayHello,
+  checkSignedProfile,
+  makeOwnerWrap,
+  openFrom,
+  publicKeyOf,
+  verifyStatement,
+} from '@aleph/identity'
 import { closeScans, keptScans } from './folder-scan'
 import { readKnown } from './store'
 import { approveNew, asks, restart, seedOfText, setUp, sharedWorld, viewIn } from './test-support'
@@ -189,6 +199,52 @@ describe('this computer as it acts for its person', () => {
     expect(await actor.unseal(sealed)).toEqual(epochKey())
     expect(await actor.unseal({ not: 'sealed' })).toBeNull()
     expect(await present(await b.service.actor()).unseal(sealed)).toBeNull()
+  })
+
+  it('leaves an invitation each computer of its person opens with the key it holds, and signs what is asked of an inbox', async () => {
+    const [theirs, mine] = [world(), world()]
+    const s = theirs.computer('Bea’s laptop')
+    await setUp(s)
+    const sender = present(await s.service.actor())
+    const card = await sender.setName('Bea Sousa')
+    const a = mine.computer('Ana’s desktop')
+    const b = mine.computer('Ana’s laptop')
+    await setUp(a)
+    await approveNew(a, b)
+    const desktop = present(await a.service.actor())
+    const laptop = present(await b.service.actor())
+    const NODE = '019b5a10-0000-7000-8000-00000000b001'
+    const named = {
+      to: desktop.person,
+      handle: 'bea',
+      domain: 'aleph.example',
+      room: ROOM,
+      relay: HELLO.relay,
+      node: NODE,
+      role: 'edit' as const,
+      title: 'Trip plan',
+    }
+    const invitation = await sender.invite({ ...named, devices: [laptop.device], card, at: now })
+    expect(checkInboxInvitation(invitation, desktop.person, { removals: [] })).toMatchObject({ ok: true, from: sender.person, room: ROOM, handle: 'bea' })
+    // The desktop holds the person's key; the laptop, approved with a code word, opens through the wrap made for its own.
+    const opened = { ok: true, relay: HELLO.relay, node: NODE, role: 'edit', title: 'Trip plan', cut: false, card }
+    expect(await desktop.openInvitation(invitation)).toEqual(opened)
+    expect(await laptop.openInvitation(invitation)).toEqual(opened)
+    // One made before the laptop was listed holds no wrap for it, and nobody else opens either.
+    const early = await sender.invite({ ...named, devices: [], card, at: now })
+    expect(await desktop.openInvitation(early)).toEqual(opened)
+    expect(await laptop.openInvitation(early)).toEqual({ ok: false, reason: 'no-wrap' })
+    expect(await sender.openInvitation(invitation)).toEqual({ ok: false, reason: 'no-wrap' })
+    expect(JSON.stringify(invitation)).not.toContain('Trip plan')
+
+    // A read is the reader's device's own, and a delete names the invitation by when it was signed. Each carries a nonce of its own.
+    const read = await laptop.inboxRead({ domain: 'aleph.example', at: now })
+    expect(checkInboxRead(read, { removals: [] })).toMatchObject({ ok: true, person: laptop.person, device: laptop.device })
+    expect((await laptop.inboxRead({ domain: 'aleph.example', at: now })).read.nonce).not.toBe(read.read.nonce)
+    const sentAt = invitation.invitation.sent_at
+    const taken = await sender.inboxDelete({ domain: 'aleph.example', person: desktop.person, from: sender.person, room: ROOM, sentAt, at: now })
+    expect(checkInboxDelete(taken, { removals: [] })).toMatchObject({ ok: true, signer: sender.person })
+    expect(taken.delete).toMatchObject({ person: desktop.person, from: sender.person, room: ROOM, sent_at: sentAt })
   })
 
   it('keeps the person’s card once they give a name, signed by this device, and refuses a name a card can’t carry', async () => {

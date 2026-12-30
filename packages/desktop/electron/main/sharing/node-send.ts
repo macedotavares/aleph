@@ -248,8 +248,6 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
 
 /** One pass of everything the node has to send. */
 async function pass(node: LiveNode): Promise<void> {
-  // A node that waits for this person sends nothing of theirs: a checkpoint would tell its owner that it was taken, before they said so (`accepted.ts`).
-  if (node.state.waiting === true) return
   const client = node.host.client(node.state.relay)
   if (!(await sendControls(node, client))) return
   // Until the relay said `caught-up`, this computer holds a part of the room's log: it sends nothing its person's place decides.

@@ -1,24 +1,23 @@
 // What the Share window and Network ask of a shared node's people
 // (docs/plans/network.md, rules 3, 13, 22 and 25; docs/plans/network-1-people.md,
-// step 1a.4): the owner names someone, and on the other side the node waits
-// for the person it was shared with.
+// steps 1a.3 and 1a.4): the owner names someone, and on the other side the
+// person it was shared with answers.
 //
 // Naming someone needs nobody's Aleph but the owner's: the node's key grants
 // them their role, and the content key is wrapped for their own key at once.
-// The relay then tells their devices of the room (`granted`), and each follows
-// it as a member does.
+// What tells them is an invitation left in their inbox, on the instance their
+// handle is on (`inbox-sender.ts`). Someone who goes by no handle has no
+// inbox, and is reached with an invitation link.
 //
-// A node nobody asked for is held outside the index and outside every file
-// until this person opens it: its files are in app data alone, in the stage
-// `joining` with `waiting` set, so no row of it is made (`SharingService.land`).
-// From someone new it waits in Requests, and it goes from this computer whole
-// when they are declined or blocked. Its title is read from the node itself,
-// which arrives with it: an invitation that carries a title of its own waits
-// for the instance's inbox (step 1a.3), and then nothing else need arrive first.
-//
-// Accepting makes the node's rows in the index and gives it no place
-// (`landJoin`; docs/plans/network.md, rule 13): it shows in Network, and no
-// file holds it until this person places it (`../services/shared-placed.ts`).
+// A node someone shared with this person is an invitation in their inbox until
+// they answer (`inbox-reader.ts`): its title and who shares it are in the
+// invitation, so nothing of the node is on this computer before the yes.
+// Accepting follows its room and makes its rows in the index, in no place
+// (`arrival.ts`, `landJoin`; docs/plans/network.md, rule 13): it shows in
+// Network, and no file holds it until this person places it
+// (`../services/shared-placed.ts`). Declining deletes the invitation, which
+// holds on each of their computers. Blocking the sender hides everything they
+// sent and deletes nothing, so it shows again once they are unblocked.
 //
 // Changing what someone may do is one more statement about them, signed like
 // the first (step 1d) and numbered above it, so the later word holds however
@@ -36,36 +35,38 @@ import {
   type NetworkFailure,
   type NetworkRequest,
   type PublicKeyHex,
-  type RelayServerMessage,
   type RoomControl,
   type NodeMember,
 } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import type { Ctx } from '../services/context.js'
 import { waitsFor } from './accepted.js'
+import type { InboxReader, Invited } from './inbox-reader.js'
 import type { LiveNode } from './node.js'
 import type { People } from './people.js'
 import { labelsOf } from './projection.js'
 
+/** This person's word on a node someone shared with them. */
+type Word = Extract<NetworkAction, { from: PublicKeyHex }>
+
 /** What ends someone's time in a node, or the node's sharing. */
 export type EndingAction = Extract<NetworkAction, { do: 'remove' | 'leave' | 'stop' }>
-
-/** The relay's word that a room's owner named this person. */
-export type Granted = Extract<RelayServerMessage, { type: 'granted' }>
 
 /** What the calls need of the service that holds the nodes. */
 export interface NetworkHost {
   nodes: () => ReadonlyMap<string, LiveNode>
-  ctx: () => Ctx
   people: People
   /** The person this computer acts for. */
   you: PublicKeyHex
   /** Shares a node of this person's that isn't shared yet. */
   share: (node: string) => Promise<{ ok: true } | { ok: false; reason: NetworkFailure }>
-  /** Follows the room someone named this person in, with no request. */
-  follow: (word: Granted) => void
-  /** Takes a node that waits off this computer: it stops, and its files go. */
-  drop: (node: LiveNode) => Promise<void>
+  /** This person's inbox, as this computer read it. */
+  inbox: Pick<InboxReader, 'requests' | 'find' | 'decline' | 'look'>
+  /** Brings the node an invitation names to this computer (`arrival.ts`). */
+  take: (invited: Invited) => Promise<NetworkAnswer>
+  /** The owner named `person`, whose inbox is on `domain`, in `node`: an invitation is owed (`inbox-sender.ts`). */
+  invite: (node: LiveNode, person: PublicKeyHex, domain: string) => void
+  /** Who is in `node` changed: its invitations are brought in line. */
+  invited: (node: LiveNode) => void
   /** Takes someone out of a node, leaves one, or stops sharing one (`endings.ts`). */
   end: (action: EndingAction) => Promise<NetworkAnswer>
   changed: () => void
@@ -140,36 +141,29 @@ async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, peo
 const roleNow = (node: LiveNode, person: PublicKeyHex): MemberRole | null => membersNow(node).find((member) => member.person === person)?.role ?? null
 
 export class Network {
-  /** The rooms whose word was turned away while their owner is blocked: the relay says each once a connection, so an unblock takes them up from here. */
-  private readonly turnedAway = new Map<PublicKeyHex, Granted>()
   /** The calls that change something, one at a time: a node on its way out is never followed again meanwhile. */
   private line: Promise<unknown> = Promise.resolve()
+  /** The rooms this person accepted whose node is on its way: a second yes waits for the first one's answer. */
+  private readonly accepting = new Map<PublicKeyHex, Promise<NetworkAnswer>>()
 
   constructor(private readonly host: NetworkHost) {}
 
-  /** The nodes shared with this person that aren't open here, with who shared each. One whose document hasn't arrived isn't shown: it has no title yet. */
+  /** The nodes shared with this person that wait for their word, with who shared each. */
   requests(): NetworkRequest[] {
-    const { nodes, people, ctx } = this.host
-    return [...nodes().values()].flatMap((node) => {
-      const { state, document } = node
-      if (state.waiting !== true || !document.has(state.node)) return []
-      people.learn(state.owner)
-      const from = people.of(state.owner)
-      const name = from.name ?? document.members().get(state.owner)?.profile.name ?? null
-      return [{ room: state.room, node: state.node, title: titleOf(ctx().db, node), role: state.role, from: { ...from, name } }]
-    })
+    return this.host.inbox.requests()
   }
 
-  /** The relay says someone named this person in a node: its room is followed, unless this person said no to it or to them. */
-  granted(word: Granted): void {
-    const { people, nodes, follow } = this.host
-    if (people.of(word.owner).blocked) this.turnedAway.set(word.room, word)
-    else if (!people.declined(word.owner, word.room) && ![...nodes().values()].some((node) => node.room === word.room)) follow(word)
-  }
-
-  /** One thing a window asks. A look-up runs beside the others, since it changes nothing and waits for an instance. */
+  /**
+   * One thing a window asks. A look-up runs beside the others, since it changes nothing and waits for an instance.
+   * So does a yes, which waits for a relay and for the node's rows: sharing another node meanwhile waits for neither.
+   */
   act(action: NetworkAction): Promise<NetworkAnswer> {
     if (action.do === 'find') return this.host.people.find(action.typed)
+    if (action.do === 'accept') return this.accept(action)
+    if (action.do === 'look') {
+      this.host.inbox.look()
+      return Promise.resolve(DONE)
+    }
     const run = this.line.then(() => this.change(action))
     this.line = run.catch(() => {
       // why: the caller hears the failure; the next call runs all the same.
@@ -177,19 +171,27 @@ export class Network {
     return run
   }
 
-  private change(action: Exclude<NetworkAction, { do: 'find' }>): NetworkAnswer | Promise<NetworkAnswer> {
+  private change(action: Exclude<NetworkAction, { do: 'find' | 'look' }>): NetworkAnswer | Promise<NetworkAnswer> {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
-    if (action.do === 'remove' || action.do === 'leave' || action.do === 'stop') return this.host.end(action)
-    return action.do === 'unblock' ? this.unblock(action.person) : this.answer(action)
+    if (action.do === 'remove' || action.do === 'leave' || action.do === 'stop') return this.end(action)
+    if (action.do === 'unblock') return this.unblock(action.person)
+    return action.do === 'accept' ? this.accept(action) : this.refuse(action, action.do)
+  }
+
+  /** An ending, after which the invitation of someone taken out is taken back. */
+  private async end(action: EndingAction): Promise<NetworkAnswer> {
+    const answer = await this.host.end(action)
+    const node = this.host.nodes().get(action.node)
+    if (action.do === 'remove' && node !== undefined) this.host.invited(node)
+    return answer
   }
 
   private async share({ node: id, person, role }: Extract<NetworkAction, { do: 'share' }>): Promise<NetworkAnswer> {
     const { nodes, people, you } = this.host
     if (person === you) return refused('yourself')
-    // Someone met on another instance, before this computer's own moved there: nothing would reach them.
-    const { domain } = people.of(person)
-    if (domain !== null && !people.isHome(domain)) return refused('elsewhere')
+    const held = nodes().get(id)
+    if (held?.state.stage === 'open' && held.keys.node === null) return refused('not-owner')
     if (nodes().get(id)?.state.stage !== 'open') {
       const shared = await this.host.share(id)
       if (!shared.ok) return shared
@@ -200,6 +202,10 @@ export class Network {
     if (roleNow(node, person) !== null) return refused('already-member')
     if ((await node.run(() => grant(node, person, role, people))) !== true) return refused('failed')
     people.note(person, { known: true, blocked: false })
+    // The invitation goes to the inbox on the instance their handle is on. Someone with no handle has none: the grant
+    // reaches them through a copy of the node they keep, which is how the undo of a stop shares with them again.
+    const { domain } = people.of(person)
+    if (domain !== null) this.host.invite(node, person, domain)
     return { ok: true, node: id }
   }
 
@@ -218,70 +224,42 @@ export class Network {
     return done === true ? { ok: true, node: id } : refused('not-found')
   }
 
+  /** What they sent while blocked is in the inbox still, and shows again. */
   private unblock(person: PublicKeyHex): NetworkAnswer {
     this.host.people.note(person, { blocked: false })
-    for (const word of [...this.turnedAway.values()].filter(({ owner }) => owner === person)) {
-      this.turnedAway.delete(word.room)
-      this.granted(word)
-    }
+    this.host.inbox.look()
+    this.host.changed()
     return DONE
   }
 
-  /** This person's word on a node that waits. */
-  private async answer({ do: word, room }: Extract<NetworkAction, { do: 'accept' | 'decline' | 'block' }>): Promise<NetworkAnswer> {
-    const node = [...this.host.nodes().values()].find((held) => held.room === room && held.state.waiting === true)
-    if (node === undefined) return refused('not-found')
-    return word === 'accept' ? this.accept(node) : this.refuse(node, word)
+  /** This person's yes to a node someone shared with them. They know its sender from then on (rule 22). */
+  private accept({ room, from }: Word): Promise<NetworkAnswer> {
+    const { inbox, people, take, changed } = this.host
+    const running = this.accepting.get(room)
+    if (running !== undefined) return running
+    const invited = inbox.find(room, from)
+    if (invited === null) return Promise.resolve(refused('not-found'))
+    const run = take(invited)
+      .then((answer) => {
+        if (answer.ok) people.note(from, { known: true, blocked: false, name: people.of(from).name ?? invited.name })
+        return answer
+      })
+      .finally(() => {
+        this.accepting.delete(room)
+        changed()
+      })
+    this.accepting.set(room, run)
+    return run
   }
 
-  private async accept(node: LiveNode): Promise<NetworkAnswer> {
-    const { people, changed } = this.host
-    const { owner } = node.state
-    people.note(owner, { known: true, blocked: false })
-    await this.open(node)
-    changed()
-    // A block of the node's id that is something else here already leaves it waiting to land; the next start tries again.
-    if (node.state.stage !== 'open') return refused('failed')
-    return { ok: true, node: node.id }
-  }
-
-  /** A node that waited opened here: its rows are made in the index, and the pass that sends signs this person's accept, which the room's log keeps for its owner (`accepted.ts`). */
-  async open(node: LiveNode): Promise<void> {
-    await node.run(async () => {
-      delete node.state.waiting
-      // This person's own name goes in, as they sign it: their instance may have no card of theirs to give the owner.
-      const card = node.host.actor.card()
-      if (card !== null && node.state.role === 'edit' && !node.document.members().has(card.profile.author)) node.writeCard(card)
-      node.save()
-      await node.host.land(node)
-      node.host.pump(node)
-    })
-  }
-
-  private async refuse(node: LiveNode, word: 'decline' | 'block'): Promise<NetworkAnswer> {
-    const { people, drop, changed } = this.host
-    const { owner, room } = node.state
-    const name = people.of(owner).name ?? node.document.members().get(owner)?.profile.name ?? null
-    if (word === 'decline') people.decline(owner, room, true)
-    else {
-      // Everything of theirs that waits goes with it, and comes back if they are unblocked.
-      people.note(owner, { blocked: true, known: false, name })
-      for (const other of [...this.host.nodes().values()].filter((held) => held.state.waiting === true && held.state.owner === owner)) {
-        this.turnedAway.set(other.room, { type: 'granted', room: other.room, node: other.id, owner })
-        if (other !== node) await drop(other)
-      }
-    }
-    await drop(node)
+  /** This person's no: to one node, whose invitation is deleted, or to its sender, whose invitations are hidden while the block stands. */
+  private refuse({ room, from }: Word, word: 'decline' | 'block'): NetworkAnswer {
+    const { inbox, people, changed } = this.host
+    const invited = inbox.find(room, from)
+    if (invited === null) return refused('not-found')
+    if (word === 'decline') inbox.decline(invited)
+    else people.note(from, { blocked: true, known: false, name: people.of(from).name ?? invited.name })
     changed()
     return DONE
-  }
-
-  /** Nodes that wait and no longer should, as a workspace opens or its index is read again: one another computer of this person's accepted opens, and one it refused goes. */
-  async settle(isAccepted: (node: LiveNode) => boolean): Promise<void> {
-    const { nodes, people, drop } = this.host
-    for (const node of [...nodes().values()].filter((held) => held.state.waiting === true)) {
-      if (isAccepted(node)) await this.open(node)
-      else if (people.of(node.state.owner).blocked || people.declined(node.state.owner, node.room)) await drop(node)
-    }
   }
 }

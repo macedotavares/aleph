@@ -4,7 +4,10 @@
 //
 // A person is their key. Their handle and their name are what their instance
 // last said of that key: a handle can pass to someone else, so it is asked
-// again once a run for each person a window shows.
+// again once a run for each person a window shows. Their instance is the one
+// the handle was typed with, the one an invitation of theirs states
+// (`states`), the one kept for them, or this person's own. Whatever instance
+// answers, a handle counts only with the person's own signed claim of it there.
 //
 // Each person met is kept in app data, in the identity's own folder
 // (`people.json`), since the same people are known in every workspace. A copy
@@ -16,7 +19,8 @@
 // a computer can come to act for another person, and a folder can be shared.
 //
 // Nothing here is secret: keys that are public, handles and names. A person
-// this one declined or blocked is told nothing (rule 22).
+// this one blocked is told nothing (rule 22). A no to one node is kept by the
+// person's instance, which drops the invitation (`inbox-reader.ts`).
 
 import { checkSignedHandleClaim, checkSignedProfile } from '@aleph/identity'
 import { DOMAIN, HANDLE_NAME, type NetworkFailure, type NetworkPerson, type PublicKeyHex, type SignedHandleClaim, type SignedProfile } from '@aleph/shared'
@@ -31,8 +35,6 @@ interface KeptPerson {
   domain: string | null
   known: boolean
   blocked: boolean
-  /** The rooms of the nodes of theirs this person declined: the relay names each again at every welcome. */
-  declined: string[]
   /** When this row was last changed, in epoch ms: of two rows for one person the later holds. */
   at: number
 }
@@ -42,7 +44,7 @@ const KEY = /^[0-9a-f]{64}$/u
 /** How long after an instance failed to answer for someone it is asked again. */
 const ASK_AGAIN_MS = 60_000
 
-const NOBODY: KeptPerson = { name: null, handle: null, domain: null, known: false, blocked: false, declined: [], at: 0 }
+const NOBODY: KeptPerson = { name: null, handle: null, domain: null, known: false, blocked: false, at: 0 }
 
 export type Found = { ok: true; person: NetworkPerson } | { ok: false; reason: NetworkFailure }
 
@@ -73,14 +75,12 @@ function rowOf(value: unknown): KeptPerson | null {
   if (typeof row['at'] !== 'number' || !Number.isFinite(row['at'])) return null
   const [handle, domain] = [text(row['handle']), text(row['domain'])]
   const whole = handle !== null && domain !== null && HANDLE_NAME.test(handle) && DOMAIN.test(domain)
-  const declined = Array.isArray(row['declined']) ? row['declined'].filter((room): room is string => typeof room === 'string' && KEY.test(room)) : []
   return {
     name: text(row['name']),
     handle: whole ? handle : null,
     domain: whole ? domain : null,
     known: row['known'] === true,
     blocked: row['blocked'] === true,
-    declined,
     at: row['at'],
   }
 }
@@ -118,6 +118,10 @@ export class People {
   private readonly cards = new Map<PublicKeyHex, SignedProfile>()
   /** Until when nothing is asked of each person's instance: for good once it answered in this run. */
   private readonly asked = new Map<PublicKeyHex, number>()
+  /** The instance an invitation of each person's states their handle is on, which nobody has checked (`states`). */
+  private readonly stated = new Map<PublicKeyHex, string>()
+  /** This person's own handle, as their instance answered it in this run. */
+  private own: { handle: string; domain: string } | null = null
   /** The questions about people named by their keys alone, one at a time: a node of sixty members opens no sixty requests. */
   private asking: Promise<void> = Promise.resolve()
 
@@ -185,11 +189,6 @@ export class People {
       .sort((a, b) => (a.name ?? a.handle ?? '').localeCompare(b.name ?? b.handle ?? '') || (a.person < b.person ? -1 : 1))
   }
 
-  /** Whether a handle on `domain` is on this person's own instance. */
-  isHome(domain: string): boolean {
-    return domain === this.host.home()
-  }
-
   cardFor(person: PublicKeyHex): SignedProfile | null {
     return this.cards.get(person) ?? null
   }
@@ -203,20 +202,39 @@ export class People {
     if (card !== null && !this.cards.has(person)) this.cards.set(person, card)
   }
 
-  declined(person: PublicKeyHex, room: PublicKeyHex): boolean {
-    return this.kept.get(person)?.declined.includes(room) === true
-  }
-
   /** What is newly known of `person`, kept with what they are called. Nothing is written for what was known already. */
-  note(person: PublicKeyHex, facts: Partial<Omit<KeptPerson, 'at' | 'declined'>>): void {
+  note(person: PublicKeyHex, facts: Partial<Omit<KeptPerson, 'at'>>): void {
     this.put(person, { ...(this.kept.get(person) ?? NOBODY), ...this.said.get(person), ...facts })
   }
 
-  /** `room`, a node of `person`'s, declined, or no longer. */
-  decline(person: PublicKeyHex, room: PublicKeyHex, declined: boolean): void {
-    const had = this.kept.get(person) ?? NOBODY
-    const rest = had.declined.filter((held) => held !== room)
-    this.put(person, { ...had, declined: declined ? [...rest, room] : rest })
+  /**
+   * An invitation from `person` states that they go by a handle on `domain`. Nobody has checked it: the next `learn`
+   * asks that instance, and the handle shows only once the person's own claim of it there is read.
+   */
+  states(person: PublicKeyHex, domain: string): void {
+    if (!DOMAIN.test(domain) || this.stated.get(person) === domain) return
+    this.stated.set(person, domain)
+    if (this.of(person).domain !== domain) this.asked.delete(person)
+  }
+
+  /** The instance `person` is asked about at: the one an invitation of theirs states, the one that answered or was kept for them, or this person's own. */
+  private instanceOf(person: PublicKeyHex): string {
+    return this.stated.get(person) ?? this.of(person).domain ?? this.host.home()
+  }
+
+  /**
+   * This person's own handle and the instance it is on, as that instance answers it, for the invitations they leave;
+   * null while they hold none there, or while the instance doesn't answer. Asked once a run.
+   */
+  async self(): Promise<{ handle: string; domain: string } | null> {
+    if (this.own !== null) return this.own
+    const domain = this.host.home()
+    const answer = await this.read(domain, this.host.you)
+    if (answer?.ok !== true) return null
+    const { name, claim } = answer.value
+    if (name === undefined || !this.holdsClaim(claim, this.host.you, name, domain)) return null
+    this.own = { handle: name, domain }
+    return this.own
   }
 
   private put(person: PublicKeyHex, next: KeptPerson): void {
@@ -228,49 +246,51 @@ export class People {
     this.host.changed()
   }
 
-  /** The person the exact handle `typed` names, asked of this person's instance (rule 25). */
+  /**
+   * The person the exact handle `typed` names, asked of the instance the handle is on (rule 25): this person's own for
+   * `@bea`, and the one named for `@bea@other.example`, where an invitation reaches them through their inbox.
+   */
   async find(typed: string): Promise<Found> {
-    const home = this.host.home()
-    const named = handleIn(typed, home)
+    const named = handleIn(typed, this.host.home())
     if (named === null) return { ok: false, reason: 'bad-handle' }
-    // What is shared by handle travels through this person's own instance until instances keep an inbox (step 1a.3).
-    if (named.domain !== home) return { ok: false, reason: 'elsewhere' }
-    const answer = await clientFor(home, this.host.fetch).resolveHandle({ params: { name: named.handle } })
+    const { handle, domain } = named
+    const answer = await clientFor(domain, this.host.fetch).resolveHandle({ params: { name: handle } })
     if (!answer.ok) return { ok: false, reason: answer.code === 'not-found' || answer.code === 'released' ? 'nobody' : 'instance-away' }
     const { author, current, profile, claim } = answer.value
-    if (!this.holdsClaim(claim, author, named.handle)) return { ok: false, reason: 'nobody' }
+    if (!this.holdsClaim(claim, author, handle, domain)) return { ok: false, reason: 'nobody' }
     if (author === this.host.you) return { ok: false, reason: 'yourself' }
     // A former name still finds its person, who is shown by the name they go by now, once their own claim of it is read.
-    if (current !== named.handle) {
+    if (current !== handle) {
       this.asked.delete(author)
+      this.stated.set(author, domain)
       await this.ask(author)
       if (this.of(author).handle === null) return { ok: false, reason: 'instance-away' }
-    } else this.learnt(author, current, profile)
+    } else this.learnt(author, current, domain, profile)
     return { ok: true, person: this.of(author) }
   }
 
-  /** Whether `claim` is `author`'s own signed word that `name` is their handle on this instance: an instance can't name a key that never asked for it. */
-  private holdsClaim(claim: SignedHandleClaim | undefined, author: PublicKeyHex, name: string): boolean {
+  /** Whether `claim` is `author`'s own signed word that `name` is their handle on `domain`: an instance can't name a key that never asked for it. */
+  private holdsClaim(claim: SignedHandleClaim | undefined, author: PublicKeyHex, name: string, domain: string): boolean {
     if (claim === undefined) return false
     const check = checkSignedHandleClaim(claim, { removals: [] })
-    return check.ok && check.author === author && claim.claim.name === name && claim.claim.domain === this.host.home()
+    return check.ok && check.author === author && claim.claim.name === name && claim.claim.domain === domain
   }
 
-  /** What the instance just said of `person`: shown from now on, and kept for someone met before. */
-  private learnt(person: PublicKeyHex, handle: string | null, profile: SignedProfile | undefined): void {
+  /** What the instance at `domain` just said of `person`: shown from now on, and kept for someone met before. */
+  private learnt(person: PublicKeyHex, handle: string | null, domain: string, profile: SignedProfile | undefined): void {
     const card = cardOf(profile, person)
     if (card !== null) this.cards.set(person, card)
     this.asked.set(person, Infinity)
     const before = JSON.stringify(this.of(person))
-    this.said.set(person, { handle, domain: handle === null ? null : this.host.home(), name: card?.profile.name ?? this.of(person).name })
+    this.said.set(person, { handle, domain: handle === null ? null : domain, name: card?.profile.name ?? this.of(person).name })
     if (JSON.stringify(this.of(person)) === before) return
     if (this.kept.has(person)) this.note(person, this.said.get(person) ?? {})
     else this.host.changed()
   }
 
   /**
-   * Asks this person's instance what `person` is called there, once a run: someone in a node, or who shared one, is
-   * named by their key alone. An instance that is away is asked again no sooner than a minute later.
+   * Asks `person`'s instance what they are called there, once a run: someone in a node, or who shared one, is named
+   * by their key alone. An instance that is away is asked again no sooner than a minute later.
    */
   learn(person: PublicKeyHex): void {
     if (person === this.host.you || (this.asked.get(person) ?? 0) > this.host.clock()) return
@@ -278,18 +298,24 @@ export class People {
     this.asking = this.asking.then(() => this.ask(person))
   }
 
-  private async ask(person: PublicKeyHex): Promise<void> {
-    const answer = await clientFor(this.host.home(), this.host.fetch)
+  /** What the instance at `domain` holds of `person`, or null when it doesn't answer. */
+  private read(domain: string, person: PublicKeyHex) {
+    return clientFor(domain, this.host.fetch)
       .readAuthor({ params: { author: person } })
       .catch((): null => {
         // why: an instance that doesn't answer leaves the person named as they are, and they are asked about again later.
         return null
       })
+  }
+
+  private async ask(person: PublicKeyHex): Promise<void> {
+    const domain = this.instanceOf(person)
+    const answer = await this.read(domain, person)
     if (answer === null || (!answer.ok && answer.code !== 'not-found')) return
     // An instance that knows nobody by that key holds no handle of theirs, whatever it held before.
     const { name, claim, profile } = answer.ok ? answer.value : {}
-    const held = name !== undefined && this.holdsClaim(claim, person, name)
-    this.learnt(person, held ? name : null, profile)
+    const held = name !== undefined && this.holdsClaim(claim, person, name, domain)
+    this.learnt(person, held ? name : null, domain, profile)
   }
 
   /** Every question about a person asked so far has its answer: for a test. */

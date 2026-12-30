@@ -23,7 +23,7 @@ import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../relay/src/t
 import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
 import type { FolderSync } from '../../test-support/folder-sync.js'
 import { GIT } from '../../test-support/session-waits.js'
-import { ctxOf, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
+import { acceptOn, ctxOf, requestOn, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
 import { BucketStore, DOCUMENT_DB } from './document/store.js'
 import { documentState } from './document/test-support.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
@@ -37,6 +37,7 @@ import { createPlacement, removePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { asSharing } from './services/shared-guard.js'
 import { unplacedNodes } from './services/shared-placed.js'
+import { testInstance, type TestInstance } from './sharing/test-instance.js'
 import {
   EMPTY_WORKSPACE,
   FERRY,
@@ -64,6 +65,8 @@ const OWN = 'Notes for the trip'
 
 let root: string
 let relay: TestRelay
+/** The instance Ana and Bea hold handles on: Bea's invitation waits in Ana's inbox there. */
+let instance: TestInstance
 let sync: FolderSync | null = null
 const computers: Computer[] = []
 const listeners: Array<() => void> = []
@@ -74,6 +77,10 @@ let watching: ReturnType<typeof setInterval> | null = null
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'aleph-shared-unplaced-'))
   relay = await startTestRelay()
+  instance = testInstance([
+    { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+    { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Nunes' },
+  ])
 })
 
 afterEach(async () => {
@@ -92,7 +99,11 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true })
 })
 
-const all = (): Computers => ({ root, relay: relay.address, person: ana, name: 'Ana Lima', made: computers, listeners, git: GIT })
+const all = (): Computers => ({ root, relay: relay.address, person: ana, name: 'Ana Lima', made: computers, listeners, git: GIT, instance: instance.fetch })
+
+/** Bea's computer, with her trip plan. */
+const beaWithTrip = (): Member =>
+  member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots, wait: patient, instance })
 
 const text = (one: Computer, id: string) => ctxOf(one).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const typeOn = (one: Computer, id: string, words: string) => asWindow(1, () => updateBlock(ctxOf(one), id, words, null))
@@ -182,6 +193,7 @@ const patient = (ms: number, then: () => void): (() => void) => {
 
 /** Bea shares her trip plan with Ana's handle. A share gives up when the relay takes too long to answer, which a busy machine can make it do, so it is asked again. */
 async function shareWithAna(b: Member): Promise<void> {
+  expect(await b.service.network({ do: 'find', typed: '@ana' })).toMatchObject({ ok: true })
   const share = () => b.service.network({ do: 'share', node: TRIP, person: ana.key, role: 'edit' })
   let answer = await share()
   for (let tries = 0; tries < 20 && !answer.ok && answer.reason === 'unreachable'; tries++) answer = await share()
@@ -210,13 +222,12 @@ async function accepted(): Promise<Scene> {
   typeOn(desktop, NOTES, OWN)
   await until('the desktop writes the files', () => desktop.session.writesFiles() && !laptop.session.writesFiles())
   await until('the laptop holds what the desktop typed', () => text(laptop, NOTES) === OWN)
-  const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots, wait: patient })
+  const b = beaWithTrip()
   others.push(b)
   await shareWithAna(b)
-  const waits = (one: Computer): boolean => one.service.peek(TRIP)?.state.waiting === true && one.service.peek(TRIP)?.document.has(TRIP) === true
-  await until('both of Ana’s computers have the request', () => waits(desktop) && waits(laptop))
-  const room = present(desktop.service.peek(TRIP)).room
-  expect(await desktop.service.network({ do: 'accept', room })).toEqual({ ok: true, node: TRIP })
+  // Both of Ana's computers read the request from her inbox.
+  await requestOn(laptop)
+  expect(await acceptOn(desktop, await requestOn(desktop))).toEqual({ ok: true, node: TRIP })
   return { desktop, laptop, dirs, b, seen }
 }
 
@@ -464,8 +475,8 @@ describe('a computer stopped while a node shared with its person is accepted, pl
 
   const once = (one: Computer): boolean =>
     TEXTS.every((words) => ctxOf(one).db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get(words) === 1)
-  /** The node waits for Ana's answer: no row in the index, nothing in the folder. */
-  const waits = (one: Computer): boolean => one.service.peek(TRIP)?.state.waiting === true && text(one, TRIP) === undefined && nothingInFolder(one.dir)
+  /** The node waits for Ana's answer in her inbox: nothing of it on the computer, no row in the index, nothing in the folder. */
+  const waits = (one: Computer): boolean => one.service.peek(TRIP) === null && text(one, TRIP) === undefined && nothingInFolder(one.dir)
   /** The node is in the index and in no place, and the folder holds nothing of it. */
   const unplaced = (one: Computer): boolean => holdsUnplaced(one) && once(one) && one.service.peek(TRIP)?.state.stage === 'open' && nothingInFolder(one.dir)
   /** The node is placed under Ana's Notes, and the folder holds it whole. */
@@ -509,10 +520,10 @@ describe('a computer stopped while a node shared with its person is accepted, pl
     typeOn(desktop, NOTES, OWN)
     await until('the desktop writes the files', () => desktop.session.writesFiles())
     desktop.session.flush()
-    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots, wait: patient })
+    const b = beaWithTrip()
     others.push(b)
     await shareWithAna(b)
-    await until('Ana has the request', () => desktop.service.peek(TRIP)?.state.waiting === true && desktop.service.peek(TRIP)?.document.has(TRIP) === true)
+    const request = await requestOn(desktop)
     const stops: Stop[] = []
 
     // Accepting: stopped before the write that makes the node's rows, after it, and once the answer is given.
@@ -527,8 +538,7 @@ describe('a computer stopped while a node shared with its person is accepted, pl
       held.push(text(desktop, TRIP))
       stops.push(stopHere(desktop, 'accepting, the rows made'))
     }
-    const room = present(desktop.service.peek(TRIP)).room
-    expect(await desktop.service.network({ do: 'accept', room })).toEqual({ ok: true, node: TRIP })
+    expect(await acceptOn(desktop, request)).toEqual({ ok: true, node: TRIP })
     delete desktop.around.before
     delete desktop.around.after
     // The two stops stand on either side of the write: no row of the node before it, its rows after it.
