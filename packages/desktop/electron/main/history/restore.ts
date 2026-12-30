@@ -27,7 +27,7 @@
 // receipt: undo writes the one back, redo the other.
 
 import { randomUUID } from 'node:crypto'
-import { newBlockId, parseViewLayout, parseViewWhere, present, now as clockNow } from '@aleph/shared'
+import { flattenOrgLabel, newBlockId, parseViewLayout, parseViewWhere, present, now as clockNow } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
 import {
@@ -45,6 +45,8 @@ import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 import { statement } from '../db/statements.js'
 import { stubLinksToGone } from '../org-sync/links-to-gone.js'
+import { makeStub } from '../org-sync/load.js'
+import { nodeValueLabel } from '../services/value-labels.js'
 import { settleStoredSources } from '../services/tag-fields.js'
 import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
@@ -272,8 +274,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const replaced = new Set<string>()
   /** `holder>node`, a value of the version's, to the node the holder's property names in its place: a copy (backlog #96). */
   const rebind = new Map<string, string>()
-  /** The node `to`'s value names in place of the version's `ref`: its copy, or the version's while the index holds it. */
-  const bind = (to: string, ref: string): string | null => rebind.get(`${to}>${ref}`) ?? (exists(ref) ? ref : null)
+  /** The node `to`'s value names in place of the version's `ref`: its copy or its line's new node, or the version's. */
+  const bind = (to: string, ref: string): string => rebind.get(`${to}>${ref}`) ?? ref
   let copied = 0
 
   /** The copy of the version's `from` and everything under it, under fresh ids. */
@@ -407,7 +409,36 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     if (!same) finalLists.set(parent, out)
   }
 
-  const written = [...new Set<string>([...writeOwn, ...untrash, ...copies.keys()])]
+  // What each holder written names (backlog #96, #107), as [to, from]: a value written as its line is made anew with
+  // its holder, the line it held live deleted, and a named node gone for good comes back holding its name alone.
+  /** A line's new node, to the version's. */
+  const lines = new Map<string, string>()
+  /** A named node gone for good, to its name. */
+  const goneValues = new Map<string, string>()
+  /** Live line nodes of the holders written that the version doesn't hold. */
+  const dropLines = new Set<string>()
+  const nameOf = (id: string) => {
+    const row = statement(version, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
+    return flattenOrgLabel(nodeValueLabel(row?.content ?? '', row?.kind ?? null))
+  }
+  const planNamed = (to: string, from: string) => {
+    for (const v of valuesOf(version, from, definition)) {
+      if (v.line !== null) {
+        const fresh = newBlockId()
+        lines.set(fresh, v.ref)
+        rebind.set(`${to}>${v.ref}`, fresh)
+      } else if (!rebind.has(`${to}>${v.ref}`) && !exists(v.ref) && !writeOwn.has(v.ref)) goneValues.set(v.ref, nameOf(v.ref))
+    }
+  }
+  const planOldLines = (id: string) => {
+    const held = new Set(valuesOf(version, id, () => true).map(v => v.ref))
+    for (const v of valuesOf(live, id, () => true)) if (v.line !== null && !held.has(v.ref)) dropLines.add(v.ref)
+  }
+  for (const id of writeOwn) planNamed(id, id)
+  for (const [fresh, from] of copies) planNamed(fresh, from)
+  for (const id of writeOwn) if (exists(id)) planOldLines(id)
+
+  const written = [...new Set<string>([...writeOwn, ...untrash, ...copies.keys(), ...lines.keys(), ...goneValues.keys(), ...dropLines])]
   const parents = [...finalLists.keys()]
   const before = snapshot(live, written, parents)
   // The nodes the page's fields named before: a field holding a node with a
@@ -420,6 +451,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     // Every node's own row first, then what each holds: a value can't name a node before its row is there (backlog #96).
     for (const id of writeOwn) copyBlockRow(copying, id, id)
     for (const [fresh, from] of copies) copyBlockRow(copying, from, fresh)
+    for (const [fresh, from] of lines) copyBlockRow(copying, from, fresh)
+    for (const [id, name] of goneValues) makeStub(live, id, name, false, now)
     for (const id of writeOwn) copyOwnTables(copying, id, id)
     for (const [fresh, from] of copies) copyOwnTables(copying, from, fresh)
     for (const [parent, list] of finalLists) {
@@ -439,6 +472,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     }
     // A value back in its property leaves the Library its removal filed it in.
     for (const id of unfile) statement(live, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(id, LIBRARY_BLOCK_ID)
+    // A line its holder no longer names is no node a file writes.
+    for (const id of dropLines) statement(live, 'DELETE FROM blocks WHERE id = ? AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = ?)').run(id, id)
     // The Library keeps its pages in the order they were made (EA12).
     if (finalLists.has(LIBRARY_BLOCK_ID)) sortLibrary(live)
     // As a load of the files reads what was written: each field's source by the tags its node has now
@@ -489,7 +524,7 @@ interface CopyContext {
   live: Database
   now: number
   definition: (id: unknown) => boolean
-  bind: (to: string, ref: string) => string | null
+  bind: (to: string, ref: string) => string
 }
 
 /** `from`'s row of `blocks` in the version, written onto `to` in the live index. */
@@ -532,11 +567,12 @@ function copyOwnTables({ version, live, now, definition, bind }: CopyContext, fr
       .run(propId, to, p['key'], p['value'], p['source'], (p['property_id']) ?? null, p['created_at'], now)
     for (const v of statement(version, 'SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position')
       .all(p['id']) as Array<Record<string, unknown>>) {
+      // A load gives every value a node: one with none names nothing to write (backlog #96).
       const ref = v['ref_block_id'] as string | null
-      const refLive = ref === null ? null : bind(to, ref)
+      if (ref === null) continue
       statement(live, `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)`)
-        .run(from === to ? (v['id']) : randomUUID(), propId, v['value'], refLive, v['position'], v['created_at'], now)
+        .run(from === to ? (v['id']) : randomUUID(), propId, v['value'], bind(to, ref), v['position'], v['created_at'], now)
     }
   }
 

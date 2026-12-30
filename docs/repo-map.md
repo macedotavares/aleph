@@ -205,10 +205,10 @@ Showing 60 of 2307, most imported first.
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
+- `nodeValueLabel` (function) packages/desktop/electron/main/services/value-labels.ts, 8 files
 - `recordFile` (function) packages/desktop/electron/main/workspace-files.ts, 8 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
-- `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 
 ## packages/desktop/src
 

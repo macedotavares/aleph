@@ -694,7 +694,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C11: a date changed since comes back as a node of its own, the node of the new date gone; undo and redo', () => {
+  it('C11: a date changed since comes back as a node of its own, the node of the new date gone; undo and redo', () => {
     const version = index(DATED)
     const live = index(DATED.replace('<2026-12-01 Tue>', '<2026-12-05 Sat>'))
     const fifth = present(named(live, FILM, DUE)[0])
@@ -712,7 +712,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(serializeWorkspace(live.db)).toBe(restored)
   })
 
-  it.fails('C12: a row written again keeps its date, with a node', () => {
+  it('C12: a row written again keeps its date, with a node', () => {
     const version = index(DATED)
     const live = index(retitled(DATED))
     restoreVersion(live, version.db, FILM)
@@ -721,7 +721,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C13: a named node gone for good comes back holding its name alone, with no row (#107); undo takes it away', () => {
+  it('C13: a named node gone for good comes back holding its name alone, with no row (#107); undo takes it away', () => {
     const version = index(DIRECTED)
     const live = index(
       retitled(DIRECTED)
