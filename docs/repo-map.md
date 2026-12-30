@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 1132, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 289 files
-- `now` (function) packages/shared/src/clock.ts, 135 files
+- `now` (function) packages/shared/src/clock.ts, 136 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
@@ -29,10 +29,10 @@ Showing 50 of 1132, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
+- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 28 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
-- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
@@ -212,7 +212,7 @@ Showing 60 of 2263, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2425, most imported first.
+Showing 60 of 2438, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -258,12 +258,12 @@ Showing 60 of 2425, most imported first.
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `useWritingMode` (function) packages/desktop/src/contexts/WritingModeContext.tsx, 12 files
+- `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 11 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
-- `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files

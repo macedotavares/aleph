@@ -79,7 +79,8 @@ export function SettingsRow({
   warning = false,
   children,
 }: {
-  label: ReactNode
+  /** Left out where the group's title already names the row's one control. */
+  label?: ReactNode
   /** Its id in `lib/settings-catalog.ts`: where Cmd+K opens Settings at it. */
   setting?: string | undefined
   /** A setting it stands in for while that one's row is hidden: Cmd+K lands here for it. */
@@ -93,15 +94,23 @@ export function SettingsRow({
   /** The control, or controls, on the right. */
   children?: ReactNode
 }) {
+  // A row with a control alone has no text column, and its control starts at the column's edge.
+  const bare = label === undefined && description === undefined
   return (
-    <div className={`settings-item${stacked ? ' is-stacked' : ''}${warning ? ' is-warning' : ''}`} data-setting={setting} data-setting-also={standsInFor}>
-      <div className="settings-item-text">
-        <div className="settings-item-label">
-          {warning && <Icon name="warning" size={16} filled className="settings-item-warning-icon" />}
-          {label}
+    <div
+      className={`settings-item${stacked ? ' is-stacked' : ''}${warning ? ' is-warning' : ''}${bare ? ' is-bare' : ''}`}
+      data-setting={setting}
+      data-setting-also={standsInFor}
+    >
+      {!bare && (
+        <div className="settings-item-text">
+          <div className="settings-item-label">
+            {warning && <Icon name="warning" size={16} filled className="settings-item-warning-icon" />}
+            {label}
+          </div>
+          {description !== undefined && <div className="settings-item-description">{description}</div>}
         </div>
-        {description !== undefined && <div className="settings-item-description">{description}</div>}
-      </div>
+      )}
       {children !== undefined && <div className="settings-item-control">{children}</div>}
     </div>
   )
