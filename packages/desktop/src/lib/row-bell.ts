@@ -19,3 +19,8 @@ export function ringRowBell(from: Element | null | undefined): void {
   // animationend; don't leave the row unable to ring again.
   window.setTimeout(done, 1000)
 }
+
+/** The bell of whatever `ref` holds when it is rung: a surface's refusal, handed to a hook that asks the main process first. */
+export const bellOf = (ref: { readonly current: Element | null }) => (): void => {
+  ringRowBell(ref.current)
+}

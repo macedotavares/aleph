@@ -60,7 +60,7 @@ import { deleteLinkBeforeCaret } from '../lib/link-backspace.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 import { useOutsideText } from './useOutsideText.js'
-import { refusesSharedEnter, savesThroughCopy, useSharedText } from './useSharedText.js'
+import { savesThroughCopy, useSharedText } from './useSharedText.js'
 import { selectionTakesLink } from '../lib/selection-takes-link.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
 import { useSaveOnUnmount } from './useSaveOnUnmount.js'
@@ -979,8 +979,6 @@ export function useBlockEditor({
           ringRowBell(el)
           return
         }
-        // Rung in a shared row before the split cuts its text (D41, `refusesSharedEnter`).
-        if (refusesSharedEnter(e, blockId, el)) return
         closeTypingRun()
 
         // Cmd+Enter → the row's checkbox (O8).

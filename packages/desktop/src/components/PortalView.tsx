@@ -120,7 +120,8 @@ function PortalPanel({
   }
 
   const { target } = state
-  const shared = sharedOf(roles, linkId, target.ancestors) !== undefined
+  // A shared node takes rows from someone who can edit it, and none from someone who can only view it (docs/plans/shared-node.md, SN2).
+  const viewed = sharedOf(roles, linkId, target.ancestors)?.viewed === true
   // Cycle guard: if the linked block is itself up the host's ancestor
   // chain, the portal would let the user expand back into a position the
   // host already lives under. Default-collapse the inner subtree (same
@@ -175,8 +176,7 @@ function PortalPanel({
           // Always show an "add child" row at the bottom of the portal —
           // it's the affordance that makes the panel useful for childless,
           // property-less nodes (where it'd otherwise be a no-op view).
-          // A shared node takes no row yet (docs/plans/shared-node.md, D41).
-          belowSlotAppend={shared ? <></> : <AddBlockRow onAdd={handleAddChild} makesRow />}
+          belowSlotAppend={viewed ? <></> : <AddBlockRow onAdd={handleAddChild} makesRow />}
         />
         </ExpansionDepthBoundary>
         </InsidePortal.Provider>

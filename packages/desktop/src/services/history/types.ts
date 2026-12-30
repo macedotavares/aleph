@@ -384,6 +384,20 @@ export interface Batch {
    * window showed them, which its undo shows again with the row (#1958).
    */
   under?: ReadonlyMap<string, readonly BlockWithPlacement[]>
+  /**
+   * A step on rows of a node shared with other people: where the node stood
+   * when it was made, or last undone or redone, which its undo and redo check
+   * the others' changes against (D45, `shared-later.ts`).
+   */
+  shared?: SharedPoint
+}
+
+/** Where a step on the rows of a shared node was made: the node, its copy's version then, the step's rows, and the rows that find its node (D45). */
+export interface SharedPoint {
+  node: string
+  point: Uint8Array
+  rows: string[]
+  near: string[]
 }
 
 /** What a replay at the key takes besides its ops (`../outline-edit.ts`'s `replayAtKey`). */

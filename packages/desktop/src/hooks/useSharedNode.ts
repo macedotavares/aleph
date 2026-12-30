@@ -31,7 +31,8 @@ import {
   type TagColorName,
 } from '@aleph/shared'
 import { sharedWith } from '../lib/network-words.js'
-import { windowReplica, type SharedCaret, type SharedPeople, type SharedReplica } from '../services/shared-replica.js'
+import { windowReplica, type SharedPeople, type SharedReplica } from '../services/shared-replica.js'
+import type { SharedCaret } from '../services/shared-row.js'
 import { windowSharedNodes, type SharedNodesStore } from '../services/shared-nodes.js'
 
 export type { SharedCaret, SharedNodesStore, SharedReplica }

@@ -35,6 +35,8 @@ import { SHARED_BLOCK_ID } from '@aleph/org'
 import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
 import { forgetShared, setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import { asSharing } from '../services/shared-guard.js'
+import { adoptSharedNode } from '../services/shared-home.js'
 import { unplacedNodes } from '../services/shared-placed.js'
 import { readText, writeCopyText } from '../workspace-files.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
@@ -188,6 +190,20 @@ export function unadoptedNodes(db: Database): string[] {
        AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.block_id = r.node_id) ORDER BY r.node_id`,
     { pluck: true },
   ).all() as string[]
+}
+
+/**
+ * The nodes `unadoptedNodes` names given their home under the Shared node, in
+ * one transaction that no window hears of and the guard lets through.
+ */
+export function adoptOwnNodes(db: Database, ids: readonly string[], asNoWindow: <T>(fn: () => T) => T): void {
+  asNoWindow(() => {
+    asSharing(db, () => {
+      db.transaction(() => {
+        for (const id of ids) adoptSharedNode(db, id, () => 'node')
+      })()
+    })
+  })
 }
 
 /** What the sharing service knows of a shared node, as the index holds it. */

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, SHARED_VIEW_ONLY, hostTimeZone } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, SHARED_NODE_STAYS, SHARED_VIEW_ONLY, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { restoreVersion } from '../history/restore.js'
 import { HANDLERS } from '../ipc/registry.js'
@@ -24,7 +24,7 @@ import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { createPlacement, movePlacement } from './placement-edits.js'
 import { createPropertyDefinition } from './property-definitions.js'
-import { SHARED_TEXT_ONLY, asSharing, sharedLockOf, sharedNodeOf } from './shared-guard.js'
+import { SHARED_NOT_YET, asSharing, sharedLockOf, sharedNodeOf } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
 import { fieldRowId } from './tag-fields.js'
 import { trashBlock } from './trash.js'
@@ -171,7 +171,7 @@ function attempt(run: () => unknown): { error: string | null; changed: string[] 
 }
 
 /** Whether `error` is the guard's refusal: the toast's words, behind the error's kind. */
-const toasted = (error: string | null): boolean => error?.endsWith(SHARED_TEXT_ONLY) === true
+const toasted = (error: string | null): boolean => error?.endsWith(SHARED_NOT_YET) === true || error?.endsWith(SHARED_NODE_STAYS) === true
 
 const AT = 1_800_000_000_000
 
@@ -472,13 +472,13 @@ describe('every gesture against a shared node', () => {
     createPlacement(ctx, LIST, NOTES, 'a0')
     expect(() => {
       into(placementOf(LIST, HOME_BLOCK_ID))
-    }).toThrow(SHARED_TEXT_ONLY)
+    }).toThrow(SHARED_NOT_YET)
     // The Notes hold a row with a field, which wouldn't travel.
     const tide = createBlock(ctx, 'Ask about the tide', null, NOTES, 'a1').block.id
     addPropertyValue(ctx, { id: fieldRowId(tide, def), blockId: tide, propertyId: def }, 'Harbour', null)
     expect(() => {
       into(own.placement)
-    }).toThrow(SHARED_TEXT_ONLY)
+    }).toThrow(SHARED_NOT_YET)
     expect(db.prepare('SELECT COUNT(*) FROM shared_blocks').pluck().get()).toBe(SHARED.length + 2)
     // A row of the node moves inside it for a member who can edit, and not at all for one who can only view.
     movePlacement(ctx, placementOf(MAPS, PACK), FERRY, 'a0')
@@ -490,8 +490,8 @@ describe('every gesture against a shared node', () => {
   })
 
   it('refuses a past version put back on a shared row', () => {
-    expect(() => restoreVersion(ctx, db, FERRY)).toThrow(SHARED_TEXT_ONLY)
-    expect(() => restoreVersion(ctx, db, TRIP)).toThrow(SHARED_TEXT_ONLY)
+    expect(() => restoreVersion(ctx, db, FERRY)).toThrow(SHARED_NOT_YET)
+    expect(() => restoreVersion(ctx, db, TRIP)).toThrow(SHARED_NOT_YET)
   })
 
   it('lets the sharing service write what a gesture can’t', () => {
@@ -501,7 +501,7 @@ describe('every gesture against a shared node', () => {
     expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(FERRY)).toBeDefined()
     expect(() => {
       trashBlock(ctx, TRIP)
-    }).toThrow(SHARED_TEXT_ONLY)
+    }).toThrow(SHARED_NODE_STAYS)
   })
 })
 
@@ -592,11 +592,41 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     HANDLERS['remove_placement']?.(ctx, { placementId: 'p-second' })
     expect(places().filter((parent) => parent !== LIBRARY_BLOCK_ID)).toHaveLength(2)
     expect(places()).toContain(HOME_BLOCK_ID)
-    // The last one stays, and the node never goes to the Trash.
-    const last = { placementId: placementOf(TRIP, HOME_BLOCK_ID) }
-    expect(() => void HANDLERS['remove_placement']?.(ctx, last)).toThrow(SHARED_TEXT_ONLY)
-    expect(() => void HANDLERS['delete_rendering']?.(ctx, last)).toThrow(SHARED_TEXT_ONLY)
-    expect(() => void HANDLERS['trash_block']?.(ctx, { blockId: TRIP })).toThrow(SHARED_TEXT_ONLY)
+  })
+
+  // Backlog #2229: the delete of a shared node did nothing and said nothing. Until a node's sharing can be stopped (SN4 step 3),
+  // the delete is refused in words of its own, whoever asks and by whichever gesture.
+  it.each(['edit', 'view'])('stays when it is deleted, and says that a shared node can’t be deleted yet, to a member who can %s', (role) => {
+    db.prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, ?, 'open') ON CONFLICT(node_id) DO UPDATE SET role = excluded.role").run(TRIP, role)
+    const last = placementOf(TRIP, HOME_BLOCK_ID)
+    const gestures: Array<[string, Args]> = [
+      ['delete_rendering', { placementId: last }],
+      ['remove_placement', { placementId: last }],
+      ['trash_block', { blockId: TRIP }],
+      ['apply_outline_edit', edit({ kind: 'trash', blockId: TRIP, placementId: last, parentId: HOME_BLOCK_ID })],
+    ]
+    for (const [channel, args] of gestures) {
+      const { error, changed } = attempt(() => HANDLERS[channel]?.(ctx, args))
+      expect([channel, error?.endsWith(SHARED_NODE_STAYS), changed]).toEqual([channel, true, []])
+    }
+    expect(places()).toContain(HOME_BLOCK_ID)
+    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TRIP)).toBeUndefined()
+  })
+
+  it('once it is no longer shared, is deleted as any node of the person’s own, and comes back from the Trash whole', () => {
+    // What stopping leaves (SN4 step 3): no row of the node in `shared_blocks`, and its home back in the person's outline.
+    asSharing(db, () => {
+      db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id IN (SELECT id FROM blocks WHERE content = ?)').run(TRIP, 'Shared')
+      db.prepare('DELETE FROM shared_blocks WHERE node_id = ?').run(TRIP)
+      db.prepare('DELETE FROM shared_nodes WHERE node_id = ?').run(TRIP)
+    })
+    const last = placementOf(TRIP, HOME_BLOCK_ID)
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: last })).toEqual({ kind: 'trashed' })
+    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TRIP)).toBeDefined()
+    HANDLERS['restore_block']?.(ctx, { blockId: TRIP })
+    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TRIP)).toBeUndefined()
+    expect(places()).toContain(HOME_BLOCK_ID)
+    expect(db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(TRIP)).toEqual(expect.arrayContaining([FERRY, PACK]))
   })
 })
 

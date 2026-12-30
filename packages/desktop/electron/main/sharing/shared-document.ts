@@ -551,6 +551,77 @@ export class SharedDocument {
     }
   }
 
+  /**
+   * The Loro peers, other than this person's own (`mine`), whose operations
+   * since the version `since` (as Loro encodes one) changed one of `rows`
+   * (D45): its record or its text, the rows under it, or where it stands, by
+   * a record made or taken away, an entry placing it in a list, or a move of
+   * its entry. Empty where nobody else did; null for bytes that are no
+   * version of this document, where nothing can be said.
+   */
+  othersSince(since: Uint8Array, rows: ReadonlySet<string>, mine: (peer: string) => boolean): string[] | null {
+    this.doc.commit()
+    let from: Loro.VersionVector
+    try {
+      from = loro.VersionVector.decode(since)
+    } catch {
+      // why: bytes that are no version say nothing of what changed since.
+      return null
+    }
+    try {
+      const updates = this.doc.exportJsonUpdates(from, this.doc.oplogVersion())
+      const table: readonly string[] = updates.peers
+      const peerOf = (id: string): string => {
+        const at = id.slice(id.indexOf('@') + 1)
+        return table[Number(at)] ?? at
+      }
+      const others = new Set<string>()
+      for (const change of updates.changes) {
+        const peer = peerOf(change.id)
+        if (mine(peer) || others.has(peer)) continue
+        if (change.ops.some((op) => this.touches(op, rows, peer))) others.add(peer)
+      }
+      return [...others].sort()
+    } catch {
+      // why: a version of another document's history is no version of this one.
+      return null
+    } finally {
+      from.free()
+    }
+  }
+
+  /** Whether one operation by `peer` changed one of `rows`, by the operation's container and its content. */
+  private touches(op: { container: Loro.ContainerID; content: unknown }, rows: ReadonlySet<string>, peer: string): boolean {
+    const [top, id] = this.doc.getPathToContainer(op.container) ?? []
+    const content = (op.content ?? {}) as { type?: string; key?: string; value?: unknown; to?: number }
+    // The row's record, its text, or the list of the rows under it.
+    if ((top === SHARED_BLOCKS || top === SHARED_LISTS) && typeof id === 'string' && rows.has(id)) return true
+    // A record made or taken away.
+    if (top === SHARED_BLOCKS && id === undefined) return typeof content.key === 'string' && rows.has(content.key)
+    if (top !== SHARED_LISTS || typeof id !== 'string') return false
+    // An entry placing the row in a list: a move from another list, or a row placed anew.
+    if (content.type === 'insert' && Array.isArray(content.value))
+      return content.value.some((entry) => typeof entry === 'object' && entry !== null && rows.has(String((entry as { b?: unknown }).b)))
+    // A move inside a list: the row's entry, where that peer moved it last.
+    if (content.type === 'move') {
+      const entries = this.children(id)
+      return entries.some((entry, at) => rows.has(entry.b) && this.lastMover(id, at) === peer)
+    }
+    return false
+  }
+
+  /** The peer that last moved the entry at `at` of `parent`'s list, if any did. */
+  private lastMover(parent: string, at: number): string | undefined {
+    const lists = this.doc.getMap(SHARED_LISTS)
+    const list: unknown = lists.get(parent)
+    try {
+      return list instanceof loro.LoroMovableList ? list.getLastMoverAt(at) : undefined
+    } finally {
+      release(list)
+      lists.free()
+    }
+  }
+
   /** Every change the document holds, in an order where none comes before one it builds on. */
   changes(): DocumentChange[] {
     this.doc.commit()

@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SHARED_TEXT_ONLY, type SharedNodeDetails } from '@aleph/shared'
+import { SHARED_NOT_YET, type SharedNodeDetails } from '@aleph/shared'
 import { hubLabel, sharedHub, type HubMember, type SharedHub } from '../../../test-support/shared-copies.js'
 import { setEditorContent } from '../../lib/editor-dom.js'
 import { sharedOf } from '../../lib/decoration.js'
@@ -269,10 +269,10 @@ describe('the marks of a shared node', () => {
   })
 
   it('a locked gesture: the refusal shows one toast in its words, and another error none', () => {
-    const refusal = new Error(`Error invoking remote method 'aleph:apply_outline_edit': AppError: InvalidInput: ${SHARED_TEXT_ONLY}`)
+    const refusal = new Error(`Error invoking remote method 'aleph:apply_outline_edit': AppError: InvalidInput: ${SHARED_NOT_YET}`)
     expect(toastSharedLock(refusal)).toBe(true)
     const shown = currentToast()
-    expect(shown?.text).toBe('A shared node takes changes to text only, for now.')
+    expect(shown?.text).toBe('A shared node can’t take this change yet. You can write, and add, move or delete nodes in it.')
     // A second refusal while it is up leaves the one toast.
     expect(toastSharedLock(refusal)).toBe(true)
     expect(currentToast()?.id).toBe(shown?.id)

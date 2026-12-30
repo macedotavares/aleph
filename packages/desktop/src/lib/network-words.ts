@@ -106,3 +106,15 @@ export function networkFailure(reason: NetworkFailure): string {
       return shareFailure(reason, 'share') ?? 'That didn’t work. Try again.'
   }
 }
+
+/** Whose words an undo or a redo of a step in a shared node left as they were (D45). Past three names, the count of the rest. */
+export function laterLeft(step: 'undo' | 'redo', names: readonly string[]): string {
+  const named = names.filter((name) => name !== '')
+  const unnamed = names.length - named.length
+  let whose = possessive(namesInWords([...named, ...Array.from({ length: unnamed }, () => 'another member')]))
+  if (named.length === 0) whose = unnamed > 1 ? 'other members’' : 'another member’s'
+  return `${step === 'undo' ? 'Undo' : 'Redo'} left ${whose} later changes as they are.`
+}
+
+/** "Bea’s", "Bea and Rui’s", "Ana, Rui and 3 more people’s". */
+const possessive = (words: string): string => (words.endsWith(' more') ? `${words} people’s` : `${words}’s`)

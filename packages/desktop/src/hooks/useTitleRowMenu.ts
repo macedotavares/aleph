@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import { ANCHOR_BLOCK_IDS, TAGS_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
+import { bellOf } from '../lib/row-bell.js'
 import { localDataService } from '../services/local-data-service.js'
 import type { useBlock } from './useBlock.js'
 import { useDeleteRendering } from './useDeleteRendering.js'
@@ -20,7 +21,7 @@ interface TitleRowMenuArgs {
   forwardedRef: React.ForwardedRef<HTMLDivElement>
   /** The block's decoration offers a checkbox (`Decoration.task`). */
   takesTask: boolean
-  /** The title is in a shared node, whose text alone changes for now: a task's prefix stays text. */
+  /** The title is in a shared node, which takes no checkbox yet: a task's prefix stays text. */
   textOnly: boolean
   onDeleted: () => void
   /** The title's web links (`useWebLinkPill`), and its address when it is one link alone. */
@@ -120,7 +121,7 @@ export function useTitleRowMenu({
     setMenuPos(null)
   }, [])
   const tagInput = useTitleTagInput(ref)
-  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted)
+  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted, bellOf(ref))
 
   const task = useTitleTask({ blockId, block, takesTask, textOnly, row, parentId, taskCmdEnterRef, taskPrefixRef })
 

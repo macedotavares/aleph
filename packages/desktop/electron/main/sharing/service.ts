@@ -35,12 +35,11 @@ import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { sharedRoomOf } from '../db/shared-rows.js'
-import { asSharing, sharedNodeOf } from '../services/shared-guard.js'
-import { adoptSharedNode } from '../services/shared-home.js'
+import { sharedNodeOf } from '../services/shared-guard.js'
 import { tookIt } from './accepted.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
-import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
+import { adoptOwnNodes, awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
@@ -64,7 +63,7 @@ import { holdsBlock, isSharedNode } from './rows.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
 import { openSharedDocument, peersIn } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
-import { offerVersions } from './versions.js'
+import { laterBy, offerVersions } from './versions.js'
 
 export type { SharingEvent } from './node.js'
 
@@ -229,13 +228,7 @@ export class SharingService {
     const ids = unadoptedNodes(ctx.db).filter((id) => !keptAsTheirs(indexDir, id, actor.person))
     if (ids.length === 0) return
     const adopt = (): void => {
-      this.deps.asNoWindow(() => {
-        asSharing(ctx.db, () => {
-          ctx.db.transaction(() => {
-            for (const id of ids) adoptSharedNode(ctx.db, id, () => 'node')
-          })()
-        })
-      })
+      adoptOwnNodes(ctx.db, ids, this.deps.asNoWindow)
       ctx.requestOrgSync()
     }
     if (ctx.line === undefined) adopt()
@@ -969,6 +962,11 @@ export class SharingService {
       node.unsent.note(peers, document.counters(), state.own)
       pump(node)
     })
+  }
+
+  /** The people besides this one who changed one of `rows` of the node since a window's version `since` (D45, `laterBy`). */
+  later(nodeId: string, since: Uint8Array, rows: readonly string[]): Promise<PublicKeyHex[]> {
+    return laterBy(this.liveNode(nodeId), since, rows)
   }
 
   /** A window's caret and selection in the node, for the other members (D18). */

@@ -855,7 +855,7 @@ export function useRowGestures(
 
   const { handleMoveUp, handleMoveDown } = useRowMove(props, fromShape, fromStructure)
 
-  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering()
+  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(undefined, ringBell)
   const handleDeleteBlock = useCallback(async () => {
     // A property value has no placement, and every structural operation
     // below is expressed in placement terms. `decoration.structural` is

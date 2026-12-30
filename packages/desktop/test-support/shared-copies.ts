@@ -48,10 +48,20 @@ export interface SharedHub {
   nothingShared(): HubWindow
   /** The row's text as the main process's document holds it. */
   mainText(id: string): string
+  /** The row's record as the main process's document holds it, its text left out; null for none. */
+  mainRecord(id: string): Record<string, unknown> | null
+  /** The Loro id of the row's record in the main process's document; null for none. */
+  mainRecordId(id: string): string | null
+  /** The id Loro gives the record of the row `id` that any copy writes with `ensureMergeableMap`. */
+  mergeableId(id: string): string
   /** When each change the main process's document holds was made, in seconds, the seed's left out. */
   mainChangeTimes(): number[]
   /** Wait until every update and presence sent has been heard. */
   settle(): Promise<void>
+  /** What the main process answers a window asking who changed a step's rows since (D45), from now on; nobody at first. */
+  answerLater(answer: (rows: readonly string[]) => string[]): void
+  /** Each time a window asked who changed a step's rows since, with the rows it named. */
+  askedLater: Array<readonly string[]>
 }
 
 /** Nodes this workspace holds, by id, with their labels: what a mention is drawn with. */
@@ -94,6 +104,8 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
   const updates = new Set<(update: SharedNodeUpdate) => void>()
   const presences = new Set<(presence: SharedNodePresence) => void>()
   let inFlight = 0
+  let answerLater = (_rows: readonly string[]): string[] => []
+  const askedLater: Array<readonly string[]> = []
   const later = (fn: () => void) => {
     inFlight++
     setTimeout(() => {
@@ -118,6 +130,10 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
         return Promise.resolve(asked_ === node ? { snapshot: main.export({ mode: 'snapshot' }), role } : null)
       },
       close: () => undefined,
+      later: (_node, _since, rows) => {
+        askedLater.push(rows)
+        return Promise.resolve(answerLater(rows))
+      },
       send: (to, update) => {
         sent.push(update)
         // As the main process does, whatever the window believes it may do.
@@ -189,6 +205,24 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
       const text: unknown = record instanceof loro.LoroMap ? record.get(SHARED_TEXT) : null
       return text instanceof loro.LoroText ? text.toString() : ''
     },
+    mainRecord: (id) => {
+      const record: unknown = main.getMap(SHARED_BLOCKS).get(id)
+      if (!(record instanceof loro.LoroMap)) return null
+      const { [SHARED_TEXT]: _text, ...rest } = record.toJSON() as Record<string, unknown>
+      return rest
+    },
+    mainRecordId: (id) => {
+      const record: unknown = main.getMap(SHARED_BLOCKS).get(id)
+      return record instanceof loro.LoroMap ? record.id : null
+    },
+    mergeableId: (id) => {
+      const probe = new loro.LoroDoc()
+      try {
+        return probe.getMap(SHARED_BLOCKS).ensureMergeableMap(id).id
+      } finally {
+        probe.free()
+      }
+    },
     mainChangeTimes: () =>
       [...main.getAllChanges().values()]
         .flat()
@@ -198,5 +232,9 @@ export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: 
       // A few turns for the editors' observers to write and send, then until every update has been heard.
       for (let i = 0; i < 3 || (inFlight > 0 && i < 50); i++) await new Promise((r) => setTimeout(r, 0))
     },
+    answerLater: (answer) => {
+      answerLater = answer
+    },
+    askedLater,
   }
 }

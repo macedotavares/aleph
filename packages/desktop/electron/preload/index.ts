@@ -471,6 +471,7 @@ const api = {
   sharingClose: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:close', nodeId),
   sharingUpdate: (nodeId: string, bytes: Uint8Array): Promise<unknown> => ipcRenderer.invoke('sharing:update', nodeId, bytes),
   sharingPresence: (nodeId: string, bytes: Uint8Array): Promise<unknown> => ipcRenderer.invoke('sharing:presence', nodeId, bytes),
+  sharingLater: (nodeId: string, since: Uint8Array, rows: string[]): Promise<unknown> => ipcRenderer.invoke('sharing:later', nodeId, since, rows),
   onSharingUpdate(callback: (update: unknown) => void): () => void {
     const listener = (_e: unknown, update: unknown) => { callback(update) }
     ipcRenderer.on('sharing:update', listener)

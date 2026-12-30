@@ -152,7 +152,11 @@ export async function makeIdentity(page: Page, clipboard: 'kept' | 'system' = 'k
 
 /** Takes `handle` on the relay's instance for whoever `page` is, which sharing a node of their own needs; a first Share… then opens its window. */
 export async function takeHandle(page: Page, relay: Relay, handle: string): Promise<void> {
-  const taken = await page.evaluate(([domain, name]) => window.aleph.publishedClaim(domain, name), [relay.domain, handle] as const)
+  // The bridge's type is the window's own (`src/lib/bridge.d.ts`), which the measuring scripts' program, reading this file too, doesn't hold.
+  const taken = await page.evaluate(
+    ([domain, name]) => (Reflect.get(globalThis, 'aleph') as { publishedClaim(domain: string, name: string): Promise<unknown> }).publishedClaim(domain, name),
+    [relay.domain, handle] as const,
+  )
   expect(taken).toMatchObject({ ok: true })
 }
 
@@ -327,7 +331,69 @@ export async function sharedPair({ delayMs = 0, checkChanges = true }: { delayMs
   }
 }
 
+/** Runs `body` on a fresh pair, and stops its apps and relay after. */
+export async function withPair(body: (pair: Pair) => Promise<void>, options?: Parameters<typeof sharedPair>[0]): Promise<void> {
+  const pair = await sharedPair(options)
+  try {
+    await body(pair)
+  } finally {
+    await pair.close()
+  }
+}
+
 // ---- rows ------------------------------------------------------------------------
+
+/** What `pressEnter` measured: the new row's id, and from the key's event to the frames that showed it focused and its editor bound. */
+export interface TimedEnter {
+  id: string
+  /** Milliseconds to the frame that showed its editor bound (focused, for a private row). */
+  ms: number
+  /** The frame that showed the new row's editor focused; frame 1 is the frame after the key. */
+  focused: number
+  /** The frame that showed it bound to the window's copy; the focused frame for a private row. */
+  frames: number
+}
+
+/**
+ * Presses Enter in the row `from`, where the caret is, and times it (SN2 step 4): from the key's event to the first
+ * frame whose focused editor is a new row, and to the first where it is bound to the window's copy of the node.
+ */
+export async function pressEnter(page: Page, from: string, shared = true): Promise<TimedEnter> {
+  await page.evaluate(
+    ([row, bound]) => {
+      const timed = window as Window & { __enter?: Promise<TimedEnter | null> }
+      timed.__enter = new Promise((resolve) => {
+        const heard = (event: KeyboardEvent) => {
+          if (event.key !== 'Enter') return
+          window.removeEventListener('keydown', heard, true)
+          let frames = 0
+          let focused = 0
+          const look = (now: number) => {
+            frames++
+            const editor = document.activeElement
+            const made = editor instanceof HTMLElement && editor.classList.contains('block-editor-input') && editor.dataset['blockId'] !== row
+            if (made && focused === 0) focused = frames
+            if (made && (!bound || editor.dataset['shared'] === 'bound'))
+              resolve({ id: editor.dataset['blockId'] ?? '', ms: now - event.timeStamp, focused, frames })
+            else if (frames < 600) requestAnimationFrame(look)
+            else resolve(null)
+          }
+          requestAnimationFrame(look)
+        }
+        window.addEventListener('keydown', heard, true)
+      })
+    },
+    [from, shared] as const,
+  )
+  await page.keyboard.press('Enter')
+  const timed = await page.evaluate(() => (window as Window & { __enter?: Promise<TimedEnter | null> }).__enter ?? null)
+  if (timed === null) throw new Error('no new row took the caret after Enter')
+  const what = shared ? 'a shared row' : 'a private row'
+  console.log(
+    `[enter] Enter in ${what}: the new row focused in frame ${timed.focused}, ${shared ? 'bound' : 'shown'} in frame ${timed.frames}, ${timed.ms.toFixed(1)} ms after the key`,
+  )
+  return timed
+}
 
 /** A row's text as its editor shows it: a mention as `[label]`, without the zero-width spaces beside one. */
 export function rowText(page: Page, id: string): Promise<string> {

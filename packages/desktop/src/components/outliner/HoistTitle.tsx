@@ -137,7 +137,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     // Someone who can only view hears no bell (#2198), as on a row.
     if (!viewed) refuseInShared(ref.current)
   }, [viewed])
-  // In a shared node, which takes changes to its text alone for now, what the title does with a gesture for its tag or its note.
+  // In a shared node, which takes no tag or note yet, what the title does with a gesture for its tag or its note.
   const refuseChange = decoration.shared === undefined ? undefined : refuse
   const noteSlot = useNoteSlot(note, true, refuseChange)
   const openNote = noteSlot.openNote

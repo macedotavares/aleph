@@ -218,6 +218,7 @@ function register(options: SharingStart): void {
     s.update(String(node), caller.sender.id, bytesOf(bytes))
     return null
   })
+  route<string[]>('sharing:later', [], (s, [node, since, rows]) => s.later(String(node), bytesOf(since), Array.isArray(rows) ? rows.map(String) : []))
   route<null>('sharing:presence', null, (s, [node, bytes]) => {
     s.presence(String(node), bytesOf(bytes))
     return null

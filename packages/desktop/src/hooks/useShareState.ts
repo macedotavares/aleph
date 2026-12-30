@@ -15,7 +15,8 @@ import { windowSharedNodes } from '../services/shared-nodes.js'
 import { sharedTakes } from '../lib/shared-lock.js'
 import { rowBlockOf, watchSettledRow } from './useGraphMembership.js'
 
-const inside = new Map<string, boolean>()
+/** The shared node each block read sits inside, null for one inside none. */
+const inside = new Map<string, string | null>()
 
 /** Reads whether each of `ids` sits inside a shared node; resolves once read. */
 export async function refreshShareState(ids: readonly string[]): Promise<void> {
@@ -24,10 +25,7 @@ export async function refreshShareState(ids: readonly string[]): Promise<void> {
     if (shared.size === 0) return
     await Promise.all(
       ids.map(async (id) => {
-        inside.set(
-          id,
-          (await localDataService.getBlockAncestors(id)).some((ancestor) => shared.has(ancestor)),
-        )
+        inside.set(id, (await localDataService.getBlockAncestors(id)).find((ancestor) => shared.has(ancestor)) ?? null)
       }),
     )
   } catch {
@@ -36,9 +34,19 @@ export async function refreshShareState(ids: readonly string[]): Promise<void> {
 }
 
 /** Whether `id` sits inside a shared node, as last read. The shared node itself doesn't. */
-export const insideSharedNode = (id: string): boolean => inside.get(id) === true
+export const insideSharedNode = (id: string): boolean => (inside.get(id) ?? null) !== null
 
-/** Whether what the menu's `entry` does to the block `id` is kept: in a shared node, which takes text alone for now, not every one is (backlog #2195). */
+/**
+ * Whether the menu offers Delete on the block `id`: everywhere but on a row inside a shared node its reader can only view.
+ * Someone who can edit deletes a row of a shared node, and it leaves the node for everyone (SN2). The shared node itself
+ * keeps the entry: the main process answers for it, and a refusal rings and says why (backlog #2229).
+ */
+export function takesDelete(id: string): boolean {
+  const node = inside.get(id) ?? null
+  return node === null || windowSharedNodes().roles().get(node) === 'edit'
+}
+
+/** Whether what the menu's `entry` does to the block `id` is kept: in a shared node, which takes none of what SN3 brings yet, not every one is (backlog #2195). */
 export function menuKeeps(id: string, entry: string): boolean {
   const inside = insideSharedNode(id)
   return !(inside || windowSharedNodes().roles().has(id)) || sharedTakes(entry, inside)

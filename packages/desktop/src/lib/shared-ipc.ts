@@ -34,6 +34,8 @@ export interface SharedBridge {
   send(node: string, update: Uint8Array): void
   /** This window's caret in the node, as its presence encodes it (D18). */
   presence(node: string, bytes: Uint8Array): void
+  /** The people besides this one who changed one of `rows` since the copy's version `since` (D45), by key; '' for one nobody can name. */
+  later(node: string, since: Uint8Array, rows: readonly string[]): Promise<string[]>
   /** Another window's or another member's edit; returns the way to stop listening. */
   onUpdate(callback: (update: SharedNodeUpdate) => void): () => void
   /** Another member's caret; returns the way to stop listening. */
@@ -67,6 +69,7 @@ export const sharedIpc: Omit<SharedBridge, 'nodes' | 'onChanged'> = {
   presence: (node, bytes) => {
     void bridgeOrNone()?.sharingPresence(node, bytes)
   },
+  later: async (node, since, rows) => (await bridgeOrNone()?.sharingLater(node, since, [...rows])) ?? [],
   onUpdate: (callback) => bridgeOrNone()?.onSharingUpdate(callback) ?? none,
   onPresence: (callback) => bridgeOrNone()?.onSharingPresence(callback) ?? none,
 }

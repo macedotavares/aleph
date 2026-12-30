@@ -91,7 +91,7 @@ export function useRowEditor(
 
   // A code block's colours, language and editor shape (C3).
   const codeLanguage = useCodeBlock(divRef, isCodeKind, codeHeader, codeSource.content)
-  // A plain row in the tree can become one by typing ```; none in a shared node, which takes text alone for now.
+  // A plain row in the tree can become one by typing ```; none in a shared node, which takes no change of kind yet.
   const canBecomeCode =
     refuseChange === undefined &&
     item.placement !== null &&
