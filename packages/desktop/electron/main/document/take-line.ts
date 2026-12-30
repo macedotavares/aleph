@@ -88,7 +88,7 @@ function readsFrom(folder: DocumentFolder, path: string, at: { was: Heard | unde
 }
 
 /**
- * The name of the device whose change a take holds, as Settings › Workspace
+ * The name of the device whose change a take holds, as Settings › About
  * shows it: the one device among `devices`. Absent with several, or with a
  * name not known yet; the window's line then says `your other devices`.
  */

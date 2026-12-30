@@ -2,6 +2,7 @@ import { Button } from '../buttons/Button.js'
 import { Switch } from '../buttons/Switch.js'
 import { appVersion, versionLine, versionStage } from '../../lib/app-version.js'
 import { checkForUpdates, downloadUpdate, installUpdate, setUpdateAuto, updateLine, useUpdateSettings, useUpdateState } from '../../lib/updates.js'
+import { AboutFacts } from './AboutFacts.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › About (2026-11-14): Aleph's version, 0.phase.stage until the
@@ -9,7 +10,8 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // its commit, as macOS's About panel and the phone's menu show it. The text
 // can be selected, to paste into a report. Under it, Updates
 // (docs/plans/test-releases.md): whether a new version downloads on its own,
-// and where the last check stands.
+// and where the last check stands. Under that, every fact Aleph has to
+// show that nothing in Settings changes (`AboutFacts`, backlog #2299).
 
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
@@ -23,6 +25,7 @@ export function AboutSection() {
         </SettingsRow>
       </SettingsGroup>
       <UpdatesGroup />
+      <AboutFacts />
     </SettingsPage>
   )
 }

@@ -2172,7 +2172,8 @@
 /* The wash is its own edge: no rule across its top, nor under it. */
 .settings-item.is-warning,
 .settings-item-fold .settings-item.is-warning,
-.settings-item.is-warning + .settings-item {
+.settings-item.is-warning + .settings-item,
+.settings-item-fold:has(> .settings-item.is-warning) + .settings-item {
   border-top-color: transparent;
 }
 .settings-item.is-warning .settings-item-label {

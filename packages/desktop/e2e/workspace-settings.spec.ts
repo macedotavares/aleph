@@ -4,7 +4,8 @@
 // emoji beside it; both outlive a relaunch. The rest of its settings live
 // there too (docs/plans/v2-self-contained-workspace.md): a folder opened with
 // none starts from the open workspace's, its name its own, and each keeps
-// its own after.
+// its own after. The zone every time in the files is written in is a fact,
+// read in Settings › About (backlog #2299).
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,6 +30,13 @@ async function windowStartedOver(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
   await expect(page.locator('.settings-pane')).toHaveCount(0)
   await page.waitForSelector('.sidebar-item-label')
+}
+
+async function openAboutPage(page: Page): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+,')
+  await expect(page.locator('.settings-pane')).toBeVisible()
+  await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'About' }).click()
+  await expect(page.locator('.settings-pane-title')).toHaveText('About')
 }
 
 async function openWorkspacePage(page: Page): Promise<void> {
@@ -320,7 +328,7 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
   }
 })
 
-test('Settings › Workspace names the zone the files write their times in, and follows the workspace', async () => {
+test('Settings › About names the zone the files write their times in, and follows the workspace', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   const zone = page.getByTestId('workspace-time-zone')
@@ -338,7 +346,7 @@ test('Settings › Workspace names the zone the files write their times in, and 
     const file = join(ws.dir, '.aleph', 'settings.json')
     const mac = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
     await expect.poll(() => (JSON.parse(readFileSync(file, 'utf8')) as { timeZone: string }).timeZone).toBe(mac)
-    await openWorkspacePage(page)
+    await openAboutPage(page)
     await expect(zone).toHaveText(mac)
     await expect(page.locator('.settings-item', { has: zone })).toContainText(
       'Every time in this workspace’s files is written in this zone, wherever your Mac is.',
@@ -356,7 +364,7 @@ test('Settings › Workspace names the zone the files write their times in, and 
     const config = JSON.parse(readFileSync(configPath, 'utf8')) as { workspaceDir: string }
     writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')
     await switchTo('other')
-    await openWorkspacePage(page)
+    await openAboutPage(page)
     await expect(zone).toHaveText(zoneOther)
   } finally {
     await ws.close()

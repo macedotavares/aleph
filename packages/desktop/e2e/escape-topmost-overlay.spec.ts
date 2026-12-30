@@ -136,7 +136,11 @@ async function askCleanUpOver(page: Page): Promise<void> {
   await expect(page.locator('.settings-pane')).toBeVisible()
   // The viewer's backdrop sits over Settings, so each press is sent to its button itself.
   await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).dispatchEvent('click')
-  await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).dispatchEvent('click')
+  // The button stands on its row while the folder is counted, disabled, and a
+  // dispatched press doesn't wait for it to be enabled.
+  const cleanUp = page.locator('.settings-item .btn', { hasText: 'Clean up…' })
+  await expect(cleanUp).toBeEnabled()
+  await cleanUp.dispatchEvent('click')
   await expect(page.locator('.confirm-dialog')).toBeVisible()
 }
 

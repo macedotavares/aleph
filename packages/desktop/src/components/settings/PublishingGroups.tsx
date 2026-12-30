@@ -6,7 +6,7 @@ import { usePublishedList } from '../../hooks/usePublishedList.js'
 import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 import { failureLine as identityFailureLine } from '../../lib/identity-words.js'
 import { openPublish } from '../../lib/publish-open.js'
-import { BUTTONS, NAME_RULE, SETTINGS_WORDS, failureLine, handleLine } from '../../lib/published-words.js'
+import { BUTTONS, NAME_RULE, SETTINGS_WORDS, failureLine } from '../../lib/published-words.js'
 import { showToast } from '../../lib/toast.js'
 import { RefusalLine } from '../InstanceSetup.js'
 import { Button } from '../buttons/Button.js'
@@ -15,8 +15,10 @@ import { SettingsEmpty, SettingsGroup, SettingsRow } from './SettingsLayout.js'
 
 // What publishing adds to Settings › Identity (docs/plans/n4-publish.md, 4.12),
 // under "Your devices" where publishing is on: the display name, saved when its
-// field is left; "Publishing", the handle and instance of each account; and
-// "Published nodes", once a node is published, a page at a time. Motion: none
+// field is left; "Publishing", how to start, until something is published or
+// an account is made (the handle and instance are facts, in Settings › About,
+// backlog #2299); and "Published nodes", once a node is published, a page at a
+// time. Motion: none
 // of its own; a refused name's line fades in as publishing's refusals do, and
 // the Unpublish question takes ConfirmDialog's.
 
@@ -72,21 +74,13 @@ function NameRow({ name }: { name: string }) {
   )
 }
 
-/** The handle and instance of each account. With none, and nothing published, how to start. */
-function AccountGroup({ accounts, published }: { accounts: readonly PublishAccount[]; published: number }) {
+/** How to start, while there is no account and nothing is published. */
+function StartGroup({ accounts, published }: { accounts: readonly PublishAccount[]; published: number }) {
   // An instance that doesn't answer leaves no account to show, and the nodes below say what is public.
-  if (accounts.length === 0 && published > 0) return null
+  if (accounts.length > 0 || published > 0) return null
   return (
     <SettingsGroup title={SETTINGS_WORDS.group}>
-      {accounts.length === 0 && <SettingsEmpty>{SETTINGS_WORDS.empty}</SettingsEmpty>}
-      {accounts.flatMap(({ domain, handle }) => [
-        <SettingsRow key={`${domain}-handle`} label={SETTINGS_WORDS.handle}>
-          <span className="settings-item-value">{handleLine(handle, domain)}</span>
-        </SettingsRow>,
-        <SettingsRow key={`${domain}-instance`} label={SETTINGS_WORDS.instance}>
-          <span className="settings-item-value">{domain}</span>
-        </SettingsRow>,
-      ])}
+      <SettingsEmpty>{SETTINGS_WORDS.empty}</SettingsEmpty>
     </SettingsGroup>
   )
 }
@@ -164,7 +158,7 @@ function Groups({ name, accounts, onClose }: { name: string; accounts: readonly 
       <SettingsGroup>
         <NameRow name={name} />
       </SettingsGroup>
-      {list !== null && <AccountGroup accounts={accounts} published={list.total} />}
+      {list !== null && <StartGroup accounts={accounts} published={list.total} />}
       {list !== null && list.total > 0 && <NodesGroup list={list} onMore={more} onOpen={open} />}
     </>
   )

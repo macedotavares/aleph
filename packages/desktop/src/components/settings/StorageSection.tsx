@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { AssetStorageStats, TrashedAssets } from '@aleph/shared'
+import type { TrashedAssets } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
-import { useTopicVersion } from '../../contexts/DataVersion.js'
-import { FILE_LINKS_TOPIC } from '../../services/data-version-bridge.js'
+import { useAssetStorageStats } from '../../hooks/useAssetStorageStats.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { setRecordActivity, useRecordActivity } from '../../lib/record-activity.js'
 import { REVEAL_IN_FILES, THIS_COMPUTER } from '../../lib/platform.js'
-import { formatBytes } from '../../lib/byte-size.js'
-import { files, heldOf, unusedLine } from '../../lib/storage-words.js'
+import { heldOf, unusedLine } from '../../lib/storage-words.js'
 import { Button } from '../buttons/Button.js'
 import { CleanUpDialog } from './CleanUpDialog.js'
 
-// Settings › Storage (A3, docs/plans/attachments.md): what the workspace
-// folder's assets/ holds, and the one deleter — "Clean up unused
+// Settings › Storage (A3, docs/plans/attachments.md): the one deleter of the
+// workspace folder's assets/ — "Clean up unused
 // attachments" lists the files no block names and moves them to the OS
 // trash, recomputed at action time in the main process so a stale list is
 // never acted on. While it runs the row says so; after it, the folder is
@@ -30,7 +28,11 @@ import { CleanUpDialog } from './CleanUpDialog.js'
 // the builds of 12 to 21 October brought in can't be moved by today's.
 // Remove the button once R1 signs Aleph and a cleanup has taken the files
 // from before it (docs/roadmap.md, R1). Other storage matters join this
-// section as they come.
+// section as they come. How many files the folder holds is a fact, so
+// Settings › About says it (backlog #2299).
+//
+// Clean up… stands on the row in every state, disabled while there is
+// nothing to move, its line saying why.
 //
 // Clean up… opens the dialog with each cleanable file listed (preview, name,
 // size, a tick box ticked by default) and Select all and Clear selection;
@@ -41,7 +43,7 @@ import { CleanUpDialog } from './CleanUpDialog.js'
 // app preference the main process keeps. Recent reads the log.
 
 export function StorageSection() {
-  const [stats, setStats] = useState<AssetStorageStats | null>(null)
+  const { stats, refresh } = useAssetStorageStats()
   const [confirming, setConfirming] = useState(false)
   // The files being moved while a cleanup runs, then what it did.
   const [moving, setMoving] = useState<number | null>(null)
@@ -49,18 +51,6 @@ export function StorageSection() {
   // Held once for the window, which Cmd+K's action sets too.
   const recording = useRecordActivity()
   const record = setRecordActivity
-
-  const refresh = useCallback(() => {
-    localDataService
-      .assetStorageStats()
-      .then(setStats)
-      .catch(() => { setStats({ files: 0, bytes: 0, unused: [], held: null }) })
-  }, [])
-  // Counted again when a file link comes or goes anywhere (EA6): the numbers
-  // follow edits made while the pane is open, and a mount that races a
-  // pending autosave heals on the save's own change set.
-  const writes = useTopicVersion(FILE_LINKS_TOPIC)
-  useEffect(refresh, [refresh, writes])
 
   // The files the system kept Aleph from moving, while they are still
   // there and still unused; a failed call names no file, only its error.
@@ -106,21 +96,14 @@ export function StorageSection() {
   return (
     <SettingsPage>
       <SettingsGroup title="Attachments">
-        <SettingsRow label="In the workspace folder">
-          {stats !== null && (
-            <span className="settings-item-value">
-              {files(stats.files)} · {formatBytes(stats.bytes)}
-            </span>
-          )}
-        </SettingsRow>
         <SettingsRow label="Unused" description={unused}>
           {refused.length > 0 && moving === null && (
             <Button onClick={() => void localDataService.revealAssets(refused.map((f) => f.relPath))}>
               {REVEAL_IN_FILES}
             </Button>
           )}
-          {stats !== null && cleanable > 0 && (
-            <Button disabled={moving !== null} onClick={() => { setConfirming(true) }}>
+          {(cleanable > 0 || refused.length === 0) && (
+            <Button disabled={cleanable === 0 || moving !== null} onClick={() => { setConfirming(true) }}>
               Clean up…
             </Button>
           )}
