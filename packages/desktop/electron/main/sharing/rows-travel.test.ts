@@ -1,7 +1,8 @@
 // Rows made, moved and taken away in a shared node travel (docs/plans/shared-node.md, SN2 step 2): Ana shares a trip
-// plan and Bea joins, then each of them adds a row, moves one and sends one to the Trash, online and offline, and they
-// move one row to two places at once. After each, both documents, both indexes and both `shared/` files agree, and the
-// rows of the node are the ones the whole fill of `shared_blocks` would name.
+// plan and Bea joins, then each of them adds a row, moves one and sends one to the Trash, online and offline, they
+// move one row to two places at once, and they put two rows under each other at once. After each, both documents,
+// both indexes and both `shared/` files agree, and the rows of the node are the ones the whole fill of `shared_blocks`
+// would name.
 //
 // The relay runs in this process, over a real socket. `Date` is pinned, so both files stamp alike.
 
@@ -238,6 +239,27 @@ describe('rows made, moved and taken away in a shared node', () => {
       expect(under(one, FERRY)).toEqual([])
       expect(under(one, PACK)).toEqual([])
       expect(one.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(MAPS)).toBe(1)
+    }
+  }, 60_000)
+
+  // D1: the workspace's repairs break the loop, as they break one in the workspace (`../document/repairs.ts`).
+  it('two people put two rows under each other at once, and the later move goes back to where it came from', async () => {
+    const { a, b } = await pair()
+    b.offline()
+    // Ana puts the ferry under the maps; a minute later Bea, who hasn't heard, puts the maps under the ferry.
+    movePlacement(a.ctx, placeOf(a, FERRY), PACK, positionAfterLast(a.db, PACK))
+    await until('Ana’s document holds her move', () => documentOf(a, TRIP).includes('"from"'))
+    vi.setSystemTime(AT + 60_000)
+    movePlacement(b.ctx, placeOf(b, PACK), FERRY, positionAfterLast(b.db, FERRY))
+    await until('Bea’s document holds her move', () => documentOf(b, TRIP).includes('"from"'))
+    b.online()
+    await until('both hold the maps back in the plan', () => under(a, TRIP).join() === 'Pack the maps' && under(b, TRIP).join() === 'Pack the maps')
+    await agree(a, b)
+    for (const one of [a, b]) {
+      expect(under(one, TRIP)).toEqual(['Pack the maps'])
+      expect(under(one, PACK)).toEqual(['The harbour map', 'Book the ferry'])
+      expect(under(one, FERRY)).toEqual([])
+      for (const row of [FERRY, PACK]) expect(one.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(row)).toBe(1)
     }
   }, 60_000)
 
