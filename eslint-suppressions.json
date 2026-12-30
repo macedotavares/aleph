@@ -395,7 +395,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 8
+      "count": 6
     }
   },
   "packages/desktop/electron/main/document/folder.ts": {
