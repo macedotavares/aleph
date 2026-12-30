@@ -227,6 +227,19 @@ describe('the MCP socket', () => {
     expect(logged).toEqual([{ channel: 'apply_connection_ops', args: { app: 'Claude', tool: 'set_property', ...args }, result: done.result }])
   })
 
+  it.each([
+    ['local-agent-mode-aleph-dev', '', 'Claude'],
+    ['claude-code', 'Claude Code', 'Claude'],
+    ['note-helper', 'Note Helper', 'Note Helper'],
+    ['', '', 'An app'],
+  ])('names the step and the log of a write by %s for the app a person knows (#2283)', async (app, title, known) => {
+    const { c, sent, logged, socket } = withWorkspace()
+    const { token } = await c.set({ mcp: true })
+    await ask(socket, { id: 1, token, app, title, tool: 'set_property', args: { id: WRITE, property: 'status', value: 'Done' } })
+    expect(sent.map((s) => s.step)).toMatchObject([{ app: known, label: `${known}: status of Write the thing` }])
+    expect(logged.map((l) => l.args['app'])).toEqual([known])
+  })
+
   it('runs a read with no step and no log, and says so when no workspace is open', async () => {
     const { c, sent, logged, socket } = withWorkspace()
     const { token } = await c.set({ mcp: true })
@@ -401,11 +414,12 @@ describe('Claude Desktop', () => {
     expect(entry()).toEqual((JSON.parse(c.state().mcpConfig) as { mcpServers: { aleph: unknown } }).mcpServers.aleph)
 
     // A call from another app, or with a token that isn't Aleph's, says nothing of Claude.
-    await ask(socket, { id: 1, token, app: 'Cursor', method: 'list' })
+    await ask(socket, { id: 1, token, app: 'cursor-vscode', method: 'list' })
+    await ask(socket, { id: 1, token, app: 'claude-code', method: 'list' })
     await ask(socket, { id: 2, token: 'not-the-token', app: 'Claude', method: 'list' })
     expect(stateOf(c)).toEqual({ kind: 'waiting' })
     const before = Date.now()
-    await ask(socket, { id: 3, token, app: 'Claude', method: 'guide' })
+    await ask(socket, { id: 3, token, app: 'local-agent-mode-aleph', method: 'guide' })
     const connected = stateOf(c)
     expect(connected?.kind).toBe('connected')
     expect(connected?.kind === 'connected' && connected.at >= before).toBe(true)

@@ -101,6 +101,15 @@ test('an AI app adds a node through the MCP, as itself, and the window undoes it
     await page.keyboard.press('ControlOrMeta+z')
     await expect(row).toHaveCount(0)
 
+    // Claude Desktop's agent mode names itself by its settings' entry: the row still says Claude (#2283).
+    await mcp(env, [
+      { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'local-agent-mode-aleph-dev', version: '1' } } },
+      { method: 'notifications/initialized' },
+      { id: 2, method: 'tools/call', params: { name: 'add_nodes', arguments: { parent: HOME, nodes: [{ text: 'Written in agent mode' }] } } },
+    ])
+    const agentRow = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written in agent mode' }) })
+    await expect(agentRow.locator('[title^="Created"]').first()).toHaveAttribute('title', /\nWritten by Claude\.$/)
+
     // The API: the same tools, with the token; none without it.
     const call = async (headers: Record<string, string>) => {
       const res = await fetch(`${on.apiUrl}/tools/search`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ query: 'yours' }) })
