@@ -8,6 +8,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { FLUENT_ICONS } from '../src/assets/icons/fluent-icons.js'
+import { inkIn } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const ANA = 'st000000-0000-4000-a000-000000000002'
@@ -198,6 +200,37 @@ test('a page’s title has the toolbar with no Link', async () => {
     await expect(button(page, 'text.link')).toHaveCount(0)
     await button(page, 'text.italic').click()
     await expect.poll(() => readOrg(ws)).toContain('*** Notes for the /week/\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Link to a node draws an @, centred as its neighbours are in both themes (#2218)', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const row = page.locator('.block-editor-input', { hasText: /^ask/ }).first()
+    await row.click()
+    await doubleClick(page, row, 'review')
+    const link = button(page, 'text.link')
+    await expect(link).toHaveAttribute('aria-label', 'Link to a node')
+    expect(await link.locator('svg path').evaluateAll((paths) => paths.map((p) => p.getAttribute('d')))).toEqual([...FLUENT_ICONS.mention[16].regular])
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme })
+      // The mark's ink, off the button's centre: the @, and the code and clear buttons beside it.
+      const off = async (id: string) => {
+        const box = present(await button(page, id).boundingBox())
+        const ink = present(await inkIn(page, box))
+        return { x: (ink.left + ink.right) / 2 - (box.x + box.width / 2), y: (ink.top + ink.bottom) / 2 - (box.y + box.height / 2) }
+      }
+      // The toolbar scales in as it appears, so it is read once it has landed.
+      await expect.poll(async () => (await button(page, 'text.link').boundingBox())?.width).toBe(28)
+      const at = await off('text.link')
+      for (const id of ['text.code', 'text.clear']) expect(Math.abs(at.y - (await off(id)).y), `${scheme} ${id}`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(at.x), scheme).toBeLessThanOrEqual(0.75)
+      await toolbar(page).screenshot({ path: test.info().outputPath(`toolbar-${scheme}.png`) })
+    }
   } finally {
     await ws.close()
   }
