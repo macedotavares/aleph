@@ -114,12 +114,12 @@ The node's key signed this grant, which makes Bea a member who can edit:
 {
   "v": 1,
   "purpose": "member-grant",
+  "seq": 1,
   "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
   "role": "edit",
   "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
-  "seq": 1,
   "issued_at": "2026-12-23T10:05:00Z",
-  "sig": "<128 hex characters, from the vectors once the numbers are built>"
+  "sig": "fd567cdc45da58bbef5cb5a2f73139018157c21f0304c41873f7dd2b3b8fad724bf8a6afb8520f6dc4982e1c095afeab974f3681e796057d443ee048449a4600"
 }
 ```
 

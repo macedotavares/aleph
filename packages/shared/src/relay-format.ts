@@ -55,20 +55,30 @@ function sameRoom(value: unknown, room: unknown, at: string, out: Out): void {
   if (matches(value, HEX_64) && matches(room, HEX_64) && value !== room) out.push(`${at} names another room than the message's`)
 }
 
-/** A document the node's key signs: a statement's fields, the purpose's own, and its issuer the message's room. */
+/** The number the node's key gave a statement of the log after its open: an integer from 1. */
+function numbered(doc: Obj, at: string, out: Out): void {
+  count(doc['seq'], field(at, 'seq'), out)
+  if (doc['seq'] === 0) out.push(`${field(at, 'seq')} is 0, which is the room's open`)
+}
+
+/** A document the node's key signs for the log: a statement's fields, its number, the purpose's own, and its issuer the message's room. */
 const KEY_SIGNED: Readonly<Record<string, Rules>> = {
   'room-open': (doc, at, out) => {
+    if (doc['seq'] !== 0) out.push(`${field(at, 'seq')} is not 0, the number of a room's open`)
     key(doc['subject'], field(at, 'subject'), out)
     if (!matches(doc['node'], ID)) out.push(`${field(at, 'node')} is not a block's id`)
   },
   'member-grant': (doc, at, out) => {
+    numbered(doc, at, out)
     key(doc['subject'], field(at, 'subject'), out)
     oneOf(doc['role'], field(at, 'role'), ['edit', 'view'], out)
   },
   'member-removal': (doc, at, out) => {
+    numbered(doc, at, out)
     key(doc['subject'], field(at, 'subject'), out)
   },
   epoch: (doc, at, out) => {
+    numbered(doc, at, out)
     count(doc['epoch'], field(at, 'epoch'), out)
     if (doc['epoch'] === 0) out.push(`${field(at, 'epoch')} is 0, which the room's open starts`)
   },
@@ -146,6 +156,7 @@ const LEAVE: DeviceSigned = {
   member: 'leave',
   rules: (body, at, out) => {
     key(body['person'], field(at, 'person'), out)
+    count(body['grant'], field(at, 'grant'), out)
     time(body['left_at'], field(at, 'left_at'), out)
   },
 }

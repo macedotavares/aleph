@@ -54,9 +54,9 @@ Showing 50 of 1230, most imported first.
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
-- `timeOf` (function) packages/shared/src/stamp.ts, 17 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
+- `timeOf` (function) packages/shared/src/stamp.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
@@ -117,7 +117,7 @@ Showing 40 of 146, most imported first.
 
 ## packages/identity
 
-Showing 25 of 134, most imported first.
+Showing 25 of 135, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 14 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files

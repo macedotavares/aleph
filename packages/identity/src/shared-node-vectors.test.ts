@@ -58,7 +58,7 @@ describe('the committed shared-node vectors', () => {
       committed.hellos,
       committed.owner_wraps,
     ]
-    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 15, 11, 5, 9, 6, 12, 5, 10])
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 19, 16, 5, 9, 6, 12, 5, 10])
     const names = groups.flat().map((vector) => vector.name)
     expect(new Set(names).size).toBe(names.length)
   })

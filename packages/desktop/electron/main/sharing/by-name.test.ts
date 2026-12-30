@@ -250,15 +250,18 @@ describe('a node shared with a handle', () => {
     const [a, b] = [start('ana'), start('bea')]
     await shareWithBea(a)
     await b.service.network({ do: 'accept', room: (await requestAt(b)).room })
-    // The clock stands still here, and a statement is dated by the second: each has to be dated after the one before.
-    for (const role of ['view', 'edit', 'view'] as const) await a.service.network({ do: 'role', node: TRIP, person: bea.key, role })
-    await until('Bea hears the last of them', async () => (await b.service.nodes())[0]?.role === 'view')
-    expect(await beaAtAna(a)).toMatchObject({ role: 'view' })
-    // Said again as it stands, it is no statement at all.
+    // The clock stands still here, so every statement carries one time: the number the node's key gives each is what orders them.
+    for (const role of ['view', 'edit', 'view', 'edit'] as const) await a.service.network({ do: 'role', node: TRIP, person: bea.key, role })
     const state = () => a.service.peek(TRIP)?.state
     await until('the relay has them all', () => state()?.pending.length === 0)
+    await until('Bea hears the last of them', async () => (await b.service.nodes())[0]?.role === 'edit' && b.service.peek(TRIP)?.roster()?.seq === 5)
+    expect(await beaAtAna(a)).toMatchObject({ role: 'edit' })
+    const aboutBea = (state()?.controls ?? []).flatMap(({ control }) => ('subject' in control && control.subject === bea.key ? [control] : []))
+    expect(aboutBea.map((control) => ('seq' in control ? control.seq : null))).toEqual([1, 2, 3, 4, 5])
+    expect(new Set(aboutBea.map((control) => control.issued_at)).size).toBe(1)
+    // Said again as it stands, it is no statement at all.
     const before = state()?.controls.length
-    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
+    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
     expect([state()?.controls.length, state()?.pending.length]).toEqual([before, 0])
   }, 60_000)
 

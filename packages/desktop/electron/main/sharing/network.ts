@@ -21,12 +21,13 @@
 // file holds it until this person places it (`../services/shared-placed.ts`).
 //
 // Changing what someone may do is one more statement about them, signed like
-// the first (step 1d). It takes no new content key, since they go on reading:
-// from its place in the room's log on, the relay and every member's Aleph
-// refuse what someone who can view writes. Taking a person out of a node isn't
-// here: it waits for the owner's numbered controls (step 1a.2) and SN4.
+// the first (step 1d) and numbered above it, so the later word holds however
+// close the two are in time. It takes no new content key, since they go on
+// reading: from its place in the room's log on, the relay and every member's
+// Aleph refuse what someone who can view writes. Taking a person out of a
+// node isn't here: it waits for SN4.
 
-import { makeMemberGrant } from '@aleph/identity'
+import { makeMemberGrant, nextSeq } from '@aleph/identity'
 import {
   plainInline,
   type MemberGrant,
@@ -101,15 +102,12 @@ export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: 
 }
 
 /**
- * The time a statement about `person` is signed at: past every one before it. Of two about one person the later holds,
- * their times are whole seconds, and another of the owner's computers may have a clock ahead of this one.
+ * The number and the time the node's key signs its next statement with. The number is above every one this computer
+ * knows for the room, in the log it heard and among the statements it signed that still wait: of two statements about
+ * one person the higher number holds, so two changes of one second have an order, and a clock that runs ahead on
+ * another of the owner's computers changes nothing (docs/formats/shared-node.md, The numbers of the node's key).
  */
-function timeOver(node: LiveNode, person: PublicKeyHex): number {
-  const before = [...node.state.controls.map(({ control }) => control), ...node.state.pending].flatMap((control) =>
-    'subject' in control && 'issued_at' in control && control.subject === person ? [Date.parse(control.issued_at) + 1000] : [],
-  )
-  return Math.max(node.host.clock(), ...before)
-}
+const signedNext = (node: LiveNode): { seq: number; at: number } => ({ seq: nextSeq(node.roster(), node.state.pending), at: node.host.clock() })
 
 /** Queues what the owner says about the node's people, in one write, and sends it. */
 function say(node: LiveNode, ...controls: RoomControl[]): void {
@@ -131,7 +129,7 @@ async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, peo
   const card = people.cardFor(person)
   if (card !== null && !document.members().has(person)) node.writeCard(card)
   // The grant and the wrap are queued in one write: a stop between them would leave a member who can read nothing.
-  say(node, makeMemberGrant(keys.node, { person, role, at: timeOver(node, person) }), wrap)
+  say(node, makeMemberGrant(keys.node, { person, role, ...signedNext(node) }), wrap)
   return true
 }
 
@@ -210,7 +208,7 @@ export class Network {
       const seed = node.keys.node
       const now = roleNow(node, person)
       if (seed === null || now === null) return Promise.resolve(false)
-      if (now !== role) say(node, makeMemberGrant(seed, { person, role, at: timeOver(node, person) }))
+      if (now !== role) say(node, makeMemberGrant(seed, { person, role, ...signedNext(node) }))
       return Promise.resolve(true)
     })
     return done === true ? { ok: true, node: id } : refused('not-found')

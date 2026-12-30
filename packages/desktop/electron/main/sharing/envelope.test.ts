@@ -22,8 +22,8 @@ const OTHER_KEY = new Uint8Array(32).fill(9)
 const CONTROLS: HeardControl[] = (
   [
     [0, makeRoomOpen(tripPlan.seed, { owner: ana.key, node: NODE, at: AT })],
-    [0, makeMemberGrant(tripPlan.seed, { person: bea.key, role: 'edit', at: AT + 60_000 })],
-    [3, makeMemberGrant(tripPlan.seed, { person: cai.key, role: 'view', at: AT + 120_000 })],
+    [0, makeMemberGrant(tripPlan.seed, { person: bea.key, role: 'edit', seq: 1, at: AT + 60_000 })],
+    [3, makeMemberGrant(tripPlan.seed, { person: cai.key, role: 'view', seq: 2, at: AT + 120_000 })],
   ] as Array<[number, RoomControl]>
 ).map(([records, control], at) => ({ n: at + 1, records, control }))
 
@@ -136,7 +136,7 @@ describe('check 3: a grant with edit at the record’s place, and the room’s e
   })
 
   it('refuses a member the node’s key removed before the record’s place', () => {
-    const controls = [...CONTROLS, { n: 4, records: 5, control: makeMemberRemoval(tripPlan.seed, { person: bea.key, at: AT + 180_000 }) }]
+    const controls = [...CONTROLS, { n: 4, records: 5, control: makeMemberRemoval(tripPlan.seed, { person: bea.key, seq: 3, at: AT + 180_000 }) }]
     expect(reasonOf(record(beaLaptop, updateOf(5n)), 5, known({ controls }))).toBe('taken')
     expect(reasonOf(record(beaLaptop, updateOf(5n)), 6, known({ controls }))).toBe('not-member')
   })

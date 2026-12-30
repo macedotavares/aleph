@@ -46,6 +46,7 @@ export {
   makeRelayHello,
   makeRoomOpen,
   makeWrap,
+  nextSeq,
   openKeyWrap,
   openOwnerWrap,
   roleOf,

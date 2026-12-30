@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { makeDeviceStatement, makeMemberRemoval, publicKeyOf } from '@aleph/identity'
+import { makeDeviceStatement, makeMemberRemoval, nextSeq, publicKeyOf } from '@aleph/identity'
 import type { OwnerWrap, PublicKeyHex } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop, type Device } from '../../../../relay/src/test-support/parties.js'
@@ -241,7 +241,7 @@ describe('the node’s key on the owner’s computers (D23)', () => {
     const seed = a.service.peek(TRIP)?.keys.node
     if (seed === null || seed === undefined) throw new Error('Ana’s desktop holds no key of the node')
     const owner = await connect(relay, anaDesktop)
-    const removal = makeMemberRemoval(seed, { person: bea.key, at: AT + 60_000 })
+    const removal = makeMemberRemoval(seed, { person: bea.key, seq: nextSeq(node.roster(), []), at: AT + 60_000 })
     expect(await owner.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack' })
     owner.close()
     await until('Bea’s computer heard the removal', () => node.roster()?.members.some((one) => one.person === bea.key) === false)

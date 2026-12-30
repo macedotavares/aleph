@@ -38,26 +38,39 @@ export const OWNER_WRAP_PURPOSE = 'owner-wrap'
 export type MemberRole = 'edit' | 'view'
 
 /**
+ * What every statement of the node's key in a room's log carries beside a
+ * statement's fields: `seq`, the number the node's key gave it
+ * (docs/formats/shared-node.md, The numbers of the node's key). The room's
+ * open is 0 and every later statement takes a number above those its signer
+ * knows. Of two statements about one person the higher number holds, so
+ * `issued_at` orders nothing.
+ */
+export interface Numbered {
+  seq: number
+}
+
+/**
  * The first document in a room. The node's key (`issuer`, the room's name)
  * signs it, so a room proves itself. It names the node's block and its owner,
- * who is a member with `edit` from it on. The content key's first epoch is 0.
+ * who is a member with `edit` from it on. The content key's first epoch is 0,
+ * and its number is 0.
  */
-export interface RoomOpen extends Statement<'room-open'> {
+export interface RoomOpen extends Statement<'room-open'>, Numbered {
   /** The shared node's block id. */
   node: string
 }
 
 /** The node's key (`issuer`) makes the person `subject` a member who may `role`. */
-export interface MemberGrant extends Statement<'member-grant'> {
+export interface MemberGrant extends Statement<'member-grant'>, Numbered {
   role: MemberRole
 }
 
 /**
  * The node's key (`issuer`) takes the membership of the person `subject` back.
- * Of a grant and a removal for one person, the later `issued_at` holds, and a
- * tie goes to the removal (D24).
+ * Of a grant and a removal for one person, the higher `seq` holds, and at one
+ * number the removal does (D24).
  */
-export type MemberRemoval = Statement<'member-removal'>
+export type MemberRemoval = Statement<'member-removal'> & Numbered
 
 /**
  * The node's key starts epoch `epoch`, with a new content key that its owner's
@@ -69,17 +82,26 @@ export interface EpochDoc {
   purpose: 'epoch'
   /** The node's key: the room's name. */
   issuer: PublicKeyHex
+  /** The number the node's key gave this statement, from 1. */
+  seq: number
   /** From 1: the room's open is epoch 0. */
   epoch: number
   issued_at: string // '2026-12-23T10:15:00Z'
   sig: SignatureHex // by the node's key
 }
 
-/** The body a member's device signs to leave `room` on its person's behalf. */
+/**
+ * The body a member's device signs to leave `room` on its person's behalf.
+ * `grant` is the number of the statement that makes the person a member as
+ * they leave, which the leave gives up: a device can't take a number of the
+ * node's key, so it names one. A grant with a higher number makes the person
+ * a member again.
+ */
 export interface MemberLeaveBody {
   v: 1
   room: PublicKeyHex
   person: PublicKeyHex
+  grant: number
   left_at: string // '2026-12-23T10:15:00Z'
 }
 /** A member's leave as it travels: it ends the membership as a removal does (D24). */
@@ -187,10 +209,12 @@ export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave |
 export interface RosterMember {
   person: PublicKeyHex
   role: MemberRole
+  /** The number of the grant that stands, which a leave of theirs names; 0, the room's open, for the owner. */
+  seq: number
   /** When the grant that stands was issued; the room's open for the owner. */
   since: string
 }
-/** Who a room's members are, read from its control documents (D24): the owner first. */
+/** Who a room's members are, read from its control documents (D24): the owner first, then by the number of the grant that stands. */
 export interface Roster {
   room: PublicKeyHex
   /** The shared node's block id. */
@@ -198,6 +222,8 @@ export interface Roster {
   owner: PublicKeyHex
   /** The epoch the latest epoch document started, 0 for none. */
   epoch: number
+  /** The highest number among the statements of the node's key that passed their check: the owner's next statement is numbered above it. */
+  seq: number
   members: RosterMember[]
 }
 

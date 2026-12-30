@@ -23,6 +23,7 @@ import {
   makeRelayHello,
   makeRoomOpen,
   makeWrap,
+  nextSeq,
   openKeyWrap,
   openOwnerWrap,
   roleOf,
@@ -33,7 +34,8 @@ import { signAs } from './statements.js'
 import { at, keys, proofOf, removalOf, seeds, type PartyName } from './vector-parties.js'
 
 // A shared node's room (D22 to D26, D32): each maker passes its check, each check refuses what
-// it names, and the roster follows D24 under grants, removals, leaves and ties, in any order.
+// it names, and the roster follows D24 under grants, removals, leaves and ties, in any order,
+// by the numbers the node's key gave its statements and never by their times.
 
 const ROOM = keys.bookshops
 const NODE = '019b4f2a-7c00-7000-8000-000000000005'
@@ -46,9 +48,12 @@ const caiLaptop = by('cai', 'cai-laptop')
 const T = (hour: string): number => at(`2026-12-23T${hour}:00Z`)
 
 const open = makeRoomOpen(node, { owner: keys.ana, node: NODE, at: T('10:00') })
-const grant = (person: PartyName, role: 'edit' | 'view', hour: string): MemberGrant => makeMemberGrant(node, { person: keys[person], role, at: T(hour) })
-const removal = (person: PartyName, hour: string) => makeMemberRemoval(node, { person: keys[person], at: T(hour) })
-const leave = (hour: string) => makeMemberLeave({ room: ROOM, at: T(hour) }, beaLaptop.seed, beaLaptop.proof)
+/** A grant numbered `seq`. Its time is 10:05 unless a test is about times. */
+const grant = (person: PartyName, role: 'edit' | 'view', seq: number, hour = '10:05'): MemberGrant =>
+  makeMemberGrant(node, { person: keys[person], role, seq, at: T(hour) })
+const removal = (person: PartyName, seq: number, hour = '11:00') => makeMemberRemoval(node, { person: keys[person], seq, at: T(hour) })
+/** Bea's leave, which gives up the grant numbered `of`. */
+const leave = (of: number, hour = '12:00') => makeMemberLeave({ room: ROOM, grant: of, at: T(hour) }, beaLaptop.seed, beaLaptop.proof)
 const roles = (roster: Roster | null): Record<string, string> | null =>
   roster === null
     ? null
@@ -59,10 +64,10 @@ describe('the makers', () => {
     const epochKey = newEpochKey()
     const docs = [
       [open, 'room-open', null],
-      [grant('bea', 'edit', '10:05'), 'member-grant', null],
-      [removal('bea', '11:00'), 'member-removal', null],
-      [makeEpoch(node, { epoch: 1, at: T('11:00') }), 'epoch', null],
-      [leave('12:00'), 'member-leave', keys.bea],
+      [grant('bea', 'edit', 1), 'member-grant', null],
+      [removal('bea', 2), 'member-removal', null],
+      [makeEpoch(node, { epoch: 1, seq: 3, at: T('11:00') }), 'epoch', null],
+      [leave(1), 'member-leave', keys.bea],
       [makeWrap({ room: ROOM, to: keys.bea, kind: 'person', epoch: 0, epochKey }, anaDesktop.seed, anaDesktop.proof), 'wrap', keys.ana],
     ] as const
     for (const [doc, purpose, person] of docs) {
@@ -76,16 +81,24 @@ describe('the makers', () => {
   })
 
   it('write a key-signed document as a statement of the node’s key, signed over every field but sig', () => {
-    const doc = grant('bea', 'view', '10:05')
+    const doc = grant('bea', 'view', 4)
     const { sig, ...body } = doc
-    expect(body).toEqual({ v: 1, purpose: 'member-grant', subject: keys.bea, role: 'view', issuer: ROOM, issued_at: '2026-12-23T10:05:00Z' })
+    expect(body).toEqual({ v: 1, purpose: 'member-grant', seq: 4, subject: keys.bea, role: 'view', issuer: ROOM, issued_at: '2026-12-23T10:05:00Z' })
     expect(sig).toBe(signBytes(node, signingBytes('member-grant', body)))
   })
 
+  it('number the open 0, and refuse to number another statement 0, below it or with a fraction', () => {
+    expect(open.seq).toBe(0)
+    expect(() => grant('bea', 'edit', 0)).toThrow('makeMemberGrant: a reader would refuse the document (malformed).')
+    expect(() => removal('bea', -1)).toThrow('(malformed)')
+    expect(() => makeEpoch(node, { epoch: 1, seq: 1.5, at: T('11:00') })).toThrow('(malformed)')
+    expect(() => leave(-1)).toThrow('(malformed)')
+  })
+
   it('refuse to make an epoch 0, a node id out of form and a grant for a key out of form', () => {
-    expect(() => makeEpoch(node, { epoch: 0, at: T('11:00') })).toThrow('makeEpoch: a reader would refuse the document (malformed).')
+    expect(() => makeEpoch(node, { epoch: 0, seq: 1, at: T('11:00') })).toThrow('makeEpoch: a reader would refuse the document (malformed).')
     expect(() => makeRoomOpen(node, { owner: keys.ana, node: '../home', at: T('10:00') })).toThrow('(malformed)')
-    expect(() => makeMemberGrant(node, { person: 'bea', role: 'edit', at: T('10:00') })).toThrow('(malformed)')
+    expect(() => makeMemberGrant(node, { person: 'bea', role: 'edit', seq: 1, at: T('10:00') })).toThrow('(malformed)')
   })
 
   it('never let a device sign under a purpose the node’s key signs', () => {
@@ -97,15 +110,25 @@ describe('the makers', () => {
 
 describe('checkControl', () => {
   it('answers wrong-room for another room’s document, and bad-signature for one changed after signing', () => {
-    expect(checkControl(makeMemberGrant(seeds.cai, { person: keys.bea, role: 'edit', at: T('10:05') }), ROOM, NONE)).toEqual({
+    expect(checkControl(makeMemberGrant(seeds.cai, { person: keys.bea, role: 'edit', seq: 1, at: T('10:05') }), ROOM, NONE)).toEqual({
       ok: false,
       reason: 'wrong-room',
     })
-    expect(checkControl({ ...grant('bea', 'view', '10:05'), role: 'edit' }, ROOM, NONE)).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkControl({ ...grant('bea', 'view', 1), role: 'edit' }, ROOM, NONE)).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkControl({ ...grant('bea', 'view', 1), seq: 9 }, ROOM, NONE)).toEqual({ ok: false, reason: 'bad-signature' })
+  })
+
+  it('answers malformed for a statement of the node’s key with no number, however well it is signed', () => {
+    const body = { v: 1, purpose: 'member-grant', issuer: ROOM, subject: keys.bea, role: 'edit', issued_at: '2026-12-23T10:05:00Z' }
+    const signed = (fields: object) => ({ ...fields, sig: signBytes(node, signingBytes('member-grant', fields)) })
+    expect(checkControl(signed(body), ROOM, NONE)).toEqual({ ok: false, reason: 'malformed' })
+    expect(checkControl(signed({ ...body, seq: 0 }), ROOM, NONE)).toEqual({ ok: false, reason: 'malformed' })
+    expect(checkControl(signed({ ...body, seq: '1' }), ROOM, NONE)).toEqual({ ok: false, reason: 'malformed' })
+    expect(checkControl(signed({ ...body, seq: 1 }), ROOM, NONE)).toMatchObject({ ok: true })
   })
 
   it('answers bad-signature for a grant in the room’s name that a device signed', () => {
-    const body = { v: 1, purpose: 'member-grant', issuer: ROOM, subject: keys.bea, role: 'edit', issued_at: '2026-12-23T10:05:00Z' }
+    const body = { v: 1, purpose: 'member-grant', issuer: ROOM, seq: 1, subject: keys.bea, role: 'edit', issued_at: '2026-12-23T10:05:00Z' }
     expect(checkControl({ ...body, sig: signBytes(anaDesktop.seed, signingBytes('member-grant', body)) }, ROOM, NONE)).toEqual({
       ok: false,
       reason: 'bad-signature',
@@ -113,12 +136,12 @@ describe('checkControl', () => {
   })
 
   it('answers wrong-person for a device that leaves for someone else, and removed for a removed device', () => {
-    const body = { v: 1, room: ROOM, person: keys.ana, left_at: '2026-12-23T12:00:00Z' }
+    const body = { v: 1, room: ROOM, person: keys.ana, grant: 0, left_at: '2026-12-23T12:00:00Z' }
     expect(checkControl({ leave: body, sig: signAs('member-leave', body, beaLaptop.seed), signer: beaLaptop.proof }, ROOM, NONE)).toEqual({
       ok: false,
       reason: 'wrong-person',
     })
-    expect(checkControl(leave('12:00'), ROOM, { removals: [removalOf('bea', 'bea-laptop')] })).toEqual({ ok: false, reason: 'removed' })
+    expect(checkControl(leave(1), ROOM, { removals: [removalOf('bea', 'bea-laptop')] })).toEqual({ ok: false, reason: 'removed' })
   })
 
   it.each([null, 'grant', [], {}, { purpose: 'member-grant' }, { purpose: 'publish-grant', issuer: ROOM }])(
@@ -130,71 +153,120 @@ describe('checkControl', () => {
 })
 
 describe('rosterOf', () => {
-  it('makes the owner a member who can edit from the open', () => {
+  it('makes the owner a member who can edit from the open, at number 0', () => {
     expect(rosterOf(ROOM, [open], NONE)).toEqual({
       room: ROOM,
       node: NODE,
       owner: keys.ana,
       epoch: 0,
-      members: [{ person: keys.ana, role: 'edit', since: '2026-12-23T10:00:00Z' }],
+      seq: 0,
+      members: [{ person: keys.ana, role: 'edit', seq: 0, since: '2026-12-23T10:00:00Z' }],
     })
   })
 
-  it('adds each person a grant names, with the grant’s role and time, the owner first', () => {
-    const roster = rosterOf(ROOM, [open, grant('cai', 'view', '10:06'), grant('bea', 'edit', '10:05')], NONE)
-    expect(roster?.members.map((member) => [member.person, member.role, member.since])).toEqual([
-      [keys.ana, 'edit', '2026-12-23T10:00:00Z'],
-      [keys.bea, 'edit', '2026-12-23T10:05:00Z'],
-      [keys.cai, 'view', '2026-12-23T10:06:00Z'],
+  it('adds each person a grant names, with the grant’s role, number and time, the owner first and then by number', () => {
+    const roster = rosterOf(ROOM, [open, grant('cai', 'view', 1, '10:06'), grant('bea', 'edit', 2, '10:05')], NONE)
+    expect(roster?.members.map((member) => [member.person, member.role, member.seq, member.since])).toEqual([
+      [keys.ana, 'edit', 0, '2026-12-23T10:00:00Z'],
+      [keys.cai, 'view', 1, '2026-12-23T10:06:00Z'],
+      [keys.bea, 'edit', 2, '2026-12-23T10:05:00Z'],
     ])
+    expect(roster?.seq).toBe(2)
     expect(roster === null ? null : [roleOf(roster, keys.bea), roleOf(roster, keys.cai), roleOf(roster, keys['ana-desktop'])]).toEqual(['edit', 'view', null])
   })
 
-  it('takes a member off at a later removal, and back on at a later grant', () => {
-    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', '10:05'), removal('bea', '11:00')], NONE))).toEqual({ ana: 'edit' })
-    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', '10:05'), removal('bea', '11:00'), grant('bea', 'view', '12:00')], NONE))).toEqual({
+  it('takes a member off at a removal with a higher number, and back on at a grant above it', () => {
+    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', 1), removal('bea', 2)], NONE))).toEqual({ ana: 'edit' })
+    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', 1), removal('bea', 2), grant('bea', 'view', 3)], NONE))).toEqual({
       ana: 'edit',
       bea: 'view',
     })
   })
 
-  it('lets the later time hold, in whichever order the documents arrive', () => {
-    const docs = [grant('bea', 'edit', '10:05'), removal('bea', '11:00'), grant('bea', 'view', '12:00'), grant('cai', 'edit', '10:10'), removal('cai', '10:20')]
+  it('lets the higher number hold, in whichever order the documents arrive', () => {
+    const docs = [grant('bea', 'edit', 1), removal('bea', 4), grant('bea', 'view', 5), grant('cai', 'edit', 2), removal('cai', 3)]
     const orders = [docs, [...docs].reverse(), [docs[2], docs[0], docs[4], docs[1], docs[3]]]
-    for (const order of orders) expect(roles(rosterOf(ROOM, [open, ...order], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+    for (const order of orders) {
+      const roster = rosterOf(ROOM, [open, ...order], NONE)
+      expect(roles(roster)).toEqual({ ana: 'edit', bea: 'view' })
+      expect(roster?.seq).toBe(5)
+    }
+  })
+
+  it('orders two role changes of one second by their numbers', () => {
+    const editThenView = [grant('bea', 'edit', 1, '10:05'), grant('bea', 'view', 2, '10:05')]
+    const viewThenEdit = [grant('bea', 'view', 1, '10:05'), grant('bea', 'edit', 2, '10:05')]
+    expect(roles(rosterOf(ROOM, [open, ...editThenView], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+    expect(roles(rosterOf(ROOM, [open, editThenView[1], editThenView[0]], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+    expect(roles(rosterOf(ROOM, [open, ...viewThenEdit], NONE))).toEqual({ ana: 'edit', bea: 'edit' })
+    expect(roles(rosterOf(ROOM, [open, viewThenEdit[1], viewThenEdit[0]], NONE))).toEqual({ ana: 'edit', bea: 'edit' })
+  })
+
+  it('never compares a time: a clock that ran ahead on one computer outranks nothing', () => {
+    const ahead = removal('bea', 1, '23:59')
+    const after = grant('bea', 'edit', 2, '09:00')
+    expect(roles(rosterOf(ROOM, [open, ahead, after], NONE))).toEqual({ ana: 'edit', bea: 'edit' })
+    expect(roles(rosterOf(ROOM, [open, after, ahead], NONE))).toEqual({ ana: 'edit', bea: 'edit' })
   })
 
   it('takes a member off at their own leave, and the leave counts for nothing once its device is removed', () => {
-    const controls = [open, grant('bea', 'edit', '10:05'), leave('12:00')]
+    const controls = [open, grant('bea', 'edit', 1), leave(1)]
     expect(roles(rosterOf(ROOM, controls, NONE))).toEqual({ ana: 'edit' })
     expect(roles(rosterOf(ROOM, controls, { removals: [removalOf('bea', 'bea-laptop')] }))).toEqual({ ana: 'edit', bea: 'edit' })
-    expect(roles(rosterOf(ROOM, [open, leave('10:00'), grant('bea', 'edit', '10:05')], NONE))).toEqual({ ana: 'edit', bea: 'edit' })
   })
 
-  it('gives a tie to the removal over a grant, to a leave over a grant, and to view over edit', () => {
-    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', '11:00'), removal('bea', '11:00')], NONE))).toEqual({ ana: 'edit' })
-    expect(roles(rosterOf(ROOM, [open, removal('bea', '11:00'), grant('bea', 'edit', '11:00')], NONE))).toEqual({ ana: 'edit' })
-    expect(roles(rosterOf(ROOM, [open, leave('11:00'), grant('bea', 'edit', '11:00')], NONE))).toEqual({ ana: 'edit' })
-    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', '11:00'), grant('bea', 'view', '11:00')], NONE))).toEqual({ ana: 'edit', bea: 'view' })
-    expect(roles(rosterOf(ROOM, [open, grant('bea', 'view', '11:00'), grant('bea', 'edit', '11:00')], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+  it('lets a leave give up the grant it names and no later one', () => {
+    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', 1), leave(1), grant('bea', 'view', 2)], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', 1), grant('bea', 'view', 2), leave(1)], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+    expect(roles(rosterOf(ROOM, [open, leave(2), grant('bea', 'view', 2), grant('bea', 'edit', 1)], NONE))).toEqual({ ana: 'edit' })
+  })
+
+  it('gives one number to the removal over a grant, to a leave over a grant, and to view over edit', () => {
+    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', 3), removal('bea', 3)], NONE))).toEqual({ ana: 'edit' })
+    expect(roles(rosterOf(ROOM, [open, removal('bea', 3), grant('bea', 'edit', 3)], NONE))).toEqual({ ana: 'edit' })
+    expect(roles(rosterOf(ROOM, [open, leave(3), grant('bea', 'edit', 3)], NONE))).toEqual({ ana: 'edit' })
+    expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', 3), grant('bea', 'view', 3)], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+    expect(roles(rosterOf(ROOM, [open, grant('bea', 'view', 3), grant('bea', 'edit', 3)], NONE))).toEqual({ ana: 'edit', bea: 'view' })
+  })
+
+  it('keeps two statements of one number about different people, and counts a gap for nothing', () => {
+    const roster = rosterOf(ROOM, [open, grant('bea', 'edit', 4), grant('cai', 'view', 4), makeEpoch(node, { epoch: 1, seq: 4, at: T('11:00') })], NONE)
+    expect(roles(roster)).toEqual({ ana: 'edit', bea: 'edit', cai: 'view' })
+    expect([roster?.seq, roster?.epoch]).toEqual([4, 1])
   })
 
   it('reads the highest epoch an epoch document started', () => {
-    const controls = [open, makeEpoch(node, { epoch: 2, at: T('12:00') }), makeEpoch(node, { epoch: 1, at: T('11:00') })]
+    const controls = [open, makeEpoch(node, { epoch: 2, seq: 2, at: T('12:00') }), makeEpoch(node, { epoch: 1, seq: 1, at: T('11:00') })]
     expect(rosterOf(ROOM, controls, NONE)?.epoch).toBe(2)
   })
 
-  it('lets a forged document, another room’s and a second open change nothing', () => {
-    const forged = { ...grant('cai', 'view', '10:05'), role: 'edit' }
+  it('lets a forged document, another room’s and a second open change nothing, its number included', () => {
+    const forged = { ...grant('cai', 'view', 7), role: 'edit' }
     const otherOpen = makeRoomOpen(node, { owner: keys.cai, node: NODE, at: T('09:00') })
-    const otherRoom = makeMemberGrant(seeds.cai, { person: keys.bea, role: 'edit', at: T('10:05') })
-    expect(roles(rosterOf(ROOM, [open, forged, otherOpen, otherRoom], NONE))).toEqual({ ana: 'edit' })
+    const otherRoom = makeMemberGrant(seeds.cai, { person: keys.bea, role: 'edit', seq: 8, at: T('10:05') })
+    const roster = rosterOf(ROOM, [open, forged, otherOpen, otherRoom], NONE)
+    expect(roles(roster)).toEqual({ ana: 'edit' })
+    expect(roster?.seq).toBe(0)
   })
 
   it('answers null when the first document is no open of the room', () => {
     expect(rosterOf(ROOM, [], NONE)).toBeNull()
-    expect(rosterOf(ROOM, [grant('bea', 'edit', '10:05'), open], NONE)).toBeNull()
+    expect(rosterOf(ROOM, [grant('bea', 'edit', 1), open], NONE)).toBeNull()
     expect(rosterOf(keys.cai, [open], NONE)).toBeNull()
+  })
+})
+
+describe('nextSeq', () => {
+  it('is 1 for a room whose open is all there is, and one above the roster’s number after that', () => {
+    expect(nextSeq(null, [])).toBe(1)
+    expect(nextSeq(rosterOf(ROOM, [open], NONE), [])).toBe(1)
+    expect(nextSeq(rosterOf(ROOM, [open, grant('bea', 'edit', 1), removal('bea', 6)], NONE), [])).toBe(7)
+  })
+
+  it('counts the statements this computer signed that still wait to be sent, and no device-signed document', () => {
+    const roster = rosterOf(ROOM, [open, grant('bea', 'edit', 1)], NONE)
+    expect(nextSeq(roster, [open, grant('cai', 'view', 2), leave(9)])).toBe(3)
+    expect(nextSeq(null, [open, grant('bea', 'edit', 1), removal('bea', 2)])).toBe(3)
   })
 })
 

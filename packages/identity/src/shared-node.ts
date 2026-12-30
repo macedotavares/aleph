@@ -44,7 +44,7 @@ import { NONCE_BYTES, openWith, openWrap, OWNER_WRAP_INFO, sealWith, wrapFor, wr
 import { canonicalJson } from './canonical-json.js'
 import { publicKeyOf, SEED_BYTES, signBytes } from './keys.js'
 import { checkSignedProfile } from './profile.js'
-import { bodyOf, isPublicKey, isRecord, PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
+import { bodyOf, isPublicKey, isRecord, PURPOSES, signingBytes, stampOf, verifiesUnder } from './shapes.js'
 import { checkSigned, signAs } from './statements.js'
 
 // A shared node's room (docs/formats/shared-node.md, D22 to D26 and D32): the documents its
@@ -82,28 +82,33 @@ function checked<T extends object>(maker: string, doc: T, room: PublicKeyHex, kn
 
 /**
  * The room's first document (D22): the node's key opens the room it names, for the shared
- * node's block `node`, with `owner` as the person who shared it and holds its key (D23).
+ * node's block `node`, with `owner` as the person who shared it and holds its key (D23). It
+ * is the node's key's statement number 0.
  */
 export function makeRoomOpen(nodeSeed: Uint8Array, input: { owner: PublicKeyHex; node: string; at: number }): RoomOpen {
-  const doc: RoomOpen = signedByNode(nodeSeed, { purpose: ROOM_OPEN_PURPOSE, subject: input.owner, node: input.node }, input.at)
+  const doc: RoomOpen = signedByNode(nodeSeed, { purpose: ROOM_OPEN_PURPOSE, seq: 0, subject: input.owner, node: input.node }, input.at)
   return checked('makeRoomOpen', doc, doc.issuer)
 }
 
-/** The node's key makes `person` a member who may `role` (D24). */
-export function makeMemberGrant(nodeSeed: Uint8Array, input: { person: PublicKeyHex; role: MemberRole; at: number }): MemberGrant {
-  const doc: MemberGrant = signedByNode(nodeSeed, { purpose: MEMBER_GRANT_PURPOSE, subject: input.person, role: input.role }, input.at)
+/**
+ * The node's key makes `person` a member who may `role` (D24). `seq` is the number the node's
+ * key gives the statement: above every number its signer knows for the room (`nextSeq`). `at`
+ * says when, for people to read, and orders nothing.
+ */
+export function makeMemberGrant(nodeSeed: Uint8Array, input: { person: PublicKeyHex; role: MemberRole; seq: number; at: number }): MemberGrant {
+  const doc: MemberGrant = signedByNode(nodeSeed, { purpose: MEMBER_GRANT_PURPOSE, seq: input.seq, subject: input.person, role: input.role }, input.at)
   return checked('makeMemberGrant', doc, doc.issuer)
 }
 
-/** The node's key takes `person`'s membership back (D24). */
-export function makeMemberRemoval(nodeSeed: Uint8Array, input: { person: PublicKeyHex; at: number }): MemberRemoval {
-  const doc: MemberRemoval = signedByNode(nodeSeed, { purpose: MEMBER_REMOVAL_PURPOSE, subject: input.person }, input.at)
+/** The node's key takes `person`'s membership back (D24), as its statement number `seq`. */
+export function makeMemberRemoval(nodeSeed: Uint8Array, input: { person: PublicKeyHex; seq: number; at: number }): MemberRemoval {
+  const doc: MemberRemoval = signedByNode(nodeSeed, { purpose: MEMBER_REMOVAL_PURPOSE, seq: input.seq, subject: input.person }, input.at)
   return checked('makeMemberRemoval', doc, doc.issuer)
 }
 
-/** The node's key starts epoch `epoch`, from 1, with a new content key (D27). */
-export function makeEpoch(nodeSeed: Uint8Array, input: { epoch: number; at: number }): EpochDoc {
-  const doc: EpochDoc = signedByNode(nodeSeed, { purpose: EPOCH_PURPOSE, epoch: input.epoch }, input.at)
+/** The node's key starts epoch `epoch`, from 1, with a new content key (D27), as its statement number `seq`. */
+export function makeEpoch(nodeSeed: Uint8Array, input: { epoch: number; seq: number; at: number }): EpochDoc {
+  const doc: EpochDoc = signedByNode(nodeSeed, { purpose: EPOCH_PURPOSE, seq: input.seq, epoch: input.epoch }, input.at)
   return checked('makeEpoch', doc, doc.issuer)
 }
 
@@ -112,9 +117,14 @@ export function makeEpoch(nodeSeed: Uint8Array, input: { epoch: number; at: numb
 /** The person who vouches for a signer's device. */
 const personOf = (signer: SignerProof): PublicKeyHex => signer.statement.issuer
 
-/** A member's device leaves `room` for its person, signed with the device's seed (D24). */
-export function makeMemberLeave(input: { room: PublicKeyHex; at: number }, deviceSeed: Uint8Array, signer: SignerProof): MemberLeave {
-  const leave = { v: 1 as const, room: input.room, person: personOf(signer), left_at: stampOf(input.at) }
+/**
+ * A member's device leaves `room` for its person, signed with the device's seed (D24). `grant`
+ * is the number of the statement that makes the person a member as they leave, which the
+ * roster gives (`RosterMember.seq`): the leave gives that membership up, and a grant with a
+ * higher number makes them a member again.
+ */
+export function makeMemberLeave(input: { room: PublicKeyHex; grant: number; at: number }, deviceSeed: Uint8Array, signer: SignerProof): MemberLeave {
+  const leave = { v: 1 as const, room: input.room, person: personOf(signer), grant: input.grant, left_at: stampOf(input.at) }
   return checked('makeMemberLeave', { leave, sig: signAs(MEMBER_LEAVE_PURPOSE, leave, deviceSeed), signer }, input.room)
 }
 
@@ -203,43 +213,52 @@ export function checkControl(doc: unknown, room: PublicKeyHex, known: Known): Co
 
 // The roster.
 
-/** Where a person's membership stands after the documents read so far: the time and stamp of the one that holds, and the role it gives, null for none. */
+/** Where a person's membership stands after the documents read so far: the number and time of the claim that holds, and the role it gives, null for none. */
 interface Standing {
-  at: number
+  seq: number
   stamp: string
   role: MemberRole | null
 }
 
-/** Of two documents of one time for one person, the one that holds ranks lower: a removal or a leave, then `view`, then `edit`. */
+/** Of two claims of one number about one person, the one that holds ranks lower: a removal or a leave, then `view`, then `edit`. */
 const rankOf = (role: MemberRole | null): number => (role === null ? 0 : role === 'view' ? 1 : 2)
 
-function stand(standings: Map<PublicKeyHex, Standing>, person: unknown, stamp: unknown, role: MemberRole | null): void {
-  const at = timeOf(stamp)
-  if (!isPublicKey(person) || at === null) return
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+
+/** One claim about `person` at the number `seq`: it holds over a lower number, and at one number by its rank. */
+function stand(standings: Map<PublicKeyHex, Standing>, person: unknown, seq: unknown, stamp: unknown, role: MemberRole | null): void {
+  if (!isPublicKey(person) || !isNumber(seq)) return
   const held = standings.get(person)
-  if (held !== undefined && (held.at > at || (held.at === at && rankOf(held.role) <= rankOf(role)))) return
-  standings.set(person, { at, stamp: String(stamp), role })
+  if (held !== undefined && (held.seq > seq || (held.seq === seq && rankOf(held.role) <= rankOf(role)))) return
+  standings.set(person, { seq, stamp: String(stamp), role })
 }
 
-/** What one checked document changes in the standings, or in the epoch, which it answers. */
-function applyControl(doc: Record<string, unknown>, purpose: ControlPurpose, standings: Map<PublicKeyHex, Standing>, epoch: number): number {
-  if (purpose === MEMBER_GRANT_PURPOSE) stand(standings, doc.subject, doc.issued_at, doc.role as MemberRole)
-  else if (purpose === MEMBER_REMOVAL_PURPOSE) stand(standings, doc.subject, doc.issued_at, null)
-  else if (purpose === MEMBER_LEAVE_PURPOSE && isRecord(doc.leave)) stand(standings, doc.leave.person, doc.leave.left_at, null)
-  else if (purpose === EPOCH_PURPOSE && typeof doc.epoch === 'number') return Math.max(epoch, doc.epoch)
-  return epoch
+/** What a room's log leaves beside its members' standings: the epoch, and the highest number of the node's key. */
+interface Tally {
+  epoch: number
+  seq: number
+}
+
+/** What one checked document changes in the standings, the epoch and the highest number. */
+function applyControl(doc: Record<string, unknown>, purpose: ControlPurpose, standings: Map<PublicKeyHex, Standing>, tally: Tally): void {
+  if (isNumber(doc.seq)) tally.seq = Math.max(tally.seq, doc.seq)
+  if (purpose === MEMBER_GRANT_PURPOSE) stand(standings, doc.subject, doc.seq, doc.issued_at, doc.role as MemberRole)
+  else if (purpose === MEMBER_REMOVAL_PURPOSE) stand(standings, doc.subject, doc.seq, doc.issued_at, null)
+  else if (purpose === MEMBER_LEAVE_PURPOSE && isRecord(doc.leave)) stand(standings, doc.leave.person, doc.leave.grant, doc.leave.left_at, null)
+  else if (purpose === EPOCH_PURPOSE && typeof doc.epoch === 'number') tally.epoch = Math.max(tally.epoch, doc.epoch)
 }
 
 /**
  * Who `room`'s members are after `controls`, in the relay's order (D24), or null when the first
  * document is not an open of `room` that passes `checkControl`. The open makes its `subject` the
- * owner and a member with `edit`, at its own time. Then, for each person, of the grants, the
- * removals and the leaves that pass `checkControl` with `known.removals`, the latest time holds:
- * a removal's and a grant's `issued_at`, a leave's `left_at`. At one time a removal or a leave
- * holds over a grant, and of two grants `view` holds over `edit`, so the answer is the same in
- * every order. A document that fails its check, and a second open, change nothing. The epoch
- * is the highest an epoch document started, 0 for none. Members come owner first, then by the
- * time their membership holds from, then by key.
+ * owner and a member with `edit`, at number 0. Then, for each person, of the grants, the
+ * removals and the leaves that pass `checkControl` with `known.removals`, the highest number
+ * holds: a grant's and a removal's `seq`, and the `grant` a leave names. At one number a removal
+ * or a leave holds over a grant, and of two grants `view` holds over `edit`, so the answer is the
+ * same in every order, and no time is compared. A document that fails its check, and a second
+ * open, change nothing. The epoch is the highest an epoch document started, 0 for none, and
+ * `seq` the highest number a statement of the node's key carries. Members come owner first,
+ * then by the number of the grant that holds, then by key.
  */
 export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known: Known): Roster | null {
   const [first, ...rest] = controls
@@ -247,19 +266,27 @@ export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known
   if (!opened.ok || opened.purpose !== ROOM_OPEN_PURPOSE) return null
   const open = first as RoomOpen
   const standings = new Map<PublicKeyHex, Standing>()
-  stand(standings, open.subject, open.issued_at, 'edit')
-  let epoch = 0
+  stand(standings, open.subject, open.seq, open.issued_at, 'edit')
+  const tally: Tally = { epoch: 0, seq: 0 }
   for (const doc of rest) {
     const check = checkControl(doc, room, known)
-    if (check.ok) epoch = applyControl(doc as Record<string, unknown>, check.purpose, standings, epoch)
+    if (check.ok && check.purpose !== ROOM_OPEN_PURPOSE) applyControl(doc as Record<string, unknown>, check.purpose, standings, tally)
   }
   const members: RosterMember[] = []
-  for (const [person, { role, stamp }] of standings) if (role !== null) members.push({ person, role, since: stamp })
+  for (const [person, { role, seq, stamp }] of standings) if (role !== null) members.push({ person, role, seq, since: stamp })
   const owner = open.subject
-  members.sort(
-    (a, b) => Number(b.person === owner) - Number(a.person === owner) || (timeOf(a.since) ?? 0) - (timeOf(b.since) ?? 0) || (a.person < b.person ? -1 : 1),
-  )
-  return { room, node: open.node, owner, epoch, members }
+  members.sort((a, b) => Number(b.person === owner) - Number(a.person === owner) || a.seq - b.seq || (a.person < b.person ? -1 : 1))
+  return { room, node: open.node, owner, epoch: tally.epoch, seq: tally.seq, members }
+}
+
+/**
+ * The number the node's key gives its next statement in a room: one above the roster's, and
+ * above every number among `pending`, the statements this computer signed that the relay hasn't
+ * taken yet. `roster` is null before the relay took the room's open, which is number 0.
+ */
+export function nextSeq(roster: Roster | null, pending: readonly unknown[]): number {
+  const waiting = pending.flatMap((doc) => (isRecord(doc) && isNumber(doc.seq) ? [doc.seq] : []))
+  return Math.max(roster?.seq ?? 0, ...waiting) + 1
 }
 
 /** What `person` may do in the room the roster describes, or null when they are no member. */

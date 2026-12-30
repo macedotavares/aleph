@@ -16,11 +16,11 @@ const BYTES = 'AAECAw=='
 const STATEMENT: DeviceStatement = { v: 1, purpose: 'device', issuer: BEA, subject: BEA_LAPTOP, issued_at: AT, sig: SIG }
 const SIGNER = { device: BEA_LAPTOP, statement: STATEMENT }
 
-const OPEN: RoomOpen = { v: 1, purpose: 'room-open', issuer: ROOM, subject: ANA, node: '33333333-3333-4333-8333-333333333333', issued_at: AT, sig: SIG }
-const GRANT: MemberGrant = { v: 1, purpose: 'member-grant', issuer: ROOM, subject: BEA, role: 'edit', issued_at: AT, sig: SIG }
-const REMOVAL: MemberRemoval = { v: 1, purpose: 'member-removal', issuer: ROOM, subject: BEA, issued_at: AT, sig: SIG }
-const EPOCH: EpochDoc = { v: 1, purpose: 'epoch', issuer: ROOM, epoch: 1, issued_at: AT, sig: SIG }
-const LEAVE: MemberLeave = { leave: { v: 1, room: ROOM, person: BEA, left_at: AT }, sig: SIG, signer: SIGNER }
+const OPEN: RoomOpen = { v: 1, purpose: 'room-open', issuer: ROOM, seq: 0, subject: ANA, node: '33333333-3333-4333-8333-333333333333', issued_at: AT, sig: SIG }
+const GRANT: MemberGrant = { v: 1, purpose: 'member-grant', issuer: ROOM, seq: 1, subject: BEA, role: 'edit', issued_at: AT, sig: SIG }
+const REMOVAL: MemberRemoval = { v: 1, purpose: 'member-removal', issuer: ROOM, seq: 2, subject: BEA, issued_at: AT, sig: SIG }
+const EPOCH: EpochDoc = { v: 1, purpose: 'epoch', issuer: ROOM, seq: 3, epoch: 1, issued_at: AT, sig: SIG }
+const LEAVE: MemberLeave = { leave: { v: 1, room: ROOM, person: BEA, grant: 1, left_at: AT }, sig: SIG, signer: SIGNER }
 const WRAP: KeyWrap = { wrap: { v: 1, room: ROOM, to: BEA_LAPTOP, kind: 'device', epoch: 0, box: BYTES }, sig: SIG, signer: SIGNER }
 const REQUEST: JoinRequest = {
   request: { v: 1, room: ROOM, invite: 'c1'.repeat(16), person: BEA, proof: 'c2'.repeat(32), card: BYTES, requested_at: AT },
@@ -205,6 +205,13 @@ describe('the shape of a relay message', () => {
     ['a grant with a short signature', C.grant, 'control.sig', 'f0', 'control.sig is not 128 lowercase hex characters'],
     ['a removal of no one', C.removal, 'control.subject', undefined, 'control.subject is not 64 lowercase hex characters'],
     ['an epoch of 0', C.epoch, 'control.epoch', 0, "control.epoch is 0, which the room's open starts"],
+    ['an open numbered 1', C.open, 'control.seq', 1, "control.seq is not 0, the number of a room's open"],
+    ['an open with no number', C.open, 'control.seq', undefined, "control.seq is not 0, the number of a room's open"],
+    ['a grant with no number', C.grant, 'control.seq', undefined, 'control.seq is not an integer from 0 to 9007199254740991'],
+    ['a grant numbered 0', C.grant, 'control.seq', 0, "control.seq is 0, which is the room's open"],
+    ['a removal whose number is text', C.removal, 'control.seq', '2', 'control.seq is not an integer from 0 to 9007199254740991'],
+    ['an epoch numbered past what a number holds', C.epoch, 'control.seq', 2 ** 53, 'control.seq is not an integer from 0 to 9007199254740991'],
+    ['a leave that names no grant', C.leave, 'control.leave.grant', undefined, 'control.leave.grant is not an integer from 0 to 9007199254740991'],
     ['a leave of another room', C.leave, 'control.leave.room', ANA, "control.leave.room names another room than the message's"],
     ['a leave with no proof', C.leave, 'control.signer', undefined, 'control.signer is not an object'],
     ['a leave of another version', C.leave, 'control.leave.v', 2, 'control.leave.v is not 1'],

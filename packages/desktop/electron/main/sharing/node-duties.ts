@@ -36,7 +36,7 @@
 // relay names a device, and a card names a person.
 
 import { randomBytes } from 'node:crypto'
-import { checkJoinRequest, checkOwnerWrap, checkSignedProfile, makeJoinAnswer, makeMemberGrant, roleOf, verifyStatement } from '@aleph/identity'
+import { checkJoinRequest, checkOwnerWrap, checkSignedProfile, makeJoinAnswer, makeMemberGrant, nextSeq, roleOf, verifyStatement } from '@aleph/identity'
 import {
   formatInviteLink,
   type DeviceStatement,
@@ -199,7 +199,8 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   invitation.used_by = check.person
   // Their Aleph asked for the node: nobody waits for them to accept it (`accepted.ts`).
   ;(state.accepted ??= []).push(check.person)
-  state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', at: host.clock() }), forPerson, forDevice)
+  const seq = nextSeq(node.roster(), state.pending)
+  state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', seq, at: host.clock() }), forPerson, forDevice)
   node.writeCard(check.card)
   node.save()
   host.emit({ kind: 'changed' })

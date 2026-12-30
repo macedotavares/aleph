@@ -3,7 +3,7 @@
 // and the hello. Each test starts a relay on port 0 and talks to it with Node's own
 // WebSocket. Every value is invented.
 
-import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap, openOwnerWrap } from '@aleph/identity'
+import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap, openOwnerWrap, signBytes, signingBytes } from '@aleph/identity'
 import type { PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -166,6 +166,23 @@ describe('who follows and who puts', () => {
     expect(await ana.ask(later)).toMatchObject({ type: 'error', code: 'unknown-epoch' })
   })
 
+  it('stores no statement of the node’s key that has no number, and takes a number twice: the roster’s rule settles it', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    const body = { v: 1, purpose: 'member-grant', issuer: room, subject: beaPerson.key, role: 'edit', issued_at: '2026-12-26T10:05:00Z' }
+    const unnumbered = { ...body, sig: signBytes(tripPlan.seed, signingBytes('member-grant', body)) }
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: unnumbered as never })).toMatchObject({
+      type: 'error',
+      code: 'malformed',
+      message: expect.stringContaining('seq') as string,
+    })
+    // Two of Ana's computers each sign number 1 before hearing the other: the relay keeps both, and view holds over edit.
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'edit', 1) })).toMatchObject({ type: 'ack', n: 2 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'view', 1) })).toMatchObject({ type: 'ack', n: 3 })
+    const bea = await device(beaLaptop)
+    expect(await bea.ask(recordOf(beaLaptop, bytes('Pack the maps')))).toMatchObject({ type: 'error', code: 'not-editor' })
+  })
+
   it('stops a removed member’s following, and keeps the documents of the owner’s key to the owner', async () => {
     const ana = await start()
     await openRoom(ana, 'edit')
@@ -176,7 +193,7 @@ describe('who follows and who puts', () => {
       type: 'error',
       code: 'not-allowed',
     })
-    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 9, at: AT + 10 * 60_000 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
     expect(await bea.next('control')).toMatchObject({ n: 3, control: { purpose: 'member-removal' } })
     expect(await ana.ask(recordOf(anaDesktop, bytes('After Bea left')))).toMatchObject({ type: 'ack' })
@@ -410,7 +427,7 @@ describe('a person named in a room (docs/plans/network.md, rule 3)', () => {
   it('hears nothing of a room its owner removed them from, nor of a wrap with no grant', async () => {
     const ana = await start()
     await name(ana)
-    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 9, at: AT + 10 * 60_000 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack' })
     const cai = await device(caiLaptop)
     await ana.ask({ type: 'put-control', id: nextId(), room, control: wrapFor(caiPerson.key) })
@@ -456,7 +473,7 @@ describe('the node’s key for its owner (D23)', () => {
     expect(JSON.stringify(heard)).not.toContain('owner-wrap')
     expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
     expect(await bea.drain()).toEqual([])
-    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 9, at: AT + 10 * 60_000 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
     await bea.next('control')
     // Removed, Bea's computer is refused the room, and hears nothing with the refusal.
