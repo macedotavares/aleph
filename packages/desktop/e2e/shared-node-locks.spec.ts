@@ -84,7 +84,8 @@ test('a shared node offers nothing it can’t keep: its properties read, its men
     }
     expect(node).toContain('Move to…')
     expect(row).not.toContain('Move to…')
-    expect(row).not.toContain('Delete block')
+    // Delete stays on both: a row of the node goes for everyone, and the node itself says why it stays (backlog #2229).
+    for (const entries of [node, row]) expect(entries).toContain('Delete block')
     for (const entries of [node, row]) expect(entries).toEqual(expect.arrayContaining(['Copy link', 'History']))
 
     // A tag typed: no list, the reason once, and the # stays text.

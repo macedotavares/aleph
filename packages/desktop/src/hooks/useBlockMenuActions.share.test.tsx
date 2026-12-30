@@ -7,7 +7,7 @@ import { closeSharingDialog } from '../lib/sharing-dialogs.js'
 import { followSharing } from '../services/shared-nodes.js'
 import { identityCalls } from './useIdentity.js'
 import { useBlockMenuActions, type BlockMenuOptions } from './useBlockMenuActions.js'
-import { refreshShareState } from './useShareState.js'
+import { refreshShareState, takesDelete } from './useShareState.js'
 
 // Where a row's menu and the palette offer "Share…"
 // (docs/plans/shared-node.md, step 9): everywhere identity is on, and nowhere
@@ -47,14 +47,14 @@ afterEach(() => {
   facts.definitions = new Set()
 })
 
-/** A window where identity is on (or off, with `{ available: false }`), told at its load that one node is shared. */
-async function identity(view: IdentityView = READY_VIEW) {
+/** A window where identity is on (or off, with `{ available: false }`), told at its load that one node is shared, which its reader edits or can only view. */
+async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit') {
   vi.stubGlobal('aleph', {
     ...(view.available ? { identity: true } : {}),
     identityState: () => Promise.resolve(view),
     onIdentityChanged: () => () => {},
     onSharingChanged: (callback: (state: unknown) => void) => {
-      callback({ nodes: [{ node: SHARED }], joins: [], requests: [], people: [] })
+      callback({ nodes: [{ node: SHARED, role }], joins: [], requests: [], people: [] })
       return () => {}
     },
   })
@@ -84,6 +84,16 @@ describe('where Share… is offered', () => {
     expect(share(INSIDE)).toBeUndefined()
     expect(share(SHARED)).toBeDefined()
     expect(share(OUTSIDE)).toBeDefined()
+  })
+
+  // Backlog #2229: the menu's Delete was off on every row inside a shared node, from when a shared node took text alone.
+  it.each([
+    ['edit', true],
+    ['view', false],
+  ] as const)('Delete is offered on a row inside a shared node to someone who can %s it: %s', async (role, offered) => {
+    await identity(READY_VIEW, role)
+    await refreshShareState([SHARED, INSIDE, OUTSIDE])
+    expect([takesDelete(INSIDE), takesDelete(SHARED), takesDelete(OUTSIDE)]).toEqual([offered, true, true])
   })
 
   for (const what of ['year', 'month', 'day']) {

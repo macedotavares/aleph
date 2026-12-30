@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { SHARED_NODE_STAYS } from '@aleph/shared'
-import { CAMPING, FERRY, MAIN, TRIP, agree, bothShow, rowEditor, selectIn, tripRow, withPair } from './shared-node-support.js'
+import { CALL, CAMPING, FERRY, MAIN, TRIP, agree, bothShow, rowEditor, selectIn, tripRow, withPair } from './shared-node-support.js'
 import { gotoSection } from './workspace.js'
 
 /** What a page heard since `listenTo`: each row or title that rang, and each error thrown past its handlers. */
@@ -108,5 +108,12 @@ test('a shared node stays when its owner or a member deletes it, by the menu and
     await a.keyboard.type('!')
     await bothShow(pair, FERRY, 'Book the ferry!')
     await agree(pair)
+
+    // A row of the node is deleted by the menu as it is by the shortcut, and goes for both. The rows left read alike.
+    await deleteByMenu(a, rowEditor(a, CALL))
+    await expect(rowEditor(a, CALL)).toHaveCount(0)
+    await expect(rowEditor(b, CALL)).toHaveCount(0, { timeout: 15_000 })
+    await bothShow(pair, FERRY, 'Book the ferry!')
+    expect((await heard(a)).failures).toEqual([])
   })
 })
