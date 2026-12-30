@@ -5,12 +5,16 @@
 import { relayConfigOf, type RelayConfig } from '@aleph/relay'
 import {
   DOMAIN,
+  INBOX_WAIT_SECONDS,
+  INBOX_WAITS_PER_PERSON,
   MAX_INVITATION_BYTES,
   MAX_INVITATIONS_PER_INBOX,
   MAX_INVITATIONS_PER_SENDER,
   MAX_ITEMS_PER_WRITE,
   MAX_NAMES_PER_AUTHOR,
   MAX_REMOVALS_PER_PERSON,
+  MOST_INBOX_WAIT_SECONDS,
+  MOST_INBOX_WAITS_PER_PERSON,
   MOST_INVITATIONS_PER_INBOX,
   type InstanceLimits,
 } from '@aleph/shared'
@@ -129,6 +133,15 @@ function limitsOf(of: Reader): Required<InstanceLimits> {
   }
 }
 
+/** The waits for a change in an inbox (docs/formats/instance-api.md, Waiting for a change). */
+function waitsOf(of: Reader): InstanceSettings['waits'] {
+  return {
+    // A client gives a wait this long and a little more, so a longer one would be given up before it answers.
+    seconds: of.number('ALEPH_INBOX_WAIT_SECONDS', INBOX_WAIT_SECONDS, 1, MOST_INBOX_WAIT_SECONDS),
+    perPerson: of.number('ALEPH_INBOX_WAITS_PER_PERSON', INBOX_WAITS_PER_PERSON, 1, MOST_INBOX_WAITS_PER_PERSON),
+  }
+}
+
 /** The relay's rules when `ALEPH_RELAY` is `on` (`@aleph/relay`'s variables), null when it is `off`. */
 function relayOf(of: Reader, env: Env, publicOrigin: string): RelayConfig | null {
   const relay = of.read('ALEPH_RELAY') ?? 'off'
@@ -151,7 +164,7 @@ export function readConfig(env: Env): InstanceConfig {
     publicOrigin,
     dataDir,
     sourceUrl,
-    settings: { domain, ...registrationOf(of), limits: limitsOf(of) },
+    settings: { domain, ...registrationOf(of), limits: limitsOf(of), waits: waitsOf(of) },
     relay: relayOf(of, env, publicOrigin),
   }
   if (of.problems.length > 0) throw new Error(`The instance can't start:\n${of.problems.join('\n')}`)

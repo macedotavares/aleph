@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1280, most imported first.
+Showing 50 of 1286, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 298 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 100 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 96 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
@@ -57,9 +57,9 @@ Showing 50 of 1280, most imported first.
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 17 files
+- `IdentityView` (type) packages/shared/src/types/identity.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
-- `IdentityView` (type) packages/shared/src/types/identity.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 
 ## packages/look
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2524, most imported first.
+Showing 60 of 2526, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 191 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 190 files
@@ -226,19 +226,19 @@ Showing 60 of 2524, most imported first.
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
+- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
-- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 13 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
+- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
-- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 11 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
@@ -277,7 +277,7 @@ Showing 60 of 2524, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2630, most imported first.
+Showing 60 of 2631, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 160 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files

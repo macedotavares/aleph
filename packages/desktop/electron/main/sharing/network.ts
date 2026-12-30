@@ -125,8 +125,10 @@ function say(node: LiveNode, ...controls: RoomControl[]): void {
 /** `person` named in the node with `role`, and its content key wrapped for them. False when this computer can't act for the owner now. */
 async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, people: People): Promise<boolean> {
   const { keys, state, host, document } = node
-  // A node shared a moment ago has no roster until the relay takes its open: its first key is the one in use.
-  const epoch = node.roster()?.epoch ?? 0
+  // The key is the one of the epoch this computer last started, which may still wait for the relay with the removal
+  // that started it: a wrap of the epoch before would give the person a key no record is sealed under from then on.
+  // A node shared a moment ago has its open waiting too, and its first key is the one in use.
+  const epoch = node.rosters.said(state.room, state.controls, state.pending, host.removals())?.epoch ?? 0
   const epochKey = keys.epochs.get(epoch)
   if (keys.node === null || epochKey === undefined) return false
   const wrap = await host.actor.wrap({ room: state.room, epoch, epochKey, to: person, kind: 'person' })

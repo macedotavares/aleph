@@ -21,6 +21,7 @@ import {
   inboxDeleteRequest,
   inboxInvitation,
   inboxReadRequest,
+  inboxWaitAnswer,
   invitationAnswer,
   instanceInfo,
   publicKey,
@@ -83,6 +84,8 @@ const invitation = z.looseObject({ person: publicKey, from: publicKey, room: pub
 const MISPLACED = 'address-mismatch' satisfies InstanceErrorCode
 /** The refusal of a document whose time is more than five minutes ahead of the instance's clock. */
 const EARLY = 'ahead-of-clock' satisfies InstanceErrorCode
+/** The refusal of a request past a limit the instance sets for one key. */
+const OVER_QUOTA = 'over-quota' satisfies InstanceErrorCode
 
 /** N1's four refusals of a device's signature, in its order. */
 const SIGNED = ['bad-statement', 'wrong-device', 'bad-signature', 'removed'] as const satisfies readonly InstanceErrorCode[]
@@ -98,6 +101,9 @@ const INBOX_REQUEST = [
   'not-registered',
   'replayed',
 ] as const satisfies readonly InstanceErrorCode[]
+
+/** The mark a wait names as `after`: a whole number of at most 16 digits, as text. */
+const mark = z.string().regex(/^(0|[1-9][0-9]{0,15})$/)
 
 /** What a read of one block or its tree refuses with. */
 const BLOCK_ERRORS = ['unpublished', 'withheld', 'released'] as const
@@ -149,7 +155,7 @@ export const INSTANCE_ROUTES = {
       MISPLACED,
       'wrong-domain',
       EARLY,
-      'over-quota',
+      OVER_QUOTA,
       'registration-closed',
       'name-reserved',
       'name-taken',
@@ -191,7 +197,7 @@ export const INSTANCE_ROUTES = {
     body: writeBlocksBody,
     signed: true,
     ok: { status: 200, answer: writeBlocksAnswer },
-    errors: ['unknown-version', ...ACTS_FOR, EARLY, 'not-registered', 'over-quota', 'stale', 'conflict'],
+    errors: ['unknown-version', ...ACTS_FOR, EARLY, 'not-registered', OVER_QUOTA, 'stale', 'conflict'],
   },
   readBlock: {
     method: 'GET',
@@ -234,7 +240,7 @@ export const INSTANCE_ROUTES = {
     body: deviceRemoval,
     signed: true,
     ok: { status: 200, answer: removalAnswer },
-    errors: ['bad-statement', MISPLACED, EARLY, 'not-registered', 'over-quota'],
+    errors: ['bad-statement', MISPLACED, EARLY, 'not-registered', OVER_QUOTA],
   },
   leaveInvitation: {
     method: 'PUT',
@@ -244,7 +250,7 @@ export const INSTANCE_ROUTES = {
     body: inboxInvitation,
     signed: true,
     ok: { status: 200, answer: invitationAnswer },
-    errors: [MISPLACED, ...SIGNED, 'wrong-person', EARLY, 'barred', 'not-registered', 'stale', 'conflict', 'inbox-full', 'over-quota'],
+    errors: [MISPLACED, ...SIGNED, 'wrong-person', EARLY, 'barred', 'not-registered', 'stale', 'conflict', 'inbox-full', OVER_QUOTA],
   },
   readInbox: {
     method: 'POST',
@@ -255,6 +261,17 @@ export const INSTANCE_ROUTES = {
     signed: true,
     ok: { status: 200, answer: inboxAnswer },
     errors: INBOX_REQUEST,
+  },
+  waitInbox: {
+    method: 'POST',
+    path: '/v1/people/{person}/inbox/wait',
+    summary: "Answers a person the moment their inbox's mark differs from after, or once the wait's time is up.",
+    params: person,
+    query: z.looseObject({ after: mark.exactOptional() }),
+    body: inboxReadRequest,
+    signed: true,
+    ok: { status: 200, answer: inboxWaitAnswer },
+    errors: [...INBOX_REQUEST, OVER_QUOTA],
   },
   deleteInvitation: {
     method: 'POST',

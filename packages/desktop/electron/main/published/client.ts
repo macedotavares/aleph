@@ -36,9 +36,9 @@ async function bodyOf(response: Response): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 /** `send` with no redirect, no cookie, a time limit and a limit on the answer. What it refuses, it throws. */
-function guarded(send: typeof fetch): typeof fetch {
+function guarded(send: typeof fetch, timeoutMs: number): typeof fetch {
   return async (input, init) => {
-    const limit = AbortSignal.timeout(TIMEOUT_MS)
+    const limit = AbortSignal.timeout(timeoutMs)
     const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit
     const response = await send(input, { ...init, redirect: 'error', credentials: 'omit', signal })
     const body = await bodyOf(response)
@@ -72,10 +72,13 @@ function protocolIn(text: string): number | null {
   }
 }
 
-/** A client of the instance of `domain`. A request it refuses reads as `unreachable`. */
-export function clientFor(domain: string, send: typeof fetch): PublishClient {
+/**
+ * A client of the instance of `domain`. A request it refuses reads as `unreachable`, and so does one with no answer
+ * after `timeoutMs`: 15 seconds, unless the caller holds a request open on purpose, as a wait for an inbox's change is.
+ */
+export function clientFor(domain: string, send: typeof fetch, { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {}): PublishClient {
   const origin = originOf(domain)
-  const fetchGuarded = guarded(send)
+  const fetchGuarded = guarded(send, timeoutMs)
   return {
     ...instanceClient({ origin, fetch: fetchGuarded }),
     domain,

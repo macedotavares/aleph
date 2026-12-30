@@ -8,8 +8,8 @@ const routes = Object.entries<RouteSpec>(INSTANCE_ROUTES)
 const membersOf = (schema: z.ZodType | undefined): string[] => (schema === undefined ? [] : Object.keys(z.toJSONSchema(schema).properties ?? {}))
 
 describe('the route table', () => {
-  it('holds eighteen routes', () => {
-    expect(routes).toHaveLength(18)
+  it('holds nineteen routes', () => {
+    expect(routes).toHaveLength(19)
   })
 
   it.each(routes)('%s: its path starts with / and names exactly its parameters', (_name, route) => {

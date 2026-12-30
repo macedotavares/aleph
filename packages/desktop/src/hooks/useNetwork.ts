@@ -5,7 +5,9 @@
 // make. Opening it has this person's inbox read, and again every 30 seconds
 // while it shows, so what was shared with them a moment ago shows without a
 // wait (docs/formats/instance-api.md, The inbox). Each read answers with the
-// instance it couldn't reach, if any, which the page names.
+// instance it couldn't reach, if any, which the page names. While this computer
+// waits for another to approve it, it has no identity and so reads no inbox:
+// the page takes that from the identity view the window keeps.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedEnding, SharedNodeDetails } from '@aleph/shared'
@@ -13,6 +15,7 @@ import { answerFailure } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
+import { useIdentity } from './useIdentity.js'
 import { useLasting } from './useLasting.js'
 
 export interface NetworkPage {
@@ -25,8 +28,10 @@ export interface NetworkPage {
   blocked: NetworkPerson[]
   /** The relay out of reach for long enough to say it; null while every one answers. */
   away: string | null
-  /** This person's own instance, which the last read of their inbox couldn't reach; null while it answers. */
+  /** This person's own instance, which the last read of their inbox couldn't reach; null while it answers, and while `awaitingApproval`. */
   inboxAway: string | null
+  /** This computer asked another of the person's computers to approve it, and the request is still alive. */
+  awaitingApproval: boolean
   busy: boolean
   act: (action: NetworkAction) => Promise<NetworkAnswer>
 }
@@ -38,6 +43,12 @@ const byTitle = (a: { title: string }, b: { title: string }): number => a.title.
 
 /** The requests from people this person hasn't shared with, which wait for a word. */
 const strangers = (requests: readonly NetworkRequest[]): NetworkRequest[] => requests.filter((request) => !request.from.known)
+
+/** Whether this computer's own request for approval is waiting: it has no identity yet, and the request hasn't run out. */
+function useAwaitingApproval(): boolean {
+  const view = useIdentity()
+  return view.available && view.status === 'none' && view.request !== null && !view.request.expired
+}
 
 /** One call at a time: its buttons wait for it, and a toast says why one didn't go through. */
 function useAct(): Pick<NetworkPage, 'busy' | 'act'> {
@@ -89,6 +100,7 @@ export function useNetwork(): NetworkPage {
   const requests = store.requests()
   const down = nodes.find((node) => !node.online)?.relay ?? null
   const away = useLasting(down !== null)
+  const awaitingApproval = useAwaitingApproval()
   return {
     withMe: nodes.filter((node) => node.owner !== node.you),
     byMe: nodes.filter((node) => node.owner === node.you),
@@ -96,7 +108,9 @@ export function useNetwork(): NetworkPage {
     requests: strangers(requests).sort(byTitle),
     blocked: store.people().filter((person) => person.blocked),
     away: away ? down : null,
-    inboxAway,
+    // The instance's line can't be acted on from here before the approval, so the approval's line stands alone.
+    inboxAway: awaitingApproval ? null : inboxAway,
+    awaitingApproval,
     ...useAct(),
   }
 }

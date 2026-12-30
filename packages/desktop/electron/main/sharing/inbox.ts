@@ -101,7 +101,7 @@ export class Inbox {
 
   /** The computer woke, or a line to a relay came up: the network is likely back, so everything that waits for an instance is tried now. */
   wake(): void {
-    void this.reader.read()
+    void this.reader.wake()
     this.sender.wake()
     void this.deletes.send()
   }

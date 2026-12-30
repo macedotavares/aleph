@@ -14,4 +14,6 @@ export interface InstanceSettings {
   barredKeys: readonly PublicKeyHex[]
   /** Every limit, the inbox's three among them: this instance has an inbox, and always tells them. */
   limits: Required<InstanceLimits>
+  /** How long a wait for a change in an inbox is held, in seconds, and how many one person may hold at once. */
+  waits: { seconds: number; perPerson: number }
 }

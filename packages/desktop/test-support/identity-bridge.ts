@@ -96,6 +96,7 @@ export const NONE_VIEW: Extract<IdentityView, { status: 'none' }> = {
   workspaceOpen: true,
   folderIdentity: null,
   request: null,
+  requestLocked: false,
 }
 
 export const READY_VIEW: Extract<IdentityView, { status: 'ready' | 'removed' }> = {

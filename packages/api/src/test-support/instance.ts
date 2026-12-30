@@ -47,6 +47,7 @@ export const settings = (over: Partial<InstanceSettings> = {}, limits: Partial<I
   reservedNames: ['admin', 'support'],
   barredKeys: [],
   limits: { ...LIMITS, ...limits },
+  waits: { seconds: 25, perPerson: 16 },
   ...over,
 })
 

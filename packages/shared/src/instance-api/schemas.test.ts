@@ -185,7 +185,7 @@ function answers(): void {
   expectTypeOf<Read<S['wellKnownAnswer']>>().toEqualTypeOf<Known<instance.WellKnownAnswer>>()
 }
 
-/** The type lines of an inbox: the invitation, the two requests and the three answers. */
+/** The type lines of an inbox: the invitation, the two requests and the four answers. */
 function inboxTypes(): void {
   expectTypeOf<Read<S['invitationBody']>>().toEqualTypeOf<Known<InboxInvitationBody>>()
   expectTypeOf<Read<S['inboxInvitation']>>().toEqualTypeOf<Known<InboxInvitation>>()
@@ -196,6 +196,7 @@ function inboxTypes(): void {
   expectTypeOf<Read<S['invitationAnswer']>>().toEqualTypeOf<Known<inbox.InvitationAnswer>>()
   expectTypeOf<Read<S['inboxAnswer']>>().toEqualTypeOf<Known<inbox.InboxAnswer>>()
   expectTypeOf<Read<S['inboxDeleteAnswer']>>().toEqualTypeOf<Known<inbox.InboxDeleteAnswer>>()
+  expectTypeOf<Read<S['inboxWaitAnswer']>>().toEqualTypeOf<Known<inbox.InboxWaitAnswer>>()
 }
 
 describe('the types of the schemas', () => {
@@ -204,8 +205,8 @@ describe('the types of the schemas', () => {
     instanceDocuments()
     answers()
     inboxTypes()
-    // 42 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    // 43 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
     const { components } = openApiDocument() as { components: { schemas: object } }
-    expect(Object.keys(components.schemas)).toHaveLength(44)
+    expect(Object.keys(components.schemas)).toHaveLength(45)
   })
 })

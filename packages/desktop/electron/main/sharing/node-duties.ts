@@ -182,15 +182,19 @@ async function answerKnock(node: LiveNode, request: unknown): Promise<void> {
 /** A request for an invitation that still works, answered with the person's grant and the content key wrapped for them (D32). */
 async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): Promise<void> {
   const { state, keys, host } = node
-  const writing = node.writing()
-  if (keys.node === null || writing === null) return
+  // The owner answers once the log is whole and they write in it. The key is the one of the epoch this computer last
+  // started, which may still wait for the relay with the removal that started it: a wrap of the epoch before would
+  // give the person a key no record is sealed under from then on.
+  const epoch = node.rosters.said(state.room, state.controls, state.pending, host.removals())?.epoch
+  const epochKey = epoch === undefined ? undefined : keys.epochs.get(epoch)
+  if (keys.node === null || node.writing() === null || epoch === undefined || epochKey === undefined) return
   // The card rides sealed in the request: it is the person's own only when their device signed it.
   const card = checkSignedProfile(check.card, { removals: host.removals() })
   if (!card.ok || check.card.profile.author !== check.person) {
     host.note('join', 'bad-card')
     return
   }
-  const wrap = { room: state.room, epoch: writing.epoch, epochKey: writing.key }
+  const wrap = { room: state.room, epoch, epochKey }
   const forPerson = await host.actor.wrap({ ...wrap, to: check.person, kind: 'person' })
   const forDevice = await host.actor.wrap({ ...wrap, to: check.device, kind: 'device' })
   // An invitation answers one request (D33): it is spent in the write that queues its grant.

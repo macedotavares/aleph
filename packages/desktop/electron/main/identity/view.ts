@@ -8,7 +8,7 @@
 // tick keeps the later of the person's cards, believed only when it verifies.
 
 import type { IdentityDevice, IdentityView, KeyStoreKind } from '@aleph/shared'
-import { outgoingOf } from './asking.js'
+import { hasSealedRequest, outgoingOf } from './asking.js'
 import { isRemoved, localNow, type Context, type Local } from './context.js'
 import { folderIdentityOf } from './folder-identity.js'
 import { readCard } from './profile.js'
@@ -17,15 +17,17 @@ type Identity = Extract<Local, { kind: 'identity' }>
 
 async function noneView(ctx: Context, keyStore: KeyStoreKind): Promise<IdentityView> {
   const carrier = ctx.carrier()
+  // A passphrase store recorded and not unlocked: the page asks to unlock it, never to choose one.
+  const locked = ctx.store.locked() && ctx.store.record() !== null
   return {
     available: true,
     status: 'none',
     keyStore,
-    // A passphrase store recorded and not unlocked: the page asks to unlock it, never to choose one.
-    locked: ctx.store.locked() && ctx.store.record() !== null,
+    locked,
     workspaceOpen: carrier !== null,
     folderIdentity: carrier === null ? null : folderIdentityOf(carrier),
     request: await outgoingOf(ctx),
+    requestLocked: locked && hasSealedRequest(ctx),
   }
 }
 

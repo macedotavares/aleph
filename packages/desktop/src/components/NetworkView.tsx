@@ -10,11 +10,14 @@
 // me, and opening it is the only word it needs.
 //
 // Its states: nothing shared (a line under each heading that says what shows
-// there), the relay out of reach (a line, after a second), the person's own
-// instance out of reach (a line beside it, once a read of their inbox found
-// so, since what is shared with them waits there unseen), and the key locked
-// (`UnlockLine`). Each list draws only while it holds something, but With me
-// and By me, which say what they are for.
+// there), the relay out of reach (a line, after a second), this computer
+// waiting for another to approve it (a line beside it, since nothing shared
+// with the person can arrive here until then), the person's own instance out of
+// reach (a line there too, once a read of their inbox found so, since what is
+// shared with them waits there unseen; the approval's line takes its place),
+// and the key locked (`UnlockLine`, which also speaks for a computer whose
+// request for approval the lock keeps unread). Each list draws only while it
+// holds something, but With me and By me, which say what they are for.
 
 import type { ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'
@@ -23,6 +26,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useNetwork, type NetworkPage } from '../hooks/useNetwork.js'
 import {
   ACCEPT,
+  APPROVAL_WAITING_LINE,
   BLOCK,
   BLOCKED,
   BY_ME,
@@ -132,6 +136,11 @@ export function NetworkView() {
       {page.away !== null && (
         <p className="network-about" role="status">
           {relayAwayLine(page.away)}
+        </p>
+      )}
+      {page.awaitingApproval && (
+        <p className="network-about" role="status">
+          {APPROVAL_WAITING_LINE}
         </p>
       )}
       {page.inboxAway !== null && (

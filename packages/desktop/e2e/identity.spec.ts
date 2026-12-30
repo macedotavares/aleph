@@ -25,7 +25,7 @@ import { randomWords } from '@aleph/identity'
 import { DAY_NAMES, MONTH_NAMES, RECOVERY_WORD_COUNT, REQUEST_WORD_COUNT, present } from '@aleph/shared'
 import { identityOn } from '../electron/main/identity/gate.js'
 import { inkIn, textInk, type Ink } from './ink.js'
-import { launchPeer, launchWith, ONE_PROPERTY_ONE_TAG, type Peer, type Workspace } from './workspace.js'
+import { gotoSection, launchPeer, launchWith, ONE_PROPERTY_ONE_TAG, type Peer, type Workspace } from './workspace.js'
 
 const ON = { ALEPH_IDENTITY: '1' }
 const PASSPHRASE_STORE = { ALEPH_IDENTITY: '1', ALEPH_KEY_STORE: 'passphrase' }
@@ -348,6 +348,15 @@ test.describe('settings identity', () => {
       ).toBeVisible()
       await expect(asking.getByRole('button', { name: 'Cancel request', exact: true })).toBeVisible()
 
+      // While it waits, Network on the asking computer says why nothing shared with its person shows there.
+      const waitingLine = asking.getByText(
+        'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on a computer that holds your key.',
+      )
+      await asking.keyboard.press('Escape')
+      await expect(asking.locator('.settings-pane')).toHaveCount(0)
+      await gotoSection(asking, 'Network')
+      await expect(waitingLine).toHaveAttribute('role', 'status')
+
       // The first computer lists nothing of the request: no row, no Approve button on a row, no toast, however long it waits.
       await ws.page.waitForTimeout(6_000)
       await expect(devicesOf(ws.page)).toHaveCount(1)
@@ -368,6 +377,10 @@ test.describe('settings identity', () => {
       await dialogOf(ws.page).getByRole('button', { name: 'Approve', exact: true }).click()
       await expect(dialogOf(ws.page)).toHaveCount(0)
       await expect(ws.page.locator('.toast')).toContainText(/^Approved .+/)
+
+      // The line goes once the approval arrives, with Network still open.
+      await expect(waitingLine).toHaveCount(0, { timeout: WITHIN_A_TICK })
+      await openIdentity(asking)
 
       // Both list two devices, and the one that asked holds no key.
       await expect(devicesOf(ws.page)).toHaveCount(2)
@@ -863,6 +876,55 @@ test.describe('settings identity', () => {
           console.log(`the removed page's buttons wrap under the note at this width, ${theme}: ${(box.y - foot.bottom).toFixed(2)}px below its last line`)
         }
       }
+    } finally {
+      await peer?.close()
+      await ws.close()
+    }
+  })
+
+  test('17. a waiting computer whose key store is locked after a relaunch says so in Settings and Network, then waits', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: PASSPHRASE_STORE })
+    let peer: Peer | undefined
+    try {
+      // The other computer makes the identity this one asks to join.
+      peer = await launchPeer(ws, { env: PASSPHRASE_STORE })
+      await openIdentity(peer.page)
+      await setUp(peer.page, { passphrase: PASSPHRASE })
+
+      await openIdentity(ws.page)
+      await ws.page.getByRole('button', { name: 'Ask to approve this computer', exact: true }).click({ timeout: WITHIN_A_TICK })
+      await dialogOf(ws.page).getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE)
+      await dialogOf(ws.page).getByLabel('Type it again', { exact: true }).fill(PASSPHRASE)
+      await dialogOf(ws.page).getByRole('button', { name: 'Continue', exact: true }).click()
+      await expect(ws.page.locator('.identity-words')).toBeVisible()
+
+      const page = await ws.relaunch()
+      const locked = page.getByText('Your key is locked, so this computer’s request for approval waits.')
+      await openIdentity(page)
+      await expect(locked).toBeVisible()
+      await expect(page.getByRole('button', { name: /^Ask/ })).toHaveCount(0)
+      const unlock = page.getByRole('button', { name: 'Unlock…', exact: true })
+      const row = page.locator('.settings-item', { has: unlock })
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        const box = present(await unlock.boundingBox())
+        const middle = box.y + box.height / 2
+        expectWithin('the Unlock button’s label against its button', theme, centre(await textInk(page, unlock, 'U')) - middle)
+        expectWithin('the Unlock button against its row', theme, middle - (await twoLineCentre(page, row)))
+      }
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.settings-pane')).toHaveCount(0)
+
+      await gotoSection(page, 'Network')
+      await expect(locked).toBeVisible()
+
+      await page.getByRole('button', { name: 'Unlock…', exact: true }).click()
+      await dialogOf(page).getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE)
+      await dialogOf(page).getByRole('button', { name: 'Unlock', exact: true }).click()
+      await expect(locked).toHaveCount(0)
+      await expect(page.getByText(/^This computer is waiting for approval\./)).toBeVisible()
+      await openIdentity(page)
+      await expect(page.locator('.identity-words')).toBeVisible()
     } finally {
       await peer?.close()
       await ws.close()

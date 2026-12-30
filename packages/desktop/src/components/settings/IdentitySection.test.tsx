@@ -235,6 +235,34 @@ describe('Settings › Identity', () => {
     expect(called(bridge)).toEqual(['identityUnlock', 'identityAsk'])
   })
 
+  it('where the lock keeps a request unread, says it waits with Unlock…, and shows its words once unlocked, never asking again', async () => {
+    const locked: IdentityView = {
+      ...NONE_VIEW,
+      keyStore: 'passphrase',
+      locked: true,
+      requestLocked: true,
+      folderIdentity: { person: READY_VIEW.person, madeOn: 'Ana’s desktop' },
+    }
+    const bridge = await page(locked)
+    expect(screen.getByText('Your key is locked, so this computer’s request for approval waits.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Ask/ })).toBeNull()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain('Unlock your key')
+    bridge.view = {
+      ...locked,
+      locked: false,
+      requestLocked: false,
+      request: { words: ['happy', 'acid', 'bike', 'cave', 'dune'], expiresAt: '2026-12-23T10:30:00Z', expired: false },
+    }
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'a long passphrase' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityUnlock'])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByText('happy acid bike cave dune')).toBeTruthy()
+  })
+
   it('with no passphrase chosen yet, asks for one when the request needs it', async () => {
     const bridge = await page({ ...NONE_VIEW, keyStore: 'passphrase', folderIdentity: { person: READY_VIEW.person, madeOn: 'Ana’s desktop' } })
     answerNext(bridge, 'identityAsk', { ok: false, reason: 'locked' })

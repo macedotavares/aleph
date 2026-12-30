@@ -416,6 +416,7 @@ describe('the view in each state', () => {
       workspaceOpen: false,
       folderIdentity: null,
       request: null,
+      requestLocked: false,
     })
     expect(await c.service.ask()).toEqual({ ok: false, reason: 'no-workspace' })
   })
@@ -488,9 +489,14 @@ describe('the view in each state', () => {
     expect(await b.service.unlock(PASSPHRASE)).toEqual({ ok: true })
     const words = await asks(b)
     const restarted = await restart(b, options('Ana’s laptop'))
-    expect(viewIn(await restarted.state(), 'none')).toMatchObject({ keyStore: 'passphrase', locked: true, request: null })
+    // The words stay sealed, and the view still tells that a request waits behind the passphrase.
+    expect(viewIn(await restarted.state(), 'none')).toMatchObject({ keyStore: 'passphrase', locked: true, request: null, requestLocked: true })
     expect(await restarted.unlock(PASSPHRASE)).toEqual({ ok: true })
-    expect(viewIn(await restarted.state(), 'none')).toMatchObject({ locked: false, request: { words, expired: false } })
+    expect(viewIn(await restarted.state(), 'none')).toMatchObject({ locked: false, request: { words, expired: false }, requestLocked: false })
+    // Once cancelled, the store is as locked at the next start and holds no request.
+    expect(await restarted.cancelAsk()).toEqual({ ok: true })
+    const again = await restart(b, options('Ana’s laptop'))
+    expect(viewIn(await again.state(), 'none')).toMatchObject({ locked: true, request: null, requestLocked: false })
   })
 
   it('unreadable: a damaged state, or keys sealed by another computer’s store; the sheet brings it back', async () => {

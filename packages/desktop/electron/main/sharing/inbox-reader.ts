@@ -10,13 +10,16 @@
 // a request. Nothing of the node is fetched before the person accepts, so
 // nothing of it reaches this computer's disk until then.
 //
-// When it reads. At a start and when a workspace opens; once the person takes
-// a handle; when the computer wakes, and when a line to a relay comes up, which
-// is when the network returns; when a window opens Network, and every 30
-// seconds while it shows; when a relay says this person was named in a room
-// (`granted`), which is the quick path while a line is open for another node;
-// and every five minutes. A read that reaches no instance is tried again after
-// 15 seconds, then at twice that each time, up to the five minutes.
+// When it reads. When its wait at the person's instance answers that the inbox
+// changed (`inbox-wait.ts`), which is how a share shows within a second or two
+// with Network closed and nothing else shared. At a start and when a workspace
+// opens; once the person takes a handle; when the computer wakes, and when a
+// line to a relay comes up, which is when the network returns; when a window
+// opens Network, and every 30 seconds while it shows; when a relay says this
+// person was named in a room (`granted`), which is the quick path while a line
+// is open for another node; and every five minutes. A read that reaches no
+// instance is tried again after 15 seconds, then at twice that each time, up to
+// the five minutes.
 //
 // What the person answers. Accepting follows the room (`arrival.ts`), and once
 // the node is open here the invitation is deleted. Declining deletes it. Both
@@ -39,6 +42,7 @@ import type { Actor } from '../identity/actor.js'
 import { clientFor } from '../published/client.js'
 import type { InboxHeld } from './inbox-held.js'
 import type { InboxDeletes, OwedDelete } from './inbox-owed.js'
+import { InboxWait } from './inbox-wait.js'
 import type { People } from './people.js'
 import type { Wait } from './relay-client.js'
 
@@ -140,8 +144,13 @@ export class InboxReader {
   private readonly revived = new Set<string>()
   private restoring: Promise<void> = Promise.resolve()
   private stopped = false
+  /** The wait at this person's instance, whose answer that the inbox changed is a read now. */
+  private readonly waiting: InboxWait
 
-  constructor(private readonly host: ReaderHost) {}
+  constructor(private readonly host: ReaderHost) {
+    const { actor, home, held, fetch, clock, wait, note } = host
+    this.waiting = new InboxWait({ actor, home, held, fetch, clock, wait, note, read: () => this.read() })
+  }
 
   /** Reads now, and from then on at its own pace. */
   start(): void {
@@ -152,6 +161,13 @@ export class InboxReader {
     this.stopped = true
     this.cancelNext?.()
     this.cancelNext = null
+    this.waiting.stop()
+  }
+
+  /** The computer woke, or a line to a relay came up: the inbox is read, and the wait at the instance opened again on a line that is alive. */
+  wake(): Promise<void> {
+    this.waiting.wake()
+    return this.read()
   }
 
   /** The inbox read once more. A read asked for while one runs is followed by another, so its answer is never older than the asking. */
@@ -164,6 +180,8 @@ export class InboxReader {
     const run = async (): Promise<void> => {
       do this.schedule(await this.readOnce())
       while (this.askedAgain())
+      // Someone who goes by a handle now waits at their instance, once a read has seen what the inbox holds.
+      this.waiting.open()
     }
     this.reading = run()
       .catch((error: unknown) => {
