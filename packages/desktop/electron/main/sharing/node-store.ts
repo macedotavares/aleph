@@ -7,6 +7,8 @@
 //   shared/<the node's block id>/seed/         a node of many rows' first records and checkpoint, until they are sent (`seed-cut.ts`)
 //   shared/<the node's block id>/checkpoint.snapshot   a later checkpoint of a node of many rows, from its cut to its answer (`checkpoint-job.ts`)
 //   shared/joins.json                          the requests to join that wait for an answer
+//   shared/outbox.json                         the leaves and removals signed for rooms this computer let go, until the relay answers each (`outbox.ts`)
+//   shared/ended.json                          who shared each node this person keeps a copy of, by name (`ended-names.ts`)
 //
 // `state.json` holds the room's control log as the relay numbered it, the
 // numbers heard, the documents still to send, how far each of this computer's
