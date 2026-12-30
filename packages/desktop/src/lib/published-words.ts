@@ -323,6 +323,12 @@ const FAILURES: Record<PublishFailure, (told: Told) => string | null> = {
   withheld: refused,
   unpublished: refused,
   'not-found': refused,
+  // The refusals of an inbox's routes, which no publishing call meets.
+  'wrong-person': refused,
+  barred: refused,
+  'inbox-full': refused,
+  replayed: refused,
+  expired: refused,
 }
 
 /**

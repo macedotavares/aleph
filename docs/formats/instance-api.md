@@ -3,8 +3,9 @@
 An instance is a server that keeps signed documents and gives each published
 node an address. It stores the blocks a person publishes, the request that
 unpublishes one, the claim of a name, the request to leave, a person's profile
-card and the removals of their computers. It serves each block as JSON and as a
-page, and it resolves a name to a key. This document describes what it accepts,
+card, the removals of their computers and the invitations left in a person's
+inbox. It serves each block as JSON and as a page, and it resolves a name to a
+key. This document describes what it accepts,
 what it answers and in what order it judges a request, so that a second
 implementation can be built from this text together with
 [signed-block.md](signed-block.md), which holds the block, the card, the
@@ -32,8 +33,8 @@ domain is `aleph.example`, with its clock at `2026-12-24T12:00:00Z`.
 
 ## The routes
 
-There are fifteen JSON routes and two that answer a browser. The public
-description of the fifteen is [instance-api.json](instance-api.json), an OpenAPI
+There are eighteen JSON routes and two that answer a browser. The public
+description of the eighteen is [instance-api.json](instance-api.json), an OpenAPI
 3.1 document that the instance also serves at `/v1/openapi.json`. It is made
 from the schemas in the code, and a test fails when the committed copy differs.
 Some rules can't be said in JSON Schema (a name's rules, that a number is an
@@ -46,23 +47,26 @@ member of a path or a query that has the wrong form answers `malformed`, and a
 query member the route doesn't know is ignored. A route that takes a body needs
 `content-type: application/json`, and the body has to be valid UTF-8.
 
-| Name            | Method and path                                         | What it does                                                                             |
-| --------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `health`        | `GET /health`                                           | Answers that the instance is running.                                                    |
-| `instance`      | `GET /v1/instance`                                      | Tells the protocol, the domain, who may take a name, the limits and where the source is. |
-| `apiDocument`   | `GET /v1/openapi.json`                                  | Serves the OpenAPI document.                                                             |
-| `wellKnown`     | `GET /.well-known/aleph.json?name=`                     | Answers the key of one name.                                                             |
-| `resolveHandle` | `GET /v1/handles/{name}`                                | Resolves a current or former name, with its claim.                                       |
-| `claimHandle`   | `PUT /v1/handles/{name}`                                | Claims a name, or renames an author to it.                                               |
-| `readAuthor`    | `GET /v1/authors/{author}`                              | Tells what the instance holds about an author.                                           |
-| `listBlocks`    | `GET /v1/authors/{author}/blocks?after=&limit=&device=` | Lists an author's published blocks.                                                      |
-| `leave`         | `POST /v1/authors/{author}/release`                     | Removes an author's blocks and releases their names.                                     |
-| `writeBlocks`   | `POST /v1/blocks`                                       | Publishes and unpublishes blocks and stores a card.                                      |
-| `readBlock`     | `GET /v1/blocks/{author}/{id}`                          | Serves a block as it was signed.                                                         |
-| `readTree`      | `GET /v1/blocks/{author}/{id}/tree?limit=`              | Serves a block and the published blocks under it.                                        |
-| `readDevices`   | `GET /v1/people/{person}/devices`                       | Lists a person's device statements and removals.                                         |
-| `readRemoval`   | `GET /v1/people/{person}/removals/{device}`             | Serves the removal of one computer.                                                      |
-| `removeDevice`  | `PUT /v1/people/{person}/removals/{device}`             | Stores a removal.                                                                        |
+| Name               | Method and path                                         | What it does                                                                             |
+| ------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `health`           | `GET /health`                                           | Answers that the instance is running.                                                    |
+| `instance`         | `GET /v1/instance`                                      | Tells the protocol, the domain, who may take a name, the limits and where the source is. |
+| `apiDocument`      | `GET /v1/openapi.json`                                  | Serves the OpenAPI document.                                                             |
+| `wellKnown`        | `GET /.well-known/aleph.json?name=`                     | Answers the key of one name.                                                             |
+| `resolveHandle`    | `GET /v1/handles/{name}`                                | Resolves a current or former name, with its claim.                                       |
+| `claimHandle`      | `PUT /v1/handles/{name}`                                | Claims a name, or renames an author to it.                                               |
+| `readAuthor`       | `GET /v1/authors/{author}`                              | Tells what the instance holds about an author.                                           |
+| `listBlocks`       | `GET /v1/authors/{author}/blocks?after=&limit=&device=` | Lists an author's published blocks.                                                      |
+| `leave`            | `POST /v1/authors/{author}/release`                     | Removes an author's blocks and releases their names.                                     |
+| `writeBlocks`      | `POST /v1/blocks`                                       | Publishes and unpublishes blocks and stores a card.                                      |
+| `readBlock`        | `GET /v1/blocks/{author}/{id}`                          | Serves a block as it was signed.                                                         |
+| `readTree`         | `GET /v1/blocks/{author}/{id}/tree?limit=`              | Serves a block and the published blocks under it.                                        |
+| `readDevices`      | `GET /v1/people/{person}/devices`                       | Lists a person's device statements and removals.                                         |
+| `readRemoval`      | `GET /v1/people/{person}/removals/{device}`             | Serves the removal of one computer.                                                      |
+| `removeDevice`     | `PUT /v1/people/{person}/removals/{device}`             | Stores a removal.                                                                        |
+| `leaveInvitation`  | `PUT /v1/people/{person}/inbox/{from}/{room}`           | Leaves an invitation to a shared node in a person's inbox.                               |
+| `readInbox`        | `POST /v1/people/{person}/inbox/read`                   | Serves a person's inbox to that person.                                                  |
+| `deleteInvitation` | `POST /v1/people/{person}/inbox/{from}/{room}/delete`   | Deletes one invitation from an inbox.                                                    |
 
 In the examples below, `<row>` stands for the id of Ana's row "Book the ferry",
 `019b4f2a-7c00-7000-8000-000000000001`, and `<ana>` stands for her own
@@ -87,7 +91,8 @@ GET /v1/instance
      "limits":{"block_bytes":1048576,"request_bytes":8388608,
                "blocks_per_author":100000,"bytes_per_author":536870912,
                "names_per_author":5,"items_per_write":1000,
-               "removals_per_person":100},
+               "removals_per_person":100,"invitation_bytes":8192,
+               "invitations_per_inbox":200,"invitations_per_sender":100},
      "source":"https://example.org/source"}
 ```
 
@@ -243,6 +248,48 @@ GET /v1/people/<ana>/removals/25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac
      "subject":"25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb","v":1}
 ```
 
+### `leaveInvitation`
+
+The body is an invitation, as [shared-node.md](shared-node.md) describes it, and
+the path names the person it is for, the person who sends it and the room of the
+node. In these three examples `<bea>` stands for Bea as a person, who is
+`1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4`, and `<shop>`
+for the room of the node she shares with Ana, which is
+`47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081`. Bea has no
+name on `aleph.example`, and she needs none to leave an invitation there.
+
+```
+PUT /v1/people/<ana>/inbox/<bea>/<shop>
+{"invitation":{"v":1,"to":"<ana>","from":"<bea>","handle":"bea","domain":"other.example","room":"<shop>","sealed":"…","sent_at":"2026-12-23T10:15:00Z"},"sig":"…","signer":{ … }}
+200 {"result":"stored"}
+```
+
+The same invitation sent again answers `unchanged`.
+
+### `readInbox`
+
+The body is a signed request to read (The inbox, below), which only a computer
+of the inbox's own person may sign. The answer holds every invitation in the
+inbox as it was stored, the one that arrived first at the top.
+
+```
+POST /v1/people/<ana>/inbox/read
+{"read":{ … },"sig":"…","signer":{ … }}
+200 {"invitations":[{"invitation":{ … },"sig":"…","signer":{ … }}]}
+```
+
+### `deleteInvitation`
+
+The body is a signed request to delete, from the inbox's person or from the
+sender of the invitation it names. `unchanged` answers a request for an
+invitation the inbox doesn't hold.
+
+```
+POST /v1/people/<ana>/inbox/<bea>/<shop>/delete
+{"delete":{ … },"sig":"…","signer":{ … }}
+200 {"result":"deleted"}
+```
+
 ### `leave`
 
 The body is a signed request to leave. `blocks_removed` counts the addresses
@@ -264,9 +311,10 @@ GET /v1/handles/ana
 
 ## The three documents
 
-The instance reads three documents that no other part of the format has. Each is
+The instance keeps three documents that no other part of the format has. Each is
 a body, a signature over the bytes of the signing rule, and a `signer`, which is
-the same proof a block carries. The fingerprint of each is the SHA-256 of the
+the same proof a block carries. It also reads two requests about an inbox, which
+have the same three parts and are never kept (The inbox, below). The fingerprint of each is the SHA-256 of the
 canonical JSON of its body. The encodings are the block's: `v` is the integer
 `1`, a key is 64 lowercase hex characters and a time is such as
 `2026-12-23T10:15:00Z`. The rules of [signed-block.md](signed-block.md) about
@@ -523,9 +571,9 @@ equals the path's (`address-mismatch`); the domain (`wrong-domain`); the clock
   the same `release` member as this one, whichever of their computers signed it,
   and the stored copy stays. Otherwise the answer is `not-found`.
 - `released_at` must be later than the current claim's `claimed_at` (`stale`).
-- Every block and tombstone of the author is deleted, and so is their card. Their
-  names become released, the release is stored, and its `released_at` becomes the
-  floor. Removals are kept.
+- Every block and tombstone of the author is deleted, and so are their card and
+  the invitations in their inbox. Their names become released, the release is
+  stored, and its `released_at` becomes the floor. Removals are kept.
 
 The author's addresses then answer `released` with the release, and nothing
 signed at or before that time is accepted again. Leaving is never refused for
@@ -562,6 +610,182 @@ is removed later, because undoing either by itself would surprise the author. Th
 author renames with a later claim, or publishes the block again with a later
 time.
 
+## The inbox
+
+Everyone who goes by a name on the instance has an inbox there. Someone who
+shares a node with them leaves an invitation in it
+([shared-node.md](shared-node.md), An invitation in an inbox), and the person's
+Aleph reads the inbox to learn of the node. This is how a share reaches a person
+on another instance than the sender's, and a person whose Aleph was closed when
+the node was shared. A key with no current name here has no inbox, and all three
+routes answer `not-registered` for it.
+
+An inbox keeps one invitation for each sender and room. The instance can't read
+the node's title or the sender's name, because both travel in a box sealed for
+the person. It reads the sender's key, and the handle and the domain the sender
+states, which it keeps beside the invitation for its operator and never checks.
+An invitation carries no key of the node, so an instance that loses or leaks an
+inbox gives nobody the node.
+
+### Leaving an invitation
+
+`PUT /v1/people/{person}/inbox/{from}/{room}` takes an invitation from anyone,
+with a name on this instance or without. It is judged in this order, and the
+first step that fails gives the answer:
+
+1. Its shape is an invitation's (`malformed`).
+2. Its size: the sealed box is at most 4,096 bytes once decoded, and the
+   canonical bytes of the whole document are at most `invitation_bytes`
+   (`too-large`). No signature has been read yet.
+3. `to`, `from` and `room` are the path's person, sender and room
+   (`address-mismatch`).
+4. The invitation's check, with the removals the instance holds for the sender:
+   the signature and its proof (`bad-statement`, `wrong-device`,
+   `bad-signature`, `removed`), and `from` is the person who vouches for the
+   device (`wrong-person`). The instance holds no removals for a sender it never
+   saw, so the person's Aleph runs the check again with the removals it knows.
+5. `sent_at` is at most five minutes ahead of the clock (`ahead-of-clock`).
+6. `from` isn't a key the operator barred (`barred`).
+
+Then, in one transaction, the person must go by a name here (`not-registered`),
+and the invitation meets what the inbox holds from that sender for that room:
+
+| What is held                                        | Result                 |
+| --------------------------------------------------- | ---------------------- |
+| nothing                                             | `stored`               |
+| an invitation signed earlier                        | `stored`, in its place |
+| one of the same `sent_at` with the same fingerprint | `unchanged`            |
+| one of the same `sent_at` with another fingerprint  | `conflict`             |
+| one signed later                                    | `stale`                |
+
+The fingerprint is the SHA-256 of the canonical JSON of the `invitation` member.
+A new invitation that leaves the inbox with more than `invitations_per_inbox`
+answers `inbox-full`, and one that leaves its sender with more than
+`invitations_per_sender` on the instance, counted across every inbox, answers
+`over-quota`. An invitation that takes the place of another raises neither
+count, so it is never refused for them.
+
+An invitation its person deleted is held, for this table, as the invitation it
+was: the inbox keeps when it was signed and its fingerprint (What a delete
+leaves, below). It counts for neither limit, so a later one that takes its place
+is new to both.
+
+The instance holds nothing to the format's two caps on what a person is shown,
+200 characters of title and 64 of name, because both are inside the sealed box.
+The person's Aleph cuts the title and checks the card when it opens the box
+([shared-node.md](shared-node.md), The caps). The instance's part is the size of
+the box and of the document.
+
+### The two requests
+
+Reading an inbox and deleting from it each take a request that a computer signs,
+with the proof a block carries. A request is never kept, and the instance answers
+each one once.
+
+| Document                        | Purpose        | Body                                                                    | Who may sign                                     |
+| ------------------------------- | -------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
+| Request to read an inbox        | `inbox-read`   | `read`: `{ v, domain, person, asked_at, nonce }`                        | A computer of `person`.                          |
+| Request to delete an invitation | `inbox-delete` | `delete`: `{ v, domain, person, from, room, sent_at, asked_at, nonce }` | A computer of `person`, or a computer of `from`. |
+
+`person` is whose inbox it is. `domain` is the instance's, so a request made for
+one instance is of no use on another. `asked_at` is when the request was signed.
+`nonce` is 64 lowercase hex characters chosen at random for each request, so two
+requests signed in the same second are two documents. In a request to delete,
+`from`, `room` and `sent_at` name one invitation: the one from that sender for
+that room that was signed at that time. A request made after reading an
+invitation therefore never deletes a later one that took its place.
+
+The check of each answers `malformed` when the value isn't an object whose body
+is an object with an integer `v`, then `unknown-version` when `v` isn't 1, then
+`malformed` when the shape is wrong or the body has no canonical form. Then it
+checks the signature against its proof with the removals the reader knows
+(`bad-statement`, `wrong-device`, `bad-signature`, `removed`), and answers
+`wrong-person` when the person who vouches for the device isn't `person`, nor
+`from` in a request to delete. The fingerprint of a request is the SHA-256 of the
+canonical JSON of its body.
+
+The instance judges a request in this order: its check, with the removals it
+holds for the signer's person; the body's `person`, and for a delete its `from`
+and `room`, equal the path's (`address-mismatch`); `domain` is the instance's
+(`wrong-domain`); `asked_at` is at most five minutes ahead of the clock
+(`ahead-of-clock`) and at most five minutes behind it (`expired`). Then, in one
+transaction, the person must go by a name here (`not-registered`), and the
+instance must not have answered this request before (`replayed`). It notes the
+request's fingerprint until five minutes after `asked_at`. From then on the
+same request is `expired`, so the note can go and a copy of a request is of no
+use at any time.
+
+A read then answers every invitation in the inbox, each as the bytes that were
+verified, in the order they arrived. It answers the whole inbox at once, which
+`invitations_per_inbox` keeps small. A delete removes the invitation it names
+and answers `deleted`, or `unchanged` when the inbox holds none from that sender
+for that room, or holds one signed at another time.
+
+The sender may delete an invitation as well as the person, so that someone who
+shared a node by mistake, or took the person out of it again, can take the
+invitation back. It also frees the sender's count of `invitations_per_sender`,
+which an invitation nobody reads, or one its person deleted, would otherwise
+hold for good.
+
+### What a delete leaves
+
+A person who declines a node, or blocks its sender, deletes the invitation, and
+the sender must go on seeing "hasn't accepted yet"
+(`docs/plans/network-1-people.md`). If a delete removed everything, the sender
+could ask the instance: the same invitation left again would answer `stored`
+where it had answered `unchanged`. So the two deletes differ.
+
+The person's delete drops the invitation's document and keeps its address, its
+`sent_at` and its fingerprint. What is kept is served to nobody and takes no
+place in the inbox, and it keeps its place in the sender's count. The person's delete of an invitation they deleted before answers
+`unchanged`.
+
+The sender is answered from what is kept exactly as from the invitation. The
+same invitation again is `unchanged`, an earlier one is `stale`, another of the
+same `sent_at` is `conflict`, and a later one is `stored` and is in the inbox
+again. The sender's own delete answers `deleted` and removes what is kept too,
+as it removes an invitation.
+
+The sender's count is why what is kept keeps its place there. A sender who has
+`invitations_per_sender` waiting is refused one more, and if a person's delete
+freed a place, the next one would be stored and show the delete. So a declined
+invitation holds one of the sender's places until the sender deletes it, as an
+unread one does. The inbox's own count drops at once: a sender who meets a full
+inbox learns from it only that some invitation went, and not whose. What is kept goes when the sender deletes it, when the
+person leaves the instance and when the operator bars the sender.
+
+Ana's desktop asks for her inbox on `aleph.example`:
+
+```json
+{
+  "read": {
+    "v": 1,
+    "domain": "aleph.example",
+    "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+    "asked_at": "2026-12-24T11:59:30Z",
+    "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+  },
+  "sig": "93356f5e30cdbc0b943441eac08efb5b86919a8e00920a9a62bfc3d1b7029a944c5f1dcb05200df778327e8250377eec72b4b3abaa5a4110277f364f21ef1a09",
+  "signer": { "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051", "statement": { … } }
+}
+```
+
+### A barred key
+
+An operator bars a key by listing it in `ALEPH_BARRED_KEYS`. From the next start
+the instance answers `barred` to every invitation that key sends, and at that
+start it deletes the invitations the key left before. The bar is on leaving
+invitations alone: a barred key that has a name here keeps its name, its blocks
+and its own inbox. The operator finds a sender's key, with the handle and the
+domain it stated, in the `inbox` table of `instance.db`
+([SELF-HOSTING.md](../../packages/api/SELF-HOSTING.md)).
+
+Keys are free to make. The two counts bound what an inbox costs the instance and
+what one key can do, and a bar ends one key. None of them stops someone who makes
+a new key for every invitation, which is the work of the rate limit at the proxy,
+and of the person's Aleph, which shows a request from someone new apart and lets
+the person block its sender.
+
 ## Errors
 
 Every answer that isn't a success is `{ "error": { "code", "message" } }`. The
@@ -572,37 +796,42 @@ one of them, and names the list and the place in it
 `withheld` comes with `removal`, `unpublished` with `tombstone` and `released`
 with `release`, so a reader can verify why.
 
-| Status | Code                     | Message                                                                                    |
-| ------ | ------------------------ | ------------------------------------------------------------------------------------------ |
-| 400    | `malformed`              | The request or a document in it doesn't have the documented shape.                         |
-| 400    | `unknown-version`        | The document's version is one this instance doesn't know.                                  |
-| 400    | `address-mismatch`       | The document names another address than the URL.                                           |
-| 400    | `wrong-domain`           | The document was made for another instance.                                                |
-| 403    | `bad-statement`          | The device's statement doesn't verify.                                                     |
-| 403    | `wrong-device`           | The statement vouches for another device.                                                  |
-| 403    | `bad-signature`          | The signature doesn't verify.                                                              |
-| 403    | `removed`                | The device that signed this was removed by its person.                                     |
-| 403    | `no-grant`               | The signer isn't the author and carries no grant.                                          |
-| 403    | `bad-grant`              | The grant doesn't let this signer publish for this author.                                 |
-| 403    | `wrong-author`           | Only a device of the author's own key may sign this.                                       |
-| 403    | `not-registered`         | The author or person has no name on this instance.                                         |
-| 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                |
-| 403    | `over-quota`             | A limit this instance sets for the author is reached: addresses, bytes, names or removals. |
-| 403    | `name-reserved`          | This name is reserved on this instance.                                                    |
-| 403    | `too-many-names`         | The author already holds the most names an author may hold here.                           |
-| 404    | `not-found`              | Nothing is at this address.                                                                |
-| 405    | `method-not-allowed`     | This address doesn't answer this method.                                                   |
-| 409    | `stale`                  | The instance holds something signed later, or at the same time, at this address.           |
-| 409    | `conflict`               | The instance holds another version signed at the same second.                              |
-| 409    | `name-taken`             | The name belongs to another key.                                                           |
-| 409    | `withheld`               | The block is held and can't be served, because the device that signed it was removed.      |
-| 410    | `unpublished`            | The block was unpublished.                                                                 |
-| 410    | `released`               | The author has left this instance.                                                         |
-| 413    | `too-large`              | The request or a document in it is over this instance's limit.                             |
-| 415    | `unsupported-media-type` | The body must be JSON, sent as application/json.                                           |
-| 422    | `ahead-of-clock`         | The document's time is more than five minutes ahead of this instance's clock.              |
-| 500    | `internal`               | The instance failed. The fault is on its side.                                             |
-| 503    | `unavailable`            | The instance can't answer at the moment.                                                   |
+| Status | Code                     | Message                                                                                              |
+| ------ | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 400    | `malformed`              | The request or a document in it doesn't have the documented shape.                                   |
+| 400    | `unknown-version`        | The document's version is one this instance doesn't know.                                            |
+| 400    | `address-mismatch`       | The document names another address than the URL.                                                     |
+| 400    | `wrong-domain`           | The document was made for another instance.                                                          |
+| 403    | `bad-statement`          | The device's statement doesn't verify.                                                               |
+| 403    | `wrong-device`           | The statement vouches for another device.                                                            |
+| 403    | `bad-signature`          | The signature doesn't verify.                                                                        |
+| 403    | `removed`                | The device that signed this was removed by its person.                                               |
+| 403    | `no-grant`               | The signer isn't the author and carries no grant.                                                    |
+| 403    | `bad-grant`              | The grant doesn't let this signer publish for this author.                                           |
+| 403    | `wrong-author`           | Only a device of the author's own key may sign this.                                                 |
+| 403    | `wrong-person`           | The device that signed this belongs to another person than the document needs.                       |
+| 403    | `barred`                 | This instance's operator has barred the sender's key.                                                |
+| 403    | `inbox-full`             | The inbox holds the most invitations it may.                                                         |
+| 403    | `not-registered`         | The author or person has no name on this instance.                                                   |
+| 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                          |
+| 403    | `over-quota`             | A limit this instance sets for one key is reached: addresses, bytes, names, removals or invitations. |
+| 403    | `name-reserved`          | This name is reserved on this instance.                                                              |
+| 403    | `too-many-names`         | The author already holds the most names an author may hold here.                                     |
+| 404    | `not-found`              | Nothing is at this address.                                                                          |
+| 405    | `method-not-allowed`     | This address doesn't answer this method.                                                             |
+| 409    | `stale`                  | The instance holds something signed later, or at the same time, at this address.                     |
+| 409    | `conflict`               | The instance holds another version signed at the same second.                                        |
+| 409    | `name-taken`             | The name belongs to another key.                                                                     |
+| 409    | `withheld`               | The block is held and can't be served, because the device that signed it was removed.                |
+| 409    | `replayed`               | The instance has answered this request before.                                                       |
+| 410    | `unpublished`            | The block was unpublished.                                                                           |
+| 410    | `released`               | The author has left this instance.                                                                   |
+| 413    | `too-large`              | The request or a document in it is over this instance's limit.                                       |
+| 415    | `unsupported-media-type` | The body must be JSON, sent as application/json.                                                     |
+| 422    | `ahead-of-clock`         | The document's time is more than five minutes ahead of this instance's clock.                        |
+| 422    | `expired`                | The request's time is more than five minutes behind this instance's clock.                           |
+| 500    | `internal`               | The instance failed. The fault is on its side.                                                       |
+| 503    | `unavailable`            | The instance can't answer at the moment.                                                             |
 
 Every route can also answer `malformed`, `not-found`, `method-not-allowed`,
 `unsupported-media-type`, `too-large`, `internal` and `unavailable`. The OpenAPI
@@ -617,17 +846,31 @@ variable names and their defaults are in
 [SELF-HOSTING.md](../../packages/api/SELF-HOSTING.md). Rate limits are the job of
 the proxy in front of the instance.
 
-| Limit                 | Default     | What it counts                                                                                                                                       | Past it          |
-| --------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `block_bytes`         | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a card, a claim, a release or a removal.                                                  | `too-large`      |
-| `request_bytes`       | 8,388,608   | The bytes of a request's body.                                                                                                                       | `too-large`      |
-| `items_per_write`     | 1,000       | The documents in one write. It can't be set above 1,000.                                                                                             | `malformed`      |
-| `blocks_per_author`   | 100,000     | The addresses one author uses, unpublished ones included.                                                                                            | `over-quota`     |
-| `bytes_per_author`    | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, the card, the claims, the release and the device statements noted for it.            | `over-quota`     |
-| `names_per_author`    | 5           | The names one author holds, former and released ones included.                                                                                       | `too-many-names` |
-| `removals_per_person` | 100         | The removals one person holds. Removals don't count toward `bytes_per_author`, so a full quota never stops someone from reporting a stolen computer. | `over-quota`     |
+| Limit                    | Default     | What it counts                                                                                                                                       | Past it          |
+| ------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `block_bytes`            | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a card, a claim, a release or a removal.                                                  | `too-large`      |
+| `request_bytes`          | 8,388,608   | The bytes of a request's body.                                                                                                                       | `too-large`      |
+| `items_per_write`        | 1,000       | The documents in one write. It can't be set above 1,000.                                                                                             | `malformed`      |
+| `blocks_per_author`      | 100,000     | The addresses one author uses, unpublished ones included.                                                                                            | `over-quota`     |
+| `bytes_per_author`       | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, the card, the claims, the release and the device statements noted for it.            | `over-quota`     |
+| `names_per_author`       | 5           | The names one author holds, former and released ones included.                                                                                       | `too-many-names` |
+| `removals_per_person`    | 100         | The removals one person holds. Removals don't count toward `bytes_per_author`, so a full quota never stops someone from reporting a stolen computer. | `over-quota`     |
+| `invitation_bytes`       | 8,192       | The canonical bytes of one invitation left in an inbox. Its sealed box is held to 4,096 bytes whatever this is set to.                               | `too-large`      |
+| `invitations_per_inbox`  | 200         | The invitations one inbox holds. It can't be set above 1,000, because a read answers the whole inbox.                                                | `inbox-full`     |
+| `invitations_per_sender` | 100         | The invitations one sender's key holds on the instance, counted across every inbox.                                                                  | `over-quota`     |
 
-A member of a shared node is charged for the statement of their own computer.
+A member of a shared node is charged for the statement of their own computer. An
+invitation counts toward nobody's `bytes_per_author`: the two counts and its size
+bound it.
+
+**An older instance tells fewer limits.** An Aleph talks to instances that
+different people run at different versions. So the seven limits of the first
+instances are always in the answer, and every limit added since is optional in
+it: a client takes an answer without one, and reads what its absence means. The
+three of the inbox come together. An instance that has an inbox always tells all
+three, and an instance that tells none of them has no inbox: it answers
+`not-found` on the inbox's routes, and a client leaves no invitation there and
+reads none. A limit added to this answer later is optional in the same way.
 
 A count over its limit refuses only a change that raises it. A write is judged on
 the counts it would leave, and it is accepted when no count it leaves is both
@@ -673,21 +916,27 @@ any other link to a block shows its label as text.
 ## The vectors
 
 `packages/shared/fixtures/instance-vectors.json` holds 26 cases of the three
-documents, 9 tombstones, 11 claims and 6 releases, made with the parties of
-`signed-block-vectors.json`. Every claim is made for `aleph.example` at
+documents, 9 tombstones, 11 claims and 6 releases, and 17 cases of the inbox's
+two requests, 9 requests to read (`inbox_reads`) and 8 to delete
+(`inbox_deletes`), all made with the parties of `signed-block-vectors.json`. Every claim is made for `aleph.example` at
 `2026-12-23T10:00:00Z`, every request to unpublish is signed at
-`2026-12-23T11:00:00Z` and every release at `2026-12-24T09:00:00Z`. Each case
+`2026-12-23T11:00:00Z`, every release at `2026-12-24T09:00:00Z` and every request
+about an inbox at `2026-12-24T11:59:30Z`. Each case
 holds `name`, `says`, `signed`, `removals` and `expect`. A case that passes also
 holds `author`, `signer`, `fingerprint`, `canonical_hex`, which is the body's
 canonical JSON, and `signing_hex`, which is the exact bytes its signature covers.
-The cases hold every reason of the three checks.
+The cases hold every reason of the five checks. In a case of a request, `author`
+is the person whose inbox it is and `signer` the person whose computer signed,
+which differ when a sender takes an invitation back.
 
 A second implementation runs each case's check with its `removals`, compares the
 verdict with `expect`, and for a case that passes compares `author`, `signer`,
 `fingerprint`, `canonical_hex` and `signing_hex`. It checks the signatures in the
 file, and it doesn't have to make the same ones. The 54 block cases and the 44
 card cases of `signed-block-vectors.json` hold the other two documents, and
-[signed-block.md](signed-block.md) says how to use them. The routes are
+[signed-block.md](signed-block.md) says how to use them. The invitation's own
+cases are the `invitations` of `shared-node-vectors.json`
+([shared-node.md](shared-node.md)). The routes are
 described by [instance-api.json](instance-api.json), and the reference tests send
 all the cases to them.
 
@@ -714,6 +963,16 @@ older than 17.0, or on a Node older than 24.
   check and the signer's removal. N5 decides whether to follow a release's
   `moved_to`, how a domain that serves a static well-known file names its
   instance, and what is cached.
+- **The inbox in the app.** The instance takes invitations and serves them, and the
+  desktop app leaves none and reads none yet. Until it does, a share reaches a person
+  through the relay of their own instance
+  ([shared-node.md](shared-node.md), Not yet).
+- **An invitation that ends by itself.** An invitation stays in an inbox until
+  the person or its sender deletes it, or the person leaves the instance. What a
+  person's delete leaves of one stays as long.
+- **The sender's handle, checked by the instance.** The instance keeps the
+  handle and the domain a sender states and asks nobody whether they are that
+  key's. The person's Aleph asks the handle's instance before it shows them.
 - **Shared nodes (phase 4).** The relay that carries a room's changes, the
   framing of a change's envelope, the grant that lets a person write to a room,
   how a grant is taken back, and who may take a shared node off an instance.

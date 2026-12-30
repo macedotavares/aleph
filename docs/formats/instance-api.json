@@ -1722,6 +1722,459 @@
           }
         }
       }
+    },
+    "/v1/people/{person}/inbox/{from}/{room}": {
+      "put": {
+        "operationId": "leaveInvitation",
+        "summary": "Leaves an invitation to a shared node in a person's inbox.",
+        "parameters": [
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxInvitation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, with one of these codes: `malformed`, `address-mismatch`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-person`, `barred`, `not-registered`, `inbox-full`, `over-quota`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused, with one of these codes: `not-found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Refused, with one of these codes: `method-not-allowed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused, with one of these codes: `stale`, `conflict`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused, with one of these codes: `too-large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused, with one of these codes: `unsupported-media-type`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused, with one of these codes: `ahead-of-clock`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Refused, with one of these codes: `internal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused, with one of these codes: `unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/people/{person}/inbox/read": {
+      "post": {
+        "operationId": "readInbox",
+        "summary": "Serves a person's inbox to that person.",
+        "parameters": [
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, with one of these codes: `malformed`, `unknown-version`, `address-mismatch`, `wrong-domain`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-person`, `not-registered`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused, with one of these codes: `not-found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Refused, with one of these codes: `method-not-allowed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused, with one of these codes: `replayed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused, with one of these codes: `too-large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused, with one of these codes: `unsupported-media-type`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused, with one of these codes: `ahead-of-clock`, `expired`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Refused, with one of these codes: `internal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused, with one of these codes: `unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/people/{person}/inbox/{from}/{room}/delete": {
+      "post": {
+        "operationId": "deleteInvitation",
+        "summary": "Deletes one invitation from an inbox, for its person or its sender.",
+        "parameters": [
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxDeleteAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, with one of these codes: `malformed`, `unknown-version`, `address-mismatch`, `wrong-domain`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-person`, `not-registered`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused, with one of these codes: `not-found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Refused, with one of these codes: `method-not-allowed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused, with one of these codes: `replayed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused, with one of these codes: `too-large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused, with one of these codes: `unsupported-media-type`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused, with one of these codes: `ahead-of-clock`, `expired`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Refused, with one of these codes: `internal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused, with one of these codes: `unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2206,6 +2659,9 @@
               "no-grant",
               "bad-grant",
               "wrong-author",
+              "wrong-person",
+              "barred",
+              "inbox-full",
               "not-registered",
               "registration-closed",
               "over-quota",
@@ -2217,11 +2673,13 @@
               "conflict",
               "name-taken",
               "withheld",
+              "replayed",
               "unpublished",
               "released",
               "too-large",
               "unsupported-media-type",
               "ahead-of-clock",
+              "expired",
               "internal",
               "unavailable"
             ]
@@ -2337,6 +2795,21 @@
             "maximum": 9007199254740991
           },
           "removals_per_person": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "invitation_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "invitations_per_inbox": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "invitations_per_sender": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -2651,6 +3124,206 @@
         "required": ["names"],
         "additionalProperties": {},
         "description": "The key of the name asked for, or no name."
+      },
+      "InboxInvitationBody": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,30}[a-z0-9]$"
+          },
+          "domain": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?$"
+          },
+          "room": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sealed": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          }
+        },
+        "required": ["v", "to", "from", "handle", "domain", "room", "sealed", "sent_at"],
+        "additionalProperties": {},
+        "description": "What the sender of an invitation signs, in clear: who it is for, who shares, the handle and the domain the sender states, the room of the node and a box sealed for the person."
+      },
+      "InboxInvitation": {
+        "description": "An invitation to a shared node as it is left in an inbox. See docs/formats/shared-node.md, An invitation in an inbox. Its sealed box holds at most 4,096 bytes. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
+        "type": "object",
+        "properties": {
+          "invitation": {
+            "$ref": "#/components/schemas/InboxInvitationBody"
+          },
+          "sig": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{128}$"
+          },
+          "signer": {
+            "$ref": "#/components/schemas/SignerProof"
+          }
+        },
+        "required": ["invitation", "sig", "signer"],
+        "additionalProperties": {}
+      },
+      "InboxReadBody": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "domain": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?$"
+          },
+          "person": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "asked_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["v", "domain", "person", "asked_at", "nonce"],
+        "additionalProperties": {},
+        "description": "The body of a request to read an inbox: person asks the instance at domain for their inbox, at asked_at."
+      },
+      "InboxReadRequest": {
+        "description": "A request to read an inbox as it travels. Only a device of its person may sign it. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
+        "type": "object",
+        "properties": {
+          "read": {
+            "$ref": "#/components/schemas/InboxReadBody"
+          },
+          "sig": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{128}$"
+          },
+          "signer": {
+            "$ref": "#/components/schemas/SignerProof"
+          }
+        },
+        "required": ["read", "sig", "signer"],
+        "additionalProperties": {}
+      },
+      "InboxDeleteBody": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "domain": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?$"
+          },
+          "person": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "asked_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "room": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sent_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          }
+        },
+        "required": ["v", "domain", "person", "asked_at", "nonce", "from", "room", "sent_at"],
+        "additionalProperties": {},
+        "description": "The body of a request to delete an invitation: the one in person's inbox from the sender from, for room, that was signed at sent_at."
+      },
+      "InboxDeleteRequest": {
+        "description": "A request to delete an invitation as it travels. A device of the inbox's person may sign it, and so may one of the sender. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
+        "type": "object",
+        "properties": {
+          "delete": {
+            "$ref": "#/components/schemas/InboxDeleteBody"
+          },
+          "sig": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{128}$"
+          },
+          "signer": {
+            "$ref": "#/components/schemas/SignerProof"
+          }
+        },
+        "required": ["delete", "sig", "signer"],
+        "additionalProperties": {}
+      },
+      "InvitationAnswer": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": ["stored", "unchanged"]
+          }
+        },
+        "required": ["result"],
+        "additionalProperties": {},
+        "description": "The answer of an invitation left in an inbox."
+      },
+      "InboxAnswer": {
+        "type": "object",
+        "properties": {
+          "invitations": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxInvitation"
+            }
+          }
+        },
+        "required": ["invitations"],
+        "additionalProperties": {},
+        "description": "Every invitation in an inbox, as each was stored, the one that arrived first at the top."
+      },
+      "InboxDeleteAnswer": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": ["deleted", "unchanged"]
+          }
+        },
+        "required": ["result"],
+        "additionalProperties": {},
+        "description": "The answer of a request to delete an invitation."
       }
     }
   }

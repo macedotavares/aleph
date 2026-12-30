@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { DocumentRefusal } from '@aleph/shared'
+import type { DocumentRefusal, InboxRequestRefusal } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { buildInstanceVectors } from './instance-vector-build.js'
 import { instanceVectorProblems, type InstanceVectors } from './instance-vector-check.js'
@@ -14,6 +14,7 @@ if (process.env['ALEPH_WRITE_FIXTURES'] === '1') writeFileSync(FIXTURE, `${JSON.
 const text = existsSync(FIXTURE) ? readFileSync(FIXTURE, 'utf8') : '{}'
 const committed = JSON.parse(text) as InstanceVectors
 const cases = (): InstanceVectors['claims'] => [...committed.tombstones, ...committed.claims, ...committed.releases]
+const requests = (): InstanceVectors['inbox_reads'] => [...committed.inbox_reads, ...committed.inbox_deletes]
 
 /** A copy of the committed file with `edit` made to it. */
 function edited(edit: (copy: InstanceVectors) => void): InstanceVectors {
@@ -23,7 +24,7 @@ function edited(edit: (copy: InstanceVectors) => void): InstanceVectors {
 }
 
 /** The first case of a group, which passes. */
-function first(group: InstanceVectors['claims']): InstanceVectors['claims'][number] {
+function first<V>(group: V[]): V {
   const [found] = group
   if (found === undefined) throw new Error('The group holds no case.')
   return found
@@ -41,6 +42,27 @@ describe('the committed instance vectors', () => {
   it('hold 9 tombstone, 11 claim and 6 release cases, each with a name of its own', () => {
     expect([committed.tombstones, committed.claims, committed.releases].map((group) => group.length)).toEqual([9, 11, 6])
     expect(new Set(cases().map((vector) => vector.name)).size).toBe(26)
+  })
+
+  it('hold 9 cases of a request to read an inbox and 8 of a request to delete, each with a name of its own', () => {
+    expect([committed.inbox_reads, committed.inbox_deletes].map((group) => group.length)).toEqual([9, 8])
+    expect(new Set([...cases(), ...requests()].map((vector) => vector.name)).size).toBe(43)
+  })
+
+  it('refuse a request about an inbox for every reason its check has, in both groups where both can', () => {
+    const reasons: Record<InboxRequestRefusal, true> = {
+      malformed: true,
+      'unknown-version': true,
+      'bad-statement': true,
+      'wrong-device': true,
+      'bad-signature': true,
+      removed: true,
+      'wrong-person': true,
+    }
+    expect([...new Set(requests().map((vector) => vector.expect))].sort()).toEqual([...Object.keys(reasons), 'ok'].sort())
+    // A request to delete passes for two signers: the inbox's person and the invitation's sender.
+    const passing = committed.inbox_deletes.filter((vector) => vector.expect === 'ok')
+    expect(passing.map((vector) => vector.signer === vector.author)).toEqual([true, false])
   })
 
   it('refuse a document for every reason a check has', () => {
@@ -80,6 +102,9 @@ describe('instanceVectorProblems', () => {
     ['another signer', (c) => (first(c.releases).signer = c.parties['cai']?.public ?? ''), /^releases release: signer is /],
     ['a party’s public key', (c) => Object.assign(c.parties['ana'] ?? {}, { public: c.parties['bea']?.public }), /^parties ana: public is /],
     ['a group left empty', (c) => (c.releases = []), /^releases holds no case$/],
+    ['another verdict for a request to read', (c) => (first(c.inbox_reads).expect = 'wrong-person'), /^inbox_reads read: expects "wrong-person", and/],
+    ['another inbox for a request to delete', (c) => (first(c.inbox_deletes).author = c.parties['bea']?.public ?? ''), /^inbox_deletes delete: author is /],
+    ['other signing bytes of a request to delete', (c) => (first(c.inbox_deletes).signing_hex = '00'), /^inbox_deletes delete: signing_hex is /],
     ['another version of the file', (c) => Object.assign(c, { v: 2 }), /^v is not 1$/],
   ])('gives one problem for %s', (_name, edit, sentence) => {
     expect(instanceVectorProblems(edited(edit))).toEqual([expect.stringMatching(sentence)])

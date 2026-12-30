@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { BASELINE_VERSION } from '../schema.js'
+import { BASELINE_SCHEMA, BASELINE_VERSION } from '../schema.js'
 import { DATABASE_VERSION, MIGRATIONS, runMigrations } from './index.js'
 
 const versionOf = (db: DatabaseSync) => db.prepare('PRAGMA user_version').get()?.['user_version']
@@ -12,12 +12,23 @@ const tablesOf = (db: DatabaseSync) =>
     .map((row) => row['name'])
 
 describe('the instance’s migrations', () => {
-  it('give a new database the six tables, at the version of this build', () => {
+  it('give a new database the eight tables, at the version of this build', () => {
     const db = new DatabaseSync(':memory:')
     runMigrations(db)
     expect(DATABASE_VERSION).toBe(BASELINE_VERSION + MIGRATIONS.length)
     expect(versionOf(db)).toBe(DATABASE_VERSION)
-    expect(tablesOf(db)).toEqual(['authors', 'blocks', 'devices', 'handles', 'profiles', 'removals'])
+    expect(tablesOf(db)).toEqual(['authors', 'blocks', 'devices', 'handles', 'inbox', 'profiles', 'removals', 'requests_seen'])
+  })
+
+  it('bring a database of the baseline up to this build, and keep what it held', () => {
+    const db = new DatabaseSync(':memory:')
+    db.exec(BASELINE_SCHEMA)
+    db.exec(`PRAGMA user_version = ${BASELINE_VERSION}`)
+    db.prepare("INSERT INTO authors (author, registered_at) VALUES ('ana', '2026-12-23T10:15:00Z')").run()
+    runMigrations(db)
+    expect(versionOf(db)).toBe(DATABASE_VERSION)
+    expect(tablesOf(db)).toContain('inbox')
+    expect(db.prepare('SELECT count(*) AS rows FROM authors').get()?.['rows']).toBe(1)
   })
 
   it('change nothing when they run again', () => {

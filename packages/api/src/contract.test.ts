@@ -9,15 +9,37 @@ import type { AddressInfo } from 'node:net'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { checkSignedBlock, makePublishGrant, signAs, signHandleClaim, signHandleRelease } from '@aleph/identity'
-import { HANDLE_PURPOSE, RELEASE_PURPOSE, type InstanceErrorCode, type SignedHandleClaim, type SignedHandleRelease } from '@aleph/shared'
+import {
+  HANDLE_PURPOSE,
+  INBOX_INVITATION_PURPOSE,
+  RELEASE_PURPOSE,
+  type InboxInvitation,
+  type InstanceErrorCode,
+  type SignedHandleClaim,
+  type SignedHandleRelease,
+} from '@aleph/shared'
 import { COMMON_ERRORS, INSTANCE_ROUTES, instanceClient, type InstanceClient, type RouteName, type RouteSpec } from '@aleph/shared/instance-api'
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { makeRequestHandler } from './http/adapter.js'
 import type { Handlers } from './routers/index.js'
-import { blockOf, cardOf, claimOf, forcedBlockOf, tombstoneOf } from './test-support/documents.js'
+import { addressOf, blockOf, cardOf, claimOf, deleteOf, forcedBlockOf, invitationOf, readOf, tombstoneOf } from './test-support/documents.js'
 import { AT, day, DOMAIN, MINUTE, startTestInstance } from './test-support/instance.js'
-import { ana, anaDesktop, anaLaptop, beaLaptop, beasGrant, bea, bookshops, cai, removalOf, VOUCHED, type Device, type Party } from './test-support/parties.js'
+import {
+  ana,
+  anaDesktop,
+  anaLaptop,
+  beaLaptop,
+  beasGrant,
+  bea,
+  bookshops,
+  cai,
+  caiLaptop,
+  removalOf,
+  VOUCHED,
+  type Device,
+  type Party,
+} from './test-support/parties.js'
 
 interface Content {
   content: { 'application/json': { schema: object } }
@@ -163,6 +185,57 @@ const claim = (name: string, body: unknown, rest: Omit<ContractCase, 'params' | 
 const leaving = (body: unknown, rest: Omit<ContractCase, 'params' | 'body'> = {}): ContractCase => ({ params: anaPath, body, ...rest })
 const writing = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({ body, ...rest })
 
+// Bea, who has no name on the instance, shares a node with Ana, who has one.
+const invitation = invitationOf()
+const invited = addressOf(invitation)
+const anasInbox = { person: ana.key }
+const otherRoom = invitationOf({ room: cai.key })
+/** An invitation by Bea's laptop that says it is from Cai, which the maker would refuse to sign. */
+const asCai: InboxInvitation = (() => {
+  const body = { ...invitation.invitation, from: cai.key }
+  return { invitation: body, sig: signAs(INBOX_INVITATION_PURPOSE, body, beaLaptop.seed), signer: beaLaptop.proof }
+})()
+
+const invite =
+  (signed: InboxInvitation = invitation): Step =>
+  (client) =>
+    done(client.leaveInvitation({ params: addressOf(signed), body: signed }))
+/** Bea takes a name too, on an instance that gives one to anyone. */
+const claimBea: Step = (client) => done(client.claimHandle({ params: { name: 'bea' }, body: claimOf('bea', { author: bea, by: beaLaptop }) }))
+
+const inviting = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({ params: invited, body, prepare: claimAs(), ...rest })
+const reading = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({ params: anasInbox, body, prepare: claimAs(), ...rest })
+const deleting = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({
+  params: invited,
+  body,
+  prepare: after(claimAs(), invite()),
+  ...rest,
+})
+
+type Asking = NonNullable<Parameters<typeof readOf>[0]>
+type Making = (body: unknown, rest?: Omit<ContractCase, 'body'>) => ContractCase
+
+/**
+ * The cases of a request about an inbox, which the two routes judge alike. `asked` signs a new
+ * request each time, and `sent` sends one as a step, for the copy that is sent twice.
+ */
+function requestCases<R extends { sig: string; signer: Device['proof'] }>(make: Making, asked: (how?: Asking) => R, sent: (body: R) => Step): ContractCase[] {
+  const copied = asked()
+  return [
+    make(asked()),
+    make(asked({ over: { v: 2 } }), { code: 'unknown-version' }),
+    ...badlySigned(asked()).map(([code, body]) => make(body, { code })),
+    make(asked({ by: anaLaptop }), { code: 'removed', prepare: after(claimAs(), remove(anaLaptop)) }),
+    make(asked({ by: caiLaptop }), { code: 'wrong-person' }),
+    make(asked({ over: { person: bea.key }, by: beaLaptop }), { code: 'address-mismatch' }),
+    make(asked({ domain: 'other.example' }), { code: 'wrong-domain' }),
+    make(asked({ at: AT + 10 * MINUTE }), { code: 'ahead-of-clock' }),
+    make(asked({ at: AT - 10 * MINUTE }), { code: 'expired' }),
+    make(asked(), { code: 'not-registered', prepare: after() }),
+    make(copied, { code: 'replayed', prepare: after(make(copied).prepare ?? after(), sent(copied)) }),
+  ]
+}
+
 /** The reads of one block, or of its tree, which refuse alike. */
 const blockReads: ContractCase[] = [
   { params: nodePath, prepare: after(claimAs(), publish(node, row)) },
@@ -252,6 +325,36 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
       prepare: after(claimAs(), remove(anaLaptop)),
     },
   ],
+  leaveInvitation: [
+    inviting(invitation),
+    { code: 'address-mismatch', params: { ...invited, room: cai.key }, body: invitation, prepare: claimAs() },
+    ...badlySigned(invitation).map(([code, body]) => inviting(body, { code })),
+    {
+      code: 'removed',
+      params: addressOf(invitationOf({ to: bea, by: anaLaptop })),
+      body: invitationOf({ to: bea, by: anaLaptop }),
+      env: { ALEPH_REGISTRATION: 'open' },
+      prepare: after(claimAs(), claimBea, remove(anaLaptop)),
+    },
+    { code: 'wrong-person', params: addressOf(asCai), body: asCai, prepare: claimAs() },
+    inviting(invitationOf({ at: AT + 10 * MINUTE }), { code: 'ahead-of-clock' }),
+    inviting(invitation, { code: 'barred', env: { ALEPH_BARRED_KEYS: bea.key } }),
+    inviting(invitation, { code: 'not-registered', prepare: after() }),
+    inviting(invitationOf({ at: day(11) }), { code: 'stale', prepare: after(claimAs(), invite()) }),
+    inviting(invitationOf({ title: 'Another list' }), { code: 'conflict', prepare: after(claimAs(), invite()) }),
+    inviting(invitation, { code: 'inbox-full', env: { ALEPH_MAX_INVITATIONS_PER_INBOX: '1' }, prepare: after(claimAs(), invite(otherRoom)) }),
+    inviting(invitation, { code: 'over-quota', env: { ALEPH_MAX_INVITATIONS_PER_SENDER: '1' }, prepare: after(claimAs(), invite(otherRoom)) }),
+  ],
+  readInbox: requestCases(
+    reading,
+    (how) => readOf(how),
+    (body) => (client) => done(client.readInbox({ params: anasInbox, body })),
+  ),
+  deleteInvitation: requestCases(
+    deleting,
+    (how) => deleteOf(invitation, how),
+    (body) => (client) => done(client.deleteInvitation({ params: invited, body })),
+  ),
 }
 
 /** The address of a route as the document writes it, with each name and query member filled in. */
@@ -391,7 +494,10 @@ interface Tampering {
   read: (client: InstanceClient) => Promise<unknown>
 }
 
-/** For each route that writes, the ways a changed signature can reach it. */
+/** Ana's inbox, read with a request of its own each time. */
+const readAnasInbox = (client: InstanceClient) => client.readInbox({ params: anasInbox, body: readOf() })
+
+/** For each route that writes, and the one that reads with a signed request, the ways a changed signature can reach it. */
 const TAMPERED: Record<string, Tampering[]> = {
   claimHandle: [
     {
@@ -429,6 +535,27 @@ const TAMPERED: Record<string, Tampering[]> = {
       prepare: claimAs(),
       send: (client) => client.removeDevice({ params: laptopPath, body: tampered(laptopRemoval) }),
       read: (client) => client.readRemoval({ params: laptopPath }),
+    },
+  ],
+  leaveInvitation: [
+    {
+      prepare: claimAs(),
+      send: (client) => client.leaveInvitation({ params: invited, body: tampered(invitation) }),
+      read: readAnasInbox,
+    },
+  ],
+  readInbox: [
+    {
+      prepare: after(claimAs(), invite()),
+      send: (client) => client.readInbox({ params: anasInbox, body: tampered(readOf()) }),
+      read: readAnasInbox,
+    },
+  ],
+  deleteInvitation: [
+    {
+      prepare: after(claimAs(), invite()),
+      send: (client) => client.deleteInvitation({ params: invited, body: tampered(deleteOf(invitation)) }),
+      read: readAnasInbox,
     },
   ],
 }

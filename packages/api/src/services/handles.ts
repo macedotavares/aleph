@@ -116,6 +116,8 @@ function applyRelease({ store, signers }: Services, signed: SignedHandleRelease,
   if (releasedAt <= current.claimedAt) return refuse('stale')
   const removed = store.deleteBlocksOf(author)
   store.deleteProfile(author)
+  // Someone with no name here has no inbox, so what theirs held goes with their blocks.
+  store.deleteInboxOf(author)
   store.setAllNamesReleased(author)
   store.setAuthorRelease(author, bytesOf(signed), releasedAt)
   signers.noteDevice(signed.signer, at)

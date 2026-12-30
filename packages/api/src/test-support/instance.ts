@@ -2,7 +2,15 @@
 // plan lists, which a test narrows to reach one limit. And a whole instance in memory, for the
 // tests that talk to it over HTTP. Every name is invented.
 
-import { MAX_ITEMS_PER_WRITE, MAX_NAMES_PER_AUTHOR, MAX_REMOVALS_PER_PERSON, type InstanceLimits } from '@aleph/shared'
+import {
+  MAX_INVITATION_BYTES,
+  MAX_INVITATIONS_PER_INBOX,
+  MAX_INVITATIONS_PER_SENDER,
+  MAX_ITEMS_PER_WRITE,
+  MAX_NAMES_PER_AUTHOR,
+  MAX_REMOVALS_PER_PERSON,
+  type InstanceLimits,
+} from '@aleph/shared'
 import { instanceClient } from '@aleph/shared/instance-api'
 import { readConfig } from '../config.js'
 import { startInstance } from '../server.js'
@@ -18,7 +26,7 @@ export const day = (of: number): number => Date.parse(stamp(of))
 /** The same time as the wire writes it. */
 export const stamp = (of: number): string => `2026-12-${String(of).padStart(2, '0')}T10:00:00Z`
 
-export const LIMITS: InstanceLimits = {
+export const LIMITS: Required<InstanceLimits> = {
   block_bytes: 1_048_576,
   request_bytes: 8_388_608,
   blocks_per_author: 100_000,
@@ -26,6 +34,9 @@ export const LIMITS: InstanceLimits = {
   names_per_author: MAX_NAMES_PER_AUTHOR,
   items_per_write: MAX_ITEMS_PER_WRITE,
   removals_per_person: MAX_REMOVALS_PER_PERSON,
+  invitation_bytes: MAX_INVITATION_BYTES,
+  invitations_per_inbox: MAX_INVITATIONS_PER_INBOX,
+  invitations_per_sender: MAX_INVITATIONS_PER_SENDER,
 }
 
 /** An instance that gives names to Ana, Bea and the shared node, with `limits` over the defaults. */
@@ -34,6 +45,7 @@ export const settings = (over: Partial<InstanceSettings> = {}, limits: Partial<I
   registration: 'listed',
   registrationKeys: [ana.key, bea.key, bookshops.key],
   reservedNames: ['admin', 'support'],
+  barredKeys: [],
   limits: { ...LIMITS, ...limits },
   ...over,
 })

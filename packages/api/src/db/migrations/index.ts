@@ -7,7 +7,38 @@ import type { DatabaseSync } from 'node:sqlite'
 import { BASELINE_SCHEMA, BASELINE_VERSION } from '../schema.js'
 import { inTransaction } from '../transaction.js'
 
-export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = []
+/**
+ * Version 2, the inbox (docs/formats/instance-api.md, The inbox): the invitations left for each
+ * person, one for each sender and room, with the handle and the domain the sender stated for the
+ * operator to read, and the requests about an inbox the instance has answered, each kept until
+ * its time has passed. An invitation its person deleted keeps its row with no `document`, so that
+ * its sender is answered as before (The inbox, What a delete leaves).
+ */
+function addInbox(db: DatabaseSync): void {
+  db.exec(`
+CREATE TABLE inbox (
+  person      TEXT NOT NULL REFERENCES authors(author),
+  sender      TEXT NOT NULL,
+  room        TEXT NOT NULL,
+  sent_at     TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  handle      TEXT NOT NULL,
+  domain      TEXT NOT NULL,
+  document    BLOB,
+  received_at TEXT NOT NULL,
+  PRIMARY KEY (person, sender, room)
+) STRICT;
+CREATE INDEX inbox_sender ON inbox(sender);
+
+CREATE TABLE requests_seen (
+  fingerprint TEXT PRIMARY KEY,
+  until       TEXT NOT NULL
+) STRICT;
+CREATE INDEX requests_seen_until ON requests_seen(until);
+`)
+}
+
+export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox]
 
 /** The version a database has once every migration has run. */
 export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length
