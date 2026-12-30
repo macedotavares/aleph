@@ -12,7 +12,7 @@
 // Every name and every row is invented.
 
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeDeviceStatement, publicKeyOf } from '@aleph/identity'
@@ -21,17 +21,13 @@ import { LIBRARY_BLOCK_ID, present, type PublicKeyHex } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, type Device } from '../../../relay/src/test-support/parties.js'
 import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
-import { FolderSync } from '../../test-support/folder-sync.js'
-import { waitUntil, watchArmed } from '../../test-support/session-waits.js'
-import type { Actor } from './identity/actor.js'
+import type { FolderSync } from '../../test-support/folder-sync.js'
+import { ctxOf, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
 import { asWindow } from './ipc/graph-changed.js'
-import { writeFolderText } from './org-sync/test-support.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { movePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { trashBlock } from './services/trash.js'
-import { onRoomsTaken } from './sharing/manifest.js'
-import { SharingService } from './sharing/service.js'
 import {
   EMPTY_WORKSPACE,
   FERRY,
@@ -42,24 +38,12 @@ import {
   TRIP_WORKSPACE,
   heading,
   member,
-  nobody,
-  quickWait,
   removeRoots,
   testActor,
   type Member,
 } from './sharing/test-support.js'
-import { webSocket } from './sharing/relay-client.js'
-import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
-
-/** A computer of Ana's: its session over its copy of the folder, and its sharing service, wired as the app wires them. */
-interface Computer {
-  session: WorkspaceSession
-  service: SharingService
-  dir: string
-  notes: string[]
-}
 
 let root: string
 let relay: TestRelay
@@ -89,67 +73,11 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true })
 })
 
-const ctxOf = (one: Computer) => present(one.session.getCtx())
-/** Waits until `check` holds, and fails with `what` when it never does. */
-const until = (what: string, check: () => boolean, ms = 20_000) =>
-  waitUntil(check, ms, 25).catch(() => {
-    throw new Error(`timed out waiting until ${what}`)
-  })
+const all = (): Computers => ({ root, relay: relay.address, person: ana, name: 'Ana Lima', made: computers, listeners })
 
-/** A computer over the copy of the folder in `dir`, signing as `device`. */
-async function computer(name: string, dir: string, device: Device, options: Parameters<typeof testActor>[3] = {}): Promise<Computer> {
-  const actor: Actor = testActor(ana, device, 'Ana Lima', options)
-  const notes: string[] = []
-  // The app settles its sharing service at each reload and at each change of the workspace's status (`index.ts`).
-  const settle = (): void => void service.settle()
-  const session = createWorkspaceSession(
-    join(root, `app-${name}`),
-    'build-1',
-    undefined,
-    settle,
-    undefined,
-    null,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    settle,
-  )
-  const service = new SharingService({
-    on: true,
-    actor: () => Promise.resolve(actor),
-    getCtx: () => session.getCtx(),
-    folder: () => (session.getStatus().status === 'ready' ? session.getStatus().dir : null),
-    writesFiles: () => session.writesFiles(),
-    relayUrl: () => relay.address,
-    asNoWindow: (fn) => asWindow(-1, fn),
-    announce: () => undefined,
-    emit: () => undefined,
-    // Ana holds a handle, so a node shared with it reaches each of her computers with nothing shared yet.
-    people: { ...nobody(join(root, `app-${name}`)), held: () => true },
-    dial: (url) => webSocket(url),
-    wait: quickWait,
-    log: (line) => notes.push(line),
-    placed: () => {
-      session.takeSoon()
-    },
-  })
-  // And when another computer's writes name a shared node's room (`sharing-ipc.ts`).
-  listeners.push(
-    onRoomsTaken((folder) => {
-      if (folder === dir) settle()
-    }),
-  )
-  session.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
-  const made = { session, service, dir, notes }
-  computers.push(made)
-  await watchArmed(dir)
-  await service.settle()
-  return made
-}
+/** A computer of Ana's over the copy of the folder in `dir`, signing as `device`. */
+const computer = (name: string, dir: string, device: Device, options: Parameters<typeof testActor>[3] = {}): Promise<Computer> =>
+  startComputer(all(), name, dir, device, options)
 
 /** Whether `one` holds the node in its index as a shared node, with every row under it. */
 function holdsShared(one: Computer): boolean {
@@ -209,15 +137,12 @@ async function twoComputers(
   laptopHoldsPersonKey = false,
   workspace = TRIP_WORKSPACE,
 ): Promise<{ desktop: Computer; laptop: Computer; dirs: readonly [string, string] }> {
-  const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
-  for (const dir of dirs) mkdirSync(dir, { recursive: true })
-  writeFolderText(dirs[0], workspace)
-  sync = new FolderSync(dirs, 0, root)
-  sync.step()
-  const desktop = await computer('desktop', dirs[0], anaDesktop, { devices: () => [anaLaptop.key, anaTablet.key] })
-  sync.step()
-  sync.start()
-  const laptop = await computer('laptop', dirs[1], anaLaptop, { holdsPersonKey: laptopHoldsPersonKey, devices: () => [anaDesktop.key, anaTablet.key] })
+  const made = await twoSynced(all(), workspace, [
+    [anaDesktop, { devices: () => [anaLaptop.key, anaTablet.key] }],
+    [anaLaptop, { holdsPersonKey: laptopHoldsPersonKey, devices: () => [anaDesktop.key, anaTablet.key] }],
+  ])
+  const { desktop, laptop, dirs } = made
+  sync = made.sync
   // Ana types on the desktop, which makes it the computer that writes the files.
   typeOn(desktop, NOTES, 'Notes for the trip')
   await until('the desktop writes the files', () => desktop.session.writesFiles() && !laptop.session.writesFiles())
