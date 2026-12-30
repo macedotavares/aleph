@@ -19,3 +19,8 @@ export function ringRowBell(from: Element | null | undefined): void {
   // animationend; don't leave the row unable to ring again.
   window.setTimeout(done, 1000)
 }
+
+/** Whether the row holding `from` is ringing now: a key just pressed there was refused. */
+export function isRinging(from: Element): boolean {
+  return from.closest('.outline-item-row, .hoist-title-wrapper')?.hasAttribute('data-bell') === true
+}

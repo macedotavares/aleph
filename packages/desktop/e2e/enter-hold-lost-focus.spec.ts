@@ -22,7 +22,7 @@
 // spans a frame or more; the second makes it certain, the row being left
 // keeping focus until the new row takes it.
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 import type { ElectronApplication } from 'playwright'
@@ -218,6 +218,102 @@ test('a paste pressed while the new row is still on its way to the caret lands i
     await page.evaluate(() => { (window as Window & { __releaseFocus?: () => void }).__releaseFocus?.() })
 
     await expect.poll(() => firstRows(page, 5)).toEqual(['Shopping', 'Total 12.40', '8.15', '23.00', 'Row 1'])
+  } finally {
+    await ws.close()
+  }
+})
+
+/** The headings of the workspace's files from `from` on, as `level text`: where each row stands in the file. */
+async function headingsFrom(dir: string, from: string, n: number): Promise<string[]> {
+  const lines = workspaceText(dir).split('\n').filter((l) => /^\*+ /u.test(l))
+  const at = lines.findIndex((l) => l.replace(/^\*+ /u, '') === from)
+  return at === -1 ? [] : lines.slice(at, at + n)
+}
+
+/** The construction held, the caret still in "Shopping" after the keys; then the new row takes it. */
+async function releaseFromShop(page: Page) {
+  expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.blockId ?? null)).toBe(shopId(0))
+  await page.evaluate(() => { (window as Window & { __releaseFocus?: () => void }).__releaseFocus?.() })
+}
+
+// A Tab in that wait moves the new row (backlog #2273). The Enter at the key
+// leaves the row being left free for its next key, and the hold took typed
+// letters, Enters and pastes, but not Tab: the Tab moved the row the Enter
+// left in under the row above it, and the new row stayed where it was.
+test('Enter, Tab and a word typed before the caret reaches the new row indent the new row holding the word, and the row the Enter left stays where it was', async () => {
+  const ws = await launchWith(LONG_ORG)
+  const { page } = ws
+  try {
+    await caretAtShop(page, ws.app)
+    await page.keyboard.type('ping')
+    await holdNewRowsFocus(page, shopId(0), 'stay')
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('Milk')
+    await releaseFromShop(page)
+    // The word lands once the moved row has the caret, well before the hold's 2 s limit.
+    await expect(main(page).locator('.block-editor-input:focus')).toHaveText('Milk', { timeout: 1000 })
+
+    await expect.poll(() => headingsFrom(ws.dir, 'Shopping', 3), { timeout: 10_000 }).toEqual(['*** Shopping', '**** Milk', '*** Row 1'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Enter, Tab and Cmd+V pressed before the caret reaches the new row paste into the new row, indented under the row the Enter left', async () => {
+  const ws = await launchWith(LONG_ORG)
+  const { page } = ws
+  try {
+    await caretAtShop(page, ws.app)
+    await page.keyboard.type('ping')
+    await holdNewRowsFocus(page, shopId(0), 'stay')
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('ControlOrMeta+v')
+    await releaseFromShop(page)
+
+    await expect
+      .poll(() => headingsFrom(ws.dir, 'Shopping', 5), { timeout: 10_000 })
+      .toEqual(['*** Shopping', '**** 12.40', '**** 8.15', '**** 23.00', '*** Row 1'])
+  } finally {
+    await ws.close()
+  }
+})
+
+const breadId = 'e2a47000-0000-4000-a000-000000000999'
+const NESTED_ORG =
+  `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+  `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+  `*** Shop\n${drawer(shopId(0))}` +
+  `**** Bread\n${drawer(breadId)}` +
+  `*** Row 1\n${drawer(shopId(1))}`
+
+test('a Shift+Tab pressed while the new row is still on its way to the caret outdents the new row, and the row the Enter left stays where it was', async () => {
+  const ws = await launchWith(NESTED_ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    // "Shop" opens on its rows.
+    const shop = rows(page).first()
+    await shop.click()
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
+    const bread = rows(page).nth(1)
+    await expect(bread).toHaveText('Bread')
+    const box = present(await bread.boundingBox())
+    await bread.click({ position: { x: box.width - 2, y: box.height / 2 } })
+    await expect(bread).toBeFocused()
+    await holdNewRowsFocus(page, breadId, 'stay')
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Shift+Tab')
+    // The construction held: the caret was still in the row being left.
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.blockId ?? null)).toBe(breadId)
+    await page.evaluate(() => { (window as Window & { __releaseFocus?: () => void }).__releaseFocus?.() })
+    await page.keyboard.type('Jam')
+
+    await expect.poll(() => headingsFrom(ws.dir, 'Shop', 4), { timeout: 10_000 }).toEqual(['*** Shop', '**** Bread', '*** Jam', '*** Row 1'])
   } finally {
     await ws.close()
   }

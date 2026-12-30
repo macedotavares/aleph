@@ -31,9 +31,18 @@
 // Enter makes. Taken by the row being left, it made a third row and took the
 // caret there, and the text held for the first was lost (backlog #1991).
 // A paste held after it goes there too.
+//
+// A Tab or Shift+Tab in that wait is held the same way, in its place among
+// the rest, and pressed in the new row through the row's own key path, so it
+// moves the new row. The Enter at the key leaves the row being left free for
+// its next key at once, so the Tab moved that row instead (backlog #2273).
+// The row's editor mounts again under its new place, so what was held after
+// the Tab waits for the caret there, in a hold of its own. If the Enter makes
+// no row, the Tab goes back as a key in the row being left, as text does.
 
 import { getCursorOffsetWithin, setCursorAt } from './editor-dom.js'
 import { typesCharacter } from './keys.js'
+import { isRinging } from './row-bell.js'
 
 export interface EnterHold {
   /** The new row's block. The text goes there once its editor has the caret. */
@@ -45,8 +54,17 @@ export interface EnterHold {
 /** An Enter held among the typed letters, which never hold a line break. */
 const ENTER = '\n'
 
-/** What the wait held, in the order it came: typed text (with its Enters), or a paste's clipboard. */
-type Held = string | DataTransfer
+/** A Tab (`in`) or a Shift+Tab (`out`) held in the wait. */
+interface HeldTab {
+  readonly tab: 'in' | 'out'
+}
+
+/** What the wait held, in the order it came: typed text (with its Enters), a paste's clipboard, or a Tab. */
+type Held = string | DataTransfer | HeldTab
+
+function isTab(step: Held): step is HeldTab {
+  return typeof step === 'object' && 'tab' in step
+}
 
 /** The hold open now, and how it takes what the one before it held. */
 let taking: ((held: readonly Held[]) => void) | null = null
@@ -73,24 +91,48 @@ function keepClipboard(from: DataTransfer): DataTransfer {
 
 /**
  * What was held, put in where the caret is, in `into`: the text typed, the
- * Enters pressed, and each paste pasted through the row's own paste.
+ * Enters and Tabs pressed, and each paste pasted through the row's own paste.
  */
 function replay(held: readonly Held[], into: HTMLElement): void {
   for (const [i, step] of held.entries()) {
-    if (typeof step !== 'string') {
-      into.dispatchEvent(new ClipboardEvent('paste', { clipboardData: step, bubbles: true, cancelable: true }))
-      continue
-    }
-    if (typeAndPressEnter(step, into)) {
-      const after = step.slice(step.indexOf(ENTER) + 1)
-      const rest = [...(after === '' ? [] : [after]), ...held.slice(i + 1)]
-      if (rest.length === 0) return
-      // The Enter opened a hold of its own, unless it made no row (refused).
-      if (taking !== null) taking(rest)
-      else replay(rest, into)
-      return
-    }
+    if (replayStep(step, held.slice(i + 1), into)) return
   }
+}
+
+/** Puts one held step in `into`: whether it took what follows it (`rest`), for a row it made or moved. */
+function replayStep(step: Held, rest: readonly Held[], into: HTMLElement): boolean {
+  if (isTab(step)) return pressTab(step, into, rest)
+  if (typeof step !== 'string') {
+    into.dispatchEvent(new ClipboardEvent('paste', { clipboardData: step, bubbles: true, cancelable: true }))
+    return false
+  }
+  if (!typeAndPressEnter(step, into)) return false
+  const after = step.slice(step.indexOf(ENTER) + 1)
+  const left = [...(after === '' ? [] : [after]), ...rest]
+  if (left.length === 0) return true
+  // The Enter opened a hold of its own, unless it made no row (refused).
+  if (taking !== null) taking(left)
+  else replay(left, into)
+  return true
+}
+
+/**
+ * Presses a held Tab in `into`, through the row's own key path: the row moves,
+ * and its editor mounts again under its new place a few microtasks on. What
+ * was held after the Tab (`rest`) waits for the caret there, in a hold of its
+ * own, as what follows a held Enter waits for that Enter's row: typed in the
+ * editor that is going, it would be lost. Whether it took `rest`; a Tab the
+ * row refuses (its bell) moves nothing, and the rest goes on in `into`.
+ */
+function pressTab(step: HeldTab, into: HTMLElement, rest: readonly Held[]): boolean {
+  const rang = isRinging(into)
+  into.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey: step.tab === 'out', bubbles: true, cancelable: true }))
+  const blockId = into.dataset.blockId
+  if (rest.length === 0 || blockId === undefined || (!rang && isRinging(into))) return false
+  const next = holdEnterTyping(into)
+  taking?.(rest)
+  next.landIn(blockId)
+  return true
 }
 
 /** Types `text` up to its first held Enter, and presses that Enter: whether there was one. */
@@ -119,9 +161,37 @@ function pasteHolder(el: HTMLElement, held: Held[]): (e: ClipboardEvent) => void
   }
 }
 
+/**
+ * Takes a key into `held`, ahead of the keeper's own listener on the window,
+ * which skips a key already taken: a character typed with focus on the page
+ * (Space too: there it would scroll). An Enter and a Tab are held in the row
+ * being left as well, ahead of the row's own handler, which would act on
+ * that row: the Enter at the key left it free for its next key (backlog #2273).
+ */
+function keyHolder(el: HTMLElement, held: Held[]): (e: KeyboardEvent) => void {
+  return (e) => {
+    const enter = isPlainEnter(e)
+    if ((enter || isRowTab(e)) && (focusOnPage() || inRowBeingLeft(el, e.target))) {
+      e.preventDefault()
+      e.stopPropagation()
+      push(held, enter ? ENTER : { tab: e.shiftKey ? 'out' : 'in' })
+      return
+    }
+    if (!focusOnPage() || !typesCharacter(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    push(held, e.key)
+  }
+}
+
 /** Enter alone, which makes a row; with a modifier it does something else. */
 function isPlainEnter(e: KeyboardEvent): boolean {
   return e.key === 'Enter' && !e.isComposing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
+}
+
+/** Tab or Shift+Tab, which move a row; with another modifier it does something else. */
+function isRowTab(e: KeyboardEvent): boolean {
+  return e.key === 'Tab' && !e.isComposing && !e.metaKey && !e.ctrlKey && !e.altKey
 }
 
 /** Past this, the hold gives up and puts the text back, so a row can't stay locked. */
@@ -183,21 +253,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
   }
   const holdPaste = pasteHolder(el, typed)
 
-  // Ahead of the keeper's own listener on the window, which skips a key
-  // already taken. Space too: on the page it would scroll. An Enter is held
-  // in the row being left as well, ahead of the row's own handler.
-  const holdKey = (e: KeyboardEvent) => {
-    if (isPlainEnter(e) && (focusOnPage() || inRowBeingLeft(el, e.target))) {
-      e.preventDefault()
-      e.stopPropagation()
-      push(typed, ENTER)
-      return
-    }
-    if (!focusOnPage() || !typesCharacter(e)) return
-    e.preventDefault()
-    e.stopPropagation()
-    push(typed, e.key)
-  }
+  const holdKey = keyHolder(el, typed)
 
   /**
    * Text going back into the row being left. When focus fell to the page, or
@@ -229,8 +285,10 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
     if (typed.length > 0 && into !== null && document.activeElement === into) replay(typed, into)
   }
 
+  // Never `el` itself: after a held Tab, the target is the row being left,
+  // and the caret lands in its editor mounted again under its new place.
   const isTarget = (node: EventTarget | Element | null): node is HTMLElement =>
-    node instanceof HTMLElement && target !== null && node.isContentEditable && node.dataset.blockId === target
+    node instanceof HTMLElement && node !== el && target !== null && node.isContentEditable && node.dataset.blockId === target
 
   // The focus call puts the caret after focusing, so the text waits for it.
   const onFocusIn = (e: FocusEvent) => {
