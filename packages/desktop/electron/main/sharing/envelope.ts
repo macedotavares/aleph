@@ -26,7 +26,7 @@
 // who starts from one starts from its table.
 
 import { checkControl, checkRecord, openFrom, rosterOf, sealFor } from '@aleph/identity'
-import type { DeviceRemoval, PublicKeyHex, RecordRefusal, Roster, SignedChange } from '@aleph/shared'
+import type { DeviceRemoval, PublicKeyHex, RecordRefusal, RoomControl, Roster, SignedChange } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import type { HeardControl } from './node-store.js'
 import { peersIn } from './shared-document.js'
@@ -91,6 +91,22 @@ export class Rosters {
   /** The roster after every document heard. */
   now(room: PublicKeyHex, controls: readonly HeardControl[], known: readonly DeviceRemoval[]): Roster | null {
     return this.of(room, controls, controls.length, known)
+  }
+
+  /**
+   * The roster after every document heard and the ones this computer signed that still wait for the relay: what its
+   * person last said. The numbers of the node's key place a waiting statement among the others, so a removal that
+   * waits holds over the grant the log gave.
+   */
+  said(room: PublicKeyHex, controls: readonly HeardControl[], waiting: readonly RoomControl[], known: readonly DeviceRemoval[]): Roster | null {
+    if (waiting.length === 0) return this.now(room, controls, known)
+    const key = `${controls.length}+${waiting.length}:${waiting.at(-1)?.sig ?? ''}:${known.map((removal) => removal.subject).join(',')}`
+    const hit = this.held.get(key)
+    if (hit !== undefined) return hit
+    const roster = rosterOf(room, [...controls.map((heard) => heard.control), ...waiting], { removals: known })
+    if (this.held.size > 64) this.held.clear()
+    this.held.set(key, roster)
+    return roster
   }
 }
 

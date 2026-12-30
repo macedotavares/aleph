@@ -109,6 +109,27 @@ describe('Ana takes Bea out of the trip plan', () => {
     expect(epochs.filter(({ author }) => author === cai.key).at(-1)?.epoch).toBe(1)
   })
 
+  it('away from the relay, then takes Cai out too: the second key is for Ana alone, and each removal holds by its number', async () => {
+    const { a } = await trio(scene)
+    const room = live(a).room
+    a.offline()
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: cai.key })).toMatchObject({ ok: true })
+    // Nothing reached the relay: the second change reads the first among what waits.
+    const waiting = live(a).state.pending
+    expect(waiting.flatMap((doc) => ('seq' in doc ? [[doc.purpose, doc.seq]] : []))).toEqual([
+      ['member-removal', 3],
+      ['epoch', 4],
+      ['member-removal', 5],
+      ['epoch', 6],
+    ])
+    const second = waiting.flatMap((doc) => ('wrap' in doc && doc.wrap.epoch === 2 ? [doc.wrap.to] : []))
+    expect(second.sort()).toEqual([a.actor.person, a.actor.device].sort())
+    a.online()
+    await until('Ana is alone at epoch 2', () => membersOf(a) === 1 && live(a).writing()?.epoch === 2 && live(a).state.pending.length === 0)
+    expect(wrapsOf(room, 2).some(({ wrap }) => [bea.key, beaLaptop.key, cai.key].includes(wrap.to))).toBe(false)
+  })
+
   it('is refused to anyone but the owner, and for the owner themself', async () => {
     const { a, b } = await trio(scene)
     expect(await b.service.network({ do: 'remove', node: TRIP, person: cai.key })).toEqual({ ok: false, reason: 'not-owner' })

@@ -30,7 +30,6 @@
 import { makeMemberGrant, nextSeq } from '@aleph/identity'
 import {
   plainInline,
-  type MemberGrant,
   type MemberRole,
   type NetworkAction,
   type NetworkAnswer,
@@ -95,14 +94,14 @@ export function shownMembers(node: LiveNode, members: ReadonlyArray<{ person: Pu
   })
 }
 
-/** The owner's statements about people that the relay hasn't taken yet, oldest first. */
-const waitingGrants = (node: LiveNode): MemberGrant[] => node.state.pending.filter((control): control is MemberGrant => 'role' in control)
-
-/** What each person in the node may do, as the owner last said it: the roster's word, then that of the statements still on their way to the relay. */
+/**
+ * What each person in the node may do, as the owner last said it: the roster of the room's log and of the statements
+ * still on their way to the relay, placed by their numbers. Someone whose removal waits is no member here.
+ */
 export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: MemberRole }> {
-  const roles = new Map((node.roster()?.members ?? [{ person: node.state.owner, role: 'edit' as const }]).map(({ person, role }) => [person, role]))
-  for (const { subject, role } of waitingGrants(node)) roles.set(subject, role)
-  return [...roles].map(([person, role]) => ({ person, role }))
+  const { state, host } = node
+  const said = node.rosters.said(state.room, state.controls, state.pending, host.removals())
+  return (said?.members ?? [{ person: state.owner, role: 'edit' as const }]).map(({ person, role }) => ({ person, role }))
 }
 
 /**
