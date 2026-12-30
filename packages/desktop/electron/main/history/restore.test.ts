@@ -794,3 +794,28 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(trashRow(live, added)).toBeDefined()
   })
 })
+
+// Backlog #96, step 9: what the walk through properties costs. A screen frame is 16 ms; a gesture's answer, 250 ms.
+describe('Restore, the measure of a page of 500 rows with values (backlog #96)', () => {
+  it('brings every title back, every value naming a node, and prints its milliseconds', () => {
+    const MEASURED = 'r0000000-0000-4000-b000-000000000000'
+    const at = (n: number) => `r0000000-0000-4000-b000-${String(n).padStart(12, '0')}`
+    const rows = (title: (i: number) => string) =>
+      Array.from(
+        { length: 500 },
+        (_, i) =>
+          `**** ${title(i)}\n${drawer(at(2 * i + 1))}${outlineAt(5)}****** [[id:${SUMMARY}][summary]]\n******* A note on row ${i}\n${drawer(at(2 * i + 2))}` +
+          `****** [[id:${DUE}][due]]\n******* <2026-12-01 Tue>\n`,
+      ).join('')
+    const page = (title: (i: number) => string) =>
+      `${ROOT}${HOME}*** A long page\n${drawer(MEASURED)}${rows(title)}${definitions(`*** due\n${drawer(DUE, ':TYPE: date\n:MULTI: false\n')}`)}`
+    const version = index(page(i => `Row ${i}`))
+    const live = index(page(i => `Row ${i}, again`))
+    const started = performance.now()
+    restoreVersion(live, version.db, MEASURED)
+    const took = performance.now() - started
+    console.log(`restore of 500 rows, each with a typed value and a date: ${took.toFixed(1)} ms`)
+    expect(live.db.prepare("SELECT COUNT(*) FROM blocks WHERE content LIKE 'Row %, again'").pluck().get()).toBe(0)
+    expect(live.db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id IS NULL').pluck().get()).toBe(0)
+  })
+})

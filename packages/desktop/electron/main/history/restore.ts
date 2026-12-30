@@ -100,10 +100,13 @@ const IN = 'IN (SELECT value FROM json_each(?))'
 /** The per-block tables, in the order they are written back: a built row's line too (docs/plans/built-text.md, D7). */
 const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_template_declines', 'block_views', 'built_rows', 'trash'] as const
 
+/** A list's view, as `block_views` holds it. */
+const VIEW_COLUMNS = 'sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id, numbered'
+
 function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<string>): RowSnapshot {
   const b = ids(blocks)
   const p = ids(parents)
-  const all = (sql: string, arg: string) => db.prepare(sql).all(arg) as Array<Record<string, unknown>>
+  const all = (sql: string, arg: string) => statement(db, sql).all(arg) as Array<Record<string, unknown>>
   const snap: RowSnapshot = {
     blocks: all(`SELECT * FROM blocks WHERE id ${IN}`, b),
     placements: all(`SELECT * FROM placements WHERE parent_id ${IN}`, p),
@@ -130,10 +133,8 @@ function applySnapshot(db: Database, blocks: readonly string[], parents: readonl
   const b = ids(blocks)
   const p = ids(parents)
   db.transaction(() => {
-    db.prepare(`DELETE FROM placements WHERE parent_id ${IN}`).run(p)
-    db.prepare(
-      `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
-    ).run(b)
+    statement(db, `DELETE FROM placements WHERE parent_id ${IN}`).run(p)
+    statement(db, `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`).run(b)
     for (const t of BLOCK_TABLES) statement(db, `DELETE FROM ${t} WHERE block_id ${IN}`).run(b)
     // A block's row is updated in place: deleting it would take its places
     // outside the page with it.
@@ -152,16 +153,23 @@ function applySnapshot(db: Database, blocks: readonly string[], parents: readonl
   })()
 }
 
-/** A block's own rows as one comparable string: text, fields, tags, query, a trail's question. */
-function ownSignature(db: Database, id: string): string | null {
-  const block = db
-    .prepare(
-      `SELECT content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, aliases, icon, cover
+/**
+ * A block's own rows as two comparable strings: its row in `blocks` (text, kind, task), and what its other tables hold
+ * (fields, tags, query, a trail's question, its view). Restore writes the second only where it differs.
+ */
+interface OwnRows {
+  block: string
+  tables: string
+}
+
+function ownRows(db: Database, id: string): OwnRows | null {
+  const block = statement(
+    db,
+    `SELECT content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, aliases, icon, cover
        FROM blocks WHERE id = ?`,
-    )
-    .get(id)
+  ).get(id)
   if (block === undefined) return null
-  const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? AND implied = 0 ORDER BY tag').pluck().all(id)
+  const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? AND implied = 0 ORDER BY tag', { pluck: true }).all(id)
   // A value as the file writes it, and the row's own text only where it holds no value: a load and a
   // session fill that column differently (backlog #96).
   const props = (
@@ -176,14 +184,12 @@ function ownSignature(db: Database, id: string): string | null {
     const values = valuesSignature(db, p.id)
     return [p.key, values.length === 0 ? p.value : null, p.source, p.property_id, values]
   })
-  const query = db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(id) ?? null
-  const trail = db.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').raw().get(id) ?? null
-  const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
-  const declined = db.prepare('SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY source_id').pluck().all(id)
-  const view = db
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id, numbered FROM block_views WHERE block_id = ?')
-    .get(id) ?? null
-  return JSON.stringify([block, tags, props, query, hidden, view, trail, declined])
+  const query = statement(db, 'SELECT query_json FROM block_search_queries WHERE block_id = ?', { pluck: true }).get(id) ?? null
+  const trail = statement(db, 'SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?', { raw: true }).get(id) ?? null
+  const hidden = statement(db, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id', { pluck: true }).all(id)
+  const declined = statement(db, 'SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY source_id', { pluck: true }).all(id)
+  const view = statement(db, `SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id = ?`).get(id) ?? null
+  return { block: JSON.stringify(block), tables: JSON.stringify([tags, props, query, hidden, view, trail, declined]) }
 }
 
 /** A stored layout as a view's field: none for the outline. */
@@ -198,13 +204,12 @@ interface Child {
 }
 
 function childrenOf(db: Database, parent: string, live: boolean): Child[] {
-  const rows = db
-    .prepare(
-      `SELECT block_id, is_reference FROM placements WHERE parent_id = ?
+  const rows = statement(
+    db,
+    `SELECT block_id, is_reference FROM placements WHERE parent_id = ?
        ${live ? 'AND block_id NOT IN (SELECT block_id FROM trash)' : ''}
        ORDER BY position`,
-    )
-    .all(parent) as Array<{ block_id: string; is_reference: number }>
+  ).all(parent) as Array<{ block_id: string; is_reference: number }>
   return rows.map(r => ({ id: r.block_id, isReference: r.is_reference !== 0 }))
 }
 
@@ -219,10 +224,22 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const now = clockNow()
   const page = subtreeIds(live, pageId)
 
-  const exists = (id: string) => live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+  const exists = (id: string) => statement(live, 'SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+  // Each node's own rows are read once: nothing is written until the plan is whole.
+  const own = { version: new Map<string, OwnRows | null>(), live: new Map<string, OwnRows | null>() }
+  const rowsOf = (side: 'version' | 'live', id: string): OwnRows | null => {
+    const known = own[side].get(id)
+    if (known !== undefined) return known
+    const read = ownRows(side === 'version' ? version : live, id)
+    own[side].set(id, read)
+    return read
+  }
+  /** The node's own rows differ: its row in `blocks`, or what its other tables hold. */
+  const ownDiffers = (id: string) => rowsOf('version', id)?.block !== rowsOf('live', id)?.block || tablesDiffer(id)
+  const tablesDiffer = (id: string) => rowsOf('version', id)?.tables !== rowsOf('live', id)?.tables
   /** A definition live in the index, or none: a property whose definition is gone since has nothing to bind to. */
   const definition = (id: unknown) => id === null || statement(live, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
-  const trashed = (id: string) => live.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+  const trashed = (id: string) => statement(live, 'SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
   /** Has a place outside the page, the Library and `parent` aside. */
   const placedOutside = (id: string, parent: string | null = null) =>
     (statement(live, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(id) as Array<string | null>).some(
@@ -250,7 +267,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const sameSubtree = (id: string, seen = new Set<string>()): boolean => {
     if (seen.has(id)) return true
     seen.add(id)
-    if (ownSignature(version, id) !== ownSignature(live, id)) return false
+    if (ownDiffers(id)) return false
     const v = childrenOf(version, id, false)
     const l = childrenOf(live, id, true)
     if (v.length !== l.length || v.some((c, i) => c.id !== present(l[i]).id)) return false
@@ -297,10 +314,13 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     for (const v of valuesOf(version, from, definition)) if (v.lives) rebind.set(`${fresh}>${v.ref}`, copySubtree(v.ref))
     return fresh
   }
+  /** Holders whose tables are written though the version's and the live ones read the same: a value names a copy now. */
+  const rebound = new Set<string>()
   /** `holder`'s property names a copy of the version's `node` and everything under it, and the holder is written. */
   const copyValue = (holder: string, node: string) => {
     rebind.set(`${holder}>${node}`, copySubtree(node))
     writeOwn.add(holder)
+    rebound.add(holder)
   }
 
   const walk = (parent: string, seen = new Set<string>()) => {
@@ -338,7 +358,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       // trashed block's rows, and keeps it on the trash list for the Trash
       // view, TV1): it comes back out of the trash, its rows the version's.
       if (!exists(c) && trashed(c)) untrash.add(c)
-      if (ownSignature(version, c) !== ownSignature(live, c) || untrash.has(c)) writeOwn.add(c)
+      if (ownDiffers(c) || untrash.has(c)) writeOwn.add(c)
       claimed.add(c)
       result.push(v)
       walk(c, seen)
@@ -364,7 +384,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       untrash.add(c)
       if (removedFromProperty(c)) unfile.add(c)
     }
-    if (untrash.has(c) || ownSignature(version, c) !== ownSignature(live, c)) writeOwn.add(c)
+    if (untrash.has(c) || ownDiffers(c)) writeOwn.add(c)
     claimed.add(c)
     return true
   }
@@ -373,7 +393,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     for (const v of valuesOf(version, parent, definition)) if (v.lives && takeBack(parent, v.ref)) walk(v.ref, seen)
   }
 
-  if (ownSignature(version, pageId) !== ownSignature(live, pageId)) writeOwn.add(pageId)
+  if (ownDiffers(pageId)) writeOwn.add(pageId)
   walk(pageId)
 
   // Rows added since stay, after the row they follow now; a row moved back
@@ -438,7 +458,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     const held = new Set(valuesOf(version, id, () => true).flatMap(v => (v.line === null ? [v.ref] : [])))
     for (const v of valuesOf(live, id, () => true)) if (v.line !== null && !held.has(v.ref)) dropLines.add(v.ref)
   }
-  for (const id of writeOwn) planNamed(id, id)
+  // The nodes whose tables are written: the ones that differ, or that come back out of the Trash or from nothing. A row
+  // whose title alone changed keeps its fields, and their values keep their nodes.
+  const retable = new Set([...writeOwn].filter(id => rebound.has(id) || untrash.has(id) || !exists(id) || tablesDiffer(id)))
+  for (const id of retable) planNamed(id, id)
   for (const [fresh, from] of copies) planNamed(fresh, from)
   // A value typed into a written holder's property since the version (Q1, answer A, 2026-12-30): it stays, after the
   // version's values, as a row added since stays; in a property that takes one value the version's takes its place,
@@ -456,7 +479,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       else leaving.push({ id: v.ref, from: heldFrom(live, id, v.ref) })
     }
   }
-  for (const id of writeOwn) {
+  for (const id of retable) {
     if (!exists(id)) continue
     planOldLines(id)
     planTypedSince(id)
@@ -477,7 +500,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     for (const [fresh, from] of copies) copyBlockRow(copying, from, fresh)
     for (const [fresh, from] of lines) copyBlockRow(copying, from, fresh)
     for (const [id, name] of goneValues) makeStub(live, id, name, false, now)
-    for (const id of writeOwn) {
+    for (const id of retable) {
       copyOwnTables(copying, id, id)
       keepTypedSince(live, staying.get(id) ?? [])
     }
@@ -612,35 +635,38 @@ interface CopyContext {
 
 /** `from`'s row of `blocks` in the version, written onto `to` in the live index. */
 function copyBlockRow({ version, live, now }: CopyContext, from: string, to: string): void {
-  const block = version.prepare('SELECT * FROM blocks WHERE id = ?').get(from) as Record<string, unknown> | undefined
+  const block = statement(version, 'SELECT * FROM blocks WHERE id = ?').get(from) as Record<string, unknown> | undefined
   if (block === undefined) return
-  const isNew = live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(to) === undefined
+  const current = statement(live, 'SELECT * FROM blocks WHERE id = ?').get(to) as Record<string, unknown> | undefined
   // The published mark follows the instance, which History doesn't take back: a node keeps the mark it has
-  // now, and a copy under a new id takes none (docs/plans/n4-publish.md, 4.3). Not part of `ownSignature`.
-  const published = from === to ? ((live.prepare('SELECT published FROM blocks WHERE id = ?').pluck().get(to) as string | null | undefined) ?? null) : null
-  const row = { ...block, id: to, updated_at: now, published, ...(isNew && from !== to ? { created_at: now } : {}) }
+  // now, and a copy under a new id takes none (docs/plans/n4-publish.md, 4.3). Not part of `ownRows`.
+  const published = from === to ? ((current?.['published'] as string | null | undefined) ?? null) : null
+  const row: Record<string, unknown> = { ...block, id: to, updated_at: now, published, ...(current === undefined && from !== to ? { created_at: now } : {}) }
   const cols = Object.keys(row)
-  live
-    .prepare(
-      `INSERT INTO blocks (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})
-       ON CONFLICT(id) DO UPDATE SET ${cols.filter(c => c !== 'id' && c !== 'created_at').map(c => `${quoteIdent(c)} = excluded.${quoteIdent(c)}`).join(', ')}`,
-    )
-    .run(...cols.map(c => (row as Record<string, unknown>)[c] as never))
+  if (current === undefined) {
+    statement(live, `INSERT INTO blocks (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})`).run(...cols.map(c => row[c] as never))
+    return
+  }
+  // Only the columns that differ: every column an UPDATE names fires its triggers (the search words, the links,
+  // the labels), whether its value changed or not.
+  const changed = cols.filter(c => c !== 'id' && c !== 'created_at' && row[c] !== current[c])
+  if (changed.length === 0) return
+  statement(live, `UPDATE blocks SET ${changed.map(c => `${quoteIdent(c)} = ?`).join(', ')} WHERE id = ?`).run(...changed.map(c => row[c] as never), to)
 }
 
 /** `from`'s own rows in the version but its row of `blocks`, written onto `to` in the live index. */
 function copyOwnTables({ version, live, now, definition, bind }: CopyContext, from: string, to: string): void {
-  if (version.prepare('SELECT 1 FROM blocks WHERE id = ?').get(from) === undefined) return
+  if (statement(version, 'SELECT 1 FROM blocks WHERE id = ?').get(from) === undefined) return
   // Its own tags, as the version's file wrote them. One its Calendar level
   // gives stands by the setting, whatever the version held (`services/calendar-tags.ts`).
-  live.prepare('DELETE FROM block_tags WHERE block_id = ? AND implied = 0').run(to)
+  statement(live, 'DELETE FROM block_tags WHERE block_id = ? AND implied = 0').run(to)
   for (const t of statement(version, 'SELECT * FROM block_tags WHERE block_id = ? AND implied = 0').all(from) as Array<Record<string, unknown>>) {
     const own = statement(live, 'UPDATE block_tags SET implied = 0, created_at = ? WHERE block_id = ? AND tag = ? AND implied = 1').run(t['created_at'], to, t['tag']).changes > 0
     if (!own) statement(live, 'INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(to, t['tag'], t['created_at'])
   }
   settleCalendarTagsOf(live, [to])
 
-  live.prepare('DELETE FROM block_properties WHERE block_id = ?').run(to)
+  statement(live, 'DELETE FROM block_properties WHERE block_id = ?').run(to)
   for (const p of statement(version, 'SELECT * FROM block_properties WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
     // A field whose definition is gone since has nothing to bind to.
     if (!definition(p['property_id'])) continue
@@ -659,36 +685,39 @@ function copyOwnTables({ version, live, now, definition, bind }: CopyContext, fr
     }
   }
 
-  live.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(to)
-  const q = version.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(from) as string | undefined
-  if (q !== undefined) live.prepare('INSERT INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)').run(to, q, now)
+  statement(live, 'DELETE FROM block_search_queries WHERE block_id = ?').run(to)
+  const q = statement(version, 'SELECT query_json FROM block_search_queries WHERE block_id = ?', { pluck: true }).get(from) as string | undefined
+  if (q !== undefined) statement(live, 'INSERT INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)').run(to, q, now)
 
-  live.prepare('DELETE FROM block_trails WHERE block_id = ?').run(to)
-  const t = version.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').get(from) as
+  statement(live, 'DELETE FROM block_trails WHERE block_id = ?').run(to)
+  const t = statement(version, 'SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').get(from) as
     | { from_id: string | null; from_label: string; to_id: string | null; to_label: string }
     | undefined
   if (t !== undefined) {
-    live
-      .prepare('INSERT INTO block_trails (block_id, from_id, from_label, to_id, to_label, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(to, t.from_id, t.from_label, t.to_id, t.to_label, now)
+    statement(live, 'INSERT INTO block_trails (block_id, from_id, from_label, to_id, to_label, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+      to,
+      t.from_id,
+      t.from_label,
+      t.to_id,
+      t.to_label,
+      now,
+    )
   }
 
-  live.prepare('DELETE FROM block_hidden_fields WHERE block_id = ?').run(to)
+  statement(live, 'DELETE FROM block_hidden_fields WHERE block_id = ?').run(to)
   for (const h of statement(version, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ?', { pluck: true }).all(from) as string[]) {
     if (definition(h)) statement(live, 'INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(to, h, now)
   }
   // The Template rows taken out of it, each while its row is in the index
   // (docs/plans/template-rows-you-delete.md).
-  live.prepare('DELETE FROM block_template_declines WHERE block_id = ?').run(to)
+  statement(live, 'DELETE FROM block_template_declines WHERE block_id = ?').run(to)
   for (const s of statement(version, 'SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(from) as string[]) {
     statement(live, 'INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)')
       .run(to, s, now, s)
   }
 
   // The list's view (V1); a field gone since is left out of it.
-  const view = version
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id, numbered FROM block_views WHERE block_id = ?')
-    .get(from) as Omit<ViewRow, 'block_id'> | undefined
+  const view = statement(version, `SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id = ?`).get(from) as Omit<ViewRow, 'block_id'> | undefined
   let restored: BlockView | null = null
   if (view !== undefined) {
     const sortGone = view.sort_property_id !== null && !definition(view.sort_property_id)
