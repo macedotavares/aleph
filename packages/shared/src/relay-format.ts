@@ -307,6 +307,7 @@ const SERVER: Readonly<Record<string, Rules>> = {
     count(m['n'], 'n', out)
     deviceSignedProblems(m['request'], 'request', m['room'], JOIN, out)
   },
+  'caught-up': () => {},
   'turned-away': (m, _at, out) => {
     answerProblems(m['answer'], m['room'], out)
   },

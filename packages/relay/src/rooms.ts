@@ -354,6 +354,18 @@ export function ownerWrapsFor(ctx: RoomContext, caller: Caller, room: PublicKeyH
 export const controlsAfter = (ctx: RoomContext, room: PublicKeyHex, from: number) =>
   ctx.store.controls(room, from).map((control) => ({ n: control.n, records: control.records, control: parse(control.document) }))
 
+/**
+ * The documents after `from` that ended `person`'s time in `room`: each removal the room's key signed about them, and
+ * each leave of their own. A device refused at its follow is handed them, so it acts on what was signed and never on
+ * the relay's refusal alone (SN4 step 3). Someone the room never named is handed none.
+ */
+export const endingsFor = (ctx: RoomContext, room: PublicKeyHex, person: PublicKeyHex, from: number) =>
+  controlsAfter(ctx, room, from).filter(({ control }) => {
+    if (!isRecord(control)) return false
+    if (control['purpose'] === 'member-removal') return control['subject'] === person
+    return isRecord(control['leave']) && control['leave']['person'] === person
+  })
+
 /** A stored record as it travels: its envelope, and its sealed bytes as base64. */
 export const recordOut = (record: { envelope: Uint8Array; sealed: Uint8Array }) => ({
   envelope: parse(record.envelope) as SignedChange,

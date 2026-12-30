@@ -171,7 +171,7 @@ describe('who follows and who puts', () => {
     await openRoom(ana, 'edit')
     const bea = await device(beaLaptop)
     bea.send({ type: 'follow', room, control: 2, record: 0 })
-    expect((await bea.drain()).map((m) => m.type)).toEqual(['needs-wrap'])
+    expect((await bea.drain()).map((m) => m.type)).toEqual(['caught-up', 'needs-wrap'])
     expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: grantOf(caiPerson.key, 'edit', 6) })).toMatchObject({
       type: 'error',
       code: 'not-allowed',
@@ -452,7 +452,7 @@ describe('the node’s key for its owner (D23)', () => {
     const bea = await device(beaLaptop)
     bea.send({ type: 'follow', room, control: 0, record: 0 })
     const heard = await bea.drain()
-    expect(heard.map((m) => m.type).sort()).toEqual(['control', 'control', 'needs-wrap'])
+    expect(heard.map((m) => m.type).sort()).toEqual(['caught-up', 'control', 'control', 'needs-wrap'])
     expect(JSON.stringify(heard)).not.toContain('owner-wrap')
     expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
     expect(await bea.drain()).toEqual([])
@@ -462,7 +462,7 @@ describe('the node’s key for its owner (D23)', () => {
     // Removed, Bea's computer is refused the room, and hears nothing with the refusal.
     const removed = await device(beaLaptop)
     removed.send({ type: 'follow', room, control: 0, record: 0 })
-    expect((await removed.drain()).map((m) => m.type)).toEqual(['error'])
+    expect((await removed.drain()).map((m) => m.type)).toEqual(['control', 'error'])
     expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
     expect(await removed.drain()).toEqual([])
     expect(await bea.drain()).toEqual([])

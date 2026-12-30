@@ -135,6 +135,8 @@ export type RelayServerMessage =
   | { type: 'control'; room: PublicKeyHex; n: number; records: number; control: RoomControl }
   | { type: 'record'; room: PublicKeyHex; n: number; envelope: SignedChange; bytes: string; covers?: number }
   | { type: 'ack'; id: number; room: PublicKeyHex; n: number }
+  /** The end of what a `follow` asked for: every control document and record the relay stored for the room was sent before it. */
+  | { type: 'caught-up'; room: PublicKeyHex }
   /** Presence from another device of the room, named by the relay from that device's hello. */
   | { type: 'presence'; room: PublicKeyHex; device: PublicKeyHex; epoch: number; bytes: string }
   /** A waiting request to join, sent to the owner's devices. */
