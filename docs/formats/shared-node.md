@@ -32,6 +32,7 @@ signatures are real.
 | The node's key                    | An ed25519 key pair made when a node is first shared (D22). Its public half, as 64 lowercase hex characters, is the room's name. | The owner, the person who shared the node (D23): the computer that shared it, and each computer of the owner's that opened an owner wrap (The node's key for its owner, below). |
 | A person's key and a device's key | The keys of [identity.md](identity.md).                                                                                          | Each person and each computer.                                                                                                                                                  |
 | A content key                     | 32 random bytes, one for each epoch. Epoch 0 starts with the room, and each epoch document starts the next (D27).                | Every member, through a wrap of it for their person key and for each of their devices (D25).                                                                                    |
+| An invitation's key               | 32 random bytes, drawn for one invitation left in an inbox. It seals what that invitation says and nothing else.                 | The person the invitation is for, through a wrap of it for their person key and for each of their devices the sender knew of (An invitation in an inbox, below).                |
 
 A wrap is made for a person's or a device's ed25519 key, converted to an X25519 key, so
 no key of a new kind is needed.
@@ -55,8 +56,8 @@ Bea's key `1afea65b…cbf4` converts to the X25519 key
 
 Everything sealed here is AES-256-GCM with a 12-byte nonce, a 16-byte tag and no
 additional data, written as the nonce, then the ciphertext, then the tag. A key is
-never used twice with one nonce: a wrap's key is used once, and a record's key belongs
-to one device, which draws its nonce at random.
+never used twice with one nonce: a wrap's key is used once, so is an invitation's key,
+and a record's key belongs to one device, which draws its nonce at random.
 
 ### A wrap of a content key (D25)
 
@@ -399,6 +400,14 @@ alone: the inbox that holds it, with its routes, its counts for each inbox and e
 sender and the keys an operator bars, is the instance's
 ([instance-api.md](instance-api.md), The inbox).
 
+**Every computer of the person opens it.** A person has one key of their own, and each of
+their computers has a key of its own ([identity.md](identity.md)). Only some computers
+hold the person's key: a second computer approved with the code words holds its own key
+alone, and so does a phone. So what an invitation says is sealed once, under a key drawn
+for that invitation, and that key is wrapped for the person's key and for each of the
+person's computers the sender knows of. A computer opens the wrap made for the key it
+holds.
+
 The invitation is `{ invitation, sig, signer }`, signed by a device of the person who
 shares, under `inbox-invitation`. Its body is in clear, so that the instance can check
 it and hold its sender to limits:
@@ -410,11 +419,14 @@ it and hold its sender to limits:
 | `from`                | 64 lowercase hex characters                                               | The person who shares: the one who vouches for the device that signed.                                                                                                                           |
 | `handle`, `domain`    | a handle claim's `name` and `domain` ([instance-api.md](instance-api.md)) | The sender's handle and the instance it is on, as the sender states them. An operator reads them to hold a sender to limits and to bar one. Nobody has checked them when the invitation arrives. |
 | `room`                | 64 lowercase hex characters                                               | The node's key. An inbox keeps one invitation for each `from` and `room`, a later one in place of the earlier.                                                                                   |
-| `sealed`              | standard base64, at most 4,096 bytes once decoded                         | What only the person reads, in a sealed box for `to` (below).                                                                                                                                    |
+| `wraps`               | a list of 1 to 17 wraps, each `{ to, box }`                               | The invitation's key, wrapped once for each key that opens it (The wraps, below).                                                                                                                |
+| `sealed`              | standard base64, at most 4,096 bytes once decoded                         | What only the person's computers read, sealed under the invitation's key (The box, below).                                                                                                       |
 | `sent_at`             | `2026-12-23T10:15:00Z`                                                    | When it was signed.                                                                                                                                                                              |
 
 Ana's desktop invites Bea to her list of bookshops (the vector `invitation`, whose
-`sealed` is 1,252 characters and is shortened here, as the proof is):
+`sealed` is 1,212 characters and is shortened here, as the proof is). Bea has a laptop
+that she approved with the code words, so the invitation holds two wraps: the first is
+for Bea's own key, and the second is for the laptop's key, `93fb5e76…8656`.
 
 ```json
 {
@@ -425,20 +437,75 @@ Ana's desktop invites Bea to her list of bookshops (the vector `invitation`, who
     "handle": "ana",
     "domain": "aleph.example",
     "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
-    "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSB…",
+    "wraps": [
+      {
+        "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+        "box": "nMWr5rgNommz7fZCS6uG9pBQtluyCKYT3ldeBXCqIEL5wt5kOKAvLjQCPUMqq7b3HpWrljG33kvrT7ME/kFR68VUTXOgpVjTQx8AItpUuWntINxRj2JkYTLamc4="
+      },
+      {
+        "to": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+        "box": "GwJCSU7s0DbswG0+MJV+S7On0viZVfKhKv75MwK/A2ykJAH4upO6sSOT7EExH64XoHTACwGA+MOpAkXmrYhfl/nrner2YD5G8oNJyzbTd3wbV56ajcN5z0MKu64="
+      }
+    ],
+    "sealed": "fZwidpCQHFvALrzwP7KVnYmR…",
     "sent_at": "2026-12-23T10:15:00Z"
   },
-  "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+  "sig": "7de8c6a649fc1b85d90250c7a8e9c027d989b891e98c028fc7ed5198b46a3b5dd0734ad6fdb6a04287c1f9410929724bb06562d7bf1b4c0e2294646c4f7e5406",
   "signer": { "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051", "statement": { … } }
 }
 ```
 
-Bea's key opens the box, which holds Ana's relay (`wss://relay.example/v1/relay`), the
-node's block, the role `edit`, the title `Bookshops to visit` and Ana's card.
+Bea's seed opens the first wrap and her laptop's seed opens the second. Both give the
+same 32 bytes, and those open the box, which holds Ana's relay
+(`wss://relay.example/v1/relay`), the node's block, the role `edit`, the title
+`Bookshops to visit` and Ana's card.
 
-The box is the box of a wrap (The seal, above) for the X25519 key that `to` converts
-to, with one difference: the HKDF's info is `aleph-inbox-v1`, so it opens as no other
-box and no other box opens as it. It holds the UTF-8 of the canonical JSON of:
+### The wraps
+
+The sender's Aleph draws 32 random bytes for each invitation it makes. They are the
+invitation's key, which seals that one box and nothing else. An invitation made again
+for the same person and room draws a new key. Each wrap carries that key to one key
+of the person's:
+
+| Field of a wrap | Type and encoding                              | Holds                                                                                                                                        |
+| --------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `to`            | 64 lowercase hex characters                    | The key the wrap is for: the person's own key, or the key of one of their computers.                                                         |
+| `box`           | standard base64 of 92 bytes, so 124 characters | The box of a wrap (The seal, above) that holds the invitation's key, made for the X25519 key that `to` converts to, with an info of its own. |
+
+The box differs from a content key's in one thing: the HKDF's info is the UTF-8 of
+`aleph-inbox-v1`. So a wrap of an invitation's key opens as no other box, and no other
+box opens as it.
+
+Three rules hold the list, and the check below reads all three with no secret:
+
+- One wrap is for `to`, the person's own key. Every invitation has it, so a computer
+  that holds the person's key always opens what was sent.
+- No two wraps are for one key.
+- There are at most 17 wraps: the one for the person's key and one for each of at most
+  16 computers.
+
+The reference code writes the wrap for the person's key first and the computers' after
+it. A reader finds its wrap by `to` and holds the list to no order.
+
+**Which computers get a wrap.** The sender's Aleph asks the person's instance for the
+person's computers (`readDevices`, [instance-api.md](instance-api.md)). It makes a wrap
+for a computer when the person's key signed a `device` statement that names it, and no
+removal signed by the person's key names it, among those the instance lists and those
+the sender holds already. The sender checks both signatures itself. An instance that
+put a key of its own in the list would be handed a wrap and could read the invitation,
+so a statement whose signature fails counts for nothing, and neither does one signed by
+another person. When more than 16 computers are left, the 16 whose statements are the
+latest get a wrap, and statements of the same second go by their key, the lower first.
+A person whose instance lists no computer gets the wrap for their own key alone.
+
+Whoever reads an invitation reads the keys of the person's computers in `wraps`. They
+are no secret, since `readDevices` serves the same statements to anyone who asks.
+
+### The box
+
+`sealed` is a seal as The seal, above, describes it: AES-256-GCM under the invitation's
+key, with a random nonce, written as the nonce, the ciphertext and the tag. It holds
+the UTF-8 of the canonical JSON of:
 
 | Field   | Type and encoding                                                | Holds                                                                                             |
 | ------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -452,10 +519,11 @@ box and no other box opens as it. It holds the UTF-8 of the canonical JSON of:
 **What it carries, and what it never carries.** The relay's address and the room are
 all a member's device needs to follow the room, and the grant and the wrap that make
 the person a member are in the room's log already. So an invitation never holds a
-content key, the node's key, an invitation's secret or a link's secret, in the box or
-outside it. An instance that keeps, loses or leaks an inbox gives nobody the node:
-whoever reads an invitation that isn't theirs learns the room's name, and the relay
-refuses the room to anyone the roster doesn't name.
+content key, the node's key, an invitation's secret or a link's secret, in the box
+or outside it. The invitation's key opens its own box and nothing in the room. An
+instance that keeps, loses or leaks an inbox gives nobody the node: whoever reads an
+invitation that isn't theirs learns the room's name and the keys of the person's
+computers, and the relay refuses the room to anyone the roster doesn't name.
 
 ### The check of an invitation
 
@@ -464,27 +532,39 @@ reader knows, and needs no secret. The instance runs it before it keeps an invit
 and the person's Aleph runs it again. It runs in this order, and the first step that
 fails gives the answer.
 
-1. The shape is an invitation's, as `inbox-format.ts` writes one (`malformed`).
-2. The box is at most 4,096 bytes (`too-large`).
+1. The shape is an invitation's, as `inbox-format.ts` writes one (`malformed`). The
+   three rules of the wraps that can be read from the list alone are part of the shape:
+   each wrap has a key and a box of 92 bytes, no two are for one key, and one is for
+   `to`.
+2. The box is at most 4,096 bytes, and there are at most 17 wraps (`too-large`). No
+   signature has been read yet.
 3. `to` is the person whose inbox it is (`wrong-inbox`).
 4. The device's signature is checked against its proof, with the purpose
    `inbox-invitation` (`bad-statement`, `wrong-device`, `bad-signature`, `removed`), and
    `from` is the person who vouches for the device (`wrong-person`).
 
 An invitation that passes answers with `from`, the device, the handle, the domain and
-the room.
+the room. The check can't tell whether a wrap opens, or whether its key is a computer
+of the person's: the first is the opener's to find out, and the second is the sender's
+to know.
 
 ### Opening one
 
-The person's Aleph opens an invitation that passed its check, on a computer that holds
-the person's key. The first step that fails gives the answer.
+The person's Aleph opens an invitation that passed its check, with the seed of one key
+the computer holds. A computer that holds the person's key opens with that seed, since
+every invitation has its wrap. A computer that holds its own key alone opens with its
+own seed. The first step that fails gives the answer.
 
-1. The box opens with the seed of `to`, for `aleph-inbox-v1` (`bad-seal`).
-2. What it holds is JSON in UTF-8 of the shape above, its `card` held only to be an
-   object (`bad-content`). A relay's address with a query or a fragment is no relay's
-   address, so nothing rides on it.
-3. The card passes the card's check, with the removals the reader knows, and its author
-   is `from` (`bad-card`).
+1. A wrap's `to` is the public key of the seed (`no-wrap`). A computer approved after
+   the invitation was made has none, and neither has a stranger.
+2. That wrap's box opens with the seed, for `aleph-inbox-v1`, and gives 32 bytes, and
+   `sealed` opens under them (`bad-seal`).
+3. What the box holds is JSON in UTF-8 of the shape above, its `card` held only to be
+   an object (`bad-content`). A relay's address with a query or a fragment is no
+   relay's address, so nothing rides on it.
+4. The card passes the card's check, with the removals the reader knows, and its author
+   is `from` (`bad-card`). The card ties the box to its sender: a box copied into
+   another person's invitation holds a card that isn't theirs.
 
 It then cleans and cuts the title (below) and answers with the relay, the node, the
 role, the title, whether the title was cut, and the card. Before it shows the handle as
@@ -492,18 +572,23 @@ the sender's, it asks the handle's instance whether that handle is the key `from
 naming a person does. When it follows the room, it holds the invitation to the room's
 open: the open names the same `node`, and its owner is `from`.
 
+A computer answered `no-wrap` still reads the body: who sent the invitation, under
+which handle, and for which room. It can't read the title, the card or the relay.
+
 ### The caps
 
 Requests would be a channel for spam through titles and names (`docs/plans/network.md`,
 section 5), so both are held to N5's limits. Characters are counted as Unicode code
 points, as a name's are.
 
-| What                | At most        | Who holds it, and what happens to a longer one                                                                                                                                                                                          |
-| ------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The title           | 200 characters | The sender's Aleph cleans and cuts it before it seals it. The reader cleans and cuts again whatever the box holds, and says that it cut, so a window can show an ellipsis. A reader never refuses an invitation for its title's length. |
-| The sender's name   | 64 characters  | The card's own rules ([signed-block.md](signed-block.md), The name's rules). A card with a longer name fails the card's check, and the invitation is refused (`bad-card`).                                                              |
-| The box             | 4,096 bytes    | The instance, which can't read a title or a name and so counts bytes. It refuses a longer one (`too-large`). A title of 200 characters and a card whose name has 64 fit, at four bytes of UTF-8 a character.                            |
-| The relay's address | 255 characters | The reader. A longer one is `bad-content`.                                                                                                                                                                                              |
+| What                | At most        | Who holds it, and what happens past it                                                                                                                                                                                                                                                                   |
+| ------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The title           | 200 characters | The sender's Aleph cleans and cuts it before it seals it. The reader cleans and cuts again whatever the box holds, and says that it cut, so a window can show an ellipsis. A reader never refuses an invitation for its title's length.                                                                  |
+| The sender's name   | 64 characters  | The card's own rules ([signed-block.md](signed-block.md), The name's rules). A card with a longer name fails the card's check, and the invitation is refused (`bad-card`).                                                                                                                               |
+| The relay's address | 255 characters | The reader. A longer one is `bad-content`.                                                                                                                                                                                                                                                               |
+| The box             | 4,096 bytes    | The instance, which can't read a title or a name and so counts bytes. It refuses a longer one (`too-large`). A title of 200 characters, a card whose name has 64 and a relay's address of 255 make a box of about 2,200 bytes, at four bytes of UTF-8 a character of the title and of the name.          |
+| The wraps           | 17             | The instance and every reader (`too-large`). The sender's Aleph wraps for the person's key and for at most 16 computers, those with the latest statements when the person has more. A computer left out is answered `no-wrap`.                                                                           |
+| The whole document  | 12,288 bytes   | The instance, as canonical JSON, unless its operator sets another number (`invitation_bytes`, [instance-api.md](instance-api.md), Limits). The fullest invitation the caps above allow is 10,177 bytes: a box of 4,096 bytes, 17 wraps of 207 bytes each, a handle of 32 characters and a domain of 253. |
 
 **Cleaning a title.** The steps run in this order, so that every reader shows the same
 text:
@@ -714,20 +799,21 @@ node whose key is `bookshops`, Bea is a member and Cai a stranger. A party's see
 SHA-256 of its `seed_text`. Every other secret a case needs is the SHA-256 of a text in
 `texts`: `epoch0` and `epoch1` are content keys, and `invitation` and `other` are
 invitations' secrets. The boxes and seals were made with fixed nonces and one-time keys,
-which the file doesn't hold.
+and each invitation of an inbox with a fixed key of its own. The file holds none of
+them: the seed of the party that opens a case is all a reader needs.
 
-| Member        | What a second implementation does with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`. The cases hold an accept, a grant with no number, an open numbered 1 and a grant numbered 0.                                                                                                                                                                                                                                                                                                                                                                                    |
-| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none: each member's `role`, `seq`, `since` and `accepted`, and the roster's own `seq`. The cases hold two statements of one second, a number repeated, a lower number signed at a later time, someone removed and named again (the roster a member judges after `caught-up`), a leave and the grant after it, and each rule of an accept.                                                                                                                                                                                         |
-| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                                                                                                                                                                                                                           |
-| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `owner_wraps` | Runs the owner wrap's check on `wrap` for `room`, and compares the verdict and, for a case that passes, `to`. Then, whatever the verdict, opens its box with the seed of the party `opener` for `aleph-owner-wrap-v1`, and expects the seed of the party `bookshops` where `opens` is true and nothing where it is false: a box made for another key, one that holds other bytes, and one made for `aleph-wrap-v1` all give nothing.                                                                                                                                                                                                      |
-| `invitations` | Runs the invitation's check on `invitation` for the inbox of the party `inbox`, with `removals`, and compares the verdict and, for a case that passes, `from`, `handle`, `domain` and `room`. Then, for a case that passes, opens it with the seed of the party `opener` and compares the verdict with `opens` and, where that is `ok`, the opened `relay`, `node`, `role`, `title`, `cut` and `card_name`. The cases hold a title of 235 characters that a reader cleans and cuts, a box of exactly 4,096 bytes and one of 4,097, a box made as a wrap's is, a relay's address that carries a query, and a card that isn't the sender's. |
+| Member        | What a second implementation does with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`. The cases hold an accept, a grant with no number, an open numbered 1 and a grant numbered 0.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none: each member's `role`, `seq`, `since` and `accepted`, and the roster's own `seq`. The cases hold two statements of one second, a number repeated, a lower number signed at a later time, someone removed and named again (the roster a member judges after `caught-up`), a leave and the grant after it, and each rule of an accept.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `owner_wraps` | Runs the owner wrap's check on `wrap` for `room`, and compares the verdict and, for a case that passes, `to`. Then, whatever the verdict, opens its box with the seed of the party `opener` for `aleph-owner-wrap-v1`, and expects the seed of the party `bookshops` where `opens` is true and nothing where it is false: a box made for another key, one that holds other bytes, and one made for `aleph-wrap-v1` all give nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `invitations` | Runs the invitation's check on `invitation` for the inbox of the party `inbox`, with `removals`, and compares the verdict and, for a case that passes, `from`, `handle`, `domain` and `room`. Then, for a case that passes, opens it with the seed of the party `opener` and compares the verdict with `opens` and, where that is `ok`, the opened `relay`, `node`, `role`, `title`, `cut` and `card_name`. Bea's laptop (`bea-laptop`) is her second computer, which holds its own key and none of Bea's. The cases hold an invitation that Bea's seed opens and her laptop's seed opens too, one made before the laptop was approved (`no-wrap` for the laptop), Cai's seed (`no-wrap`), 17 wraps and 18, two wraps for one key, no wrap for Bea's own key, wraps made as a content key's are, a wrap that names Bea's key over a box made for Cai's, a title of 235 characters that a reader cleans and cuts, a box of exactly 4,096 bytes and one of 4,097, a relay's address that carries a query, and a card that isn't the sender's. |
 
 A second implementation checks the signatures and opens the boxes in the file. It
 doesn't have to produce the same ones.
@@ -740,8 +826,18 @@ after it is a roster, which `rosters` holds.
 - **The app's use of the inbox.** The instance has the inbox, with its routes to leave
   an invitation, read one's own and delete one
   ([instance-api.md](instance-api.md), The inbox). The desktop leaves no invitation there
-  and reads none yet. Until it does, the relay's `granted` tells a person's devices of a
-  room on the relay they are connected to.
+  and reads none yet, and it asks no instance for a person's computers. Until it does,
+  the relay's `granted` tells a person's devices of a room on the relay they are
+  connected to.
+- **A computer approved after an invitation was made.** The invitation holds no wrap for
+  it, so that computer learns who sent it and for which room and can't read the rest
+  (`no-wrap`). The person's other computers open it. Nothing adds a wrap to an invitation
+  that is in an inbox already: the sender's Aleph doesn't make it again when the person
+  approves a computer, and the person's own computers don't pass its key on.
+- **A computer the person's instance hasn't seen.** `readDevices` lists the computers
+  that signed something the instance kept for the person, such as a block or a claim of
+  a name. A computer that has only read its inbox isn't in the list, so a sender makes
+  no wrap for it.
 - **Taking a decline back.** A decline is kept on the computer that said it and writes
   nothing (`docs/plans/network-1-people.md`, What it taught, item 12).
 - **A publish grant's removal (SN7)** and the owner passing the node's key to another
