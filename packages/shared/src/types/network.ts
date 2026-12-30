@@ -43,6 +43,8 @@ export type NetworkAction =
   | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
   /** Changes what someone in `node` may do, for its owner. */
   | { do: 'role'; node: string; person: PublicKeyHex; role: MemberRole }
+  /** Takes someone out of `node`, for its owner. They keep a copy as it is now, and later changes stop reaching them. */
+  | { do: 'remove'; node: string; person: PublicKeyHex }
   /** The word on a node that waits, by its room. The sender hears nothing of a no. */
   | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
   | { do: 'unblock'; person: PublicKeyHex }

@@ -65,6 +65,8 @@ export interface NodeHost {
   pump: (node: LiveNode) => void
   /** What a device does for the room's other members (`node-duties.ts`). */
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
+  /** Where this person stands in the room after what was heard, and what the owner's computer owes it (`standing.ts`). `refused`: the relay turned this computer's follow away. */
+  stand: (node: LiveNode, refused: boolean) => Promise<void>
   /** A change `person` made arrived: they have the node (`accepted.ts`). */
   took: (node: LiveNode, person: PublicKeyHex) => void
   /** A joined node's document holds its rows: they are made in the index (`join.ts`). */
@@ -102,6 +104,8 @@ export class LiveNode {
   ownerWrapsRefused = false
   /** This computer said on this line that the node is here (`accepted.ts`). */
   greeted = false
+  /** The relay said on this line that it sent everything it stored: where this person stands in the room is read only then (`standing.ts`). */
+  caughtUp = false
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
   sending: Promise<void> = Promise.resolve()
   /** The rows the node was shared with as the jobs process cut them, while its first checkpoint isn't written (`seed-cut.ts`). */
@@ -228,6 +232,8 @@ export class LiveNode {
     client.start()
     // What a quit or a crash left unsent counts as one change, from now.
     this.unsent.note(Object.keys(this.state.own), this.document.counters(), this.state.own)
+    // A key a stop left in the log alone is opened before anything is sealed.
+    void this.enqueue(() => this.host.stand(this, false))
     this.host.pump(this)
   }
 
@@ -240,8 +246,14 @@ export class LiveNode {
   private async take(event: RelayEvent): Promise<void> {
     if (event.type === 'control') await this.takeControl(event)
     else if (event.type === 'record') await this.takeRecord(event)
-    else if (event.type === 'error') this.host.note('relay', event.code)
-    else await this.host.duty(this, event)
+    else if (event.type === 'error') {
+      this.host.note('relay', event.code)
+      // A follow the relay refused: what it handed over before says whether this person was taken out.
+      if (event.code === 'not-allowed') await this.host.stand(this, true)
+    } else if (event.type === 'caught-up') {
+      this.caughtUp = true
+      await this.host.stand(this, false)
+    } else await this.host.duty(this, event)
   }
 
   private async takeControl(event: Extract<RelayEvent, { type: 'control' }>): Promise<void> {
@@ -254,6 +266,7 @@ export class LiveNode {
     this.settleRole()
     this.save()
     await this.drain()
+    await this.host.stand(this, false)
     this.host.pump(this)
   }
 

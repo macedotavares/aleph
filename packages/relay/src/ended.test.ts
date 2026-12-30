@@ -4,7 +4,7 @@
 // and it hands someone who was removed, or who left, the signed document that says so, since a
 // device believes the room's key and never the relay's refusal alone. Every value is invented.
 
-import { makeMemberLeave, makeMemberRemoval } from '@aleph/identity'
+import { makeEpoch, makeMemberLeave, makeMemberRemoval } from '@aleph/identity'
 import { afterEach, describe, expect, it } from 'vitest'
 import { anaDesktop, bea as beaPerson, beaLaptop, caiLaptop, tripPlan } from './test-support/parties.js'
 import { AT, connect, grantOf, nextId, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
@@ -89,5 +89,16 @@ describe('a former member who asks to follow', () => {
     const cai = await device(caiLaptop)
     cai.send({ type: 'follow', room, control: 0, record: 0 })
     expect((await cai.drain()).map((m) => m.type)).toEqual(['error'])
+  })
+})
+
+describe('a new epoch', () => {
+  it('is the one after the room’s own: a second of the same number, and one that skips ahead, are refused', async () => {
+    const ana = await roomWithBea()
+    const epoch = (n: number) => ({ type: 'put-control' as const, id: nextId(), room, control: makeEpoch(tripPlan.seed, { epoch: n, at: AT + 10 * 60_000 }) })
+    expect(await ana.ask(epoch(2))).toMatchObject({ type: 'error', code: 'stale-epoch' })
+    expect(await ana.ask(epoch(1))).toMatchObject({ type: 'ack', n: 3 })
+    expect(await ana.ask(epoch(1))).toMatchObject({ type: 'error', code: 'stale-epoch' })
+    expect(await ana.ask(epoch(2))).toMatchObject({ type: 'ack', n: 4 })
   })
 })

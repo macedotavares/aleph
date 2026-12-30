@@ -98,6 +98,8 @@ export interface NodeState {
   waiting?: true
   /** On an owner's computer, the people named whose Aleph said the node is theirs (`accepted.ts`). */
   accepted?: PublicKeyHex[]
+  /** The epoch this computer started that still waits for its checkpoint under the new key (D27, `removal.ts`). */
+  rekeyed?: number
 }
 
 /** A request to join that waits for its owner's answer (D32). The request is what the relay was sent, and holds no secret. */

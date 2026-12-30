@@ -33,13 +33,13 @@ import {
 import type { Database } from 'better-sqlite3'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
-import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { sharedRoomOf } from '../db/shared-rows.js'
 import { asSharing, sharedNodeOf } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
 import { tookIt } from './accepted.js'
+import { Endings } from './endings.js'
 import { Joins, landJoin } from './join.js'
-import { LineWatch, type SystemSignals } from './line-watch.js'
+import { LineWatch } from './line-watch.js'
 import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
@@ -56,59 +56,19 @@ import {
   type NodeKeys,
   type NodeState,
 } from './node-store.js'
-import { LiveNode, type NodeHost, type SharingEvent } from './node.js'
+import { LiveNode, type NodeHost } from './node.js'
 import { People } from './people.js'
-import { relayClient, type Dial, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { relayClient, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode } from './rows.js'
+import type { SharingDeps } from './service-deps.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
+import { standing } from './standing.js'
 import { openSharedDocument, peersIn } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
 import { laterBy, offerVersions } from './versions.js'
 
 export type { SharingEvent } from './node.js'
-
-export interface SharingDeps {
-  /** Sharing is on in this run (`gate.ts`). */
-  on: boolean
-  /** The identity service's actor: this computer as it signs, null when it can't. */
-  actor: () => Promise<Actor | null>
-  /** The open workspace's context, null with none open. */
-  getCtx: () => Ctx | null
-  /** The open workspace's folder. */
-  folder: () => string | null
-  /** Whether this computer writes the folder's files now (D11). */
-  writesFiles: () => boolean
-  /** The relay new nodes are shared through, null with none set (D40). */
-  relayUrl: () => string | null
-  /**
-   * A node the workspace's document named was made in the index, from its room: the entries that
-   * place it in the outline waited for the block, and the session reads them again now. Absent,
-   * they are read at the session's next look at the folder.
-   */
-  placed?: () => void
-  /** `asWindow(NO_WINDOW, fn)`, handed in because this folder imports nothing of `ipc`. */
-  asNoWindow: <T>(fn: () => T) => T
-  /** Tells the windows the index changed. */
-  announce: () => void
-  /** Sends an event to the windows. */
-  emit: (event: SharingEvent) => void
-  /** The jobs process's host, which builds the document of a node of many rows (`share.ts`); absent, every node is built here. */
-  jobs?: () => WorkspaceJobs | null
-  /** The rows from which a node's whole-document work leaves the main process's one go, where a test asks for fewer than `BIG_NODE_ROWS`. */
-  bigFrom?: number
-  clock?: () => number
-  dial?: Dial
-  wait?: Wait
-  /** What the system says of this computer's line out; absent in a test that needs none. */
-  system?: SystemSignals
-  /**
-   * Where the people this person met are kept, and their instance: the domain a handle with none is on, and whether this
-   * person holds a handle there, by which others can share with them.
-   */
-  people: { dir: string; home: () => string; held: () => boolean; fetch: typeof fetch }
-  /** Where a note goes: the console's warning, unless a test takes it. */
-  log?: (line: string) => void
-}
+export type { SharingDeps } from './service-deps.js'
 
 /** How long the removals this computer knows are read once for. */
 const REMOVALS_MS = 10_000
@@ -167,6 +127,8 @@ export class SharingService {
   private readonly clock: () => number
   private readonly wait: Wait
   private readonly lines: LineWatch | null
+
+  private readonly endings = new Endings({ nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>() })
 
   constructor(private readonly deps: SharingDeps) {
     this.clock = deps.clock ?? Date.now
@@ -376,6 +338,7 @@ export class SharingService {
         if (relay !== null) this.attached?.joins.find(node, room, relay)
       },
       drop: (node) => this.drop(node),
+      end: (action) => this.endings.act(action),
       changed: () => {
         this.deps.emit({ kind: 'changed' })
       },
@@ -526,6 +489,7 @@ export class SharingService {
       },
       pump,
       duty,
+      stand: standing(() => undefined),
       took: tookIt,
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,

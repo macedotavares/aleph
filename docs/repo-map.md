@@ -16,7 +16,7 @@ Showing 50 of 1230, most imported first.
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 77 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 79 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -127,6 +127,7 @@ Showing 25 of 134, most imported first.
 - `signingBytes` (function) packages/identity/src/shapes.ts, 8 files
 - `checkSignedProfile` (function) packages/identity/src/profile.ts, 7 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
+- `roleOf` (function) packages/identity/src/shared-node.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
@@ -136,7 +137,6 @@ Showing 25 of 134, most imported first.
 - `makeProfile` (function) packages/identity/src/profile.ts, 4 files
 - `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
 - `requestWordOf` (function) packages/identity/src/recovery.ts, 4 files
-- `roleOf` (function) packages/identity/src/shared-node.ts, 4 files
 - `signProfile` (function) packages/identity/src/profile.ts, 4 files
 - `AuthoredKind` (interface) packages/identity/src/acts-for.ts, 3 files
 - `PURPOSES` (const) packages/identity/src/shapes.ts, 3 files
@@ -212,9 +212,9 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2445, most imported first.
+Showing 60 of 2454, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 188 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
@@ -243,12 +243,14 @@ Showing 60 of 2445, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
+- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 10 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 10 files
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
+- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 9 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 9 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 9 files
@@ -263,7 +265,6 @@ Showing 60 of 2445, most imported first.
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
-- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 8 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 8 files
 - `WorkspaceJobs` (interface) packages/desktop/electron/main/workspace-jobs.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
@@ -273,7 +274,6 @@ Showing 60 of 2445, most imported first.
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
-- `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 8 files
 
 ## packages/desktop/src
 

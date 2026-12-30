@@ -48,7 +48,7 @@ import {
   type SharedInvitation,
 } from '@aleph/shared'
 import { heardHere } from './accepted.js'
-import { headedFrame, openPresence, readHeadedFrame, sealPresence } from './envelope.js'
+import { controlOf, headedFrame, openPresence, readHeadedFrame, sealPresence } from './envelope.js'
 import type { LiveNode } from './node.js'
 import { writeNodeKeys, type KeptInvitation } from './node-store.js'
 import type { RelayEvent } from './relay-client.js'
@@ -206,6 +206,22 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   host.pump(node)
 }
 
+/**
+ * Whether the owner gave `person` the key of `epoch`: a wrap for their own key that a device of the owner's signed,
+ * in the room's log. The owner always may. A member's device wraps a key for another device only then (D26).
+ */
+function mayHaveKey(node: LiveNode, person: PublicKeyHex, epoch: number): boolean {
+  const owner = node.roster()?.owner
+  if (owner === undefined) return false
+  if (person === owner) return true
+  return [...node.state.controls.map((held) => held.control), ...node.state.pending].some((control) => {
+    const wrap = 'wrap' in control ? control.wrap : undefined
+    if (wrap?.kind !== 'person' || wrap.to !== person || wrap.epoch !== epoch) return false
+    const check = controlOf(control, node.room, node.host.removals())
+    return check.ok && check.person === owner
+  })
+}
+
 /** The content key wrapped for each member's device the relay says lacks it (D26), when this computer holds that epoch's key. */
 async function answerNeedsWrap(node: LiveNode, epoch: number, devices: readonly DeviceStatement[]): Promise<void> {
   const { state, keys, host } = node
@@ -219,7 +235,8 @@ async function answerNeedsWrap(node: LiveNode, epoch: number, devices: readonly 
     // The statements come from the relay: each is read as a device's only once its form and signature hold.
     if (!verifyStatement(statement) || (statement as { purpose: unknown }).purpose !== 'device') continue
     const { issuer: person, subject: device } = statement
-    if (roleOf(roster, person) === null) continue
+    // Only someone the owner gave this epoch's key: a relay that kept a removal from this computer gets no key for whoever was removed (`removal.ts`).
+    if (roleOf(roster, person) === null || !mayHaveKey(node, person, epoch)) continue
     if (removed.has(device) || have.has(`${device}:${String(epoch)}`)) continue
     state.pending.push(await host.actor.wrap({ room: state.room, to: device, kind: 'device', epoch, epochKey: key }))
     have.add(`${device}:${String(epoch)}`)

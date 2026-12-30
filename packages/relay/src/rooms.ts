@@ -155,8 +155,8 @@ function wrapNoteOf(doc: unknown): { epoch: number; recipient: PublicKeyHex; kin
 /**
  * Adds a control document to `room`'s log: a grant, a removal, an epoch, a leave or a wrap
  * that passes its check (D24 to D27), put by whom `mayPutControl` allows. A grant to someone
- * new is held to the room's members, and every document to the room's bytes. A grant answers
- * the person's knock in the same write.
+ * new is held to the room's members, and every document to the room's bytes. An epoch is the
+ * one after the room's own. A grant answers the person's knock in the same write.
  */
 export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<{ n: number; records: number; purpose: ControlPurpose }> {
   const found = roomOf(ctx, room)
@@ -174,6 +174,10 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   const subject = (doc as { subject?: PublicKeyHex }).subject
   if (check.purpose === 'member-grant' && subject !== undefined && !isMember(roster, subject) && (roster?.members.length ?? 0) >= limits.members) {
     return refuse('too-many-members', `A room has at most ${limits.members} members here.`)
+  }
+  // An epoch follows the room's own, one at a time: of two of the owner's computers that start one at the same moment, the first holds.
+  if (check.purpose === 'epoch' && (doc as { epoch: number }).epoch !== (roster?.epoch ?? 0) + 1) {
+    return refuse('stale-epoch', 'An epoch document starts the epoch after the room’s own.')
   }
   const bytes = bytesOf(doc)
   if (row.bytes + bytes.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)

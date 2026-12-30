@@ -23,8 +23,8 @@
 // Changing what someone may do is one more statement about them, signed like
 // the first (step 1d). It takes no new content key, since they go on reading:
 // from its place in the room's log on, the relay and every member's Aleph
-// refuse what someone who can view writes. Taking a person out of a node isn't
-// here: it waits for the owner's numbered controls (step 1a.2) and SN4.
+// refuse what someone who can view writes. Taking a person out of a node is
+// `endings.ts`'s (SN4 step 3).
 
 import { makeMemberGrant } from '@aleph/identity'
 import {
@@ -48,6 +48,9 @@ import type { LiveNode } from './node.js'
 import type { People } from './people.js'
 import { labelsOf } from './projection.js'
 
+/** What ends someone's time in a node. */
+export type EndingAction = Extract<NetworkAction, { do: 'remove' }>
+
 /** The relay's word that a room's owner named this person. */
 export type Granted = Extract<RelayServerMessage, { type: 'granted' }>
 
@@ -64,6 +67,8 @@ export interface NetworkHost {
   follow: (word: Granted) => void
   /** Takes a node that waits off this computer: it stops, and its files go. */
   drop: (node: LiveNode) => Promise<void>
+  /** Takes someone out of a node (`endings.ts`). */
+  end: (action: EndingAction) => Promise<NetworkAnswer>
   changed: () => void
 }
 
@@ -104,10 +109,11 @@ export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: 
  * The time a statement about `person` is signed at: past every one before it. Of two about one person the later holds,
  * their times are whole seconds, and another of the owner's computers may have a clock ahead of this one.
  */
-function timeOver(node: LiveNode, person: PublicKeyHex): number {
-  const before = [...node.state.controls.map(({ control }) => control), ...node.state.pending].flatMap((control) =>
-    'subject' in control && 'issued_at' in control && control.subject === person ? [Date.parse(control.issued_at) + 1000] : [],
-  )
+export function timeOver(node: LiveNode, person: PublicKeyHex): number {
+  const before = [...node.state.controls.map(({ control }) => control), ...node.state.pending].flatMap((control) => {
+    if ('leave' in control) return control.leave.person === person ? [Date.parse(control.leave.left_at) + 1000] : []
+    return 'subject' in control && 'issued_at' in control && control.subject === person ? [Date.parse(control.issued_at) + 1000] : []
+  })
   return Math.max(node.host.clock(), ...before)
 }
 
@@ -179,6 +185,7 @@ export class Network {
   private change(action: Exclude<NetworkAction, { do: 'find' }>): NetworkAnswer | Promise<NetworkAnswer> {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
+    if (action.do === 'remove') return this.host.end(action)
     return action.do === 'unblock' ? this.unblock(action.person) : this.answer(action)
   }
 
