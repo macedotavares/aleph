@@ -4,6 +4,7 @@
 // its shared names read from the open's context (`./context.ts`).
 import { join } from 'node:path'
 import { namedByLayout, splitWrittenMark } from '@aleph/org'
+import type { WorkspaceDocument } from '../document/document.js'
 import { DocumentFolder } from '../document/folder.js'
 import { lineageOf } from '../document/lineage.js'
 import { rejoinedMark } from '../document/rejoined-mark.js'
@@ -18,6 +19,8 @@ export function installRole(s: SessionOpen): void {
   s.predecessor = null
   /** The role's hand-over under way (E103): History's versions going into the folder's copy, and whether they are named. */
   let handing: { versions: Promise<void> | null; done: boolean; toLog: boolean } | null = null
+  /** Whether the index holds what a writer had heard: each log that far, and what a whole base holds that no log brought here (#2244). */
+  const indexHolds = (heard: Parameters<WorkspaceDocument['holds']>[0]): boolean => s.document === null || (s.document.holds(heard) && !s.document.baseWaits())
   const roleHooks: RoleHooks = {
     // The role given up to a computer used later, in phases (E103,
     // docs/plans/e103-role-handover.md), the process held by none: this
@@ -133,7 +136,7 @@ export function installRole(s: SessionOpen): void {
         const version = s.history.checkVersion(tenure.history)
         if (version !== true) return version === 'reading' ? 'reading' : false
       }
-      return s.document === null || s.document.holds(tenure.heard)
+      return indexHolds(tenure.heard)
     },
     took: (from) => {
       s.predecessor = from
@@ -209,7 +212,7 @@ export function installRole(s: SessionOpen): void {
     const by = s.role.namedBy(blob)
     if (s.ownBlobs.has(blob) || by?.own === true) return 'take'
     if (by === null) return 'tell'
-    return s.role.writing && (s.document === null || s.document.holds(by.heard)) ? 'take' : 'keep'
+    return s.role.writing && indexHolds(by.heard) ? 'take' : 'keep'
   }
   /**
    * Puts the copy at `path` in the Trash, once for the file as `known` read it:

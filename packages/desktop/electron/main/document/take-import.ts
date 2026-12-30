@@ -17,6 +17,7 @@
 import { join } from 'node:path'
 import type { DocumentEntry, OpeningProgress } from '@aleph/shared'
 import { nameChanges, noNames } from './applier.js'
+import { missedRecords, missedTaken } from './base-look.js'
 import { newPeer } from './device.js'
 import { DocumentFolder, type DocumentRecord, type LogFile } from './folder.js'
 import { sameSeed } from './lineage.js'
@@ -134,9 +135,10 @@ export function runTakeImport(job: TakeImportJob, progress: (p: OpeningProgress)
     const peers = new Map<string, string>()
     let records = 0
     let bytes = 0
-    for (const read of unheardLogs(folder, store)) {
-      const { device } = read
-      for (const [b, update] of read.records) {
+    // And what a base holds that no log brought (#2244).
+    const missed = missedRecords(folder, store)
+    const bring = (device: string, updates: readonly DocumentRecord[]): void => {
+      for (const [b, update] of updates) {
         const list = byBucket.get(b)
         if (list === undefined) byBucket.set(b, [update])
         else list.push(update)
@@ -147,11 +149,16 @@ export function runTakeImport(job: TakeImportJob, progress: (p: OpeningProgress)
         meta.partialStartVersionVector.free()
         meta.partialEndVersionVector.free()
       }
-      heard.push([device, read.log, read.heard])
     }
+    for (const read of unheardLogs(folder, store)) {
+      bring(read.device, read.records)
+      heard.push([read.device, read.log, read.heard])
+    }
+    if (missed !== null) bring(missed.by, missed.records)
     if (byBucket.size === 0) {
       store.transaction(() => {
         for (const [device, log, h] of heard) store.setHeard(device, log.day, h)
+        missedTaken(store, missed)
       })
       return { imported: false, records: 0, bytes: 0 }
     }
@@ -189,6 +196,7 @@ export function runTakeImport(job: TakeImportJob, progress: (p: OpeningProgress)
       }
       store.setMeta(TAKING_META, JSON.stringify(record))
       for (const [device, log, h] of heard) store.setHeard(device, log.day, h)
+      missedTaken(store, missed)
     })
     return { imported: true, records, bytes }
   } finally {

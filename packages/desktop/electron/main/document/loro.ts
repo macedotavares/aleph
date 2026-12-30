@@ -27,3 +27,17 @@ export function wasmBytes(): number {
   const glue = require(join(dirname(require.resolve('loro-crdt')), 'loro_wasm.js')) as { __wasm: { memory: { buffer: ArrayBuffer } } }
   return glue.__wasm.memory.buffer.byteLength
 }
+
+/** The version an update or a snapshot reaches: each peer's operations it goes up to. */
+export function versionIn(bytes: Uint8Array): Map<Loro.PeerID, number> {
+  const meta = loro.decodeImportBlobMeta(bytes, false)
+  const version = meta.partialEndVersionVector.toJSON()
+  meta.partialStartVersionVector.free()
+  meta.partialEndVersionVector.free()
+  return version
+}
+
+/** Whether a version reaches every operation up to `to`. */
+export function reaches(version: ReadonlyMap<Loro.PeerID, number>, to: ReadonlyMap<Loro.PeerID, number>): boolean {
+  return [...to].every(([peer, end]) => (version.get(peer) ?? 0) >= end)
+}
