@@ -16,8 +16,9 @@ import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingTo
  * row, in the portal a link to a node has (docs/plans/keep-page.md, The
  * kept page is its link's), on while it shows, and neither on the page it
  * keeps, whose own Address is a plain link there (your answer, 2026-11-18);
- * the card's switch, Show or Remove preview; Edit link; and on a link with
- * a label, Remove link, which leaves the label as plain text (#113).
+ * the card's switch, Show or Remove preview; Edit link; and Remove link,
+ * which leaves the label as plain text (#113), an address in the code style
+ * (#2292).
  * Icons with their names in the tooltips, as the formatting toolbar's (your
  * answer, 2026-11-17). Each press hands on to what it opens, so the toolbar
  * goes with it (`onDone`), the caret left after the pill.

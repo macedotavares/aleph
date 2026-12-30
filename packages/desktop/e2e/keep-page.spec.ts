@@ -131,12 +131,12 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`,
     await gotoSection(page, 'Notebook')
     // Keep page is the link's toolbar's (docs/plans/web-link-pill.md), a card under the row or none.
     await page.locator('.block-editor-input .auto-link').first().click()
-    await expect(linkBar(page).locator('button')).toHaveCount(5)
+    await expect(linkBar(page).locator('button')).toHaveCount(6)
     expect(
       await linkBar(page)
         .locator('button')
         .evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))),
-    ).toEqual(['Open link', 'Copy address', 'Keep page', 'Show preview', 'Edit link'])
+    ).toEqual(['Open link', 'Copy address', 'Keep page', 'Show preview', 'Edit link', 'Remove link'])
     await linkBar(page).locator('[data-action="link.keep"]').click()
     const panel = page.locator('.web-embed-keep-panel')
     const archive = panel.getByLabel('Send to the Wayback Machine')
@@ -283,7 +283,7 @@ ${drawer(ROW)}`)
       await linkBar(page)
         .locator('button')
         .evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))),
-    ).toEqual(['Open link', 'Copy address', 'Hide page', 'Show preview', 'Edit link'])
+    ).toEqual(['Open link', 'Copy address', 'Hide page', 'Show preview', 'Edit link', 'Remove link'])
     await pageButton.click()
     await expect(portal).toHaveCount(0)
     // Alt+click on the link shows it too, as on a link to a node.

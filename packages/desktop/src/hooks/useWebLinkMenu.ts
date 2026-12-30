@@ -116,7 +116,7 @@ export function useWebLinkMenu({ divRef, soleLink, keepLink, editLink, preview, 
       if (pill !== null) editLink(pill)
     }),
   )
-  // A link with a label, back to plain text (#113), as the toolbar's Remove link.
+  // Back to plain text (#113), an address as code (#2292), as the toolbar's Remove link.
   if (removableLink(unlinkable)) linkItems.push(entry('link_dismiss', 'Remove link', () => void removeLink(unlinkable)))
   return { readLink, linkItems }
 }

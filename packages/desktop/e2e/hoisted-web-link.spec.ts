@@ -278,12 +278,12 @@ test('a right-click on a web link in a page title offers the link’s own group 
     await saved(ws, 'read the kept page now')
     await expect(link).toHaveCount(0)
 
-    // A title that is one address alone: a press on the link has the group, with no Remove link.
+    // A title that is one address alone: a press on the link has the group, Remove link among it, which leaves the address as code (#2292).
     await page.locator(`${main} .breadcrumb-bar .crumb`).first().click()
     await hoist(page, BARE, 'https://example.com/bare')
     await title(page).locator('.auto-link, .web-link').click({ button: 'right' })
     await expect(items.first()).toHaveText('Open link')
-    await expect(items.filter({ hasText: 'Remove link' })).toHaveCount(0)
+    await expect(items.filter({ hasText: 'Remove link' })).toHaveCount(1)
   } finally {
     await ws.close()
   }

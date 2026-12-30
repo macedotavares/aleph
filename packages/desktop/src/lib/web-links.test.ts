@@ -43,7 +43,9 @@ describe('reading a web link', () => {
   })
 
   it('is drawn as one piece, its label in it, its address and site kept for a click and its icon', () => {
-    expect(renderLinksHTML(LINK)).toMatch(/^<span class="web-link" contenteditable="false" data-href="https:\/\/example.com\/a" data-site="example.com" title="[^"]*"><span class="web-link-label">the site<\/span><\/span>$/u)
+    expect(renderLinksHTML(LINK)).toMatch(
+      /^<span class="web-link" contenteditable="false" data-href="https:\/\/example.com\/a" data-site="example.com" title="[^"]*"><span class="web-link-label">the site<\/span><\/span>$/u,
+    )
     expect(renderEditorHtml(LINK)).toBe(renderLinksHTML(LINK))
     expect(renderLinksHTML('see www.x.org')).toContain('<span class="auto-link" contenteditable="false" data-href="https://www.x.org" data-site="x.org"')
   })
@@ -180,5 +182,36 @@ describe('linking a selection', () => {
     expect(unlinkSelection(el)).toBe('changed')
     expect(serializeEditorDOM(el)).toBe('see *the site* now')
     expect(unlinkSelection(el)).toBe('refused')
+  })
+
+  it('leaves an address in the code style, written bare or as a label, so it stays text (backlog #2292)', () => {
+    const bare = editor('see https://example.org here')
+    expect(bare.querySelector('.auto-link')).not.toBeNull()
+    select(bare, 4, 4 + 'https://example.org'.length)
+    expect(unlinkSelection(bare)).toBe('changed')
+    expect(serializeEditorDOM(bare)).toBe('see ~https://example.org~ here')
+    expect(bare.querySelector('.auto-link')).toBeNull()
+    // The selection ends after the code's closing mark, so the caret set there types plain text.
+    expect(window.getSelection()?.toString()).toBe('`https://example.org`')
+    expect(syncAutoLinks(bare, null)).toBe(false)
+
+    const labelled = editor('see [[https://example.com/a][example.com/a]] here')
+    setCursorAt(labelled, 6)
+    expect(unlinkSelection(labelled)).toBe('changed')
+    expect(serializeEditorDOM(labelled)).toBe('see ~example.com/a~ here')
+
+    // Words around an address in a label stay plain.
+    const words = editor('see [[https://example.com/b][the docs at example.com]] now')
+    setCursorAt(words, 6)
+    expect(unlinkSelection(words)).toBe('changed')
+    expect(serializeEditorDOM(words)).toBe('see the docs at ~example.com~ now')
+
+    // The caret inside a bare address reaches it; text with no link or address refuses.
+    const caret = editor('go to example.org today')
+    setCursorAt(caret, 9)
+    expect(unlinkSelection(caret)).toBe('changed')
+    expect(serializeEditorDOM(caret)).toBe('go to ~example.org~ today')
+    setCursorAt(caret, 2)
+    expect(unlinkSelection(caret)).toBe('refused')
   })
 })

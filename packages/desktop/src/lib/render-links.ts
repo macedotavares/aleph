@@ -125,6 +125,49 @@ export function splitUrlSegments(text: string): Array<{ kind: 'text' | 'url'; va
   return out
 }
 
+/** A character of an editor's text as its selection edits read it: its offset, and whether it is code. */
+export interface TextChar {
+  kind: 'char'
+  ch: string
+  code: boolean
+  at: number
+}
+
+/**
+ * Each address in the plain text of `units` that a range reaches (`reaches`,
+ * by offset and length), made code: as plain text it would be a link again
+ * at once, which Remove link undoes (#2292). Gives how an offset moves, since
+ * each code span adds a mark before its text and one after it; null when no
+ * address was reached. Code and anything but a character end a run of text.
+ */
+export function codeAddresses(units: ReadonlyArray<TextChar | { kind: 'island' }>, reaches: (at: number, len: number) => boolean): ((at: number) => number) | null {
+  const spans: Array<readonly [number, number]> = []
+  let run: TextChar[] = []
+  const close = () => {
+    let i = 0
+    for (const segment of splitUrlSegments(run.map((c) => c.ch).join(''))) {
+      const part: TextChar[] = []
+      for (let length = 0; length < segment.value.length && i < run.length; i++) {
+        const c = present(run[i])
+        part.push(c)
+        length += c.ch.length
+      }
+      const first = part[0]
+      const last = part.at(-1)
+      if (segment.kind !== 'url' || first === undefined || last === undefined || !reaches(first.at, last.at + 1 - first.at)) continue
+      for (const c of part) c.code = true
+      spans.push([first.at, last.at + 1])
+    }
+    run = []
+  }
+  for (const u of units) {
+    if (u.kind === 'char' && !u.code) run.push(u)
+    else close()
+  }
+  close()
+  return spans.length === 0 ? null : (at) => spans.reduce((n, [from, to]) => n + (at > from ? 1 : 0) + (at >= to ? 1 : 0), at)
+}
+
 /** Render a plain-text string as HTML, each address in it a web link's
  * pill (`autoLinkHtml`). Non-URL text is HTML-escaped. */
 export function linkifyTextToHtml(text: string): string {
