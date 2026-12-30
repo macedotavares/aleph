@@ -133,7 +133,7 @@ test('the gestures', async () => {
       },
     })
 
-    // Writing, on the day.
+    const beforeWriting = s.text() // Writing, on the day; its rows go after `restore it`, as FX2's do, so the paste meets the day a probe meets (#1911).
     const onDay = async () => {
       await openUrl(s, `aleph://id/${t.day.id}`)
       await pause(s.page, 1500)
@@ -225,6 +225,7 @@ test('the gestures', async () => {
     await step('restore it', async () => {
       await s.page.locator('.trash-entry').first().getByRole('button', { name: 'Restore' }).click()
     }, { prepare: () => gotoSection(s.page, 'Trash') })
+    await takeAwayMade(s, beforeWriting, "The writing steps' rows")
     // The node the most values name (E22, E39, EA15b part 9), three
     // gestures: its page, which lists its holders in References; End, which
     // on the Mac scrolls the page to its end, through every row of its
