@@ -74,7 +74,7 @@ Showing 3 of 3, most imported first.
 
 Showing 40 of 146, most imported first.
 
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 31 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 32 files
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 22 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
@@ -277,7 +277,7 @@ Showing 60 of 2495, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2621, most imported first.
+Showing 60 of 2622, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -324,12 +324,12 @@ Showing 60 of 2621, most imported first.
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
 - `createRowAt` (function) packages/desktop/src/lib/new-row.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
+- `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 12 files
 - `useWritingMode` (function) packages/desktop/src/contexts/WritingModeContext.tsx, 12 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
-- `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `Command` (type) packages/desktop/src/services/history/types.ts, 10 files

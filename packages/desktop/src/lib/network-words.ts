@@ -45,8 +45,12 @@ function ownerName(node: SharedNodeDetails): string {
   return owner?.name ?? (owner === undefined ? null : fullHandle(owner)) ?? 'Someone without a name'
 }
 
-/** At the end of a row in With me: who shares the node, and what this person may do in it. */
-export const withMeLine = (node: SharedNodeDetails): string => `${ownerName(node)} · ${ROLE_WORDS[node.role]}`
+/** Said of a node someone shares with this person that their outline holds nowhere. */
+const NOT_IN_OUTLINE = 'Not in your outline'
+
+/** Over a row in With me and under the node's title: who shares it, what this person may do in it, and whether their outline holds it nowhere. */
+export const withMeLine = (node: SharedNodeDetails, notPlaced = false): string =>
+  `${ownerName(node)} · ${ROLE_WORDS[node.role]}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
 
 /** The toast when the owner took away the right to edit while this person's caret was in the node. */
 export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(node)} changed what you can do here. You can view this node now, not edit it.`
