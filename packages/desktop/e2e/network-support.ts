@@ -4,7 +4,7 @@
 
 import { expect } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { BEA, sharingEnv, showTrip, startRelay, tripRow } from './shared-node-support.js'
+import { BEA, sharingEnv, showTrip, startRelay, tripRow, type Relay } from './shared-node-support.js'
 import { launchWith, type Workspace } from './workspace.js'
 
 export const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
@@ -16,6 +16,8 @@ export const countOf = (page: Page): Locator => page.locator('.network-count')
 
 export interface Stand {
   open: (org: string) => Promise<Workspace>
+  /** The instance, which gives handles, keeps the inboxes and runs the relay. */
+  relay: Relay
 }
 
 /** Runs `body` with an instance, its relay and the copies it opens, and stops them all after. */
@@ -24,6 +26,7 @@ export async function withStand(body: (stand: Stand) => Promise<void>): Promise<
   const opened: Workspace[] = []
   try {
     await body({
+      relay,
       open: async (org) => {
         const ws = await launchWith(org, { env: sharingEnv(relay) })
         opened.push(ws)

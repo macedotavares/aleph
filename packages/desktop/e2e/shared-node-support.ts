@@ -134,6 +134,14 @@ export async function makeIdentity(page: Page, clipboard: 'kept' | 'system' = 'k
   await dialogOf(page).getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE)
   await dialogOf(page).getByLabel('Type it again', { exact: true }).fill(PASSPHRASE)
   await dialogOf(page).getByRole('button', { name: 'Continue', exact: true }).click()
+  await checkSheet(page)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.settings-pane')).toHaveCount(0)
+}
+
+/** The recovery sheet the window shows, read, then the words its check asks for typed, and Confirm. */
+export async function checkSheet(page: Page): Promise<void> {
   await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Your recovery sheet', { timeout: 20_000 })
   const words = (await dialogOf(page).locator('.recovery-sheet-text').allInnerTexts()).map((w) => w.trim())
   await dialogOf(page).getByRole('button', { name: 'Continue', exact: true }).click()
@@ -145,9 +153,6 @@ export async function makeIdentity(page: Page, clipboard: 'kept' | 'system' = 'k
       .getByLabel(`Word ${place}`, { exact: true })
       .fill(present(words[place - 1]))
   await dialogOf(page).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(dialogOf(page)).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.settings-pane')).toHaveCount(0)
 }
 
 /** Takes `handle` on the relay's instance for whoever `page` is, which sharing a node of their own needs; a first Share… then opens its window. */

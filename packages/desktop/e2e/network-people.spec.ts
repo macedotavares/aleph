@@ -1,23 +1,26 @@
 // Sharing a node with a person (docs/plans/network-1-people.md, steps 1a.3, 1a.5 and 1a.6), end to end in two copies
 // of the app: Ana names Bea by her handle, which leaves an invitation in Bea's inbox at the instance; Bea's Aleph reads
 // it when she opens Network, she accepts it, and both write in the same rows; and Cai, with nothing set up, joins by an
-// invitation link with a name alone. Each test starts an instance that gives handles, keeps the inboxes and runs the
+// invitation link with a name alone, then takes his handle with his first Share…; and Network says when a person's own
+// instance can't be reached to read what was shared with them. Each test starts an instance that gives handles, keeps the inboxes and runs the
 // relay, and its copies (`network-support.ts`), and stops them after. Every name is invented.
 
 import { expect, test } from '@playwright/test'
-import { present } from '@aleph/shared'
+import { present, type HandleAnswer } from '@aleph/shared'
 import { NARROW, buttonOf, countOf, dialogOf, firstShare, group, member, squeezedRows, widen, withStand } from './network-support.js'
 import {
   ANA,
   ANA_TREE,
   BEA,
   BEA_TREE,
+  CAMPING,
   FERRY,
   MAIN,
   PASSPHRASE,
   SHARED_ROWS,
   TRIP,
   bound,
+  checkSheet,
   closeShare,
   fillJoin,
   joined,
@@ -135,8 +138,8 @@ test.describe('sharing with a person', () => {
     })
   })
 
-  test('someone with nothing set up joins by a link with a name alone, and writes', async () => {
-    await withStand(async ({ open }) => {
+  test('someone with nothing set up joins by a link with a name alone, writes, and takes a handle with their first Share…', async () => {
+    await withStand(async ({ open, relay }) => {
       const { page: a } = await open(ANA_TREE)
       const { page: c } = await open(BEA_TREE)
       await makeIdentity(a)
@@ -159,6 +162,52 @@ test.describe('sharing with a person', () => {
       await gotoSection(a, 'Network')
       await group(a, 'By me').getByRole('button', { name: 'Share…', exact: true }).click()
       await expect(member(a, 'Cai Rocha')).toContainText('Can edit')
+
+      // Cai's first Share… of a node of his own walks what joining left: the sheet's check, then his handle, in words about sharing.
+      await gotoSection(c, 'Notebook')
+      await c.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first().locator('.block-editor-input').first().click({ button: 'right' })
+      await c.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+      await expect(dialogOf(c).locator('.confirm-title')).toHaveText('Check your recovery sheet before you share?')
+      await buttonOf(c, 'Check the sheet').click()
+      await checkSheet(c)
+      await expect(dialogOf(c).locator('.confirm-title')).toHaveText('Where do you want your handle?')
+      await buttonOf(c, 'Continue').click()
+      // The name he joined with is the one his handle goes with.
+      await expect(dialogOf(c).getByLabel('Name', { exact: true })).toHaveValue('Cai Rocha')
+      await dialogOf(c).getByLabel('Handle', { exact: true }).fill('cai')
+      await buttonOf(c, 'Claim handle').click()
+      await expect(dialogOf(c).locator('.confirm-title')).toHaveText('Share Garden jobs', { timeout: 15_000 })
+      // The instance holds his name with the handle, so whoever types it reads who it is.
+      const found = (await (await fetch(`http://${relay.domain}/v1/handles/cai`)).json()) as HandleAnswer
+      expect(found.profile?.profile.name).toBe('Cai Rocha')
+    })
+  })
+
+  test('Network says when your own instance can’t be reached to read what was shared with you, and stops once it answers', async () => {
+    await withStand(async ({ open, relay }) => {
+      const { page: a } = await open(ANA_TREE)
+      await makeIdentity(a)
+      await gotoSection(a, 'Notebook')
+      await firstShare(a, a.locator(`${MAIN} .outline-item-row[data-row-block-id="${CAMPING}"]`).first(), 'Camping list', ANA, 'ana')
+      await closeShare(a)
+      const line = a.getByText(`Aleph can’t reach your instance at ${relay.domain}. Nodes people share with you show here once it can.`)
+      await a.keyboard.press('ControlOrMeta+5')
+      await expect(group(a, 'With me')).toContainText('Nodes people share with you show here.')
+      await expect(line).toHaveCount(0)
+
+      // Opening Network reads the inbox, and the read finds the instance away.
+      await relay.halt()
+      await gotoSection(a, 'Notebook')
+      await a.keyboard.press('ControlOrMeta+5')
+      await expect(line).toBeVisible({ timeout: 30_000 })
+      await expect(line).toHaveAttribute('role', 'status')
+      // Nothing of the relay is said: Ana shares no node yet.
+      await expect(a.getByText(/can’t reach the relay/)).toHaveCount(0)
+
+      await relay.resume()
+      await gotoSection(a, 'Notebook')
+      await a.keyboard.press('ControlOrMeta+5')
+      await expect(line).toHaveCount(0, { timeout: 30_000 })
     })
   })
 })
