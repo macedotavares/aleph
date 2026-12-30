@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import type { PropertyDefinition } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { localDataService } from '../services/local-data-service.js'
 import { draftToQuery, queryToDraft, type ClauseDraft, type PanelDraft, type QuerySource } from '../lib/search-draft.js'
+import { useHandOver } from './useHandOver.js'
 import { dropSearchPanel, readSearchInputs, type SearchInputs } from './search-panel-read.js'
 
 const SAVE_DEBOUNCE_MS = 250
@@ -27,20 +28,26 @@ export function useSearchDraft(blockId: string, source: QuerySource | undefined,
   // Debounced persist on every draft change after hydration.
   const saveTimer = useRef<number | null>(null)
   // The pending save itself, for the unmount below to run it at once.
-  const pendingSave = useRef<(() => void) | null>(null)
+  const pendingSave = useRef<(() => Promise<void>) | null>(null)
   // A pending save goes out on unmount. Leaving the view (the sidebar,
   // Cmd+1/2/3, a collapse) inside the 250 ms debounce cancelled it, and the
   // edit was lost (TASKS.md, 2026-09-30). Declared before the debounce
   // effect, so its cleanup runs first, while the timer is still set.
-  useEffect(() => {
-    return () => {
-      if (saveTimer.current === null) return
-      window.clearTimeout(saveTimer.current)
-      saveTimer.current = null
-      pendingSave.current?.()
-      pendingSave.current = null
-    }
+  const sendPending = useCallback((): Promise<void> | null => {
+    if (saveTimer.current === null) return null
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = null
+    const save = pendingSave.current
+    pendingSave.current = null
+    return save?.() ?? null
   }, [])
+  useEffect(
+    () => () => {
+      void sendPending()
+    },
+    [sendPending],
+  )
+  useHandOver(sendPending)
   useEffect(() => {
     if (!hydrated) return
     // Hydration itself changes `draft`, which used to schedule a save — so
@@ -53,7 +60,7 @@ export function useSearchDraft(blockId: string, source: QuerySource | undefined,
     }
     const save = () => {
       const query = draftToQuery(draft, (id) => keyById.current.get(id))
-      void (sourceRef.current?.save(query) ?? localDataService.setSearchQuery(blockId, query)).then(() => {
+      return (sourceRef.current?.save(query) ?? localDataService.setSearchQuery(blockId, query)).then(() => {
         bump(undefined, undefined, { travel: false })
       })
     }
@@ -61,7 +68,7 @@ export function useSearchDraft(blockId: string, source: QuerySource | undefined,
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null
       pendingSave.current = null
-      save()
+      void save()
     }, SAVE_DEBOUNCE_MS)
     return () => {
       if (saveTimer.current !== null) {

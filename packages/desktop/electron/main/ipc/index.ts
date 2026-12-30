@@ -93,6 +93,8 @@ export interface IpcDeps {
   /** The data folders of the channels whose workspaces this run never opens (../channel.ts). */
   refusedData: readonly string[]
   getWorkspaceStatus: () => WorkspaceStatus
+  /** Every window sends what is typed in it and not yet saved, before the workspace closes under it (../hand-over.ts). */
+  handOver: () => Promise<void>
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
   skipBaseWait: () => void
   /** Why this computer may not tell which attachments nothing names; null when it may (backlog #1353). */
@@ -420,12 +422,14 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:take_left_out_files', () => deps.takeLeftOut?.() ?? [])
   handleFromApp('aleph:take_unread_files', () => deps.takeUnread?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
-  handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>
-    { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.refusedData) },
-  )
-  handleFromApp('aleph:create_workspace', (_e, dir: string) =>
-    { createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },
-  )
+  handleFromApp('aleph:open_workspace_dir', async (_e, dir: string) => {
+    await deps.handOver()
+    openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.refusedData)
+  })
+  handleFromApp('aleph:create_workspace', async (_e, dir: string) => {
+    await deps.handOver()
+    createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir())
+  })
   handleFromApp('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   // The workspace's own settings, in its folder (docs/plans/workspace-settings.md,
   // docs/plans/v2-self-contained-workspace.md). A window reads them as it
@@ -468,14 +472,15 @@ export function registerIpc(deps: IpcDeps): void {
     }),
   )
   // Renaming the workspace renames its folder (#1694): in the session's line, after a large write ends.
-  handleFromApp('aleph:rename_workspace', (_e, name: string | null) =>
-    inTurn(() => {
+  handleFromApp('aleph:rename_workspace', async (_e, name: string | null) => {
+    await deps.handOver()
+    return inTurn(() => {
       const result = deps.renameWorkspace(typeof name === 'string' ? name : null)
       const dir = openDir()
       if (dir !== null) tellWindows(readWorkspaceSettings(dir))
       return result
-    }),
-  )
+    })
+  })
   handleFromApp('aleph:forget_recent_workspace', (_e, path: string) =>
     { forgetRecentWorkspace(deps.appDataDir, path) },
   )
