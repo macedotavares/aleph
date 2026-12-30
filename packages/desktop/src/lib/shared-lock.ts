@@ -1,18 +1,20 @@
 // A gesture a shared node refuses (docs/plans/shared-node.md, D41 and step
-// 8). In SN1 a shared node takes changes to its text alone: the main process
-// refuses a row added, moved or deleted in one (`shared-guard.ts`), and
-// whichever call it refused, the window shows its words as one toast
+// 8). Since SN2 step 4 a shared node takes changes to its text and to the
+// rows in it from someone who can edit it, and none of what SN3 brings: the
+// main process refuses a tag, a property, a note and the rest
+// (`shared-guard.ts`), and refuses every change to someone who can only view.
+// Whichever call it refused, the window shows its words as one toast
 // (`lib/ipc.ts`). What would take a person's typing first and be refused after
 // isn't offered in the window (backlog #2195): the menu's entries below, the
 // fields and values under a row, `#`, a note, and what typed characters turn a
-// row into. Enter in a bound row is refused before the row is cut.
+// row into.
 
-import { SHARED_TEXT_ONLY, SHARED_VIEW_ONLY } from '@aleph/shared'
+import { SHARED_NOT_YET, SHARED_VIEW_ONLY } from '@aleph/shared'
 import { ringRowBell } from './row-bell.js'
 import { currentToast, showToast } from './toast.js'
 
 /** The refusal's toast, once while it is up: for a gesture the window refuses itself, after ringing the row's bell, in the main process's words where it refused one. */
-export function showSharedLock(words: string = SHARED_TEXT_ONLY): void {
+export function showSharedLock(words: string = SHARED_NOT_YET): void {
   if (currentToast()?.text !== words) showToast(words)
 }
 
@@ -58,7 +60,7 @@ export function sharedTakes(id: string, inside: boolean): boolean {
 /** Whether `err` is a shared node's refusal. When it is, its toast shows, once while it is up. */
 export function toastSharedLock(err: unknown): boolean {
   // The bridge and the service put their prefixes before the words (`error-words.ts`).
-  const said = err instanceof Error ? [SHARED_TEXT_ONLY, SHARED_VIEW_ONLY].find((words) => err.message.endsWith(words)) : undefined
+  const said = err instanceof Error ? [SHARED_NOT_YET, SHARED_VIEW_ONLY].find((words) => err.message.endsWith(words)) : undefined
   if (said === undefined) return false
   showSharedLock(said)
   return true

@@ -20,7 +20,7 @@ interface TitleRowMenuArgs {
   forwardedRef: React.ForwardedRef<HTMLDivElement>
   /** The block's decoration offers a checkbox (`Decoration.task`). */
   takesTask: boolean
-  /** The title is in a shared node, whose text alone changes for now: a task's prefix stays text. */
+  /** The title is in a shared node, which takes no checkbox yet: a task's prefix stays text. */
   textOnly: boolean
   onDeleted: () => void
   /** The title's web links (`useWebLinkPill`), and its address when it is one link alone. */

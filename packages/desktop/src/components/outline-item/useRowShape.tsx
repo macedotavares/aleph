@@ -302,7 +302,7 @@ export function useRowShape(props: OutlineItemProps) {
     ringRowBell(divRef.current ?? pillSlotRef.current)
   }, [])
 
-  // In a shared node, which takes changes to its text alone for now, what the row does with a gesture for its tag or its note.
+  // In a shared node, which takes no tag or note yet, what the row does with a gesture for its tag or its note.
   const refuse = useCallback(() => {
     // Someone who can only view hears no bell (#2198): nothing in the row takes what they'd type.
     if (!readOnly) refuseInShared(divRef.current ?? pillSlotRef.current)

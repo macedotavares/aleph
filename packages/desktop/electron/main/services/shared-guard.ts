@@ -20,7 +20,7 @@
 // the Trash.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_TEXT_ONLY, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_NOT_YET, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
@@ -33,11 +33,11 @@ interface Db {
 }
 
 /** What a refused gesture says: the toast's words, which the window matches (`src/lib/shared-lock.ts`). */
-export { SHARED_TEXT_ONLY }
+export { SHARED_NOT_YET }
 
 /** Refuses a gesture on `ids`, in the words for what this person may do: someone who can only view one of them is told that. */
 function refuse(db: Database, ...ids: string[]): never {
-  throw AppError.invalidInput(ids.some((id) => sharedLockOf(db, id) === 'none') ? SHARED_VIEW_ONLY : SHARED_TEXT_ONLY)
+  throw AppError.invalidInput(ids.some((id) => sharedLockOf(db, id) === 'none') ? SHARED_VIEW_ONLY : SHARED_NOT_YET)
 }
 
 /**

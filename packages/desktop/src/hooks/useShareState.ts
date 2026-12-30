@@ -38,7 +38,7 @@ export async function refreshShareState(ids: readonly string[]): Promise<void> {
 /** Whether `id` sits inside a shared node, as last read. The shared node itself doesn't. */
 export const insideSharedNode = (id: string): boolean => inside.get(id) === true
 
-/** Whether what the menu's `entry` does to the block `id` is kept: in a shared node, which takes text alone for now, not every one is (backlog #2195). */
+/** Whether what the menu's `entry` does to the block `id` is kept: in a shared node, which takes none of what SN3 brings yet, not every one is (backlog #2195). */
 export function menuKeeps(id: string, entry: string): boolean {
   const inside = insideSharedNode(id)
   return !(inside || windowSharedNodes().roles().has(id)) || sharedTakes(entry, inside)

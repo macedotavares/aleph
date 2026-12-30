@@ -24,7 +24,7 @@ import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { createPlacement, movePlacement } from './placement-edits.js'
 import { createPropertyDefinition } from './property-definitions.js'
-import { SHARED_TEXT_ONLY, asSharing, sharedLockOf, sharedNodeOf } from './shared-guard.js'
+import { SHARED_NOT_YET, asSharing, sharedLockOf, sharedNodeOf } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
 import { fieldRowId } from './tag-fields.js'
 import { trashBlock } from './trash.js'
@@ -171,7 +171,7 @@ function attempt(run: () => unknown): { error: string | null; changed: string[] 
 }
 
 /** Whether `error` is the guard's refusal: the toast's words, behind the error's kind. */
-const toasted = (error: string | null): boolean => error?.endsWith(SHARED_TEXT_ONLY) === true
+const toasted = (error: string | null): boolean => error?.endsWith(SHARED_NOT_YET) === true
 
 const AT = 1_800_000_000_000
 
@@ -472,13 +472,13 @@ describe('every gesture against a shared node', () => {
     createPlacement(ctx, LIST, NOTES, 'a0')
     expect(() => {
       into(placementOf(LIST, HOME_BLOCK_ID))
-    }).toThrow(SHARED_TEXT_ONLY)
+    }).toThrow(SHARED_NOT_YET)
     // The Notes hold a row with a field, which wouldn't travel.
     const tide = createBlock(ctx, 'Ask about the tide', null, NOTES, 'a1').block.id
     addPropertyValue(ctx, { id: fieldRowId(tide, def), blockId: tide, propertyId: def }, 'Harbour', null)
     expect(() => {
       into(own.placement)
-    }).toThrow(SHARED_TEXT_ONLY)
+    }).toThrow(SHARED_NOT_YET)
     expect(db.prepare('SELECT COUNT(*) FROM shared_blocks').pluck().get()).toBe(SHARED.length + 2)
     // A row of the node moves inside it for a member who can edit, and not at all for one who can only view.
     movePlacement(ctx, placementOf(MAPS, PACK), FERRY, 'a0')
@@ -490,8 +490,8 @@ describe('every gesture against a shared node', () => {
   })
 
   it('refuses a past version put back on a shared row', () => {
-    expect(() => restoreVersion(ctx, db, FERRY)).toThrow(SHARED_TEXT_ONLY)
-    expect(() => restoreVersion(ctx, db, TRIP)).toThrow(SHARED_TEXT_ONLY)
+    expect(() => restoreVersion(ctx, db, FERRY)).toThrow(SHARED_NOT_YET)
+    expect(() => restoreVersion(ctx, db, TRIP)).toThrow(SHARED_NOT_YET)
   })
 
   it('lets the sharing service write what a gesture can’t', () => {
@@ -501,7 +501,7 @@ describe('every gesture against a shared node', () => {
     expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(FERRY)).toBeDefined()
     expect(() => {
       trashBlock(ctx, TRIP)
-    }).toThrow(SHARED_TEXT_ONLY)
+    }).toThrow(SHARED_NOT_YET)
   })
 })
 
@@ -594,9 +594,9 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(places()).toContain(HOME_BLOCK_ID)
     // The last one stays, and the node never goes to the Trash.
     const last = { placementId: placementOf(TRIP, HOME_BLOCK_ID) }
-    expect(() => void HANDLERS['remove_placement']?.(ctx, last)).toThrow(SHARED_TEXT_ONLY)
-    expect(() => void HANDLERS['delete_rendering']?.(ctx, last)).toThrow(SHARED_TEXT_ONLY)
-    expect(() => void HANDLERS['trash_block']?.(ctx, { blockId: TRIP })).toThrow(SHARED_TEXT_ONLY)
+    expect(() => void HANDLERS['remove_placement']?.(ctx, last)).toThrow(SHARED_NOT_YET)
+    expect(() => void HANDLERS['delete_rendering']?.(ctx, last)).toThrow(SHARED_NOT_YET)
+    expect(() => void HANDLERS['trash_block']?.(ctx, { blockId: TRIP })).toThrow(SHARED_NOT_YET)
   })
 })
 

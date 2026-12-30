@@ -299,15 +299,21 @@ export interface SharedMember {
 export type SharedSendState = { state: 'sent' } | { state: 'waiting'; count: number }
 
 /**
- * What changes a shared block takes: `text`, changes to its text alone (SN1,
- * D41); `none`, no change at all (a member who can view).
+ * What changes a shared block takes: `text`, changes to its text and to the
+ * rows in it, and none of what SN3 brings (D41, SN2 step 4; the name is
+ * SN1's); `none`, no change at all (a member who can view).
  */
 export type SharedLock = 'text' | 'none'
 
-/** What a gesture a shared block refuses says (D41): the main process's refusal, and the toast the window shows for it. */
-export const SHARED_TEXT_ONLY = 'A shared node takes changes to text only, for now.'
-/** The same to a member who can view, whatever the gesture was. */
-export const SHARED_VIEW_ONLY = 'You can view this node, not change it.'
+/**
+ * What a gesture a shared block refuses says to someone who can edit it (D41,
+ * SN2 step 4): a tag, a property, a note, a checkbox, a kind, an icon, a
+ * cover, a second place or pasted lines. The main process's refusal, and the
+ * toast the window shows for it.
+ */
+export const SHARED_NOT_YET = 'A shared node can’t take this change yet. You can write, and add, move or delete nodes in it.'
+/** What any change says to a member who can only view. */
+export const SHARED_VIEW_ONLY = 'You can view this node. Its owner can let you edit it.'
 
 /** What a window shows of one shared node. */
 export interface SharedNodeView {

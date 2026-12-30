@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { SHARED_TEXT_ONLY } from '@aleph/shared'
+import { SHARED_NOT_YET } from '@aleph/shared'
 import { drawer, heading } from '../test-support/org-headings.js'
 import {
   CALL,
@@ -46,7 +46,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** trip
 ${drawer('cc000000-0000-4000-a000-000000000001', ':KIND: fields\n')}${field('port', PORT)}${field('leaves', LEAVES)}${field('cost', COST)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}${heading(3, 'port', PORT, ':TYPE: free\n:MULTI: false\n')}${heading(3, 'leaves', LEAVES, ':TYPE: date\n:MULTI: false\n')}${heading(3, 'cost', COST, ':TYPE: free\n:MULTI: false\n')}`
 
-const toast = (page: Page) => page.getByText(SHARED_TEXT_ONLY)
+const toast = (page: Page) => page.getByText(SHARED_NOT_YET)
 /** The toast says why, and is gone before the next gesture asks for it again. */
 async function saysWhy(page: Page): Promise<void> {
   await expect(toast(page)).toBeVisible()
