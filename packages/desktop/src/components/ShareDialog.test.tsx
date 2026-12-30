@@ -27,7 +27,6 @@ import {
   resetSharingWindow,
 } from '../../test-support/sharing-window.js'
 import { LOOKS_AFTER_MS } from '../hooks/useSharePerson.js'
-import { onPublishOpen, type PublishOpen } from '../lib/publish-open.js'
 import { closeSharingDialog } from '../lib/sharing-dialogs.js'
 import { currentToast } from '../lib/toast.js'
 
@@ -629,21 +628,6 @@ describe('naming someone in Share…', () => {
     act(fake.emit)
     await settle()
     expect(screen.queryByLabelText('Share with')).toBeNull()
-  })
-
-  it('offers a handle in the field’s place to someone with none, who can still send a link', async () => {
-    const fake = fakeSharing()
-    fake.hasHandle = false
-    await show(shareTrip)
-    expect(screen.queryByLabelText('Share with')).toBeNull()
-    expect(screen.getByText('To share with someone by their handle, you need one too. Without one, send an invitation link.')).toBeTruthy()
-    expect(button('Copy invitation link')).toHaveProperty('disabled', false)
-    const heard: PublishOpen[] = []
-    const stop = onPublishOpen((open) => heard.push(open))
-    fireEvent.click(button('Get a handle…'))
-    stop()
-    expect(heard).toEqual([{ blockId: NODE, at: 'share', forHandle: true }])
-    expect(dialog()).toBeNull()
   })
 
   it('lists a hundred people', async () => {

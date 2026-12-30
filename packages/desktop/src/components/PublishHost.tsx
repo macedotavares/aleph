@@ -6,7 +6,6 @@ import { openSettingsAt } from '../lib/open-settings.js'
 import { nextStep, targetDomain } from '../lib/publish-checks.js'
 import { onPublishOpen, openPublish, type PublishOpen } from '../lib/publish-open.js'
 import { BUTTONS, TOASTS, failureLine } from '../lib/published-words.js'
-import { sharesByLink } from '../lib/share-by-link.js'
 import { showShare } from '../lib/sharing-dialogs.js'
 import { showToast } from '../lib/toast.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
@@ -46,9 +45,6 @@ const IDLE: Stage = { at: 'idle' }
 const tellFailed = (line: string | null) => {
   if (line !== null) showToast(line, [], { failed: true })
 }
-
-/** A Share… goes on with no handle where the instance is out of reach, or once the person chose to share by link: an invitation link needs none. */
-const linkIsEnough = (answers: boolean, domain: string): boolean => !answers || sharesByLink(domain)
 
 /** Where the flow stands once `to` is reached: the end of a Share… is the Share window, drawn by `SharingDialogs`. */
 function landed(to: Stage, on: PublishOpen): Stage {
@@ -102,12 +98,7 @@ function usePublishFlow() {
         const seen = await publishedCalls.look(next.domain)
         // What the look found is in the view before the Share window reads it.
         if (on.at === 'share') await publishedCalls.state()
-        const held = seen.ok && seen.value.held !== null
-        go(
-          held || (on.at === 'share' && on.forHandle !== true && linkIsEnough(seen.ok, next.domain))
-            ? { at: 'dialog' }
-            : { at: 'instance', domain: next.domain },
-        )
+        go(seen.ok && seen.value.held !== null ? { at: 'dialog' } : { at: 'instance', domain: next.domain })
         return
       }
       case 'unlock':

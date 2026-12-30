@@ -1,19 +1,18 @@
 // What the shared node's two-app specs share (docs/plans/shared-node.md, SN1 step 10):
-// the relay of `packages/relay` as a child process, two copies of the app with identity on,
+// an instance that runs the relay as a child process, two copies of the app with identity on,
 // each identity made and its sheet checked as `identity.spec.ts` does, Ana sharing "Trip plan"
 // through the Share window and Bea joining it from ⌘K, and the ways to type into and read a
 // row. `shared-node.spec.ts`, `shared-node-measure.spec.ts` and `shared-demo.ts` use it.
 // Every name and every row is invented.
 
-import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { statSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { drawer, heading } from '../test-support/org-headings.js'
+import { startScratchInstance, type ScratchOptions } from '../test-support/scratch-instance.js'
 import { editorOf, rowOf } from './rows.js'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
@@ -41,133 +40,51 @@ ${drawer('00000000-0000-0000-0000-000000000008')}${heading(3, 'Garden jobs', '7b
 
 /** A passphrase for each app's own throwaway key store. */
 export const PASSPHRASE = 'correct horse staple'
-const RELAY = resolve(import.meta.dirname, '../../relay')
 
 export const ANA = 'Ana Lima'
 export const BEA = 'Bea Sousa'
 
 // ---- the relay ---------------------------------------------------------------
 
+/** The instance the copies use, as a server runs it: it gives handles, and carries the shared nodes of whoever holds one. */
 export interface Relay {
   /** The address devices reach it at, which `ALEPH_RELAY_URL` takes and their hello names. */
   url: string
-  /** The process group's id: the pid of the relay's `tsx`, which runs the relay in a child of its own. */
+  /** The instance's domain, where people take their handles. */
+  domain: string
   pid: () => number | undefined
-  /** The relay's folder, which holds `relay.db`. */
+  /** The folder that holds its databases, `relay.db` one of them. */
   dir: string
   /** The size of the relay's database and its write-ahead log, in bytes. */
   bytes: () => number
-  /** Stops the relay's process and keeps its folder, as a crash or a server's restart does. */
+  /** Stops the process and keeps its folder, as a server's restart does. */
   halt: () => Promise<void>
-  /** Starts it again on the same folder and port; resolves once it listens. */
+  /** Starts it again on the same folder and port; resolves once it answers. */
   resume: () => Promise<void>
   /** Stops it and removes its folder. */
   stop: () => Promise<void>
 }
 
-/** One run of the relay on `dir` and `port` (0: the system picks), in a process group of its own. */
-async function runRelay(dir: string, port: number, delayMs: number): Promise<{ port: number; pid: number | undefined; halt: () => Promise<void> }> {
-  const child = spawn(join(RELAY, 'node_modules/.bin/tsx'), ['src/index.ts'], {
-    cwd: RELAY,
-    env: {
-      ...process.env,
-      ALEPH_DATA_DIR: dir,
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      ALEPH_RELAY_OPEN: 'open',
-      ...(delayMs > 0 ? { ALEPH_RELAY_DELAY_MS: String(delayMs) } : {}),
-    },
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  const exited = new Promise<void>((done) => {
-    child.once('exit', () => {
-      done()
-    })
-  })
-  let printed = ''
-  child.stderr.on('data', (chunk: Buffer) => (printed += chunk.toString()))
-  const signal = (name: NodeJS.Signals) => {
-    try {
-      if (child.pid !== undefined) process.kill(-child.pid, name)
-    } catch {
-      // why: the group is gone already.
-    }
-  }
-  const halt = async () => {
-    if (child.exitCode !== null || child.signalCode !== null) return
-    signal('SIGTERM')
-    const quit = await Promise.race([
-      exited.then(() => true),
-      new Promise<boolean>((done) => {
-        setTimeout(() => {
-          done(false)
-        }, 5000)
-      }),
-    ])
-    if (!quit) {
-      signal('SIGKILL')
-      await exited
-    }
-  }
-  try {
-    const listening = await new Promise<number>((done, fail) => {
-      const timer = setTimeout(() => {
-        fail(new Error(`the relay named no port in 60 s:\n${printed}`))
-      }, 60_000)
-      child.stdout.on('data', (chunk: Buffer) => {
-        printed += chunk.toString()
-        const found = /listening on port (\d+)/.exec(printed)
-        if (found !== null) {
-          clearTimeout(timer)
-          done(Number(found[1]))
-        }
-      })
-      void exited.then(() => {
-        clearTimeout(timer)
-        fail(new Error(`the relay quit:\n${printed}`))
-      })
-    })
-    return { port: listening, pid: child.pid, halt }
-  } catch (e) {
-    await halt()
-    throw e
-  }
-}
-
-/** The relay, on a port the system picks and a folder of its own; `delayMs` holds each message it sends, for the measure. */
+/** The instance with its relay, on a free port and a folder of its own; `delayMs` holds each message the relay sends, for the measure. */
 export async function startRelay({ delayMs = 0 }: { delayMs?: number } = {}): Promise<Relay> {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-relay-'))
-  let run: Awaited<ReturnType<typeof runRelay>>
-  try {
-    run = await runRelay(dir, 0, delayMs)
-  } catch (e) {
-    rmSync(dir, { recursive: true, force: true })
-    throw e
-  }
-  const { port } = run
-  const halt = () => run.halt()
+  const options: ScratchOptions = { registration: 'open', relay: true, ...(delayMs > 0 ? { relayDelayMs: delayMs } : {}) }
+  const instance = await startScratchInstance(options)
   const size = (name: string) => {
     try {
-      return statSync(join(dir, name)).size
+      return statSync(join(instance.data, name)).size
     } catch {
       return 0
     }
   }
   return {
-    url: `ws://localhost:${port}/v1/relay`,
-    pid: () => run.pid,
-    dir,
+    url: `ws://${instance.domain}/v1/relay`,
+    domain: instance.domain,
+    pid: () => instance.pid(),
+    dir: instance.data,
     bytes: () => size('relay.db') + size('relay.db-wal'),
-    halt,
-    resume: async () => {
-      await halt()
-      run = await runRelay(dir, port, delayMs)
-    },
-    stop: async () => {
-      await halt()
-      rmSync(dir, { recursive: true, force: true })
-    },
+    halt: () => instance.halt(),
+    resume: () => instance.restart(options),
+    stop: () => instance.stop(),
   }
 }
 
@@ -177,16 +94,12 @@ const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
 /** The page's own outline, never a side pane's, Pinned or Recent. */
 export const MAIN = '.app-main:not(.app-main--side)'
 
-/**
- * The environment of a copy that shares through `relay`: identity on, its key in a passphrase store kept from the Mac's
- * Keychain. With no `instance` it is pointed at a port nothing answers on, so no copy ever asks the real one, and the
- * first Share… opens its window with no handle, as it does while an instance is out of reach.
- */
-export const sharingEnv = (relay: Relay, instance = 'localhost:9'): Record<string, string> => ({
+/** The environment of a copy that shares through `relay`: identity on, its key in a passphrase store kept from the Mac's Keychain. */
+export const sharingEnv = (relay: Relay): Record<string, string> => ({
   ALEPH_IDENTITY: '1',
   ALEPH_KEY_STORE: 'passphrase',
   ALEPH_RELAY_URL: relay.url,
-  ALEPH_INSTANCE: instance,
+  ALEPH_INSTANCE: relay.domain,
 })
 
 /** The window keeps what it would copy instead of writing the Mac's clipboard: `copied()` reads it. */
@@ -235,6 +148,12 @@ export async function makeIdentity(page: Page, clipboard: 'kept' | 'system' = 'k
   await expect(dialogOf(page)).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('.settings-pane')).toHaveCount(0)
+}
+
+/** Takes `handle` on the relay's instance for whoever `page` is, which sharing a node of their own needs; a first Share… then opens its window. */
+export async function takeHandle(page: Page, relay: Relay, handle: string): Promise<void> {
+  const taken = await page.evaluate(([domain, name]) => window.aleph.publishedClaim(domain, name), [relay.domain, handle] as const)
+  expect(taken).toMatchObject({ ok: true })
 }
 
 /**
@@ -361,7 +280,7 @@ export interface Pair {
 }
 
 /**
- * The relay and two copies: Ana's holds "Trip plan" and shares it, Bea's joins it from the link. Ana's window shows
+ * The relay and two copies: Ana's holds "Trip plan" and shares it, Bea's, with no handle, joins it from the link. Ana's window shows
  * her Notebook with the node unfolded, Bea's the node as its page, every shared row bound in both.
  */
 export async function sharedPair({ delayMs = 0, checkChanges = true }: { delayMs?: number; checkChanges?: boolean } = {}): Promise<Pair> {
@@ -382,6 +301,7 @@ export async function sharedPair({ delayMs = 0, checkChanges = true }: { delayMs
   try {
     const wa = await launch(ANA_TREE)
     const wb = await launch(BEA_TREE)
+    await takeHandle(wa.page, relay, 'ana')
     const link = await shareTrip(wa.page)
     await closeShare(wa.page)
     await joinTrip(wb.page, link)

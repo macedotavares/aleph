@@ -66,10 +66,6 @@ export const FIRST_TIME = 'First time sharing with them'
 export const NOT_SHARED_YET = '· Not shared yet'
 export const dropPerson = (name: string): string => `Don’t share with ${name}`
 
-/** In the field's place for someone with no handle of their own, who shares by link. */
-export const NEEDS_HANDLE = 'To share with someone by their handle, you need one too. Without one, send an invitation link.'
-export const GET_HANDLE = 'Get a handle…'
-
 export const inItAlready = (name: string): string => `${name} is in this node already.`
 export const namedAlready = (name: string): string => `${name} is in the list already.`
 /** The toast once the window changed what people in the node may do. */

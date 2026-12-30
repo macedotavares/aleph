@@ -22,6 +22,10 @@ export interface ScratchOptions {
   keys?: string[]
   maxRequestBytes?: number
   maxItemsPerWrite?: number
+  /** The instance runs the relay of shared nodes too, by the rule it ships with: whoever holds a handle here shares nodes on it, with anyone they let in. */
+  relay?: boolean
+  /** How long that relay holds each message it sends, for a measure. */
+  relayDelayMs?: number
   /** For `restart`: empties the data folder first, so the instance starts with nothing. */
   wipe?: boolean
 }
@@ -29,6 +33,9 @@ export interface ScratchOptions {
 export interface ScratchInstance {
   domain: string
   origin: string
+  /** The folder that holds its databases. */
+  data: string
+  pid(): number | undefined
   /** Stops the instance and starts it again on the same port and data, with other options. */
   restart(options: ScratchOptions): Promise<void>
   /** Stops the instance and keeps its data and its port, for a test of an instance that doesn't answer: `restart` starts it again. */
@@ -95,6 +102,8 @@ async function run(folder: string, data: string, port: number, options: ScratchO
     ALEPH_REGISTRATION_KEYS: options.keys?.join(',') ?? '',
     ALEPH_MAX_REQUEST_BYTES: String(options.maxRequestBytes ?? ''),
     ALEPH_MAX_ITEMS_PER_WRITE: String(options.maxItemsPerWrite ?? ''),
+    ALEPH_RELAY: options.relay === true ? 'on' : 'off',
+    ALEPH_RELAY_DELAY_MS: String(options.relayDelayMs ?? ''),
   }
   const child = spawn(process.execPath, [path.join(folder, 'instance.mjs')], { cwd: folder, env })
   let printed = ''
@@ -132,6 +141,8 @@ export async function startScratchInstance(options: ScratchOptions = {}): Promis
   return {
     domain: `localhost:${port}`,
     origin: `http://localhost:${port}`,
+    data,
+    pid: () => child.pid,
     async restart(next): Promise<void> {
       await end(child)
       if (next.wipe === true) {

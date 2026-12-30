@@ -132,10 +132,8 @@ export interface ShareWindow {
   shareAll: () => void
   /** Why the last press didn't share with all of them. */
   failure: string | null
-  /** The field that names someone by their handle; null for someone who can't share the node, or has no handle of their own. */
+  /** The field that names someone by their handle; null for someone who can't share the node. */
   add: SharePerson | null
-  /** The person shares by link alone, with no handle: a way to get one stands in the field's place. */
-  needsHandle: boolean
   /** The field waits, for what `line` says. */
   addDisabled: boolean
   invitations: SharedInvitation[]
@@ -337,7 +335,7 @@ async function shareWithEach(
   return null
 }
 
-/** Naming people by their handle, which only an owner with a handle of their own does, since whoever they share with sees it (rule 22), and the one press that shares with them. */
+/** Naming people by their handle, which only the owner does, and the one press that shares with them. */
 function useNaming(
   nodeId: string,
   node: SharedNodeDetails | null,
@@ -346,7 +344,6 @@ function useNaming(
   onClose: () => void,
 ) {
   const [account] = usePublishedView().accounts
-  const hasHandle = account !== undefined
   const add = useSharePerson(node)
   const roles = useShareRoles(node)
   const [sharing, setSharing] = useState(false)
@@ -384,9 +381,8 @@ function useNaming(
   }
 
   return {
-    add: owner && hasHandle ? add : null,
+    add: owner ? add : null,
     addDisabled,
-    needsHandle: owner && !hasHandle && !stopped,
     picked,
     unpick: settle,
     roles: owner ? roles : null,

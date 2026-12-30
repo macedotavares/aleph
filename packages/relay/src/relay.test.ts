@@ -110,10 +110,17 @@ describe('opening a room', () => {
     expect(await listed.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack', n: 1 })
   })
 
-  it('lets an instance’s names open rooms', async () => {
-    relay = await startTestRelay({ env: { ALEPH_RELAY_OPEN: 'listed' }, instance: { holdsName: (person) => person === anaPerson.key, removalsOf: () => [] } })
+  // An instance isn't open to strangers (Miguel, 2026-12-30): a handle there lets a person share, and they alone let anyone else in.
+  it('is, on an instance, for someone with a handle there, and whoever they let in needs none', async () => {
+    let handles: PublicKeyHex[] = [beaPerson.key]
+    relay = await startTestRelay({ env: { ALEPH_RELAY_OPEN: '' }, instance: { holdsName: (person) => handles.includes(person), removalsOf: () => [] } })
     const ana = await device()
-    expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack', n: 1 })
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'error', code: 'not-allowed' })
+    handles = [anaPerson.key]
+    await openRoom(ana, 'edit')
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    expect(await bea.ask(recordOf(beaLaptop, bytes('Book the ferry')))).toMatchObject({ type: 'ack' })
   })
 })
 

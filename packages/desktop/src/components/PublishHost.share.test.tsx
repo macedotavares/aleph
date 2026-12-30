@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { IdentityView, PublishAccount, PublishedView } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW, SHEET_WORDS } from '../../test-support/identity-bridge.js'
-import { openHandleSetup } from '../lib/publish-open.js'
 import { closeSharingDialog, openShare, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { followSharing } from '../services/shared-nodes.js'
 import { PublishHost } from './PublishHost.js'
@@ -58,7 +57,7 @@ function stand({ identity = READY_VIEW, accounts = [], held = null, away = false
     onPublishedLeft: nothing,
     publishedLook: () => {
       calls.push('look')
-      return Promise.resolve(away ? { ok: false, reason: 'offline', domain: DOMAIN } : { ok: true, value: { domain: DOMAIN, held, limits: LIMITS } })
+      return Promise.resolve(away ? { ok: false, reason: 'unreachable', domain: DOMAIN } : { ok: true, value: { domain: DOMAIN, held, limits: LIMITS } })
     },
     identitySetName: (name: string) => {
       calls.push(`name ${name}`)
@@ -139,38 +138,33 @@ describe('a first Share…', () => {
     expect(shown()).toBe(NODE)
   })
 
-  it('opens the window while the instance is out of reach: an invitation link needs none', async () => {
+  it('opens no window while the instance is out of reach, and says so', async () => {
     stand({ away: true })
     await shareNode()
-    expect(step()).toBeNull()
-    expect(shown()).toBe(NODE)
+    expect(step()).toContain('Where do you want your handle?')
+    await press('Continue')
+    expect(step()).toContain('Can’t reach aleph.example. Check your connection, then try again.')
+    expect(step()).not.toContain('published')
+    expect(shown()).toBe('none')
   })
 
-  it('goes on by link alone where the instance has to add them first, and asks no more until they want a handle', async () => {
-    const calls = stand({ closed: true })
+  it('shares nothing for someone the instance’s operator hasn’t added: it shows the key to send, and the next Share… asks again', async () => {
+    stand({ closed: true })
     await shareNode()
     await press('Continue')
     fireEvent.change(screen.getByLabelText('Handle'), { target: { value: 'ana' } })
     await press('Claim handle')
     expect(step()).toContain('aleph.example needs to add you first')
-    await press('Share by link')
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Copy key', 'Close', 'Try again'])
+    await press('Close')
     expect(step()).toBeNull()
-    expect(shown()).toBe(NODE)
-    // The next Share… opens the window at once.
-    act(closeSharingDialog)
-    calls.length = 0
+    expect(shown()).toBe('none')
     act(() => {
       openShare(NODE)
     })
     await settle()
-    expect(shown()).toBe(NODE)
-    expect(calls).toEqual(['look'])
-    act(closeSharingDialog)
-    act(() => {
-      openHandleSetup(NODE)
-    })
-    await settle()
     expect(step()).toContain('Where do you want your handle?')
+    expect(shown()).toBe('none')
   })
 
   it('makes the identity and shows its sheet for someone with nothing set up', async () => {
