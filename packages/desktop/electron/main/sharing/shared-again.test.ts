@@ -104,4 +104,24 @@ describe('a node Ana shared with Bea’s handle and took back', () => {
     b.window(TRIP).type(FERRY, 0, 'Bea: ')
     await until('Ana reads Bea’s words', () => a.text(FERRY)?.startsWith('Bea: ') === true)
   }, 30_000)
+
+  it('goes live again on Bea’s computer at once when Ana shares it once more, also when nobody wrote in between', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    await shareWithBea(a)
+    expect(await acceptRequest(b, await requestAt(b))).toEqual({ ok: true, node: TRIP })
+    await until('Ana reads that Bea has it', async () => (await a.service.nodes())[0]?.members.find(({ person }) => person === bea.key)?.waiting === undefined)
+    await until('Bea’s index holds the node', () => b.text(FERRY) === 'Book the ferry')
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('Bea keeps a copy', () => heldAs(b)?.state === 'ended' && b.service.peek(TRIP) === null)
+    // Nobody writes between the removal and the second share, so the epoch the removal started may still wait for the
+    // relay on Ana's computer as she names Bea again: Bea is given that epoch's key all the same.
+    await shareWithBea(a)
+    await until('Bea’s copy is live again', async () => {
+      await readInbox(b)
+      return heldAs(b)?.state === 'open' && b.service.peek(TRIP)?.writing() !== null
+    })
+    expect(heldAs(b)).toEqual({ state: 'open', role: 'edit' })
+    b.window(TRIP).type(FERRY, 0, 'Bea: ')
+    await until('Ana reads Bea’s words', () => a.text(FERRY)?.startsWith('Bea: ') === true)
+  }, 30_000)
 })
