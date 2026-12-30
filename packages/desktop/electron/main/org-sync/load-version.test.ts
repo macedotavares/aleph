@@ -220,7 +220,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // looked like markup read as markup. The corpus holds no such label, so the digest stays.
 // Version 68 (backlog #2253): a node named by a label ending in ] takes its words without the label's own closing
 // space. The corpus holds no such label, so the digest stays.
-const RECORDED = { version: 68, digest: 'd91ba66cd326dce0' }
+// Version 69 (backlog #2012): a value's label that is its node's name is stored empty when the name holds a file or a
+// web link too, read from a holder's line as the name's words or from a node written in full; before, such a label was
+// kept as the value's own. The corpus holds no such value, so the digest stays.
+const RECORDED = { version: 69, digest: 'd91ba66cd326dce0' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
