@@ -55,7 +55,7 @@ export function WebLinkOverlays({
           pill={webLabelAnchor}
           placeholder="Link text…"
           href={webLabelAnchor.dataset['href'] ?? normalizeAutoLinkUrl(webLabelAnchor.textContent)}
-          onSave={(label, opts) => void editLinkLabel(webLabelAnchor, label, opts)}
+          onSave={(label, opts) => editLinkLabel(webLabelAnchor, label, opts)}
           onClose={pill.closeLabel}
         />
       )}

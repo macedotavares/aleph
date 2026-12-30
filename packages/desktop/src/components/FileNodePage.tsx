@@ -10,6 +10,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { AttachmentFigure } from './AttachmentFigure.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
+import { useHandOver } from '../hooks/useHandOver.js'
 
 /** A file name's stem and extension: `beach.png` → `beach`, `.png`. */
 function splitName(name: string): { stem: string; ext: string } {
@@ -31,20 +32,23 @@ export function FileNodeTitle({ path }: { path: string }) {
   const restore = useCallback(() => {
     if (stemRef.current) stemRef.current.textContent = stem
   }, [stem])
-  const commit = useCallback(() => {
-    if (settled.current) return
+  // The typed name sent; null with none to send, an empty or unchanged one.
+  const rename = useCallback(() => {
+    if (settled.current) return null
     const typed = (stemRef.current?.textContent ?? '').trim()
-    if (typed === '' || typed === stem) {
-      restore()
-      return
-    }
+    if (typed === '' || typed === stem) return null
     settled.current = true
     // A name already taken takes the next free one (`renameAsset`).
-    void localDataService.renameAsset(path, `${typed}${ext}`).catch(() => {
+    return localDataService.renameAsset(path, `${typed}${ext}`).catch(() => {
       settled.current = false
       restore()
     })
   }, [path, stem, ext, restore])
+  // Before the window goes, with the caret still here (`lib/hand-over.ts`).
+  useHandOver(rename)
+  const commit = useCallback(() => {
+    if (rename() === null && !settled.current) restore()
+  }, [rename, restore])
 
   return (
     <div className="hoist-title hoist-title--file">
