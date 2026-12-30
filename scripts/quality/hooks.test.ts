@@ -140,4 +140,10 @@ describe('the commit hook scripts', () => {
     // The dead-code job compares knip's live counts with the baseline (backlog #1258), as knip's own exit code passes a rise in a warn kind.
     expect(text).toContain('hooks/knip-check.mjs')
   })
+
+  it('runs the push check as a script, since lefthook skips a pre-push command when the branch checked out has nothing new', () => {
+    const text = readFileSync(path.join(root, 'lefthook.yml'), 'utf8')
+    expect(text).toMatch(/^pre-push:\n {2}scripts:\n {4}'push-history\.sh':\n {6}runner: sh\n {6}use_stdin: true$/m)
+    expect(readFileSync(path.join(root, '.lefthook/pre-push/push-history.sh'), 'utf8')).toContain('exec pnpm -s check:push-history "$@"')
+  })
 })

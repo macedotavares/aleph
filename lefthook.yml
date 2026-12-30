@@ -59,3 +59,12 @@ commit-msg:
   commands:
     ratchet-marker:
       run: pnpm check:ratchet --message-file {1}
+
+# What a push sends: the public repository takes nothing from the history before 2026-12-18
+# (docs/quality/gates.md, The push check). A script and not a command: lefthook skips a
+# pre-push command when the branch checked out has nothing new, whatever the push sends.
+pre-push:
+  scripts:
+    'push-history.sh':
+      runner: sh
+      use_stdin: true
