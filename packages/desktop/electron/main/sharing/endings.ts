@@ -88,6 +88,13 @@ export class Endings {
   /** The nodes being taken off this computer now, so one that ended is handled once. */
   private readonly ending = new Set<string>()
 
+  /**
+   * The copies being kept now: no longer among the live nodes, and not yet marked in the index. The windows read each
+   * as the copy it becomes (`list`), so no state they are sent leaves it out of both lists, which would make a window
+   * miss that the sharing ended and take the node's rows for its own until the index catches up.
+   */
+  private readonly keeping = new Set<string>()
+
   private readonly outbox: Outbox
 
   constructor(private readonly host: EndingsHost) {
@@ -153,11 +160,16 @@ export class Endings {
     const ctx = host.ctx()
     const dir = host.indexDir()
     if (kept && dir !== null) keepEndedName(dir, node.id, ownerNameOf(node))
-    await node.stop(kept && ctx !== null)
-    if (kept && ctx !== null)
-      await this.write(ctx, () => {
-        keepInFiles(ctx, node.id)
-      })
+    if (kept) this.keeping.add(node.id)
+    try {
+      await node.stop(kept && ctx !== null)
+      if (kept && ctx !== null)
+        await this.write(ctx, () => {
+          keepInFiles(ctx, node.id)
+        })
+    } finally {
+      this.keeping.delete(node.id)
+    }
     removeNodeFiles(node.dir)
     host.unused(node.state.relay)
     host.changed()
@@ -278,7 +290,7 @@ export class Endings {
 
   /** The copies this person keeps of nodes no longer shared with them, each with its author's name where one was kept. */
   list(ctx: Ctx): SharedEnding[] {
-    const ended = endedNodes(ctx.db)
+    const ended = endedNodes(ctx.db, [...this.keeping])
     const dir = this.host.indexDir()
     if (ended.length === 0 || dir === null) return ended
     const names = endedNames(dir)

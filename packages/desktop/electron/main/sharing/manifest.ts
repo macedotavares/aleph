@@ -243,14 +243,18 @@ export function markEnded(db: Database, nodeId: string): void {
   statement(db, "UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(nodeId)
 }
 
-/** The copies the index holds of nodes no longer shared with this person, out of the Trash, each with its name as plain text and who shared it. */
-export function endedNodes(db: Database): SharedEnding[] {
+/**
+ * The copies the index holds of nodes no longer shared with this person, out of the Trash, each with its name as plain
+ * text and who shared it. `keeping` names the copies being kept now, which the index doesn't mark yet (`Endings.list`).
+ */
+export function endedNodes(db: Database, keeping: readonly string[] = []): SharedEnding[] {
   const rows = statement(
     db,
     `SELECT n.node_id AS node, r.owner, b.content FROM shared_nodes n JOIN blocks b ON b.id = n.node_id
      LEFT JOIN shared_rooms r ON r.node_id = n.node_id
-     WHERE n.state = 'ended' AND n.node_id NOT IN (SELECT block_id FROM trash) ORDER BY n.node_id`,
-  ).all() as Array<{ node: string; owner: string | null; content: string }>
+     WHERE (n.state = 'ended' OR n.node_id IN (SELECT value FROM json_each(?)))
+       AND n.node_id NOT IN (SELECT block_id FROM trash) ORDER BY n.node_id`,
+  ).all(JSON.stringify(keeping)) as Array<{ node: string; owner: string | null; content: string }>
   return rows.map(({ node, owner, content }) => ({ node, owner, title: plainInline(content.split('\n')[0] ?? '').trim() }))
 }
 

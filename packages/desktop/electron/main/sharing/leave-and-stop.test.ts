@@ -186,6 +186,29 @@ describe('Ana stops sharing the trip plan', () => {
     await until('Ana’s computer has nothing left to send', async () => (await a.service.owed()) === 0)
   })
 
+  it('tells Bea’s windows of her copy from the moment the node stops being live: no state they are sent leaves it out of both lists', async () => {
+    const { a, b } = await trio(scene)
+    // What each state Bea's windows are sent says of the node: live, ended, or neither.
+    const said: Array<Promise<string>> = []
+    const push = b.events.push.bind(b.events)
+    b.events.push = (...events) => {
+      for (const event of events)
+        if (event.kind === 'changed')
+          said.push(
+            b.service.state().then(({ nodes, ended }) => {
+              if (nodes.some(({ node }) => node === TRIP)) return 'live'
+              return ended.some(({ node }) => node === TRIP) ? 'ended' : 'neither'
+            }),
+          )
+      return push(...events)
+    }
+    expect(await a.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    await until('Bea keeps a copy', () => isFrozen(b))
+    const states = await Promise.all(said)
+    expect(states).toContain('ended')
+    expect(states).not.toContain('neither')
+  })
+
   it('offline: her node is hers at once, and the removals reach the room after a start in between', async () => {
     const { a, b, c } = await trio(scene)
     a.offline()
