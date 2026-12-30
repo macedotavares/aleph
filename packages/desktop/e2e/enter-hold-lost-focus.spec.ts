@@ -318,3 +318,59 @@ test('a Shift+Tab pressed while the new row is still on its way to the caret out
     await ws.close()
   }
 })
+
+/** How many rows of the workspace's files read `text`. */
+function rowsReading(dir: string, text: string): number {
+  return workspaceText(dir).split('\n').filter((l) => l.replace(/^\*+ /u, '') === text && l.startsWith('*')).length
+}
+
+// A paste pressed while focus has fallen to the page in that wait lands in
+// the new row too (backlog #2274). The canvas's own paste listener on the
+// window, which pastes at the end of the page when nothing has focus, took it
+// before the hold's listener on the document.
+test('a paste pressed while focus has fallen to the page in the wait lands in the new row, and nothing reaches the end of the page', async () => {
+  const ws = await launchWith(LONG_ORG)
+  const { page } = ws
+  try {
+    await caretAtShop(page, ws.app)
+    await page.keyboard.type('ping')
+    await holdNewRowsFocus(page, shopId(0), 'remount')
+    await page.evaluate(() => {
+      window.addEventListener('paste', (e) => {
+        (window as Window & { __pasteOn?: string }).__pasteOn = (e.target as Element).tagName
+      }, { capture: true, once: true })
+    })
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ControlOrMeta+v')
+    // The construction held: the paste came while focus was on the page.
+    expect(await page.evaluate(() => (window as Window & { __pasteOn?: string }).__pasteOn)).toBe('BODY')
+    await page.evaluate(() => {
+      const w = window as Window & { __putBack?: () => void; __releaseFocus?: () => void }
+      w.__putBack?.()
+      w.__releaseFocus?.()
+    })
+
+    await expect.poll(() => firstRows(page, 5)).toEqual(['Shopping', '12.40', '8.15', '23.00', 'Row 1'])
+    await expect.poll(() => headingsFrom(ws.dir, 'Shopping', 5), { timeout: 10_000 }).toEqual(['*** Shopping', '*** 12.40', '*** 8.15', '*** 23.00', '*** Row 1'])
+    expect(rowsReading(ws.dir, '23.00')).toBe(1)
+    expect(await headingsFrom(ws.dir, 'Row 300', 2)).not.toContain('*** 12.40')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a paste with focus on the page and no Enter on its way still lands at the end of the page', async () => {
+  const ws = await launchWith(LONG_ORG)
+  const { page } = ws
+  try {
+    await caretAtShop(page, ws.app)
+    await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur() })
+    await page.keyboard.press('ControlOrMeta+v')
+
+    await expect.poll(() => headingsFrom(ws.dir, 'Row 300', 4), { timeout: 10_000 }).toEqual(['*** Row 300', '*** 12.40', '*** 8.15', '*** 23.00'])
+    expect(await headingsFrom(ws.dir, 'Shop', 2)).toEqual(['*** Shop', '*** Row 1'])
+  } finally {
+    await ws.close()
+  }
+})

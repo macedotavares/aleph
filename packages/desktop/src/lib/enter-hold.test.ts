@@ -4,11 +4,12 @@
 // mounted again, 2026-11-24) or in that row's editor mounted again, where the
 // focus keeper put the caret, and back into the row being left when the Enter
 // is refused. A paste in that wait goes the same way, in its place among the
-// letters (backlog #2247), and so does a Tab or Shift+Tab (backlog #2273).
+// letters (backlog #2247), also once focus has fallen to the page (backlog
+// #2274), and so does a Tab or Shift+Tab (backlog #2273).
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { present } from '@aleph/shared'
-import { holdEnterTyping } from './enter-hold.js'
+import { enterHoldOpen, holdEnterTyping } from './enter-hold.js'
 
 /** A contenteditable row editor, as jsdom has no `isContentEditable` of its own. */
 function editor(blockId: string): HTMLDivElement {
@@ -477,5 +478,26 @@ describe('holdEnterTyping', () => {
     made.focus()
     await tick()
     expect(onMade).toEqual(['Tab'])
+  })
+
+  it('holds a paste pressed once focus fell to the page, and says the hold is open until it ends (backlog #2274)', async () => {
+    stubClipboard()
+    expect(enterHoldOpen()).toBe(false)
+    const { left, hold } = begin()
+    expect(enterHoldOpen()).toBe(true)
+    left.remove()
+    left.blur()
+    expect(document.activeElement).toBe(document.body)
+    expect(pasteIn(document.body, '12.40\n8.15')).toBe(true)
+    const made = editor('made')
+    const onMade = pastesReaching(made)
+    hold.landIn('made')
+    made.focus()
+    await tick()
+    expect(onMade).toEqual([{ text: '12.40\n8.15', html: '', files: ['list.txt'], at: made }])
+    expect(enterHoldOpen()).toBe(false)
+    // The hold is over: a paste on the page is the page's again.
+    made.blur()
+    expect(pasteIn(document.body, 'more')).toBe(false)
   })
 })

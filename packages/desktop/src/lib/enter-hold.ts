@@ -16,7 +16,10 @@
 // Focus can fall to the page in that wait: the row being left mounted again
 // (a long page's window, 2026-11-24) takes its editor away. A character
 // typed then is held too, so the focus keeper (`useFocusKeeper`) never sees
-// it and starts no second row at the page's end with it. If the Enter is
+// it and starts no second row at the page's end with it. A paste then is
+// held as well: the canvas's paste on the window, which pastes at the page's
+// end when nothing has focus, asks `enterHoldOpen` first and leaves it to
+// the hold (backlog #2274). If the Enter is
 // refused or its write fails, that text goes back into the row being left
 // with the rest, at the caret the key left there: its editor mounted again
 // when the first one is gone.
@@ -149,12 +152,22 @@ function typeAndPressEnter(text: string, into: HTMLElement): boolean {
 }
 
 /**
- * Takes a paste in the row being left (`el`) into `held`, ahead of the
- * editor's own paste handler, which would act on that row.
+ * Whether an Enter's hold is open now. A paste with focus on the page is then
+ * the hold's, and the canvas's own paste at the page's end leaves it alone
+ * (backlog #2274): its listener on the window runs before the hold's.
+ */
+export function enterHoldOpen(): boolean {
+  return taking !== null
+}
+
+/**
+ * Takes a paste in the row being left (`el`), or on the page once focus has
+ * fallen there, into `held`, ahead of the editor's own paste handler, which
+ * would act on that row.
  */
 function pasteHolder(el: HTMLElement, held: Held[]): (e: ClipboardEvent) => void {
   return (e) => {
-    if (!inRowBeingLeft(el, e.target) || e.clipboardData === null) return
+    if (!(focusOnPage() || inRowBeingLeft(el, e.target)) || e.clipboardData === null) return
     e.preventDefault()
     e.stopPropagation()
     push(held, keepClipboard(e.clipboardData))

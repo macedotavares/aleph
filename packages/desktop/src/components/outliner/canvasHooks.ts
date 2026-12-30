@@ -38,6 +38,7 @@ import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 import { IS_MAC, isMacContextClick, isModKey, typesCharacter } from '../../lib/keys.js'
 import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
 import { rememberCopied } from '../../lib/plain-paste.js'
+import { enterHoldOpen } from '../../lib/enter-hold.js'
 import { ringRowBell } from '../../lib/row-bell.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { markTouched } from '../../lib/undo-mark.js'
@@ -1057,8 +1058,8 @@ export function useSelectionActions(
         target = { kind: 'after', placementId: present(last.placementId) }
         selectAfter = true
         atKey = last.el?.dataset.atKey === 'true'
-      } else if (!field && !active?.isContentEditable && pageIdRef.current !== null && (active === null || active === document.body)) {
-        // Nothing focused: at the end of the page, which Calendar, a year or a month refuses (#1334).
+      } else if (!field && !active?.isContentEditable && pageIdRef.current !== null && (active === null || active === document.body) && !enterHoldOpen()) {
+        // Nothing focused, and no Enter waiting for its row (whose hold takes it, #2274): at the end of the page, which Calendar, a year or a month refuses (#1334).
         const pageId = pageIdRef.current
         if (listsCalendar(model.visible(), pageId)) {
           ringRowBell(model.visible()[0]?.el)
