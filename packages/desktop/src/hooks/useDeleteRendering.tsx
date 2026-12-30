@@ -16,6 +16,7 @@ import {
   recordDissolveLibraryNode,
 } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { toastSharedLock } from '../lib/shared-lock.js'
 import { useLibraryDissolve } from './useLibraryDissolve.js'
 import { Button } from '../components/buttons/Button.js'
 
@@ -47,12 +48,17 @@ export interface RenderingToDelete {
  *   next sync. That destroys something the user cannot see from here, so it
  *   asks first, through the dialog this hook returns.
  *
- * `deleteRendering` resolves `'deleted'` once the delete has landed, or
- * `'confirming'` when it opened a dialog. `onDeleted` runs after either
- * path completes, the dialog paths included.
+ * - A shared node stays until its sharing can be stopped (backlog #2229):
+ *   the main process refuses the delete, the toast says why, and
+ *   `onRefused` rings the surface's row or title.
+ *
+ * `deleteRendering` resolves `'deleted'` once the delete has landed,
+ * `'confirming'` when it opened a dialog, or `'refused'` when a shared node
+ * refused it. `onDeleted` runs after either of the first two paths
+ * completes, the dialog paths included.
  */
-export function useDeleteRendering(onDeleted?: () => void): {
-  deleteRendering: (r: RenderingToDelete) => Promise<'deleted' | 'confirming'>
+export function useDeleteRendering(onDeleted?: () => void, onRefused?: () => void): {
+  deleteRendering: (r: RenderingToDelete) => Promise<'deleted' | 'confirming' | 'refused'>
   confirmDialog: ReactNode
 } {
   const { bump } = useDataVersion()
@@ -60,8 +66,11 @@ export function useDeleteRendering(onDeleted?: () => void): {
   // Set when the user asked to delete a tag and has not yet answered for it.
   const [pendingTagDelete, setPendingTagDelete] = useState<{ tag: string; usage: TagUsage } | null>(null)
   const { requestDissolve, confirmDialog: libraryDialog } = useLibraryDissolve()
+  // The surface's bell as its last render gave it: the delete it rings for was asked for a round trip ago.
+  const refusedRef = useRef(onRefused)
+  refusedRef.current = onRefused
 
-  const deleteRendering = useCallback(async (r: RenderingToDelete): Promise<'deleted' | 'confirming'> => {
+  const deleteRendering = useCallback(async (r: RenderingToDelete): Promise<'deleted' | 'confirming' | 'refused'> => {
     if (r.placement.parentId === TAGS_BLOCK_ID) {
       const usage = await localDataService.getTagUsage(r.content)
       setPendingTagDelete({ tag: r.content, usage })
@@ -79,10 +88,17 @@ export function useDeleteRendering(onDeleted?: () => void): {
       })
       return outcome === 'done' ? 'deleted' : 'confirming'
     }
-    await historyStore.batch('delete-block', async () => {
-      await recordDeleteRendering(r.placement.id, r.blockId, r.parentBlockId, r.placement.position)
-      await maybeCollapseWrapper(r.parentBlockId, r.parentPlacementId, r.grandparentBlockId, bump)
-    }, r.blockId)
+    try {
+      await historyStore.batch('delete-block', async () => {
+        await recordDeleteRendering(r.placement.id, r.blockId, r.parentBlockId, r.placement.position)
+        await maybeCollapseWrapper(r.parentBlockId, r.parentPlacementId, r.grandparentBlockId, bump)
+      }, r.blockId)
+    } catch (err) {
+      // why: a shared node's refusal is an answer, shown as its toast; any other failure is the caller's.
+      if (!toastSharedLock(err)) throw err
+      refusedRef.current?.()
+      return 'refused'
+    }
     refresh()
     return 'deleted'
   }, [bump, onDeleted, requestDissolve, subscribe])

@@ -17,10 +17,13 @@
 // workspace's document, so a member places the node, moves it and takes a
 // place of it away as they would any row (D34). One place stays, since a
 // shared node with none could be reached from nowhere, and it never goes to
-// the Trash.
+// the Trash: a delete of it by its owner stops sharing it, and a member's
+// takes their last place away (docs/plans/network.md, rule 20), and neither
+// is built before a node's sharing can be stopped (SN4 step 3). Until then
+// the delete is refused in words of its own (backlog #2229).
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_NOT_YET, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_NODE_STAYS, SHARED_NOT_YET, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
@@ -38,6 +41,11 @@ export { SHARED_NOT_YET }
 /** Refuses a gesture on `ids`, in the words for what this person may do: someone who can only view one of them is told that. */
 function refuse(db: Database, ...ids: string[]): never {
   throw AppError.invalidInput(ids.some((id) => sharedLockOf(db, id) === 'none') ? SHARED_VIEW_ONLY : SHARED_NOT_YET)
+}
+
+/** Refuses a delete of a shared node itself, or of the last place it has in this person's outline, whatever they may do in it. */
+function refuseDelete(): never {
+  throw AppError.invalidInput(SHARED_NODE_STAYS)
 }
 
 /**
@@ -179,16 +187,18 @@ export function assertSharedRowMade(ctx: Db, parentId: string | null | undefined
 }
 
 /**
- * Refuse the shared node `id` itself, the Shared node, and a row of a shared
- * node this person can only view: a row sent to the Trash. A member who can
- * edit sends a row of the node there, and it leaves the node for everyone.
+ * Refuse the shared node `id` itself (in the words of a delete that waits for
+ * SN4 step 3), the Shared node, and a row of a shared node this person can
+ * only view: a row sent to the Trash. A member who can edit sends a row of
+ * the node there, and it leaves the node for everyone.
  */
 export function assertSharedRowGoes(ctx: Db, id: string): void {
   const { db } = ctx
   if (lifted(db) || !sharesAny(db)) return
   if (id === SHARED_BLOCK_ID) refuse(db)
   const node = sharedNodeOf(db, id)
-  if (node !== null && (node === id || sharedLockOf(db, id) === 'none')) refuse(db, id)
+  if (node === id) refuseDelete()
+  if (node !== null && sharedLockOf(db, id) === 'none') refuse(db, id)
 }
 
 /**
@@ -342,7 +352,7 @@ export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string
     { pluck: true },
   ).get(blockId) as number
   const pin = parentId === FAVORITES_BLOCK_ID || parentId === LIBRARY_BLOCK_ID
-  if (!pin && own <= 1) refuse(db)
+  if (!pin && own <= 1) refuseDelete()
 }
 
 /** `assertSharedPlaceGoes` for the placement `placementId`: one that isn't there is passed over. */

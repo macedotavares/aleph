@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import { ANCHOR_BLOCK_IDS, TAGS_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
+import { bellOf } from '../lib/row-bell.js'
 import { localDataService } from '../services/local-data-service.js'
 import type { useBlock } from './useBlock.js'
 import { useDeleteRendering } from './useDeleteRendering.js'
@@ -120,7 +121,7 @@ export function useTitleRowMenu({
     setMenuPos(null)
   }, [])
   const tagInput = useTitleTagInput(ref)
-  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted)
+  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted, bellOf(ref))
 
   const task = useTitleTask({ blockId, block, takesTask, textOnly, row, parentId, taskCmdEnterRef, taskPrefixRef })
 

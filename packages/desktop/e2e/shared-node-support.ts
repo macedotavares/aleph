@@ -152,7 +152,11 @@ export async function makeIdentity(page: Page, clipboard: 'kept' | 'system' = 'k
 
 /** Takes `handle` on the relay's instance for whoever `page` is, which sharing a node of their own needs; a first Share… then opens its window. */
 export async function takeHandle(page: Page, relay: Relay, handle: string): Promise<void> {
-  const taken = await page.evaluate(([domain, name]) => window.aleph.publishedClaim(domain, name), [relay.domain, handle] as const)
+  // The bridge's type is the window's own (`src/lib/bridge.d.ts`), which the measuring scripts' program, reading this file too, doesn't hold.
+  const taken = await page.evaluate(
+    ([domain, name]) => (Reflect.get(globalThis, 'aleph') as { publishedClaim(domain: string, name: string): Promise<unknown> }).publishedClaim(domain, name),
+    [relay.domain, handle] as const,
+  )
   expect(taken).toMatchObject({ ok: true })
 }
 

@@ -314,6 +314,15 @@ export type SharedLock = 'text' | 'none'
 export const SHARED_NOT_YET = 'A shared node can’t take this change yet. You can write, and add, move or delete nodes in it.'
 /** What any change says to a member who can only view. */
 export const SHARED_VIEW_ONLY = 'You can view this node. Its owner can let you edit it.'
+/**
+ * What a delete of a shared node itself says, to its owner and to a member
+ * alike (docs/plans/network.md, rule 20; backlog #2229). The owner's delete
+ * stops sharing the node, and a member's takes their last place of it away,
+ * which is leaving it: neither is built before SN4 step 3.
+ */
+export const SHARED_NODE_STAYS = 'A shared node can’t be deleted yet. Aleph can’t stop sharing a node or leave one until a later version.'
+/** Every refusal a shared node gives, in the words its toast shows. */
+export const SHARED_REFUSALS: readonly string[] = [SHARED_NOT_YET, SHARED_VIEW_ONLY, SHARED_NODE_STAYS]
 
 /** What a window shows of one shared node. */
 export interface SharedNodeView {

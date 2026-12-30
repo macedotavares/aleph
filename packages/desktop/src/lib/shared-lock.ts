@@ -9,7 +9,7 @@
 // fields and values under a row, `#`, a note, and what typed characters turn a
 // row into.
 
-import { SHARED_NOT_YET, SHARED_VIEW_ONLY } from '@aleph/shared'
+import { SHARED_NOT_YET, SHARED_REFUSALS } from '@aleph/shared'
 import { ringRowBell } from './row-bell.js'
 import { currentToast, showToast } from './toast.js'
 
@@ -57,11 +57,23 @@ export function sharedTakes(id: string, inside: boolean): boolean {
   return !(inside && CHANGES_ITS_PLACE.has(id))
 }
 
+/**
+ * The words of the shared node's refusal `err` is, or null for any other
+ * failure. The bridge and the service put their prefixes before the words
+ * (`error-words.ts`), and the main process names the call after them
+ * (`ipc/failure.ts`), so the words are looked for inside the message: with
+ * the call's name after them none was found, and every refusal the main
+ * process gave was silent in the app (backlog #2229).
+ */
+function sharedRefusal(err: unknown): string | null {
+  if (!(err instanceof Error)) return null
+  return SHARED_REFUSALS.find((words) => err.message.includes(words)) ?? null
+}
+
 /** Whether `err` is a shared node's refusal. When it is, its toast shows, once while it is up. */
 export function toastSharedLock(err: unknown): boolean {
-  // The bridge and the service put their prefixes before the words (`error-words.ts`).
-  const said = err instanceof Error ? [SHARED_NOT_YET, SHARED_VIEW_ONLY].find((words) => err.message.endsWith(words)) : undefined
-  if (said === undefined) return false
+  const said = sharedRefusal(err)
+  if (said === null) return false
   showSharedLock(said)
   return true
 }
