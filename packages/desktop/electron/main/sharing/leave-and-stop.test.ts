@@ -4,7 +4,7 @@
 // a line that is down and a start in between. The relay runs in this process, over a real socket. Every name and text
 // is invented.
 
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openKeyWrap } from '@aleph/identity'
 import { HOME_BLOCK_ID, type KeyWrap } from '@aleph/shared'
@@ -132,6 +132,10 @@ describe('Ana stops sharing the trip plan', () => {
     HANDLERS['update_block']?.(a.ctx, { id: FERRY, content: 'Book the late ferry', blockType: null })
     HANDLERS['add_tag']?.(a.ctx, { blockId: PACK, tag: 'errand' })
     expect(a.text(FERRY)).toBe('Book the late ferry')
+    // The files hold it as one: its heading and its rows are written in her Notebook's file, and none in `shared/`.
+    a.saveFiles()
+    expect(readFileSync(join(a.folder, 'home.org'), 'utf8')).toContain('Book the late ferry')
+    expect(a.sharedFile(TRIP)).toBe('')
     // The others: a removal each, signed by the node's key, and a copy that stays.
     await until('Bea and Cai each keep a copy', () => isFrozen(b) && isFrozen(c))
     expect(purposesOf(room).filter((purpose) => purpose === 'member-removal')).toHaveLength(2)
