@@ -15,10 +15,13 @@ import {
   addedIds,
   clearedAdvisories,
   declaredDependencies,
+  electronProblems,
   initialKnown,
+  installedElectron,
   lockfileProblems,
   newAdvisories,
   noteProblems,
+  parseElectronView,
   parseOsv,
   parsePnpmAudit,
   readNotes,
@@ -176,6 +179,56 @@ describe('the notes on dependencies', () => {
       'package.json: b',
       'packages/x/package.json: c',
     ])
+  })
+})
+
+describe("Electron's line", () => {
+  // Made-up registry answers: 45 is the newest stable major, so 45, 44 and 43 are supported.
+  const view = (tags: Record<string, string>): string =>
+    JSON.stringify({
+      'dist-tags': { latest: '45.2.0', beta: '46.0.0-beta.3', '45-x-y': '45.2.0', '44-x-y': '44.7.1', '43-x-y': '43.9.0', ...tags },
+      time: { '45.2.0': '2026-11-20T10:00:00.000Z', '44.7.1': '2026-11-18T10:00:00.000Z' },
+    })
+  const registry = parseElectronView(view({}))
+  if (registry === null) throw new Error('the made-up answer should parse')
+
+  it('passes the newest release of a supported line', () => {
+    expect(electronProblems('44.7.1', registry)).toEqual([])
+    expect(electronProblems('43.9.0', registry)).toEqual([])
+  })
+
+  it("fails a version behind its line's newest release, naming both and the date", () => {
+    expect(electronProblems('44.6.9', registry)).toEqual(["Electron 44.6.9 is behind its line's newest release, 44.7.1 (2026-11-18)."])
+    expect(electronProblems('44.7.0', registry)).toHaveLength(1)
+  })
+
+  it('fails a major older than the three supported', () => {
+    expect(electronProblems('42.11.0', registry)).toEqual([
+      'Electron 42.11.0 is out of support: Electron supports 45, 44, 43, and its newest release is 45.2.0 (2026-11-20).',
+    ])
+  })
+
+  it('ignores pre-releases: a beta tag moves neither the newest major nor a line', () => {
+    const beta = parseElectronView(view({ latest: '45.2.0', '45-x-y': '45.3.0-beta.1' }))
+    expect(beta).not.toBeNull()
+    expect(electronProblems('45.2.0', beta as NonNullable<typeof beta>)).toEqual([])
+    expect(parseElectronView(view({ latest: '46.0.0-beta.3' }))).toBeNull()
+  })
+
+  it("gives no pass when the registry couldn't be reached", () => {
+    expect(parseElectronView('')).toBeNull()
+    expect(parseElectronView(JSON.stringify({ error: { code: 'ENOTFOUND', summary: 'request to https://registry.npmjs.org/electron failed' } }))).toBeNull()
+  })
+
+  it('reads the pin against the lockfile', () => {
+    const lock = (version: string): string =>
+      `lockfileVersion: '9.0'\n\npackages:\n\n  electron-winstaller@5.4.0:\n    resolution: {integrity: sha512-AAAA==}\n\n  electron@${version}:\n    resolution: {integrity: sha512-BBBB==}\n\nsnapshots:\n`
+    expect(installedElectron('44.7.1', lock('44.7.1'))).toEqual({ version: '44.7.1' })
+    expect(installedElectron('44.7.1', lock('44.6.9'))).toEqual({
+      problem: 'packages/desktop/package.json pins electron 44.7.1, and the lockfile resolves 44.6.9: run pnpm install.',
+    })
+    expect(installedElectron('^44.7.1', lock('44.7.1'))).toHaveProperty('problem')
+    expect(installedElectron(undefined, lock('44.7.1'))).toHaveProperty('problem')
   })
 })
 

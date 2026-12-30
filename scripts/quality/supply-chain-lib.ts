@@ -1,7 +1,7 @@
 // The supply-chain checks as functions of data (docs/plans/code-health.md, CH1
 // step 8): the known-advisories lists of `pnpm audit` and osv-scanner, the
-// lockfile's hosts and hashes, and the rule that a dependency a package.json
-// gains has a line in docs/dependencies.md. `audit-deps.ts` and
+// lockfile's hosts and hashes, the rule that a dependency a package.json
+// gains has a line in docs/dependencies.md, and Electron's line (#1451). `audit-deps.ts` and
 // `check-dependencies.ts` read the files and run the tools;
 // `supply-chain.test.ts` holds every rule with small made-up data.
 //
@@ -264,4 +264,94 @@ export function addedDependencies(prev: KnownDependencies, cur: KnownDependencie
   const out: string[] = []
   for (const [file, names] of Object.entries(cur)) for (const n of names) if (prev[file]?.includes(n) !== true) out.push(`${file}: ${n}`)
   return out
+}
+
+// ------------------------------------------------------------ Electron's line
+
+/**
+ * The registry's dist-tags for `electron`: `latest`, the newest stable
+ * release, and `<major>-x-y`, each line's newest, among alpha, beta and
+ * nightly tags, which the check leaves out.
+ */
+export type DistTags = Record<string, string>
+
+const STABLE = /^(\d+)\.(\d+)\.(\d+)$/
+
+/** A stable version's three numbers, or null for anything else, a pre-release among them. */
+function stableParts(version: string): [number, number, number] | null {
+  const m = STABLE.exec(version)
+  return m === null ? null : [Number(m[1]), Number(m[2]), Number(m[3])]
+}
+
+/** The majors Electron supports: the newest stable one and the two before it (its release policy). */
+export const SUPPORTED_MAJORS = 3
+
+/** What the registry said about `electron`: its dist-tags, and each version's release time. */
+export interface ElectronView {
+  tags: DistTags
+  released: Record<string, string>
+}
+
+/**
+ * What `pnpm view electron dist-tags time --json` printed, or null when it
+ * holds no stable `latest`, as when the registry couldn't be reached (then it
+ * prints an error): the check can't say, which is no pass.
+ */
+export function parseElectronView(stdout: string): ElectronView | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stdout)
+  } catch {
+    return null
+  }
+  const strings = (v: unknown): Record<string, string> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string'))
+      : {}
+  if (typeof parsed !== 'object' || parsed === null) return null
+  const view = parsed as Record<string, unknown>
+  const tags = strings(view['dist-tags'])
+  return stableParts(tags['latest'] ?? '') === null ? null : { tags, released: strings(view['time']) }
+}
+
+/**
+ * The Electron the desktop app pins, held against what the lockfile resolved:
+ * the version, or what is wrong. The pin is exact, so the check reads the
+ * version the app is built with.
+ */
+export function installedElectron(pin: string | undefined, lock: string): { version: string } | { problem: string } {
+  if (pin === undefined) return { problem: 'packages/desktop/package.json declares no electron.' }
+  if (stableParts(pin) === null) return { problem: `packages/desktop/package.json pins electron to "${pin}", which is no exact stable version.` }
+  const resolved = readResolutions(lock)
+    .map((r) => /^electron@(\d[^(]*)$/.exec(r.key)?.[1])
+    .filter((v): v is string => v !== undefined)
+  if (resolved.length !== 1 || resolved[0] !== pin)
+    return { problem: `packages/desktop/package.json pins electron ${pin}, and the lockfile resolves ${resolved.join(', ') || 'none'}: run pnpm install.` }
+  return { version: pin }
+}
+
+/**
+ * What is wrong with the installed Electron against the registry's dist-tags:
+ * a major older than the supported three, or a version behind its line's
+ * newest release. Empty when it is the newest of a supported line. A
+ * pre-release never counts: `latest` is the newest stable release, and a
+ * line's tag is read only when it names a stable version. Each message gives
+ * the newer release's date, when the registry said it.
+ */
+export function electronProblems(installed: string, { tags, released }: ElectronView): string[] {
+  const now = stableParts(installed)
+  const latest = tags['latest'] ?? ''
+  const newest = stableParts(latest)
+  if (now === null) return [`Electron ${installed} is no exact stable version.`]
+  if (newest === null) return [`the registry's latest Electron, "${latest}", is no stable version.`]
+  const day = (version: string): string => released[version]?.slice(0, 10) ?? 'date unknown'
+  const supported = Array.from({ length: SUPPORTED_MAJORS }, (_, i) => newest[0] - i)
+  const oldest = supported[supported.length - 1] as number
+  if (now[0] < oldest)
+    return [`Electron ${installed} is out of support: Electron supports ${supported.join(', ')}, and its newest release is ${latest} (${day(latest)}).`]
+  const line = tags[`${now[0]}-x-y`] ?? ''
+  const top = stableParts(line)
+  if (top === null) return []
+  const behind = now[1] < top[1] || (now[1] === top[1] && now[2] < top[2])
+  return behind ? [`Electron ${installed} is behind its line's newest release, ${line} (${day(line)}).`] : []
 }
