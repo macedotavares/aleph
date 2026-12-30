@@ -249,4 +249,46 @@ describe('an edit made outside Aleph on an older version', () => {
     const fresh = await started(GIT, join(root, 'app-fresh'))
     expect(liveRows(fresh)).toEqual(rows)
   }, 20_000)
+
+  it('h. merges at the next open an edit made on an older version while Aleph was closed', async () => {
+    const s = await started(GIT)
+    updateBlock(ctxOf(s), FILMS, 'Films to watch this winter', null)
+    const older = await writtenWith(s, 'Films to watch this winter')
+    await cut(s)
+    await twoRowsAdded(s)
+    s.close()
+    session = null
+    writeFileSync(
+      org,
+      savedFromOlder(older, (body) => body.replace('* Groceries\n', '* Groceries for the week\n')),
+    )
+    const again = await started(GIT)
+    expect(liveRows(again)).toEqual(expect.arrayContaining(['Ada Lind’s new film', 'Bread from the corner shop', 'Groceries for the week']))
+    await inStep(again)
+    expect(file()).toContain('Bread from the corner shop')
+    expect(file()).toContain('Groceries for the week')
+    expect(olderVersionLines()).toEqual([
+      expect.stringContaining('[startup] home.org was edited outside Aleph on an older version; merged with what Aleph wrote since'),
+    ])
+  }, 20_000)
+
+  it('i. removes nothing at the next open with no History', async () => {
+    const s = await started(null)
+    updateBlock(ctxOf(s), FILMS, 'Films to watch this winter', null)
+    const older = await writtenWith(s, 'Films to watch this winter')
+    await twoRowsAdded(s)
+    s.close()
+    session = null
+    writeFileSync(
+      org,
+      savedFromOlder(older, (body) => body.replace(/^\*\* Milk\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')),
+    )
+    const again = await started(null)
+    expect(liveRows(again)).toEqual(expect.arrayContaining(['Ada Lind’s new film', 'Bread from the corner shop', 'Milk']))
+    await inStep(again)
+    expect(file()).toContain('Milk')
+    expect(olderVersionLines()).toEqual([
+      expect.stringContaining("[startup] home.org was edited outside Aleph on a version History doesn't hold; merged with nothing removed"),
+    ])
+  }, 20_000)
 })

@@ -256,6 +256,8 @@ export interface OpenOptions {
     leave: boolean
   }
   now?: () => number
+  /** An edit made outside Aleph on an older version (#1855, `outside-base.ts`): merged with that version before `take`; absent, it reads as any other. */
+  older?: (kept: Database, marks: ReadonlyMap<string, FileMark>, last: FolderTexts, found: FolderTexts, take: (text: string) => boolean) => boolean
 }
 
 /**
@@ -658,12 +660,12 @@ function recordOutside(run: OpenRun, k: KeptRun): void {
 }
 
 function reloadByHeading(run: OpenRun, k: KeptRun, reload: NonNullable<OpenOptions['reload']>): void {
-  const { kept, records, changed } = k
-  const last = run.copies.readAll(records.keys())
-  const found = withChanges(last, changed)
+  const { kept } = k
+  const last = run.copies.readAll(k.records.keys())
+  const found = withChanges(last, k.changed)
   const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
-  const trash = trashToLoad(run.trashFile, trashRecord(kept), () => ownTrash(kept))
-  if (reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
+  const take = (text: string) => reload(kept, before, { text, trash: trashToLoad(run.trashFile, trashRecord(kept), () => ownTrash(kept)) }).ok
+  if (run.opts.older?.(kept, k.marks, last, found, take) ?? take(joinFolder(found).text)) {
     writeWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), found, true, run.trashFile, false, run.unread)
     lookAtTrash(run)
     k.state = readOrgFileState(kept)
