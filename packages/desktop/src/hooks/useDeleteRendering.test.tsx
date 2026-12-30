@@ -6,7 +6,7 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHARED_NODE_STAYS, SHARED_NOT_YET, SHARED_VIEW_ONLY } from '@aleph/shared'
-import { toastSharedLock } from '../lib/shared-lock.js'
+import { ringIfRefused, toastSharedLock } from '../lib/shared-lock.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
 import { useDeleteRendering, type RenderingToDelete } from './useDeleteRendering.js'
 
@@ -40,6 +40,23 @@ describe('a refusal of a shared node, as the main process words it', () => {
       toastSharedLock(new Error('Error invoking remote method \'aleph:invoke\': Error: NotFound: p-trip — in delete_rendering(placementId="p-trip")')),
     ).toBe(false)
     expect(currentToast()).toBeNull()
+  })
+})
+
+describe('a selection’s delete that holds a shared node', () => {
+  it('rings the row it is given and says why, and throws nothing', async () => {
+    const row = document.createElement('div')
+    row.className = 'outline-item-row'
+    await expect(ringIfRefused(Promise.reject(refusal(SHARED_NODE_STAYS, 'delete_renderings')), () => row)).resolves.toBeUndefined()
+    expect(row.hasAttribute('data-bell')).toBe(true)
+    expect(currentToast()?.text).toBe(SHARED_NODE_STAYS)
+  })
+
+  it('throws any other failure on, and rings nothing', async () => {
+    const row = document.createElement('div')
+    row.className = 'outline-item-row'
+    await expect(ringIfRefused(Promise.reject(new Error('NotFound: p-trip')), () => row)).rejects.toThrow('NotFound')
+    expect(row.hasAttribute('data-bell')).toBe(false)
   })
 })
 

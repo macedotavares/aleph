@@ -70,6 +70,22 @@ function sharedRefusal(err: unknown): string | null {
   return SHARED_REFUSALS.find((words) => err.message.includes(words)) ?? null
 }
 
+/**
+ * `work`, and where a shared node refuses it, the toast and the bell of the
+ * row `from` gives: an answer, with nothing thrown past it. Any other failure
+ * is thrown on. For a gesture the main process decides, a selection's delete
+ * that holds a shared node among its rows.
+ */
+export async function ringIfRefused(work: Promise<unknown>, from: () => Element | null | undefined): Promise<void> {
+  try {
+    await work
+  } catch (err) {
+    // why: a shared node's refusal is an answer, shown as its toast; any other failure is the caller's.
+    if (!toastSharedLock(err)) throw err
+    ringRowBell(from())
+  }
+}
+
 /** Whether `err` is a shared node's refusal. When it is, its toast shows, once while it is up. */
 export function toastSharedLock(err: unknown): boolean {
   const said = sharedRefusal(err)

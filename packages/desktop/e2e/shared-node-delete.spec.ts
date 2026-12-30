@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { SHARED_NODE_STAYS } from '@aleph/shared'
-import { FERRY, MAIN, TRIP, agree, bothShow, rowEditor, selectIn, tripRow, withPair } from './shared-node-support.js'
+import { CAMPING, FERRY, MAIN, TRIP, agree, bothShow, rowEditor, selectIn, tripRow, withPair } from './shared-node-support.js'
 import { gotoSection } from './workspace.js'
 
 /** What a page heard since `listenTo`: each row or title that rang, and each error thrown past its handlers. */
@@ -74,6 +74,20 @@ test('a shared node stays when its owner or a member deletes it, by the menu and
     await refused(a, onTrip)
     await expect(tripRow(a)).toHaveCount(1)
     await expect(rowEditor(a, FERRY)).toBeVisible()
+
+    // A selection that holds the node, from her "Camping list" up to it: nothing of it goes, and it rings and says why once.
+    await rowEditor(a, CAMPING).click()
+    const picked = a.locator(`${MAIN} .outline-item-row.is-selected`)
+    await expect(async () => {
+      await a.keyboard.press('Shift+ArrowUp')
+      expect(await picked.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset['rowBlockId']))).toContain(TRIP)
+    }).toPass({ intervals: [100], timeout: 10_000 })
+    expect(await picked.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset['rowBlockId']))).toContain(CAMPING)
+    await a.keyboard.press('Backspace')
+    await refused(a, onTrip)
+    await expect(tripRow(a)).toHaveCount(1)
+    await expect(rowEditor(a, CAMPING)).toHaveCount(1)
+    await a.keyboard.press('Escape')
 
     // Bea, who joined it: the menu of the page's title, then her place of the node on today's page.
     await listenTo(b)
