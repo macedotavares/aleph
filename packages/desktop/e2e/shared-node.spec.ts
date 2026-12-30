@@ -28,16 +28,17 @@ import {
   indexed,
   listen,
   openTrip,
+  pressEnter,
   reporting,
   rowEditor,
   rowText,
   selected,
   selectIn,
-  sharedPair,
   shareTrip,
   tripRow,
   typeAt,
   unlockKey,
+  withPair,
   type Pair,
 } from './shared-node-support.js'
 
@@ -72,16 +73,6 @@ async function discLetterInk(page: Page, disc: Locator) {
   const ink = await inkIn(page, { x: box.x + (box.width - side) / 2, y: box.y + (box.height - side) / 2, width: side, height: side })
   if (ink === null) throw new Error('the disc draws no letter')
   return ink
-}
-
-/** Runs `body` on a fresh pair, and stops its apps and relay after. */
-async function withPair(body: (pair: Pair) => Promise<void>, options?: Parameters<typeof sharedPair>[0]): Promise<void> {
-  const pair = await sharedPair(options)
-  try {
-    await body(pair)
-  } finally {
-    await pair.close()
-  }
 }
 
 /** Both apps show "Book the ferry"'s row as `text`, with the stretches of `bold` and no other in bold. */
@@ -438,32 +429,65 @@ test.describe('a shared node between two apps', () => {
     })
   })
 
-  test('Enter inside the node rings and changes nothing in either app', async () => {
+  // SN2 step 4: a row Enter makes is in Ana's copy of the node in the frame it shows, so its editor is bound from the start.
+  test('Enter makes a row both apps show, its editor bound in the frame it appears, and a split’s two halves reach Bea', async () => {
     await withPair(async (pair) => {
       const { a, b } = pair
-      const editors = (page: Page) => page.locator(`${MAIN} .block-editor-input[data-shared="bound"]`).count()
-      const before = [await editors(a), await editors(b)]
-      // Each ring of a row's bell, counted on the page's root.
-      await a.evaluate(() => {
-        const root = document.documentElement
-        new MutationObserver((records) => {
-          for (const record of records)
-            if (record.target instanceof HTMLElement && record.target.hasAttribute('data-bell'))
-              root.dataset['rung'] = String(Number(root.dataset['rung'] ?? '0') + 1)
-        }).observe(document.body, { attributes: true, attributeFilter: ['data-bell'], subtree: true })
-      })
-      // At the row's end, and in its middle, where a split would cut the row's text.
-      for (const offset of ['Book the ferry'.length, 'Book the'.length]) {
-        await selectIn(a, FERRY, offset)
-        await a.keyboard.press('Enter')
-        await expect(a.getByText('A shared node takes changes to text only, for now.')).toBeVisible()
+      // Measured beside Enter in Ana's own row, outside the node, three times each.
+      for (let i = 0; i < 3; i++) {
+        await selectIn(a, CAMPING, 'Camping list'.length)
+        await pressEnter(a, CAMPING, false)
+        await a.keyboard.press('Backspace')
       }
-      expect(Number(await a.evaluate(() => document.documentElement.dataset['rung'] ?? '0'))).toBeGreaterThanOrEqual(2)
+      const timed = []
+      for (let i = 0; i < 3; i++) {
+        await selectIn(a, PACK, 'Pack Camping list and maps'.length)
+        timed.push(await pressEnter(a, PACK))
+        await a.keyboard.press('Backspace')
+      }
+      await selectIn(a, FERRY, 'Book the ferry'.length)
+      const made = await pressEnter(a, FERRY)
+      for (const enter of [...timed, made]) expect(enter.frames).toBe(enter.focused)
+      await a.keyboard.type('Bring the tickets')
+      await bothShow(pair, made.id, 'Bring the tickets')
+      // In the middle of a row, the words after the caret go to the new row.
+      await selectIn(a, CALL, 'Call the'.length)
+      const tail = await pressEnter(a, CALL)
+      await bothShow(pair, CALL, 'Call the')
+      await bothShow(pair, tail.id, 'harbour office')
+      // Bea's new row, at the end of hers, reaches Ana.
+      await selectIn(b, tail.id, 'harbour office'.length)
+      const hers = await pressEnter(b, tail.id)
+      await b.keyboard.type('Ask about bikes')
+      await bothShow(pair, hers.id, 'Ask about bikes')
+      await agree(pair)
+      for (const dir of [pair.wa.dir, pair.wb.dir]) await expect.poll(() => sharedFileOf(dir).match(/^\* /gm)?.length).toBe(6)
+      expect(sharedFileOf(pair.wb.dir)).toContain('Bring the tickets\n')
+    })
+  })
+
+  // D45: an undo of Enter takes the row away where nobody else changed it since, and leaves it where Bea has typed in it.
+  test('Ana’s undo of Enter takes the new row away in both apps, and once Bea has typed in it the row stays and a toast says why', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await selectIn(a, FERRY, 'Book the ferry'.length)
+      const first = await pressEnter(a, FERRY)
+      await expect(rowEditor(b, first.id)).toHaveCount(1, { timeout: 15_000 })
+      await a.keyboard.press('ControlOrMeta+z')
+      for (const page of [a, b]) await expect(rowEditor(page, first.id)).toHaveCount(0, { timeout: 15_000 })
+
+      await selectIn(a, FERRY, 'Book the ferry'.length)
+      const second = await pressEnter(a, FERRY)
+      await expect(rowEditor(b, second.id)).toHaveCount(1, { timeout: 15_000 })
+      await rowEditor(b, second.id).click()
+      await b.keyboard.type('Bring the tickets')
+      await bothShow(pair, second.id, 'Bring the tickets')
+      await a.keyboard.press('ControlOrMeta+z')
+      await expect(a.getByText('Undo left Bea Sousa’s later changes as they are.')).toBeVisible()
       await a.waitForTimeout(1000)
-      expect([await editors(a), await editors(b)]).toEqual(before)
-      for (const page of [a, b]) expect(await rowText(page, FERRY)).toBe('Book the ferry')
-      expect(await indexed(b, FERRY)).toBe('Book the ferry')
-      expect(sharedFileOf(pair.wb.dir).match(/^\* /gm)?.length).toBe(3)
+      for (const page of [a, b]) await expect(rowEditor(page, second.id)).toHaveCount(1)
+      await bothShow(pair, second.id, 'Bring the tickets')
+      await agree(pair)
     })
   })
 

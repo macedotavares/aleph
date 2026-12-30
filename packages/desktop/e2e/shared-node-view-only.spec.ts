@@ -1,7 +1,7 @@
 // A node someone can only view (docs/plans/network-1-people.md, step 1d; backlog #2198, #2212), end
 // to end in two copies of the app: Ana shares "Trip plan" with Bea, changes what Bea can do in the
 // Share window, and changes it back. Bea reads what Ana types all along; while she can only view, no
-// row or title takes a change, and no key rings. A tag, a checkbox and a note don't travel before
+// row or title takes a change, no key rings, and her page offers no row to add. A tag, a checkbox and a note don't travel before
 // step 1c: `src/components/viewed-parts.test.tsx` holds how they read. Every name is invented.
 
 import { expect, test } from '@playwright/test'
@@ -25,6 +25,7 @@ import {
   tripRow,
   typeAt,
 } from './shared-node-support.js'
+import { lineEndKey } from './line-keys.js'
 import { gotoSection } from './workspace.js'
 
 /** Counts the rows and titles of the page that ring their bell from now on (`data-bell`); the way to read it. */
@@ -66,10 +67,11 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
     await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
     await bound(b)
 
-    // A shared node takes no row yet, so its page offers none, whatever she may do in it (D41).
-    const rows = b.locator(`${MAIN} .outline-item-row`)
+    // While she can edit, the node's page offers a row to add (SN2 step 4).
+    const rows = b.locator(`${MAIN} .outline-item-row:not(.outline-item-add-row)`)
     const shown = await rows.count()
-    await expect(b.locator(`${MAIN} .outline-item-add-row`)).toHaveCount(0)
+    const addRow = b.locator(`${MAIN} .outline-item-add-row`)
+    await expect(addRow).toHaveCount(1)
 
     // Taken away while she types: her caret goes, one line says why, and nothing she types after lands.
     await typeAt(b, FERRY, 'Book the ferry'.length, ' on Friday')
@@ -79,6 +81,7 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
     await expect(b.locator('.shared-page-line')).toContainText(`${ANA} · can view`)
     for (const id of SHARED_ROWS) await expect(rowEditor(b, id)).toHaveAttribute('contenteditable', 'false')
     await expect(b.locator(`${MAIN} .drawn-caret:visible`)).toHaveCount(0)
+    await expect(addRow).toHaveCount(0)
     const bells = await countBells(b)
     await b.keyboard.type('x')
     expect(await rowText(b, FERRY)).toBe('Book the ferry on Friday')
@@ -119,8 +122,12 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
     await bound(b)
     await typeAt(b, FERRY, 0, 'Now: ')
     await expect.poll(() => rowText(a, FERRY)).toBe('Now: Book the ferry on Friday, early')
-    // The counter hears a bell: Enter in a shared row she can edit rings one, for now (D41).
+    // Enter at the row's end makes a row Ana sees, and nothing rang all along (SN2 step 4).
+    await b.keyboard.press(lineEndKey)
     await b.keyboard.press('Enter')
-    await expect.poll(bells).toBe(1)
+    await b.keyboard.type('Pack a torch')
+    await expect(a.locator(`${MAIN} .block-editor-input`, { hasText: 'Pack a torch' })).toHaveCount(1, { timeout: 15_000 })
+    await expect(addRow).toHaveCount(1)
+    expect(await bells()).toBe(0)
   })
 })
