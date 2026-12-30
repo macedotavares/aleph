@@ -392,10 +392,12 @@
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
+/* Centred on the name's first line: the card's top padding, and half of what
+   the line is taller than the 20px button. */
 .map-world-close {
   position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
+  top: calc(var(--space-4) + (var(--type-body-size) * var(--type-body-leading) - 20px) / 2);
+  right: var(--space-4);
 }
 
 /* Clear of the × at the card's corner. */
@@ -403,6 +405,7 @@
   padding-right: var(--space-7);
   color: var(--ink);
   font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
   font-weight: var(--weight-semibold);
 }
 
