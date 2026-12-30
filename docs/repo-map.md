@@ -216,7 +216,7 @@ Showing 60 of 2456, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 60 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 61 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files

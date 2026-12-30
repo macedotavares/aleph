@@ -5,6 +5,7 @@ import { TextInput } from '../buttons/TextInput.js'
 import { Button } from '../buttons/Button.js'
 import { EmptyState } from '../EmptyState.js'
 import { pointerMoved } from '../../lib/pointer-moved.js'
+import { useEscapeLayer } from '../../hooks/useEscapeLayer.js'
 import { leaveAsCopy } from '../../lib/overlay-motion.js'
 import { useHeldPick, type PickKey } from '../../hooks/useHeldPick.js'
 import { afterPause } from '../../lib/typing-pause.js'
@@ -56,8 +57,9 @@ function ResultRow({ active, onHover, onPick, children }: { active: boolean; onH
   )
 }
 
-/** The list under the field, an overlay: mounted while it shows, so its unmount plays its leave. */
-function ResultsList({ children }: { children: ReactNode }) {
+/** The list under the field, an overlay: mounted while it shows, so its unmount plays its leave. Escape closes it before a mark's card. */
+function ResultsList({ shown, onClose, children }: { shown: boolean; onClose: () => void; children: ReactNode }) {
+  useEscapeLayer(onClose, shown)
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = list.current
@@ -73,18 +75,24 @@ function ResultsList({ children }: { children: ReactNode }) {
 }
 
 export function MapSearch({
+  shown,
   pins,
   world,
   near,
   onAnswerWorld,
   onPick,
+  onClear,
 }: {
+  /** Whether the map is the section shown: hidden, its list takes no Escape. */
+  shown: boolean
   pins: readonly MapPin[]
   world: MapWorldSearch
   /** The map's centre, for the world's places near it first. */
   near: () => { lat: number; lon: number } | null
   onAnswerWorld: (answer: 'on' | 'off') => void
   onPick: (picked: Picked) => void
+  /** The field emptied: what it found is let go. */
+  onClear: () => void
 }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -146,11 +154,9 @@ export function MapSearch({
       }
     } else if (e.key === 'Escape') {
       e.preventDefault()
-      if (open && q !== '') setOpen(false)
-      else {
-        setQuery('')
-        input.current?.blur()
-      }
+      setQuery('')
+      onClear()
+      input.current?.blur()
     }
   }
 
@@ -179,6 +185,7 @@ export function MapSearch({
           setQuery(e.target.value)
           setActive(0)
           setOpen(true)
+          if (e.target.value === '') onClear()
         }}
         onFocus={() => { setOpen(true) }}
         onKeyDown={(e) => {
@@ -186,7 +193,7 @@ export function MapSearch({
         }}
       />
       {open && q !== '' && (
-        <ResultsList>
+        <ResultsList shown={shown} onClose={() => { setOpen(false) }}>
           {yours.length === 0 && <EmptyState size="list" className="map-search-none">None of your places</EmptyState>}
           {yours.map((pin, i) => (
             <ResultRow key={pin.id} active={i === at} onHover={() => { setActive(i) }} onPick={() => { pick({ kind: 'yours', pin }) }}>

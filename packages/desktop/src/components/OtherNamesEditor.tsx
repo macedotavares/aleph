@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { useDismiss } from '../hooks/useDismiss.js'
+import { useHandOver } from '../hooks/useHandOver.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames, type NamesChange } from '../hooks/useOtherNames.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -10,7 +11,7 @@ import { Button } from './buttons/Button.js'
 // "Other names…" (docs/plans/other-names.md): the node's main name, read
 // only, then a line per other name, edited in place, with Make main and ×,
 // and a last line that adds one. Enter saves; Escape or a click elsewhere
-// closes, keeping what was typed. Each change is one undo step.
+// closes, keeping what was typed, and so does the window going. Each change is one undo step.
 export function OtherNamesEditor({
   blockId,
   anchorEl,
@@ -45,12 +46,24 @@ export function OtherNamesEditor({
     return change
   }
 
-  /** Saves what is typed, where anything is. */
-  const save = async (without?: number) => {
+  /** Saves what is typed; null where nothing is. */
+  const send = (without?: number): Promise<void> | null => {
     const change = typed(without)
     setAdding('')
-    if (change.renamed.length + change.removed.length + change.added.length > 0) await changeNames(change)
+    return change.renamed.length + change.removed.length + change.added.length > 0 ? changeNames(change) : null
   }
+  const save = async (without?: number) => { await send(without) }
+  // The window going with the caret in a line (backlog #2297). It asks again
+  // until nothing waits, and the names are read back later, so what one state
+  // of the lines says is handed over once.
+  const handed = useRef<string | null>(null)
+  useEffect(() => { handed.current = null }, [drafts])
+  useHandOver(() => {
+    const lines = JSON.stringify([drafts, adding])
+    if (handed.current === lines || (handed.current !== null && adding === '')) return null
+    handed.current = lines
+    return send()
+  })
   const close = () => {
     void save()
     onClose()
