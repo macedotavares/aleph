@@ -15,7 +15,9 @@ import { renderFolder, serializeWorkspace } from '../org-sync/sync.js'
 import { EncodedText } from '../org-file-state.js'
 import { ChangeSets } from '../change-sets.js'
 import { createBlock, updateBlock } from './block-edits.js'
-import { getBlockProperties } from './block-properties.js'
+import { addPropertyValue, getBlockProperties } from './block-properties.js'
+import { relinkAsset } from './asset-links.js'
+import { fieldRowId } from './tag-fields.js'
 import type { Ctx } from './context.js'
 import { settleLabels, writtenLabel } from './labels.js'
 import { ListKeeper } from './list-kept.js'
@@ -468,10 +470,94 @@ describe('a label that is its node’s name as a save writes it (backlog #1654)'
     expect(labelIsName('=IF(x="203";1;0)', `=${Z}IF(x="203";1;0)`)).toBe(true)
     expect(labelIsName(`=${Z}IF(x="203";1;0)`, `=${Z}IF(x="203";1;0)`)).toBe(true)
   })
-  it('keeps the rules it had: a bold name read as its words follows, other words and a name with a link don’t', () => {
+  it('keeps the rules it had: a bold name read as its words follows, other words don’t, and part of a name with a link doesn’t', () => {
     expect(labelIsName('Ana', '*Ana*')).toBe(true)
     expect(labelIsName('Deposit kept by the bank', `Deposit *${Z}kept* by the bank`)).toBe(false)
     expect(labelIsName('IF(x"203";1;0)', `=${Z}IF(x="203";1;0)`)).toBe(false)
     expect(labelIsName('paper.pdf', 'Paper [[file:assets/paper.pdf][paper.pdf]]')).toBe(false)
+  })
+})
+
+describe('a name that holds a file link (backlog #2012)', () => {
+  const PAPER = 'vl000000-0000-4000-a000-000000000201'
+  const READER = 'vl000000-0000-4000-a000-000000000202'
+  const KEEPER = 'vl000000-0000-4000-a000-000000000203'
+  const SCAN = 'vl000000-0000-4000-a000-000000000204'
+  const PICKER = 'vl000000-0000-4000-a000-000000000205'
+  const WORDS_PICKER = 'vl000000-0000-4000-a000-000000000206'
+  const PAGE = 'vl000000-0000-4000-a000-000000000207'
+  const PAGE_READER = 'vl000000-0000-4000-a000-000000000208'
+  const NAME = 'Paper [[file:assets/paper.pdf][paper.pdf]]'
+  /**
+   * A paper named with its file, held under its words and under a label of its own; a scan held as its own line;
+   * two holders with no value yet; a page named with its picture, held under its words.
+   */
+  const LINKED =
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Library\n${drawer('00000000-0000-0000-0000-000000000002')}` +
+    `*** ${NAME}\n${drawer(PAPER)}` +
+    `*** A reader\n${drawer(READER, `:spouse: [[id:${PAPER}][Paper paper.pdf]]\n`)}` +
+    `*** A keeper\n${drawer(KEEPER, `:spouse: [[id:${PAPER}][My copy]]\n`)}` +
+    `*** A holder of a scan\n${drawer(SCAN, ':spouse: [[file:assets/scan.png][scan.png]]\n')}` +
+    `*** A picker\n${drawer(PICKER)}` +
+    `*** A second picker\n${drawer(WORDS_PICKER)}` +
+    `*** A page [[file:assets/page.png][page.png]]\n${drawer(PAGE)}` +
+    `*** A page's reader\n${drawer(PAGE_READER, `:spouse: [[id:${PAGE}][A page page.png]]\n`)}` +
+    `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+    `*** spouse\n${drawer(SPOUSE, ':TYPE: free\n')}`
+
+  it('is the name: its words and its whole text both follow', () => {
+    expect(labelIsName('Paper paper.pdf', NAME)).toBe(true)
+    expect(labelIsName(NAME, NAME)).toBe(true)
+    expect(labelIsName('My copy', NAME)).toBe(false)
+  })
+
+  it('is followed through a load, a rename, and a save and a load again', () => {
+    withIndex(LINKED, ctx => {
+      expect(stored(ctx, READER, SPOUSE)).toBe('')
+      expect(stored(ctx, KEEPER, SPOUSE)).toBe('My copy')
+      expect(lineOf(serializeWorkspace(ctx.db), READER)).toBe(`[[id:${PAPER}][Paper paper.pdf]]`)
+      updateBlock(ctx, PAPER, 'A renamed paper', null)
+      expect(shown(ctx, READER)).toBe('A renamed paper')
+      expect(shown(ctx, KEEPER)).toBe('My copy')
+      withIndex(serializeWorkspace(ctx.db), again => {
+        expect(stored(again, READER, SPOUSE)).toBe('')
+        expect(stored(again, KEEPER, SPOUSE)).toBe('My copy')
+      })
+    })
+  })
+
+  it("stores a file link's own line empty, and writes the line back", () => {
+    withIndex(LINKED, ctx => {
+      expect(stored(ctx, SCAN, SPOUSE)).toBe('')
+      expect(shown(ctx, SCAN)).toBe('[[file:assets/scan.png][scan.png]]')
+      expect(lineOf(serializeWorkspace(ctx.db), SCAN)).toBe('[[file:assets/scan.png][scan.png]]')
+    })
+  })
+
+  // The cloud's check of 2026-12-27: one computer, no rebuild. A pick stored with the node's text or its words kept
+  // the old name in the holder's file after a rename.
+  it("follows a rename when it was picked by the node's text or its words, on one computer, in the holders' files", () => {
+    withIndex(LINKED, ctx => {
+      addPropertyValue(ctx, { id: fieldRowId(PICKER, SPOUSE), blockId: PICKER, propertyId: SPOUSE }, NAME, PAPER)
+      addPropertyValue(ctx, { id: fieldRowId(WORDS_PICKER, SPOUSE), blockId: WORDS_PICKER, propertyId: SPOUSE }, 'Paper paper.pdf', PAPER)
+      const writer = new OrgWriter(ctx.db)
+      writer.install()
+      writer.render()
+      updateBlock(ctx, PAPER, 'A renamed paper', null)
+      const out = caughtUp(writer)
+      expect([lineOf(out, PICKER), lineOf(out, WORDS_PICKER)]).toEqual([`[[id:${PAPER}][A renamed paper]]`, `[[id:${PAPER}][A renamed paper]]`])
+      expect([stored(ctx, PICKER, SPOUSE), stored(ctx, WORDS_PICKER, SPOUSE)]).toEqual(['', ''])
+    })
+  })
+
+  // The same check: renaming the attached file left the field on the file's old name.
+  it("follows the node's file when the file is renamed", () => {
+    withIndex(LINKED, ctx => {
+      expect(stored(ctx, PAGE_READER, SPOUSE)).toBe('')
+      relinkAsset(ctx, 'assets/page.png', 'assets/photo.png')
+      expect(shown(ctx, PAGE_READER)).toBe('A page [[file:assets/photo.png][photo.png]]')
+      expect(lineOf(serializeWorkspace(ctx.db), PAGE_READER)).toBe(`[[id:${PAGE}][A page photo.png]]`)
+    })
   })
 })

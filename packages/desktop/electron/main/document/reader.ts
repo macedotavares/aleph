@@ -13,7 +13,7 @@
 // `{ ref }`, a trail's end its id, a tag its tag block's id.
 
 import type { Database } from 'better-sqlite3'
-import { flattenOrgLabel, parsePropertyValues } from '@aleph/org'
+import { parsePropertyValues } from '@aleph/org'
 import { CODE_KIND,
   DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
@@ -22,7 +22,6 @@ import { CODE_KIND,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   formatOrgLink,
-  labelOf,
   parseOrgDate,
   type DocumentEntry,
   type DocumentField,
@@ -32,7 +31,7 @@ import { statement } from '../db/statements.js'
 import { builtLineOfColumn, builtLineSql } from '../services/built-rows.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { deferredLabelsFrom } from '../services/labels.js'
-import { stripOrgLinks } from '../services/org-links.js'
+import { labelIsName, nodeValueLabel } from '../services/value-labels.js'
 import { EmptyDates } from '../org-sync/empty-dates.js'
 
 /** A record's own key: a fact of its row, or a list of ids. */
@@ -300,9 +299,8 @@ export class DocumentReader {
    * block's row gives both (backlog #2074).
    */
   names(id: string): string {
-    const value = (content: string, kind: string | null) => labelOf(content, kind, stripOrgLinks)
     const named = this.named(id)
-    return JSON.stringify([labelsFrom(named, blockLabel).sort(), labelsFrom(named, value).sort()])
+    return JSON.stringify([labelsFrom(named, blockLabel).sort(), labelsFrom(named, nodeValueLabel).sort()])
   }
 
   /** What `id`'s labels read (`Named`), in one read of its row; undefined for a block the index doesn't hold. */
@@ -343,19 +341,15 @@ export class DocumentReader {
    * follow the node. A value's label is the node's plain text (a code
    * block's title), and an empty one is the label a value is made with.
    * The file writes a label flattened, a file link its words (EA13d): a
-   * label follows its node as the index holds it or as a load reads it.
+   * label follows its node by the rule the index stores it empty by
+   * (`labelIsName`, backlog #2012), read against the node's name now and the
+   * name its typing still defers its labels from.
    */
   private value(value: string, ref: string | null): DocumentValue {
     if (ref === null) return value
     const line = this.ownLine(ref)
     if (line !== null) return this.text(line, null)
-    const flat = flattenOrgLabel(value)
-    const follows =
-      value === '' ||
-      this.following(ref, (content, kind) => labelOf(content, kind, stripOrgLinks)).some(l => {
-        const written = flattenOrgLabel(l)
-        return l === value || written === value || written === flat
-      })
+    const follows = value === '' || this.following(ref, nodeValueLabel).some(name => labelIsName(value, name))
     return follows ? { ref } : { ref, label: value }
   }
 

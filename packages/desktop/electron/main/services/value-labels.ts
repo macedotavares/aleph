@@ -5,9 +5,10 @@
 //
 // An empty label already meant this: it is what a value holds before its
 // first key, and what the document keeps as `{ ref }` (EA13,
-// `document/reader.ts`, whose rule this is). A label of your own, one equal
-// to the node's other name, a Date value's date and a file link's line keep
-// their text.
+// `document/reader.ts`, which reads a label through `labelIsName`). A label of
+// your own, one equal to the node's other name and a Date value's date keep
+// their text. A file link's own line is stored empty, as any value's text
+// that is its block's (backlog #2012).
 
 import { CODE_KIND, FORMULA_KIND, labelOf, wordsAsText } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
@@ -23,12 +24,14 @@ export function nodeValueLabel(content: string, kind: string | null): string {
  * to the name flattened (what the file holds), or equal once both are
  * flattened. A second flattening isn't always the first's: a formula turned
  * back to a plain row is named `=` and Org's escape, which the file's label
- * drops, and read again its `=…=` is markup (#1654). A name that still holds
- * a link once its mentions are read as their labels (a file or a web link,
- * written as the value's own line) is no label.
+ * drops, and read again its `=…=` is markup (#1654). A name that holds a
+ * file or a web link follows the same rule (backlog #2012): a holder's line
+ * writes the name's words, `Paper paper.pdf` for
+ * `Paper [[file:assets/paper.pdf][paper.pdf]]`, and a node its holder writes
+ * in full is read back by its whole text, so a pick, a take and a load all
+ * store such a label empty.
  */
 export function labelIsName(label: string, name: string): boolean {
-  if (name.includes('[[')) return false
   const written = flattenOrgLabel(name)
   return label === name || label === written || flattenOrgLabel(label) === written
 }

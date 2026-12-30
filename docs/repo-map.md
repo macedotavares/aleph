@@ -56,11 +56,11 @@ Showing 50 of 1152, most imported first.
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
-- `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 15 files
 - `PublishingResult` (type) packages/shared/src/types/publishing.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 14 files
+- `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 
 ## packages/look
 
@@ -74,7 +74,7 @@ Showing 3 of 3, most imported first.
 
 Showing 40 of 141, most imported first.
 
-- `flattenOrgLabel` (const) packages/org/src/links.ts, 21 files
+- `flattenOrgLabel` (const) packages/org/src/links.ts, 20 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
@@ -159,9 +159,9 @@ Showing 60 of 2287, most imported first.
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 15 files
-- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
+- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
