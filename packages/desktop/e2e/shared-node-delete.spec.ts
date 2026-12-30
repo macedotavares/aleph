@@ -8,6 +8,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { SHARED_NODE_STAYS } from '@aleph/shared'
+import { elementInk } from './ink.js'
 import { BEA, CALL, CAMPING, FERRY, MAIN, TRIP, bothShow, rowEditor, rowText, selectIn, showTrip, tripRow, withPair, type Pair } from './shared-node-support.js'
 
 /** What a page heard since `listenTo`: each row or title that rang, and each error thrown past its handlers. */
@@ -61,6 +62,14 @@ async function deleteByMenu(page: Page, on: Locator): Promise<void> {
 }
 
 const question = (page: Page): Locator => page.locator('.confirm-dialog')
+const centre = (ink: { top: number; bottom: number }): number => (ink.top + ink.bottom) / 2
+
+async function setTheme(page: Page, theme: string): Promise<void> {
+  await page.evaluate((t) => {
+    document.documentElement.setAttribute('data-theme', t)
+  }, theme)
+  await page.waitForTimeout(250)
+}
 const ENDED_TOAST = 'Trip plan is no longer shared with you. Your copy stays as it is now.'
 
 /** Bea's page of the node is a copy that stays as it is: it names Ana, says it is no longer shared, and its rows take no typing. */
@@ -153,6 +162,16 @@ test('Stop sharing… leaves the node its owner’s own, and the member a copy t
     await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
     await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
     await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
+    // The button that takes Bea out sits on the line of what she may do, in both themes.
+    const bea = question(a).locator('.share-person', { hasText: BEA })
+    await expect(bea.getByRole('button', { name: `Remove ${BEA}` })).toBeVisible({ timeout: 15_000 })
+    for (const theme of ['light', 'dark']) {
+      await setTheme(a, theme)
+      const dy = centre(await elementInk(a, bea.locator('.remove-button svg'), 1)) - centre(await elementInk(a, bea.locator('select'), 0))
+      console.log(`[ink] the remove button against Bea’s role, ${theme}: ${dy.toFixed(2)}px`)
+      expect(Math.abs(dy), `the remove button against Bea’s role, ${theme}: ${dy.toFixed(2)}px`).toBeLessThanOrEqual(0.75)
+    }
+    await setTheme(a, 'light')
     await question(a).getByRole('button', { name: 'Stop sharing…' }).click()
     await expect(question(a).locator('.confirm-title')).toHaveText('Stop sharing Trip plan?')
     await expect(question(a)).toContainText(`${BEA} keeps a copy as it is now. Later changes stop reaching them.`)
