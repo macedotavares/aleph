@@ -243,6 +243,11 @@ function inboxStatements(db: DatabaseSync) {
   const removeFrom = db.prepare('DELETE FROM inbox WHERE sender = ?')
   const note = db.prepare('INSERT INTO requests_seen (fingerprint, until) VALUES (?, ?) ON CONFLICT (fingerprint) DO NOTHING')
   const forget = db.prepare('DELETE FROM requests_seen WHERE until < ?')
+  const readMark = db.prepare('SELECT mark FROM inbox_marks WHERE person = ?')
+  const addWait = db.prepare('INSERT INTO inbox_waits (fingerprint, person, until) VALUES (?, ?, ?)')
+  const countWaits = db.prepare('SELECT count(*) AS held FROM inbox_waits WHERE person = ? AND until > ?')
+  const endWait = db.prepare('DELETE FROM inbox_waits WHERE fingerprint = ?')
+  const forgetWaits = db.prepare('DELETE FROM inbox_waits WHERE until <= ?')
   const held = (statement: StatementSync, key: string) => (statement.get(key) as { held: number }).held
   return {
     /**
@@ -277,6 +282,22 @@ function inboxStatements(db: DatabaseSync) {
     /** Drops the notes of requests whose time passed before `at`. */
     forgetRequests(at: string): void {
       forget.run(at)
+    },
+    /** The mark of a person's inbox, which the database raises with each change to it (`inbox_marks`); 0 for one that never changed. */
+    inboxMark: (person: string) => (readMark.get(person) as { mark: number } | undefined)?.mark ?? 0,
+    /** Notes a wait the instance holds for a person, by its request's fingerprint, until the time it ends at. */
+    openWait(fingerprint: string, person: string, until: string): void {
+      addWait.run(fingerprint, person, until)
+    },
+    /** How many waits a person holds that end after `at`. */
+    waitsOf: (person: string, at: string) => (countWaits.get(person, at) as { held: number }).held,
+    /** Deletes the note of a wait that ended. */
+    endWait(fingerprint: string): void {
+      endWait.run(fingerprint)
+    },
+    /** Deletes the notes of the waits that ended by `at`. */
+    forgetWaits(at: string): void {
+      forgetWaits.run(at)
     },
   }
 }

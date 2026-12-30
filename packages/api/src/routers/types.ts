@@ -16,9 +16,10 @@ export interface Services {
   clock: () => number
 }
 
-/** A request as a handler gets it: the path's names, the query and the body. */
+/** A request as a handler gets it: the path's names, the query, the body, and a signal that aborts when the client hangs up. */
 export interface RouteRequest {
   params: Record<string, string>
   query: Record<string, string>
   body: unknown
+  signal: AbortSignal
 }

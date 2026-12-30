@@ -78,7 +78,12 @@ async function answer(request: IncomingMessage, response: ServerResponse, asked:
     sendError(response, body.error)
     return
   }
-  const result = await handlers[name]({ params, query, body: body.value })
+  // A response closed before it ended is a client that hung up, which a held answer stops waiting for.
+  const hungUp = new AbortController()
+  response.once('close', () => {
+    if (!response.writableEnded) hungUp.abort()
+  })
+  const result = await handlers[name]({ params, query, body: body.value, signal: hungUp.signal })
   if (!result.ok) sendError(response, result.error)
   else if (result.value instanceof Uint8Array) sendBytes(response, result.value)
   else sendJson(response, result.value)

@@ -205,6 +205,12 @@ const claimBea: Step = (client) => done(client.claimHandle({ params: { name: 'be
 
 const inviting = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({ params: invited, body, prepare: claimAs(), ...rest })
 const reading = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({ params: anasInbox, body, prepare: claimAs(), ...rest })
+const waiting = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({ params: anasInbox, body, prepare: claimAs(), ...rest })
+/** A wait of Ana's held open from the mark 0, which nothing raises, while the case's own request is sent. */
+const holdOne: Step = async (client) => {
+  void client.waitInbox({ params: anasInbox, query: { after: '0' }, body: readOf() })
+  await new Promise((done) => setTimeout(done, 300))
+}
 const deleting = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({
   params: invited,
   body,
@@ -350,6 +356,14 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
     (how) => readOf(how),
     (body) => (client) => done(client.readInbox({ params: anasInbox, body })),
   ),
+  waitInbox: [
+    ...requestCases(
+      waiting,
+      (how) => readOf(how),
+      (body) => (client) => done(client.waitInbox({ params: anasInbox, body })),
+    ),
+    waiting(readOf(), { code: 'over-quota', query: { after: '0' }, env: { ALEPH_INBOX_WAITS_PER_PERSON: '1' }, prepare: after(claimAs(), holdOne) }),
+  ],
   deleteInvitation: requestCases(
     deleting,
     (how) => deleteOf(invitation, how),
@@ -497,7 +511,7 @@ interface Tampering {
 /** Ana's inbox, read with a request of its own each time. */
 const readAnasInbox = (client: InstanceClient) => client.readInbox({ params: anasInbox, body: readOf() })
 
-/** For each route that writes, and the one that reads with a signed request, the ways a changed signature can reach it. */
+/** For each route that writes, and the two that read with a signed request, the ways a changed signature can reach it. */
 const TAMPERED: Record<string, Tampering[]> = {
   claimHandle: [
     {
@@ -548,6 +562,13 @@ const TAMPERED: Record<string, Tampering[]> = {
     {
       prepare: after(claimAs(), invite()),
       send: (client) => client.readInbox({ params: anasInbox, body: tampered(readOf()) }),
+      read: readAnasInbox,
+    },
+  ],
+  waitInbox: [
+    {
+      prepare: after(claimAs(), invite()),
+      send: (client) => client.waitInbox({ params: anasInbox, body: tampered(readOf()) }),
       read: readAnasInbox,
     },
   ],

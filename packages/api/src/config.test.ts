@@ -38,6 +38,7 @@ describe('the configuration', () => {
         reservedNames: read().settings.reservedNames,
         barredKeys: [],
         limits: DEFAULT_LIMITS,
+        waits: { seconds: 25, perPerson: 16 },
       },
       relay: null,
     })
@@ -116,6 +117,12 @@ describe('the configuration', () => {
     expect(() => read({ ALEPH_MAX_INVITATIONS_PER_INBOX: '1001' })).toThrow('ALEPH_MAX_INVITATIONS_PER_INBOX must be a whole number from 1 to 1000.')
   })
 
+  it('holds a wait for a change in an inbox up to 50 seconds, under the idle timeout of the common proxies', () => {
+    expect(read({ ALEPH_INBOX_WAIT_SECONDS: '50', ALEPH_INBOX_WAITS_PER_PERSON: '1000' }).settings.waits).toEqual({ seconds: 50, perPerson: 1000 })
+    expect(() => read({ ALEPH_INBOX_WAIT_SECONDS: '51' })).toThrow('ALEPH_INBOX_WAIT_SECONDS must be a whole number from 1 to 50.')
+    expect(() => read({ ALEPH_INBOX_WAITS_PER_PERSON: '0' })).toThrow('ALEPH_INBOX_WAITS_PER_PERSON must be a whole number from 1 to 1000.')
+  })
+
   it('reads the keys the operator barred, and refuses one that is not 64 hex characters', () => {
     expect(read().settings.barredKeys).toEqual([])
     expect(read({ ALEPH_BARRED_KEYS: ` ${ana.key}, ${'b'.repeat(64)} ,` }).settings.barredKeys).toEqual([ana.key, 'b'.repeat(64)])
@@ -150,6 +157,8 @@ describe('the configuration', () => {
       [
         'ALEPH_BARRED_KEYS',
         'ALEPH_DATA_DIR',
+        'ALEPH_INBOX_WAITS_PER_PERSON',
+        'ALEPH_INBOX_WAIT_SECONDS',
         'ALEPH_MAX_BLOCKS_PER_AUTHOR',
         'ALEPH_MAX_BLOCK_BYTES',
         'ALEPH_MAX_BYTES_PER_AUTHOR',

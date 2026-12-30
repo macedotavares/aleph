@@ -2019,6 +2019,154 @@
         }
       }
     },
+    "/v1/people/{person}/inbox/wait": {
+      "post": {
+        "operationId": "waitInbox",
+        "summary": "Answers a person the moment their inbox's mark differs from after, or once the wait's time is up.",
+        "parameters": [
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,15})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxWaitAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, with one of these codes: `malformed`, `unknown-version`, `address-mismatch`, `wrong-domain`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-person`, `not-registered`, `over-quota`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused, with one of these codes: `not-found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Refused, with one of these codes: `method-not-allowed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused, with one of these codes: `replayed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused, with one of these codes: `too-large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused, with one of these codes: `unsupported-media-type`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused, with one of these codes: `ahead-of-clock`, `expired`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Refused, with one of these codes: `internal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused, with one of these codes: `unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/people/{person}/inbox/{from}/{room}/delete": {
       "post": {
         "operationId": "deleteInvitation",
@@ -3341,6 +3489,23 @@
         "required": ["result"],
         "additionalProperties": {},
         "description": "The answer of a request to delete an invitation."
+      },
+      "InboxWaitAnswer": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": ["changed", "quiet"]
+          },
+          "mark": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["result", "mark"],
+        "additionalProperties": {},
+        "description": "The answer of a wait: the inbox changed, or nothing changed in the wait's time. mark is the number the instance raises with each change to the inbox, which the next wait names as after."
       }
     }
   }

@@ -38,7 +38,37 @@ CREATE INDEX requests_seen_until ON requests_seen(until);
 `)
 }
 
-export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox]
+/**
+ * Version 3, the waits for a change in an inbox (docs/formats/instance-api.md, Waiting for a
+ * change). `inbox_marks` holds each person's mark, which a trigger raises by one with every row
+ * of theirs that `inbox` gains, changes or loses, inside the transaction that makes the change,
+ * so no path that changes an inbox leaves its mark behind. `inbox_waits` holds a row for each
+ * wait while it is held, by its request's fingerprint, until the time it ends at: the count of a
+ * person's waits is read from it, so no count is kept in memory between two requests.
+ */
+function addInboxWaits(db: DatabaseSync): void {
+  const raise = (person: string) => `INSERT INTO inbox_marks (person, mark) VALUES (${person}, 1) ON CONFLICT (person) DO UPDATE SET mark = mark + 1;`
+  db.exec(`
+CREATE TABLE inbox_marks (
+  person TEXT PRIMARY KEY,
+  mark   INTEGER NOT NULL
+) STRICT;
+
+CREATE TRIGGER inbox_marked_on_insert AFTER INSERT ON inbox BEGIN ${raise('NEW.person')} END;
+CREATE TRIGGER inbox_marked_on_update AFTER UPDATE ON inbox BEGIN ${raise('NEW.person')} END;
+CREATE TRIGGER inbox_marked_on_delete AFTER DELETE ON inbox BEGIN ${raise('OLD.person')} END;
+
+CREATE TABLE inbox_waits (
+  fingerprint TEXT PRIMARY KEY,
+  person      TEXT NOT NULL,
+  until       TEXT NOT NULL
+) STRICT;
+CREATE INDEX inbox_waits_person ON inbox_waits(person, until);
+CREATE INDEX inbox_waits_until ON inbox_waits(until);
+`)
+}
+
+export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits]
 
 /** The version a database has once every migration has run. */
 export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length

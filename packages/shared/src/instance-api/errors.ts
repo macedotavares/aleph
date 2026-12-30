@@ -59,7 +59,7 @@ export const ERROR_MESSAGES: Record<InstanceErrorCode, string> = {
   'inbox-full': 'The inbox holds the most invitations it may.',
   'not-registered': 'The author or person has no name on this instance.',
   'registration-closed': 'This instance gives names only to keys its operator listed.',
-  'over-quota': 'A limit this instance sets for one key is reached: addresses, bytes, names, removals or invitations.',
+  'over-quota': 'A limit this instance sets for one key is reached: addresses, bytes, names, removals, invitations or waits.',
   'name-reserved': 'This name is reserved on this instance.',
   'too-many-names': 'The author already holds the most names an author may hold here.',
   'not-found': 'Nothing is at this address.',

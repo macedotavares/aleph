@@ -81,3 +81,23 @@ export interface InboxAnswer {
 export interface InboxDeleteAnswer {
   result: 'deleted' | 'unchanged'
 }
+
+/**
+ * How long an instance holds a wait for a change in an inbox, in seconds, unless its operator sets
+ * another number: under the idle timeout of the common proxies, the lowest of which is 30 seconds
+ * (docs/formats/instance-api.md, Waiting for a change). An operator can set up to the most, and a
+ * client gives a wait that long and a little more before it gives up.
+ */
+export const INBOX_WAIT_SECONDS = 25
+export const MOST_INBOX_WAIT_SECONDS = 50
+/** The most waits one person holds at once, unless the operator sets another number: one for each computer an invitation can be wrapped for. */
+export const INBOX_WAITS_PER_PERSON = 16
+export const MOST_INBOX_WAITS_PER_PERSON = 1000
+/**
+ * The answer of a wait: the inbox changed, or nothing changed in the wait's time. `mark` is the
+ * number the instance raises with each change to the inbox, which the next wait names as `after`.
+ */
+export interface InboxWaitAnswer {
+  result: 'changed' | 'quiet'
+  mark: number
+}

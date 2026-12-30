@@ -25,6 +25,7 @@ import {
   type InboxDeleteRequest,
   type InboxReadBody,
   type InboxReadRequest,
+  type InboxWaitAnswer,
   type InvitationAnswer,
 } from '../types/inbox-requests.js'
 import {
@@ -356,6 +357,7 @@ export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ name
 export const invitationAnswer = describes<InvitationAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
 export const inboxAnswer = describes<InboxAnswer>()(z.looseObject({ invitations: z.array(inboxInvitation).max(MOST_INVITATIONS_PER_INBOX) }))
 export const inboxDeleteAnswer = describes<InboxDeleteAnswer>()(z.looseObject({ result: z.enum(['deleted', 'unchanged']) }))
+export const inboxWaitAnswer = describes<InboxWaitAnswer>()(z.looseObject({ result: z.enum(['changed', 'quiet']), mark: count }))
 
 /** The schemas the public document names, each with its component's id and description. */
 export const apiSchemas = z.registry<{ id?: string; description: string }>()
@@ -450,5 +452,10 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [invitationAnswer, 'InvitationAnswer', 'The answer of an invitation left in an inbox.'],
   [inboxAnswer, 'InboxAnswer', 'Every invitation in an inbox, as each was stored, the one that arrived first at the top.'],
   [inboxDeleteAnswer, 'InboxDeleteAnswer', 'The answer of a request to delete an invitation.'],
+  [
+    inboxWaitAnswer,
+    'InboxWaitAnswer',
+    "The answer of a wait: the inbox changed, or nothing changed in the wait's time. mark is the number the instance raises with each change to the inbox, which the next wait names as after.",
+  ],
 ]
 for (const [schema, id, description] of COMPONENTS) apiSchemas.add(schema, { id, description })
