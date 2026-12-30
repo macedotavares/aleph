@@ -2,14 +2,33 @@
 // SN4 step 3; backlog #2229). Filed of the owner's delete: the menu and the shortcut did nothing and said nothing. The owner's
 // delete now asks who loses the node, stops sharing it and sends it to the Trash, and Undo brings it back, shared. Stop sharing…
 // in the Share window leaves the node the owner's own. Either way the member keeps a copy that stays as it is and says so. A
-// member's own delete of the node, and a selection that holds it among other rows, still ring and say why. Two copies on a
-// relay: Ana's shares "Trip plan" and Bea's joins it. Every name is invented.
+// member's own delete of the node, and a selection that holds it among other rows, still ring and say why. Duplicate on the
+// copy that stays gives the member a node of their own (rule 19). Two copies on a relay: Ana's shares "Trip plan" and Bea's
+// joins it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { SHARED_NODE_STAYS } from '@aleph/shared'
 import { elementInk } from './ink.js'
-import { BEA, CALL, CAMPING, FERRY, MAIN, TRIP, bothShow, rowEditor, rowText, selectIn, showTrip, tripRow, withPair, type Pair } from './shared-node-support.js'
+import { lineEndKey } from './line-keys.js'
+import {
+  BEA,
+  CALL,
+  CAMPING,
+  FERRY,
+  MAIN,
+  TRIP,
+  bothShow,
+  closeShare,
+  rowEditor,
+  rowText,
+  selectIn,
+  showTrip,
+  tripRow,
+  withPair,
+  type Pair,
+} from './shared-node-support.js'
+import { gotoSection } from './workspace.js'
 
 /** What a page heard since `listenTo`: each row or title that rang, and each error thrown past its handlers. */
 interface Heard {
@@ -152,17 +171,33 @@ test('the owner’s delete of a shared node asks, stops sharing it and sends it 
   })
 })
 
+/** Ana takes the node back from the Share window, after a question that says what Bea keeps. */
+async function stopSharing(a: Page): Promise<void> {
+  await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
+  await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+  await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
+  await expect(
+    question(a)
+      .locator('.share-person', { hasText: BEA })
+      .getByRole('button', { name: `Remove ${BEA}` }),
+  ).toBeVisible({ timeout: 15_000 })
+  await question(a).getByRole('button', { name: 'Stop sharing…' }).click()
+  await expect(question(a).locator('.confirm-title')).toHaveText('Stop sharing Trip plan?')
+  await expect(question(a)).toContainText(`${BEA} keeps a copy as it is now. Later changes stop reaching them.`)
+  await question(a).getByRole('button', { name: 'Stop sharing', exact: true }).click()
+  await expect(a.getByText('Stopped sharing Trip plan')).toBeVisible({ timeout: 15_000 })
+  await expect(question(a)).toHaveCount(0)
+}
+
 test('Stop sharing… leaves the node its owner’s own, and the member a copy that stays as it is', async () => {
   test.setTimeout(300_000)
   await withPair(async (pair) => {
     const { a } = pair
     await listenTo(a)
 
-    // Ana takes the node back from the Share window, after a question that says what Bea keeps.
+    // The button that takes Bea out sits on the line of what she may do, in both themes.
     await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
     await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
-    await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
-    // The button that takes Bea out sits on the line of what she may do, in both themes.
     const bea = question(a).locator('.share-person', { hasText: BEA })
     await expect(bea.getByRole('button', { name: `Remove ${BEA}` })).toBeVisible({ timeout: 15_000 })
     for (const theme of ['light', 'dark']) {
@@ -172,12 +207,9 @@ test('Stop sharing… leaves the node its owner’s own, and the member a copy t
       expect(Math.abs(dy), `the remove button against Bea’s role, ${theme}: ${dy.toFixed(2)}px`).toBeLessThanOrEqual(0.75)
     }
     await setTheme(a, 'light')
-    await question(a).getByRole('button', { name: 'Stop sharing…' }).click()
-    await expect(question(a).locator('.confirm-title')).toHaveText('Stop sharing Trip plan?')
-    await expect(question(a)).toContainText(`${BEA} keeps a copy as it is now. Later changes stop reaching them.`)
-    await question(a).getByRole('button', { name: 'Stop sharing', exact: true }).click()
-    await expect(a.getByText('Stopped sharing Trip plan')).toBeVisible({ timeout: 15_000 })
-    await expect(question(a)).toHaveCount(0)
+    await closeShare(a)
+
+    await stopSharing(a)
 
     // Bea's copy stays as it was. What Ana writes from here is hers alone.
     await keepsACopy(pair, 'Book the ferry')
@@ -193,5 +225,33 @@ test('Stop sharing… leaves the node its owner’s own, and the member a copy t
     await expect(tripRow(a)).toHaveCount(0)
     await expect(question(a)).toHaveCount(0)
     expect((await heard(a)).failures).toEqual([])
+  })
+})
+
+test('the member makes a copy they can edit from the one that stays, with Duplicate in its menu', async () => {
+  test.setTimeout(300_000)
+  await withPair(async (pair) => {
+    const { a, b } = pair
+    await stopSharing(a)
+    await keepsACopy(pair, 'Book the ferry')
+
+    // On today's page, where the node landed when Bea joined it, Duplicate makes a node of her own beside the copy.
+    await listenTo(b)
+    await gotoSection(b, 'Calendar')
+    await tripRow(b).locator('.block-editor-input').first().click({ button: 'right' })
+    await b.locator('.block-context-menu').getByText('Duplicate', { exact: true }).click()
+    const named = b.locator(`${MAIN} .block-editor-input`).filter({ hasText: /^Trip plan$/ })
+    await expect(named).toHaveCount(2)
+    const own = b.locator(`${MAIN} .block-editor-input:not([data-block-id="${TRIP}"])`).filter({ hasText: /^Trip plan$/ })
+    await expect(own).toHaveAttribute('contenteditable', 'true')
+    await own.click()
+    await b.keyboard.press(lineEndKey)
+    await b.keyboard.type(' of mine')
+    await expect(own).toHaveCount(0)
+    await expect(b.locator(`${MAIN} .block-editor-input`).filter({ hasText: /^Trip plan of mine$/ })).toHaveCount(1)
+    // The copy that stays is as it was.
+    await expect(rowEditor(b, TRIP)).toHaveText('Trip plan')
+    await expect(rowEditor(b, TRIP)).toHaveAttribute('contenteditable', 'false')
+    expect((await heard(b)).failures).toEqual([])
   })
 })

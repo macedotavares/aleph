@@ -6,6 +6,7 @@
 
 import { existsSync } from 'node:fs'
 import { makeMemberRemoval } from '@aleph/identity'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { SHARED_ENDED, type RoomControl } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bea, beaDesktop, garden } from '../../../../relay/src/test-support/parties.js'
@@ -74,6 +75,31 @@ describe('Ana takes Bea out while Bea’s Aleph runs', () => {
       () => HANDLERS['remove_placement']?.(b.ctx, { placementId: place }),
     ]
     for (const gesture of gestures) expect(refusalOf(b, gesture)?.endsWith(SHARED_ENDED)).toBe(true)
+    expect(b.text(FERRY)).toBe('Book the ferry')
+  })
+
+  it('lets Bea make a copy she can edit with Duplicate: rows of her own beside the copy, which stays as it is', async () => {
+    const { a, b } = await trio(scene)
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('Bea keeps a copy', () => heldAs(b)?.state === 'ended' && b.service.peek(TRIP) === null)
+    const rows = sharedRows(b)
+    const place = b.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id != ?').pluck().get(TRIP, SHARED_BLOCK_ID) as string
+    const made = HANDLERS['duplicate_rows']?.(b.ctx, { request: { rows: [{ placementId: place, blockId: TRIP }] } }) as { rows: Array<{ blockId: string }> }
+    const copy = made.rows[0]?.blockId ?? ''
+    expect(copy).not.toBe(TRIP)
+    expect(b.text(copy)).toBe('Trip plan')
+    // The copy's rows are Bea's own: none is a shared block, and they take her typing.
+    const under = b.db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(copy) as string[]
+    expect(under.map((id) => b.text(id))).toEqual(
+      b.db
+        .prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position')
+        .pluck()
+        .all(TRIP)
+        .map((id) => b.text(id as string)),
+    )
+    expect(sharedRows(b)).toEqual(rows)
+    expect(refusalOf(b, () => HANDLERS['update_block']?.(b.ctx, { id: under[0] ?? '', content: 'Book the late ferry', blockType: null }))).toBeNull()
+    expect(b.text(under[0] ?? '')).toBe('Book the late ferry')
     expect(b.text(FERRY)).toBe('Book the ferry')
   })
 
