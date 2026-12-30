@@ -712,6 +712,21 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(serializeWorkspace(live.db)).toBe(restored)
   })
 
+  it('C11b: a date whose node the file names by its id (as the writer writes it) leaves no node behind when its holder is written', () => {
+    const STAMPED = 'r0000000-0000-4000-a000-00000000001c'
+    const dated = DATED.replace('****** <2026-12-01 Tue>\n', `****** <2026-12-01 Tue>\n${drawer(STAMPED)}`)
+    for (const live of [index(retitled(dated)), index(retitled(dated).replace('<2026-12-01 Tue>', '<2026-12-05 Sat>'))]) {
+      const version = index(dated)
+      expect(named(live, FILM, DUE)).toEqual([STAMPED])
+      restoreVersion(live, version.db, FILM)
+      const due = present(named(live, FILM, DUE)[0])
+      expect(text(live, due)).toBe('<2026-12-01 Tue>')
+      // No block is left that nothing holds: the files would write it nowhere.
+      expect(live.db.prepare('SELECT COUNT(*) FROM blocks b WHERE b.id = ? AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)').pluck().get(STAMPED)).toBe(0)
+      expect(unnamed(live)).toBe(0)
+    }
+  })
+
   it('C12: a row written again keeps its date, with a node', () => {
     const version = index(DATED)
     const live = index(retitled(DATED))

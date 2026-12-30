@@ -7,7 +7,6 @@
 // the Graph, the document, the semantic index.
 
 import { randomUUID } from 'node:crypto'
-import Database from 'better-sqlite3'
 import {
   FAVORITES_BLOCK_ID,
   FILE_FORMULA_OPTIONS,
@@ -22,7 +21,7 @@ import {
 } from '@aleph/shared'
 import { addTag, addTagToBlocks, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
 import { setFieldOnBlocks, undoSetFieldOnBlocks } from '../electron/main/services/selection-fields.js'
-import { createBlock, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
+import { createBlock, updateBlock } from '../electron/main/services/block-edits.js'
 import { addTagProperty, reorderTagProperties } from '../electron/main/services/tag-schema.js'
 import { findOrCreateTagBlock } from '../electron/main/services/tag-blocks.js'
 import { addPropertyValue, getBlockProperties, reorderPropertyValues } from '../electron/main/services/block-properties.js'
@@ -34,10 +33,6 @@ import type { Ctx } from '../electron/main/services/context.js'
 import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
 import { createPlacement, movePlacement } from '../electron/main/services/placement-edits.js'
 import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
-import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
-import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
-import { loadWorkspace } from '../electron/main/org-sync/load.js'
-import { serializeWorkspace } from '../electron/main/org-sync/sync.js'
 import { convertToClone, reifyPlacementToWrapper } from '../electron/main/services/clones.js'
 import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
 import { moveFilling } from '../electron/main/services/field-from-parent.js'
@@ -91,6 +86,7 @@ import {
   BASE_SCENARIOS,
   type Check,
 } from './writer-workspace.js'
+import { RESTORE_SCENARIOS } from './restore-scenarios.js'
 
 const STUDIO = { lat: 41.15, lon: -8.61, accuracy: 0 }
 
@@ -265,32 +261,8 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       check("a copy's marks cleared")
     },
   ],
-  [
-    'after a page restored from a version, the restore undone and done again (audit W2)',
-    (ctx, check) => {
-      // The version: the workspace as the files hold it now, read into an index of its own.
-      const version = new Database(':memory:')
-      try {
-        version.pragma('foreign_keys = ON')
-        runMigrations(version)
-        seedIfNeeded(version)
-        loadWorkspace(version, serializeWorkspace(ctx.db))
-        updateBlock(ctx, STEP, 'A step, rewritten', null)
-        createBlock(ctx, 'Added since', null, PROJECT, 'zz')
-        deleteRendering(ctx, placementOf(ctx.db, DETAIL, STEP))
-        setBlockNote(ctx, PROJECT, 'A note written since.')
-        check('the page changed since the version')
-        const receipt = restoreVersion(ctx, version, PROJECT)
-        check('restored: text back, the removed row back, the row added since kept')
-        applyRestoreReceipt(ctx, receipt, 'before')
-        check('the restore undone')
-        applyRestoreReceipt(ctx, receipt, 'after')
-        check('the restore done again')
-      } finally {
-        version.close()
-      }
-    },
-  ],
+  // History's Restore (audit W2, backlog #96).
+  ...RESTORE_SCENARIOS,
   [
     'after an edit of several ops made at the key, and the row it made trashed and restored by another (audit W11)',
     (ctx, check) => {

@@ -432,8 +432,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       } else if (!rebind.has(`${to}>${v.ref}`) && !exists(v.ref) && !writeOwn.has(v.ref)) goneValues.set(v.ref, nameOf(v.ref))
     }
   }
+  // The writer names a line's node by its id (`valueHeadings`), so the version can hold the very node live: it is made
+  // anew too, and the one live goes unless the version holds it as no line.
   const planOldLines = (id: string) => {
-    const held = new Set(valuesOf(version, id, () => true).map(v => v.ref))
+    const held = new Set(valuesOf(version, id, () => true).flatMap(v => (v.line === null ? [v.ref] : [])))
     for (const v of valuesOf(live, id, () => true)) if (v.line !== null && !held.has(v.ref)) dropLines.add(v.ref)
   }
   for (const id of writeOwn) planNamed(id, id)
