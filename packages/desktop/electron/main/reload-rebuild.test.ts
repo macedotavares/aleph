@@ -4,6 +4,7 @@
 // back whole are rarely refused. Three cases hold what the rebuild does: from the files alone, merged
 // with an edit Aleph holds unsaved, and the old index reopened when the files will not load. A fourth holds a version
 // Aleph wrote that comes back with a row deleted since (#2019, docs/plans/returning-files.md): the rebuild brings it back.
+// A fifth holds an edit made outside Aleph on an older version (#1855): the rebuild keeps the rows Aleph added since.
 //
 // The harness is live-reload.test.ts's: a session over a temp folder, an edit made to a file, a wait for the windows to
 // hear of it.
@@ -13,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, type WorkspaceReload } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, type WorkspaceReload } from '@aleph/shared'
 import { splitWrittenMark } from '@aleph/org'
 import { openDatabase } from './db/index.js'
 import { BucketStore, DOCUMENT_DB } from './document/store.js'
@@ -28,7 +29,8 @@ import { trashBlock } from './services/trash.js'
 import { deleteForGood } from './services/trash-view.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { GIT, sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { savedFromOlder } from '../../test-support/older-edit.js'
 import { downloadReads, evictBytes, forgetDataless, isMadeDataless, makeDataless, materialize, wholeTimes } from '../../test-support/dataless-files.js'
 import { LastWritten, lastWrittenDir } from './workspace-folder.js'
 import { downloadByReading, isOnlineOnly } from './platform.js'
@@ -107,10 +109,17 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-async function started(): Promise<WorkspaceSession> {
-  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, (r) => {
-    heard.push(r)
-  })
+async function started(git: string | null = null): Promise<WorkspaceSession> {
+  const s = createWorkspaceSession(
+    join(root, 'app'),
+    'build-1',
+    undefined,
+    (r) => {
+      heard.push(r)
+    },
+    undefined,
+    git,
+  )
   s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   // The watch starts: macOS can drop an event that close to it.
@@ -127,6 +136,14 @@ const ctxOf = (s: WorkspaceSession) => {
 }
 const contentsOf = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT content FROM blocks').pluck().all() as string[]
 const contentOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+
+/** Saved: home.org holds what `check` asks of it and Aleph's mark, and the save's one second has passed. */
+async function saved(check: (text: string) => boolean): Promise<string> {
+  const marked = (text: string) => splitWrittenMark(text).mark === blobId(splitWrittenMark(text).body)
+  await until(() => check(readFileSync(org, 'utf8')) && marked(readFileSync(org, 'utf8')))
+  await sleep(1500)
+  return readFileSync(org, 'utf8')
+}
 
 /** An edit made in another editor: a row typed at the end of home.org, which the mocked reload refuses. */
 function dropHomeOutside(): void {
@@ -177,13 +194,6 @@ describe('a reload by heading that refuses the files builds the index again', ()
   it('a returning file whose reload by heading is refused brings its rows back through the rebuild and keeps the edits', async () => {
     const log = vi.spyOn(console, 'error')
     const s = await started()
-    /** Saved: home.org holds what `check` asks of it and Aleph's mark, and the save's one second has passed. */
-    const saved = async (check: (text: string) => boolean) => {
-      const marked = (text: string) => splitWrittenMark(text).mark === blobId(splitWrittenMark(text).body)
-      await until(() => check(readFileSync(org, 'utf8')) && marked(readFileSync(org, 'utf8')))
-      await sleep(1500)
-      return readFileSync(org, 'utf8')
-    }
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph first', null)
     const before = await saved((text) => text.includes('Typed in Aleph first'))
     trashBlock(ctxOf(s), OTHER)
@@ -199,6 +209,32 @@ describe('a reload by heading that refuses the files builds the index again', ()
     expect(contentOf(s, OTHER)).toBe('Another note')
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph since')
     await until(() => readFileSync(org, 'utf8').includes('Another note') && readFileSync(org, 'utf8').includes('Typed in Aleph since'))
+  }, 30_000)
+
+  // An edit made outside Aleph on an older version (#1855, docs/plans/outside-edit-merge.md): the rebuild merges it
+  // with that version from History as its base, so the row Aleph added since stays.
+  it('a file edited outside Aleph on an older version, whose reload by heading is refused, keeps the rows Aleph added since', async () => {
+    const log = vi.spyOn(console, 'error')
+    const s = await started(GIT)
+    updateBlock(ctxOf(s), NOTE, 'Typed in Aleph first', null)
+    const older = await saved((text) => text.includes('Typed in Aleph first'))
+    present(ctxOf(s).cutVersion)()
+    await present(ctxOf(s).history).settled()
+    createBlock(ctxOf(s), 'Bread from the corner shop', null, HOME, positionAfterLast(ctxOf(s).db, HOME))
+    await saved((text) => text.includes('Bread from the corner shop'))
+    heard = []
+
+    writeFileSync(
+      org,
+      savedFromOlder(older, (body) => body.replace('* Another note\n', '* Another note, retyped in an editor\n')),
+    )
+    await until(() => heard.length > 0)
+    expect(log.mock.calls.some((call) => String(call[0]).startsWith('[org] the reload by heading refused the files'))).toBe(true)
+    expect(contentOf(s, OTHER)).toBe('Another note, retyped in an editor')
+    expect(contentsOf(s)).toContain('Bread from the corner shop')
+    expect(heard[0]).toMatchObject({ conflicts: 0, baseMissing: false })
+    await until(() => readFileSync(org, 'utf8').includes('Bread from the corner shop') && readFileSync(org, 'utf8').includes('retyped in an editor'))
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
   }, 30_000)
 })
 

@@ -24,7 +24,7 @@ afterEach(() => {
 
 const v = (writer: NodeVersion['writer'], at: number, changed: number): NodeVersion => ({ commit: `${writer}${at}`, at, writer, changed, self: false, first: false })
 const place = (blockId: string, rows: number): ReloadPlace => ({ blockId, label: blockId, ancestors: [], rows })
-const reload = (places: ReloadPlace[], versioned = true): WorkspaceReload => ({ changed: [], headings: 1, conflicts: 0, places, at: 100_000, versioned })
+const reload = (places: ReloadPlace[], versioned = true): WorkspaceReload => ({ changed: [], headings: 1, conflicts: 0, places, at: 100_000, versioned, baseMissing: false })
 
 describe('the version Show what changed opens', () => {
   it('is the reload’s own when it marks rows, as a script’s rows with ids do', () => {
