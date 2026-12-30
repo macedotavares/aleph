@@ -11,6 +11,16 @@ import type { ChangeSet, TrashedAssets, UnreadFile, UpdateState } from '@aleph/s
 // its dependencies into a preload that a sandbox lets require none.
 import { offsetFromArgv } from '@aleph/shared/clock'
 
+// The window's hand-over (`main/hand-over.ts`): asked before the window goes,
+// the page sends what its editors have waiting, and the answer follows it. A
+// page that never set its own has nothing typed, and answers at once.
+let handOver: (() => Promise<void>) | null = null
+ipcRenderer.on('aleph:hand-over', (_e: unknown, id: number) => {
+  void Promise.resolve(handOver?.())
+    .catch((err: unknown) => { console.error('[hand-over] failed:', err) })
+    .then(() => { ipcRenderer.send('aleph:handed-over', id) })
+})
+
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
   audit: process.env['ALEPH_AUDIT'] === '1',
@@ -40,6 +50,9 @@ const api = {
   },
   /** What the window's check found it showed wrongly (EA6). */
   reportChangeMiss: (text: string): Promise<void> => ipcRenderer.invoke('aleph:change_miss', text),
+
+  /** What the page does when the main process asks for the text still waiting in it (`src/lib/hand-over.ts`). */
+  answerHandOver(callback: () => Promise<void>): void { handOver = callback },
 
   /**
    * Hear what every write the main process makes changed, whoever made it

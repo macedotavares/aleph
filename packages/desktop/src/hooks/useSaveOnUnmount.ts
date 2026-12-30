@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import { settleTextEdit } from '../services/history/index.js'
+import { useHandOver } from './useHandOver.js'
 
 interface PendingSave {
   /** Set while a typing save waits for its timer. */
@@ -17,26 +18,34 @@ interface PendingSave {
  * editor and the hoisted title. Leaving by the sidebar or Cmd+1/2/3 keeps the
  * focus where it is (its mousedown is prevented), so the editor never blurs:
  * cancelling the save here lost what was typed in the last 300 ms, from the
- * file too (TASKS.md, 2026-09-30). The edit ends with the editor.
+ * file too (TASKS.md, 2026-09-30). The edit ends with the editor. It goes the
+ * same way when the window hands over what waits (`lib/hand-over.ts`), before a
+ * quit, a close or another workspace.
  */
 export function useSaveOnUnmount(blockId: string, { saveTimer, pendingSave, save, settleLabels }: PendingSave): void {
   const saveRef = useRef(save)
   saveRef.current = save
   const settleLabelsRef = useRef(settleLabels)
   settleLabelsRef.current = settleLabels
+  const endEdit = (): Promise<unknown> | null => {
+    let saved: Promise<unknown> | null = null
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      const content = pendingSave.current
+      pendingSave.current = null
+      if (content !== null) {
+        saved = saveRef.current(content)
+        settleTextEdit(blockId, content)
+      }
+    }
+    settleLabelsRef.current()
+    return saved
+  }
+  useHandOver(endEdit)
   useEffect(() => {
     return () => {
-      if (saveTimer.current) {
-        clearTimeout(saveTimer.current)
-        saveTimer.current = null
-        const content = pendingSave.current
-        pendingSave.current = null
-        if (content !== null) {
-          void saveRef.current(content)
-          settleTextEdit(blockId, content)
-        }
-      }
-      settleLabelsRef.current()
+      void endEdit()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the unmount alone, with the block the editor mounted with; the refs are read then
   }, [])

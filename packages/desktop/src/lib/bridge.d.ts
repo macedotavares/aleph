@@ -83,6 +83,7 @@ declare global {
       onCloseTab(callback: () => void): () => void
       windowId(): Promise<number>
       closeWindow(): Promise<void>
+      answerHandOver?(callback: () => Promise<void>): void
       newWindow?(): Promise<void>
       openCapture(): Promise<void>
       captureReady(): Promise<boolean>

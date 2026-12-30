@@ -17,6 +17,7 @@ import { listenForGraphChanges } from './services/graph-changes.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
 import { guardDrops } from './lib/drop-guard.js'
+import { answerHandOver } from './lib/hand-over.js'
 import { WINDOW_CONTROLS } from './lib/platform.js'
 // The faces, then the design system's tokens (packages/look).
 import '@aleph/look/faces.css'
@@ -47,6 +48,9 @@ followTextSettingsAcrossWindows()
 
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()
+
+// Before the window goes, what its editors have yet to save (lib/hand-over.ts).
+answerHandOver()
 
 // A drag let go where nothing takes it does nothing, in both windows (lib/drop-guard.ts).
 guardDrops(window)

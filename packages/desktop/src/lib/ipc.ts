@@ -2,6 +2,7 @@ import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceRenameResult, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
 import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
+import { answered } from './calls-in-flight.js'
 import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
@@ -134,20 +135,6 @@ export function answeredUpTo(): number {
 
 function noteAnswer(upTo: number | null | undefined): void {
   if (typeof upTo === 'number' && upTo > upToAnswered) upToAnswered = upTo
-}
-
-// Calls sent and not yet answered: the window's check of what it shows
-// (`lib/shown-check.ts`) reads only once none are.
-let inFlight = 0
-
-/** How many calls are waiting for their answers. */
-export function callsInFlight(): number {
-  return inFlight
-}
-
-function answered<T>(call: Promise<T>): Promise<T> {
-  inFlight++
-  return call.finally(() => { inFlight-- })
 }
 
 /** One call, its answer's `upTo` noted. */
