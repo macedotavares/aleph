@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 1152, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 290 files
-- `now` (function) packages/shared/src/clock.ts, 136 files
+- `now` (function) packages/shared/src/clock.ts, 135 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
@@ -212,7 +212,7 @@ Showing 60 of 2290, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2452, most imported first.
+Showing 60 of 2454, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files

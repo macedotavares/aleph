@@ -114,3 +114,114 @@ test('the window, the sidebar and the side pane leave the main column the sideba
     await ws.close()
   }
 })
+
+const TIDES = 'wf000000-0000-4000-a000-000000000002'
+const NOTES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Tide tables for the long walk round the northern headland and back
+${drawer(TIDES)}**** Ask the harbour office which mornings the causeway stays dry
+${drawer('wf000000-0000-4000-a000-000000000003')}***** Bring the old map
+${drawer('wf000000-0000-4000-a000-000000000004')}`
+
+/** The page's padding and what it leaves the text, and any bullet the column cuts off, in the column `of`. */
+const measure = (page: Page, of: string) =>
+  page.evaluate((selector) => {
+    const main = document.querySelector<HTMLElement>(selector)
+    const inner = main?.querySelector<HTMLElement>('.app-main-inner')
+    const row = main?.querySelector<HTMLElement>('.outline-item-row')
+    const cell = row?.querySelector('.block-title-cell')
+    if (!main || !inner || !row || !cell) throw new Error('no page')
+    const style = getComputedStyle(inner)
+    const pane = main.classList.contains('app-main--side')
+    const edge = pane ? main.getBoundingClientRect().left : (document.querySelector('.sidebar')?.getBoundingClientRect().right ?? 0)
+    const cut = [...main.querySelectorAll('.outline-item-bullet')].filter((bullet) => {
+      const box = bullet.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.left + 1, box.top + box.height / 2)
+      // A row below the view is asked about by its sides alone.
+      const below = box.top + box.height / 2 > window.innerHeight
+      return box.left < edge || box.right > main.getBoundingClientRect().right || (!below && !bullet.contains(hit))
+    }).length
+    return {
+      padding: [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)],
+      page: Math.round(inner.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)),
+      text: Math.round(row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight) - cell.getBoundingClientRect().left),
+      sideways: main.scrollWidth - main.clientWidth,
+      bullets: main.querySelectorAll('.outline-item-bullet').length,
+      cut,
+    }
+  }, of)
+
+test('a page’s side padding narrows with its column, and is as it was at the usual widths', async () => {
+  const ws = await launchWith(NOTES)
+  const { page } = ws
+  const main = '.app-main:not(.app-main--side)'
+  try {
+    await gotoSection(page, 'Notebook')
+    await rowOf(page, TIDES).first().locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator(`${main} .hoist-title`)).toBeVisible()
+    const shots = process.env['E2E_SHOTS']
+    const shoot = async (name: string) => {
+      if (shots === undefined) return
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme })
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t)
+        }, theme)
+        await page.screenshot({ path: join(shots, `${name}-${theme}.png`) })
+      }
+    }
+
+    await resize(ws, 1100)
+    await expect.poll(() => width(ws)).toBe(1100)
+    // Past the page's arrival and the column's travel.
+    await page.waitForTimeout(600)
+    const usual = await measure(page, main)
+    console.log('usual', JSON.stringify(usual))
+    await shoot('usual')
+
+    await resize(ws, SIDEBAR_DEFAULT_WIDTH * 2)
+    await expect.poll(() => column(page)).toBe(SIDEBAR_DEFAULT_WIDTH)
+    await page.waitForTimeout(600)
+    const least = await measure(page, main)
+    console.log('least', JSON.stringify(least))
+    await shoot('least')
+
+    await page.getByRole('button', { name: 'Hide sidebar' }).click()
+    await resize(ws, SIDEBAR_DEFAULT_WIDTH)
+    await expect.poll(() => width(ws)).toBe(SIDEBAR_DEFAULT_WIDTH)
+    await page.waitForTimeout(600)
+    const hidden = await measure(page, main)
+    console.log('hidden', JSON.stringify(hidden))
+    await shoot('least-sidebar-hidden')
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+
+    await resize(ws, 500)
+    await rowOf(page, 'wf000000-0000-4000-a000-000000000003').first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect.poll(() => column(page)).toBe(SIDEBAR_DEFAULT_WIDTH)
+    await expect(page.locator('.side-pane .outline-item-row').first()).toBeVisible()
+    await page.waitForTimeout(600)
+    const pane = await measure(page, '.side-pane .app-main')
+    console.log('pane', JSON.stringify(pane))
+    await shoot('least-with-pane')
+
+    for (const at of [usual, least, hidden, pane]) {
+      expect(at.bullets).toBeGreaterThan(0)
+      expect(at.cut).toBe(0)
+      expect(at.sideways).toBe(0)
+    }
+    // As it was: 24 px a side on the main page at a usual width, and in the side pane at its narrowest.
+    expect(usual.padding).toEqual([24, 24])
+    expect(usual.page).toBe(720 - 48)
+    expect(pane.padding).toEqual([24, 24])
+    // At the least column the text has more than the padding used to leave it.
+    expect(least.padding[0]).toBeLessThanOrEqual(8)
+    expect(least.padding[1]).toBeLessThanOrEqual(12)
+    // 137 px of page and 83 of this row's text with the full padding.
+    expect(least.page).toBeGreaterThanOrEqual(170)
+    expect(least.text).toBeGreaterThanOrEqual(115)
+    expect(hidden.padding[0]).toBeGreaterThanOrEqual(12)
+  } finally {
+    await ws.close()
+  }
+})

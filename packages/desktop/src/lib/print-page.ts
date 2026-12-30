@@ -7,9 +7,9 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import { exportDocument, printPage } from './export-bridge.js'
+import { pageAtRest, PageNotReadyError } from './page-at-rest.js'
 import { clearSheet, drawSheet, sheetIsUp } from './print-sheet.js'
 import { showToast } from './toast.js'
-import { now } from '@aleph/shared/clock'
 
 /** What the File menu and the palette ask for. */
 export type PageExport = 'print' | 'pdf' | 'markdown' | 'word'
@@ -53,27 +53,12 @@ export function useWholeForPrint(partial: boolean): boolean {
   return on
 }
 
-/** The longest the print waits for a long page to be read whole. */
-const READ_WAIT_MS = 30_000
-
-/** How long the whole page gets to draw before it is printed, after two frames. */
-const SETTLE_MS = 200
-
-const frame = () =>
-  new Promise<void>((resolve) => {
-    requestAnimationFrame(() => {
-      resolve()
-    })
-  })
+/** The page being printed: a node's sheet drawn out of sight, else the page in front. */
+const printedPage = (): Element | null => document.querySelector('.print-sheet') ?? document.querySelector('.app-main:not(.app-main--side)')
 
 async function pageDrawnWhole(): Promise<void> {
   setPrinting(true)
-  await frame()
-  await frame()
-  const until = now() + READ_WAIT_MS
-  while (unfinished > 0 && now() < until) await new Promise<void>((resolve) => setTimeout(resolve, 50))
-  await document.fonts.ready
-  await new Promise<void>((resolve) => setTimeout(resolve, SETTLE_MS))
+  await pageAtRest(printedPage, () => unfinished > 0)
 }
 
 const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path
@@ -117,13 +102,12 @@ export async function runPageExport(kind: PageExport, blockId: string | null): P
     if (kind === 'pdf') await pageDrawnWhole()
     const result = await exportDocument(blockId, kind)
     if (result !== null) showToast(`Exported to ${fileName(result.file)}`)
-  } catch {
+  } catch (err) {
     // why: a refused write or a closed printer has no cause worth showing as code; the person's next step is the same.
-    showToast(
-      kind === 'print' ? 'Couldn’t print the page. Check the printer and try again.' : 'Couldn’t export the page. Choose another folder and try again.',
-      [],
-      { failed: true },
-    )
+    const verb = kind === 'print' ? 'print' : 'export'
+    const next = kind === 'print' ? 'Check the printer and try again.' : 'Choose another folder and try again.'
+    const why = err instanceof PageNotReadyError ? 'It didn’t finish loading. Try again.' : next
+    showToast(`Couldn’t ${verb} the page. ${why}`, [], { failed: true })
   } finally {
     setPrinting(false)
   }

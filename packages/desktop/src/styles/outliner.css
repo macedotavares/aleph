@@ -5591,7 +5591,15 @@ span.file-chip-thumb {
   /* The room above a page's first line, named so a page's cover can pull up
      over it to the title bar's edge (`.page-cover-place`). */
   --main-inner-top: 16px;
-  padding: var(--main-inner-top) 24px 48px 24px;
+  /* The sides narrow with the column, whatever takes its width (#2242): a
+     percentage in a padding is of the column. Full from a column 300 px
+     wide, so from any usual width, the side pane's least among them. The
+     left goes lower than the right, the gap beside the sidebar already
+     holding the text off it. */
+  --page-side: calc((100% - 180px) * 0.2);
+  --page-side-least-left: var(--space-2);
+  padding: var(--main-inner-top) clamp(var(--space-4), var(--page-side), var(--space-7)) 48px
+    clamp(var(--page-side-least-left), var(--page-side), var(--space-7));
   /* The page's width, a text setting (E2). */
   max-width: var(--page-width);
   min-width: 0;
@@ -5601,6 +5609,12 @@ span.file-chip-thumb {
 
 .app-layout--sidebar-hidden .app-main {
   padding-left: 0;
+}
+
+/* With no gap beside a sidebar, a bullet's reach past the text keeps its room. */
+.app-layout--sidebar-hidden .app-main:not(.app-main--side) > .app-main-inner,
+.app-main--side > .app-main-inner {
+  --page-side-least-left: var(--space-5);
 }
 
 /* Thin invisible drag strip on the right edge of the sidebar. The
