@@ -10,8 +10,8 @@ import { moveIntoSortedList } from '../../lib/sort-off.js'
 import { useDropClones } from '../../hooks/useDropClones.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { wouldCreateCycle } from '../../hooks/drop-cycle.js'
-import { dropOnTab, tabDropWords } from '../../hooks/tab-drop.js'
-import { atSharedHome, placeName, placingDrag } from '../../hooks/place-shared.js'
+import { INSIDE_ITSELF, dropOnTab } from '../../hooks/tab-drop.js'
+import { atSharedHome, homeRowsAlone, placingDrag, tellPlaced } from '../../hooks/place-shared.js'
 import { showToast } from '../../lib/toast.js'
 import { createTabDrag, type TabTarget } from '../../lib/tab-drag.js'
 import {
@@ -721,15 +721,24 @@ export function useOutlinerDnD({
 
     // Option held at the drop (backlog #142), or a drag from Network: the nodes placed again there, their rows left where they were.
     async function dropClonesAt(state: DragState, target: PlacementTarget) {
-      if (state.draggedBlockIds.length === 0 || (await wouldCreateCycle(state.draggedBlockIds, target.newParentId))) return
+      if (state.draggedBlockIds.length === 0) return
+      const placing = placingDrag(state.startParentBlockIds)
+      if (await wouldCreateCycle(state.draggedBlockIds, target.newParentId)) {
+        if (placing) showToast(INSIDE_ITSELF, [], { failed: true })
+        return
+      }
       flushTextEdit()
-      const host = await dropClones(state.draggedBlockIds, target).catch((err: unknown) => { console.error('Option-drag refused', err); return null })
-      if (host === null) return
-      const opens = hostToOpen(target, host.placementId)
-      if (opens) collapseRef.current.ensureExpanded(opens)
-      bump([`children:${host.parentId}`])
-      // A node from Network lands out of sight in a folded row, so a toast says where it went.
-      if (target.intoCollapsed === true && placingDrag(state.startParentBlockIds)) showToast(tabDropWords(await placeName(target.newParentId), 1, 0, true))
+      const done = await dropClones(state.draggedBlockIds, target).catch((error: unknown) => {
+        console.error('Option-drag refused', error)
+        return { parentId: target.newParentId, placementId: null, landed: 0, held: 0, refusal: { error } }
+      })
+      if (done.landed > 0) {
+        const opens = hostToOpen(target, done.placementId)
+        if (opens) collapseRef.current.ensureExpanded(opens)
+        bump([`children:${done.parentId}`])
+      }
+      // A drag from Network says why nothing landed, and where a node went that lands out of sight in a folded row.
+      if (placing) await tellPlaced(target.newParentId, done, target.intoCollapsed !== true)
     }
 
     async function performDrop(state: DragState, target: PlacementTarget) {
@@ -813,8 +822,8 @@ export function useOutlinerDnD({
       let ghostLabel: string
 
       if (sel.has(rowKey) && sel.size > 1) {
-        const movableRows = visibleRows().filter(
-          (r) => sel.has(r.key) && !isValueRow(r) && r.placementId !== null && r.parentBlockId !== null,
+        const movableRows = homeRowsAlone(
+          visibleRows().filter((r) => sel.has(r.key) && !isValueRow(r) && r.placementId !== null && r.parentBlockId !== null),
         )
         draggedBlockIds = movableRows.map((r) => present(r.blockId))
         placementIds = movableRows.map((r) => present(r.placementId))

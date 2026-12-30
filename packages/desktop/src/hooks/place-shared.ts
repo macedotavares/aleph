@@ -8,7 +8,7 @@ import { ANCHOR_LABELS, LAST_POSITION } from '@aleph/shared'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { errorWords } from '../lib/error-words.js'
 import { cutName } from '../lib/name-words.js'
-import { showToast } from '../lib/toast.js'
+import { showToast, type ToastAction } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { tabDropWords } from './tab-drop.js'
@@ -21,6 +21,15 @@ export function atSharedHome(parentId: string | null | undefined): boolean {
 /** Whether a drag started in Network: every row it carries stands at a shared node's home. */
 export function placingDrag(startParents: readonly string[]): boolean {
   return startParents.length > 0 && startParents.every((parent) => atSharedHome(parent))
+}
+
+/**
+ * The rows a drag or Move to… takes: a selection that holds a node's home row
+ * takes the home rows alone, since each node's rows go with it.
+ */
+export function homeRowsAlone<R extends { parentBlockId: string | null }>(rows: readonly R[]): readonly R[] {
+  const homes = rows.filter((row) => atSharedHome(row.parentBlockId))
+  return homes.length > 0 ? homes : rows
 }
 
 /** Whether someone else shared the node `nodeId` with this person, as the window's store reads it. */
@@ -58,11 +67,28 @@ export function pageInSight(id: string): boolean {
   )
 }
 
+/** What a placing did: how many nodes landed, how many the destination held already, and the first refusal. */
+interface Placed {
+  landed: number
+  held: number
+  refusal: { error: unknown } | null
+}
+
 /**
- * Places each node at the end of `destination`, and says what happened in one
- * toast: why a place was refused, else where the nodes went and which the
- * destination held already. It says nothing of places made on a page on
- * screen. Returns the first refusal, after the other nodes have had their turn.
+ * Says what a placing did, in one toast: why a place was refused, else that the
+ * destination holds the nodes already, else where they went, with `actions`. It
+ * says nothing of places the person watched land (`seen`).
+ */
+export async function tellPlaced(destination: string, { landed, held, refusal }: Placed, seen: boolean, actions: ToastAction[] = []): Promise<void> {
+  if (refusal !== null) showToast(errorWords(refusal.error, 'Aleph couldn’t place that node there.'), [], { failed: true })
+  else if (landed === 0) showToast(tabDropWords(await placeName(destination), 0, held, true))
+  else if (!seen) showToast(tabDropWords(await placeName(destination), landed, held, true), actions)
+}
+
+/**
+ * Places each node at the end of `destination`, and says what happened
+ * (`tellPlaced`), with Show. A page on screen shows the places itself. Returns
+ * the first refusal, after the other nodes have had their turn.
  */
 export async function placeRowsFromHome(nodes: readonly string[], destination: string, open: (blockId: string) => void): Promise<{ error: unknown } | null> {
   let landed = 0
@@ -81,19 +107,14 @@ export async function placeRowsFromHome(nodes: readonly string[], destination: s
       refusal ??= { error }
     }
   }
-  if (refusal !== null) showToast(errorWords(refusal.error, 'Aleph couldn’t place that node there.'), [], { failed: true })
-  else if (landed === 0) showToast(tabDropWords(await placeName(destination), 0, held, true))
-  else if (!pageInSight(destination)) {
-    const words = tabDropWords(await placeName(destination), landed, held, true)
-    showToast(words, [
-      {
-        label: 'Show',
-        run: () => {
-          open(destination)
-        },
+  await tellPlaced(destination, { landed, held, refusal }, pageInSight(destination), [
+    {
+      label: 'Show',
+      run: () => {
+        open(destination)
       },
-    ])
-  }
+    },
+  ])
   return refusal
 }
 

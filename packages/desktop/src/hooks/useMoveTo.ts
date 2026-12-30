@@ -7,7 +7,7 @@ import { keyAt } from '../lib/new-row.js'
 import { historyStore, recordMovePlacement } from '../services/history/index.js'
 import { nameLastDestination, rememberAction } from '../lib/last-action.js'
 import { formatBlockLabel } from '../lib/calendar.js'
-import { atSharedHome, placeFromHome, placeRowsFromHome } from './place-shared.js'
+import { atSharedHome, homeRowsAlone, placeFromHome, placeRowsFromHome } from './place-shared.js'
 
 /**
  * Repeat does a Move to… again (backlog #144): remembers the destination as
@@ -55,9 +55,10 @@ export function useMoveTo(): (placement: Placement, destinationId: string) => Pr
 }
 
 /**
- * Move to… on a selection whose rows all stand at a shared node's home, as
- * Network's do: each node is placed at the destination, as one undo step, and
- * none is moved. False for any other selection, which the caller moves.
+ * Move to… on a selection that holds a row at a shared node's home, as
+ * Network's rows do: each such node is placed at the destination, as one undo
+ * step, and no row is moved. False for any other selection, which the caller
+ * moves.
  */
 export function usePlaceSelection(): (
   rows: ReadonlyArray<{ blockId: string | null; parentBlockId: string | null }>,
@@ -65,8 +66,9 @@ export function usePlaceSelection(): (
 ) => Promise<boolean> {
   const open = useShowPage()
   return useCallback(async (rows, destinationId) => {
-    if (!rows.every((row) => atSharedHome(row.parentBlockId))) return false
-    const nodes = rows.flatMap((row) => (row.blockId === null ? [] : [row.blockId]))
+    const homes = homeRowsAlone(rows)
+    if (!homes.every((row) => atSharedHome(row.parentBlockId))) return false
+    const nodes = homes.flatMap((row) => (row.blockId === null ? [] : [row.blockId]))
     await historyStore.batch('drop-clones', () => placeRowsFromHome(nodes, destinationId, open), nodes[0] ?? null)
     return true
   }, [open])

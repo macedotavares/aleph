@@ -10,13 +10,19 @@ import { SHARED_BLOCK_ID } from '@aleph/org'
 import { currentToast, dismissToast } from '../../lib/toast.js'
 import { RANK, RowsModel, type RowFacts } from '../../lib/visible-rows.js'
 import { useOutlinerDnD } from './useOutlinerDnD.js'
+import type * as DropClones from '../../hooks/useDropClones.js'
 
 const mocks = vi.hoisted(() => ({
   dropClones: vi.fn(),
+  placeAgain: null as ReturnType<typeof DropClones.useDropClones> | null,
+  selected: new Set<string>(),
+  createPlacement: vi.fn(),
+  getChildren: vi.fn(),
   recordMovePlacement: vi.fn(),
   getBlock: vi.fn(),
   bump: vi.fn(),
   clear: vi.fn(),
+  cycle: vi.fn(() => Promise.resolve(false)),
   outliner: {
     rows: null as RowsModel | null,
     pins: { set: () => {}, clear: () => {} },
@@ -28,12 +34,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../contexts/OutlinerContext.js', () => ({ useOutlinerContext: () => mocks.outliner, ROW_WANTED_EVENT: 'row-wanted' }))
 vi.mock('../../contexts/DataVersion.js', () => ({ useDataVersion: () => ({ bump: mocks.bump, heldList: () => undefined, hiddenIn: () => new Set() }) }))
 vi.mock('../../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock: vi.fn() }) }))
-vi.mock('../../contexts/SelectionContext.js', () => ({ useSelectionContext: () => ({ selectedIds: new Set<string>(), clear: mocks.clear }) }))
+vi.mock('../../contexts/SelectionContext.js', () => ({ useSelectionContext: () => ({ selectedIds: mocks.selected, clear: mocks.clear }) }))
 vi.mock('../../contexts/CollapseContext.js', () => ({
   useCollapseContext: () => ({ isCollapsed: () => true, toggleCollapsed: () => {}, ensureExpanded: () => {} }),
 }))
-vi.mock('../../hooks/useDropClones.js', () => ({ useDropClones: () => mocks.dropClones }))
-vi.mock('../../hooks/drop-cycle.js', () => ({ wouldCreateCycle: () => Promise.resolve(false) }))
+// The drop's own placing runs, against the stood-in data service, behind a spy that records what it was asked for.
+vi.mock('../../hooks/useDropClones.js', async (importOriginal) => {
+  mocks.placeAgain = (await importOriginal<typeof DropClones>()).useDropClones()
+  return { useDropClones: () => mocks.dropClones }
+})
+vi.mock('../../hooks/drop-cycle.js', () => ({ wouldCreateCycle: mocks.cycle }))
 vi.mock('../../services/outline-edit.js', () => ({ editAtKey: () => false }))
 vi.mock('../../services/history/index.js', () => ({
   flushTextEdit: () => {},
@@ -42,10 +52,17 @@ vi.mock('../../services/history/index.js', () => ({
   recordReifyPlacementToWrapper: vi.fn(),
 }))
 vi.mock('../../services/local-data-service.js', () => ({
-  localDataService: { getBlock: mocks.getBlock, getChildren: () => Promise.resolve([]), isClonePlacement: () => Promise.resolve(false) },
+  localDataService: {
+    getBlock: mocks.getBlock,
+    getChildren: mocks.getChildren,
+    childPlaces: () => Promise.resolve([]),
+    createPlacement: mocks.createPlacement,
+    isClonePlacement: () => Promise.resolve(false),
+  },
 }))
 
 const TRIP = 'trip-plan'
+const FERRY = 'ferry-times'
 const RECIPES = 'recipes-to-try'
 const SOUPS = 'soups'
 
@@ -96,7 +113,10 @@ let model: RowsModel
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.dropClones.mockImplementation((_ids: string[], target: { newParentId: string }) => Promise.resolve({ parentId: target.newParentId, placementId: null }))
+  mocks.dropClones.mockImplementation(present(mocks.placeAgain))
+  mocks.createPlacement.mockResolvedValue({ id: 'made' })
+  mocks.getChildren.mockResolvedValue([])
+  mocks.selected.clear()
   mocks.getBlock.mockResolvedValue({ content: 'Soups' })
   model = new RowsModel()
   mocks.outliner.rows = model
@@ -120,9 +140,9 @@ function networkRow(): HTMLElement {
   return row
 }
 
-function mouse(on: EventTarget, type: string, x: number, y: number): void {
+function mouse(on: EventTarget, type: string, x: number, y: number, altKey = false): void {
   act(() => {
-    on.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }))
+    on.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y, altKey }))
   })
 }
 
@@ -180,6 +200,62 @@ describe('a drag from a shared node’s home', () => {
     await letGo(300, 300)
     expect(mocks.dropClones).not.toHaveBeenCalled()
     expect(mocks.recordMovePlacement).not.toHaveBeenCalled()
+  })
+
+  it('of a selection holding the home row carries that node alone, and moves nothing', async () => {
+    const home = rowElement(TRIP, SHARED_BLOCK_ID)
+    const under = rowElement(FERRY, TRIP, { top: 20 })
+    pane.append(home, under)
+    register(model, home)
+    register(model, under)
+    mocks.selected.add(`place-${TRIP}`).add(`place-${FERRY}`)
+    mount(RECIPES)
+    dragTo(home, 300, 300)
+    expect(copyCursor()).toBe(true)
+    await letGo(300, 300)
+    expect(mocks.dropClones).toHaveBeenCalledWith([TRIP], expect.anything())
+    expect(mocks.recordMovePlacement).not.toHaveBeenCalled()
+  })
+
+  it('says Recipes to try already has that node, and writes nothing', async () => {
+    mocks.getChildren.mockResolvedValue([{ block: { id: TRIP }, placement: { id: 'held' } }])
+    mocks.getBlock.mockResolvedValue({ content: 'Recipes to try' })
+    mount(RECIPES)
+    dragTo(networkRow(), 300, 300)
+    await letGo(300, 300)
+    expect(mocks.createPlacement).not.toHaveBeenCalled()
+    expect(currentToast()?.text).toBe('Recipes to try already has that node.')
+  })
+
+  it('says why a place was refused', async () => {
+    mocks.createPlacement.mockRejectedValue(new Error('A shared node takes no other row.'))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mount(RECIPES)
+    dragTo(networkRow(), 300, 300)
+    await letGo(300, 300)
+    expect(currentToast()).toMatchObject({ text: 'A shared node takes no other row.', failed: true })
+    logged.mockRestore()
+  })
+
+  it('says that a node can’t go inside itself', async () => {
+    mocks.cycle.mockResolvedValueOnce(true)
+    mount(RECIPES)
+    dragTo(networkRow(), 300, 300)
+    await letGo(300, 300)
+    expect(mocks.createPlacement).not.toHaveBeenCalled()
+    expect(currentToast()).toMatchObject({ text: 'A node can’t go inside itself.', failed: true })
+  })
+
+  it('says nothing of an Option-drag of the person’s own row that places nothing', async () => {
+    mocks.getChildren.mockResolvedValue([{ block: { id: TRIP }, placement: { id: 'held' } }])
+    const row = rowElement(TRIP, HOME_BLOCK_ID)
+    document.body.append(row)
+    mount(RECIPES)
+    dragTo(row, 300, 300)
+    mouse(window, 'mouseup', 300, 300, true)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(mocks.dropClones).toHaveBeenCalled()
+    expect(currentToast()).toBeNull()
   })
 
   it('leaves a drag of any other row a move, with no copy cursor', () => {

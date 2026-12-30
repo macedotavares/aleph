@@ -78,6 +78,9 @@ async function land(row: Row, parentId: string, clone: boolean): Promise<Landed 
   return { blockId: row.blockId, placementId: row.placementId }
 }
 
+/** Why a drop into the node itself, or under it, places nothing. */
+export const INSIDE_ITSELF = 'A node can’t go inside itself.'
+
 /** The toast after a drop: what landed, and what was there already. */
 export function tabDropWords(pageName: string, landed: number, there: number, clone: boolean): string {
   if (landed === 0) return there === 1 ? `${pageName} already has that node.` : `${pageName} already has those nodes.`
@@ -124,7 +127,7 @@ function show(target: TabTarget, parentId: string, first: Landed, openNode: (blo
 export async function dropOnTab(drag: DraggedRows, target: TabTarget, clone: boolean, deps: TabDropDeps): Promise<void> {
   const parentId = target.parentId === TODAY_PAGE ? (await localDataService.getOrCreateToday()).dayId : target.parentId
   if (await wouldCreateCycle(drag.draggedBlockIds, parentId)) {
-    showToast('A node can’t go inside itself.', [], { failed: true })
+    showToast(INSIDE_ITSELF, [], { failed: true })
     return
   }
   const rows = rowsOf(drag)

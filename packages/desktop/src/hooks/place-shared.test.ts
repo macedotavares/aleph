@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { atSharedHome, pageInSight, pasteScheme, placeName, placesOnPaste, placingDrag } from './place-shared.js'
+import { atSharedHome, homeRowsAlone, pageInSight, pasteScheme, placeName, placesOnPaste, placingDrag } from './place-shared.js'
 
 const mocks = vi.hoisted(() => ({
   detailsOf: vi.fn(),
@@ -38,6 +38,19 @@ describe('a row at a shared node’s home', () => {
     expect(placingDrag([SHARED_BLOCK_ID, SHARED_BLOCK_ID])).toBe(true)
     expect(placingDrag([SHARED_BLOCK_ID, HOME_BLOCK_ID])).toBe(false)
     expect(placingDrag([])).toBe(false)
+  })
+})
+
+describe('a selection that a drag or Move to… takes', () => {
+  const rows = (...parents: Array<string | null>) => parents.map((parentBlockId, at) => ({ at, parentBlockId }))
+
+  it('is the home rows alone when it holds one, since each node’s rows go with it', () => {
+    expect(homeRowsAlone(rows(HERS, SHARED_BLOCK_ID, HOME_BLOCK_ID, SHARED_BLOCK_ID)).map((row) => row.at)).toEqual([1, 3])
+  })
+
+  it('is every row when it holds no home row', () => {
+    const own = rows(HOME_BLOCK_ID, HERS, null)
+    expect(homeRowsAlone(own)).toEqual(own)
   })
 })
 

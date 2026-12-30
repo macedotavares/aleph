@@ -140,8 +140,15 @@ describe('Move to… on a selection', () => {
     logged.mockRestore()
   })
 
-  it('leaves a selection holding any other row to be moved as it was', async () => {
-    expect(await placeSelection(rows(SHARED_BLOCK_ID, HOME_BLOCK_ID))).toBe(false)
+  it('that holds a node’s home row places that node alone, and leaves the other rows where they are', async () => {
+    expect(await placeSelection(rows(SHARED_BLOCK_ID, HOME_BLOCK_ID))).toBe(true)
+    expect(mocks.createPlacement.mock.calls).toEqual([[TRIP, RECIPES, LAST_POSITION]])
+    expect(mocks.recordMovePlacement).not.toHaveBeenCalled()
+    expect(currentToast()?.text).toBe('Placed in Recipes to try')
+  })
+
+  it('leaves a selection holding no home row to be moved as it was', async () => {
+    expect(await placeSelection(rows(HOME_BLOCK_ID, HOME_BLOCK_ID))).toBe(false)
     expect(mocks.createPlacement).not.toHaveBeenCalled()
   })
 })
