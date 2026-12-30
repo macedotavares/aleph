@@ -190,6 +190,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     selectionAddress,
     selectionMention,
     selectionMentionResults,
+    selectionMentionBehind,
     selectionSearchQuery,
     setSelectedSelectionMentionIndex,
     setSelectionSearchQuery,
@@ -765,6 +766,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                 searchQuery={selectionSearchQuery}
                 setSearchQuery={setSelectionSearchQuery}
                 results={selectionMentionResults}
+                behind={selectionMentionBehind}
                 selectedIndex={selectedSelectionMentionIndex}
                 setSelectedIndex={setSelectedSelectionMentionIndex}
                 onSelect={onSelectSelectionMention}

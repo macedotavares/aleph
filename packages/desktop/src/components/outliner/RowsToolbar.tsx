@@ -182,7 +182,7 @@ function SelectionPicker({ open, onClose }: { open: Open; onClose: () => void })
   return <Picker anchorEl={open.at} blockIds={blockIds} onClose={onClose} />
 }
 
-/** Move to…'s picker in the toolbar's place, as the row menu's Move N blocks to… opens it. */
+/** Move to…'s picker in the toolbar's place, as the row menu's Move N nodes to… opens it. */
 function MoveSelection({ anchorEl, onClose }: { anchorEl: HTMLElement; onClose: () => void }) {
   const { actionsRef } = useSelectionContext()
   const [blockIds] = useState(() => actionsRef.current?.selectedBlockIds() ?? [])

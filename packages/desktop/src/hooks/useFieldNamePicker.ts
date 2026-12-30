@@ -26,6 +26,7 @@ import { parseSoleLink } from '../lib/render-links.js'
 import type { RowContext } from '../lib/row-gestures.js'
 import { localDataService } from '../services/local-data-service.js'
 import { present } from '@aleph/shared'
+import { useHeldPick, type PickKey } from './useHeldPick.js'
 
 /**
  * An entry in the list, in display order. Everything but a `bound`
@@ -94,20 +95,22 @@ export function useFieldNamePicker({
   const [query, setQuery] = useState(initialText)
   const [dismissed, setDismissed] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(-1)
-  const [data, setData] = useState<FieldCandidates>(EMPTY)
+  // The candidates with the query they answer.
+  const [answer, setAnswer] = useState<{ query: string; found: FieldCandidates }>({ query: '', found: EMPTY })
+  const data = answer.found
   const version = useTopicVersions(PICKER_TOPICS)
 
   const active = enabled && focused && tag !== null && parseSoleLink(query) === null
   useEffect(() => {
     if (!active) {
-      setData(EMPTY)
+      setAnswer({ query: '', found: EMPTY })
       return
     }
     let cancelled = false
     localDataService
       .searchFieldCandidates(present(tag), query)
-      .then((result) => { if (!cancelled) setData(result) })
-      .catch(() => { if (!cancelled) setData(EMPTY) })
+      .then((found) => { if (!cancelled) setAnswer({ query, found }) })
+      .catch(() => { if (!cancelled) setAnswer({ query, found: EMPTY }) })
     return () => { cancelled = true }
   }, [active, tag, query, version])
 
@@ -170,9 +173,8 @@ export function useFieldNamePicker({
     }
   }, [onPick])
 
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
-      if (!isOpen(row) || selectable.length === 0) return false
+  const listKey = useCallback(
+    (e: PickKey | React.KeyboardEvent): boolean => {
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         setSelectedIndex(i => (i < 0 ? 0 : Math.min(i + 1, selectable.length - 1)))
@@ -198,7 +200,19 @@ export function useFieldNamePicker({
       }
       return false
     },
-    [isOpen, selectable, selectedIndex, pick],
+    [selectable, selectedIndex, pick],
+  )
+
+  // An arrow pressed before the list answers for what is typed, and an Enter
+  // after it, wait for the answer (`useHeldPick`). An Enter with no arrow
+  // keeps the typed name, so it never waits.
+  const hold = useHeldPick({ query: active ? query : null, behind: active && answer.query !== query, onKey: listKey, enterNeedsArrow: true })
+  const onKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
+      if (!isOpen(row) || selectable.length === 0) return false
+      return hold(e) || listKey(e)
+    },
+    [isOpen, selectable, hold, listKey],
   )
 
   return {

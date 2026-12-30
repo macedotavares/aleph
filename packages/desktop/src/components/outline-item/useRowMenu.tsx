@@ -7,8 +7,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import { chipPageId } from '../../lib/file-nodes.js'
 import { soleWebLink } from '../WebEmbed.js'
 import { forgetLinkPreview } from '../../lib/ipc.js'
-import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
-import { menuPropertyTargets } from '../../lib/selection-rows.js'
+import { menuPropertyTargets, menuTagTargets } from '../../lib/selection-rows.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { useWebLinkMenu } from '../../hooks/useWebLinkMenu.js'
@@ -141,7 +140,7 @@ export function useRowMenu(
       readLink(e.target, () => {
         setMenuPos(at)
       })
-      setMenuMultiTagIds(selectedTagTargets(ctx.rows, rowKey, selectedIds))
+      setMenuMultiTagIds(menuTagTargets(ctx.rows, selectedIds, rowKey))
       const batch = selectedIds.size > 1 && selectedIds.has(rowKey) ? (selectionActionsRef.current?.selectedBlockIds() ?? []) : []
       setMenuBatch(batch.length > 1 ? batch : null)
       setPropertyTargets(menuPropertyTargets(ctx.rows, selectedIds, rowKey, readOnly))
@@ -284,7 +283,8 @@ export function useRowMenu(
     hoistFromBullet,
     menuBase,
     menuBatch,
-    menuMultiTagIds,
+    // The open menu's: Cmd+K, read with it closed, keeps to the caret's row.
+    menuMultiTagIds: menuPos === null ? null : menuMultiTagIds,
     movablePlacement,
     previewSwitchOf,
     switchPreviewOf,

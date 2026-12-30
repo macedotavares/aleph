@@ -8,6 +8,8 @@ import { TextInput } from '../buttons/TextInput.js'
 import { NEAR_LABEL, firstActive } from '../../lib/near-rows.js'
 import { pointerMoved } from '../../lib/pointer-moved.js'
 import { EmptyState } from '../EmptyState.js'
+import { useHeldPick, type PickKey } from '../../hooks/useHeldPick.js'
+import { afterPause } from '../../lib/typing-pause.js'
 
 export interface PickerItem {
   id: string
@@ -58,9 +60,10 @@ export function PickerPopover({
   emptyText?: string | ((query: string) => string)
 }) {
   const [query, setQuery] = useState('')
-  // The list with the query it answers, so its empty text fits it.
+  // The list with the query it answers, so its empty text fits it, and an
+  // Enter waits for the answer to what is typed (`useHeldPick`).
   const [items, setItems] = useState<PickerItem[] | null>(null)
-  const [answered, setAnswered] = useState('')
+  const [answered, setAnswered] = useState<string | null>(null)
   const [active, setActive] = useState(0)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -74,7 +77,7 @@ export function PickerPopover({
     let cancelled = false
     // The first load is immediate so the list opens populated; typing waits
     // for a pause.
-    const timer = window.setTimeout(
+    const off = afterPause(
       () => {
         void loadRef.current(query).then((next) => {
           if (cancelled) return
@@ -87,7 +90,7 @@ export function PickerPopover({
     )
     return () => {
       cancelled = true
-      window.clearTimeout(timer)
+      off()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the effect reads other values as they stand when it runs; the list names its triggers
   }, [query])
@@ -117,7 +120,7 @@ export function PickerPopover({
 
   const list = items ?? []
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const onListKey = (e: PickKey | React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActive((i) => (list.length === 0 ? 0 : (i + 1) % list.length))
@@ -130,6 +133,7 @@ export function PickerPopover({
       if (item) onPick(item)
     }
   }
+  const hold = useHeldPick({ query, behind: answered !== query, onKey: onListKey })
 
   return (
     <PortaledAutocomplete
@@ -152,12 +156,14 @@ export function PickerPopover({
           onChange={(e) => {
             setQuery(e.target.value)
           }}
-          onKeyDown={onKeyDown}
+          onKeyDown={(e) => {
+            if (!hold(e)) onListKey(e)
+          }}
         />
         <div className="picker-list overlay-scroll">
           {items !== null && list.length === 0 && (
             <EmptyState size="list" className="picker-empty">
-              {typeof emptyText === 'function' ? emptyText(answered) : emptyText}
+              {typeof emptyText === 'function' ? emptyText(answered ?? '') : emptyText}
             </EmptyState>
           )}
           {list.map((item, index) => {

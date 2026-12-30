@@ -260,7 +260,7 @@ export function BlockMenu({
     canDelete,
     // On a row of a multi-selection, Delete takes the whole selection.
     onDelete: batch ? batch.delete : onDelete,
-    deleteAs: batch ? { icon: 'delete' as const, label: `Delete ${batch.blockIds.length} blocks` } : deleteAs,
+    deleteAs: batch ? { icon: 'delete' as const, label: `Delete ${batch.blockIds.length.toLocaleString('en')} nodes` } : deleteAs,
     ...menuActions,
     // None while the Graph is off on this computer (Settings › Features).
     onShowInGraph: features.graph ? showInGraph() : undefined,

@@ -43,6 +43,7 @@ export function SetFieldPicker({ anchorEl, blockIds, onClose }: Props) {
   const [picked, setPicked] = useState<Picked | null>(null)
   const listed = useRef<PropertyNames | null>(null)
   const none = useRef(false)
+  const unfilled = useRef(false)
   if (picked !== null) return <FieldValuePicker anchorEl={anchorEl} blockIds={blockIds} field={picked} onClose={onClose} />
 
   const load = async (): Promise<PropertyNames | null> => {
@@ -53,6 +54,7 @@ export function SetFieldPicker({ anchorEl, blockIds, onClose }: Props) {
       exclude: new Set(defs.flatMap((d) => (d.setBy === null ? [] : [d.id]))),
       held: new Map(read.fields.map((f) => [f.propertyId, heldAside(f, blockIds.length)])),
     }
+    unfilled.current = defs.every((d) => d.setBy !== null)
     return none.current ? null : listed.current
   }
   const pick = (chosen: PropertyPick) => {
@@ -68,7 +70,11 @@ export function SetFieldPicker({ anchorEl, blockIds, onClose }: Props) {
       anchorEl={anchorEl}
       load={load}
       placeholder={`Set a property on ${nodes(blockIds.length)}…`}
-      emptyText={() => (none.current ? 'None of these nodes can take a property.' : 'No properties match.')}
+      emptyText={(query) => {
+        if (none.current) return 'None of these nodes can take a property.'
+        // Nothing to list before a name is typed: say how to get one.
+        return unfilled.current && query.trim() === '' ? 'No properties to set yet. Type a name to create one.' : 'No properties match.'
+      }}
       onPick={pick}
       onClose={onClose}
     />

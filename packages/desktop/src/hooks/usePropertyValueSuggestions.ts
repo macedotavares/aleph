@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Block } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { afterPause } from '../lib/typing-pause.js'
 
 export function usePropertyValueSuggestions(
   propertyDefId: string,
@@ -18,7 +19,7 @@ export function usePropertyValueSuggestions(
       return
     }
     let cancelled = false
-    const timer = setTimeout(() => {
+    const off = afterPause(() => {
       localDataService
         .getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
         .then((rs) => { if (!cancelled) setState({ results: rs, answeredFor: query }) })
@@ -26,7 +27,7 @@ export function usePropertyValueSuggestions(
     }, 100)
     return () => {
       cancelled = true
-      clearTimeout(timer)
+      off()
     }
   }, [propertyDefId, query, excludeBlockId, enabled])
 
