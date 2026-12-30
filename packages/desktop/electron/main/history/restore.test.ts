@@ -577,7 +577,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(one(index(SINGLE), 'SELECT multi FROM property_definitions WHERE id = ?', SUMMARY)).toBe(0)
   })
 
-  it.fails('C1: a typed value takes back its text, and a row under it removed since comes back with its id', () => {
+  it('C1: a typed value takes back its text, and a row under it removed since comes back with its id', () => {
     const version = index(FILMED)
     const live = index(cut(FILMED).replace(`******* the kitchen scene\n${drawer(SCENE)}`, ''))
     const receipt = restoreVersion(live, version.db, FILM)
@@ -588,7 +588,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C2: a typed value removed since comes out of the Trash into its property, with no Library entry', () => {
+  it('C2: a typed value removed since comes out of the Trash into its property, with no Library entry', () => {
     const version = index(FILMED)
     const live = index(FILMED)
     removeValue(live, valueId(live, TYPED), true)
@@ -601,7 +601,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C3: a typed value gone for good is made again with its id, and the row under it', () => {
+  it('C3: a typed value gone for good is made again with its id, and the row under it', () => {
     const version = index(FILMED)
     const live = index(FILMED.slice(0, FILMED.indexOf('**** Properties')) + FILMED.slice(FILMED.indexOf('\n** Properties\n') + 1))
     expect(text(live, TYPED)).toBeNull()
@@ -611,7 +611,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C4: undo puts the typed value back in the Trash and the Library, and redo takes it out again', () => {
+  it('C4: undo puts the typed value back in the Trash and the Library, and redo takes it out again', () => {
     const version = index(FILMED)
     const live = index(FILMED)
     removeValue(live, valueId(live, TYPED), true)

@@ -15,6 +15,13 @@
 //     takes its place here, and the node elsewhere stays exactly as it is;
 //   - a row added since stays, after the row it follows now.
 //
+// A value that lives in a property (its node has no row of its own) is walked
+// as a row is (backlog #96, docs/plans/restore-through-properties.md): it
+// takes back its text and the rows under it, comes out of the Trash into its
+// property (its Library entry, which the removal made, gone again), or is
+// made again with its id. What a property names, a node with a row
+// elsewhere, is that node's own: named again, never written.
+//
 // Everything it writes is the rows of the blocks it touched and the child
 // lists of the page's parents it reordered, read before and after into a
 // receipt: undo writes the one back, redo the other.
@@ -33,7 +40,7 @@ import {
 } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { readShowFields, storedCardPicture, writeViewRow, type ViewRow } from '../services/views.js'
-import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets } from '../services/library-filing.js'
+import { fileInLibrary, reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets } from '../services/library-filing.js'
 import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 import { statement } from '../db/statements.js'
@@ -41,7 +48,7 @@ import { stubLinksToGone } from '../org-sync/links-to-gone.js'
 import { settleStoredSources } from '../services/tag-fields.js'
 import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
-import { valuesSignature } from './restore-values.js'
+import { valuesOf, valuesSignature } from './restore-values.js'
 
 /**
  * Live blocks under `rootId`, itself included: through every row, and
@@ -245,6 +252,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   // The plan: whose own rows to write, which to copy, and every child list.
   const writeOwn = new Set<string>()
   const untrash = new Set<string>()
+  /** Values out of the Trash whose Library entry their removal made: it goes with them. */
+  const unfile = new Set<string>()
   const copies = new Map<string, string>()
   /** Each node copied, to its one copy: two places of it here are two places of that (backlog #1919). */
   const copyOf = new Map<string, string>()
@@ -311,6 +320,29 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       walk(c, seen)
     }
     lists.set(parent, result)
+    walkValues(parent, seen)
+  }
+
+  /** A value's trash row says a removal from its property put it there (`trashLeftNode`). */
+  const removedFromProperty = (id: string) =>
+    statement(live, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL AND value_from IS NOT NULL').get(id) !== undefined
+  /**
+   * Whether the value `c` comes back in place, planned as a row's: held outside the page too
+   * (#1920's test, as for a row), it is never written here.
+   */
+  const takeBack = (c: string): boolean => {
+    if (exists(c) && shared(c)) return false
+    if (trashed(c)) {
+      untrash.add(c)
+      if (removedFromProperty(c)) unfile.add(c)
+    }
+    if (untrash.has(c) || ownSignature(version, c) !== ownSignature(live, c)) writeOwn.add(c)
+    claimed.add(c)
+    return true
+  }
+  /** The values that live in `parent`'s properties, walked as its rows are (backlog #96). */
+  const walkValues = (parent: string, seen: Set<string>) => {
+    for (const v of valuesOf(version, parent, definition)) if (v.lives && takeBack(v.ref)) walk(v.ref, seen)
   }
 
   if (ownSignature(version, pageId) !== ownSignature(live, pageId)) writeOwn.add(pageId)
@@ -381,6 +413,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
           .run(existing.get(c.id) ?? randomUUID(), c.id, parent, indexToKey(i), now, c.isReference ? 1 : 0)
       })
     }
+    // A value back in its property leaves the Library its removal filed it in.
+    for (const id of unfile) statement(live, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(id, LIBRARY_BLOCK_ID)
     // The Library keeps its pages in the order they were made (EA12).
     if (finalLists.has(LIBRARY_BLOCK_ID)) sortLibrary(live)
     // As a load of the files reads what was written: each field's source by the tags its node has now
@@ -403,7 +437,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     after,
     restored: writeOwn.size,
     copied,
-    unfiled: [],
+    unfiled: [...unfile],
     left: [],
   }
 }
@@ -412,6 +446,12 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
 export function applyRestoreReceipt(ctx: Ctx, receipt: RestoreReceipt, side: 'before' | 'after'): void {
   const namedBefore = valueTargets(ctx.db, receipt.blocks)
   applySnapshot(ctx.db, receipt.blocks, receipt.parents, receipt[side])
+  // A value taken out of the Trash had a Library entry, which no child list in the receipt holds.
+  for (const id of receipt.unfiled) {
+    const filed = statement(ctx.db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(id, LIBRARY_BLOCK_ID) !== undefined
+    if (side === 'before' && !filed) fileInLibrary(ctx.db, id)
+    if (side === 'after' && filed) statement(ctx.db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(id, LIBRARY_BLOCK_ID)
+  }
   for (const parent of receipt.parents) reconcileSubtree(ctx, parent)
   // The blocks too: a node made for a link has its place in the Library alone.
   reconcileLibraryFilingOf(ctx, [...namedBefore, ...receipt.blocks])

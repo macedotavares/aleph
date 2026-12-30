@@ -668,7 +668,7 @@ describe('History and Related', () => {
   const motto = (db: Database, holder: string) =>
     db.prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?').pluck().all(holder, T) as string[]
 
-  it.fails('a restore brings back the value’s text and the row under it, as it brings back its twin row’s and the row under that', () =>
+  it('a restore brings back the value’s text and the row under it, as it brings back its twin row’s and the row under that', () =>
     { restored(
       SOURCE.replace(h(6, 'A slow first act', V), h(6, 'A slow first act, cut', V))
         .replace(h(4, 'A row of notes', R), h(4, 'A row of notes, cut', R))

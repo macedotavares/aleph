@@ -10,6 +10,7 @@
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { DocumentReader } from '../document/reader.js'
+import { hasRowSql } from '../services/node-places.js'
 
 /** One reader an index: `ownLine` keeps nothing between reads. */
 const readers = new WeakMap<Database, DocumentReader>()
@@ -22,6 +23,32 @@ function lineOf(db: Database, id: string): string | null {
     readers.set(db, reader)
   }
   return reader.ownLine(id)
+}
+
+/** A node a property holds: `lives` when it has no row of its own and is no line. */
+interface HeldValue {
+  ref: string
+  line: string | null
+  lives: boolean
+}
+
+const VALUES_OF_SQL = `SELECT v.ref_block_id AS ref, bp.property_id AS field, NOT ${hasRowSql('v.ref_block_id')} AS unplaced
+  FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+  WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL
+  ORDER BY bp.key, v.position`
+
+/** The nodes `holder`'s properties name, each once, by key then position. `field` leaves a property out. */
+export function valuesOf(db: Database, holder: string, field: (propertyId: string | null) => boolean): HeldValue[] {
+  const rows = statement(db, VALUES_OF_SQL).all(holder) as Array<{ ref: string; field: string | null; unplaced: number }>
+  const seen = new Set<string>()
+  const out: HeldValue[] = []
+  for (const r of rows) {
+    if (seen.has(r.ref) || !field(r.field)) continue
+    seen.add(r.ref)
+    const line = lineOf(db, r.ref)
+    out.push({ ref: r.ref, line, lives: r.unplaced === 1 && line === null })
+  }
+  return out
 }
 
 /** A property row's values as the file writes them: [label, id or { line }, position]. */
