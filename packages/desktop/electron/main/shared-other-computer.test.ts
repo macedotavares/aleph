@@ -401,7 +401,13 @@ describe('a node its owner stops sharing on one computer while another runs', ()
       expect(existsSync(join(dir, sharedFile(TRIP)))).toBe(false)
       expect(existsSync(join(dir, manifest(TRIP)))).toBe(false)
     }
-  }, 120_000)
+    // Shared again, as an undo of the stop does, it reaches the laptop as a node shared for the first time does.
+    expect(await desktop.service.share(TRIP)).toEqual({ ok: true })
+    const room = desktop.service.peek(TRIP)?.state.room ?? ''
+    await until('the laptop’s index holds the shared node again', () => holdsShared(laptop))
+    await until('the laptop holds the node’s document and its new key', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsNodeKey(laptop, room))
+    for (const one of [desktop, laptop]) expect(texts(one)).toEqual(['Trip plan', 'Book the early ferry', 'Pack the tide tables', 'The harbour map'])
+  }, 180_000)
 
   it('is the person’s own on a computer that was off through the stop, which opens no document of it at its start', async () => {
     const { desktop, laptop, dirs } = await shared()

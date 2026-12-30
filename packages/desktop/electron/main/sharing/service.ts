@@ -101,7 +101,7 @@ interface Attached {
   joins: Joins
   /** The person's other computers as the identity listed them at the last settle (D23). */
   devices: readonly PublicKeyHex[]
-  /** The shared nodes whose rooms this computer asked to follow with no document of its own, by their block ids (`followFound`). */
+  /** The rooms this computer asked to follow with no document of its own: a node shared anew has another, and is asked for again (`followFound`). */
   found: Set<string>
   /** The manifests this computer wrote, or found written, each by its node and what it holds (`writeManifests`). */
   manifests: Set<string>
@@ -244,14 +244,14 @@ export class SharingService {
    * workspace with no such node reads one statement and no file.
    */
   private followFound(attached: Attached, ctx: Ctx): void {
-    const found = foundNodes(ctx.db).filter(({ node }) => !attached.found.has(node) && !attached.nodes.has(node) && !this.sharing.has(node))
+    const found = foundNodes(ctx.db).filter(({ node, room }) => !attached.found.has(room) && !attached.nodes.has(node) && !this.sharing.has(node))
     if (found.length === 0) return
     const kept = new Set(keptNodes(attached.indexDir))
     for (const { node, room, relay } of found) {
       // A node this computer keeps files for is opened from them, or noted when they don't open: it is never joined a second time.
       // One this person left, whose leave the relay doesn't hold yet, is not asked for again.
       if (kept.has(node) || this.endings.owes(room)) continue
-      attached.found.add(node)
+      attached.found.add(room)
       attached.joins.find(node, room, relay)
     }
   }
