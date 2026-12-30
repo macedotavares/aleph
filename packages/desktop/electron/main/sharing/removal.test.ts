@@ -6,11 +6,11 @@
 import { makeEpoch, makeMemberGrant, makeMemberRemoval, makeWrap, openKeyWrap, sealChange } from '@aleph/identity'
 import type { KeyWrap, RoomControl } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ana, anaLaptop, bea, beaLaptop, cai, garden } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop, garden } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay } from '../../../../relay/src/test-support/relay.js'
 import { controlsOf, live, membersOf, purposesOf, trio, type Scene } from './test-endings.js'
 import { checkAndOpen } from './envelope.js'
-import { FERRY, PACK, TRIP, member, removeRoots, until } from './test-support.js'
+import { EMPTY_WORKSPACE, FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 let scene: Scene
 
@@ -129,6 +129,42 @@ describe('Ana takes Bea out of the trip plan', () => {
     await until('Ana is alone at epoch 2', () => membersOf(a) === 1 && live(a).writing()?.epoch === 2 && live(a).state.pending.length === 0)
     expect(wrapsOf(room, 2).some(({ wrap }) => [bea.key, beaLaptop.key, cai.key].includes(wrap.to))).toBe(false)
   })
+
+  it('gives Cai, whose link Ana answers right after, the key of the epoch the removal started, with nothing written between', async () => {
+    const start = (actor: Member['actor'], text: string): Member => {
+      const made = member({ actor, relay: scene.relay.address, text, clock: () => Date.now(), roots: scene.roots })
+      scene.members.push(made)
+      return made
+    }
+    const a = start(testActor(ana, anaDesktop, 'Ana Lima'), TRIP_WORKSPACE)
+    const [b, c] = [start(testActor(bea, beaLaptop, 'Bea Sousa'), EMPTY_WORKSPACE), start(testActor(cai, caiLaptop, 'Cai Reis'), EMPTY_WORKSPACE)]
+    expect(await a.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the room', async () => (await a.service.nodes())[0]?.opened === true)
+    const forBea = await a.service.invite(TRIP)
+    if (!forBea.ok) throw new Error(`the invitation was refused: ${forBea.reason}`)
+    expect(await b.service.join(forBea.link)).toEqual({ ok: true })
+    await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined && membersOf(a) === 2)
+    const forCai = await a.service.invite(TRIP)
+    if (!forCai.ok) throw new Error(`the invitation was refused: ${forCai.reason}`)
+    // Ana takes Bea out away from the relay, and Cai asks with his link meanwhile. Back on the line, Ana hears Cai's
+    // request while the epoch the removal started still waits for the relay: he is given that epoch's key all the same.
+    const room = live(a).room
+    a.offline()
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    expect(await c.service.join(forCai.link)).toEqual({ ok: true })
+    await until('the relay holds Cai’s request', () => scene.relay.store.knocks(room).length === 1)
+    // Cai is away until the room holds the new epoch's checkpoint, which is all he can read of the node.
+    c.offline()
+    a.online()
+    await until(
+      'the relay holds Cai’s grant and a checkpoint of epoch 1',
+      () => scene.relay.store.knocks(room).length === 0 && scene.relay.store.checkpoint(room)?.epoch === 1,
+    )
+    c.online()
+    await until('Cai writes at epoch 1', () => c.service.peek(TRIP)?.writing()?.epoch === 1 && c.text(MAPS) !== undefined)
+    c.window(TRIP).type(FERRY, 0, 'Cai: ')
+    await until('Ana reads Cai’s words', () => a.text(FERRY)?.startsWith('Cai: ') === true)
+  }, 30_000)
 
   it('is refused to anyone but the owner, and for the owner themself', async () => {
     const { a, b } = await trio(scene)
