@@ -210,6 +210,8 @@ export interface LogFile {
   path: string
   size: number
   mtime: number
+  /** When it last changed on this computer's disk, by this computer's clock: a sync service sets `mtime` to the other computer's time and can't set this one (#1430). 0 for a placeholder. */
+  changedHere: number
   /**
    * Set when a sync service keeps the log online only (#1392): the service's code for its placeholder (iCloud's on macOS 13, Nextcloud's, ownCloud's, #1942), listed
    * at size 0 and time 0; `ONLINE_ONLY_CODE` for a dataless log, listed at its own size and time.
@@ -292,8 +294,14 @@ export class DocumentFolder {
 
   /** When a device last wrote its file, in ms; null where it wrote none. */
   deviceWrittenAt(device: string): number | null {
+    return this.deviceTimes(device)?.written ?? null
+  }
+
+  /** When a device last wrote its file, and when that file last changed on this computer's disk (`LogFile.changedHere`), in ms; null where it wrote none, or for a placeholder. */
+  deviceTimes(device: string): { written: number; changed: number } | null {
     try {
-      return Math.floor(statSync(join(this.dirOf(device), 'device.json')).mtimeMs)
+      const { mtimeMs, ctimeMs } = statSync(join(this.dirOf(device), 'device.json'))
+      return { written: Math.floor(mtimeMs), changed: Math.floor(ctimeMs) }
     } catch (err) {
       // why: a device that wrote no file yet has no time; any other failure is printed, since the device then reads as never heard from.
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the time of device ${device}'s file could not be read:`, err)
@@ -335,7 +343,7 @@ export class DocumentFolder {
     const day = `${t.y}-${String(t.m).padStart(2, '0')}/${String(t.d).padStart(2, '0')}`
     const path = join(this.deviceDir, 'log', `${day}.loro`)
     const st = existsSync(path) ? statSync(path) : null
-    return { day, path, size: st?.size ?? 0, mtime: Math.floor(st?.mtimeMs ?? 0) }
+    return { day, path, size: st?.size ?? 0, mtime: Math.floor(st?.mtimeMs ?? 0), changedHere: Math.floor(st?.ctimeMs ?? 0) }
   }
 
   /**
@@ -685,12 +693,12 @@ function monthLogs(dir: string, month: string): LogFile[] {
   for (const file of names) {
     const held = placeholderOfEntry(file)
     if (held !== null && /^\d{2}\.loro$/u.test(held.name) && !names.includes(held.name)) {
-      out.push({ day: `${month}/${held.name.slice(0, 2)}`, path: join(dir, held.name), size: 0, mtime: 0, away: held.code })
+      out.push({ day: `${month}/${held.name.slice(0, 2)}`, path: join(dir, held.name), size: 0, mtime: 0, changedHere: 0, away: held.code })
     }
     if (!/^\d{2}\.loro$/u.test(file)) continue
     const path = join(dir, file)
     const st = statSync(path)
-    const log: LogFile = { day: `${month}/${file.slice(0, 2)}`, path, size: st.size, mtime: Math.floor(st.mtimeMs) }
+    const log: LogFile = { day: `${month}/${file.slice(0, 2)}`, path, size: st.size, mtime: Math.floor(st.mtimeMs), changedHere: Math.floor(st.ctimeMs) }
     out.push(st.size > 0 && st.blocks === 0 && onlineOnlyFile(path) ? { ...log, away: ONLINE_ONLY_CODE } : log)
   }
   return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))

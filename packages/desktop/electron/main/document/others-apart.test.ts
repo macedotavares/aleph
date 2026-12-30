@@ -2,11 +2,11 @@
 // whichever sync brought first.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DocumentFolder, type DeviceFile } from './folder.js'
-import { othersApart } from './others-apart.js'
+import { DocumentFolder, type DeviceFile, type LogFile } from './folder.js'
+import { othersApart, type OthersFolder } from './others-apart.js'
 import type { Heard } from './store.js'
 
 const T = Date.UTC(2026, 10, 5, 12)
@@ -87,9 +87,6 @@ describe('othersApart', () => {
     expect(here(MINE, { offset: 399 })).toBe(true)
     expect(here(MINE, { offset: 400 })).toBe(false)
     expect(here(MINE, { offset: 200, folded: 1 }), 'the day folded since, heard whole').toBe(false)
-    const day = 24 * 3600 * 1000
-    expect(here(MINE, undefined, T + 89 * day)).toBe(true)
-    expect(here(MINE, undefined, T + 91 * day), 'its log gone into the base').toBe(false)
   })
 
   it('keeps a mark through a read and a write of the facts, and reads no other shape as one', () => {
@@ -109,5 +106,109 @@ describe('othersApart', () => {
     rmSync(join(root, '.aleph', 'devices', 'b', '.device.json.icloud'))
     facts({ seed: MINE })
     expect(here()).toBe(false)
+  })
+})
+
+const DAY = 24 * 3600 * 1000
+
+/** What the folder tells of one other computer: its facts (null for a file that won't read), its file's times, and its logs. */
+interface Told {
+  facts?: DeviceFile | null
+  /** Its `device.json`: when it was written, and when it last changed on this computer's disk; null for one that gives neither. */
+  file?: { written: number; changed: number } | null
+  logs?: Array<Partial<LogFile> & { day: string }>
+  /** The seed each log names. */
+  logSeed?: string
+}
+const A_LOG = { path: '/gone', size: 400, mtime: T, changedHere: T }
+const told = ({ facts = null, file = { written: T, changed: T }, logs = [], logSeed = OTHER }: Told): OthersFolder => ({
+  others: () => ['b'],
+  readDevice: () => facts,
+  hasFacts: () => true,
+  deviceTimes: () => file,
+  logs: () => logs.map((l) => ({ ...A_LOG, ...l })),
+  logHead: () => ({ folded: false, seed: logSeed }),
+})
+/** Whether Clean up waits for that computer at `now`, this one having heard none of its logs. */
+const waits = (t: Told, now: number) => othersApart(told(t), { heard: () => undefined }, { mine: MINE, now })
+const named = (more: Partial<DeviceFile> = {}): DeviceFile => ({ name: 'b', kind: 'desktop', seed: OTHER, seen: 0, ...more })
+
+describe('how long a computer that is apart holds Clean up (#1430)', () => {
+  const ways: Array<[string, Told]> = [
+    ['its facts naming another seed', { facts: named() }],
+    ['a log of its naming another seed', { facts: named({ seed: MINE }), logs: [{ day: '2026-11/04' }] }],
+    ['joined again, its log still to take what it wrote apart', { facts: named({ seed: MINE, rejoined: null }) }],
+    ['joined again, its log not heard', { facts: named({ seed: MINE, rejoined: { day: '2026-11/04', end: 400 } }) }],
+    ['facts that won’t read', { facts: null }],
+  ]
+
+  it.each(ways)('waits 90 days after it was last seen, and again once it is seen: %s', (_, way) => {
+    expect(waits(way, T + 89 * DAY)).toBe(true)
+    expect(waits(way, T + 91 * DAY)).toBe(false)
+    const back = T + 200 * DAY
+    expect(waits({ ...way, file: { written: back, changed: back } }, back + DAY), 'seen again').toBe(true)
+  })
+
+  it('takes the latest sign of it, whichever file carries it', () => {
+    const now = T + 200 * DAY
+    const lately = now - DAY
+    const old = { facts: named(), logs: [{ day: '2026-11/04' }] }
+    expect(waits(old, now)).toBe(false)
+    expect(waits({ ...old, facts: named({ seen: lately }) }, now), 'its last run').toBe(true)
+    expect(waits({ ...old, facts: named({ used: lately }) }, now), 'its last write').toBe(true)
+    expect(waits({ ...old, file: { written: lately, changed: T } }, now), 'its facts written').toBe(true)
+    expect(waits({ ...old, file: { written: T, changed: lately } }, now), 'its facts arrived').toBe(true)
+    expect(waits({ ...old, logs: [{ day: '2026-11/04', mtime: lately }] }, now), 'a log written').toBe(true)
+    expect(waits({ ...old, logs: [{ day: '2026-11/04', changedHere: lately }] }, now), 'a log arrived').toBe(true)
+    const kept = { day: '2027-05/22', size: 0, mtime: 0, changedHere: 0, away: 'icloud' }
+    expect(waits({ ...old, logs: [kept] }, now), 'a log kept online only, by its day').toBe(true)
+  })
+
+  it('counts from the day its files came where its own clock is wrong', () => {
+    const [behind, ahead] = [T - 400 * DAY, T + 4000 * DAY]
+    for (const clock of [behind, ahead]) {
+      const t = { facts: named({ seen: clock, used: clock }), file: { written: clock, changed: T }, logs: [{ day: '2099-01/01', mtime: clock }] }
+      expect(waits(t, T + 89 * DAY)).toBe(true)
+      expect(waits(t, T + 91 * DAY)).toBe(false)
+    }
+  })
+
+  it('waits where no time tells: a file that came at a time still ahead, or gives none', () => {
+    const now = T + 200 * DAY
+    expect(waits({ facts: named(), file: { written: T, changed: now + DAY } }, now), 'its facts').toBe(true)
+    expect(waits({ facts: named(), logs: [{ day: '2026-11/04', changedHere: now + DAY }] }, now), 'a log').toBe(true)
+    expect(waits({ facts: null, file: null, logs: [{ day: '2026-11/04' }] }, now), 'its facts kept online only').toBe(true)
+    expect(waits({ facts: named(), file: { written: 0, changed: 0 } }, now), 'no time at all').toBe(true)
+  })
+
+  it('never waits for a phone', () => {
+    expect(waits({ facts: named({ kind: 'phone' }) }, T)).toBe(false)
+  })
+
+  it('takes a log of a join as gone into the base only once 90 days passed on that computer’s clock, and the log is gone', () => {
+    const now = T + 200 * DAY
+    const rejoined = { day: '2026-11/05', end: 400 }
+    const seen = (at: number, logs: Told['logs'] = []): Told => ({
+      facts: named({ seed: MINE, seen: at, rejoined }),
+      file: { written: at, changed: now },
+      logs,
+      logSeed: MINE,
+    })
+    expect(waits(seen(T + 91 * DAY), now)).toBe(false)
+    expect(waits(seen(0, [{ day: '2027-05/20', changedHere: now }]), now), 'closed since: its newest log tells').toBe(false)
+    expect(waits(seen(T + DAY), now), 'its clock is behind, and it joined yesterday').toBe(true)
+    expect(waits(seen(T + 91 * DAY, [{ day: '2026-11/05', size: 16, changedHere: now }]), now), 'the log its join left empty is still here').toBe(true)
+  })
+
+  it('reads the times from the folder: its files’ own, and when they came here', () => {
+    facts({ seed: OTHER, seen: 0 })
+    log(OTHER)
+    const b = new DocumentFolder(root, 'b')
+    const came = Date.now()
+    // A sync service, or a restored backup, sets the time a file was written to an old one.
+    const old = new Date(came - 400 * DAY)
+    for (const path of [join(b.deviceDir, 'device.json'), b.logFile(T, 'UTC').path]) utimesSync(path, old, old)
+    expect(here(MINE, undefined, came + 89 * DAY)).toBe(true)
+    expect(here(MINE, undefined, came + 91 * DAY)).toBe(false)
   })
 })
