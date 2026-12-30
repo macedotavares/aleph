@@ -26,7 +26,6 @@ import type { Ctx } from './services/context.js'
 import type { PreferenceStore } from './preferences.js'
 import { GUIDE, TOOLS, runTool, type ToolAnswer } from './services/connection-tools.js'
 import {
-  CLAUDE_APP,
   CONFIG_FILE,
   entryName,
   findEntry,
@@ -38,7 +37,7 @@ import {
   type McpEntry,
   type Written,
 } from './services/claude-desktop.js'
-import { present } from '@aleph/shared'
+import { connectedAppName, isClaudeDesktop, present } from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
 import { connectionsSocket, isPipe } from './platform.js'
 
@@ -80,8 +79,8 @@ export class Connections {
   private http: HttpServer | null = null
   /** The API is on, and another app on this Mac holds its port. */
   private apiBlocked = false
-  /** The last call from each app since Aleph opened, by the name its command gives it. */
-  private readonly heard = new Map<string, number>()
+  /** When Claude Desktop last called, since Aleph opened. */
+  private claudeHeardAt: number | null = null
   /** When Aleph last wrote its entry in Claude Desktop's settings, since it opened. */
   private claudeWrittenAt: number | null = null
 
@@ -150,9 +149,9 @@ export class Connections {
     if (found.kind === 'unreadable') return { kind: 'unreadable', problem: found.problem }
     if (found.kind === 'none') return this.remembered() === null ? { kind: 'not-set-up' } : { kind: 'taken-out' }
     if (found.kind === 'stale') return { kind: 'out-of-date' }
-    const at = this.heard.get(CLAUDE_APP)
+    const at = this.claudeHeardAt
     const written = this.claudeWrittenAt
-    if (at !== undefined && (written === null || at >= written)) return { kind: 'connected', at }
+    if (at !== null && (written === null || at >= written)) return { kind: 'connected', at }
     return written === null ? { kind: 'set-up' } : { kind: 'waiting' }
   }
 
@@ -273,12 +272,13 @@ export class Connections {
   private async answer(line: string): Promise<string> {
     let id: unknown = null
     try {
-      const msg = JSON.parse(line) as { id?: unknown; token?: unknown; app?: unknown; method?: unknown; tool?: unknown; args?: unknown }
+      const msg = JSON.parse(line) as { id?: unknown; token?: unknown; app?: unknown; title?: unknown; method?: unknown; tool?: unknown; args?: unknown }
       id = msg.id ?? null
       if (!this.allowed(msg.token)) return JSON.stringify({ id, error: "The token isn't Aleph's: copy it again from Settings › Connections." })
-      const app = typeof msg.app === 'string' && msg.app.trim() !== '' ? msg.app.trim() : 'An app'
+      const client = typeof msg.app === 'string' ? msg.app : ''
+      const app = connectedAppName(client, typeof msg.title === 'string' ? msg.title : '') || 'An app'
       // Claude asks for the guide and the tools as it starts: a call of any kind says it reached Aleph.
-      this.heard.set(app, now())
+      if (isClaudeDesktop(client)) this.claudeHeardAt = now()
       if (msg.method === 'list') return JSON.stringify({ id, result: TOOLS })
       if (msg.method === 'guide') return JSON.stringify({ id, result: GUIDE })
       const answer = await this.call(app, typeof msg.tool === 'string' ? msg.tool : '', (msg.args ?? {}) as Record<string, unknown>)
@@ -345,7 +345,8 @@ export class Connections {
       req.setEncoding('utf8')
       req.on('data', (chunk: string) => (body += chunk))
       req.on('end', () => {
-        const app = typeof req.headers['x-aleph-app'] === 'string' ? req.headers['x-aleph-app'] : 'A script'
+        const said = req.headers['x-aleph-app']
+        const app = (typeof said === 'string' ? connectedAppName(said) : '') || 'A script'
         let args: Record<string, unknown>
         try {
           args = body.trim() === '' ? {} : (JSON.parse(body) as Record<string, unknown>)

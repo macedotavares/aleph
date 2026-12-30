@@ -4,7 +4,7 @@
 
 import { ZWSP_RE } from './org-code.js'
 import { formulaStoredText } from './formula/stored.js'
-import { typedFormula } from './formula/typed.js'
+import { typedFormula, typedWhole } from './formula/typed.js'
 import { type ConfigPlace, configRowOf, type KeyEdit } from './outline-edits.js'
 import { FORMULA_KIND, type BlockWithPlacement } from './types/block.js'
 import type { FormulaOptions } from './types/formula.js'
@@ -22,7 +22,7 @@ import type { TextOp } from './types/outline-edit.js'
  */
 export function formulaEdit(row: BlockWithPlacement, typed: string, options: FormulaOptions, at: number, place?: ConfigPlace): KeyEdit | null {
   // The first `=` is the formula's own (`splitFormula`): what stands before it, and it, must be `=` alone or a name and `=`; the rest of the text is the formula's body, typed before or after.
-  if (typedFormula(typed.slice(0, typed.indexOf('=') + 1)) === null) return null
+  if (typedWhole(typed) === null) return null
   if ((row.block.kind ?? null) !== null || row.block.task !== undefined) return null
   if (row.facts === undefined || row.view !== undefined) return null
   if (place !== undefined && configRowOf(row, place) !== null) return null

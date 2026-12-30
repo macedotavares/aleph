@@ -6,6 +6,16 @@ import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { contentToPlainText, normalizeAutoLinkUrl, webLinkHtml } from '../lib/render-links.js'
 import { present } from '@aleph/shared'
 
+/** `el` redrawn as a web link, the same element: Edit link's panel may stay open on it, after a hand-over. */
+function redrawAsLink(el: HTMLElement, href: string, label: string): void {
+  const holder = document.createElement('span')
+  holder.innerHTML = webLinkHtml(href, label)
+  const drawn = present(holder.firstElementChild)
+  for (const name of el.getAttributeNames()) el.removeAttribute(name)
+  for (const { name, value } of drawn.attributes) el.setAttribute(name, value)
+  el.replaceChildren(...drawn.childNodes)
+}
+
 /**
  * Edit the label of one inline link pill (O2, [151]), as one undoable edit
  * of the block holding it.
@@ -41,9 +51,7 @@ export function useEditLinkLabel(
     const next = label.trim() === '' || label.trim() === was ? href : label.trim()
     if (next === shown && href === was && !(bare && next !== href)) return
     flushTextEdit()
-    const holder = document.createElement('span')
-    holder.innerHTML = webLinkHtml(href, next)
-    link.replaceWith(present(holder.firstElementChild))
+    redrawAsLink(link, href, next)
     await localDataService.updateBlock(blockId, serializeEditorDOM(editor), null)
     bump()
   }, [editorRef, blockId, bump])

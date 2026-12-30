@@ -131,6 +131,7 @@ interface Ids {
   walden: string
   middlemarch: string
   miraTask: string
+  packets: string
   days: Record<'d0' | 'd1' | 'd3' | 'd6' | 'd10', string>
   dates: Record<'d0' | 'd1' | 'd3' | 'd6' | 'd10', string>
   tags: string[]
@@ -171,6 +172,9 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
       { op: 'add', parent: '$people', text: 'Mira Okafor', tags: ['person'], fields: { Role: 'Compost supplier' }, as: 'mira' },
       { op: 'add', parent: '$people', text: 'Tomas Vell', tags: ['person'], fields: { Role: 'Seed swap organiser' }, as: 'tomas' },
       { op: 'add', parent: HOME_BLOCK_ID, text: 'Reading', as: 'reading' },
+      { op: 'add', parent: '$projects', text: 'Packets ordered', as: 'packets' },
+      { op: 'add', parent: '$packets', text: '12' },
+      { op: 'add', parent: '$packets', text: '8' },
       { op: 'add', parent: '$reading', text: 'Books on the list', query: { filter: { kind: 'tag', op: 'has-any', tags: ['book'] } }, as: 'books' },
     ])
     const id = (name: string) => present(named.get(name))
@@ -203,6 +207,7 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
       walden: id('walden'),
       middlemarch: id('middlemarch'),
       miraTask: id('miraTask'),
+      packets: id('packets'),
       days,
       dates: Object.fromEntries(Object.entries(dates).map(([k, day]) => [k, day.iso])) as Ids['dates'],
       tags: ['book', 'person', 'project', 'task'],
@@ -315,6 +320,14 @@ function tasksOf(ids: Ids): Task[] {
           tool: 'add_search_node',
           args: { parent: 'today', query: { kind: 'all', children: [{ kind: 'tag', tags: ['task'] }, { kind: 'property', key: 'Priority', op: 'eq', values: ['high'] }] } },
         },
+      ],
+    },
+    {
+      id: 'T13',
+      prompt: 'Add a formula to Packets ordered that calculates the sum of its children.',
+      calls: [
+        { tool: 'search', args: { query: 'Packets ordered' } },
+        { tool: 'add_nodes', args: { parent: ids.packets, nodes: [{ text: '=SUM(ABOVE)' }] } },
       ],
     },
   ]
@@ -621,6 +634,12 @@ function judge(ctx: Ctx, run: Run, calls: Logged[]): Map<string, Verdict> {
 
   const priority = (db.prepare('SELECT query_json FROM block_search_queries').pluck().all() as string[]).filter((q) => /"key"\s*:\s*"priority"/i.test(q))
   verdict('T12', priority.length === 0, priority.length === 0 ? 'no search names Priority' : `${priority.length} search(es) name Priority`)
+
+  // Under the node, after the numbers it sums, and a formula: as text, or on the day, it sums nothing (backlog #2282).
+  const last = db
+    .prepare(`SELECT b.kind, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.${LIVE} ORDER BY p.position DESC LIMIT 1`)
+    .get(ids.packets) as { kind: string | null; content: string } | undefined
+  verdict('T13', last?.kind === 'formula' && last.content.includes('SUM(ABOVE)'), `the last child node of Packets ordered is ${last?.kind ?? 'plain text'}: “${last?.content ?? ''}”`)
   return out
 }
 
@@ -714,6 +733,8 @@ function idsOfTask(task: string, ids: Ids): string[] {
       return [ids.books]
     case 'T10':
       return [ids.tomas]
+    case 'T13':
+      return [ids.packets]
     case 'T2':
       return [ids.dates.d3]
     default:

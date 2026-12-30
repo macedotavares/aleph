@@ -3,6 +3,7 @@ import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
+import { useHandOver } from '../hooks/useHandOver.js'
 import { useOtherNames } from '../hooks/useOtherNames.js'
 import { TextInput } from './buttons/TextInput.js'
 import { Button } from './buttons/Button.js'
@@ -23,7 +24,7 @@ export function LinkLabelEditor({
   href,
 }: {
   pill: HTMLElement
-  onSave: (label: string, opts?: { asName?: boolean; href?: string }) => void
+  onSave: (label: string, opts?: { asName?: boolean; href?: string }) => Promise<void>
   onClose: () => void
   /** What an empty field means: a web link's goes back to its address. */
   placeholder?: string
@@ -46,11 +47,24 @@ export function LinkLabelEditor({
   const valueRef = useRef(value)
   valueRef.current = value
   const doneRef = useRef(false)
+  // What is already saved, at first what the panel opened with.
+  const sent = useRef({ label: value, address: href ?? '' })
+  const handed = useRef(false)
+  // Before the window goes, with the panel open (`lib/hand-over.ts`): what was typed is saved, and the panel stays.
+  useHandOver(() => {
+    const typedNow = { label: valueRef.current, address: addressRef.current }
+    if (doneRef.current || (typedNow.label === sent.current.label && typedNow.address === sent.current.address)) return null
+    sent.current = typedNow
+    handed.current = true
+    return onSave(typedNow.label, href === undefined ? {} : { href: typedNow.address })
+  })
 
   const finish = (save: boolean, asName = false) => {
     if (doneRef.current) return
     doneRef.current = true
-    if (save) onSave(valueRef.current, href === undefined ? { asName } : { asName, href: addressRef.current })
+    // A leave after a hand-over sends nothing that was handed over.
+    const same = handed.current && !asName && valueRef.current === sent.current.label && addressRef.current === sent.current.address
+    if (save && !same) void onSave(valueRef.current, href === undefined ? { asName } : { asName, href: addressRef.current })
     onClose()
   }
 

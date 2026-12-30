@@ -16,8 +16,6 @@ import { insertMember, memberIndex, memberOf, objectAt, removeMember, replaceVal
 export const CONFIG_FILE = 'claude_desktop_config.json'
 /** The file as it was before Aleph's last write, beside it. */
 export const BACKUP_SUFFIX = '.before-aleph'
-/** The name `aleph-mcp.cjs` gives Claude Desktop's calls, whose `clientInfo` says `claude-ai`. */
-export const CLAUDE_APP = 'Claude'
 /** The command's script, by which an entry is told for Aleph's, whatever its name. */
 const SCRIPT = /(^|[\\/])aleph-mcp\.cjs$/
 /** A first try and two starts over, when Claude changes the file meanwhile. */

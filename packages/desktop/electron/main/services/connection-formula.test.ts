@@ -271,9 +271,8 @@ describe('the guide', () => {
   })
 
   it('says what a formula is and that the file holds the formula alone', () => {
-    expect(GUIDE).toContain(
-      'A formula is a node whose text starts with =, as in Total =SUM(ABOVE). read_node gives its value; the file holds the formula alone.',
-    )
+    expect(GUIDE).toContain('A formula is a node whose text starts with =, or with a name and =, as in Total =SUM(ABOVE).')
+    expect(GUIDE).toContain('read_node gives its value, its error, or that it is still being worked out; the file holds the formula alone.')
   })
 
   it('says a property set by a formula is read and never written (FX4)', () => {

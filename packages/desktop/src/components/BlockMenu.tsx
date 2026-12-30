@@ -328,7 +328,7 @@ export function BlockMenu({
       {labelPill && (
         <LinkLabelEditor
           pill={labelPill}
-          onSave={(label, opts) => { void editLinkLabel(labelPill, label, opts) }}
+          onSave={(label, opts) => editLinkLabel(labelPill, label, opts)}
           onClose={() => { setLabelPill(null) }}
         />
       )}
