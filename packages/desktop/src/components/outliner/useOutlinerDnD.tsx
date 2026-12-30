@@ -10,7 +10,9 @@ import { moveIntoSortedList } from '../../lib/sort-off.js'
 import { useDropClones } from '../../hooks/useDropClones.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { wouldCreateCycle } from '../../hooks/drop-cycle.js'
-import { dropOnTab } from '../../hooks/tab-drop.js'
+import { dropOnTab, tabDropWords } from '../../hooks/tab-drop.js'
+import { atSharedHome, placeName, placingDrag } from '../../hooks/place-shared.js'
+import { showToast } from '../../lib/toast.js'
 import { createTabDrag, type TabTarget } from '../../lib/tab-drag.js'
 import {
   flushTextEdit,
@@ -474,6 +476,8 @@ export function useOutlinerDnD({
     // so a drag over it previews nothing. A node dragged out of it lands in
     // the outline it's dropped in (a page open to the side, say), as Move to…
     // takes it. Inside a Library node, rows drag as anywhere else.
+    // Network's own list takes none either: it is read from the Shared node,
+    // where a shared node keeps its home (docs/plans/network-1-people.md, 1b.2).
     // Over a grid of cards, a drop lands before or after the card under the pointer (card-drop.ts).
     function cardTarget(clientX: number, clientY: number): PlacementTarget | null {
       const at = cardDropAt(candidateRows(), itemOf, clientX, clientY)
@@ -491,7 +495,7 @@ export function useOutlinerDnD({
       if (!target || !state || target.invalid) return target
       if (intoCalendarLevel(target)) return { ...target, invalid: true }
       if (movesOwnRowInItsField(state, target)) return { ...target, invalid: true }
-      if (target.newParentId === LIBRARY_BLOCK_ID) return null
+      if (target.newParentId === LIBRARY_BLOCK_ID || atSharedHome(target.newParentId)) return null
       return target
     }
 
@@ -588,6 +592,8 @@ export function useOutlinerDnD({
     function endDrag(performMove: boolean, clone = false) {
       const state = stateRef.current
       if (!state) return
+      // A drag from Network places: its rows stay where they are, as with Option.
+      clone = clone || placingDrag(state.startParentBlockIds)
       // Where the dropped rows start their travel, measured now, before
       // anything moves (lib/drop-origin.ts, U4 item D).
       if (performMove && !clone && landsInSight(state.target)) recordDropOrigins(present(container), state.placementIds)
@@ -713,7 +719,7 @@ export function useOutlinerDnD({
       return true
     }
 
-    // Option held at the drop (backlog #142): the nodes placed again there, their rows left where they were.
+    // Option held at the drop (backlog #142), or a drag from Network: the nodes placed again there, their rows left where they were.
     async function dropClonesAt(state: DragState, target: PlacementTarget) {
       if (state.draggedBlockIds.length === 0 || (await wouldCreateCycle(state.draggedBlockIds, target.newParentId))) return
       flushTextEdit()
@@ -722,6 +728,8 @@ export function useOutlinerDnD({
       const opens = hostToOpen(target, host.placementId)
       if (opens) collapseRef.current.ensureExpanded(opens)
       bump([`children:${host.parentId}`])
+      // A node from Network lands out of sight in a folded row, so a toast says where it went.
+      if (target.intoCollapsed === true && placingDrag(state.startParentBlockIds)) showToast(tabDropWords(await placeName(target.newParentId), 1, 0, true))
     }
 
     async function performDrop(state: DragState, target: PlacementTarget) {
@@ -863,8 +871,8 @@ export function useOutlinerDnD({
       if (!state) return
       state.pointerX = e.clientX
       state.pointerY = e.clientY
-      // Option held: the drop places clones, and the cursor says so (backlog #142).
-      document.body.classList.toggle('outliner-dnd-copy', state.active && e.altKey)
+      // Option held, or a drag from Network: the drop places the nodes again, and the cursor says so (backlog #142).
+      document.body.classList.toggle('outliner-dnd-copy', state.active && (e.altKey || placingDrag(state.startParentBlockIds)))
       if (!state.active) {
         if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) < THRESHOLD) return
         startDrag(state)
