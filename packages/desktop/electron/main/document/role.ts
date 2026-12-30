@@ -71,12 +71,27 @@ export interface Tenure {
   heard: Record<string, [day: string, end: number]>
   /** Files its saves wrote from an index that held a base (EA13d, question 10): a computer new to the workspace that finds both reads only what the logs changed past it. */
   held?: Held
+  /**
+   * What its files still owe (#65), said again at each write of its file while it holds the role and once more as its
+   * tenure ends. Absent when it can't say: a take that has still to land, or a build from before this.
+   */
+  behind?: ListedBehind
 }
 
 /** Files a save wrote, by their signature (`filesSignature`), and the base whose every update the index that wrote them held. */
 export interface Held {
   files: string
   base: string
+}
+
+/**
+ * What a writer's files still owe of the renames it has heard (backlog #65): the nodes its index lists as behind
+ * (`labels_behind`), and how far that index had taken each device's log when it said so. A node it leaves out, renamed
+ * no later than `heard`, has its name in every holder's file.
+ */
+export interface ListedBehind {
+  ids: string[]
+  heard: Tenure['heard']
 }
 
 /** A computer's part in the role. */
@@ -118,6 +133,31 @@ const dueBefore = (a: RoleState, ai: string, b: RoleState, bi: string): boolean 
 /** Whether `a` took the role after `b`, by the same order. */
 const tookAfter = (a: Tenure, ai: string, b: Tenure, bi: string): boolean => a.since > b.since || (a.since === b.since && ai < bi)
 
+/** Of two computers that wrote the files, the one whose tenure began later (`tookAfter`); `b` when there is no `a` yet. */
+function laterWriter(others: ReadonlyMap<string, RoleState>, a: string | null, b: string): string {
+  if (a === null) return b
+  return tookAfter(present(present(others.get(b)).writes), b, present(present(others.get(a)).writes), a) ? b : a
+}
+
+/**
+ * The other computer this one would take the role from: the one that holds it, the last to have taken it (`open`);
+ * else the last that held it. Null when no other computer ever wrote the files, or when a tenure of this computer's
+ * own began after theirs, which names nothing it lacks.
+ */
+function writerBefore(me: string, mine: RoleState, others: ReadonlyMap<string, RoleState>): { id: string; open: boolean } | null {
+  let holder: string | null = null
+  let last: string | null = null
+  for (const [id, o] of others) {
+    if (o.writes === null) continue
+    if (holds(o)) holder = laterWriter(others, holder, id)
+    else last = laterWriter(others, last, id)
+  }
+  if (holder !== null) return { id: holder, open: true }
+  if (last === null) return null
+  if (mine.writes !== null && tookAfter(mine.writes, me, present(present(others.get(last)).writes), last)) return null
+  return { id: last, open: false }
+}
+
 /**
  * What `me` does about the role, from its own state and the others' as their
  * files say. `mine.seen` is when it last said it runs, before this step: a
@@ -138,19 +178,9 @@ export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<stri
   }
   if (apart(mine)) return { do: 'none' }
   for (const [id, o] of others) if (fresh(o) && dueBefore(o, id, mine, me) && !apart(o)) return { do: 'none' }
-  // The one that holds it, the last to have taken it; else the last that held it.
-  let holder: string | null = null
-  let last: string | null = null
-  for (const [id, o] of others) {
-    if (o.writes === null) continue
-    if (holds(o)) {
-      if (holder === null || tookAfter(o.writes, id, present(present(others.get(holder)).writes), holder)) holder = id
-    } else if (last === null || tookAfter(o.writes, id, present(present(others.get(last)).writes), last)) last = id
-  }
-  if (holder !== null) return fresh(present(others.get(holder))) ? { do: 'wait', on: holder } : { do: 'take', from: holder }
-  // A tenure of this computer's own that ended after the others' names nothing it lacks.
-  if (last !== null && mine.writes !== null && tookAfter(mine.writes, me, present(present(others.get(last)).writes), last)) return { do: 'take', from: null }
-  return { do: 'take', from: last }
+  const before = writerBefore(me, mine, others)
+  if (before?.open === true) return fresh(present(others.get(before.id))) ? { do: 'wait', on: before.id } : { do: 'take', from: before.id }
+  return { do: 'take', from: before?.id ?? null }
 }
 
 /**
@@ -179,6 +209,25 @@ export function listDevices(role: WriterRole, folder: DocumentFolder, name: stri
 /** Whether a tenure named `path` with `blob` (null: removed): a writer's write, or a file it took in. */
 export function namedIn(tenure: Tenure, path: string, blob: string | null): boolean {
   return Object.hasOwn(tenure.files, path) && tenure.files[path] === blob
+}
+
+/**
+ * Whether `theirs` reaches each device's log at least as far as `mine` does: a later day, or the same day read as far
+ * (#65). A device `gone` says is no longer in the folder is left out: a computer removes its logs once a base holds
+ * them, and a computer that joined from that base never says it read them, though it holds every row of them.
+ */
+export function heardCovers(theirs: Tenure['heard'], mine: Tenure['heard'], gone: (device: string, day: string) => boolean = () => false): boolean {
+  for (const [device, [day, end]] of Object.entries(mine)) {
+    const t = theirs[device]
+    if (t !== undefined && (t[0] > day || (t[0] === day && t[1] >= end))) continue
+    if (!gone(device, day)) return false
+  }
+  return true
+}
+
+/** Whether a device's log of `day` is gone from the folder, with no later log of it there either (#65). */
+export function logGone(folder: DocumentFolder, device: string, day: string): boolean {
+  return !folder.logs(device).some((log) => log.day >= day)
 }
 
 /** What the session does for the role. */
@@ -213,6 +262,16 @@ export interface RoleHooks {
   left(): void
   /** How far this computer's index has taken each device's log, its own included. */
   heard(): Tenure['heard']
+  /**
+   * What this computer's files still owe of the renames its index has heard (#65): the nodes it lists as behind, with
+   * how far that index has taken each device's log. Null when it can't say: a take that has still to land.
+   */
+  behind(): ListedBehind | null
+  /**
+   * On a computer that doesn't hold the role, at each step: the tenure it would take the role from. Its word on what
+   * its files still owe (`behind`) clears this computer's own list of the nodes it leaves out (#65).
+   */
+  follow(writer: Tenure): void
   /** The last files a save wrote from an index that held a base, and the base; null for none. */
   held(): Held | null
   /** This computer's document's lineage (#1378); null for none. */
@@ -370,7 +429,30 @@ export class WriterRole {
 
   /** Whether this computer's document is apart from the workspace's, as the last read found it (#1378). */
   get apart(): boolean {
-    return this.mine.lineage != null && this.workspace !== null && this.mine.lineage.seed !== this.workspace.seed
+    return this.apartOf(this.mine)
+  }
+
+  /** Whether a computer's document is apart from the workspace's, as the last read found it (#1378). */
+  private apartOf(s: RoleState): boolean {
+    return s.lineage != null && this.workspace !== null && s.lineage.seed !== this.workspace.seed
+  }
+
+  /** On a computer that doesn't hold the role: the tenure it would take the role from, handed to the session (#65). */
+  private followWriter(): void {
+    if (holds(this.mine) || this.apart) return
+    const before = writerBefore(this.id, this.mine, this.others)
+    const state = before === null ? undefined : this.others.get(before.id)
+    if (state?.writes == null || this.apartOf(state)) return
+    this.hooks.follow(state.writes)
+  }
+
+  /** What this computer's files still owe, as its index lists it now, named in its tenure (#65); left out when it can't say. */
+  private sayBehind(): void {
+    const writes = this.mine.writes
+    if (writes === null) return
+    const said = this.hooks.behind()
+    if (said === null) delete writes.behind
+    else writes.behind = said
   }
 
   /**
@@ -451,6 +533,7 @@ export class WriterRole {
   tick(): void {
     if (this.closed) return
     this.read()
+    this.followWriter()
     const now = this.now()
     const step = decideRole(this.id, this.mine, this.others, now, this.workspace)
     switch (step.do) {
@@ -479,6 +562,7 @@ export class WriterRole {
         this.handing = null
         this.sealed = false
         this.mine.writes = { ...present(this.mine.writes), yielded: this.now(), heard: this.hooks.heard() }
+        this.sayBehind()
         this.hooks.left()
         console.log(
           at === 'done'
@@ -493,6 +577,7 @@ export class WriterRole {
         this.handing = null
         this.sealed = false
         this.mine.writes = { ...present(this.mine.writes), yielded: now, heard: this.hooks.heard() }
+        this.sayBehind()
         this.hooks.left()
         console.log(
           this.apart
@@ -529,6 +614,7 @@ export class WriterRole {
     if (holds(this.mine)) {
       this.hooks.flush()
       this.mine.writes = { ...this.mine.writes, yielded: this.now(), heard: this.hooks.heard() }
+      this.sayBehind()
     }
     this.flushFile(0)
     this.closed = true
@@ -565,6 +651,7 @@ export class WriterRole {
     this.owed = false
     this.told = true
     try {
+      if (holds(this.mine)) this.sayBehind()
       const l = this.hooks.lineage()
       const base = this.hooks.base()
       this.folder.writeDevice({

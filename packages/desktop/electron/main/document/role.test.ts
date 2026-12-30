@@ -7,7 +7,20 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder } from './folder.js'
-import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, lineageStands, listDevices, type RoleHooks, type RoleState, type Tenure } from './role.js'
+import {
+  ROLE_STALE_MS,
+  ROLE_WAIT_MS,
+  WriterRole,
+  decideRole,
+  heardCovers,
+  lineageStands,
+  listDevices,
+  logGone,
+  type ListedBehind,
+  type RoleHooks,
+  type RoleState,
+  type Tenure,
+} from './role.js'
 import { workspaceLineage, type Lineage } from './lineage.js'
 import { present } from '@aleph/shared'
 
@@ -136,6 +149,56 @@ describe('decideRole', () => {
   })
 })
 
+describe('heardCovers (#65)', () => {
+  it('holds when the other has read each log as far, by day and then by end', () => {
+    const mine: Tenure['heard'] = { a: ['2026-11/05', 40], b: ['2026-11/04', 900] }
+    expect(heardCovers({ a: ['2026-11/05', 40], b: ['2026-11/04', 900] }, mine)).toBe(true)
+    expect(heardCovers({ a: ['2026-11/05', 41], b: ['2026-11/05', 16], c: ['2026-11/05', 1] }, mine)).toBe(true)
+    expect(heardCovers({ a: ['2026-11/05', 39], b: ['2026-11/04', 900] }, mine)).toBe(false)
+    expect(heardCovers({ a: ['2026-11/05', 40], b: ['2026-11/03', 9000] }, mine)).toBe(false)
+    expect(heardCovers({ a: ['2026-11/05', 40] }, mine)).toBe(false)
+    expect(heardCovers({}, {})).toBe(true)
+  })
+
+  it('leaves out a log gone from the folder: a base holds it, and a computer that joined from that base never says it read it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-role-'))
+    try {
+      mkdirSync(join(root, 'folder'))
+      writeFileSync(join(root, 'folder', 'home.org'), '')
+      const folder = new DocumentFolder(join(root, 'folder'), 'here')
+      /** A device's log of `day` in the folder, as its path. */
+      const log = (device: string, day: string) => {
+        const dir = join(root, 'folder', '.aleph', 'devices', device, 'log', day.slice(0, 7))
+        mkdirSync(dir, { recursive: true })
+        const path = join(dir, `${day.slice(8)}.loro`)
+        writeFileSync(path, 'records')
+        return path
+      }
+      // A computer idle for months, whose one log this computer read; then this computer's own, and a laptop's.
+      const idle = log('idle', '2026-08/05')
+      log('here', '2026-11/05')
+      log('laptop', '2026-11/05')
+      const mine: Tenure['heard'] = { idle: ['2026-08/05', 700], here: ['2026-11/05', 40], laptop: ['2026-11/05', 16] }
+      // The writer joined from a base past the idle computer's log, and names none of it.
+      const joined: Tenure['heard'] = { here: ['2026-11/05', 40], laptop: ['2026-11/05', 16], writer: ['2026-11/05', 90] }
+      const gone = (device: string, day: string) => logGone(folder, device, day)
+      expect(heardCovers(joined, mine, gone)).toBe(false)
+      // The base holds the idle computer's log, and it is removed from the folder.
+      folder.removeLog(idle)
+      expect(logGone(folder, 'idle', '2026-08/05')).toBe(true)
+      expect(heardCovers(joined, mine, gone)).toBe(true)
+      // This computer's own edit the writer has still to read holds the clear back, its log still here.
+      expect(heardCovers(joined, { ...mine, here: ['2026-11/05', 60] }, gone)).toBe(false)
+      // A later log of the idle computer, still in the folder, keeps it compared.
+      log('idle', '2026-12/01')
+      expect(logGone(folder, 'idle', '2026-08/05')).toBe(false)
+      expect(heardCovers(joined, mine, gone)).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('two computers over one folder', () => {
   let root: string
   let clock: { now: number }
@@ -155,7 +218,7 @@ describe('two computers over one folder', () => {
     role: WriterRole
     log: string[]
     /** What `ready` says: the files and logs are here, or the folder's History is still being read; each tenure it was asked about; the base its document holds. */
-    here: { ready: boolean | 'reading'; asked: Tenure[]; base: string | null }
+    here: { ready: boolean | 'reading'; asked: Tenure[]; base: string | null; said: ListedBehind | null; followed: Tenure[] }
     /** The phases its hand-over answers, one a tick, then `done` (E103). */
     phases: Array<'writing' | 'versions' | 'done'>
   }
@@ -165,7 +228,7 @@ describe('two computers over one folder', () => {
     opts: { lineage?: Lineage | null; base?: string | null; baseLineage?: Lineage | null; heard?: Tenure['heard'] } = {},
   ): Computer {
     const log: string[] = []
-    const here: Computer['here'] = { ready: true, asked: [], base: opts.base ?? null }
+    const here: Computer['here'] = { ready: true, asked: [], base: opts.base ?? null, said: null, followed: [] }
     const lineage = opts.lineage ?? null
     const base = here.base
     const phases: Computer['phases'] = []
@@ -184,6 +247,8 @@ describe('two computers over one folder', () => {
       took: (from) => log.push(`took ${from === null ? 'nothing' : Object.keys(from.files).join(',') || 'none'}`),
       left: () => log.push('left'),
       heard: () => opts.heard ?? {},
+      behind: () => here.said,
+      follow: (t) => here.followed.push(t),
       held: () => null,
       lineage: () => lineage,
       baseLineage: () => opts.baseLineage ?? null,
@@ -246,6 +311,132 @@ describe('two computers over one folder', () => {
     a.role.wrote(new Map([['calendar/2026-11.org', 'blob-1']]))
     pass(60_000, a, b)
     expect(new DocumentFolder(join(root, 'folder'), 'b').readDevice('a')?.rejoined).toBeNull()
+  })
+
+  it('says in its file what its files still owe, at each write of it and at its close, and nothing while it can’t say (#65)', () => {
+    const a = computer('a')
+    const b = computer('b')
+    const said = () => new DocumentFolder(join(root, 'folder'), 'b').readDevice('a')?.writes
+    a.role.tick()
+    b.role.tick()
+    a.role.wrote(new Map([['home.org', 'blob-1']]))
+    pass(5000, a, b)
+    expect(said()?.files).toEqual({ 'home.org': 'blob-1' })
+    expect(said()?.behind).toBeUndefined()
+    a.here.said = { ids: ['node-1'], heard: { a: ['2026-11/05', 40] } }
+    a.role.wrote(new Map([['home.org', 'blob-2']]))
+    pass(5000, a, b)
+    expect(said()?.behind).toEqual({ ids: ['node-1'], heard: { a: ['2026-11/05', 40] } })
+    // Its holders written, with no file of its own to name: the next beat says so.
+    a.here.said = { ids: [], heard: { a: ['2026-11/05', 40] } }
+    pass(30_000, a, b)
+    expect(said()?.behind).toEqual({ ids: [], heard: { a: ['2026-11/05', 40] } })
+    // A take that has still to land: it says nothing.
+    a.here.said = null
+    pass(30_000, a, b)
+    expect(said()?.behind).toBeUndefined()
+    // Its last word, at its close.
+    a.here.said = { ids: ['node-2'], heard: { a: ['2026-11/05', 90] } }
+    a.role.close()
+    expect(said()?.yielded).toBe(clock.now)
+    expect(said()?.behind).toEqual({ ids: ['node-2'], heard: { a: ['2026-11/05', 90] } })
+  })
+
+  it('hands a computer that doesn’t hold the role the tenure it would take it from, at each tick, and the writer none (#65)', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    a.here.said = { ids: [], heard: {} }
+    a.role.wrote(new Map([['home.org', 'blob-1']]))
+    pass(5000, a, b)
+    expect(a.here.followed).toEqual([])
+    expect(b.here.followed.at(-1)?.behind).toEqual({ ids: [], heard: {} })
+    // The writer closes with a node still behind: its last word is handed over before the role is taken.
+    a.here.said = { ids: ['node-1'], heard: {} }
+    a.role.close()
+    const before = b.here.followed.length
+    b.role.tick()
+    expect(b.here.followed).toHaveLength(before + 1)
+    expect(b.here.followed.at(-1)?.behind?.ids).toEqual(['node-1'])
+    expect(b.role.writing).toBe(true)
+    // Holding the role, it is handed nothing more.
+    pass(10_000, b)
+    expect(b.here.followed).toHaveLength(before + 1)
+  })
+
+  it('hands over no tenure that began before this computer’s own (#65)', () => {
+    const at = (device: string) => new DocumentFolder(join(root, 'folder'), device)
+    // This computer wrote the files after the other did: the other's word names nothing it lacks.
+    at('imac').writeDevice({
+      name: 'imac',
+      kind: 'desktop',
+      seen: 0,
+      used: 0,
+      writes: tenure(T - 60_000, { yielded: T - 30_000, behind: { ids: [], heard: {} } }),
+    })
+    const here = at('here')
+    here.writeDevice({ name: 'here', kind: 'desktop', seen: 0, used: 0, writes: tenure(T - 20_000, { yielded: T - 10_000 }) })
+    const followed: Tenure[] = []
+    const role = new WriterRole(
+      here,
+      'here',
+      {
+        flush: () => {},
+        handOver: () => 'done',
+        kept: () => {},
+        ready: () => true,
+        took: () => {},
+        left: () => {},
+        heard: () => ({}),
+        behind: () => null,
+        follow: (t) => followed.push(t),
+        held: () => null,
+        lineage: () => null,
+        baseLineage: () => null,
+        base: () => null,
+        rejoined: () => ({}),
+      },
+      () => T,
+    )
+    role.tick()
+    expect(followed).toEqual([])
+    expect(role.writing).toBe(true)
+  })
+
+  it('hands over no tenure of a computer whose document is apart (#65)', () => {
+    const d1 = new DocumentFolder(join(root, 'folder'), 'd1')
+    const ended = tenure(T - 5000, { yielded: T - 4000, behind: { ids: [], heard: {} } })
+    // The workspace's lineage is the base's, which is this computer's; what the last writer named is not here yet, so the role is not taken.
+    const b = computer('b', { lineage: NEW, base: null, baseLineage: NEW })
+    b.here.ready = false
+    d1.writeDevice({ name: 'd1', kind: 'desktop', seen: 0, used: 0, writes: ended, seed: NEW.seed, seededAt: NEW.at })
+    b.role.tick()
+    expect(b.here.followed).toHaveLength(1)
+    // The same computer with a document of another lineage: apart, and not followed.
+    d1.writeDevice({ name: 'd1', kind: 'desktop', seen: 0, used: 0, writes: ended, seed: OLD.seed, seededAt: OLD.at })
+    b.role.tick()
+    expect(b.role.apart).toBe(false)
+    expect(b.role.writing).toBe(false)
+    expect(b.here.followed).toHaveLength(1)
+  })
+
+  it('hands a computer whose own document is apart no tenure (#65)', () => {
+    // A closed computer whose file names a base: its lineage, the older, is the workspace's.
+    new DocumentFolder(join(root, 'folder'), 'd1').writeDevice({
+      name: 'd1',
+      kind: 'desktop',
+      seen: 0,
+      used: 0,
+      writes: tenure(T - 5000, { yielded: T - 4000, behind: { ids: [], heard: {} } }),
+      seed: OLD.seed,
+      seededAt: OLD.at,
+      base: 'v1',
+    })
+    const d2 = computer('d2', { lineage: NEW, base: null, baseLineage: null })
+    d2.role.tick()
+    expect(d2.role.apart).toBe(true)
+    expect(d2.here.followed).toEqual([])
   })
 
   it('knows the trash file a writer named: its own, and the other computer’s once it has the role', () => {
@@ -572,6 +763,8 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
         took: () => {},
         left: () => {},
         heard: () => ({}),
+        behind: () => null,
+        follow: () => {},
         held: () => null,
         lineage: () => null,
         baseLineage: () => null,
@@ -605,6 +798,8 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
         took: () => {},
         left: () => {},
         heard: () => ({}),
+        behind: () => null,
+        follow: () => {},
         held: () => null,
         lineage: () => null,
         baseLineage: () => null,

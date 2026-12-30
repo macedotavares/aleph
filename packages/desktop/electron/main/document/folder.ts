@@ -732,6 +732,14 @@ function olderBase(a: BaseManifest, b: BaseManifest): boolean {
   return olderLineage({ seed: a.seed, at: a.seededAt }, { seed: b.seed, at: b.seededAt })
 }
 
+/** A tenure's word on what its files still owe, as a device's file holds it, checked (#65); a tenure may hold none. */
+function saysBehindOrNothing(v: unknown): boolean {
+  if (v === undefined) return true
+  if (typeof v !== 'object' || v === null) return false
+  const said = v as { ids?: unknown; heard?: unknown }
+  return Array.isArray(said.ids) && said.ids.every((id: unknown) => typeof id === 'string') && typeof said.heard === 'object' && said.heard !== null
+}
+
 /** A tenure as a device's file holds it, checked: a file another build wrote may hold anything. */
 function isTenure(v: unknown): v is Tenure {
   if (typeof v !== 'object' || v === null) return false
@@ -746,6 +754,7 @@ function isTenure(v: unknown): v is Tenure {
     t.heard !== null &&
     (t.copies === undefined || (typeof t.copies === 'object' && t.copies !== null)) &&
     (t.history === undefined || typeof t.history === 'string') &&
-    (t.held === undefined || (typeof t.held === 'object' && t.held !== null && typeof t.held.files === 'string' && typeof t.held.base === 'string'))
+    (t.held === undefined || (typeof t.held === 'object' && t.held !== null && typeof t.held.files === 'string' && typeof t.held.base === 'string')) &&
+    saysBehindOrNothing(t.behind)
   )
 }

@@ -16,8 +16,10 @@
 // and after the landing that takes a node off the list. It is no part of the
 // copies' records (`aleph_file_state`) or of a device's file: the index
 // decides it, and the writer writes it again from the index whenever the
-// two differ. Sorted by id, one node a line, through a temporary file
-// renamed over it.
+// two differ. A device's file does name the ids the index lists (backlog
+// #65, `Tenure.behind` in `document/role.ts`), for the computers that don't
+// write the files; it names nothing of this note. Sorted by id, one node a
+// line, through a temporary file renamed over it.
 //
 // A note a sync service keeps online only is away, never "no note" (#1421,
 // docs/plans/files-kept-online-only.md). A rebuild that took it for none

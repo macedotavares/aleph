@@ -16,6 +16,12 @@
 // through are never recorded, so a label of your own that equals one stays
 // yours. The list written out is the note a rebuild from the files reads
 // (`behindNote`, `../labels-note.ts`).
+//
+// On a computer that doesn't write the files no save lands, so a listed node
+// leaves the list on the writer's word (backlog #65): the writer's tenure
+// names its own list (`listedBehind`, `Tenure.behind` in
+// `../document/role.ts`), and a node it leaves out is cleared here
+// (`clearWrittenElsewhere`, called by `../session/role.ts`).
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
@@ -77,6 +83,27 @@ function listDeferred(db: Database): void {
 export function clearBehind(db: Database, id: string): void {
   statement(db, 'DELETE FROM labels_behind WHERE id = ?').run(id)
   statement(db, 'DELETE FROM labels_behind_names WHERE id = ?').run(id)
+}
+
+/** The nodes the index lists as behind, in the order listed: what a writer's tenure says its files still owe (`Tenure.behind`, backlog #65). */
+export function listedBehind(db: Database): string[] {
+  return statement(db, 'SELECT id FROM labels_behind ORDER BY rowid', { pluck: true }).all() as string[]
+}
+
+/**
+ * On a computer that doesn't write the files (backlog #65): each listed node
+ * the writer's own list, `owed`, leaves out leaves this one, its names with
+ * it, since the writer's files hold its name in every holder. The caller has
+ * checked that the writer's index had taken every log as far as this one has
+ * (`heardCovers`). Returns the nodes cleared.
+ */
+export function clearWrittenElsewhere(db: Database, owed: ReadonlySet<string>): string[] {
+  const cleared = listedBehind(db).filter(id => !owed.has(id))
+  if (cleared.length === 0) return cleared
+  db.transaction(() => {
+    for (const id of cleared) clearBehind(db, id)
+  })()
+  return cleared
 }
 
 /**
