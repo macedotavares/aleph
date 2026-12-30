@@ -134,12 +134,18 @@ test('a held key asks first, and moving it reaches the palette, Settings and the
     await expect(await paletteKeys(page, 'New tab')).toHaveText(onMac ? '⌘J' : 'Ctrl+J')
     await expect(await paletteKeys(page, 'Add tag')).toHaveText(cmdT)
     await page.keyboard.press('Escape')
-    const tabs = page.locator('[role="tab"]')
-    const before = await tabs.count()
+    // New tab starts at the search box.
+    await page.evaluate(() => {
+      const w = window as { asked?: number }
+      w.asked = 0
+      window.addEventListener('aleph:new-tab', () => {
+        w.asked = (w.asked ?? 0) + 1
+      })
+    })
     await page.keyboard.press('ControlOrMeta+j')
-    await expect.poll(() => tabs.count()).toBe(Math.max(before, 1) + 1)
+    await expect(page.locator('.global-search-modal')).toBeVisible()
     await page.waitForTimeout(300)
-    expect(await tabs.count()).toBe(Math.max(before, 1) + 1)
+    expect(await page.evaluate(() => (window as { asked?: number }).asked)).toBe(1)
 
     // A relaunch: the menu is right from the start.
     page = await ws.relaunch()
