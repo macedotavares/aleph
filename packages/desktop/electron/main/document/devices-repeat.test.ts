@@ -7,9 +7,11 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Database } from 'better-sqlite3'
+import { LoroDoc } from 'loro-crdt'
 import { renderWorkspace } from '../org-sync/sync.js'
 import type { BucketStore } from './store.js'
 import { documentState } from './test-support.js'
+import { actAs } from '../../../test-support/seeded-sources.js'
 import type { Device } from '../../../test-support/devices.js'
 import { walkApart } from '../../../test-support/walk-apart.js'
 import { JOIN_CASES, walkJoin, walkLanded, walkTakes, walkWhileLanding, type AfterRound } from '../../../test-support/device-walks.js'
@@ -43,10 +45,13 @@ async function run(walk: (after: AfterRound) => Promise<unknown>): Promise<strin
   return rounds
 }
 
-/** Where two runs of `walk` part: the first round they end otherwise, with a few lines of each; none when they end alike. */
-async function runsApart(walk: (after: AfterRound) => Promise<unknown>): Promise<string[]> {
+/**
+ * Where two runs of `walk` part, the second run `again` when it differs: the first
+ * round they end otherwise, with a few lines of each; none when they end alike.
+ */
+async function runsApart(walk: (after: AfterRound) => Promise<unknown>, again = walk): Promise<string[]> {
   const one = await run(walk)
-  const two = await run(walk)
+  const two = await run(again)
   const first = one.findIndex((round, i) => apart(round, two[i] ?? []).length > 0)
   if (first !== -1) return [`round ${first}`, ...apart(one[first] ?? [], two[first] ?? [])]
   return two.length === one.length ? [] : [`${one.length} rounds, then ${two.length}`]
@@ -87,6 +92,45 @@ describe('the walk apart, run twice (backlog #61)', () => {
               after(`round ${round}`, [a, b])
             },
           }),
+        ),
+      ).toEqual([])
+    },
+    300_000,
+  )
+})
+
+/** Each device opens Loro documents and writes in them, as code that looks at a document apart does. */
+function openDocuments(): void {
+  for (const device of ['a', 'b']) {
+    actAs(device)
+    for (let i = 0; i < 3; i++) {
+      const doc = new LoroDoc()
+      doc.getMap('looked').set('at', i)
+      doc.commit()
+    }
+  }
+}
+
+describe('the walk apart, with Loro documents opened between its rounds (backlog #2270)', () => {
+  it.each(SEED_LIST)(
+    'ends every round as it does with none opened (seed %i)',
+    async (seed) => {
+      const walk =
+        (between: () => void) =>
+        (after: AfterRound): Promise<unknown> =>
+          walkApart(seed, {
+            steps: STEPS,
+            holds: false,
+            load: false,
+            after: (round, a, b) => {
+              after(`round ${round}`, [a, b])
+              between()
+            },
+          })
+      expect(
+        await runsApart(
+          walk(() => {}),
+          walk(openDocuments),
         ),
       ).toEqual([])
     },
