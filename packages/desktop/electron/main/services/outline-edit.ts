@@ -18,7 +18,9 @@ import { runSteps } from './write-line.js'
 import { deleteRendering } from './delete-rendering.js'
 import { beginTaking, bringBack, takeAwayMade } from './take-away.js'
 import { convertToClone, keepingOwnWrappers, reifyPlacementToWrapper } from './clones.js'
-import { movePlacement } from './placement-edits.js'
+import { createPlacement, movePlacement } from './placement-edits.js'
+import { isTheirs } from '../db/shared-rows.js'
+import { standingOf } from './shared-guard.js'
 import { getChildrenOf, getChildUnder } from './child-rows.js'
 import { applyChildTags, childTagsUnder } from './tag-children.js'
 import { lineageOf } from './tag-lineage.js'
@@ -255,8 +257,13 @@ function applyUnwrap(ctx: Ctx, op: UnwrapOp): RemovedRow | null {
 }
 
 function applyRestore(ctx: Ctx, op: RestoreOp): void {
+  // The undo of a `trash` that took a member's place of a node someone else
+  // shared: the node never left Network, so its place is made again with the
+  // same id (docs/plans/network-1-people.md, 1b.2, decision 13).
+  const gone = statement(ctx.db, 'SELECT 1 FROM placements WHERE id = ? UNION ALL SELECT 1 FROM trash WHERE block_id = ?').get(op.placementId, op.blockId) === undefined
+  if (gone && isTheirs(ctx.db, op.blockId)) createPlacement(ctx, op.blockId, op.parentId, op.position, { placementId: op.placementId })
   // From the trash, or made again from what an undo took away for good.
-  bringBack(ctx, op.blockId)
+  else bringBack(ctx, op.blockId)
   const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
@@ -286,10 +293,12 @@ function applyTrash(ctx: Ctx, op: TrashOp): void {
     return
   }
   // The delete keeps a node something else holds, and files it: the window
-  // took the row away as trashed, so the edit stands on nothing then.
-  if (deleteRendering(ctx, op.placementId).kind !== 'trashed') {
-    throw AppError.invalidInput(`The row is held elsewhere, and stays: ${op.blockId}`)
-  }
+  // took the row away as trashed, so the edit stands on nothing then. A
+  // member's place of a node someone else shared goes as Delete takes it in
+  // the window, and the node stays in Network (1b.2, decision 13).
+  if (deleteRendering(ctx, op.placementId).kind === 'trashed') return
+  if (isTheirs(ctx.db, op.blockId) && standingOf(ctx.db, op.blockId)?.state !== 'ended') return
+  throw AppError.invalidInput(`The row is held elsewhere, and stays: ${op.blockId}`)
 }
 
 function applyCreate(ctx: Ctx, op: CreateOp): void {
