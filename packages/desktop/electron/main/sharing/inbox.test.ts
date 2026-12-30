@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NetworkRequest } from '@aleph/shared'
-import { ana, anaDesktop, bea, beaDesktop, beaLaptop } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, bea, beaDesktop, beaLaptop, cai, caiLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { heldAs } from './test-endings.js'
 import { acceptRequest, readInbox, requestAt, testInstance, type TestInstance } from './test-instance.js'
@@ -27,6 +27,7 @@ beforeEach(async () => {
   instance = testInstance([
     { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
     { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa', domain: ELSEWHERE },
+    { handle: 'cai', person: cai, device: caiLaptop, name: 'Cai Reis' },
   ])
 })
 
@@ -57,6 +58,14 @@ function startBea(which: 'laptop' | 'desktop' = 'laptop'): Member {
     roots,
     instance: { fetch: instance.fetch, home: ELSEWHERE },
   })
+  members.push(made)
+  void made.service.settle()
+  return made
+}
+
+/** Cai's computer, on the test's first instance, whose workspace holds the trip plan's blocks as Ana's does. */
+function startCai(): Member {
+  const made = member({ actor: testActor(cai, caiLaptop, 'Cai Reis'), relay: relay.address, text: TRIP_WORKSPACE, clock: () => Date.now(), roots, instance })
   members.push(made)
   void made.service.settle()
   return made
@@ -229,5 +238,34 @@ describe('an invitation in an inbox', () => {
       await a.service.inbox()
       return (await readAt(b)).length === 0 && inboxOfBea() === 0
     })
+  }, 60_000)
+
+  it('brings nothing into a copy the person kept from a room someone else opened for its block, and is deleted', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    await accept(b, await requestAt(b))
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('Bea keeps a copy of the trip plan', () => heldAs(b)?.state === 'ended' && b.service.peek(TRIP) === null)
+    await until('Ana took her invitation back', async () => {
+      await a.service.inbox()
+      return inboxOfBea() === 0
+    })
+    // Cai's workspace holds a heading with the trip plan's block, which she shares with Bea from a room of her own.
+    const c = startCai()
+    const found = await c.service.network({ do: 'find', typed: `@bea@${ELSEWHERE}` })
+    if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
+    expect(await c.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    c.window(TRIP).type(FERRY, 0, 'Cai: ')
+    await until('Cai’s words are in her index', () => c.text(FERRY)?.startsWith('Cai: ') === true)
+    await until('Cai’s invitation is in Bea’s inbox', async () => {
+      await c.service.inbox()
+      return inboxOfBea() === 1
+    })
+    expect(await readAt(b)).toEqual([])
+    await until('Bea’s Aleph deleted it', async () => (await readAt(b)).length === 0 && inboxOfBea() === 0)
+    await b.service.settle()
+    expect(heldAs(b)?.state).toBe('ended')
+    expect(b.service.peek(TRIP)).toBeNull()
+    expect(b.text(FERRY)?.startsWith('Cai: ')).toBe(false)
   }, 60_000)
 })

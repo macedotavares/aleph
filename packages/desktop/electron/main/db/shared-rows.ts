@@ -177,6 +177,18 @@ export function sharedRoomOf(db: Database, nodeId: string): SharedRoom | null {
   return row ?? null
 }
 
+/**
+ * The room the index holds the shared node `nodeId` in, and its owner where its manifest names one: a computer that
+ * learnt of the node from the workspace's document alone knows its room and not yet its owner. Null where the index
+ * holds no room for it.
+ */
+export function sharedCopyOf(db: Database, nodeId: string): { room: string; owner: string | null } | null {
+  const row = statement(db, 'SELECT r.room, n.owner FROM shared_rooms r LEFT JOIN shared_nodes n ON n.node_id = r.node_id WHERE r.node_id = ?').get(nodeId) as
+    | { room: string; owner: string | null }
+    | undefined
+  return row ?? null
+}
+
 /** The room of the shared node `nodeId` written where the index holds none, or another. */
 export function setSharedRoom(db: Database, nodeId: string, room: SharedRoom): void {
   statement(

@@ -79,6 +79,8 @@ export interface ReaderHost {
   holds: (room: PublicKeyHex) => 'open' | 'coming' | null
   /** Whether the index holds `node` as a shared node: a copy this person kept of one they were in before, or one they accepted on another computer. */
   kept: (node: string) => boolean
+  /** The room the index holds the shared node `node` in, and its owner where its manifest names one; null with none. */
+  copyOf: (node: string) => Copy | null
   /** Follows the room of `invited` and lands its node, with no word asked of the person. */
   revive: (invited: Invited) => Promise<NetworkAnswer>
   changed: () => void
@@ -86,6 +88,23 @@ export interface ReaderHost {
 }
 
 const keyOf = (from: PublicKeyHex, room: PublicKeyHex): string => `${from} ${room}`
+
+/** A shared node as the index holds it: its room, and its owner where its manifest names one. */
+export interface Copy {
+  room: PublicKeyHex
+  owner: PublicKeyHex | null
+}
+
+/**
+ * Whether `room`, which `from` says is the node of `copy`, is that node's own: true for the copy's own room, which
+ * only the node's key opens, and for a room its owner opened, as they do when they share a node again after a stop.
+ * False for a room someone else opened for its block, and null when this computer can't tell: it knows another room
+ * for the node, and not yet its owner.
+ */
+export function ownsCopy(copy: Copy, room: PublicKeyHex, from: PublicKeyHex): boolean | null {
+  if (copy.room === room || copy.owner === from) return true
+  return copy.owner === null ? null : false
+}
 
 export class InboxReader {
   /** The invitations the last read answered that opened here, by sender and room. */
@@ -247,15 +266,28 @@ export class InboxReader {
   /**
    * The invitations whose node is open on this computer are deleted from the inbox: the person accepted here, or on
    * another computer of theirs whose accept reached this one through the workspace. An invitation to a node they keep
-   * a copy of, shared with them once more, has its room followed, so the copy goes live again where they put it.
-   * Called when a node lands too.
+   * a copy of, shared with them once more by its owner, has its room followed, so the copy goes live again where they
+   * put it (`ownsCopy`). One that names a room someone else opened for the copy's block is a forgery, since following
+   * it would put that person's rows in the copy with no word asked: it shows nowhere and is deleted. Called when a
+   * node lands too.
    */
   settle(): void {
     for (const invited of this.opened.values()) {
       if (this.isAnswered(invited)) continue
       const holds = this.host.holds(invited.room)
       if (holds === 'open') this.answer(invited)
-      else if (holds === null && this.host.kept(invited.node)) this.revive(invited)
+      else if (holds === null && this.host.kept(invited.node)) this.renew(invited)
+    }
+  }
+
+  /** An invitation to a node this person keeps a copy of: followed when it names the node's own room, deleted when it names someone else's. */
+  private renew(invited: Invited): void {
+    const copy = this.host.copyOf(invited.node)
+    const owns = copy === null ? null : ownsCopy(copy, invited.room, invited.from)
+    if (owns === true) this.revive(invited)
+    else if (owns === false) {
+      this.host.note('inbox', 'bad-owner')
+      this.answer(invited)
     }
   }
 
