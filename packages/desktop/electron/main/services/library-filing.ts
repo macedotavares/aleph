@@ -41,6 +41,7 @@ import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
+import { exceptTheirsHomeSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, homeless, ownFieldsBelowArm, rowsBelowArm, standingNowhere } from './node-places.js'
 import { notCode } from './code-blocks.js'
@@ -58,7 +59,8 @@ export function liveBlocks(db: Database): Set<string> {
     'WITH RECURSIVE live(id) AS (' +
       'SELECT ? ' +
       'UNION SELECT p.block_id FROM placements p JOIN live ON p.parent_id = live.id ' +
-      'WHERE p.block_id NOT IN (SELECT block_id FROM trash) ' +
+      // The Shared node is no place of a node someone else shared (`exceptTheirsHomeSql`).
+      `WHERE p.block_id NOT IN (SELECT block_id FROM trash)${exceptTheirsHomeSql(db, 'p.block_id', 'p.parent_id')} ` +
       // A live block's values, whose children are written under it (FD5):
       // through every field, whether or not the node has a row (`node-places.ts`).
       `UNION ${everyFieldBelowArm('live', 'v.ref_block_id NOT IN (SELECT block_id FROM trash)')}` +
@@ -126,7 +128,7 @@ function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlyS
     'WITH RECURSIVE up(start, id) AS (' +
       `SELECT value, value FROM json_each(?) WHERE value NOT IN (${trashed}) ` +
       'UNION SELECT u.start, p.parent_id FROM up u CROSS JOIN placements p ON p.block_id = u.id ' +
-      `WHERE p.parent_id IS NOT NULL AND p.parent_id NOT IN (${trashed})` +
+      `WHERE p.parent_id IS NOT NULL AND p.parent_id NOT IN (${trashed})${exceptTheirsHomeSql(db, 'p.block_id', 'p.parent_id')}` +
       ') SELECT start, id FROM up',
   ).all(JSON.stringify(ids)) as Array<{ start: string; id: string }>
   const reachedBy = new Map<string, string[]>()

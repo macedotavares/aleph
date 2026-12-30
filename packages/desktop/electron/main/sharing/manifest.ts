@@ -28,12 +28,16 @@
 // Only the computer that writes the folder's files writes a manifest (D11):
 // `writeManifest` asks first, and answers false where another computer writes.
 
+import { existsSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
-import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
+import { forgetShared, setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import { unplacedNodes } from '../services/shared-placed.js'
 import { readText, writeCopyText } from '../workspace-files.js'
+import { SETTINGS_DIR } from '../workspace-settings.js'
 
 /** A shared node's manifest, by its path under `.aleph/`. */
 const manifestName = (nodeId: string): string => `shared/${nodeId}.json`
@@ -117,11 +121,23 @@ export function writeManifests(db: Database, folder: string, writes: boolean, wr
     relay: string
     opened_at: string
   }>
+  // Someone else's node the outline holds nowhere has nothing in the folder, its manifest included (`../services/shared-placed.ts`).
+  const unplaced = rows.length === 0 ? new Set<string>() : unplacedNodes(db)
   for (const row of rows) {
     const key = `${row.node_id} ${row.room} ${row.relay} ${row.opened_at}`
+    if (unplaced.has(row.node_id)) {
+      // One taken out of its last place: the manifest its placing wrote goes with its file.
+      if (written.delete(key) || readManifest(folder, row.node_id) !== null) removeCopy(folder, manifestName(row.node_id))
+      continue
+    }
     if (written.has(key)) continue
     if (writeManifest(folder, row.node_id, { v: 1, node: row.room, relay: row.relay, opened_at: row.opened_at }, true)) written.add(key)
   }
+}
+
+/** The file `name` in `folder`'s `.aleph/` removed, where the folder is still a workspace's. */
+function removeCopy(folder: string, name: string): void {
+  if (existsSync(join(folder, 'home.org'))) rmSync(join(folder, SETTINGS_DIR, name), { force: true })
 }
 
 /** A shared node this computer holds no document of, with where its room is followed. */
@@ -180,16 +196,20 @@ export interface SharedNodeRow extends SharedRoom {
   role: MemberRole
   owner: PublicKeyHex
   state: 'found' | 'open'
+  /** Someone else shared the node with this person (`shared_nodes.theirs`, `../db/shared-rows.ts`). */
+  theirs: boolean
 }
 
 /** The service's word on a shared node written to its rows, made when the index holds none. */
 export function setSharedNode(db: Database, row: SharedNodeRow): void {
   statement(
     db,
-    `INSERT INTO shared_nodes (node_id, role, owner, state) VALUES (@node, @role, @owner, @state)
-     ON CONFLICT(node_id) DO UPDATE SET role = excluded.role, owner = excluded.owner, state = excluded.state
-     WHERE role IS NOT excluded.role OR owner IS NOT excluded.owner OR state IS NOT excluded.state`,
-  ).run({ node: row.node, role: row.role, owner: row.owner, state: row.state })
+    `INSERT INTO shared_nodes (node_id, role, owner, state, theirs) VALUES (@node, @role, @owner, @state, @theirs)
+     ON CONFLICT(node_id) DO UPDATE SET role = excluded.role, owner = excluded.owner, state = excluded.state, theirs = excluded.theirs
+     WHERE role IS NOT excluded.role OR owner IS NOT excluded.owner OR state IS NOT excluded.state OR theirs IS NOT excluded.theirs`,
+  ).run({ node: row.node, role: row.role, owner: row.owner, state: row.state, theirs: row.theirs ? 1 : 0 })
+  // Whose the node is may have changed, which a transaction keeps its read of (`../db/shared-rows.ts`).
+  forgetShared(db)
   setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt })
 }
 

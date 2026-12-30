@@ -38,7 +38,7 @@ import { sharedRoomOf } from '../db/shared-rows.js'
 import { asSharing, sharedNodeOf } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
 import { tookIt } from './accepted.js'
-import { Joins, landJoin } from './join.js'
+import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
 import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownMembers, titleOf } from './network.js'
@@ -48,6 +48,7 @@ import {
   BIG_NODE_ROWS,
   documentPath,
   keptNodes,
+  keptAsTheirs,
   nodeDir,
   readNodeKeys,
   readNodeState,
@@ -202,7 +203,7 @@ export class SharingService {
     await this.letGoOfOther(ctx, actor)
     const folder = this.deps.folder()
     if (ctx === null || actor === null || ctx.indexDir === undefined || folder === null) return
-    await this.settleRooms(ctx, folder)
+    await this.settleRooms(ctx, folder, ctx.indexDir, actor)
     if (this.attached === null) {
       const made = await this.attach(ctx, ctx.indexDir, actor)
       if (shows(made)) this.deps.emit({ kind: 'changed' })
@@ -221,11 +222,11 @@ export class SharingService {
    * workspace's document names as shared that the index holds as the person's own given its home under the Shared
    * node: an index built again from files written before the node was shared, on a computer that doesn't write them.
    * The document's applier does the same as a take lands (`../document/applier.ts`); a workspace where neither has
-   * anything to do reads two statements.
+   * anything to do reads two statements. Someone else's node is left out: its rows are made from its document (`lostRows`).
    */
-  private async settleRooms(ctx: Ctx, folder: string): Promise<void> {
+  private async settleRooms(ctx: Ctx, folder: string, indexDir: string, actor: Actor): Promise<void> {
     settleSharedNodes(ctx.db, folder)
-    const ids = unadoptedNodes(ctx.db)
+    const ids = unadoptedNodes(ctx.db).filter((id) => !keptAsTheirs(indexDir, id, actor.person))
     if (ids.length === 0) return
     const adopt = (): void => {
       this.deps.asNoWindow(() => {
@@ -469,8 +470,9 @@ export class SharingService {
       return null
     }
     attached.nodes.set(state.node, node)
-    if (state.stage !== 'joining') this.watch(attached, node, !built)
-    // A join a stop cut after its document was whole lands now: nothing more may come from the relay to start it.
+    const lost = attached.db.open && lostRows(attached.db, state, attached.actor.person)
+    if (state.stage !== 'joining' && !lost) this.watch(attached, node, !built)
+    // A join a stop cut after its document was whole lands now, and so does a node whose rows the index lost: nothing more may come from the relay to start it.
     else void node.enqueue(() => node.host.land(node))
     node.start()
     return node
@@ -546,7 +548,7 @@ export class SharingService {
       this.deps.emit({ kind: 'changed' })
       return
     }
-    const landed = await landJoin(node, ctx, this.deps.asNoWindow)
+    const landed = await landJoin(node, ctx, this.deps.asNoWindow, attached.joins.has(node.state.room))
     if (landed === false) return
     this.watch(attached, node, landed !== 'made')
     attached.joins.remove(node.state.room)
@@ -561,7 +563,10 @@ export class SharingService {
     attached.touched = watchTouched(ctx.db, () => {
       this.touchedSoon()
     })
-    for (const node of attached.nodes.values()) if (node.state.stage === 'open') this.watch(attached, node)
+    for (const node of attached.nodes.values()) {
+      if (lostRows(ctx.db, node.state, attached.actor.person)) void node.enqueue(() => node.host.land(node))
+      else if (node.state.stage === 'open') this.watch(attached, node)
+    }
   }
 
   /** The workspace's nodes stopped. `index`: its index is still open, so the rows that wait are written first. */

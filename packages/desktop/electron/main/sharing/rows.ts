@@ -17,8 +17,18 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, generateNKeysBetween, now as clockNow, present, roundTrips, type BlockKind, type DocumentEntry, type LabelOf } from '@aleph/shared'
-import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import {
+  LIBRARY_BLOCK_ID,
+  generateKeyBetween,
+  generateNKeysBetween,
+  now as clockNow,
+  present,
+  roundTrips,
+  type BlockKind,
+  type DocumentEntry,
+  type LabelOf,
+} from '@aleph/shared'
+import { setTheirs, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
@@ -106,12 +116,51 @@ export function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at
   return updateBlock(ctx, at.id, document.rowContent(at.id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) }).content
 }
 
+/** How a node lands in this index (`makeRowsSteps`). */
+export interface Landing {
+  /** On today's page, as its last row: a node joined by a link (D34). Without it the node is made under its home alone, in no place. */
+  today: boolean
+  /** Someone else shared the node with this person: it is marked so with its rows (`shared_nodes.theirs`), and stays out of the files until it has a place. */
+  theirs: boolean
+}
+
+/**
+ * Whether the index holds `id` as a stub: a block with nothing under it, no tag and no field, which is what a load
+ * makes of a node the files only link to. An index built again from the files holds one for a node someone else
+ * shared that a row of this person's links to, or whose link line reached its file when its own file didn't.
+ */
+export function isStub(db: Database, id: string): boolean {
+  return (
+    statement(
+      db,
+      `SELECT EXISTS (SELECT 1 FROM blocks WHERE id = @id) AND NOT EXISTS (SELECT 1 FROM placements WHERE parent_id = @id)
+         AND NOT EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id) AND NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = @id)
+         AND NOT EXISTS (SELECT 1 FROM trash WHERE block_id = @id)`,
+      { pluck: true },
+    ).get({ id }) === 1
+  )
+}
+
+/** A stub the index holds under the node's id given the node's kind and text from its record. The text as the index holds it. */
+function fillStub(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, id: string): string {
+  const facts = document.facts(id)
+  if (facts !== null && facts.kind !== null) setBlockKind(ctx, id, facts.kind, { labels: 'keep' })
+  const edited = facts === null || facts.updated === 0 ? undefined : facts.updated
+  return updateBlock(ctx, id, document.rowContent(id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) }).content
+}
+
 /**
  * Makes a joined node's rows in the index from its document (D34): the node
  * as the last row of today's page, each row under it in its list's order,
  * then the node's home moved to the Shared node, which leaves a link line on
  * the day, and its room written with the move. A row the document marks `r`,
  * whose heading lives in another member's workspace, is passed over.
+ *
+ * A node shared by name lands under the Shared node alone (`how.today`
+ * false; docs/plans/network.md, rule 13): it has no place until this person
+ * gives it one, and no file until then (`../services/shared-placed.ts`).
+ * Where the index holds a stub under the node's id, the stub is filled and
+ * no row is made for the node.
  *
  * A node whose room the index holds already was joined or shared on another
  * of this person's computers, and the workspace's document named it here
@@ -125,7 +174,13 @@ export function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at
  * first, each with the text the index holds of it. The caller runs it with
  * the guard lifted, in one transaction.
  */
-export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom): Generator<number, Map<string, string>, void> {
+export function* makeRowsSteps(
+  ctx: Ctx,
+  document: SharedDocument,
+  nodeId: string,
+  room: SharedRoom,
+  how: Landing,
+): Generator<number, Map<string, string>, void> {
   const labelOf = labelsOf(ctx.db)
   const named = sharedRoomOf(ctx.db, nodeId) !== null
   const day = (): { parent: string; position: string } => {
@@ -133,7 +188,9 @@ export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: strin
     return { parent: dayId, position: positionAfterLast(ctx.db, dayId) }
   }
   const made = new Map<string, string>()
-  made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...(named ? sharedHomePlace(ctx, nodeId) : day()) }))
+  const stub = holdsBlock(ctx.db, nodeId)
+  if (stub) made.set(nodeId, fillStub(ctx, document, labelOf, nodeId))
+  else made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...(named || !how.today ? sharedHomePlace(ctx, nodeId) : day()) }))
   // The map grows as the rows are made: each row's children follow the rows before it.
   for (const parent of made.keys()) {
     let last: string | null = null
@@ -147,12 +204,16 @@ export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: strin
   // The move has no count of its own: each of its pauses says the rows are made.
   const move = moveHomeToSharedSteps(ctx, nodeId, room)
   while (move.next().done !== true) yield made.size
+  // A stub was the Library's, and the Library's rule keeps an entry something links to. The node's home is the Shared node now, so the entry goes last.
+  if (stub) statement(ctx.db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(nodeId, LIBRARY_BLOCK_ID)
+  // Whose it is goes in with its rows: no save between the two finds a node of someone else's to write.
+  if (how.theirs) setTheirs(ctx.db, nodeId, true)
   return made
 }
 
 /** `makeRowsSteps` in one go, inside one turn of the write line: a node of few rows. */
-export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom): Map<string, string> {
-  return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId, room)))()
+export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom, how: Landing): Map<string, string> {
+  return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId, room, how)))()
 }
 
 /** A place of a row under its parent, as the index holds it. */

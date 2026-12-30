@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { ANCHOR_IDS } from '@aleph/org'
 import { hostTimeZone, present, now as clockNow } from '@aleph/shared'
 import { statement } from './db/statements.js'
+import { keptUnplaced } from './services/shared-placed.js'
 
 export interface OrgFileState {
   /** The hash of every file's blob (`folderHash`). */
@@ -387,7 +388,9 @@ export function dropsAtOpen(db: Database): (id: string) => boolean {
     "SELECT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = @id) OR EXISTS (SELECT 1 FROM block_links WHERE target = @id AND kind = 'id')",
     { pluck: true },
   )
-  return (id) => holds(id) || named.get({ id }) !== 1
+  // A node someone else shared that the outline holds nowhere is in no file, and the index keeps its rows (`./services/shared-placed.ts`).
+  const kept = keptUnplaced(db)
+  return (id) => !kept(id) && (holds(id) || named.get({ id }) !== 1)
 }
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)

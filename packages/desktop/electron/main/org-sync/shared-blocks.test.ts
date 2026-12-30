@@ -219,7 +219,7 @@ describe('the shared nodes an open lists', () => {
     moveHomeToShared(ctx, TRIP)
     db.prepare('DELETE FROM shared_nodes').run()
     settleSharedNodes(db, folder)
-    expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: TRIP, role: null, owner: null, state: 'found' }])
+    expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: TRIP, role: null, owner: null, state: 'found', theirs: 0 }])
     expect(db.prepare('SELECT COUNT(*) FROM shared_rooms').pluck().get()).toBe(0)
     expect(foundNodes(db)).toEqual([])
     writeFileSync(

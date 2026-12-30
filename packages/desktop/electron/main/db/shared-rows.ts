@@ -18,6 +18,7 @@
 // file writes the table.
 
 import type { Database } from 'better-sqlite3'
+import { LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from './statements.js'
 import { unitOf } from './transaction-units.js'
 
@@ -27,6 +28,8 @@ interface Kept {
   any: boolean | null
   /** Each block asked about, with its shared node; null for one that isn't shared. */
   nodes: Map<string, string | null>
+  /** Whether a node someone else shared is among them (`shared_nodes.theirs`); null until asked. */
+  theirs: boolean | null
 }
 
 const kept = new WeakMap<object, Kept>()
@@ -37,13 +40,13 @@ function keptOf(db: Database): Kept | null {
   if (unit === null) return null
   let held = kept.get(unit)
   if (held === undefined) {
-    held = { any: null, nodes: new Map() }
+    held = { any: null, nodes: new Map(), theirs: null }
     kept.set(unit, held)
   }
   return held
 }
 
-/** What the transaction `db` is in read of `shared_blocks` is dropped: the caller wrote the table. */
+/** What the transaction `db` is in read of `shared_blocks` and of whose the nodes are is dropped: the caller wrote one of them. */
 export function forgetShared(db: Database): void {
   const unit = unitOf(db)
   if (unit !== null) kept.delete(unit)
@@ -108,6 +111,52 @@ export function sharedAmong(db: Database, ids: readonly string[]): Map<string, s
  * one person's setup leaves them alone (docs/plans/network.md, rule 35).
  */
 export const notSharedSql = (column: string): string => `${column} NOT IN (SELECT block_id FROM shared_blocks)`
+
+/**
+ * The one rule of a node someone else shared with this person (docs/plans/network.md, rules 13, 14 and 17;
+ * docs/plans/network-1-people.md, section 5): the Shared node is its home in the index, and gives it no place in
+ * their outline. Nor does the Library, the register Aleph keeps, where nobody places anything. This is the condition
+ * that the step from the block `block` up to its parent `parent`, two SQL expressions, is such a step. A walk that
+ * asks what the outline holds leaves it out (`../services/library-filing.ts`, `liveBlocks` and `liveAmong`), so the
+ * node counts as theirs only through a place they gave it, and `../services/shared-placed.ts` names the nodes with
+ * none for the readers that walk nothing. A node this person shares (`theirs` 0) keeps its home's place, as before.
+ */
+const theirsHomeSql = (block: string, parent: string): string =>
+  `(${parent} IN ('${SHARED_BLOCK_ID}', '${LIBRARY_BLOCK_ID}') AND ${block} IN (SELECT node_id FROM shared_nodes WHERE theirs = 1))`
+
+/**
+ * `theirsHomeSql` as a walk adds it to the condition of a step, ` AND NOT (…)`: nothing in a workspace that holds no
+ * node someone else shared, so its walks run the statements they ran before, and a transaction asks once which it is.
+ */
+export function exceptTheirsHomeSql(db: Database, block: string, parent: string): string {
+  return holdsTheirs(db) ? ` AND NOT ${theirsHomeSql(block, parent)}` : ''
+}
+
+/** Whether the workspace holds a node someone else shared: the one read of a workspace that shares nothing answers it. */
+function holdsTheirs(db: Database): boolean {
+  if (!sharesAny(db)) return false
+  const held = keptOf(db)
+  if (held !== null && held.theirs !== null) return held.theirs
+  const theirs = statement(db, 'SELECT 1 FROM shared_nodes WHERE theirs = 1 LIMIT 1').get() !== undefined
+  if (held !== null) held.theirs = theirs
+  return theirs
+}
+
+/** The nodes someone else shared with this person, as the sharing service marked them (`shared_nodes.theirs`). */
+export function theirsNodes(db: Database): string[] {
+  if (!holdsTheirs(db)) return []
+  return statement(db, 'SELECT node_id FROM shared_nodes WHERE theirs = 1 ORDER BY node_id', { pluck: true }).all() as string[]
+}
+
+/** Marks the shared node `nodeId` as someone else's, or as this person's own: the row is made where the index holds none. */
+export function setTheirs(db: Database, nodeId: string, theirs: boolean): void {
+  statement(
+    db,
+    `INSERT INTO shared_nodes (node_id, theirs) VALUES (@node, @theirs)
+     ON CONFLICT(node_id) DO UPDATE SET theirs = excluded.theirs WHERE theirs IS NOT excluded.theirs`,
+  ).run({ node: nodeId, theirs: theirs ? 1 : 0 })
+  forgetShared(db)
+}
 
 /**
  * A shared node's room as the index holds it (`shared_rooms`): the key the

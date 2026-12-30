@@ -312,6 +312,7 @@ export class LiveNode {
       owner: state.owner,
       openedAt: state.opened_at,
       state: 'open',
+      theirs: state.owner !== this.host.actor.person,
     })
     this.host.manifests()
   }

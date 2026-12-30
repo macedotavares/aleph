@@ -6,6 +6,7 @@ import { ANCHOR_IDS, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, 
 import { present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { firstLiveFieldHolder, reachingRoot } from '../services/node-places.js'
+import { writtenPlace } from './home-place.js'
 import { liveDefinitionIds } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
 
@@ -137,6 +138,11 @@ export class IndexWalk {
 
   protected children(id: string): string[] {
     return this.childrenOf.all(id) as string[]
+  }
+
+  /** Whether the writer gives the shared node `node` a file: none to a node someone else shared that the outline holds nowhere (`writtenPlace`). */
+  protected writesShared(node: string): boolean {
+    return writtenPlace(this.db)({ parent_id: SHARED_BLOCK_ID, block_id: node })
   }
 
   protected content(id: string): string {
