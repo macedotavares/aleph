@@ -1,6 +1,7 @@
 // Sharing a node with a person (docs/plans/network-1-people.md, steps 1a.3, 1a.5 and 1a.6), end to end in two copies
 // of the app: Ana names Bea by her handle, which leaves an invitation in Bea's inbox at the instance; Bea's Aleph reads
-// it when she opens Network, she accepts it, and both write in the same rows; and Cai, with nothing set up, joins by an
+// it when she opens Network, she accepts it, and both write in the same rows; with Network closed, her Aleph's wait at
+// her instance shows it within seconds (docs/formats/instance-api.md, Waiting for a change); and Cai, with nothing set up, joins by an
 // invitation link with a name alone, then takes his handle with his first Share…; and Network says when a person's own
 // instance can't be reached to read what was shared with them. Each test starts an instance that gives handles, keeps the inboxes and runs the
 // relay, and its copies (`network-support.ts`), and stops them after. Every name is invented.
@@ -135,6 +136,34 @@ test.describe('sharing with a person', () => {
       await group(b, 'With me').locator('.outline-item-bullet').first().dblclick()
       await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
       await bound(b)
+    })
+  })
+
+  test('a node shared by handle shows on Bea’s computer within seconds, with Network closed and nothing shared with her', async () => {
+    await withStand(async ({ open }) => {
+      const { page: a } = await open(ANA_TREE)
+      const { page: b } = await open(BEA_TREE)
+      await makeIdentity(a)
+      await makeIdentity(b)
+      await gotoSection(b, 'Notebook')
+      await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
+      await closeShare(b)
+      await b.getByRole('button', { name: 'Hide sidebar' }).click()
+
+      await showTrip(a)
+      await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+      const field = dialogOf(a).getByLabel('Share with', { exact: true })
+      await field.fill('@bea')
+      await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
+      await field.press('Enter')
+      await buttonOf(a, 'Share').click()
+      await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
+      // Bea never opens Network, and no relay has a line to her: her Aleph's wait at her instance answers as the invitation lands.
+      const shared = Date.now()
+      await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 10_000 })
+      expect(Date.now() - shared, 'the dot shows within seconds').toBeLessThan(10_000)
+      await b.getByRole('button', { name: /Show sidebar/ }).click()
+      await expect(countOf(b)).toHaveText('1')
     })
   })
 

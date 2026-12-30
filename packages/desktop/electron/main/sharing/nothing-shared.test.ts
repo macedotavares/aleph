@@ -79,9 +79,12 @@ describe('a workspace that shares nothing', () => {
     await a.service.settle()
     await a.service.settle()
     await a.service.idle()
-    await until('the inbox was read', () => instance.asked.length > 0)
+    await until('the inbox was read, and a wait for a change in it asked for', () => instance.asked.at(-1)?.endsWith('/inbox/wait') === true)
     expect(a.dials()).toBe(0)
-    expect(instance.asked).toEqual([`/v1/people/${ana.key}/inbox/read`])
+    // The reads the two settles asked for, then one wait, which this instance from before the route answers `not-found`.
+    const [read, wait] = [`/v1/people/${ana.key}/inbox/read`, `/v1/people/${ana.key}/inbox/wait`]
+    expect(new Set(instance.asked.slice(0, -1))).toEqual(new Set([read]))
+    expect(instance.asked.at(-1)).toBe(wait)
     expect(existsSync(join(a.indexDir, 'shared'))).toBe(false)
     expect(existsSync(join(a.root, 'app', 'identity'))).toBe(false)
     expect(temporary(a)).toEqual(before)

@@ -8,8 +8,11 @@
 // once, the person's delete leaves the address taken (a tombstone), and the
 // sender's delete takes everything. It counts as the real instance does when a
 // test gives it limits: an address its person deleted takes no place in the
-// inbox and keeps its place in the sender's count. The clock is the real
-// instance's own tests' to hold (`packages/api`).
+// inbox and keeps its place in the sender's count. Given a time to hold one, it
+// also answers a wait for a change in an inbox, by a mark it raises with each
+// change; without one it answers that route `not-found`, as an instance from
+// before it does. The clock is the real instance's own tests' to hold
+// (`packages/api`).
 
 import { checkInboxDelete, checkInboxInvitation, checkInboxRead, makeProfile, signHandleClaim, signProfile } from '@aleph/identity'
 import type { DeviceStatement, InboxDeleteRequest, InboxInvitation, InboxReadRequest, InboxRequestCheck, NetworkRequest, PublicKeyHex } from '@aleph/shared'
@@ -55,6 +58,11 @@ export interface TestInstance {
   count: (ending: string) => number
 }
 
+/** What a test's instance offers beyond the routes every one has: the wait for a change in an inbox, held up to `holdMs`. */
+export interface TestInstanceOptions {
+  waits?: { holdMs: number }
+}
+
 const answer = (status: number, body: unknown): Response => Response.json(body, { status })
 const refuse = (status: number, code: string): Response => answer(status, { error: { code, message: 'The test instance refuses this.' } })
 const AT = Date.parse('2026-12-21T09:00:00Z')
@@ -67,12 +75,29 @@ function heldOf(one: TestHandle, domain: string) {
   return { author: person.key, claim, ...profile }
 }
 
+/** How a wait is held: for how long, the signal that gives it up, and whether the instance went out of reach meanwhile. */
+interface Holding {
+  holdMs: number
+  signal: AbortSignal | null | undefined
+  away: () => boolean
+}
+
 /** The inboxes of the test's instances, and the requests they answered. */
 class Inboxes {
   readonly held: Held[] = []
   private readonly answered = new Set<string>()
   /** The computers that read their person's inbox, which an instance lists from then on. */
   readonly readers = new Map<PublicKeyHex, DeviceStatement[]>()
+  /** Each person's mark, raised with every change to their inbox, which a wait answers. */
+  private readonly marks = new Map<string, number>()
+
+  private changed(person: string): void {
+    this.marks.set(person, this.markOf(person) + 1)
+  }
+
+  private markOf(person: string): number {
+    return this.marks.get(person) ?? 0
+  }
 
   constructor(
     private readonly on: (domain: string) => TestHandle[],
@@ -101,6 +126,7 @@ class Inboxes {
     if (full !== null) return refuse(403, full)
     if (had !== undefined) this.held.splice(this.held.indexOf(had), 1)
     this.held.push({ person, from, room, sentAt, invitation: signed })
+    this.changed(person)
     return answer(200, { result: 'stored' })
   }
 
@@ -158,7 +184,29 @@ class Inboxes {
     if (check.signer === named.from) this.held.splice(this.held.indexOf(had), 1)
     else if (had.invitation === null) return answer(200, { result: 'unchanged' })
     else had.invitation = null
+    this.changed(person)
     return answer(200, { result: 'deleted' })
+  }
+
+  /**
+   * A wait for a change in `person`'s inbox, judged as a read is: `changed` at once with no `after` or one the mark
+   * moved past, else held until the mark moves or `holdMs` pass. It fails as a fetch does when `signal` aborts.
+   */
+  async wait(domain: string, person: string, body: unknown, after: string | null, { holdMs, signal, away }: Holding) {
+    const check = checkInboxRead(body, { removals: [] })
+    if (!check.ok) return refuse(422, check.reason)
+    const refused = this.refusal(domain, check, (body as InboxReadRequest).read, person)
+    if (refused !== null) return refused
+    const from = after === null ? null : Number(after)
+    const ends = performance.now() + holdMs
+    while (from === this.markOf(person) && performance.now() < ends) {
+      await new Promise((done) => setTimeout(done, 20))
+      if (signal?.aborted === true) throw new DOMException('The wait was given up.', 'AbortError')
+      // A line that drops takes the wait on it.
+      if (away()) throw new TypeError('the instance is away')
+    }
+    const mark = this.markOf(person)
+    return answer(200, { result: mark === from ? 'quiet' : 'changed', mark })
   }
 }
 
@@ -168,8 +216,11 @@ export interface InboxLimits {
   sender: number
 }
 
-/** Instances that answer from `people` as it stands at each question, and take any number of invitations unless given `limits`. */
-export function testInstance(people: TestHandle[], limits?: InboxLimits): TestInstance {
+/**
+ * Instances that answer from `people` as it stands at each question, and take any number of invitations unless given
+ * `limits`. They answer a wait for a change in an inbox only when given `waits`.
+ */
+export function testInstance(people: TestHandle[], limits?: InboxLimits, { waits }: TestInstanceOptions = {}): TestInstance {
   const asked: string[] = []
   const on = (domain: string): TestHandle[] => people.filter((one) => (one.domain ?? TEST_INSTANCE) === domain)
   const inboxes = new Inboxes(on, limits)
@@ -189,7 +240,11 @@ export function testInstance(people: TestHandle[], limits?: InboxLimits): TestIn
     return answer(200, handle === undefined ? { ...about, name: one.handle, blocks: 0 } : { ...about, name: handle, domain, current: one.handle })
   }
 
-  function route(host: string, pathname: string, body: unknown): Response {
+  function route(url: URL, body: unknown, signal: AbortSignal | null | undefined): Response | Promise<Response> {
+    const { host, pathname } = url
+    const [, waiting] = /^\/v1\/people\/([0-9a-f]{64})\/inbox\/wait$/u.exec(pathname) ?? []
+    if (waiting !== undefined && waits !== undefined)
+      return inboxes.wait(host, waiting, body, url.searchParams.get('after'), { holdMs: waits.holdMs, signal, away: () => instance.away })
     const inbox = /^\/v1\/people\/([0-9a-f]{64})\/inbox\/(read|([0-9a-f]{64})\/([0-9a-f]{64})(\/delete)?)$/u.exec(pathname)
     if (inbox !== null) {
       const [, person = '', what, from = '', room = '', deletes] = inbox
@@ -211,11 +266,11 @@ export function testInstance(people: TestHandle[], limits?: InboxLimits): TestIn
     places: (sender) => inboxes.places(sender),
     count: (ending) => asked.filter((path) => path.endsWith(ending)).length,
     fetch(input, init) {
-      const { host, pathname } = new URL(input instanceof Request ? input.url : input)
-      asked.push(pathname)
+      const url = new URL(input instanceof Request ? input.url : input)
+      asked.push(url.pathname)
       if (instance.away) return Promise.reject(new TypeError('the instance is away'))
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
-      return Promise.resolve(route(host, pathname, body))
+      return Promise.resolve(route(url, body, init?.signal))
     },
   }
   return instance

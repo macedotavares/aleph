@@ -15,7 +15,7 @@ Showing 50 of 1286, most imported first.
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 96 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2502, most imported first.
+Showing 60 of 2503, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
@@ -225,20 +225,20 @@ Showing 60 of 2502, most imported first.
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
+- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
-- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 13 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
+- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
-- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 11 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files

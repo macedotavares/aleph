@@ -945,7 +945,9 @@ stand alone, and the route is asked again at the next start and wake.
 `not-registered` ends the waits until the person goes by a handle there again.
 While the computer sleeps its Aleph runs nothing, so it sends nothing. When it
 wakes, the wait it held is given up, since its line most likely died in the
-sleep, and a new one is opened after the read the wake makes. The reads above
+sleep, and a new one is opened at once, beside the read the wake makes. Two
+reads a wait leads to are a second apart at the least, so an instance that
+answers `changed` again and again is read once a second at most. The reads above
 all go on as before, and a wait never stands in for one: the five-minute read
 stays for an instance without the route, and for anything a wait could miss.
 
