@@ -12,6 +12,10 @@ import { ringRowBell } from '../lib/row-bell.js'
  * the selection's Remove link turns it (`unlinkSelection`), the caret after
  * it. One undoable edit of the block whose editor holds it, as Edit link is
  * (`useEditLinkLabel`).
+ *
+ * A link to a node, from the menu opened on it (#2217): the pill becomes what
+ * it read, as plain text. The node keeps its places; one that nothing else
+ * names stays in the Library.
  */
 export function useRemoveLink(): (pill: HTMLElement) => Promise<void> {
   const { bump } = useDataVersion()
@@ -29,11 +33,14 @@ export function useRemoveLink(): (pill: HTMLElement) => Promise<void> {
       const selection = window.getSelection()
       selection?.removeAllRanges()
       selection?.addRange(range)
-      if (unlinkSelection(editor) === 'refused') {
+      if (pill.dataset['linkId'] !== undefined) {
+        const text = document.createTextNode(pill.textContent)
+        pill.replaceWith(text)
+        selection?.collapse(text, text.length)
+      } else if (unlinkSelection(editor) === 'refused') {
         ringRowBell(editor)
         return
-      }
-      selection?.collapseToEnd()
+      } else selection?.collapseToEnd()
       await localDataService.updateBlock(blockId, serializeEditorDOM(editor), null)
       bump()
     },

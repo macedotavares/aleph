@@ -265,7 +265,7 @@ test('every other surface’s menu draws an icon for each entry, its own entries
     }
     await gotoSection(page, 'Notebook')
     await on('section title', page.locator('.section-title'), ['History'])
-    await on('node pill', rowOf(page, PILL).locator('.inline-link'), ['Edit label', 'Set as client'])
+    await on('node pill', rowOf(page, PILL).locator('.inline-link'), ['Edit label', 'Remove link', 'Set as client'])
     await on('file chip', rowOf(page, FILE).locator('.file-chip'), ['Rename file…'])
     await on('task', rowOf(page, TASK), ['Remove checkbox'])
     await on('code block', rowOf(page, CODE), ['Turn into text', 'Language…'])

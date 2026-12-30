@@ -105,6 +105,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   batchCount?: number | undefined
   // Right-clicked on an inline link pill: edit that link's label.
   onEditLinkLabel?: (() => void) | undefined
+  // Right-clicked on a link to a node: its text stays, the link goes (#2217).
+  onRemoveLink?: (() => void) | undefined
   // Right-clicked on a pill: the row's fields that accept its node, each
   // set to it by its entry (FD1, docs/plans/fields.md).
   setFieldEntries?: Array<{ label: string; run: () => void }> | undefined
@@ -185,6 +187,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       (add) => {
         if (!p.onEditLinkLabel) return
         add('edit-label', 'edit', 'Edit label', p.onEditLinkLabel)
+        if (p.onRemoveLink) add('remove-link', 'link_dismiss', 'Remove link', p.onRemoveLink)
         p.setFieldEntries?.forEach((e, i) => { add(`set-field-${i}`, 'mention', e.label, e.run) })
       },
       // A web link's row: its link's own, together (your Inbox of 2026-11-17).

@@ -116,3 +116,51 @@ test('a label holding a ] shows whole, and keeps its brackets when edited', asyn
     await ws.close()
   }
 })
+
+// Remove link on a link to a node (#2217): what the pill read stays as text,
+// and the node stays where it is, whatever else names it.
+test('Remove link leaves a pill’s label as text, the node where it stands, and ⌘Z brings the link back', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await editLabel(page, 'the book')
+    await pill(page).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Remove link' }).click()
+    const row = page.locator('.block-editor-input', { hasText: /^Read/ }).first()
+    await expect(row).toHaveText('Read the book next')
+    await expect(row.locator('.inline-link')).toHaveCount(0)
+    await expect.poll(() => org(ws.dir)).toContain('*** Read the book next\n')
+    // The node the link named is still in the Library, with its own heading: nothing trashed it.
+    expect(org(ws.dir)).toContain('*** Dune\n')
+    expect(org(ws.dir)).toContain(DUNE)
+    await expect(page.locator('.block-editor-input', { hasText: /^Dune$/ }).first()).toBeVisible()
+    await page.mouse.click(1200, 900)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => org(ws.dir)).toContain(`*** Read [[id:${DUNE}][the book]] next`)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Remove link on a node only that link named keeps the node in the Library', async () => {
+  const ORPHAN = 'aa000000-0000-4000-a000-000600000002'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Ask [[id:${ORPHAN}][Margaret]] about it
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Margaret
+${drawer(ORPHAN)}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await page.locator(`.block-editor-input .inline-link[data-link-id="${ORPHAN}"]`).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Remove link' }).click()
+    await expect.poll(() => org(ws.dir)).toContain('*** Ask Margaret about it\n')
+    await gotoSection(page, 'Library')
+    await expect(page.locator('.block-editor-input', { hasText: /^Margaret$/ })).toBeVisible()
+    expect(org(ws.dir)).toContain(ORPHAN)
+  } finally {
+    await ws.close()
+  }
+})
