@@ -10,7 +10,7 @@
 
 import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type FieldOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type SetFieldReceipt, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, now } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
-import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import { createBlock, setBlockNote } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
 import { statement } from '../db/statements.js'
@@ -26,7 +26,7 @@ import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { setFieldOnBlocksSteps, undoSetFieldOnBlocksSteps } from './selection-fields.js'
 import { copyRowsAt } from './paste-rows.js'
 import { makeDrawnCopy } from './drawn-template.js'
-import { setBlockKind } from './search.js'
+import { writeTextOfKind } from './typed-formula.js'
 import { deferredAsTheyStand, takeRelabelReceipt } from './labels.js'
 import { restoreTaskFields, setTaskState } from './task-state.js'
 
@@ -334,12 +334,14 @@ function applyText(ctx: Ctx, op: TextOp): RelabelReceipt | null {
   // The row's kind changes with its text, as one write (a formula made or
   // unmade, FX2): refused whole when the row's kind moved since the window read it.
   // Its labels follow once, with the text, from the name under the kind it had (#1730).
-  if (op.rowKind !== undefined) {
-    if (kind !== op.rowKind.before) throw AppError.invalidInput(`The row's kind changed since the edit was made: ${op.blockId}`)
-    setBlockKind(ctx, op.blockId, op.rowKind.after, { labels: 'keep' })
-  }
+  if (op.rowKind !== undefined && kind !== op.rowKind.before) throw AppError.invalidInput(`The row's kind changed since the edit was made: ${op.blockId}`)
   const labels = op.keepLabels === true ? 'keep' : 'now'
-  updateBlock(ctx, op.blockId, op.content, null, { at: op.at, labels, kindBefore: kind, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
+  const after = op.rowKind === undefined ? kind : op.rowKind.after
+  writeTextOfKind(
+    ctx,
+    { id: op.blockId, text: op.content, type: null, kind: { before: kind, after } },
+    { at: op.at, labels, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) },
+  )
   // Taken here, so the answer is the one way it reaches the step.
   return takeRelabelReceipt(ctx.db, op.blockId)
 }

@@ -10,6 +10,7 @@
 // docs/plans/fx6-nodes-and-lists.md D31).
 
 import { CODE_KIND, FORMULA_KIND, formulaOptionsOfNumbers, formulaShown, formulaShownText, shownInlineBody, type KeptFormula } from '@aleph/shared'
+import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { firstFormulaChild } from './field-formula.js'
 import { fieldValueForConnection } from './formula-fields.js'
@@ -20,17 +21,28 @@ import { typedWhileBuilding } from './built-rows.js'
 import { stripOrgLinks } from './org-links.js'
 
 /**
+ * Where a formula goes, for the guide and for add_nodes: an app that keeps
+ * the guide from its model still shows it each tool's description. Asked for
+ * a formula summing a node's child nodes, Claude Desktop put it at the end
+ * of the day (backlog #2282).
+ */
+export const FORMULA_PLACE =
+  'ABOVE covers the nodes before the formula under the same parent, and CHILDREN the formula’s own child nodes. So a formula that sums a node’s child nodes goes under that node, as its last child: the parent is that node, never the day or the node it sits under.'
+
+/**
  * A formula node's result as an app reads it: its value as Aleph shows it, a
  * list in words; its error with the token and words Aleph shows; or that it
- * is still being worked out. Nothing for any other node. With `textOf`, a
+ * is still being worked out, as one just written is until the keeper hears
+ * of it (backlog #2282). Nothing for any other node. With `textOf`, a
  * node's text as the app reads it, a formula whose value is a list gives its
  * items too (D31): the first 200, nodes by id and text, plain values as text,
  * and in `more` how many follow them. A row its tag builds gives its typed
  * text, beside the text the tag's formula builds (docs/plans/built-text.md).
  */
-export function formulaOf(ctx: Ctx, id: string, textOf?: (node: string) => string): Record<string, unknown> {
+export function formulaOf(ctx: Ctx, block: { id: string; kind?: string | null }, textOf?: (node: string) => string): Record<string, unknown> {
+  const { id } = block
   const keeper = ctx.formulas
-  if (keeper?.isFormula(id) !== true) return typedOf(ctx, id)
+  if (keeper?.isFormula(id) !== true) return keeper !== undefined && block.kind === FORMULA_KIND ? { calculating: true } : typedOf(ctx, id)
   const shown = keeper.snapshotOf([id]).get(id)
   if (shown === undefined) return { calculating: true }
   if (shown.error !== undefined) return { error: shown.error }
@@ -38,6 +50,16 @@ export function formulaOf(ctx: Ctx, id: string, textOf?: (node: string) => strin
   if (textOf === undefined || list === null) return { value: shown.value }
   const items = list.of === 'nodes' ? list.ids.map((node) => ({ id: node, text: textOf(node) })) : list.items
   return { value: shown.value, items, ...(list.more > 0 ? { more: list.more } : {}) }
+}
+
+/**
+ * `formulaOf` for a node in a listing. A slow formula that waits for a pause
+ * in the writing (`formula-late.ts`) says it is still being worked out here,
+ * where a read of its own page works it out: a listing of many would hold
+ * the app while it worked each one out.
+ */
+export function formulaInList(ctx: Ctx, block: { id: string; kind?: string | null }): Record<string, unknown> {
+  return ctx.formulas?.late.has(block.id) === true ? { calculating: true } : formulaOf(ctx, block)
 }
 
 /** A row its tag builds: the text typed in it, its links as their names, as read_node gives a node's text. */
@@ -69,7 +91,8 @@ export function inlineFormulasOf(ctx: Ctx, block: { id: string; content: string;
 
 /** A value that is a formula, as read_node lists it among a property's values: its result as text, else its error or that it is being worked out; undefined for a value that is no formula. */
 export function formulaValueForApp(ctx: Ctx, valueBlock: string): unknown {
-  const read = formulaOf(ctx, valueBlock)
+  const kind = statement(ctx.db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(valueBlock) as string | null | undefined
+  const read = formulaOf(ctx, { id: valueBlock, kind: kind ?? null })
   if (!('value' in read || 'error' in read || 'calculating' in read)) return undefined
   return 'value' in read ? read['value'] : read
 }
