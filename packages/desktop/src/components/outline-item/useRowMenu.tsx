@@ -10,6 +10,7 @@ import { forgetLinkPreview } from '../../lib/ipc.js'
 import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
 import { menuPropertyTargets } from '../../lib/selection-rows.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
+import { atSharedHome } from '../../hooks/place-shared.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { useWebLinkMenu } from '../../hooks/useWebLinkMenu.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -166,8 +167,10 @@ export function useRowMenu(
     setMenuPos(null)
   }, [setMenuPos])
   // `move to…` needs a placement to move: a property value has none, and
-  // protected blocks stay where they are.
-  const movablePlacement = decoration.structural && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
+  // protected blocks stay where they are. A row at a shared node's home, as
+  // Network lists it, offers it too, to place the node (`useMoveTo`).
+  const movablePlacement =
+    (decoration.structural || atSharedHome(item.placement?.parentId)) && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
   // A year or a month holds its days, and no delete takes it (#1871).
   const canDelete = !PROTECTED_IDS.has(item.block.id) && decoration.frame !== true && rowGestures?.canDelete !== false
   // A pin in the sidebar is the node's place under Pinned: Unpin takes it

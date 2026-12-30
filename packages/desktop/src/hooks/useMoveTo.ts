@@ -1,11 +1,13 @@
 import { useCallback } from 'react'
 import { type Placement, nowDate } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { keyAt } from '../lib/new-row.js'
-import { recordMovePlacement } from '../services/history/index.js'
+import { historyStore, recordMovePlacement } from '../services/history/index.js'
 import { nameLastDestination, rememberAction } from '../lib/last-action.js'
 import { formatBlockLabel } from '../lib/calendar.js'
+import { atSharedHome, placeFromHome, placeRowsFromHome } from './place-shared.js'
 
 /**
  * Repeat does a Move to… again (backlog #144): remembers the destination as
@@ -19,25 +21,55 @@ export function rememberMoveTo(destinationId: string): void {
   )
 }
 
+/** Opens the page a node was placed in, for a toast's Show. */
+function useShowPage(): (blockId: string) => void {
+  const { jumpToBlock } = useNavigationContext()
+  return useCallback((blockId) => { void jumpToBlock(blockId, 'link') }, [jumpToBlock])
+}
+
 /**
  * `move to…` (O2, [126]): send a row's placement to the end of another
  * block's children, as one undoable step. The main process refuses a
  * destination inside the block itself; the promise rejects with its error.
+ * A row at a shared node's home stays there, and its node gets one more place
+ * at the destination (docs/plans/network-1-people.md, 1b.2).
  */
 export function useMoveTo(): (placement: Placement, destinationId: string) => Promise<void> {
   const { bump } = useDataVersion()
+  const open = useShowPage()
   return useCallback(async (placement, destinationId) => {
-    const position = await keyAt(destinationId, { end: 'last' })
-    await recordMovePlacement(
-      placement.id,
-      placement.parentId,
-      placement.position,
-      destinationId,
-      position,
-    )
+    if (atSharedHome(placement.parentId)) await placeFromHome(placement.blockId, destinationId, open)
+    else {
+      const position = await keyAt(destinationId, { end: 'last' })
+      await recordMovePlacement(
+        placement.id,
+        placement.parentId,
+        placement.position,
+        destinationId,
+        position,
+      )
+    }
     rememberMoveTo(destinationId)
     bump()
-  }, [bump])
+  }, [bump, open])
+}
+
+/**
+ * Move to… on a selection whose rows all stand at a shared node's home, as
+ * Network's do: each node is placed at the destination, as one undo step, and
+ * none is moved. False for any other selection, which the caller moves.
+ */
+export function usePlaceSelection(): (
+  rows: ReadonlyArray<{ blockId: string | null; parentBlockId: string | null }>,
+  destinationId: string,
+) => Promise<boolean> {
+  const open = useShowPage()
+  return useCallback(async (rows, destinationId) => {
+    if (!rows.every((row) => atSharedHome(row.parentBlockId))) return false
+    const nodes = rows.flatMap((row) => (row.blockId === null ? [] : [row.blockId]))
+    await historyStore.batch('drop-clones', () => placeRowsFromHome(nodes, destinationId, open), nodes[0] ?? null)
+    return true
+  }, [open])
 }
 
 /**
