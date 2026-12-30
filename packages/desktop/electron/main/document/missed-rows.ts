@@ -69,7 +69,7 @@ export function followRebuild(db: Database, store: BucketStore, dropped: Dropped
   const waits = waiting.length > 0 || store.meta(TAKING_META) !== null ? new Set(waiting) : null
   const missed = dropped.missed === undefined ? { back: [], loose: [] } : bringBackMissed(db, store, dropped.missed, now, waits)
   if (waits !== null) return missed.back
-  const named = missed.loose.length === 0 ? dropped : { blocks: [...dropped.blocks, ...missed.loose], lists: dropped.lists }
+  const named = missed.loose.length === 0 ? dropped : { ...dropped, blocks: [...dropped.blocks, ...missed.loose] }
   nameDropped(db, namedWhileWaiting(store, named))
   return missed.back
 }
@@ -162,17 +162,29 @@ function mergedLists(at: Into, missed: Missed, coming: Set<string>, records: Rea
 }
 
 /**
- * `coming` written into the index through the applier, with `merged`'s lists and their own settings rows. Then the
- * bindings of each tag among them, and of each tag whose Fields list took a field back, which the document keeps
- * by the tag's id and the index by its name: they go once the tag's row is in. Gives the blocks it put in a list or
- * took out of one.
+ * The days among `merged`'s parents that the index lacks, which the applier makes from their date (`isDay`) as their
+ * list lands: the record keeps no record of a day the files leave out, such as one in the Trash, so none is among
+ * the blocks coming back, and only its trash row says where it stands (#2126).
  */
-function writeBack(at: Into, coming: ReadonlySet<string>, merged: ReadonlyMap<string, DocumentEntry[]>, now: number): string[] {
+function madeDays(db: Database, merged: ReadonlyMap<string, DocumentEntry[]>): string[] {
+  const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
+  return [...merged.keys()].filter((id) => isDay(id) && held.get(id) === undefined)
+}
+
+/**
+ * `coming` written into the index through the applier, with `merged`'s lists and their own settings rows, and the
+ * trash rows of the days it makes (`days`). Then the bindings of each tag among them, and of each tag whose Fields
+ * list took a field back, which the document keeps by the tag's id and the index by its name: they go once the tag's
+ * row is in. Gives the blocks it put in a list or took out of one.
+ */
+function writeBack(at: Into, coming: ReadonlySet<string>, merged: ReadonlyMap<string, DocumentEntry[]>, now: number, days: readonly string[]): string[] {
   const { db, store, reader } = at
   const names = noNames()
   for (const id of coming) names.records.add(id)
   for (const parent of merged.keys()) names.lists.add(parent)
   for (const table of OWN_SETTINGS) names.settings.set(table.table, new Set(coming))
+  // A day trashed whole comes back in the Trash: before, it came back out of it, and the other computer, which held it there, left it out of the record (#1944's case).
+  for (const id of days) names.settings.get('trash')?.add(id)
   const applier = new Applier(db, reader, new MergedSide(store, merged))
   const { placed } = applier.apply(names, now)
   const underTags = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?', { pluck: true })
@@ -210,7 +222,7 @@ function bringBackMissed(
   reader.begin()
   const at: Into = { db, store, reader, side: new DocumentSide(store) }
   const merged = mergedLists(at, missed, coming, records)
-  const placed = writeBack(at, coming, merged, now)
+  const placed = writeBack(at, coming, merged, now, madeDays(db, merged))
   if (waits === null) {
     // A row whose every place the files took away for good: to the Trash, filed in the Library.
     trashUnplaced(db, [...coming])

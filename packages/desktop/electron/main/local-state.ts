@@ -44,6 +44,8 @@ export interface LocalState extends LocalCopies {
   orgRecords?: ReadonlyMap<string, OrgFileRecord>
   /** The blocks it held: a rebuild names for the shared record those the new index lacks (#2031). None from no old index. */
   blocks?: readonly string[]
+  /** The blocks its Trash held at their root: a rebuild names for the shared record those the new index holds out of it (#2126). None from no old index. */
+  trashed?: readonly string[]
   /** Whether it held an edit the files lack (`org_file_state.dirty`), as a crash within a second of a write leaves it. */
   dirty?: boolean
 }
@@ -65,6 +67,7 @@ export function readLocalState(db: Database): LocalState | null {
       orgFiles: readOrgFilesIfAny(db),
       orgRecords: readOrgRecordsIfAny(db),
       blocks: db.prepare('SELECT id FROM blocks').pluck().all() as string[],
+      trashed: readTrashRootsIfAny(db),
       dirty: readDirtyIfAny(db),
     }
   } catch (err) {
@@ -109,6 +112,12 @@ function readOrgRecordsIfAny(db: Database): ReadonlyMap<string, OrgFileRecord> {
   return has ? readOrgFileRecords(db) : new Map()
 }
 
+/** The blocks an index's Trash held at their root, when it is one that records the root (#2126). */
+function readTrashRootsIfAny(db: Database): string[] {
+  const has = db.prepare("SELECT 1 FROM pragma_table_info('trash') WHERE name = 'root_id'").pluck().get() !== undefined
+  return has ? trashRoots(db) : []
+}
+
 /** Whether an index held an edit the files lack, when it is one that records it (`org_file_state`). */
 function readDirtyIfAny(db: Database): boolean {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'org_file_state'").pluck().get() !== undefined
@@ -124,14 +133,26 @@ function readDirtyIfAny(db: Database): boolean {
  * rebuild can't vouch for the rest (`lastWriteIds`). Those the last write
  * lacked are no drop: the files missed them (`missed`, #2050), and the
  * session brings them back from the record (`followRebuild`).
+ *
+ * The document reads the rebuilt index again by what it holds: the lists it
+ * holds rows in and the trash rows it holds (#2126). So the lists named also
+ * hold every list the index before held rows in and `db` holds none in
+ * (`emptied`), because a row moved out of a list it was alone in stayed there
+ * in the record. And `untrashed` names each block the index before held in
+ * the Trash, at its root, that `db` holds out of it, because the record kept
+ * a delete the files no longer hold. Both are named whatever `written` holds:
+ * they are read once what the files missed is back.
  */
-export function droppedBy(db: Database, was: Pick<LocalState, 'blocks' | 'placements'>, written: ReadonlySet<string> | null = null): Dropped {
+export function droppedBy(db: Database, was: Pick<LocalState, 'blocks' | 'placements' | 'trashed'>, written: ReadonlySet<string> | null = null): Dropped {
   const before = was.blocks ?? []
   if (before.length === 0) return { blocks: [], lists: [] }
   const held = new Set(db.prepare('SELECT id FROM blocks').pluck().all() as string[])
   const lost = before.filter((id) => !held.has(id))
   const blocks = written === null ? lost : lost.filter((id) => written.has(id))
-  const dropped: Dropped = { blocks, lists: listsHolding(was.placements, blocks) }
+  const dropped: Dropped = { blocks, lists: [...new Set([...listsHolding(was.placements, blocks), ...emptied(db, was.placements)])] }
+  const roots = new Set(trashRoots(db))
+  const untrashed = (was.trashed ?? []).filter((id) => held.has(id) && !roots.has(id))
+  if (untrashed.length > 0) dropped.untrashed = untrashed
   const missed = written === null ? [] : lost.filter((id) => !written.has(id))
   return missed.length === 0 ? dropped : { ...dropped, missed: missedOf(was.placements, missed) }
 }
@@ -142,6 +163,17 @@ function listsHolding(placements: LocalState['placements'], ids: readonly string
   return [...new Set(placements.flatMap((p) => (of.has(p.block_id) && p.parent_id !== null ? [p.parent_id] : [])))]
 }
 
+/** The blocks `db`'s Trash holds at their root, as the record keeps its trash rows. */
+function trashRoots(db: Database): string[] {
+  return db.prepare('SELECT block_id FROM trash WHERE root_id IS NULL').pluck().all() as string[]
+}
+
+/** The parents `placements` place a row under that `db` places none under (#2126). */
+function emptied(db: Database, placements: LocalState['placements']): string[] {
+  const holding = new Set(db.prepare('SELECT DISTINCT parent_id FROM placements WHERE parent_id IS NOT NULL').pluck().all() as string[])
+  return [...new Set(placements.flatMap((p) => (p.parent_id === null || holding.has(p.parent_id) ? [] : [p.parent_id])))]
+}
+
 /** What the files missed, by whether the index before the rebuild placed each, with the lists the placed ones stood in. */
 function missedOf(placements: LocalState['placements'], ids: readonly string[]): Missed {
   const placedIds = new Set(placements.flatMap((p) => (p.parent_id === null ? [] : [p.block_id])))
@@ -149,11 +181,12 @@ function missedOf(placements: LocalState['placements'], ids: readonly string[]):
   return { placed, lists: listsHolding(placements, placed), unplaced: ids.filter((id) => !placedIds.has(id)) }
 }
 
-/** The blocks an open index holds and their placements: what `droppedBy` reads of the index a swap lets go (#2031). */
-export function heldBy(db: Database): Pick<LocalState, 'blocks' | 'placements'> {
+/** The blocks an open index holds, their placements and its Trash's roots: what `droppedBy` reads of the index a swap lets go (#2031, #2126). */
+export function heldBy(db: Database): Pick<LocalState, 'blocks' | 'placements' | 'trashed'> {
   return {
     blocks: db.prepare('SELECT id FROM blocks').pluck().all() as string[],
     placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
+    trashed: trashRoots(db),
   }
 }
 

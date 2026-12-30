@@ -153,13 +153,18 @@ export function settled(d: Device): void {
 
 /** Each takes the other's, and what that writes back, until neither writes. */
 export function exchange(both: readonly Device[]): void {
-  for (let pass = 0; pass < 6; pass++) {
+  if (roundsToRest(both, 6) === 6) throw new Error('the devices still write after six passes')
+}
+
+/** Each takes the other's, round by round, for at most `most` rounds: how many rounds wrote before both rest (#2126). */
+export function roundsToRest(both: readonly Device[], most = 8): number {
+  for (let round = 0; round < most; round++) {
     let wrote = false
     for (const d of both) if (d.doc.take() !== null) wrote = true
     for (const d of both) settled(d)
-    if (!wrote) return
+    if (!wrote) return round
   }
-  throw new Error('the devices still write after six passes')
+  return most
 }
 
 /**

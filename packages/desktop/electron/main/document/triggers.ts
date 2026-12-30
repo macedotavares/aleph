@@ -241,7 +241,10 @@ export function joinChanges(into: DocumentChanges, more: DocumentChanges): void 
  */
 export interface Dropped {
   blocks: readonly string[]
+  /** The lists those stood in, and every list the index before held rows in and the rebuilt one holds none in (#2126). */
   lists: readonly string[]
+  /** The blocks the index before held in the Trash, at its root, that the rebuilt one holds out of it: their trash rows go (#2126). */
+  untrashed?: readonly string[]
   /** What the files missed, which is no drop (#2050). */
   missed?: Missed
 }
@@ -267,16 +270,18 @@ export interface Missed {
  * trigger watched, so the record kept what the rebuild built the index
  * without, of what the index before it held (#2016, #2031). Each block's
  * record and trash row, its own list and the lists it stood in go once the
- * index holds none of them. A connection with no triggers installed names
+ * index holds none of them, and so does each trash row it holds no more of a
+ * block it holds (#2126). A connection with no triggers installed names
  * nothing.
  */
 export function nameDropped(db: Database, dropped: Dropped): void {
-  if (dropped.blocks.length === 0 && dropped.lists.length === 0) return
+  if (dropped.blocks.length === 0 && dropped.lists.length === 0 && (dropped.untrashed?.length ?? 0) === 0) return
   if (db.prepare(`SELECT 1 FROM temp.sqlite_master WHERE type = 'table' AND name = 'document_change'`).get() === undefined) return
   const name = db.prepare(`INSERT OR IGNORE INTO ${TABLE} (kind, id) VALUES (?, ?)`)
   db.transaction(() => {
     for (const id of dropped.blocks) for (const kind of ['block', 's:trash', 'list']) name.run(kind, id)
     for (const parent of dropped.lists) name.run('list', parent)
+    for (const id of dropped.untrashed ?? []) name.run('s:trash', id)
   })()
 }
 

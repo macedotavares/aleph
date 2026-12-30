@@ -22,6 +22,7 @@ import { createBlock } from './services/block-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { trashBlock } from './services/trash.js'
 import { lastWrittenDir } from './workspace-folder.js'
+import { TRASH_FILE } from './workspace-trash.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { removed } from '../../test-support/reload-harness.js'
 import { evict } from '../../test-support/icloud-placeholders.js'
@@ -42,6 +43,11 @@ const october = (id: string) => drawer(id).replace('2026-09-29 Tue', '2026-10-05
 /** ORG with a Library page of October holding one row: a month file in `library/`. */
 const WITH_MONTH = `${ORG}** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page of October\n${october(PAGE)}**** Buy oat milk\n${october(ROW)}`
 const MONTH = join('library', '2026-10.org')
+/** ORG with "A note worth keeping" as the only row under "Another note". */
+const UNDER_ANOTHER = ORG.replace(
+  `*** A note worth keeping\n${drawer(NOTE)}*** Another note\n${drawer(ANOTHER)}`,
+  `*** Another note\n${drawer(ANOTHER)}**** A note worth keeping\n${drawer(NOTE)}`,
+)
 
 /** A workspace folder written from `text`, and its index's folder: `org` is its home.org (EA12a). */
 function withDirs<T>(fn: (dir: string, org: string) => T, text = ORG): T {
@@ -115,6 +121,37 @@ describe("an open's rebuild names what the old index held and the new one lacks 
       // The files missed it, and the record brings it back (#2050).
       expect(opened.dropped?.missed?.placed).toContain(typed)
       expect(opened.dropped?.missed?.lists).toContain(HOME_ID)
+      opened.db.close()
+    })
+  })
+
+  it('a list the files emptied outside Aleph while it was closed is named, with no block dropped (#2126)', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      // The only row under "Another note" moved back under Home in another editor.
+      writeFileSync(org, ORG)
+      const opened = openWorkspaceIndex(dir, dirname(org), options({ rebuild: true }))
+      if (!opened.ok) throw opened.error
+      expect(opened.dropped?.blocks).toEqual([])
+      expect(opened.dropped?.lists).toEqual([ANOTHER])
+      opened.db.close()
+    }, UNDER_ANOTHER)
+  })
+
+  it('a row put back outside Aleph while it was closed is named as out of the Trash, with no block dropped (#2126)', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      trashBlock(marking(first), NOTE)
+      first.close()
+      // The open after the trash writes the trash file.
+      open(dir, org, options()).db.close()
+      // Another editor puts the note back and empties the trash file.
+      writeFileSync(org, ORG)
+      writeFileSync(join(dirname(org), TRASH_FILE), '')
+      const opened = openWorkspaceIndex(dir, dirname(org), options({ rebuild: true }))
+      if (!opened.ok) throw opened.error
+      expect(opened.dropped?.blocks).toEqual([])
+      expect(opened.dropped?.untrashed).toEqual([NOTE])
       opened.db.close()
     })
   })

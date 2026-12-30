@@ -18,7 +18,18 @@ import { createPlacement, movePlacement } from '../services/placement-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import { idsIn } from '../local-state.js'
 import { documentState } from './test-support.js'
-import { exchange, indexHolds, loadsAsSaved, rebuiltFrom, recordsOnly, savedTexts, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import {
+  exchange,
+  indexHolds,
+  loadsAsSaved,
+  rebuiltFrom,
+  recordsOnly,
+  roundsToRest,
+  savedTexts,
+  settled,
+  withDevices,
+  type Device,
+} from '../../../test-support/devices.js'
 import { removed } from '../../../test-support/reload-harness.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { VALUE_GESTURES } from '../../../test-support/values-left.js'
@@ -181,7 +192,7 @@ describe('the rows the files missed come back after a rebuild on the computer th
         exchange([a, b])
         const lastWrite = savedTexts(a)
         const row = createBlock(b.ctx, 'This week', null, HOME, positionAfterLast(b.ctx.db, HOME)).block.id
-        // A row of its own stays under it: with none, the list the rebuild empties is never read again (#2126).
+        // A row of its own stays under it; with none, `devices-rebuild-settles.test.ts` holds it (#2126).
         createBlock(b.ctx, 'Water the ferns', null, row, positionAfterLast(b.ctx.db, row))
         movePlacement(b.ctx, placementIn(b, heading, HOME), row, positionAfterLast(b.ctx.db, row))
         settled(b)
@@ -219,9 +230,9 @@ describe('the rows the files missed come back after a rebuild on the computer th
 // A case that starts from a row only the writer's own load makes has nothing to start from on the other computer.
 const LEFT_OUT = ['after a value takes children, loses them, and is shared']
 
-describe('what comes back is what a load of the files the next save writes reads (#2050)', () => {
+describe('what comes back is what a load of the files the next save writes reads, and both computers rest (#2050, #2126)', () => {
   it.each(SCENARIOS.filter(([name]) => !LEFT_OUT.some((start) => name.startsWith(start))))(
-    "after the writer's case %s on the other computer, and a crash, the files read back as the index",
+    "after the writer's case %s on the other computer, and a crash, the files read back as the index and both computers rest",
     async (_name, run) => {
       await withDevices(
         (a, b) => {
@@ -238,6 +249,8 @@ describe('what comes back is what a load of the files the next save writes reads
           crashed(a, lastWrite)
           // A tag's bindings and the Library's filing among them (#2050).
           expect(loadsAsSaved(a.ctx.db).filter((line) => !taken.has(line))).toEqual([])
+          // A day emptied, trashed or brought back among them (#2126).
+          expect(roundsToRest([a, b]), 'rounds before both rest').toBeLessThanOrEqual(2)
         },
         [true, false],
       )

@@ -148,7 +148,9 @@ export type OpenedWorkspace =
       heldBack?: boolean
       /**
        * What a rebuild built the index without that the index before it left
-       * out of the files (#2016): the session names it for the shared record.
+       * out of the files (#2016), with the lists it emptied and the trash
+       * rows it left out of blocks it holds (#2126): the session names it for
+       * the shared record.
        */
       dropped?: Dropped
       /**
@@ -415,7 +417,7 @@ function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, { 
     ...(builtBy === undefined ? {} : { builtBy }),
     leftOut: run.left,
     ...(heldBack === true ? { heldBack } : {}),
-    ...(dropped === undefined || (dropped.blocks.length === 0 && dropped.missed === undefined) ? {} : { dropped }),
+    ...(dropped === undefined || (dropped.blocks.length === 0 && dropped.lists.length === 0 && dropped.untrashed === undefined && dropped.missed === undefined) ? {} : { dropped }),
     unread: run.unread,
   }
 }
