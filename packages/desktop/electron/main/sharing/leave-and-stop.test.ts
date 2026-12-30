@@ -189,6 +189,9 @@ describe('Ana deletes the trip plan she shares', () => {
     HANDLERS['restore_block']?.(a.ctx, { blockId: TRIP })
     expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
     expect(await a.service.network({ do: 'share', node: TRIP, person: cai.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
+    // The node names them at once, by the cards they wrote in it before: Ana's Share window needs no answer from them to say who they are.
+    const cards = a.service.peek(TRIP)?.document.members() ?? new Map<string, { profile: { name?: string } }>()
+    expect([bea.key, cai.key].map((key) => cards.get(key)?.profile.name)).toEqual(['Bea Sousa', 'Cai Reis'])
     // Bea holds no handle here, so her Aleph keeps no line up for a copy: it asks at its next start.
     const b2 = await startedAgain(b)
     await until('Bea’s copy is live again', () => heldAs(b2)?.state === 'open' && b2.service.peek(TRIP)?.writing() !== null)

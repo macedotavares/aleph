@@ -147,6 +147,7 @@ export class SharingService {
     deps: () => this.deps,
     indexDir: () => this.attached?.indexDir ?? null,
     client: (relay) => this.client(relay),
+    people: () => this.attached?.people ?? null,
   })
 
   constructor(private readonly deps: SharingDeps) {

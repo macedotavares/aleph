@@ -33,6 +33,7 @@ import { membersNow, timeOver, type EndingAction } from './network.js'
 import { nodeDir, removeNodeFiles } from './node-store.js'
 import type { LiveNode } from './node.js'
 import { Outbox } from './outbox.js'
+import type { People } from './people.js'
 import type { RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
 import { removeMembers } from './removal.js'
@@ -63,6 +64,8 @@ export interface EndingsHost {
   /** The open workspace's folder in app data, and the line to a relay, for what the relay is still owed (`outbox.ts`). */
   indexDir: () => string | null
   client: (relay: string) => RelayClient
+  /** The people this person met, where a workspace is open: a stop keeps the cards its node held (`People.keepCard`). */
+  people: () => People | null
 }
 
 const refused = (reason: NetworkFailure): NetworkAnswer => ({ ok: false, reason })
@@ -177,6 +180,7 @@ export class Endings {
     })
     // Nothing is kept for the relay of a node that went from this computer meanwhile.
     if (owed === null || !host.release(node)) return refused('failed')
+    for (const [person, card] of node.document.members()) host.people()?.keepCard(person, card)
     // Kept with the removals: a computer that stops before the lines below ran finishes them at its next start (`finish`).
     this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed, stop: { node: id, trash } })
     // What the windows typed last reaches the index before the rows are the owner's own.
