@@ -6,6 +6,8 @@ import { Button } from '../buttons/Button.js'
 import { EmptyState } from '../EmptyState.js'
 import { pointerMoved } from '../../lib/pointer-moved.js'
 import { leaveAsCopy } from '../../lib/overlay-motion.js'
+import { useHeldPick, type PickKey } from '../../hooks/useHeldPick.js'
+import { afterPause } from '../../lib/typing-pause.js'
 
 // The map's search (docs/plans/map-section.md, part 4): a field at the map's
 // top left. Your places come first, at once, matched by the rule every
@@ -99,7 +101,7 @@ export function MapSearch({
   useEffect(() => {
     if (world !== 'on' || q === '') return
     let live = true
-    const timer = window.setTimeout(() => {
+    const off = afterPause(() => {
       void searchWorld(q, near()).then(
         (places) => { if (live) setFound({ query: q, places }) },
         () => { if (live) setFound({ query: q, places: [] }) },
@@ -107,7 +109,7 @@ export function MapSearch({
     }, WORLD_PAUSE_MS)
     return () => {
       live = false
-      window.clearTimeout(timer)
+      off()
     }
   }, [q, world, near])
   const worldPlaces = found !== null && found.query === q ? found.places : null
@@ -131,7 +133,7 @@ export function MapSearch({
     onPick(picked)
   }
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const listKey = (e: PickKey | React.KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setOpen(true)
@@ -151,6 +153,11 @@ export function MapSearch({
       }
     }
   }
+
+  // With none of your places by that name, Enter waits for the world's
+  // answer (`useHeldPick`).
+  const behind = world === 'on' && q !== '' && yours.length === 0 && worldPlaces === null
+  const hold = useHeldPick({ query: q, behind, onKey: listKey })
 
   const showWorld = world !== 'off' && q !== ''
   return (
@@ -174,7 +181,9 @@ export function MapSearch({
           setOpen(true)
         }}
         onFocus={() => { setOpen(true) }}
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) => {
+          if (!hold(e)) listKey(e)
+        }}
       />
       {open && q !== '' && (
         <ResultsList>

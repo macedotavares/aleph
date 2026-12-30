@@ -14,6 +14,7 @@ import {
 } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
+import { hurryPauses } from '../lib/typing-pause.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useSearchBlocks, useSearchBlocksRead } from '../hooks/useSearchBlocks.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -866,8 +867,11 @@ function PropertyValueRow({
       ) {
         e.preventDefault()
         setEnterWaits(true)
+        hurryPauses()
         return true
       }
+      // Escape drops a waiting Enter, with a list showing or none yet.
+      if (e.key === 'Escape') setEnterWaits(false)
       if (!suggestOpen(row)) return false
       const to = arrowIndex(e.key, selectedSuggestIndex, firstIndex, lastIndex, true)
       if (to !== null) {
@@ -883,7 +887,6 @@ function PropertyValueRow({
       }
       if (e.key === 'Escape') {
         e.preventDefault()
-        setEnterWaits(false)
         setIsFocused(false)
         return true
       }

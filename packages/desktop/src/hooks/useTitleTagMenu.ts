@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { enterTakesTag } from '../lib/trigger-query.js'
 import { useTagMatches } from './useTagMatches.js'
+import { useHeldPick, type PickKey } from './useHeldPick.js'
 
 /**
  * The hoisted title's `#` menu (docs/plans/split-outliner.md, seam 2): the
@@ -14,44 +15,43 @@ export function useTitleTagMenu() {
   const [tagWordStart, setTagWordStart] = useState(true)
   const tagAnchorRef = useRef<number>(-1)
   // As a row's menu: no pick after a `#` inside a word with nothing typed.
-  const { tagResults, enterTag, selectedTagIndex, setSelectedTagIndex } = useTagMatches(tagQuery, tagWordStart)
+  const { tagResults, tagsBehind, enterTag, selectedTagIndex, setSelectedTagIndex } = useTagMatches(tagQuery, tagWordStart)
+  const acts = useRef<{ apply: (tag: string) => Promise<void>; create: () => void } | null>(null)
 
   const closeTag = useCallback(() => {
     setTagQuery(null)
     tagAnchorRef.current = -1
   }, [])
 
+  const listKey = (e: PickKey | React.KeyboardEvent): unknown => {
+    if (e.key === 'ArrowDown') setSelectedTagIndex((i) => Math.min(i + 1, tagResults.length - 1))
+    else if (e.key === 'ArrowUp') setSelectedTagIndex((i) => Math.max(i - 1, -1))
+    else if (acts.current !== null) return enterTag(acts.current.apply, acts.current.create)
+    return undefined
+  }
+  const hold = useHeldPick({ query: tagQuery, behind: tagsBehind, onKey: listKey })
+
   // The menu's keys, ahead of the title's own: true when the menu took the key.
-  const menuKey = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>, apply: (tag: string) => Promise<void>, create: () => void): boolean => {
-      // Tag autocomplete navigation takes priority over default key handling.
-      if (tagQuery !== null) {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          closeTag()
-          return true
-        }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          setSelectedTagIndex((i) => Math.min(i + 1, tagResults.length - 1))
-          return true
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          setSelectedTagIndex((i) => Math.max(i - 1, -1))
-          return true
-        }
-        // Nothing typed and nothing highlighted: the title's own Enter, as a row's (`enterTakesTag`).
-        if (e.key === 'Enter' && enterTakesTag(tagQuery, selectedTagIndex)) {
-          e.preventDefault()
-          enterTag(selectedTagIndex, apply, create)
-          return true
-        }
+  const menuKey = (e: React.KeyboardEvent<HTMLDivElement>, apply: (tag: string) => Promise<void>, create: () => void): boolean => {
+    // Tag autocomplete navigation takes priority over default key handling.
+    if (tagQuery !== null) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeTag()
+        return true
       }
-      return false
-    },
-    [tagQuery, tagResults, selectedTagIndex, setSelectedTagIndex, enterTag, closeTag],
-  )
+      acts.current = { apply, create }
+      if (hold(e)) return true
+      // Nothing typed and nothing highlighted: the title's own Enter, as a row's (`enterTakesTag`).
+      const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp'
+      if (arrow || (e.key === 'Enter' && enterTakesTag(tagQuery, selectedTagIndex))) {
+        e.preventDefault()
+        listKey(e)
+        return true
+      }
+    }
+    return false
+  }
 
   return {
     tagQuery,

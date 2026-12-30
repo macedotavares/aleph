@@ -963,3 +963,26 @@ describe('a formula in a sentence (FX5 2.24)', () => {
     await settle()
   })
 })
+
+describe('Enter before the nodes have answered (backlog #2176)', () => {
+  it('waits for them, then puts in the match for what was typed', async () => {
+    type('=@Groceries')
+    expect(assist.key('Enter', false)).toBe(true)
+    // The pause ends with the Enter: the nodes are asked for at once.
+    expect(asked.map((a) => a.query)).toEqual(['Groceries'])
+    expect(serializeEditorDOM(el)).toBe('=@Groceries')
+    asked[0]?.answer.resolve([node(GROCERIES, 'Groceries')])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(serializeEditorDOM(el)).toBe(`=${formatOrgLink(GROCERIES, 'Groceries')}`)
+  })
+
+  it('is pressed again as the row’s own when nothing matches', async () => {
+    const pressed: string[] = []
+    el.addEventListener('keydown', (e) => pressed.push(e.key))
+    type('=@Nothing')
+    expect(assist.key('Enter', false)).toBe(true)
+    asked[0]?.answer.resolve([])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(pressed).toEqual(['Enter'])
+  })
+})
