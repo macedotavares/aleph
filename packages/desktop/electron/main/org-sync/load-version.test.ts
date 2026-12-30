@@ -223,7 +223,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 69 (backlog #2012): a value's label that is its node's name is stored empty when the name holds a file or a
 // web link too, read from a holder's line as the name's words or from a node written in full; before, such a label was
 // kept as the value's own. The corpus holds no such value, so the digest stays.
-const RECORDED = { version: 69, digest: 'd91ba66cd326dce0' }
+// It moves again without a raise with migration v74 (backlog #1855): `org_files_outside`, the mark each file last came
+// in with from outside Aleph. No file holds those marks, so a load leaves the table empty, which is the state an index
+// built again starts in.
+const RECORDED = { version: 69, digest: '6de125b713fec402' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
