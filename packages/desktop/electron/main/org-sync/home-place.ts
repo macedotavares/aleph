@@ -9,7 +9,7 @@ import { unplacedNodes } from '../services/shared-placed.js'
 
 /**
  * The blocks of the nodes someone else shared with this person, for one render: where each such block's heading goes,
- * and whether a block is one. They are read at the first ask (`theirsBlocks`), once a render.
+ * and whether a block is one. They are read at the first ask (`theirsBlocks`), once a save (`oneSave`).
  */
 export interface Theirs {
   /**
@@ -28,7 +28,7 @@ export interface Theirs {
 const NO_PLACE_IDS: ReadonlySet<string> = new Set(NO_PLACE)
 
 /** `Theirs` for one render of the index `db`: the blocks of the nodes someone else shared are read on its first ask, and kept. */
-export function theirsOf(db: Database): Theirs {
+function freshTheirs(db: Database): Theirs {
   let blocks: ReadonlyMap<string, string> | null = null
   const nodeOf = (id: string): string | undefined => (blocks ??= theirsBlocks(db)).get(id)
   return {
@@ -41,6 +41,42 @@ export function theirsOf(db: Database): Theirs {
     },
     holds: (id) => nodeOf(id) !== undefined,
   }
+}
+
+/** What a render reads of the nodes someone else shared: whose each block is, and whether the writer takes a place. */
+export interface RenderReads {
+  theirs: Theirs
+  /** Whether the writer takes a place (`writtenPlace`), with the unplaced nodes it read kept. */
+  written: (place: PlaceRow) => boolean
+}
+
+/** The reads every walk of the save under way takes, by index (`oneSave`). */
+const saves = new WeakMap<Database, RenderReads>()
+
+/**
+ * Runs `fn`, a save's render, with one `RenderReads` for every walk and file it makes of the index `db`: whose the
+ * nodes are is read once a save, at the first block that asks, and none at all by a save that meets no such block
+ * (docs/plans/network-1-people.md, 1b.1, Cost). A save inside another takes the outer one's. The answer goes when `fn`
+ * returns, so the next save reads again: a room or a shared block may change between saves, and a walk the writer
+ * keeps between them takes the save's reads afresh at each start (`IndexWalk.startWalk`).
+ */
+export function oneSave<T>(db: Database, fn: () => T): T {
+  if (saves.has(db)) return fn()
+  const theirs = freshTheirs(db)
+  saves.set(db, { theirs, written: writtenPlace(db, theirs) })
+  try {
+    return fn()
+  } finally {
+    saves.delete(db)
+  }
+}
+
+/** The reads of the save under way (`oneSave`), or a render's own outside one. */
+export function renderReads(db: Database): RenderReads {
+  const kept = saves.get(db)
+  if (kept !== undefined) return kept
+  const theirs = freshTheirs(db)
+  return { theirs, written: writtenPlace(db, theirs) }
 }
 
 /**
@@ -94,7 +130,7 @@ interface PlaceRow {
  * at the first place under the Shared node of a node someone else shared: a
  * workspace that holds none reads none.
  */
-export function writtenPlace(db: Database, theirs: Theirs): (place: PlaceRow) => boolean {
+function writtenPlace(db: Database, theirs: Theirs): (place: PlaceRow) => boolean {
   let unplaced: ReadonlySet<string> | null = null
   return (place) => {
     if (place.parent_id !== SHARED_BLOCK_ID && place.parent_id !== LIBRARY_BLOCK_ID) return true

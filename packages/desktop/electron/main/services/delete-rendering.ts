@@ -29,7 +29,18 @@ import { noteCopyTakenOut } from './template-declines.js'
 import { assertFramePlaceStays } from './calendar-blocks.js'
 import { askSharedPlaces, assertSharedRenderingGoes } from './shared-guard.js'
 
+/**
+ * Delete on the rendering `placementId`, in one transaction, as a selection's
+ * Delete takes each of its rows: the guard and the Library's rule then ask
+ * once what the workspace shares and whose its nodes are, which the
+ * transaction keeps (docs/plans/network-1-people.md, 1b.1, Cost). A refusal
+ * comes before any write, so it leaves the index as it was.
+ */
 export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering {
+  return ctx.db.transaction(() => deleteOne(ctx, placementId))()
+}
+
+function deleteOne(ctx: Ctx, placementId: string): DeletedRendering {
   const place = statement(ctx.db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
     | { block_id: string; parent_id: string | null }
     | undefined
@@ -85,8 +96,9 @@ export function deleteRenderings(ctx: Ctx, placementIds: readonly string[]): Arr
 
 /**
  * `deleteRenderings` as steps, a row a step, each row in a savepoint of its
- * own (EA15b part 3, `write-line.ts`): in one go for a selection of a few
- * rows, in slices from `LONG_ROWS` on.
+ * own, which `deleteRendering`'s transaction is inside another (EA15b part 3,
+ * `write-line.ts`): in one go for a selection of a few rows, in slices from
+ * `LONG_ROWS` on.
  */
 export function deleteRenderingsSteps(ctx: Ctx, placementIds: readonly string[]): WriteSteps<Array<DeletedRendering | null>> {
   function* steps(): Generator<number, Array<DeletedRendering | null>, void> {
@@ -94,7 +106,7 @@ export function deleteRenderingsSteps(ctx: Ctx, placementIds: readonly string[])
     const out: Array<DeletedRendering | null> = []
     askSharedPlaces(ctx, placementIds)
     for (const id of placementIds) {
-      out.push(there.get(id) === undefined ? null : ctx.db.transaction(() => deleteRendering(ctx, id))())
+      out.push(there.get(id) === undefined ? null : deleteRendering(ctx, id))
       yield out.length
     }
     return out

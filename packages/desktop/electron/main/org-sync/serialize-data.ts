@@ -43,7 +43,7 @@ import { deferredLabelsFrom } from '../services/labels.js'
 import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
-import { homeAmong, theirsOf, writtenPlace, type Theirs } from './home-place.js'
+import { homeAmong, renderReads, type Theirs } from './home-place.js'
 import { collectLinkedIds, collectQueryTargets } from './linked-targets.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
 import { firstLiveFieldHolder } from '../services/node-places.js'
@@ -244,7 +244,7 @@ export class SerializeModel {
 
   private globals: Globals | null = null
   private defIds = new Set<string>()
-  /** The blocks of the nodes someone else shared, read once a model at its first ask (`theirsOf`), from the read of its lists on. */
+  /** The blocks of the nodes someone else shared, read once a save at its first ask (`renderReads`), from the read of its lists on. */
   private theirs: Theirs = { home: () => null, holds: () => false }
 
   /** Reads trashed blocks' rows and child lists too: the trash file's model (`loadScope`). */
@@ -623,14 +623,15 @@ export class SerializeModel {
    */
   private readChildren(db: Database, parents: Set<string> | null): void {
     const lists = new Map<string, string[]>()
-    this.theirs = theirsOf(db)
+    const reads = renderReads(db)
+    this.theirs = reads.theirs
     for (const r of (statement(
       db,
       'SELECT p.parent_id, p.block_id FROM placements p ' +
         `WHERE ${this.withTrashed ? '1' : 'p.block_id NOT IN (SELECT block_id FROM trash)'} AND p.parent_id IS NOT NULL` +
         (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
         ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
-    ).all() as Array<{ parent_id: string; block_id: string }>).filter(writtenPlace(db, this.theirs))) {
+    ).all() as Array<{ parent_id: string; block_id: string }>).filter(reads.written)) {
       const list = lists.get(r.parent_id)
       if (list) list.push(r.block_id)
       else lists.set(r.parent_id, [r.block_id])
