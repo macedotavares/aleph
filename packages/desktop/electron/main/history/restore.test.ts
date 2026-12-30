@@ -628,7 +628,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C5: a typed value a property outside the page holds too is never written; a copy takes its place here', () => {
+  it('C5: a typed value a property outside the page holds too is never written; a copy takes its place here', () => {
     const version = index(HELD)
     const live = index(cut(HELD))
     const receipt = restoreVersion(live, version.db, FILM)
@@ -652,7 +652,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C7: a copy of a row copies the typed values in its properties, and the rows under them', () => {
+  it('C7: a copy of a row copies the typed values in its properties, and the rows under them', () => {
     const version = index(SHELVED)
     const live = index(retitled(SHELVED))
     restoreVersion(live, version.db, SHELF)
@@ -666,7 +666,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C8: a row held elsewhere whose typed value changed since comes back as a copy holding the version’s value', () => {
+  it('C8: a row held elsewhere whose typed value changed since comes back as a copy holding the version’s value', () => {
     const version = index(SHELVED)
     const live = index(cut(SHELVED))
     restoreVersion(live, version.db, SHELF)

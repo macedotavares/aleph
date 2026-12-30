@@ -680,7 +680,7 @@ describe('History and Related', () => {
       },
     ) })
 
-  it.fails('a value another page’s field holds too is never written, and a copy of the version’s takes its place here', () =>
+  it('a value another page’s field holds too is never written, and a copy of the version’s takes its place here', () =>
     { restored(
       SOURCE.replace(h(6, 'Keep it short', W), h(6, 'Keep it short, or not', W)).replace(h(3, 'Lena Varga', P), h(3, 'Lena Varga, director', P)),
       db => {

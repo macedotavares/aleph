@@ -218,8 +218,6 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const exists = (id: string) => live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
   /** A definition live in the index, or none: a property whose definition is gone since has nothing to bind to. */
   const definition = (id: unknown) => id === null || statement(live, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
-  /** The node `to`'s value names in place of the version's `ref`: the version's while the index holds it. */
-  const bind = (_to: string, ref: string): string | null => (exists(ref) ? ref : null)
   const trashed = (id: string) => live.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
   /** Has a place outside the page, the Library and `parent` aside. */
   const placedOutside = (id: string, parent: string | null = null) =>
@@ -238,7 +236,13 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     ).some(h => !page.has(h))
   /** Lives elsewhere: a place outside the page, or a field outside pointing at it. */
   const shared = (id: string) => placedOutside(id) || heldOutside(id)
-  /** The version's subtree and the live one are the same, row for row. */
+  /** The values that live in `id`'s properties, the same in the version and live, in order (backlog #96). */
+  const livingValues = (id: string): string[] | null => {
+    const v = valuesOf(version, id, definition).flatMap(x => (x.lives ? [x.ref] : []))
+    const l = valuesOf(live, id, () => true).flatMap(x => (x.lives && !trashed(x.ref) ? [x.ref] : []))
+    return v.length === l.length && v.every((r, i) => r === l[i]) ? v : null
+  }
+  /** The version's subtree and the live one are the same, row for row, and through a property to each value that lives there. */
   const sameSubtree = (id: string, seen = new Set<string>()): boolean => {
     if (seen.has(id)) return true
     seen.add(id)
@@ -246,8 +250,13 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     const v = childrenOf(version, id, false)
     const l = childrenOf(live, id, true)
     if (v.length !== l.length || v.some((c, i) => c.id !== present(l[i]).id)) return false
-    return v.every(c => sameSubtree(c.id, seen))
+    const values = livingValues(id)
+    return values !== null && v.every(c => sameSubtree(c.id, seen)) && values.every(r => sameSubtree(r, seen))
   }
+  /** `holder`'s properties name `node`. */
+  const holds = (holder: string, node: string) =>
+    statement(live, 'SELECT 1 FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?').get(holder, node) !==
+    undefined
 
   // The plan: whose own rows to write, which to copy, and every child list.
   const writeOwn = new Set<string>()
@@ -261,6 +270,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const claimed = new Set<string>()
   /** `parent>child` placements a copy took the place of. */
   const replaced = new Set<string>()
+  /** `holder>node`, a value of the version's, to the node the holder's property names in its place: a copy (backlog #96). */
+  const rebind = new Map<string, string>()
+  /** The node `to`'s value names in place of the version's `ref`: its copy, or the version's while the index holds it. */
+  const bind = (to: string, ref: string): string | null => rebind.get(`${to}>${ref}`) ?? (exists(ref) ? ref : null)
   let copied = 0
 
   /** The copy of the version's `from` and everything under it, under fresh ids. */
@@ -276,7 +289,14 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       fresh,
       kids.map(k => ({ id: k.isReference ? k.id : copySubtree(k.id), isReference: k.isReference })),
     )
+    // A copy holds copies of the values that live in its properties: naming the original's would tie the two (backlog #96).
+    for (const v of valuesOf(version, from, definition)) if (v.lives) rebind.set(`${fresh}>${v.ref}`, copySubtree(v.ref))
     return fresh
+  }
+  /** `holder`'s property names a copy of the version's `node` and everything under it, and the holder is written. */
+  const copyValue = (holder: string, node: string) => {
+    rebind.set(`${holder}>${node}`, copySubtree(node))
+    writeOwn.add(holder)
   }
 
   const walk = (parent: string, seen = new Set<string>()) => {
@@ -327,11 +347,15 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const removedFromProperty = (id: string) =>
     statement(live, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL AND value_from IS NOT NULL').get(id) !== undefined
   /**
-   * Whether the value `c` comes back in place, planned as a row's: held outside the page too
-   * (#1920's test, as for a row), it is never written here.
+   * Whether the value `c` of `parent`'s property comes back in place, planned as a row's. Held outside the page too
+   * (#1920's test, as for a row), it is never written: `parent` names it while it is as it was, and a copy of the
+   * version's otherwise.
    */
-  const takeBack = (c: string): boolean => {
-    if (exists(c) && shared(c)) return false
+  const takeBack = (parent: string, c: string): boolean => {
+    if (exists(c) && shared(c)) {
+      if (trashed(c) || !holds(parent, c) || !sameSubtree(c)) copyValue(parent, c)
+      return false
+    }
     if (trashed(c)) {
       untrash.add(c)
       if (removedFromProperty(c)) unfile.add(c)
@@ -342,7 +366,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   }
   /** The values that live in `parent`'s properties, walked as its rows are (backlog #96). */
   const walkValues = (parent: string, seen: Set<string>) => {
-    for (const v of valuesOf(version, parent, definition)) if (v.lives && takeBack(v.ref)) walk(v.ref, seen)
+    for (const v of valuesOf(version, parent, definition)) if (v.lives && takeBack(parent, v.ref)) walk(v.ref, seen)
   }
 
   if (ownSignature(version, pageId) !== ownSignature(live, pageId)) writeOwn.add(pageId)
