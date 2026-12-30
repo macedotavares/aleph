@@ -436,8 +436,9 @@ export function registerIpc(deps: IpcDeps): void {
     try {
       const dir = openDir()
       event.returnValue = dir === null ? DEFAULT_WORKSPACE_SETTINGS : readWorkspaceSettings(dir)
-      // A window that boots is on the workspace open now: so is the menu.
+      // A window that boots is on the workspace open now: so is the menu, whose keys it may have held as it reloaded.
       followMenu()
+      event.sender.setIgnoreMenuShortcuts(false)
     } catch (err) {
       console.error('[ipc] workspace-settings-sync failed:', err)
       event.returnValue = DEFAULT_WORKSPACE_SETTINGS
@@ -840,6 +841,7 @@ export function registerIpc(deps: IpcDeps): void {
     // Quick capture's key is a global one, which the main process holds (W2).
     refreshCaptureKey()
   })
+  handleFromApp('aleph:hold_menu_keys', (event, held: unknown) => { event.sender.setIgnoreMenuShortcuts(held === true) })
 
   // Web embeds (MD3, docs/plans/media-figures.md): each site's switch, and a
   // link's preview, read for a card a window shows. They are the workspace's

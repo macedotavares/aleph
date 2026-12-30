@@ -50,6 +50,19 @@ test('a held key asks first, and moving it reaches the palette, Settings and the
   try {
     await gotoSection(page, 'Notebook')
     expect(await accelerators(ws, ['New Tab'])).toEqual(['CommandOrControl+T'])
+    // The menu's keys are held while keys are recorded, or Cmd+T would open a tab.
+    await ws.app.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0]?.webContents
+      if (contents === undefined) return
+      const set = contents.setIgnoreMenuShortcuts.bind(contents)
+      const kept = globalThis as { held?: boolean[] }
+      kept.held = []
+      contents.setIgnoreMenuShortcuts = (on) => {
+        kept.held?.push(on)
+        set(on)
+      }
+    })
+    const held = () => ws.app.evaluate(() => (globalThis as { held?: boolean[] }).held)
     await openShortcuts(page)
     const addTag = page.getByLabel('Add tag keys')
     const newTab = page.getByLabel('New tab keys', { exact: true })
@@ -66,6 +79,10 @@ test('a held key asks first, and moving it reaches the palette, Settings and the
       expect(await accelerators(ws, ['New Tab'])).toEqual(['CommandOrControl+T'])
     }
 
+    await addTag.click()
+    await expect.poll(held).toEqual([true])
+    await page.keyboard.press('Escape')
+    await expect.poll(held).toEqual([true, false])
     await give()
     await expect(newTab).toHaveText(cmdT)
     await page.getByRole('button', { name: 'Cancel' }).click()

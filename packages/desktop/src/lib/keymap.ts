@@ -317,10 +317,12 @@ export function keysOf(e: KeyboardEvent): string | null {
   return [...parts, key].join('+')
 }
 
-/** While Settings › Shortcuts records keys, no shortcut runs. */
+/** While Settings › Shortcuts records keys, no shortcut runs, the app menu's included: Cmd+T is recorded and opens no tab. */
 let recording = false
 export function setRecordingKeys(on: boolean): void {
   recording = on
+  // No bridge under test.
+  if (typeof window.aleph !== 'undefined') window.aleph.holdMenuKeys(on)
 }
 export function isRecordingKeys(): boolean {
   return recording
