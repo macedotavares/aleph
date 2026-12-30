@@ -13,8 +13,12 @@ import type { DigestHex } from './published.js'
 export const INBOX_READ_PURPOSE = 'inbox-read'
 /** The purpose a device signs a request to delete an invitation under. */
 export const INBOX_DELETE_PURPOSE = 'inbox-delete'
-/** The most canonical bytes of one invitation an instance keeps, unless its operator sets another number. */
-export const MAX_INVITATION_BYTES = 8192
+/**
+ * The most canonical bytes of one invitation an instance keeps, unless its operator sets another
+ * number. The fullest invitation the format allows is 10,177 bytes: a box of 4,096 bytes, 17
+ * wraps, a handle of 32 characters and a domain of 253.
+ */
+export const MAX_INVITATION_BYTES = 12_288
 /** The most invitations one inbox holds, unless the operator sets another number, and the most an operator can set: a read answers the whole inbox. */
 export const MAX_INVITATIONS_PER_INBOX = 200
 export const MOST_INVITATIONS_PER_INBOX = 1000

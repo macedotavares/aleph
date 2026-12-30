@@ -88,7 +88,7 @@ export function makeHolder(personSeed: Uint8Array, device: PublicKeyHex, at: num
 }
 
 /** Whether `value` is a valid removal, by `issuer`, of `device`. A removal whose signature fails counts for nothing. */
-function removes(value: unknown, issuer: PublicKeyHex, device: PublicKeyHex): boolean {
+export function removes(value: unknown, issuer: PublicKeyHex, device: PublicKeyHex): boolean {
   // The cheap comparisons first, so a long list costs one signature check per match alone.
   if (!isRecord(value) || value.purpose !== PURPOSES.removal || value.issuer !== issuer || value.subject !== device) return false
   return heldStatement(value) !== null

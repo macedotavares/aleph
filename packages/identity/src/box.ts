@@ -20,6 +20,8 @@ import { isPublicKey } from './shapes.js'
 // AES-256-GCM seal, under a key of its own, carries a shared node's records (sealed-change.ts).
 // The same box, under a key derived for it alone (`OWNER_WRAP_INFO`), carries the node's own key
 // to its owner's person key and computers (D23), so a box of one kind never opens as the other.
+// And under `INBOX_INFO` it carries, to a person's key and computers, the key that what an
+// invitation in their inbox says is sealed under (inbox.ts).
 
 /** The prime of Curve25519's field, 2^255 − 19. */
 const P = 2n ** 255n - 19n
@@ -34,7 +36,7 @@ const TAG_BYTES = 16
 const WRAP_INFO = Buffer.from('aleph-wrap-v1', 'utf8')
 /** The info of the box that holds a node's own key for its owner (D23). */
 export const OWNER_WRAP_INFO = Buffer.from('aleph-owner-wrap-v1', 'utf8')
-/** The info of the box that holds what an invitation left in an inbox says to the person it is for. */
+/** The info of the box that holds, for one key of the person an invitation is for, the key the invitation's content is sealed under. */
 export const INBOX_INFO = Buffer.from('aleph-inbox-v1', 'utf8')
 
 function mod(value: bigint): bigint {

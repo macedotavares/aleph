@@ -3,7 +3,15 @@
 // delete, an oversize invitation, and someone else's inbox. Every name and title is invented.
 
 import { checkInboxRead, makeDeviceStatement, newSeed, publicKeyOf, signAs, signHandleRelease } from '@aleph/identity'
-import { INBOX_INVITATION_PURPOSE, INVITATION_BOX_BYTES, type InboxInvitation, type PublicKeyHex } from '@aleph/shared'
+import {
+  INBOX_INVITATION_PURPOSE,
+  INVITATION_BOX_BYTES,
+  INVITATION_DEVICES,
+  INVITATION_WRAPS,
+  MAX_INVITATION_BYTES,
+  type InboxInvitation,
+  type PublicKeyHex,
+} from '@aleph/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase } from '../db/open.js'
 import { makeStore } from '../db/store.js'
@@ -120,17 +128,46 @@ describe('an oversize invitation', () => {
     expect(leave(resigned(invitationOf({ at: day(13) }), { sealed: boxOf(INVITATION_BOX_BYTES + 1) }))).toEqual(refused('too-large'))
   })
 
+  it('is refused for one wrap more than an inbox takes, and kept with the most', () => {
+    // Ana's two computers and fourteen more: with her own key, 17 wraps.
+    const most = invitationOf({ devices: [anaDesktop.key, anaLaptop.key, ...Array.from({ length: INVITATION_DEVICES - 2 }, room)] })
+    expect(most.invitation.wraps).toHaveLength(INVITATION_WRAPS)
+    expect(leave(most)).toEqual(answered('stored'))
+    const wraps = [...most.invitation.wraps, { to: room(), box: most.invitation.wraps[1]?.box }]
+    expect(leave(resigned(invitationOf({ at: day(13) }), { wraps }))).toEqual(refused('too-large'))
+    expect(anasInbox()).toEqual([most])
+  })
+
+  it('refuses as malformed two wraps for one key, and wraps with none for the person’s own key', () => {
+    const { wraps } = invitationOf().invitation
+    expect(leave(resigned(invitationOf(), { wraps: [...wraps, wraps[1]] }))).toEqual(refused('malformed'))
+    expect(leave(resigned(invitationOf(), { wraps: wraps.slice(1) }))).toEqual(refused('malformed'))
+    expect(leave(resigned(invitationOf(), { wraps: wraps.slice(0, 1) }))).toEqual(answered('stored'))
+  })
+
+  it('keeps the fullest invitation the format allows under the limit an instance starts with', () => {
+    // 17 wraps, a box of 4,096 bytes, a handle of 32 characters and a domain of 253.
+    const { wraps } = invitationOf({ devices: Array.from({ length: INVITATION_DEVICES }, room) }).invitation
+    const domain = `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(57)}.com`
+    const fullest = resigned(invitationOf(), { wraps, sealed: boxOf(INVITATION_BOX_BYTES), handle: 'b'.repeat(32), domain })
+    expect(leave(fullest)).toEqual(answered('stored'))
+    expect(anasInbox()).toEqual([fullest])
+  })
+
   it('is refused for a document padded past the instance’s limit, though its box is small', () => {
-    const padded = resigned(invitationOf(), { note: 'x'.repeat(8192) })
+    const padded = resigned(invitationOf(), { note: 'x'.repeat(MAX_INVITATION_BYTES) })
     expect(leave(padded)).toEqual(refused('too-large'))
-    instance = newInstance({ invitation_bytes: 16_384 })
+    instance = newInstance({ invitation_bytes: 2 * MAX_INVITATION_BYTES })
     claimNames(instance)
     expect(leave(padded)).toEqual(answered('stored'))
   })
 
   it('is refused before its signature is read', () => {
-    const padded = resigned(invitationOf(), { note: 'x'.repeat(8192) })
+    const padded = resigned(invitationOf(), { note: 'x'.repeat(MAX_INVITATION_BYTES) })
     expect(leave({ ...padded, sig: '0'.repeat(128) })).toEqual(refused('too-large'))
+    const { wraps } = invitationOf({ devices: Array.from({ length: INVITATION_DEVICES }, room) }).invitation
+    const crowded = resigned(invitationOf(), { wraps: [...wraps, { to: room(), box: wraps[1]?.box }] })
+    expect(leave({ ...crowded, sig: '0'.repeat(128) })).toEqual(refused('too-large'))
     expect(anasInbox()).toEqual([])
   })
 })

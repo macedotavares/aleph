@@ -8,18 +8,43 @@
 
 import { DOMAIN, HANDLE_NAME } from './instance-format.js'
 import { isRelayUrl } from './shared-node-link.js'
-import { deepProblems, HEX_64, ID, isObj, matches, signedDocumentProblems } from './signed-shape.js'
+import { deepProblems, HEX_64, ID, isObj, matches, signedDocumentProblems, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
-import { INVITATION_BOX_BYTES, INVITATION_RELAY_CHARS, INVITATION_TITLE_CHARS } from './types/inbox.js'
+import { INVITATION_BOX_BYTES, INVITATION_RELAY_CHARS, INVITATION_TITLE_CHARS, INVITATION_WRAPS, type InboxInvitationBody } from './types/inbox.js'
 import { JOINERS, NOT_SHOWN, WHITE } from './unicode-classes.js'
 
 /** Standard base64 with its padding, as bytes travel. A box is small, so the length of fours is checked beside it. */
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
 
+/** The box of a wrap, which is 92 bytes: 123 characters of standard base64 and one `=`. */
+const WRAP_BOX = /^[A-Za-z0-9+/]{123}=$/
+
+/**
+ * What is wrong with an invitation's `wraps`: a list of at least one `{ to, box }`, each for a
+ * key of its own, one of them for the person the invitation is for. Whether a key is a
+ * computer of that person's is the sender's to know, and nothing a reader can check.
+ */
+function wrapProblems(body: Obj, out: string[]): void {
+  const wraps = body['wraps']
+  if (!Array.isArray(wraps) || wraps.length === 0) {
+    out.push('invitation.wraps is not a list of at least one wrap')
+    return
+  }
+  const keys = new Set<unknown>()
+  for (const [at, wrap] of (wraps as unknown[]).entries()) {
+    const to: unknown = isObj(wrap) ? wrap['to'] : undefined
+    if (!matches(to, HEX_64)) out.push(`invitation.wraps[${at}].to is not 64 lowercase hex characters`)
+    else if (keys.has(to)) out.push(`invitation.wraps[${at}].to is the key of an earlier wrap`)
+    keys.add(to)
+    if (!isObj(wrap) || !matches(wrap['box'], WRAP_BOX)) out.push(`invitation.wraps[${at}].box is not base64 of 92 bytes`)
+  }
+  if (!keys.has(body['to'])) out.push('invitation.wraps holds no wrap for invitation.to')
+}
+
 /**
  * What is wrong with `value` as an invitation for an inbox; empty when its shape is one. No
- * signature is checked, and the box's size is `invitationBoxFits`'s to judge, since an instance
- * answers it with a reason of its own.
+ * signature is checked, and the size of the box and the number of wraps are `invitationFits`'s
+ * to judge, since an instance answers them with a reason of their own.
  */
 export function inboxInvitationProblems(value: unknown): string[] {
   return signedDocumentProblems(value, { member: 'invitation', what: 'invitation', grant: false }, (body, out) => {
@@ -30,14 +55,19 @@ export function inboxInvitationProblems(value: unknown): string[] {
     if (!matches(body['domain'], DOMAIN)) out.push('invitation.domain is not a domain such as aleph.example')
     const sealed = body['sealed']
     if (typeof sealed !== 'string' || sealed.length % 4 !== 0 || !BASE64.test(sealed)) out.push('invitation.sealed is not base64 with its padding')
+    wrapProblems(body, out)
     if (timeOf(body['sent_at']) === null) out.push('invitation.sent_at is not a time such as 2026-12-23T10:15:00Z')
   })
 }
 
-/** Whether an invitation's sealed box, in base64 with its padding, is of a size an inbox takes: at most `INVITATION_BOX_BYTES` once decoded. */
-export function invitationBoxFits(sealed: string): boolean {
+/**
+ * Whether an invitation whose shape passed is of a size an inbox takes: its sealed box, in
+ * base64 with its padding, is at most `INVITATION_BOX_BYTES` once decoded, and it holds at most
+ * `INVITATION_WRAPS` wraps. A wrap's box has one size, which the shape holds it to.
+ */
+export function invitationFits({ sealed, wraps }: Pick<InboxInvitationBody, 'sealed' | 'wraps'>): boolean {
   const padding = sealed.endsWith('==') ? 2 : sealed.endsWith('=') ? 1 : 0
-  return (sealed.length / 4) * 3 - padding <= INVITATION_BOX_BYTES
+  return (sealed.length / 4) * 3 - padding <= INVITATION_BOX_BYTES && wraps.length <= INVITATION_WRAPS
 }
 
 /**

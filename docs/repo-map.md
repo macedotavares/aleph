@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1277, most imported first.
+Showing 50 of 1280, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 294 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
@@ -117,11 +117,11 @@ Showing 40 of 146, most imported first.
 
 ## packages/identity
 
-Showing 25 of 151, most imported first.
+Showing 25 of 152, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
+- `publicKeyOf` (function) packages/identity/src/keys.ts, 13 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
-- `publicKeyOf` (function) packages/identity/src/keys.ts, 11 files
 - `signAs` (function) packages/identity/src/statements.ts, 11 files
 - `checkSignedProfile` (function) packages/identity/src/profile.ts, 9 files
 - `isRecord` (function) packages/identity/src/shapes.ts, 8 files
@@ -130,11 +130,13 @@ Showing 25 of 151, most imported first.
 - `checkSigned` (function) packages/identity/src/statements.ts, 6 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 6 files
 - `roleOf` (function) packages/identity/src/shared-node.ts, 6 files
+- `verifyStatement` (function) packages/identity/src/statements.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
 - `signProfile` (function) packages/identity/src/profile.ts, 5 files
-- `verifyStatement` (function) packages/identity/src/statements.ts, 5 files
+- `NONCE_BYTES` (const) packages/identity/src/box.ts, 4 files
+- `PURPOSES` (const) packages/identity/src/shapes.ts, 4 files
 - `PartyName` (type) packages/identity/src/vector-parties.ts, 4 files
 - `at` (const) packages/identity/src/vector-parties.ts, 4 files
 - `broken` (const) packages/identity/src/vector-parties.ts, 4 files
@@ -142,8 +144,6 @@ Showing 25 of 151, most imported first.
 - `makeDeviceStatement` (function) packages/identity/src/statements.ts, 4 files
 - `proofOf` (const) packages/identity/src/vector-parties.ts, 4 files
 - `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
-- `removalOf` (const) packages/identity/src/vector-parties.ts, 4 files
-- `requestWordOf` (function) packages/identity/src/recovery.ts, 4 files
 
 ## packages/api
 

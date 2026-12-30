@@ -18,7 +18,7 @@ const DEFAULT_LIMITS = {
   names_per_author: 5,
   items_per_write: 1000,
   removals_per_person: 100,
-  invitation_bytes: 8192,
+  invitation_bytes: 12_288,
   invitations_per_inbox: 200,
   invitations_per_sender: 100,
 }

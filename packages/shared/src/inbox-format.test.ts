@@ -1,20 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { inboxInvitationProblems, invitationBoxFits, invitationContentProblems, invitationTitle } from './inbox-format.js'
+import { inboxInvitationProblems, invitationContentProblems, invitationFits, invitationTitle } from './inbox-format.js'
 import type { DeviceStatement } from './types/identity.js'
-import { INVITATION_BOX_BYTES, INVITATION_TITLE_CHARS, type InboxInvitation, type InvitationContent } from './types/inbox.js'
+import {
+  INVITATION_BOX_BYTES,
+  INVITATION_TITLE_CHARS,
+  INVITATION_WRAPS,
+  type InboxInvitation,
+  type InvitationContent,
+  type InvitationWrap,
+} from './types/inbox.js'
 import type { SignedProfile } from './types/published.js'
 
 // Ana shares her list of bookshops with Bea. Every key and signature is invented: these are shapes, and nothing here verifies.
 const ANA = 'a1'.repeat(32)
 const ANA_DESKTOP = 'a2'.repeat(32)
 const BEA = 'b1'.repeat(32)
+const BEA_LAPTOP = 'b2'.repeat(32)
 const ROOM = 'c1'.repeat(32)
 const SIG = 'f0'.repeat(64)
 const AT = '2026-12-23T10:15:00Z'
 const STATEMENT: DeviceStatement = { v: 1, purpose: 'device', issuer: ANA, subject: ANA_DESKTOP, issued_at: AT, sig: SIG }
 const SIGNER = { device: ANA_DESKTOP, statement: STATEMENT }
+/** A wrap's box is 92 bytes, whatever they are here. */
+const BOX = Buffer.alloc(92, 7).toString('base64')
+const WRAPS: InvitationWrap[] = [
+  { to: BEA, box: BOX },
+  { to: BEA_LAPTOP, box: BOX },
+]
 const INVITATION: InboxInvitation = {
-  invitation: { v: 1, to: BEA, from: ANA, handle: 'ana', domain: 'aleph.example', room: ROOM, sealed: 'AAECAw==', sent_at: AT },
+  invitation: { v: 1, to: BEA, from: ANA, handle: 'ana', domain: 'aleph.example', room: ROOM, wraps: WRAPS, sealed: 'AAECAw==', sent_at: AT },
   sig: SIG,
   signer: SIGNER,
 }
@@ -58,6 +72,27 @@ describe('the shape of an invitation for an inbox', () => {
     ['a box that is no base64', 'invitation.sealed', 'not base64!', 'invitation.sealed is not base64 with its padding'],
     ['an empty box', 'invitation.sealed', '', 'invitation.sealed is not base64 with its padding'],
     ['a box that is a number', 'invitation.sealed', 7, 'invitation.sealed is not base64 with its padding'],
+    ['no wraps', 'invitation.wraps', undefined, 'invitation.wraps is not a list of at least one wrap'],
+    ['an empty list of wraps', 'invitation.wraps', [], 'invitation.wraps is not a list of at least one wrap'],
+    ['wraps keyed by their key', 'invitation.wraps', { [BEA]: BOX }, 'invitation.wraps is not a list of at least one wrap'],
+    ['a wrap that is its box alone', 'invitation.wraps', [WRAPS[0], BOX], 'invitation.wraps[1].to is not 64 lowercase hex characters'],
+    ['a wrap for no key', 'invitation.wraps', [WRAPS[0], { to: 'laptop', box: BOX }], 'invitation.wraps[1].to is not 64 lowercase hex characters'],
+    ['two wraps for one key', 'invitation.wraps', [...WRAPS, WRAPS[1]], 'invitation.wraps[2].to is the key of an earlier wrap'],
+    ['two wraps for the person’s key', 'invitation.wraps', [WRAPS[0], WRAPS[0]], 'invitation.wraps[1].to is the key of an earlier wrap'],
+    ['no wrap for the person’s key', 'invitation.wraps', [WRAPS[1]], 'invitation.wraps holds no wrap for invitation.to'],
+    ['a wrap with no box', 'invitation.wraps', [WRAPS[0], { to: BEA_LAPTOP }], 'invitation.wraps[1].box is not base64 of 92 bytes'],
+    [
+      'a wrap whose box is a byte short',
+      'invitation.wraps',
+      [{ to: BEA, box: Buffer.alloc(91, 7).toString('base64') }],
+      'invitation.wraps[0].box is not base64 of 92 bytes',
+    ],
+    [
+      'a wrap whose box is a byte long',
+      'invitation.wraps',
+      [{ to: BEA, box: Buffer.alloc(93, 7).toString('base64') }],
+      'invitation.wraps[0].box is not base64 of 92 bytes',
+    ],
     ['no time', 'invitation.sent_at', 'today', 'invitation.sent_at is not a time such as 2026-12-23T10:15:00Z'],
     ['a short signature', 'sig', 'f0', 'sig is not 128 lowercase hex characters'],
     ['no proof', 'signer', undefined, 'signer is not an object'],
@@ -71,14 +106,23 @@ describe('the shape of an invitation for an inbox', () => {
     expect(inboxInvitationProblems(null)).toEqual(['the invitation is not an object'])
   })
 
+  it('passes one wrapped for the person’s key alone, and one with a wrap it holds a field of that it does not know', () => {
+    expect(inboxInvitationProblems(changed(INVITATION, 'invitation.wraps', [WRAPS[0]]))).toEqual([])
+    expect(inboxInvitationProblems(changed(INVITATION, 'invitation.wraps', [{ ...WRAPS[0], later: 1 }]))).toEqual([])
+  })
+
   it('takes a box of 4,096 bytes and no larger, whatever its padding', () => {
-    const box = (bytes: number): string => Buffer.alloc(bytes, 7).toString('base64')
-    expect([INVITATION_BOX_BYTES - 2, INVITATION_BOX_BYTES - 1, INVITATION_BOX_BYTES].map((bytes) => invitationBoxFits(box(bytes)))).toEqual([true, true, true])
-    expect([INVITATION_BOX_BYTES + 1, INVITATION_BOX_BYTES + 2, INVITATION_BOX_BYTES + 3].map((bytes) => invitationBoxFits(box(bytes)))).toEqual([
-      false,
-      false,
-      false,
-    ])
+    const fits = (bytes: number): boolean => invitationFits({ sealed: Buffer.alloc(bytes, 7).toString('base64'), wraps: WRAPS })
+    expect([INVITATION_BOX_BYTES - 2, INVITATION_BOX_BYTES - 1, INVITATION_BOX_BYTES].map(fits)).toEqual([true, true, true])
+    expect([INVITATION_BOX_BYTES + 1, INVITATION_BOX_BYTES + 2, INVITATION_BOX_BYTES + 3].map(fits)).toEqual([false, false, false])
+  })
+
+  it('takes 17 wraps and no more: the person’s key and sixteen computers', () => {
+    const wraps = (count: number): InvitationWrap[] => Array.from({ length: count }, (_, at) => ({ to: at.toString(16).padStart(64, '0'), box: BOX }))
+    expect(INVITATION_WRAPS).toBe(17)
+    expect([1, 16, 17, 18, 400].map((count) => invitationFits({ sealed: 'AAECAw==', wraps: wraps(count) }))).toEqual([true, true, true, false, false])
+    // The shape holds a list of any length, so that an instance answers a longer one as too large.
+    expect(inboxInvitationProblems(changed(INVITATION, 'invitation.wraps', [...WRAPS, ...wraps(40)]))).toEqual([])
   })
 })
 
