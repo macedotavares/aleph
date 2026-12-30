@@ -348,6 +348,7 @@ export class SharingService {
       actor,
       people,
       dir,
+      folder: this.deps.folder,
       home,
       held,
       fetch,

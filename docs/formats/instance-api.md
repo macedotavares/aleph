@@ -756,9 +756,10 @@ hold for good.
 ### What a delete leaves
 
 A person who declines a node deletes the invitation, and the sender must go on
-seeing "hasn't accepted yet" (`docs/plans/network-1-people.md`). A block deletes
-nothing (What Aleph does with an inbox, below). If a delete removed everything, the sender
-could ask the instance: the same invitation left again would answer `stored`
+seeing "hasn't accepted yet" (`docs/plans/network-1-people.md`). A person who
+blocks a sender deletes each of that sender's invitations in the same way, and
+the sender must learn nothing from it (What Aleph does with an inbox, below). If
+a delete removed everything, the sender could ask the instance: the same invitation left again would answer `stored`
 where it had answered `unchanged`. So the two deletes differ.
 
 The person's delete drops the invitation's document and keeps its address, its
@@ -830,19 +831,79 @@ of its own.
 
 **Who deletes, and when.**
 
-| What happened                                                      | Who deletes | When                                                                            |
-| ------------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------- |
-| The person accepted the node.                                      | The person. | Once the node is open on one of their computers, so a failed accept loses none. |
-| The person declined it.                                            | The person. | At once. The next read on each of their other computers no longer shows it.     |
-| The person blocked the sender.                                     | Nobody.     | The invitations stay, hidden on the person's computers while the block stands.  |
-| The sender reads the person's accept in the room's log.            | The sender. | At once, which frees the place a person's delete kept.                          |
-| The sender took the person out of the node, or stopped sharing it. | The sender. | At once.                                                                        |
+| What happened                                                      | Who deletes | When                                                                                                                                 |
+| ------------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| The person accepted the node.                                      | The person. | Once the node is open on one of their computers, so a failed accept loses none.                                                      |
+| The person declined it.                                            | The person. | At once. The next read on each of their other computers no longer shows it.                                                          |
+| The person blocked the sender.                                     | The person. | At the block, and at each read after it that finds an invitation from the sender. Each is held back on the person's computers first. |
+| The sender reads the person's accept in the room's log.            | The sender. | At once, which frees the place a person's delete kept.                                                                               |
+| The sender took the person out of the node, or stopped sharing it. | The sender. | At once.                                                                                                                             |
 
-A block deletes nothing so that it can be undone: what the blocked person
+**What a block holds back.** A block can be undone: what the blocked person
 shared, before the block and during it, shows again when they are unblocked.
-The person's list of who is blocked travels with their workspace, so the block
-holds on each of their computers. While the block stands the invitations count toward `invitations_per_inbox`,
-and each sender is held to `invitations_per_sender`.
+The invitations can't wait in the inbox for that. Two blocked senders with
+`invitations_per_sender` invitations each would fill an inbox of
+`invitations_per_inbox`, and nobody else's invitation would be taken until an
+unblock. So the person's Aleph holds each invitation back on their own
+computers and then deletes it, with the person's delete. The sender is answered
+as after a decline, and the address keeps its place in the sender's count (What
+a delete leaves), so the sender can't tell a block from a decline or from
+silence. The place in the inbox is free at once.
+
+An invitation is held back as the instance held it: the signed document, with
+its sealed box. The title and the sender's card are someone else's words, and
+they stay in that box, which only the person's computers open. A computer checks
+and opens a held invitation exactly as one read from the inbox, when its sender
+is unblocked and never before. A computer with no wrap of its key holds an
+invitation back all the same, for the person's other computers to open.
+
+The desktop keeps them in two places. In app data, in the identity's folder
+(`inbox-held.json`), because the inbox belongs to the person, whichever
+workspace is open. In the open workspace's folder, under `.aleph/inbox-held/`,
+because the person's list of who is blocked travels there too
+(`.aleph/people.json`), and the block and what it held back must reach their
+other computers together. Each read of the inbox reads both again. The folder
+holds one file for each invitation, and the file's name says everything that can
+differ between two computers:
+
+| File                             | Holds                                                            |
+| -------------------------------- | ---------------------------------------------------------------- |
+| `<address>-<sent>-held.json`     | The invitation, as JSON on one line.                             |
+| `<address>-<sent>-answered.json` | `{ "v": 1 }`. The person answered it, or its node is open there. |
+
+`<address>` is the first 32 hex characters of the SHA-256 of the person's key,
+the sender's key and the room's key, as lowercase hex joined by single spaces.
+`<sent>` is the 14 digits of the invitation's `sent_at`. A name is written once,
+with the same text whichever computer writes it, so two computers that write at
+the same moment make two files or the same file, and a folder sync merges them
+one by one with nothing to resolve. Any computer of the person's writes there,
+whether or not it writes the workspace's other files. For one address the later
+`sent` holds, and at one `sent` the answer holds. A computer that sees a file
+something else holds over removes it, and one that holds an entry the folder
+lacks writes its file again, so a sync that drops a file loses nothing. An
+answered file stays, a few bytes with nothing of the invitation in it, because a
+computer that was away may still hold the invitation and would bring it back.
+
+While the block stands, a held invitation shows nowhere and counts nowhere. Once
+the sender is unblocked it is a request like any other. Accepting follows its
+room, and once the node is open the file is marked answered, with no delete
+owed, since the invitation left the inbox at the block. Declining marks it
+answered too, which holds on each of the person's computers. Blocking the sender
+again hides what is still held.
+
+What is held from one sender is bounded twice. The instance holds a sender to
+`invitations_per_sender` places, and each deleted invitation keeps its place
+until the sender deletes it. A sender who takes theirs back can leave new ones,
+so the desktop also keeps only the latest 100 held from one sender.
+
+**The phone.** Until this was built, the note for the phone said to keep a block
+on the phone and delete nothing. A phone that blocks someone, or reads an
+invitation from someone blocked, now does what the desktop does. It writes the
+invitation's `held` file into the workspace's `.aleph/inbox-held/` first, and
+sends the person's delete only once the file is written. It reads that folder
+with each read of the inbox, shows the held invitations of anyone unblocked, and
+writes the `answered` file when the person answers one. A phone that can't write
+the folder deletes nothing, and leaves the invitation for a computer that can.
 
 A delete that reaches no instance is kept by the computer that owes it and sent
 again at each start, wake and read. The sender's Aleph leaves an invitation once

@@ -14,7 +14,7 @@
 // goes to the open workspace's `.aleph/people.json`, so another computer of
 // this person's suggests the same people and keeps the same no. The computer
 // that writes the folder's files writes the copy. Both are read as a workspace
-// opens, and of two rows for one person the one noted later holds. Both files
+// opens, the copy again at each read of the inbox (`look`), and of two rows for one person the one noted later holds. Both files
 // name the person they belong to, and one that is someone else's is left alone:
 // a computer can come to act for another person, and a folder can be shared.
 //
@@ -130,10 +130,15 @@ export class People {
     this.takeCopy()
   }
 
-  /** The folder's copy read into what this computer keeps: a row it holds later, or alone, holds. */
-  private takeCopy(): void {
+  /** The folder's copy read once more, for what another computer of this person's wrote there since: a block, or its end. */
+  look(): void {
+    if (this.takeCopy()) this.host.changed()
+  }
+
+  /** The folder's copy read into what this computer keeps: a row it holds later, or alone, holds. True when one was taken. */
+  private takeCopy(): boolean {
     const folder = this.host.folder()
-    if (folder === null) return
+    if (folder === null) return false
     const found = readText(folder, PEOPLE_FILE)
     let json: unknown = null
     if (found.kind === 'text') {
@@ -151,6 +156,7 @@ export class People {
       moved = true
     }
     if (moved) this.saveHere()
+    return moved
   }
 
   /** The people as a file holds them, a line each and in order, so a change to one reads as a change to one line. */

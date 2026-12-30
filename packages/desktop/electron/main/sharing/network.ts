@@ -17,7 +17,8 @@
 // Network, and no file holds it until this person places it
 // (`../services/shared-placed.ts`). Declining deletes the invitation, which
 // holds on each of their computers. Blocking the sender hides everything they
-// sent and deletes nothing, so it shows again once they are unblocked.
+// sent: each invitation is held back and deleted from the inbox, and shows
+// again once they are unblocked (`inbox-held.ts`).
 //
 // Changing what someone may do is one more statement about them, signed like
 // the first (step 1d) and numbered above it, so the later word holds however
@@ -60,7 +61,7 @@ export interface NetworkHost {
   /** Shares a node of this person's that isn't shared yet. */
   share: (node: string) => Promise<{ ok: true } | { ok: false; reason: NetworkFailure }>
   /** This person's inbox, as this computer read it. */
-  inbox: Pick<InboxReader, 'requests' | 'find' | 'decline' | 'look'>
+  inbox: Pick<InboxReader, 'requests' | 'find' | 'decline' | 'look' | 'blocked'>
   /** Brings the node an invitation names to this computer (`arrival.ts`). */
   take: (invited: Invited) => Promise<NetworkAnswer>
   /** The owner named `person`, whose inbox is on `domain`, in `node`: an invitation is owed (`inbox-sender.ts`). */
@@ -224,10 +225,10 @@ export class Network {
     return done === true ? { ok: true, node: id } : refused('not-found')
   }
 
-  /** What they sent while blocked is in the inbox still, and shows again. */
+  /** What they sent before the block and while it stood was held back, and shows again. */
   private unblock(person: PublicKeyHex): NetworkAnswer {
     this.host.people.note(person, { blocked: false })
-    this.host.inbox.look()
+    this.host.inbox.blocked()
     this.host.changed()
     return DONE
   }
@@ -252,13 +253,16 @@ export class Network {
     return run
   }
 
-  /** This person's no: to one node, whose invitation is deleted, or to its sender, whose invitations are hidden while the block stands. */
+  /** This person's no: to one node, whose invitation is deleted, or to its sender, whose invitations are held back and deleted, and hidden while the block stands. */
   private refuse({ room, from }: Word, word: 'decline' | 'block'): NetworkAnswer {
     const { inbox, people, changed } = this.host
     const invited = inbox.find(room, from)
     if (invited === null) return refused('not-found')
     if (word === 'decline') inbox.decline(invited)
-    else people.note(from, { blocked: true, known: false, name: people.of(from).name ?? invited.name })
+    else {
+      people.note(from, { blocked: true, known: false, name: people.of(from).name ?? invited.name })
+      inbox.blocked()
+    }
     changed()
     return DONE
   }

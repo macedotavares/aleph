@@ -1,9 +1,9 @@
 // The inboxes, as the sharing service holds them for the open workspace
 // (docs/plans/network-1-people.md, step 1a.3): this person's own, read
 // (`inbox-reader.ts`), the invitations they leave in other people's
-// (`inbox-sender.ts`), the deletes owed to both (`inbox-owed.ts`), and the
-// nodes on their way here after a yes (`arrival.ts`). This file makes the four
-// and tells each what the service hears: a start, a wake, a line that came up,
+// (`inbox-sender.ts`), the deletes owed to both (`inbox-owed.ts`), what a block
+// held back (`inbox-held.ts`), and the nodes on their way here after a yes
+// (`arrival.ts`). This file makes them and tells each what the service hears: a start, a wake, a line that came up,
 // a node that landed or went.
 //
 // An inbox is on an instance, so none of this needs a line to a relay. A relay
@@ -19,6 +19,7 @@
 import type { NetworkAnswer, PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import { Arrivals, takeInvited } from './arrival.js'
+import { InboxHeld } from './inbox-held.js'
 import { InboxDeletes } from './inbox-owed.js'
 import { InboxReader, ownsCopy, type Copy, type Invited } from './inbox-reader.js'
 import { InboxSender } from './inbox-sender.js'
@@ -32,6 +33,8 @@ export interface InboxHost {
   people: People
   /** The identity's folder in app data, this person's instance, and whether they go by a handle there. */
   dir: string
+  /** The open workspace's folder, null with none open. */
+  folder: () => string | null
   home: () => string
   held: () => boolean
   fetch: typeof fetch
@@ -65,6 +68,7 @@ export class Inbox {
       actor,
       people,
       deletes: this.deletes,
+      heldBack: new InboxHeld({ dir, you: actor.person, folder: host.folder, note }),
       home: host.home,
       held: host.held,
       fetch,

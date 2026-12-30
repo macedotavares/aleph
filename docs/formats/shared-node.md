@@ -245,7 +245,8 @@ it was given.
 - **A no writes nothing in the room.** Declining a node, and blocking its owner, write
   no document and send the relay nothing. The owner can't tell either from someone who
   hasn't answered. A decline deletes the invitation from the person's inbox, which
-  their instance answers the owner for as it did before, and a block leaves it there
+  their instance answers the owner for as it did before. A block deletes it the same
+  way, once the person's computers hold it back for the day the owner is unblocked
   ([instance-api.md](instance-api.md), What a delete leaves and What Aleph does with an
   inbox).
 - **Who may put one.** The relay takes an accept from a device of the member it names,

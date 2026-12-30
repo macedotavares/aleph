@@ -6,7 +6,9 @@
 // The inbox keeps the rules a sender and a reader depend on: an invitation and
 // each request pass the checks of `@aleph/identity`, a request is answered
 // once, the person's delete leaves the address taken (a tombstone), and the
-// sender's delete takes everything. Its counts and its clock are the real
+// sender's delete takes everything. It counts as the real instance does when a
+// test gives it limits: an address its person deleted takes no place in the
+// inbox and keeps its place in the sender's count. The clock is the real
 // instance's own tests' to hold (`packages/api`).
 
 import { checkInboxDelete, checkInboxInvitation, checkInboxRead, makeProfile, signHandleClaim, signProfile } from '@aleph/identity'
@@ -47,6 +49,8 @@ export interface TestInstance {
   inbox: (person: PublicKeyHex) => InboxInvitation[]
   /** The addresses in `person`'s inbox whose invitation they deleted, which still hold their sender's place. */
   deleted: (person: PublicKeyHex) => number
+  /** The places `sender` holds in the instances' inboxes: an invitation each, and each address whose person deleted theirs. */
+  places: (sender: PublicKeyHex) => number
   /** How many requests asked for `path`'s ending, as `/inbox/read`. */
   count: (ending: string) => number
 }
@@ -70,7 +74,10 @@ class Inboxes {
   /** The computers that read their person's inbox, which an instance lists from then on. */
   readonly readers = new Map<PublicKeyHex, DeviceStatement[]>()
 
-  constructor(private readonly on: (domain: string) => TestHandle[]) {}
+  constructor(
+    private readonly on: (domain: string) => TestHandle[],
+    private readonly limits: InboxLimits | undefined,
+  ) {}
 
   private at(person: string, from: string, room: string): Held | undefined {
     return this.held.find((one) => one.person === person && one.from === from && one.room === room)
@@ -90,6 +97,8 @@ class Inboxes {
     const had = this.at(person, from, room)
     if (had !== undefined && sentAt < had.sentAt) return refuse(409, 'stale')
     if (had?.sentAt === sentAt) return answer(200, { result: 'unchanged' })
+    const full = this.full(person, from, had)
+    if (full !== null) return refuse(403, full)
     if (had !== undefined) this.held.splice(this.held.indexOf(had), 1)
     this.held.push({ person, from, room, sentAt, invitation: signed })
     return answer(200, { result: 'stored' })
@@ -104,6 +113,20 @@ class Inboxes {
     if (this.answered.has(check.fingerprint)) return refuse(409, 'replayed')
     this.answered.add(check.fingerprint)
     return null
+  }
+
+  /**
+   * Why a later invitation finds no place, or null. One that takes a live one's place raises neither count. Any
+   * other is new to the inbox, and to the sender unless it takes the address of one its person deleted.
+   */
+  private full(person: string, from: string, had: Held | undefined): 'inbox-full' | 'over-quota' | null {
+    if (this.limits === undefined || (had !== undefined && had.invitation !== null)) return null
+    if (this.of(person).length >= this.limits.inbox) return 'inbox-full'
+    return had === undefined && this.places(from) >= this.limits.sender ? 'over-quota' : null
+  }
+
+  places(sender: string): number {
+    return this.held.filter((one) => one.from === sender).length
   }
 
   /** The invitations in `person`'s inbox now. */
@@ -139,11 +162,17 @@ class Inboxes {
   }
 }
 
-/** Instances that answer from `people` as it stands at each question. */
-export function testInstance(people: TestHandle[]): TestInstance {
+/** The most invitations an inbox takes, and the most places one sender holds, as an instance's `invitations_per_inbox` and `invitations_per_sender`. */
+export interface InboxLimits {
+  inbox: number
+  sender: number
+}
+
+/** Instances that answer from `people` as it stands at each question, and take any number of invitations unless given `limits`. */
+export function testInstance(people: TestHandle[], limits?: InboxLimits): TestInstance {
   const asked: string[] = []
   const on = (domain: string): TestHandle[] => people.filter((one) => (one.domain ?? TEST_INSTANCE) === domain)
-  const inboxes = new Inboxes(on)
+  const inboxes = new Inboxes(on, limits)
 
   function devices(domain: string, person: string): Response {
     const one = on(domain).find((known) => known.person.key === person)
@@ -179,6 +208,7 @@ export function testInstance(people: TestHandle[]): TestInstance {
     away: false,
     inbox: (person) => inboxes.of(person),
     deleted: (person) => inboxes.held.filter((one) => one.person === person && one.invitation === null).length,
+    places: (sender) => inboxes.places(sender),
     count: (ending) => asked.filter((path) => path.endsWith(ending)).length,
     fetch(input, init) {
       const { host, pathname } = new URL(input instanceof Request ? input.url : input)

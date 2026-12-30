@@ -212,7 +212,7 @@ describe('a node shared with a handle', () => {
     })
   }, 60_000)
 
-  it('stays hidden with everything else of a person blocked, in the inbox all the while, and shows once they are unblocked', async () => {
+  it('stays hidden with everything else of a person blocked, held back and out of the inbox, and shows once they are unblocked', async () => {
     const [a, b] = [start('ana'), start('bea')]
     await shareWithBea(a)
     const request = await requestAt(b)
@@ -220,12 +220,13 @@ describe('a node shared with a handle', () => {
     const state = await b.service.state()
     expect(state.requests).toEqual([])
     expect(state.people).toMatchObject([{ person: ana.key, name: 'Ana Lima', blocked: true, known: false }])
-    // What Ana shares meanwhile reaches the inbox, and shows nowhere.
+    // Her Aleph deleted the invitation, which keeps its address for Ana's instance to answer her as before.
+    await until('the invitation left the inbox', async () => (await readAt(b)).length === 0 && instance.deleted(bea.key) === 1)
+    // What Ana shares meanwhile reaches the inbox, shows nowhere, and is deleted at the next read.
     await shareWithBea(a, NOTES)
-    await until('the second invitation is in the inbox', () => instance.inbox(bea.key).length === 2)
-    expect(await readAt(b)).toEqual([])
-    expect([instance.inbox(bea.key).length, instance.deleted(bea.key)]).toEqual([2, 0])
-    // The block holds at a start, where the people met are read from their file.
+    await until('the second invitation left the inbox', async () => (await readAt(b)).length === 0 && instance.deleted(bea.key) === 2)
+    expect(instance.inbox(bea.key)).toEqual([])
+    // The block holds at a start, where the people met are read from their file, and so does what was held back.
     await b.service.stop()
     const again = start('bea', b)
     expect(await readAt(again)).toEqual([])

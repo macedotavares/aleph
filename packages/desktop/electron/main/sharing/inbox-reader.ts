@@ -21,10 +21,13 @@
 // What the person answers. Accepting follows the room (`arrival.ts`), and once
 // the node is open here the invitation is deleted. Declining deletes it. Both
 // are the person's own delete, which every computer of theirs sees at its next
-// read (`inbox-owed.ts`). Blocking deletes nothing: everything the blocked
-// person sent stays in the inbox and is hidden here, so it shows again when
-// they are unblocked. Who is blocked is kept with the people met, in the
-// folder's copy too, so the block holds on the person's other computers.
+// read (`inbox-owed.ts`). Blocking deletes too, so that a blocked person's
+// invitations take no place in the inbox: at the block and at every read
+// after it, each invitation from them is held back first (`inbox-held.ts`) and
+// then deleted. Held back, it shows nowhere while the block stands, and is a
+// request again once they are unblocked, on each of the person's computers.
+// Who is blocked is kept with the people met, in the folder's copy too, which
+// is read again at each read here, so the block holds on their other computers.
 //
 // A computer approved after an invitation was made has no wrap of its key
 // (`no-wrap`). It shows nothing of that invitation, which the person's other
@@ -34,6 +37,7 @@ import { checkInboxInvitation } from '@aleph/identity'
 import type { InboxInvitation, MemberRole, NetworkAnswer, NetworkRequest, PublicKeyHex } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import { clientFor } from '../published/client.js'
+import type { InboxHeld } from './inbox-held.js'
 import type { InboxDeletes, OwedDelete } from './inbox-owed.js'
 import type { People } from './people.js'
 import type { Wait } from './relay-client.js'
@@ -69,6 +73,8 @@ export interface ReaderHost {
   actor: Actor
   people: People
   deletes: InboxDeletes
+  /** The invitations a block held back. */
+  heldBack: InboxHeld
   /** This person's instance, and whether they go by a handle there: someone with none has no inbox. */
   home: () => string
   held: () => boolean
@@ -111,6 +117,8 @@ export class InboxReader {
   private opened = new Map<string, Invited>()
   /** What each invitation read in this run opened as, by its signature, so one is checked and opened once. */
   private seen = new Map<string, Invited | null>()
+  /** What each invitation a block held back opened as, by its signature, once its sender was unblocked. */
+  private aside = new Map<string, Invited | null>()
   /** The invitations this person answered in this run, by signature: a read that was on its way meanwhile brings none back. */
   private readonly answered = new Set<string>()
   private reading: Promise<void> | null = null
@@ -125,6 +133,7 @@ export class InboxReader {
   private readonly chased = new Set<PublicKeyHex>()
   /** The invitations to a node this person keeps a copy of whose room was followed in this run, by their signature. */
   private readonly revived = new Set<string>()
+  private restoring: Promise<void> = Promise.resolve()
   private stopped = false
 
   constructor(private readonly host: ReaderHost) {}
@@ -185,6 +194,9 @@ export class InboxReader {
   /** One read. False when no instance answered it. */
   private async readOnce(): Promise<boolean> {
     const { host } = this
+    // What the person's other computers wrote into the folder since: who is blocked, and what was held back.
+    host.people.look()
+    await this.restore()
     this.held = host.held()
     if (!this.held) {
       this.keep(new Map())
@@ -202,12 +214,17 @@ export class InboxReader {
     const next = new Map<string, Invited>()
     const seen = new Map<string, Invited | null>()
     for (const invitation of answer.value.invitations) {
+      if (this.holdBack(invitation)) continue
       const invited = this.seen.has(invitation.sig) ? (this.seen.get(invitation.sig) ?? null) : await this.open(invitation)
       seen.set(invitation.sig, invited)
-      if (invited !== null) next.set(keyOf(invited.from, invited.room), invited)
+      if (invited === null) continue
+      next.set(keyOf(invited.from, invited.room), invited)
+      // Answered while it was held back, with its delete lost on the way: it is deleted now.
+      if (host.heldBack.answered(invited.from, invited.room, invited.sentAt)) host.deletes.add(this.owedFor(invited))
     }
     this.seen = seen
     this.keep(next)
+    await this.restore()
     this.settle()
     await host.deletes.send()
     return true
@@ -233,6 +250,79 @@ export class InboxReader {
     return { from: check.from, room: check.room, sentAt, relay, node, role, title, cut, name, sig: invitation.sig }
   }
 
+  /**
+   * An invitation from someone blocked is held back, then deleted from the inbox, where it would take a place for as
+   * long as the block stands. It is checked first and never opened: a computer with no wrap of its key holds it back
+   * too, for the person's others to open. True for one that was held back, or that waits for the next read to be.
+   */
+  private holdBack(invitation: InboxInvitation): boolean {
+    const { actor, people, heldBack, deletes, note } = this.host
+    const { from, room, sent_at: sentAt } = invitation.invitation
+    if (!people.of(from).blocked) return false
+    const check = checkInboxInvitation(invitation, actor.person, { removals: actor.removalsFor(invitation.signer) })
+    // One that fails its check is no invitation of theirs: it goes the way of any other that fails, noted once a run.
+    if (!check.ok) return false
+    try {
+      heldBack.hold(invitation)
+    } catch (error) {
+      // why: what can't be kept is not deleted; the next read tries both again. A path names a person, so the code alone is noted.
+      note('inbox-held', (error as NodeJS.ErrnoException).code ?? 'failed')
+      return true
+    }
+    deletes.add({ domain: this.host.home(), person: actor.person, from, room, sent_at: sentAt })
+    return true
+  }
+
+  /**
+   * What was held back is read again from the folder, and each invitation of someone unblocked since is opened, once
+   * a run. Nothing of someone blocked is opened, so their instance is asked nothing.
+   */
+  private restore(): Promise<void> {
+    // One at a time, so the later look is the one that stands.
+    this.restoring = this.restoring
+      .then(() => this.restoreOnce())
+      .catch((error: unknown) => {
+        // A key store that can't open now, most likely: the next read tries again.
+        this.host.note('inbox-held', error instanceof Error ? error.name : 'failed')
+      })
+    return this.restoring
+  }
+
+  private async restoreOnce(): Promise<void> {
+    const { heldBack, people } = this.host
+    let moved = heldBack.look()
+    const aside = new Map<string, Invited | null>()
+    for (const invitation of heldBack.held()) {
+      if (people.of(invitation.invitation.from).blocked) continue
+      moved = moved || !this.aside.has(invitation.sig)
+      aside.set(invitation.sig, this.aside.has(invitation.sig) ? (this.aside.get(invitation.sig) ?? null) : await this.open(invitation))
+    }
+    this.aside = aside
+    if (moved) this.host.changed()
+  }
+
+  /** Someone was blocked or unblocked: what they sent is held back at a read made now, or shown again from what was held back. */
+  blocked(): void {
+    if (this.stopped) return
+    void this.restore().then(() => this.read())
+  }
+
+  /**
+   * Everything the person may still answer: what the inbox holds, and what a block held back from someone unblocked
+   * since. An invitation in both, whose delete is on its way, is the one held back.
+   */
+  private pending(): Invited[] {
+    const { heldBack, people } = this.host
+    const out = new Map<string, Invited>()
+    for (const [key, invited] of this.opened) if (!this.isAnswered(invited)) out.set(key, invited)
+    for (const invitation of heldBack.held()) {
+      const invited = this.aside.get(invitation.sig) ?? null
+      if (invited === null || people.of(invited.from).blocked || out.has(keyOf(invited.from, invited.room))) continue
+      out.set(keyOf(invited.from, invited.room), invited)
+    }
+    return [...out.values()]
+  }
+
   private keep(next: Map<string, Invited>): void {
     const before = JSON.stringify([...this.opened.values()])
     this.opened = next
@@ -244,23 +334,32 @@ export class InboxReader {
   }
 
   /**
-   * Whether the person still has a word to give on `invited`: its sender isn't blocked, its node isn't here, and it
-   * wasn't answered. They gave their word before on a node they keep a copy of, which is followed again unasked (`settle`).
+   * Whether the person still has a word to give on `invited`, which is pending: its sender isn't blocked and its node
+   * isn't here. They gave their word before on a node they keep a copy of, which is followed again unasked (`settle`).
    */
   private waits(invited: Invited): boolean {
     const { people, holds, kept } = this.host
-    return !people.of(invited.from).blocked && holds(invited.room) === null && !kept(invited.node) && !this.isAnswered(invited)
+    return !people.of(invited.from).blocked && holds(invited.room) === null && !kept(invited.node)
   }
 
-  /** Whether `invited` was answered: in this run, or before it with the delete still on its way to the instance. */
+  /**
+   * Whether `invited`, as the inbox holds it, was answered: in this run, before it with the delete still on its way
+   * to the instance, or while it was held back, on any computer of the person's.
+   */
   private isAnswered(invited: Invited): boolean {
-    return this.answered.has(invited.sig) || this.host.deletes.owes(this.owedFor(invited))
+    const { deletes, heldBack } = this.host
+    return this.answered.has(invited.sig) || deletes.owes(this.owedFor(invited)) || heldBack.answered(invited.from, invited.room, invited.sentAt)
   }
 
-  /** `invited` is answered: it shows no more, and its delete is owed to the instance. */
+  /**
+   * `invited` is answered: it shows no more. One the inbox holds has its delete owed to the instance. One a block
+   * held back was deleted then, and what is held of it goes on each of the person's computers.
+   */
   private answer(invited: Invited): void {
+    const inInbox = this.opened.get(keyOf(invited.from, invited.room))?.sig === invited.sig && !this.answered.has(invited.sig)
     this.answered.add(invited.sig)
-    this.host.deletes.add(this.owedFor(invited))
+    this.host.heldBack.answer(invited.from, invited.room, invited.sentAt)
+    if (inInbox) this.host.deletes.add(this.owedFor(invited))
   }
 
   /**
@@ -272,8 +371,7 @@ export class InboxReader {
    * node lands too.
    */
   settle(): void {
-    for (const invited of this.opened.values()) {
-      if (this.isAnswered(invited)) continue
+    for (const invited of this.pending()) {
       const holds = this.host.holds(invited.room)
       if (holds === 'open') this.answer(invited)
       else if (holds === null && this.host.kept(invited.node)) this.renew(invited)
@@ -306,7 +404,7 @@ export class InboxReader {
   /** The nodes shared with this person that wait for their word, as the windows show them. */
   requests(): NetworkRequest[] {
     const { people } = this.host
-    return [...this.opened.values()]
+    return this.pending()
       .filter((invited) => this.waits(invited))
       .map(({ from, room, node, role, title, cut, name }) => {
         people.learn(from)
@@ -317,13 +415,7 @@ export class InboxReader {
 
   /** The invitation from `from` for `room` that waits for this person's word, or null. */
   find(room: PublicKeyHex, from: PublicKeyHex): Invited | null {
-    const invited = this.opened.get(keyOf(from, room))
-    return invited !== undefined && this.waits(invited) ? invited : null
-  }
-
-  /** Everything `from` sent that this computer read, whether it shows or not. */
-  from(person: PublicKeyHex): Invited[] {
-    return [...this.opened.values()].filter((invited) => invited.from === person)
+    return this.pending().find((invited) => invited.from === from && invited.room === room && this.waits(invited)) ?? null
   }
 
   /** The person said no to `invited`: it is deleted from their inbox, which makes the no hold on each of their computers. */

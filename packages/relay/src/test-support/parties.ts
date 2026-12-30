@@ -47,7 +47,7 @@ export const caiLaptop = deviceOf('cai-laptop', cai)
 /** A second computer of Bea's, invented beside the vectors' parties, for what her other computer reads of a node. */
 export const beaDesktop = deviceOf('bea-desktop', bea, keyFrom('aleph relay test device 5'))
 /** A fourth person, invented beside the vectors' parties, for a room's limit on waiting knocks. */
-const dan = keyFrom('aleph relay test person 4')
+export const dan = keyFrom('aleph relay test person 4')
 export const danLaptop = deviceOf('dan-laptop', dan, keyFrom('aleph relay test device 4'))
 /** The shared node "Trip plan", whose key names its room. */
 export const tripPlan = named('bookshops')

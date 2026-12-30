@@ -145,6 +145,9 @@ describe('an invitation in an inbox', () => {
     await requestAt(laptop)
     const desktop = startBea('desktop')
     expect(await readAt(desktop)).toEqual([])
+    // Its first read may still be on its way when the window is answered.
+    await until('the desktop read the inbox', () => desktop.notes.length > 0)
+    expect(await readAt(desktop)).toEqual([])
     expect(desktop.notes).toEqual(['[sharing] inbox: no-wrap'])
   }, 60_000)
 
