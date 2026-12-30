@@ -25,6 +25,10 @@ const resize = (ws: Workspace, to: number) =>
   ws.app.evaluate(({ BrowserWindow }, w) => {
     BrowserWindow.getAllWindows()[0]?.setContentSize(w, 700)
   }, to)
+const zoom = (ws: Workspace, to: number) =>
+  ws.app.evaluate(({ BrowserWindow }, factor) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(factor)
+  }, to)
 
 /** What is left between the sidebar (or the window's left) and the side pane (or its right). */
 const column = (page: Page) =>
@@ -49,6 +53,12 @@ test('the window, the sidebar and the side pane leave the main column the sideba
   try {
     await gotoSection(page, 'Notebook')
     const floor = SIDEBAR_DEFAULT_WIDTH
+    await expect.poll(() => leastWidth(ws)).toBe(floor + floor)
+
+    // Zoomed in, the page's pixels are larger, and the window holds as many of them.
+    await zoom(ws, 1.5)
+    await expect.poll(() => leastWidth(ws)).toBe((floor + floor) * 1.5)
+    await zoom(ws, 1)
     await expect.poll(() => leastWidth(ws)).toBe(floor + floor)
 
     // The sidebar drags no wider than the window leaves it, and the window's least width follows it.
