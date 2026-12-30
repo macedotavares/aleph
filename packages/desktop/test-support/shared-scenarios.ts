@@ -12,12 +12,14 @@ import { NO_PLACE, setSharedRoom, sharedNodeOf, type SharedRoom } from '../elect
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { createBlock, updateBlock } from '../electron/main/services/block-edits.js'
+import { projectGraph } from '../electron/main/services/graph.js'
+import { restoreBlock, trashBlock } from '../electron/main/services/trash.js'
 import { pinBlock, unpinBlock } from '../electron/main/services/favorites.js'
 import { createPlacement, movePlacement, removePlacement } from '../electron/main/services/placement-edits.js'
 import { positionAfterLast } from '../electron/main/services/positions.js'
 import { asSharing } from '../electron/main/services/shared-guard.js'
 import { moveHomeToShared } from '../electron/main/services/shared-home.js'
-import { HOME, MENTION, PERSON, PROJECT, STEP, placementOf, type Check } from './writer-workspace.js'
+import { DETAIL, HOME, MENTION, PERSON, PROJECT, STEP, placementOf, type Check } from './writer-workspace.js'
 
 /** The cases without a shared node, which most readers run before these. */
 export { SCENARIOS } from './scenarios.js'
@@ -159,11 +161,24 @@ function headingIn(ctx: Ctx, id: string): string[] {
   return holding
 }
 
+/** Those of `ids` the Graph draws, as the whole projection reads them. */
+const drawn = (ctx: Ctx, ids: readonly string[]): string[] => {
+  const { blockNodeIds } = projectGraph(ctx.db)
+  return ids.filter((id) => blockNodeIds.has(id))
+}
+
+/** Whether the whole projection draws a line from `a` to `b`. */
+const linked = (ctx: Ctx, a: string, b: string): boolean => projectGraph(ctx.db).linkEdges.some(([s, t]) => s === a && t === b)
+
+/** A row the third case makes, to place the node under and send to the Trash. */
+const IDEAS = 'fd000000-0000-4000-a000-0000000000b3'
+
 /**
  * The cases where whose a shared node is changes (docs/plans/network-1-people.md, 1b.1), run by the tests of the
- * saves alone: a save by file must render a node's files again when its room says it is someone else's, as a full
- * render does, and a node someone else shared has its heading in its own file only while the person places it. The
- * kept index and the workspace's document wait for step 4 of 1b.1.
+ * saves and by the kept graph's (`graph-kept.test.ts`, 1b.3): a save by file must render a node's files again when its
+ * room says it is someone else's, as a full render does, and a node someone else shared has its heading in its own
+ * file only while the person places it. The kept graph must leave such a node out while no place holds it, and keep
+ * equal to the whole projection as it comes and goes. The kept index and the workspace's document wait for step 4 of 1b.1.
  */
 export const THEIRS_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
   [
@@ -209,6 +224,53 @@ export const THEIRS_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: 
       expect(headingIn(ctx, STEP)).toEqual([])
       unpinBlock(ctx, STEP)
       check('the row unpinned')
+    },
+  ],
+  [
+    'a node someone else shared, its rows linking out and the person’s rows linking in, left out of the Graph until placed (1b.3)',
+    (ctx, check) => {
+      updateBlock(ctx, STEP, `A step, with [[id:${PERSON}][Ana]]`, typeOf(ctx, STEP))
+      updateBlock(ctx, DETAIL, `A detail, see [[id:${MENTION}][lunch]]`, typeOf(ctx, DETAIL))
+      updateBlock(ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]] about [[id:${PROJECT}][Project]]`, typeOf(ctx, MENTION))
+      check('the node’s rows link out, and rows of the person’s link in')
+      const OF_IT = [PROJECT, STEP]
+      moveHomeToShared(ctx, PROJECT)
+      makeTheirs(ctx, PROJECT)
+      check('someone else’s node, in no place')
+      expect(drawn(ctx, OF_IT)).toEqual([])
+      // The detail keeps a place of its own under Home, and `shared_blocks` doesn't give it to the node: the files
+      // write it, so the Graph draws it by its link to the lunch row.
+      expect(drawn(ctx, [PERSON, MENTION, DETAIL])).toEqual([PERSON, MENTION, DETAIL])
+      expect(linked(ctx, MENTION, PROJECT)).toBe(false)
+      pinBlock(ctx, PROJECT)
+      check('pinned, which is no place')
+      expect(drawn(ctx, OF_IT)).toEqual([])
+      createPlacement(ctx, PROJECT, HOME, positionAfterLast(ctx.db, HOME))
+      check('placed under Home')
+      expect(drawn(ctx, OF_IT)).toEqual(OF_IT)
+      expect(linked(ctx, MENTION, PROJECT)).toBe(true)
+      removePlacement(ctx, placementOf(ctx.db, PROJECT, HOME))
+      check('taken out')
+      expect(drawn(ctx, OF_IT)).toEqual([])
+      createBlock(ctx, 'Ideas for the summer', null, HOME, 'zz', { id: IDEAS })
+      createPlacement(ctx, PROJECT, IDEAS, 'a0')
+      check('placed under a row of the person’s')
+      expect(drawn(ctx, OF_IT)).toEqual(OF_IT)
+      trashBlock(ctx, IDEAS)
+      check('the row that places it sent to the Trash')
+      expect(drawn(ctx, OF_IT)).toEqual([])
+      restoreBlock(ctx, IDEAS)
+      check('the row brought back')
+      expect(drawn(ctx, OF_IT)).toEqual(OF_IT)
+      removePlacement(ctx, placementOf(ctx.db, PROJECT, IDEAS))
+      check('its place under the row taken away')
+      expect(drawn(ctx, OF_IT)).toEqual([])
+      setSharedRoom(ctx.db, PROJECT, { ...THEIRS_ROOM, theirs: false })
+      check('its room says it is the person’s own: drawn at its home')
+      expect(drawn(ctx, OF_IT)).toEqual(OF_IT)
+      setSharedRoom(ctx.db, PROJECT, THEIRS_ROOM)
+      check('its room says someone else shared it again')
+      expect(drawn(ctx, OF_IT)).toEqual([])
     },
   ],
 ]

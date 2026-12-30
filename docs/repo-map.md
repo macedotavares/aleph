@@ -212,10 +212,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2497, most imported first.
+Showing 60 of 2502, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
@@ -266,14 +266,14 @@ Showing 60 of 2497, most imported first.
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
+- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
+- `unplacedNodes` (function) packages/desktop/electron/main/services/shared-placed.ts, 9 files
 - `WorkspaceJobs` (interface) packages/desktop/electron/main/workspace-jobs.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
-- `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
-- `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 
 ## packages/desktop/src
 

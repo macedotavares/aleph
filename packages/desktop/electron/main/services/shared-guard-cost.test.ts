@@ -506,8 +506,8 @@ describe('what placing costs a read, and a member’s delete', () => {
 
 describe("what leaving out an unplaced node costs the Graph's settle (docs/plans/network-1-people.md, 1b.3)", () => {
   // These are the numbers read before step 4. Step 4 reads the nodes someone
-  // else shared in the settle's one read of its log, so it changes `named`
-  // from 0 to 1 and must leave `runs` as it is.
+  // else shared in the settle's one read of its log, which made `named` 1
+  // where it was 0 and left `runs` as it was.
   it.each([
     ['shares nothing', false, 46],
     ['shares a node of its own', true, 46],
@@ -520,7 +520,7 @@ describe("what leaving out an unplaced node costs the Graph's settle (docs/plans
       const of = await asked(() => {
         settleGraph(ctx.db)
       })
-      expect({ ...of, runs }).toEqual({ named: 0, whole: 0, theirs: 0, runs: expected })
+      expect({ ...of, runs }).toEqual({ named: 1, whole: 0, theirs: 0, runs: expected })
     },
     120_000,
   )

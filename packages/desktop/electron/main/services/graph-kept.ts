@@ -38,6 +38,10 @@
 // are in `graph-place-saves.ts`. A node let go keeps its layout place as its
 // own, for when it comes back, as a node's own place always is kept; the
 // graph built again carries the layout by id.
+//
+// A node someone else shared that the person hasn't placed is left out with
+// every block of it, and each settle finds the nodes that came in or went
+// out (`./graph-unplaced.ts`, docs/plans/network-1-people.md, 1b.3).
 
 import type { Database } from 'better-sqlite3'
 import type { GraphDelta, GraphMembership, GraphNames, GraphOpen, GraphSlots } from '@aleph/shared'
@@ -56,6 +60,7 @@ import { CODE_KIND,
 import { statement } from '../db/statements.js'
 import { restTriggers } from '../db/triggers.js'
 import { GraphRule } from './graph-rule.js'
+import { keepUnplaced, readLog, settleUnplaced } from './graph-unplaced.js'
 import { dayIso } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
 import { DATE_FIELD_SQL } from './date-values.js'
@@ -177,14 +182,14 @@ export function settleGraph(db: Database): void {
   }
   if (statement(db, 'SELECT EXISTS (SELECT 1 FROM graph_pending)', { pluck: true }).get() !== 1) return
   db.transaction(() => {
-    const logged = statement(db, 'SELECT kind, id FROM graph_pending', { raw: true }).all() as Array<[string, string]>
+    const { logged, theirs, before } = readLog(db)
     statement(db, 'DELETE FROM graph_pending').run()
     if (logged.some(([kind]) => kind === 'all')) {
       buildGraph(db)
       return
     }
-    const keep = new Keep(db, outgoingOf(db))
     const blocks = new Set(logged.filter(([kind]) => kind === 'b').map(([, id]) => id))
+    const keep = new Keep(db, outgoingOf(db), settleUnplaced(db, theirs, before, blocks))
     // A value that lives only in its field, now or at the last settle, is
     // drawn as the rows holding it: each is read again, its links in too.
     // Every row it was drawn as is read before the record changes.
@@ -216,10 +221,11 @@ export function buildGraph(db: Database): void {
   >) {
     layout.set(id, [x, y])
   }
-  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_layout', 'graph_tags', 'graph_dates', 'graph_days', 'graph_folded', 'graph_pending'] as const) {
+  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_layout', 'graph_tags', 'graph_dates', 'graph_days', 'graph_folded', 'graph_unplaced', 'graph_pending'] as const) {
     statement(db, `DELETE FROM ${table}`).run()
   }
   const graph = projectGraph(db)
+  keepUnplaced(db, graph.unplaced)
   // A node the graph draws no more keeps its layout place as its own, for
   // when it comes back, as a node let go does (`Keep.finish`); the prune
   // below takes those whose block or tag is gone.
@@ -355,8 +361,9 @@ class Keep extends GraphRule {
   constructor(
     db: Database,
     private readonly out: Outgoing,
+    unplaced: ReadonlySet<string>,
   ) {
-    super(db)
+    super(db, unplaced)
   }
 
   /** Whether the last settle found the block a value that lives only in its field. */
@@ -418,7 +425,7 @@ class Keep extends GraphRule {
   /** The edges from a block, by the graph's rule: its tags, then each link it draws (`joinsFrom`), once. */
   private edgesFrom(x: string): Array<[source: string, target: string, kind: number]> {
     const fx = this.factsOf(x)
-    if (fx === null || fx.trashed || isAnchor(x) || this.folded(x)) return []
+    if (fx === null || fx.trashed || isAnchor(x) || this.folded(x) || this.hidden(x)) return []
     const out: Array<[string, string, number]> = fx.tags.map(tag => [x, tagNodeId(tag), GRAPH_EDGE_SUPERTAG])
     if (!this.ends(x)) return out
     const seen = new Set<string>()
@@ -440,6 +447,7 @@ class Keep extends GraphRule {
     const out: Array<[string, string, number]> = []
     const seen = new Set<string>()
     const link = (source: string) => {
+      if (this.hidden(source)) return
       for (const s of this.drawn(source)) {
         if (s === x || seen.has(s) || !this.ends(s)) continue
         seen.add(s)
@@ -447,6 +455,7 @@ class Keep extends GraphRule {
       }
     }
     for (const b of [x, ...foldedInto(x, v => this.folded(v), v => this.valuesOf(v))]) {
+      if (this.hidden(b)) continue
       for (const s of this.holdersOf(b)) link(s)
       for (const s of this.ids('SELECT o.owner FROM graph_days y JOIN graph_dates o ON o.day = y.day WHERE y.id = ?', b)) link(s)
       const linking = statement(

@@ -8,10 +8,12 @@
 
 import type { Database } from 'better-sqlite3'
 import { CODE_KIND, FIELDS_KIND, present } from '@aleph/shared'
+import { sharedNodeOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { DATE_FIELD_SQL } from './date-values.js'
 import { dateValueDays, drawnAs, extractInlineLinkTargets, fieldKey, foldedInto, isAnchor, isPureMentionBlock } from './graph.js'
 import { fieldHolders, inFieldSql } from './node-places.js'
+import { unplacedNodes } from './shared-placed.js'
 
 /** A block's own rows, as the graph's rule reads them; null for no block. */
 export interface Facts {
@@ -37,8 +39,29 @@ export class GraphRule {
   private readonly facts = new Map<string, Facts | null>()
   private readonly holders = new Map<string, string[]>()
   private readonly values = new Map<string, FieldValue[]>()
+  private readonly left = new Map<string, boolean>()
 
-  constructor(protected readonly db: Database) {}
+  /** `unplaced`: the nodes someone else shared that the person hasn't placed, where the caller read them; else read at the first ask. */
+  constructor(
+    protected readonly db: Database,
+    private unplaced: ReadonlySet<string> | null = null,
+  ) {}
+
+  /**
+   * Whether a block is left out of the graph: a node someone else shared that the person hasn't placed, or one of
+   * its blocks (docs/plans/network-1-people.md, 1b.3; `unplacedBlocks`). It draws no node, and no line from or to
+   * it is kept, as `projectGraph` says. Nothing is read where the settle found no such node.
+   */
+  hidden(id: string): boolean {
+    this.unplaced ??= unplacedNodes(this.db)
+    if (this.unplaced.size === 0) return false
+    let out = this.left.get(id)
+    if (out === undefined) {
+      out = this.unplaced.has(id) || this.unplaced.has(sharedNodeOf(this.db, id) ?? '')
+      this.left.set(id, out)
+    }
+    return out
+  }
 
   factsOf(id: string): Facts | null {
     let f = this.facts.get(id)
@@ -65,10 +88,10 @@ export class GraphRule {
     return f
   }
 
-  /** Whether a block can end a link the graph keeps: no anchor, in no trash, no fields container, no value drawn as its rows, no mention pill of no tag. */
+  /** Whether a block can end a link the graph keeps: no anchor, in no trash, not left out, no fields container, no value drawn as its rows, no mention pill of no tag. */
   ends(id: string): boolean {
     const f = this.factsOf(id)
-    if (f === null || f.trashed || isAnchor(id) || f.kind === FIELDS_KIND || this.folded(id)) return false
+    if (f === null || f.trashed || this.hidden(id) || isAnchor(id) || f.kind === FIELDS_KIND || this.folded(id)) return false
     return f.kind === CODE_KIND || f.tags.length > 0 || !isPureMentionBlock(f.content)
   }
 
@@ -125,6 +148,7 @@ export class GraphRule {
 
   /** What a block's own rows link to: its fields' nodes and its Date values' days, each by its field, and its text's links and its reference placements, by none. */
   private links(a: string, link: (target: string, field: string | null) => void): void {
+    if (this.hidden(a)) return
     for (const { field, ref } of this.fieldsOf(a)) link(ref, field)
     const dates = statement(
       this.db,
@@ -153,6 +177,7 @@ export class GraphRule {
   joinsFrom(x: string, join: (target: string, field: string | null) => void): void {
     const from = (a: string, by: ReadonlySet<string> | null) => {
       this.links(a, (target, field) => {
+        if (this.hidden(target)) return
         for (const t of this.drawn(target)) {
           if (t === x || !this.ends(t)) continue
           if (by === null) join(t, field)
