@@ -10,7 +10,7 @@ import { forgetLinkPreview } from '../../lib/ipc.js'
 import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
 import { menuPropertyTargets } from '../../lib/selection-rows.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
-import { atSharedHome } from '../../hooks/place-shared.js'
+import { atSharedHome, moveToCount } from '../../hooks/place-shared.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { useWebLinkMenu } from '../../hooks/useWebLinkMenu.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -20,6 +20,19 @@ import type { useRowStructure } from './useRowStructure'
 import type { useRowGestures } from './useRowGestures'
 import type { useRowContent } from './useRowContent'
 import { PROTECTED_IDS, offersOnAPin } from './row-shared'
+import type { SelectionActions } from '../../contexts/SelectionContext.js'
+
+/** What a batch from the menu acts on: the selection's top-most blocks, and how many nodes its Move to… takes (`moveToCount`). */
+interface MenuRows {
+  blockIds: string[]
+  moveCount: number
+}
+
+/** The batch of a menu opened on a row of a multi-selection (O3); null for a menu on one row. */
+function menuRowsOf(actions: SelectionActions | null, inSelection: boolean): MenuRows | null {
+  const blockIds = inSelection ? (actions?.selectedBlockIds() ?? []) : []
+  return blockIds.length > 1 ? { blockIds, moveCount: moveToCount(actions?.selectedRows() ?? []) } : null
+}
 
 export function useRowMenu(
   props: OutlineItemProps,
@@ -77,7 +90,7 @@ export function useRowMenu(
   const [menuMultiTagIds, setMenuMultiTagIds] = useState<string[] | null>(null)
   // The blocks a batch from this menu acts on, when it was opened on a row
   // of a multi-selection (O3): the top-most selected rows.
-  const [menuBatch, setMenuBatch] = useState<string[] | null>(null)
+  const [menuBatch, setMenuBatch] = useState<MenuRows | null>(null)
   // The nodes the menu's Set property takes (#2143): every highlighted row's,
   // which the batch's top-most rows are not.
   const [propertyTargets, setPropertyTargets] = useState<string[] | null>(null)
@@ -143,8 +156,7 @@ export function useRowMenu(
         setMenuPos(at)
       })
       setMenuMultiTagIds(selectedTagTargets(ctx.rows, rowKey, selectedIds))
-      const batch = selectedIds.size > 1 && selectedIds.has(rowKey) ? (selectionActionsRef.current?.selectedBlockIds() ?? []) : []
-      setMenuBatch(batch.length > 1 ? batch : null)
+      setMenuBatch(menuRowsOf(selectionActionsRef.current, selectedIds.size > 1 && selectedIds.has(rowKey)))
       setPropertyTargets(menuPropertyTargets(ctx.rows, selectedIds, rowKey, readOnly))
     },
     [

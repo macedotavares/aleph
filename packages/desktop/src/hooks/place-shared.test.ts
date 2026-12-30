@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { atSharedHome, homeRowsAlone, pageInSight, pasteScheme, placeName, placesOnPaste, placingDrag } from './place-shared.js'
+import { atSharedHome, homeRowsAlone, moveToCount, pageInSight, pasteScheme, placeName, placesOnPaste, placingDrag } from './place-shared.js'
 
 const mocks = vi.hoisted(() => ({
   detailsOf: vi.fn(),
@@ -51,6 +51,12 @@ describe('a selection that a drag or Move to… takes', () => {
   it('is every row when it holds no home row', () => {
     const own = rows(HOME_BLOCK_ID, HERS, null)
     expect(homeRowsAlone(own)).toEqual(own)
+  })
+
+  it('names in Move to…’s count the nodes it takes, which are its home rows alone when it holds one', () => {
+    expect(moveToCount([{ parentId: SHARED_BLOCK_ID }, { parentId: HOME_BLOCK_ID }, { parentId: HERS }])).toBe(1)
+    expect(moveToCount([{ parentId: SHARED_BLOCK_ID }, { parentId: SHARED_BLOCK_ID }, { parentId: HOME_BLOCK_ID }])).toBe(2)
+    expect(moveToCount([{ parentId: HOME_BLOCK_ID }, { parentId: HERS }])).toBe(2)
   })
 })
 

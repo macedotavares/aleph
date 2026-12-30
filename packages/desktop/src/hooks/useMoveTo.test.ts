@@ -16,13 +16,14 @@ const mocks = vi.hoisted(() => ({
   getChildUnder: vi.fn(),
   createPlacement: vi.fn(),
   getBlock: vi.fn(),
+  getChildren: vi.fn(),
 }))
 vi.mock('../contexts/DataVersion.js', () => ({ useDataVersion: () => ({ bump: mocks.bump }) }))
 vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock: mocks.jumpToBlock }) }))
 vi.mock('../lib/new-row.js', () => ({ keyAt: () => Promise.resolve('a1') }))
 vi.mock('../services/history/index.js', () => ({ recordMovePlacement: mocks.recordMovePlacement, historyStore: { batch: mocks.batch } }))
 vi.mock('../services/local-data-service.js', () => ({
-  localDataService: { getChildUnder: mocks.getChildUnder, createPlacement: mocks.createPlacement, getBlock: mocks.getBlock },
+  localDataService: { getChildUnder: mocks.getChildUnder, createPlacement: mocks.createPlacement, getBlock: mocks.getBlock, getChildren: mocks.getChildren },
 }))
 
 const TRIP = 'trip-plan'
@@ -50,7 +51,13 @@ beforeEach(() => {
   mocks.getChildUnder.mockResolvedValue(null)
   mocks.createPlacement.mockResolvedValue({ id: 'made' })
   mocks.getBlock.mockResolvedValue({ content: 'Recipes to try' })
+  mocks.getChildren.mockResolvedValue([])
 })
+
+/** Recipes to try as a row under the trip plan, so that placing the plan there would put it inside itself. */
+const recipesInsideTrip = (): void => {
+  mocks.getChildren.mockImplementation((id: string) => Promise.resolve(id === TRIP ? [{ block: { id: RECIPES } }] : []))
+}
 afterEach(() => {
   vi.clearAllMocks()
   document.body.replaceChildren()
@@ -103,6 +110,14 @@ describe('Move to…', () => {
     logged.mockRestore()
   })
 
+  it('asks first whether the destination is inside the node, and says so in the window’s words with nothing placed', async () => {
+    recipesInsideTrip()
+    const { result } = renderHook(() => useMoveTo())
+    await expect(result.current(placeUnder(SHARED_BLOCK_ID), RECIPES)).rejects.toThrow('A node can’t go inside itself.')
+    expect(mocks.createPlacement).not.toHaveBeenCalled()
+    expect(currentToast()).toMatchObject({ text: 'A node can’t go inside itself.', failed: true })
+  })
+
   it('of any other row moves it, and places nothing', async () => {
     await moveTo(placeUnder(HOME_BLOCK_ID), RECIPES)
     expect(mocks.recordMovePlacement).toHaveBeenCalledWith(`place-${TRIP}`, HOME_BLOCK_ID, 'a0', RECIPES, 'a1')
@@ -138,6 +153,13 @@ describe('Move to… on a selection', () => {
     expect(mocks.createPlacement).toHaveBeenCalledTimes(2)
     expect(currentToast()).toMatchObject({ text: 'A node can’t go inside itself.', failed: true })
     logged.mockRestore()
+  })
+
+  it('places the nodes the destination is outside, and says why the one it is inside stays put', async () => {
+    recipesInsideTrip()
+    expect(await placeSelection(rows(SHARED_BLOCK_ID, SHARED_BLOCK_ID))).toBe(true)
+    expect(mocks.createPlacement.mock.calls).toEqual([[FERRY, RECIPES, LAST_POSITION]])
+    expect(currentToast()).toMatchObject({ text: 'A node can’t go inside itself.', failed: true })
   })
 
   it('that holds a node’s home row places that node alone, and leaves the other rows where they are', async () => {

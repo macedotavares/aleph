@@ -27,6 +27,8 @@ import type { DeleteEntry } from '../lib/row-gestures.js'
 /** A multi-selection the menu was opened on: the top-most selected rows. */
 export interface MenuBatch {
   blockIds: string[]
+  /** How many nodes Move to… takes (`moveToCount`). */
+  moveCount: number
   moveTo: (destinationId: string) => Promise<void>
   delete: () => void
   /** Copies of the selection's rows (docs/plans/rows-on-the-clipboard.md). */
@@ -273,6 +275,7 @@ export function BlockMenu({
     onMoveTo: batch ? () => { setBatchMove({ anchor: pickerAnchor(), batch }) } : openMoveTo,
     onBringBack: batch || !movablePlacement ? undefined : () => { setBringBackAt(pickerAnchor()?.getBoundingClientRect() ?? null) },
     batchCount: batch?.blockIds.length,
+    moveCount: batch?.moveCount,
     onDuplicate: batch ? batch.duplicate : onDuplicate,
     onWrap,
     onUnwrap: batch ? undefined : onUnwrap,

@@ -11,7 +11,8 @@ import { cutName } from '../lib/name-words.js'
 import { showToast, type ToastAction } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
-import { tabDropWords } from './tab-drop.js'
+import { wouldCreateCycle } from './drop-cycle.js'
+import { INSIDE_ITSELF, PLACE_REFUSED, tabDropWords } from './tab-drop.js'
 
 /** Whether a row under `parentId` stands at a shared node's home, under the Shared node. */
 export function atSharedHome(parentId: string | null | undefined): boolean {
@@ -30,6 +31,11 @@ export function placingDrag(startParents: readonly string[]): boolean {
 export function homeRowsAlone<R extends { parentBlockId: string | null }>(rows: readonly R[]): readonly R[] {
   const homes = rows.filter((row) => atSharedHome(row.parentBlockId))
   return homes.length > 0 ? homes : rows
+}
+
+/** How many nodes Move to… on a selection takes, whose rows stand under each `parentId`: its home rows alone when it holds any. */
+export function moveToCount(rows: ReadonlyArray<{ parentId: string | null }>): number {
+  return homeRowsAlone(rows.map((row) => ({ parentBlockId: row.parentId }))).length
 }
 
 /** Whether someone else shared the node `nodeId` with this person, as the window's store reads it. */
@@ -80,7 +86,7 @@ interface Placed {
  * says nothing of places the person watched land (`seen`).
  */
 export async function tellPlaced(destination: string, { landed, held, refusal }: Placed, seen: boolean, actions: ToastAction[] = []): Promise<void> {
-  if (refusal !== null) showToast(errorWords(refusal.error, 'Aleph couldn’t place that node there.'), [], { failed: true })
+  if (refusal !== null) showToast(errorWords(refusal.error, PLACE_REFUSED), [], { failed: true })
   else if (landed === 0) showToast(tabDropWords(await placeName(destination), 0, held, true))
   else if (!seen) showToast(tabDropWords(await placeName(destination), landed, held, true), actions)
 }
@@ -96,6 +102,11 @@ export async function placeRowsFromHome(nodes: readonly string[], destination: s
   let refusal: { error: unknown } | null = null
   for (const node of nodes) {
     try {
+      // Asked before the place is made, as a drag asks, so the toast says it in the window's words.
+      if (await wouldCreateCycle([node], destination)) {
+        refusal ??= { error: new Error(INSIDE_ITSELF) }
+        continue
+      }
       if ((await localDataService.getChildUnder(destination, node)) !== null) {
         held++
         continue
