@@ -871,7 +871,7 @@ export class SharingService {
     const { state } = node
     const you = actor.person
     const roster = node.roster()
-    const role: MemberRole = roster === null ? state.role : (roleOf(roster, you) ?? 'view')
+    const role: MemberRole = roster === null || !node.caughtUp ? state.role : (roleOf(roster, you) ?? 'view')
     return {
       node: state.node,
       title: titleOf(ctx.db, node),

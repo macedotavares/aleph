@@ -280,7 +280,7 @@ export function sendPresence(node: LiveNode, bytes: Uint8Array): boolean {
   const { state, keys, host } = node
   const roster = node.roster()
   const key = roster === null ? undefined : keys.epochs.get(roster.epoch)
-  if (roster === null || key === undefined || !state.opened) return false
+  if (roster === null || key === undefined || !state.opened || !node.caughtUp) return false
   const sealed = sealPresence({ room: state.room, device: host.actor.device, epochKey: key }, headedFrame(host.actor.proof, bytes))
   host.client(state.relay).presence(state.room, roster.epoch, sealed)
   return true

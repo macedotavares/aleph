@@ -133,6 +133,13 @@ export type RelayServerMessage =
   | { type: 'welcome'; person: PublicKeyHex; device: PublicKeyHex; limits: RelayLimits }
   /** A control document, with the number of the room's last record when it was stored (D27). */
   | { type: 'control'; room: PublicKeyHex; n: number; records: number; control: RoomControl }
+  /**
+   * Sent once for each follow the relay allows, after the last control document that follow replays and before the
+   * first record, and alone when the device held them all. Before it a device holds a part of the room's log, in the
+   * order it was stored, so someone removed and named again has met the removal alone: a member judges their place
+   * in the roster only after it. It is the relay's word and carries no signature.
+   */
+  | { type: 'caught-up'; room: PublicKeyHex }
   | { type: 'record'; room: PublicKeyHex; n: number; envelope: SignedChange; bytes: string; covers?: number }
   | { type: 'ack'; id: number; room: PublicKeyHex; n: number }
   /** Presence from another device of the room, named by the relay from that device's hello. */

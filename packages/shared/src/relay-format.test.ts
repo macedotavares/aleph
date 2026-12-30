@@ -107,6 +107,7 @@ const S = {
     limits: { record: 1 << 20, checkpoint: 16 << 20, room: 64 << 20, members: 64, knocks: 16, knock: 4096, rooms: 100 },
   },
   control: { type: 'control', room: ROOM, n: 1, records: 0, control: OPEN },
+  caughtUp: { type: 'caught-up', room: ROOM },
   record: { type: 'record', room: ROOM, n: 12, envelope: UPDATE, bytes: BYTES },
   checkpoint: { type: 'record', room: ROOM, n: 13, envelope: CHECKPOINT, bytes: BYTES, covers: 12 },
   ack: { type: 'ack', id: 7, room: ROOM, n: 12 },
@@ -127,6 +128,7 @@ const SERVER: Array<[string, RelayServerMessage]> = [
   ['challenge', S.challenge],
   ['welcome', S.welcome],
   ['control', S.control],
+  ['caught-up', S.caughtUp],
   ['record', S.record],
   ['a checkpoint record', S.checkpoint],
   ['ack', S.ack],
@@ -256,6 +258,7 @@ describe('the shape of a relay message', () => {
     ['a welcome with no limits', S.welcome, 'limits', undefined, 'limits is not an object'],
     ['a control document with no number', S.control, 'n', undefined, 'n is not an integer from 0 to 9007199254740991'],
     ['a control document with no count of records', S.control, 'records', undefined, 'records is not an integer from 0 to 9007199254740991'],
+    ['caught-up that names no room', S.caughtUp, 'room', undefined, 'room is not 64 lowercase hex characters'],
     ['presence from no device', S.presence, 'device', undefined, 'device is not 64 lowercase hex characters'],
     ['needs-wrap with no list', S.needsWrap, 'devices', 'all', 'devices is not a list'],
     [

@@ -114,13 +114,19 @@ function askForWraps(hub: Hub, room: PublicKeyHex): void {
   for (const session of hub.sessions()) if (session.follows.has(room)) hub.deliver(session.line, message)
 }
 
-/** Sends a following device what it lacks: the control documents after its last, then the records after its last, from the checkpoint when it lacks what the checkpoint covers (D28). */
+/**
+ * Sends a following device what it lacks: the control documents after its last, then `caught-up`, then the records
+ * after its last, from the checkpoint when it lacks what the checkpoint covers (D28). The documents go in the order
+ * they were stored, so someone removed and named again is sent the removal first: `caught-up` says the log is whole,
+ * and it is said when there was nothing to replay too, since a member judges their place only after it.
+ */
 function catchUp(hub: Hub, session: Session, message: Message<'follow'>): void {
   const { room } = message
   const send = (out: RelayServerMessage): void => {
     hub.deliver(session.line, out)
   }
   for (const control of controlsAfter(hub.ctx, room, message.control)) send({ type: 'control', room, ...control } as RelayServerMessage)
+  send({ type: 'caught-up', room })
   const checkpoint = hub.ctx.store.checkpoint(room)
   const fromCheckpoint = checkpoint !== undefined && message.record < checkpoint.covers
   const tail = hub.ctx.store.records(room, fromCheckpoint ? checkpoint.covers : message.record)

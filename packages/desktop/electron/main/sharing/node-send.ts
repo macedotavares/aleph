@@ -2,7 +2,10 @@
 // D22 to D28), one request at a time, each after the relay answered the one
 // before:
 //
-//   1. the control documents that wait, the room's open first;
+//   1. the control documents that wait, the room's open first. The rest
+//      waits until the relay said `caught-up` on the line: before it this
+//      computer holds a part of the room's log, and can't tell its person's
+//      place (docs/formats/shared-node.md, The line to a relay);
 //   1b. on a computer that holds the node's key, that key wrapped for the
 //      owner's person key and for each of the owner's other computers the
 //      relay holds no owner wrap for (D23), so the recovery sheet and those
@@ -240,7 +243,9 @@ async function pass(node: LiveNode): Promise<void> {
   if (node.state.waiting === true) return
   const client = node.host.client(node.state.relay)
   if (!(await sendControls(node, client))) return
-  if (!node.state.opened || !(await sendOwnerWraps(node, client)) || !(await sendRecords(node, client))) return
+  // Until the relay said `caught-up`, this computer holds a part of the room's log: it sends nothing its person's place decides.
+  if (!node.state.opened || !node.caughtUp) return
+  if (!(await sendOwnerWraps(node, client)) || !(await sendRecords(node, client))) return
   await sendCheckpoint(node, client)
   if (!node.greeted) node.greeted = sayHere(node, sendPresence)
 }
@@ -249,6 +254,7 @@ const running = new WeakMap<LiveNode, { again: boolean }>()
 
 /** The line came up: what `node` holds goes, and this computer says once on the line that the node is here (`accepted.ts`). */
 export function greet(node: LiveNode): void {
+  node.lineUp()
   node.greeted = false
   pump(node)
 }

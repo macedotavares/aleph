@@ -301,6 +301,7 @@ const SERVER: Readonly<Record<string, Rules>> = {
     count(m['records'], 'records', out)
     controlProblems(m['control'], 'control', m['room'], out)
   },
+  'caught-up': () => {},
   record: (m, _at, out) => {
     count(m['n'], 'n', out)
     recordProblems(m, out)
