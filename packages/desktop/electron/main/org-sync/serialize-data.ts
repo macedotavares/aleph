@@ -43,7 +43,7 @@ import { deferredLabelsFrom } from '../services/labels.js'
 import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
-import { homeAmong, writtenPlace } from './home-place.js'
+import { homeAmong, theirsOf, writtenPlace, type Theirs } from './home-place.js'
 import { collectLinkedIds, collectQueryTargets } from './linked-targets.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
 import { firstLiveFieldHolder } from '../services/node-places.js'
@@ -244,6 +244,8 @@ export class SerializeModel {
 
   private globals: Globals | null = null
   private defIds = new Set<string>()
+  /** The blocks of the nodes someone else shared, read once a model at its first ask (`theirsOf`), from the read of its lists on. */
+  private theirs: Theirs = { home: () => null, holds: () => false }
 
   /** Reads trashed blocks' rows and child lists too: the trash file's model (`loadScope`). */
   constructor(private readonly withTrashed = false) {}
@@ -621,13 +623,14 @@ export class SerializeModel {
    */
   private readChildren(db: Database, parents: Set<string> | null): void {
     const lists = new Map<string, string[]>()
+    this.theirs = theirsOf(db)
     for (const r of (statement(
       db,
       'SELECT p.parent_id, p.block_id FROM placements p ' +
         `WHERE ${this.withTrashed ? '1' : 'p.block_id NOT IN (SELECT block_id FROM trash)'} AND p.parent_id IS NOT NULL` +
         (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
         ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
-    ).all() as Array<{ parent_id: string; block_id: string }>).filter(writtenPlace(db))) {
+    ).all() as Array<{ parent_id: string; block_id: string }>).filter(writtenPlace(db, this.theirs))) {
       const list = lists.get(r.parent_id)
       if (list) list.push(r.block_id)
       else lists.set(r.parent_id, [r.block_id])
@@ -765,18 +768,10 @@ export class SerializeModel {
    * nowhere: the clone came back from the next load as a bare label with no
    * children.
    *
-   * Among the reachable ones, a node's Library entry wins: the Library is
-   * its home, and every other placement is a clone
-   * (docs/plans/library-home-clones.md, D1, 2026-09-27; this reverses O7's
-   * "keeps its full heading where the user put it"). With no Library entry,
-   * the EARLIEST-inserted (lowest rowid) wins, which is the one that came
-   * first in the file, and a pin only when nothing else is reached: a pin
-   * is a bare link line (EA13d; a pin made before a clone, with the row's
-   * first place gone, wrote the heading in Favorites, and a load put the
-   * clone first, so the save after it moved the heading). The Library rule also keeps a save stable: the
-   * earliest-inserted rule alone moved a heading on the next load when
-   * filing added the Library entry after the node's own placement, since
-   * the Library comes earlier in the file.
+   * Among the reachable ones, `homeAmong` (`./home-place.ts`) picks the
+   * home, in rowid order: the Shared node's, then the Library's, then the
+   * first that isn't a pin. A block of a node someone else shared has the
+   * home `Theirs.home` names whatever its places, one place or none among them.
    *
    * A definition is written in full under Properties whatever its
    * placements say, so every other placement of it has to be a link. Left to
@@ -793,10 +788,11 @@ export class SerializeModel {
     }
     const placed = this.trashed.has(id) ? [] : (this.placementsOf.get(id) ?? [])
     const parents = placed.filter(p => reachable.has(p.parent)).map(p => p.parent)
+    const theirs = placed.length === 0 ? null : this.theirs.home(id, placed.map(p => p.parent))
     if (placed.length > 1 && placed.some(p => p.parent === TAGS_BLOCK_ID)) map.set(id, TAGS_BLOCK_ID)
-    // Only multi-placed blocks are clones; a single-placement block renders
-    // in full where it sits.
-    else if (parents.length > 1) map.set(id, homeAmong(parents)) // the Shared node's place, then the Library's, then the first that is no pin
+    // Only multi-placed blocks are clones, and a block of a node someone else
+    // shared; any other single-placement block renders in full where it sits.
+    else if (parents.length > 1 || theirs !== null) map.set(id, homeAmong(parents, theirs))
     else map.delete(id)
   }
 

@@ -2,11 +2,11 @@
 // whether it is reached, its children and its text (./file-scope.ts).
 
 import type { Database, Statement } from 'better-sqlite3'
-import { ANCHOR_IDS, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
+import { ANCHOR_IDS, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { firstLiveFieldHolder, reachingRoot } from '../services/node-places.js'
-import { writtenPlace } from './home-place.js'
+import { homeAmong, theirsOf, writtenPlace, type Theirs } from './home-place.js'
 import { liveDefinitionIds } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
 
@@ -34,6 +34,10 @@ export class IndexWalk {
   protected readonly rowOf: Statement
   /** The zone the index read the files' times in, which cuts the Library's months. */
   protected readonly zone: string
+  /** The blocks of the nodes someone else shared, read once a walk (`theirsOf`). */
+  private theirs: Theirs
+  /** Whether the writer takes a place (`writtenPlace`), with what it read kept for the walk. */
+  protected written: ReturnType<typeof writtenPlace>
 
   constructor(protected readonly db: Database) {
     this.zone = readIndexZone(db)
@@ -43,6 +47,15 @@ export class IndexWalk {
       { pluck: true },
     )
     this.rowOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
+    this.theirs = theirsOf(db)
+    this.written = writtenPlace(db, this.theirs)
+  }
+
+  /** A walk's start, for a walk kept between saves: the homes of values, whose the shared nodes are and which are placed are read again as asked. */
+  protected startWalk(): void {
+    this.homes.clear()
+    this.theirs = theirsOf(this.db)
+    this.written = writtenPlace(this.db, this.theirs)
   }
 
   /** Whether the writer puts `id` under `parent` as a placement line: its canonical place is elsewhere. */
@@ -52,18 +65,20 @@ export class IndexWalk {
   }
 
   /**
-   * `setCanonical`'s answer: a definition's is Properties; a block in
-   * several reached places, the Shared node's (a node shared with other
-   * people has its home there), then the Library's, or else its first that
-   * isn't a pin, a pin only when nothing else is reached (EA13d).
+   * `setCanonical`'s answer: a definition's is Properties; a block of a node
+   * someone else shared, the home `Theirs.home` names, whatever its places; a
+   * block in several reached places, the home among them (`homeAmong`).
    */
   protected canonical(id: string): string | undefined {
     if (this.definitions().has(id)) return PROPERTIES_BLOCK_ID
     if (this.isTrashed(id)) return undefined
     const parents = this.reachedParents(id)
-    if (parents.length <= 1) return undefined
-    if (parents.includes(SHARED_BLOCK_ID)) return SHARED_BLOCK_ID
-    return parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find((p) => p !== FAVORITES_BLOCK_ID) ?? parents[0])
+    const theirs = this.theirs.home(
+      id,
+      this.places(id).map((p) => p.parent),
+    )
+    if (parents.length <= 1 && theirs === null) return undefined
+    return homeAmong(parents, theirs)
   }
 
   /** The parents of `id`'s places that the walk reaches, in the order the places were made. */
@@ -142,7 +157,7 @@ export class IndexWalk {
 
   /** Whether the writer gives the shared node `node` a file: none to a node someone else shared that the outline holds nowhere (`writtenPlace`). */
   protected writesShared(node: string): boolean {
-    return writtenPlace(this.db)({ parent_id: SHARED_BLOCK_ID, block_id: node })
+    return this.written({ parent_id: SHARED_BLOCK_ID, block_id: node })
   }
 
   protected content(id: string): string {

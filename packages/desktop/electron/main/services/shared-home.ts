@@ -10,8 +10,8 @@
 
 import { randomUUID } from 'node:crypto'
 import { SHARED_BLOCK_ID, SHARED_LABEL, startsSharedFile } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, ROOT_BLOCK_ID, generateKeyBetween, now as clockNow } from '@aleph/shared'
-import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween, now as clockNow } from '@aleph/shared'
+import { isTheirs, setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { fillSharedBlocks, fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
@@ -193,6 +193,9 @@ export function* moveHomeToSharedSteps(ctx: Ctx, nodeId: string, room?: SharedRo
   const { joined } = yield* fillSharedBlocksSteps(db)
   statement(db, 'INSERT OR IGNORE INTO shared_nodes (node_id) VALUES (?)').run(nodeId)
   if (room !== undefined) setSharedRoom(db, nodeId, room)
+  // Nor is the Library a place of a node someone else shared, which a stub a load filed there leaves: from a take that
+  // brings its room, or from the sharing service (docs/plans/network-1-people.md, 1b.1, point 9).
+  if (isTheirs(db, nodeId)) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(nodeId, LIBRARY_BLOCK_ID)
   ctx.requestOrgSync()
   return joined
 }

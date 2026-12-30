@@ -403,7 +403,7 @@ const roomOf = (state: NodeState, person: PublicKeyHex): SharedRoom => ({
  * document, and `landJoin` makes them again.
  */
 export function lostRows(db: Database, state: NodeState, person: PublicKeyHex): boolean {
-  return state.stage === 'open' && state.owner !== person && !isSharedNode(db, state.node)
+  return state.stage === 'open' && state.owner !== person && (!isSharedNode(db, state.node) || isStub(db, state.node))
 }
 
 /** Whether a landing makes the node's rows: the index holds no block of its id, or, where it lost the node's rows, the stub a load made for a link to the node. */

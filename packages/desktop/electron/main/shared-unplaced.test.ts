@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { SHARED_BLOCK_ID, sharedFile } from '@aleph/org'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../relay/src/test-support/parties.js'
 import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
@@ -30,9 +30,11 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/block-edits.js'
 import { searchBlocks } from './services/block-search.js'
 import { liveAmong } from './services/library-filing.js'
+import { pinBlock } from './services/favorites.js'
 import { createPlacement, removePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { unplacedNodes } from './services/shared-placed.js'
+import { sharedCopyOf } from './db/shared-rows.js'
 import { testInstance, type TestInstance } from './sharing/test-instance.js'
 import {
   EMPTY_WORKSPACE,
@@ -56,6 +58,10 @@ const LIST = '019b5a10-0000-7000-8000-00000000c001'
 const WORKSPACE = EMPTY_WORKSPACE + heading(3, 'Notes', NOTES) + heading(3, 'Harbour list', LIST)
 /** Every text of the node Bea shares. */
 const TEXTS = ['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map']
+/** The texts of the node that no file of Ana's may hold while it isn't placed: its rows, and its heading. Its title may stand in a line of hers (#2245). */
+const OF_NODE = [...TEXTS.slice(1), `:ID: ${TRIP}`]
+/** A line of Ana's that names the node by its title: her pin, or her link. */
+const TITLED = `[[id:${TRIP}][Trip plan]]`
 /** A text of Ana's own, which every store that is read for the node's texts has to show: a read that can't find it proves nothing. */
 const OWN = 'Notes for the trip'
 
@@ -153,7 +159,7 @@ function documentOf(one: Computer): string {
 }
 
 /**
- * Watches both copies of the folder for a text of the node, from now to the end of the test: what it found, by file.
+ * Watches both copies of the folder for a text of the node or its heading, from now to the end of the test: what it found, by file.
  * A file is read again when its size or its time changed, so the watch costs the sessions little.
  */
 function watchFolders(dirs: readonly string[]): Set<string> {
@@ -169,7 +175,7 @@ function watchFolders(dirs: readonly string[]): Set<string> {
           if (read.get(file) === `${size} ${mtimeMs}`) continue
           read.set(file, `${size} ${mtimeMs}`)
           const bytes = readFileSync(file)
-          for (const needle of TEXTS) if (bytes.includes(needle)) found.add(`${path}: ${needle}`)
+          for (const needle of [...TEXTS, `:ID: ${TRIP}`]) if (bytes.includes(needle)) found.add(`${path}: ${needle}`)
         } catch {
           // why: a file a save renamed away between the listing and the read holds nothing to find.
         }
@@ -227,14 +233,21 @@ async function accepted(): Promise<Scene> {
   return { desktop, laptop, dirs, b, seen }
 }
 
-/** Whether `one` holds the node with every row, as `texts`, in the index alone: under its home, in no place, in Network. */
-function holdsUnplaced(one: Computer, texts: ReadonlyArray<string | undefined> = TEXTS): boolean {
+/**
+ * Whether `one` holds the node with every row, as `texts`, in the index alone: under its home, in no place, in Network.
+ * `places` are the parents it stands under, sorted: its home, and its pin where Ana pinned it, which is no place.
+ */
+function holdsUnplaced(one: Computer, texts: ReadonlyArray<string | undefined> = TEXTS, places: readonly string[] = [SHARED_BLOCK_ID]): boolean {
   const { db } = ctxOf(one)
   const held = [TRIP, FERRY, PACK, MAPS].map((id) => text(one, id))
-  return (
-    JSON.stringify(held) === JSON.stringify(texts) && unplacedNodes(db).has(TRIP) && JSON.stringify(placesOf(one, TRIP)) === JSON.stringify([SHARED_BLOCK_ID])
-  )
+  return JSON.stringify(held) === JSON.stringify(texts) && unplacedNodes(db).has(TRIP) && JSON.stringify(placesOf(one, TRIP)) === JSON.stringify(places)
 }
+
+/** The node's places with Ana's pin beside its home. */
+const PINNED = [FAVORITES_BLOCK_ID, SHARED_BLOCK_ID].sort()
+
+/** The file of `dir` at `path`, or an empty text where it holds none. */
+const fileText = (dir: string, path: string): string => (existsSync(join(dir, path)) ? readFileSync(join(dir, path), 'utf8') : '')
 
 /** Ana places the node under her Notes, as a clone into her outline does. */
 const place = (one: Computer): string => asWindow(1, () => createPlacement(ctxOf(one), TRIP, NOTES, positionAfterLast(ctxOf(one).db, NOTES)).id)
@@ -252,10 +265,19 @@ describe('a node shared with someone, before they place it', () => {
     const { desktop, laptop, dirs, b, seen } = await accepted()
     await until('the laptop holds the node too', () => holdsUnplaced(laptop))
     expect(holdsUnplaced(desktop)).toBe(true)
-    // The writer leaves it out, whole and by file, and the files that stand hold nothing of it.
+    // Ana pins it and links it from a row of hers. A pin is no place (#2245, answer 1), and both lines carry its title (answer 2).
+    asWindow(1, () => pinBlock(ctxOf(desktop), TRIP))
+    typeOn(desktop, NOTES, `${OWN} ${TITLED}`)
+    await until('the laptop holds the pin and the link', () => holdsUnplaced(laptop, TEXTS, PINNED) && text(laptop, NOTES)?.includes(TRIP) === true)
+    expect(holdsUnplaced(desktop, TEXTS, PINNED)).toBe(true)
+    // The writer leaves it out, whole and by file, and the files that stand hold nothing of it but the title in Ana's two lines.
     desktop.session.flush()
     expect(renderFiles(ctxOf(desktop).db, [sharedFile(TRIP)])?.get(sharedFile(TRIP))).toBeNull()
-    for (const dir of dirs) expect(filesHolding(dir, TEXTS)).toEqual([])
+    await until(
+      'the desktop wrote the pin and the link',
+      () => fileText(dirs[0], 'favorites.org').includes(TITLED) && fileText(dirs[0], 'home.org').includes(TITLED),
+    )
+    for (const dir of dirs) expect(filesHolding(dir, OF_NODE)).toEqual([])
 
     // Rebuild Index on the computer that writes the files, then on the one that doesn't.
     for (const one of [desktop, laptop]) {
@@ -263,7 +285,7 @@ describe('a node shared with someone, before they place it', () => {
       one.session.open(status, { rebuild: true })
       await until('the index is built again', () => one.session.getStatus().status === 'ready' && one.session.getCtx() !== null)
       await one.service.settle()
-      await until(`the node is back on ${one === desktop ? 'the desktop' : 'the laptop'}`, () => holdsUnplaced(one))
+      await until(`the node is back on ${one === desktop ? 'the desktop' : 'the laptop'}`, () => holdsUnplaced(one, TEXTS, PINNED))
       expect((await one.service.nodes())[0]).toMatchObject({ node: TRIP, owner: bea.key, role: 'edit', opened: true })
     }
     // It is the live node still: what Bea types reaches both, and what Ana types reaches Bea.
@@ -272,8 +294,13 @@ describe('a node shared with someone, before they place it', () => {
     typeOn(desktop, PACK, 'Pack the maps and the compass')
     await until('Bea holds Ana’s words', () => b.text(PACK) === 'Pack the maps and the compass')
     desktop.session.flush()
-    for (const dir of dirs) expect(filesHolding(dir, [...TEXTS, 'compass', 'Today: '])).toEqual([])
-    expect([...seen]).toEqual([])
+    for (const dir of dirs) expect(filesHolding(dir, [...OF_NODE, 'compass', 'Today: '])).toEqual([])
+    // The pin's line stays, and the node stays in no place.
+    expect(fileText(dirs[0], 'favorites.org')).toContain(TITLED)
+    for (const one of [desktop, laptop])
+      expect(holdsUnplaced(one, [TEXTS[0], 'Today: Book the ferry', 'Pack the maps and the compass', TEXTS[3]], PINNED)).toBe(true)
+    // At no moment did a file hold its heading or its rows. Its title may stand where Ana's pin and link name it (#2245, answer 2).
+    expect([...seen].filter((hit) => !hit.endsWith(': Trip plan'))).toEqual([])
     for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
   }, 120_000)
 
@@ -326,6 +353,26 @@ describe('a node shared with someone, before they place it', () => {
     )
     expect(holdsUnplaced(desktop)).toBe(true)
     for (const one of [desktop, laptop]) expect((await one.service.nodes())[0]).toMatchObject({ node: TRIP, title: 'Trip plan' })
+
+    // Ana links the node from a row of hers, and the laptop starts again on its copy of the folder with no app data, as a
+    // computer new to the folder does. It learns whose the node is from the workspace's document, and no file gains its heading.
+    typeOn(desktop, NOTES, `${OWN} ${TITLED}`)
+    await until('the laptop’s copy holds Ana’s link', () => fileText(dirs[1], 'home.org').includes(TITLED))
+    const ofNode = watchFolders(dirs)
+    computers.splice(computers.indexOf(laptop), 1)
+    await laptop.service.stop()
+    laptop.session.close()
+    rmSync(laptop.app, { recursive: true, force: true })
+    const fresh = await startComputer(all(), 'laptop', dirs[1], anaLaptop, { devices: () => [anaDesktop.key] })
+    await until('the new laptop learns whose the node is', () => sharedCopyOf(ctxOf(fresh).db, TRIP)?.owner === bea.key)
+    await fresh.service.settle()
+    desktop.session.flush()
+    for (const dir of dirs) {
+      expect(existsSync(join(dir, sharedFile(TRIP)))).toBe(false)
+      expect(filesHolding(dir, OF_NODE)).toEqual([])
+    }
+    expect([...ofNode].filter((hit) => hit !== 'home.org: Trip plan')).toEqual([])
+    expect(fresh.notes).toEqual([])
   }, 120_000)
 
   it('leaves no text in History, in `.aleph/` or in the workspace’s document', async () => {
@@ -397,7 +444,7 @@ describe('a node shared with someone, before they place it', () => {
     expect(placesOf(desktop, LIST)).toEqual([HOME_BLOCK_ID])
 
     // A row of Ana's own links to the node: her row's line changes, and nothing else.
-    typeOn(desktop, NOTES, `${OWN} [[id:${TRIP}][Trip plan]]`)
+    typeOn(desktop, NOTES, `${OWN} ${TITLED}`)
     await until('the laptop holds Ana’s row', () => text(laptop, NOTES)?.includes(TRIP) === true)
     await until('the desktop wrote her row', () => readFileSync(join(dirs[0], 'home.org'), 'utf8').includes(`[[id:${TRIP}]`))
     desktop.session.flush()
@@ -409,7 +456,8 @@ describe('a node shared with someone, before they place it', () => {
       .split('\n')
       .filter((line) => !/^(# Written by Aleph|:UPDATED:)/u.test(line) && !present(before.get('home.org')).split('\n').includes(line))
     expect(changed).toHaveLength(1)
-    expect(changed[0]).toContain(`[[id:${TRIP}]`)
+    // The link carries the node's title as its label (#2245, answer 2).
+    expect(changed[0]).toContain(TITLED)
     for (const one of [desktop, laptop]) {
       expect(placesOf(one, TRIP)).toEqual([SHARED_BLOCK_ID])
       expect(placesOf(one, TRIP)).not.toContain(LIBRARY_BLOCK_ID)

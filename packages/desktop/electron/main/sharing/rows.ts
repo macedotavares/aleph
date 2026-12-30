@@ -30,7 +30,7 @@ import {
 } from '@aleph/shared'
 import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
-import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
+import { fillSharedBlocks, fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import { getOrCreateToday } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
@@ -201,8 +201,9 @@ export function* makeRowsSteps(
       yield made.size
     }
   }
-  // The move has no count of its own: each of its pauses says the rows are made.
-  const move = moveHomeToSharedSteps(ctx, nodeId, room)
+  // The move has no count of its own: each of its pauses says the rows are made. A stub the workspace's document homed
+  // under the Shared node already, after an index built again from the files, is shared already: its rows join it.
+  const move = stub && isSharedNode(ctx.db, nodeId) ? fillSharedBlocksSteps(ctx.db) : moveHomeToSharedSteps(ctx, nodeId, room)
   while (move.next().done !== true) yield made.size
   // A stub was the Library's, and the Library's rule keeps an entry something links to. The node's home is the Shared node now, so the entry goes last.
   if (stub) statement(ctx.db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(nodeId, LIBRARY_BLOCK_ID)

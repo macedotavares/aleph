@@ -76,6 +76,8 @@ import { snapshotView } from './snapshot-view.js'
 import { readSnapshotShas, recordSnapshot, recordedSnapshot, type SnapshotShas, type SnapshotWritten } from './snapshot-record.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
+import { unplacedNodes } from '../services/shared-placed.js'
+import { theirsBlocks } from '../db/shared-rows.js'
 import { writeCopyText } from '../workspace-files.js'
 import { placeholderPaths, readFolderFile, underPlaceholder } from '../workspace-folder.js'
 import { SETTINGS_DIR, numbersFromIndex } from '../workspace-settings.js'
@@ -269,7 +271,11 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
 
   // What a load of the file would hold: what the walk from Root reaches,
   // every definition, whose heading is written under Properties whatever
-  // its places, and the values of what it holds.
+  // its places, and the values of what it holds. A node someone else shared
+  // that the person never placed, or a row of it, is reached by its pin's line
+  // alone, with its text, as a load reads that line: no file holds its rows.
+  const unplaced = unplacedNodes(db)
+  const theirs = unplaced.size === 0 ? new Map<string, string>() : theirsBlocks(db)
   const reached = new Set<string>()
   const stack = [...defs].reverse()
   stack.push(ROOT_BLOCK_ID)
@@ -277,6 +283,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     const id = present(stack.pop())
     if (reached.has(id) || unwritten.has(id) || !data.blocks.has(id)) continue
     reached.add(id)
+    if (unplaced.has(theirs.get(id) ?? '')) continue
     for (const f of fieldsOf.get(id) ?? []) for (const v of f.values) if (v.ref !== null) stack.push(v.ref)
     const children = data.children.get(id) ?? []
     for (let i = children.length - 1; i >= 0; i--) stack.push(present(children[i]))
