@@ -98,6 +98,18 @@ describe('wordCandidates', () => {
     expect(names('A', { shape: 'either', takes: 'number' })).toEqual(['ABS', 'ANCESTOR', 'AVERAGE', 'ABOVE', 'ANCESTORS'])
   })
 
+  it('puts the name the caret stands in first, then the names that start with the letters before it (backlog #1998)', () => {
+    const value = { shape: 'value', takes: 'number' } as const
+    const whole = (typed: string, standing: string) => wordCandidates(typed, value, false, standing).map((c) => c.name)
+    // =SU|M( : SUM, then the rest of what SU starts, in their order.
+    expect(whole('SU', 'SUM')).toEqual(['SUM', 'SUMIF'])
+    expect(whole('S', 'SUM')).toEqual(['SUM', 'SEARCH', 'SUMIF'])
+    // A word that names nothing whole, or nothing that fits here, leaves the order as the letters before the caret give it.
+    expect(whole('S', 'SUMX')).toEqual(names('S', value))
+    expect(whole('S', 'SORT')).toEqual(names('S', value))
+    expect(whole('su', 'sumif')).toEqual(['SUMIF', 'SUM'])
+  })
+
   it('leaves out a function giving a test in a number place', () => {
     expect(names('A', { shape: 'either', takes: 'number' })).not.toContain('AND')
   })
