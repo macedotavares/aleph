@@ -221,6 +221,11 @@ test('the card stands in the mode as outside it, and a press elsewhere closes it
     await expect(page.locator(CARD)).toHaveCount(0)
     await runAction(page, 'Leave writing mode')
     await cardOpen(page)
+    // The caret is the title's as the mode ends: Esc steps out one level,
+    // out of the title first, as from a row, and the next closes the card (D147).
+    await page.keyboard.press('Escape')
+    await expect(page.locator(TITLE)).not.toBeFocused()
+    await expect(page.locator(CARD)).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(page.locator(CARD)).toHaveCount(0)
 
