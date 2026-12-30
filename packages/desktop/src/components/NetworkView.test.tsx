@@ -242,6 +242,26 @@ describe('Network', () => {
     expect(screen.queryByText(line)).toBeNull()
   })
 
+  it('says when your own instance can’t be reached to read what was shared with you, and takes the line back at the next read that reaches it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      answer = { ok: true, inboxAway: 'aleph.example' }
+      render(<NetworkView />)
+      await wait(0)
+      const line = 'Aleph can’t reach your instance at aleph.example. Nodes people share with you show here once it can.'
+      expect(screen.getByText(line).getAttribute('role')).toBe('status')
+      answer = { ok: true }
+      act(() => {
+        vi.advanceTimersByTime(30_000)
+      })
+      await wait(0)
+      expect(calls).toEqual([{ do: 'look' }, { do: 'look' }])
+      expect(screen.queryByText(line)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('says what waits while the key is locked, with the way to unlock it', async () => {
     vi.stubGlobal('aleph', {
       identity: true,

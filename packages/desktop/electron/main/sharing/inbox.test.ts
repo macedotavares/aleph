@@ -119,6 +119,16 @@ describe('an invitation in an inbox', () => {
     expect([a.notes, b.notes]).toEqual([[], []])
   }, 60_000)
 
+  it('answers Network’s look with the person’s own instance while it can’t be reached, and with nothing once it can', async () => {
+    const b = startBea()
+    expect(await b.service.network({ do: 'look' })).toEqual({ ok: true })
+    instance.away = true
+    expect(await b.service.network({ do: 'look' })).toEqual({ ok: true, inboxAway: ELSEWHERE })
+    instance.away = false
+    expect(await b.service.network({ do: 'look' })).toEqual({ ok: true })
+    expect(b.notes).toEqual([])
+  }, 60_000)
+
   it('opens on a second computer that holds its own key alone, and a no on one holds on the other', async () => {
     // The desktop read the inbox before, so the instance lists it and Ana's Aleph wraps the invitation's key for it.
     const desktop = startBea('desktop')

@@ -74,8 +74,11 @@ export type NetworkFailure =
   /** The person goes by no handle on any instance, so they have no inbox to be told in. */
   | SharingFailure
 
-/** A call's answer: the person a handle names, the node that was accepted, or that it was done. */
-export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string } | { ok: false; reason: NetworkFailure }
+/**
+ * A call's answer: the person a handle names, the node that was accepted, or that it was done. A look answers with
+ * `inboxAway`, the instance its read of this person's inbox couldn't reach, while one couldn't.
+ */
+export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string; inboxAway?: string } | { ok: false; reason: NetworkFailure }
 
 /**
  * What the sharing service tells every window, whole, each time it changes:

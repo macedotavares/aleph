@@ -137,6 +137,9 @@ export function endingFailure(reason: NetworkFailure): string {
 export const relayAwayLine = (relay: string): string =>
   `Aleph can’t reach the relay at ${relayHost(relay)}. What’s shared here may be out of date, and what you write goes out once it can.`
 
+/** Network's line while the person's own instance is out of reach, where nodes shared with them wait unseen. */
+export const inboxAwayLine = (domain: string): string => `Aleph can’t reach your instance at ${domain}. Nodes people share with you show here once it can.`
+
 /** Where a passphrase locks this person's key: what waits for it, and the button that asks. */
 export const UNLOCK = {
   line: 'Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.',
