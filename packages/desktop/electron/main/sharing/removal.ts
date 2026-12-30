@@ -1,9 +1,11 @@
 // Taking people out of a shared node, on its owner's computer (docs/plans/shared-node.md, SN4 step 3, D27).
 //
 // The owner's Aleph signs a removal for each person, starts the next epoch, and wraps that epoch's new content key
-// for everyone who stays: each person's own key, and this computer's. All of it is queued in one write of the node's
-// state, the removals first, so a stop at any point leaves either nothing changed or the whole change waiting to be
-// sent. A member's Aleph wraps the new key for a device only when the owner wrapped it for that device's person
+// for everyone who stays: each person's own key, and this computer's. The removals and the epoch take the next
+// numbers of the node's key, the epoch's the highest, so each removal holds over every statement about its person
+// that this computer knows (docs/formats/shared-node.md, The numbers of the node's key). All of it is queued in one
+// write of the node's state, the removals first, so a stop at any point leaves either nothing changed or the whole
+// change waiting to be sent. A member's Aleph wraps the new key for a device only when the owner wrapped it for that device's person
 // (`node-duties.ts`, `mayHaveKey`), so a relay that keeps a removal from a member gets no key out of them for whoever was removed.
 //
 // The new key is written to this computer's sealed keys after the state. A stop between the two, or a key store
@@ -17,7 +19,7 @@
 import { makeEpoch, makeMemberRemoval, newEpochKey, roleOf } from '@aleph/identity'
 import type { KeyWrap, PublicKeyHex, RoomControl } from '@aleph/shared'
 import { controlOf } from './envelope.js'
-import { membersNow, timeOver } from './network.js'
+import { membersNow, signedNext } from './network.js'
 import { writeNodeKeys } from './node-store.js'
 import type { LiveNode } from './node.js'
 
@@ -52,11 +54,10 @@ export async function removeMembers(node: LiveNode, gone: readonly PublicKeyHex[
   const wraps: KeyWrap[] = []
   for (const to of staying) wraps.push(await host.actor.wrap({ ...wrap, to, kind: 'person' }))
   wraps.push(await host.actor.wrap({ ...wrap, to: host.actor.device, kind: 'device' }))
-  const removals = gone.map((person) => makeMemberRemoval(seed, { person, at: timeOver(node, person) }))
+  const { seq, at } = signedNext(node)
+  const removals = gone.map((person, nth) => makeMemberRemoval(seed, { person, seq: seq + nth, at }))
   // The removals, the epoch and the wraps are one write: a stop between them would leave a member who can read nothing, or someone removed who still can.
-  state.pending.push(...removals, makeEpoch(seed, { epoch, at: host.clock() }), ...wraps)
-  // Someone let back in later is waited for again (`accepted.ts`).
-  if (state.accepted !== undefined) state.accepted = state.accepted.filter((person) => !gone.includes(person))
+  state.pending.push(...removals, makeEpoch(seed, { epoch, seq: seq + removals.length, at }), ...wraps)
   // The members' copies start from a checkpoint under the new key (D27).
   state.rekeyed = epoch
   node.save()
@@ -108,7 +109,10 @@ export async function epochRefused(node: LiveNode, epoch: number): Promise<void>
 /**
  * Whether the room's log ends someone's membership with no epoch after it: someone left, or a removal landed after
  * the epoch that was meant to follow it. A document sent twice counts where it first stands, and one about someone
- * the owner let back in counts for nothing, so a relay that repeats an old removal starts no epoch.
+ * the owner let back in counts for nothing, so a relay that repeats an old removal starts no epoch. Who is a member
+ * is the roster's word, by the numbers. Whether a key came after someone went is read from the order the relay
+ * stored the documents in: a leave has no number of its own, and an epoch another of the owner's computers numbered
+ * higher may have been signed before it heard of the removal.
  */
 function rekeyOwed(node: LiveNode): boolean {
   const roster = node.roster()

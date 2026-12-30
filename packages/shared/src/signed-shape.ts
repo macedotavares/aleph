@@ -1,7 +1,7 @@
 // What the shape check of every signed document shares: the forms of a key, a
 // signature, an id and a word, the walk over every value of a document, and the
-// check of the proof beside a body. `published-format.ts`, `instance-format.ts`
-// and the instance's schema (`instance-api/schemas.ts`) read these, and the
+// check of the proof beside a body. `published-format.ts`, `instance-format.ts`,
+// `inbox-format.ts` and the instance's schema (`instance-api/schemas.ts`) read these, and the
 // package's main entry exports none of them.
 
 import { timeOf } from './stamp.js'
@@ -177,4 +177,31 @@ function statementFieldProblems(statement: Obj, prefix: string, out: string[]): 
 export function grantProblems(grant: unknown, out: string[]): void {
   if (isObj(grant)) statementFieldProblems(grant, 'grant.', out)
   else out.push('grant is not an object')
+}
+
+/** Where a document keeps its body, what a sentence calls it, and whether a grant may travel beside it. */
+export interface DocumentShape {
+  member: string
+  what: string
+  grant: boolean
+}
+
+/**
+ * What a document a device signs for an instance is held to, around the rules of its own body:
+ * the instance's three (`instance-format.ts`) and an invitation for an inbox (`inbox-format.ts`).
+ */
+export function signedDocumentProblems(value: unknown, shape: DocumentShape, bodyRules: (body: Obj, out: string[]) => void): string[] {
+  const { member, what, grant } = shape
+  if (!isObj(value)) return [`the ${what} is not an object`]
+  const out: string[] = []
+  const body = value[member]
+  if (isObj(body)) {
+    // These documents carry the format's one version, as a block does.
+    if (body['v'] !== 1) out.push(`${member}.v is not 1`)
+    bodyRules(body, out)
+  } else out.push(`${member} is not an object`)
+  proofProblems(value, out)
+  if (grant && value['grant'] !== undefined) grantProblems(value['grant'], out)
+  deepProblems(value, '', out, `the ${what}`)
+  return [...new Set(out)]
 }

@@ -48,8 +48,9 @@ export const PURPOSES = {
  * check's answer as the person's word would be fooled. A block's purpose and a change's are not
  * reserved, and neither are the instance's three (`unpublish`, `handle`, `handle-release`),
  * because a device is what signs those, with `signAs`, and `checkSigned` reads them. Nor are
- * the four a shared node's member devices sign (`member-leave`, `wrap`, `join-request` and
- * `relay-hello`).
+ * the five a shared node's member devices sign (`member-leave`, `member-accept`, `wrap`,
+ * `join-request` and `relay-hello`), or the invitation a device leaves in an inbox
+ * (`inbox-invitation`).
  */
 export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
 

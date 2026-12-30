@@ -1,8 +1,7 @@
-// What a device hears at the end of a catch-up, and what a former member's device hears when
-// it asks to follow again (docs/plans/shared-node.md, SN4 step 3): the relay says `caught-up`
-// once it has sent everything it stored, so a device judges where its person stands only then,
-// and it hands someone who was removed, or who left, the signed document that says so, since a
-// device believes the room's key and never the relay's refusal alone. Every value is invented.
+// What a former member's device hears when it asks to follow again (docs/plans/shared-node.md,
+// SN4 step 3): the relay hands someone who was removed, or who left, the signed document that
+// says so, since a device believes the room's key and never the relay's refusal alone. And an
+// epoch is taken one at a time. Every value is invented.
 
 import { makeEpoch, makeMemberLeave, makeMemberRemoval } from '@aleph/identity'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -34,29 +33,13 @@ async function roomWithBea(): Promise<Client> {
   return ana
 }
 
-const removalOf = (minutes: number) => makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + minutes * 60_000 })
-
-describe('the end of a catch-up', () => {
-  it('is said once, after the control documents and the records the room holds', async () => {
-    await roomWithBea()
-    const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 0, record: 0 })
-    const heard = (await bea.drain()).map((m) => m.type)
-    expect(heard).toEqual(['control', 'control', 'record', 'caught-up', 'needs-wrap'])
-  })
-
-  it('is said to a device that lacks nothing', async () => {
-    await roomWithBea()
-    const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 2, record: 1 })
-    expect(await bea.next('caught-up')).toEqual({ type: 'caught-up', room })
-  })
-})
+/** The room's key takes Bea out, as its statement number `seq`. */
+const removalOf = (seq: number) => makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq, at: AT + seq * 60_000 })
 
 describe('a former member who asks to follow', () => {
   it('is handed the removal the room’s key signed about them, with its number, and then refused', async () => {
     const ana = await roomWithBea()
-    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removalOf(10) })).toMatchObject({ type: 'ack', n: 3 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removalOf(2) })).toMatchObject({ type: 'ack', n: 3 })
     const bea = await device(beaLaptop)
     bea.send({ type: 'follow', room, control: 2, record: 1 })
     const heard = await bea.drain()
@@ -70,9 +53,9 @@ describe('a former member who asks to follow', () => {
     const bea = await device(beaLaptop)
     bea.send({ type: 'follow', room, control: 2, record: 1 })
     await bea.next('caught-up')
-    const leave = makeMemberLeave({ room, at: AT + 10 * 60_000 }, beaLaptop.seed, beaLaptop.proof)
+    const leave = makeMemberLeave({ room, grant: 1, at: AT + 10 * 60_000 }, beaLaptop.seed, beaLaptop.proof)
     expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: leave })).toMatchObject({ type: 'ack', n: 3 })
-    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(caiLaptop.person, 'view', 12) })).toMatchObject({ type: 'ack', n: 4 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(caiLaptop.person, 'view', 2) })).toMatchObject({ type: 'ack', n: 4 })
     await bea.drain()
     bea.send({ type: 'follow', room, control: 0, record: 0 })
     const heard = await bea.drain()
@@ -82,7 +65,7 @@ describe('a former member who asks to follow', () => {
 
   it('is handed none again that it says it holds, and a stranger is handed none at all', async () => {
     const ana = await roomWithBea()
-    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removalOf(10) })).toMatchObject({ type: 'ack', n: 3 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removalOf(2) })).toMatchObject({ type: 'ack', n: 3 })
     const bea = await device(beaLaptop)
     bea.send({ type: 'follow', room, control: 3, record: 1 })
     expect((await bea.drain()).map((m) => m.type)).toEqual(['error'])
@@ -95,7 +78,13 @@ describe('a former member who asks to follow', () => {
 describe('a new epoch', () => {
   it('is the one after the room’s own: a second of the same number, and one that skips ahead, are refused', async () => {
     const ana = await roomWithBea()
-    const epoch = (n: number) => ({ type: 'put-control' as const, id: nextId(), room, control: makeEpoch(tripPlan.seed, { epoch: n, at: AT + 10 * 60_000 }) })
+    let seq = 1
+    const epoch = (n: number) => ({
+      type: 'put-control' as const,
+      id: nextId(),
+      room,
+      control: makeEpoch(tripPlan.seed, { epoch: n, seq: ++seq, at: AT + 10 * 60_000 }),
+    })
     expect(await ana.ask(epoch(2))).toMatchObject({ type: 'error', code: 'stale-epoch' })
     expect(await ana.ask(epoch(1))).toMatchObject({ type: 'ack', n: 3 })
     expect(await ana.ask(epoch(1))).toMatchObject({ type: 'error', code: 'stale-epoch' })

@@ -3,20 +3,24 @@
 What a shared node is on the wire: its keys, the documents its room's control log
 holds, the roster those documents leave, the sealed box that carries a content key to
 each member, the sealed record that carries Loro's bytes, the request to join by an
-invitation, the wrap that carries the node's own key to its owner's computers, and a
-device's hello to a relay. It is written so that someone can build a
+invitation, the invitation left in a person's inbox, the wrap that carries the node's
+own key to its owner's computers, and a device's hello to a relay. It is written so that someone can build a
 second implementation from this text, together with [identity.md](identity.md), which
 holds the keys, the statements, the removals and the signing rule, and
 [signed-block.md](signed-block.md), which holds the canonical form and a change's
 envelope.
 
 The first implementation is `packages/identity` (`box.ts`, `shared-node.ts`,
-`sealed-change.ts`), which this document calls the reference code. The types are in
-`packages/shared/src/types/shared-node.ts` and `types/relay.ts`, and the shape checks
-that need no key are in `packages/shared/src/relay-format.ts`, with the cutting of a long
+`sealed-change.ts`, `inbox.ts`), which this document calls the reference code. The types are in
+`packages/shared/src/types/shared-node.ts`, `types/relay.ts` and `types/inbox.ts`, and the shape checks
+that need no key are in `packages/shared/src/relay-format.ts` and `inbox-format.ts`, with the cutting of a long
 message in `relay-parts.ts`. The relay that carries
 a room is `packages/relay`. The plan that made these choices is
-`docs/plans/shared-node.md`, whose decisions are cited here as D20 to D33.
+`docs/plans/shared-node.md`, whose decisions are cited here as D20 to D33. Three parts
+came with the first stage of the network (`docs/plans/network-1-people.md`, What it
+taught, items 1, 2 and 11, and step 1a.2): the numbers of the node's key, the accept
+and `caught-up`. The invitation in an inbox is the design of `docs/plans/network.md`,
+section 4.
 
 Every example here is invented and comes from the test vectors, so its keys and
 signatures are real.
@@ -81,20 +85,22 @@ names its device from the hello of the connection it came on.
 
 ## The room's control log
 
-A room's control log holds six kinds of document, numbered by the relay in the order it
+A room's control log holds seven kinds of document, numbered by the relay in the order it
 stored them. Four are statements of the node's key, with
-`{ v, purpose, issuer, …, issued_at, sig }`, where `issuer` is the node's key and `sig`
+`{ v, purpose, issuer, seq, …, issued_at, sig }`, where `issuer` is the node's key, `seq`
+the number that key gave the statement (The numbers of the node's key, below) and `sig`
 its signature, under the signing rule of [identity.md](identity.md), of every field but
-`sig`. Two are signed by a member's device, as `{ <body>, sig, signer }`, where `signer`
+`sig`. Three are signed by a member's device, as `{ <body>, sig, signer }`, where `signer`
 is the device's proof and the body names the room.
 
 | Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                 | Says                                                       |
 | -------------- | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Room open      | `room-open`      | the node's key                                               | `subject`, the owner's person key; `node`, the shared node's block id                                                         | This room is open, for this node, and this person owns it. |
-| Member grant   | `member-grant`   | the node's key                                               | `subject`, a person key; `role`, `edit` or `view`                                                                             | This person is a member, with this role.                   |
-| Member removal | `member-removal` | the node's key                                               | `subject`, a person key                                                                                                       | This person is no longer a member.                         |
-| Epoch          | `epoch`          | the node's key                                               | `epoch`, an integer from 1 (no `subject`)                                                                                     | A new content key starts here.                             |
-| Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, left_at }`                                                                                         | This person leaves the room.                               |
+| Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                        | This room is open, for this node, and this person owns it. |
+| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`                                                              | This person is a member, with this role.                   |
+| Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                        | This person is no longer a member.                         |
+| Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                      | A new content key starts here.                             |
+| Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member           | This person leaves the room.                               |
+| Accept         | `member-accept`  | a device of the person accepting                             | `accept: { v, room, person, grant, accepted_at }`, where `grant` is the number of the grant they accept                       | This person took the node they were named in.              |
 | Wrap           | `wrap`           | the owner's device, or any member's that holds the key (D26) | `wrap: { v, room, to, kind, epoch, box }`, where `kind` is `person` or `device` and `box` is the box above in standard base64 | Here is epoch `epoch`'s content key, for the key `to`.     |
 
 The node's key signed this grant, which makes Bea a member who can edit:
@@ -103,20 +109,54 @@ The node's key signed this grant, which makes Bea a member who can edit:
 {
   "v": 1,
   "purpose": "member-grant",
+  "seq": 1,
   "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
   "role": "edit",
   "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
   "issued_at": "2026-12-23T10:05:00Z",
-  "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+  "sig": "fd567cdc45da58bbef5cb5a2f73139018157c21f0304c41873f7dd2b3b8fad724bf8a6afb8520f6dc4982e1c095afeab974f3681e796057d443ee048449a4600"
 }
 ```
 
 A device never signs under `room-open`, `member-grant`, `member-removal`, `epoch`,
 `join-answer` (the answer to a request to join, below) or `owner-wrap` (the node's key for
 its owner, below), and a reader refuses a device's
-signature under any of them, as it refuses one under the person's purposes. A device signs `member-leave`, `wrap`, `join-request` and
+signature under any of them, as it refuses one under the person's purposes. A device signs `member-leave`, `member-accept`, `wrap`, `join-request`,
+`inbox-invitation` (An invitation in an inbox, below) and
 `relay-hello`. The HMAC of a request to join is made for `join-request-proof`, which is
 reserved too.
+
+### The numbers of the node's key
+
+The node's key numbers the statements it signs for the log, in `seq`, and the number
+orders them: of two statements about one person, the one with the higher number holds
+(The roster, below). This replaces the order by `issued_at` that D24 first chose. Times
+are whole seconds, so two role changes made in one second had no order, and a clock
+that ran ahead on one of the owner's computers outranked the others.
+
+- **The room's open is number 0.** Every grant, removal and epoch carries an integer
+  from 1 to 2^53 − 1.
+- **The next number** is one above the highest the signing computer knows for the room:
+  the numbers in the log it has heard and those of the statements it signed that still
+  wait to be sent.
+- **`issued_at` stays in every statement** and says when it was signed, for people to
+  read. It orders nothing.
+- **The answer to a request to join and an owner wrap carry no number.** They travel
+  apart from the log and order nothing in it.
+
+What a reader does with a number it didn't expect:
+
+| The statement                                                             | What a reader does                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It has no `seq`, or one that is no integer from 0 to 2^53 − 1             | Refuses it as `malformed`. It changes no roster and no epoch, and a relay doesn't store it. Nobody outside development made a room before the numbers, so no reader carries a rule for an unnumbered log.                                                                                                                                                                 |
+| It is an open with another number than 0, or another statement numbered 0 | Refuses it as `malformed`, the same way.                                                                                                                                                                                                                                                                                                                                  |
+| It repeats a number the log holds already                                 | Takes both. Two of the owner's computers that each sign before hearing the other give two statements one number. Statements about different people, and an epoch, don't meet. About one person, the roster's rule for one number decides: a removal holds over a grant, and `view` over `edit`. Every reader then gets the same roster, in whatever order the two arrive. |
+| It leaves a gap after the number before it                                | Nothing. A statement the relay refused leaves a gap, and numbers only order.                                                                                                                                                                                                                                                                                              |
+
+A relay checks a number's form and never its place. It decides nothing about what is
+true (D39), and a member reads the same roster from any relay that hands over the same
+documents. When a repeated number leaves the stricter word standing, the owner's Aleph
+shows that roster, and the owner says what they want again, with the next number.
 
 ### The check of a control document
 
@@ -128,13 +168,13 @@ knows. It runs in this order, and the first step that fails gives the answer.
    about (`wrong-room`).
 3. For a document of the node's key, the signature verifies under the room's key for the
    document's purpose (`bad-signature`).
-4. For a leave or a wrap, the device's signature is checked against its proof as in step
+4. For a leave, an accept or a wrap, the device's signature is checked against its proof as in step
    4 of a block's check in [signed-block.md](signed-block.md), with the purpose
-   `member-leave` or `wrap` (`bad-statement`, `wrong-device`, `bad-signature`,
-   `removed`), and a leave's `person` is the person who vouches for the device
+   `member-leave`, `member-accept` or `wrap` (`bad-statement`, `wrong-device`, `bad-signature`,
+   `removed`), and a leave's or an accept's `person` is the person who vouches for the device
    (`wrong-person`).
 
-A document that passes answers with its purpose and, for a leave or a wrap, the person
+A document that passes answers with its purpose and, for a leave, an accept or a wrap, the person
 and the device that signed it. Whether that person is a member is the roster's to say.
 
 ## The roster (D24)
@@ -144,20 +184,63 @@ order. A reader works it out again at the place of each record, from the control
 documents numbered before it.
 
 1. The first document is a room open of the room that passes its check, or the room has
-   no roster. Its `subject` is the owner, a member with `edit` from the open's
-   `issued_at`. A second open changes nothing.
+   no roster. Its `subject` is the owner, a member with `edit` at number 0. A second
+   open changes nothing.
 2. Every grant, removal and leave that passes its check is a claim about one person at
-   one time: a grant's and a removal's `issued_at`, a leave's `left_at`. For each
-   person, the claim with the latest time holds.
-3. At one time, a removal or a leave holds over a grant, and of two grants `view` holds
+   one number: a grant's and a removal's `seq`, and a leave's `grant`. For each person,
+   the claim with the highest number holds.
+3. At one number, a removal or a leave holds over a grant, and of two grants `view` holds
    over `edit`. The roster is then the same in every order of the documents.
-4. A person whose holding claim is a grant is a member, with its role and, as `since`,
-   its time. A person whose holding claim is a removal or a leave is not.
-5. The epoch is the highest an epoch document started, or 0.
+4. A person whose holding claim is a grant is a member, with its role, its number as
+   `seq` and, as `since`, its `issued_at`. A person whose holding claim is a removal or
+   a leave is not.
+5. A member has accepted (`accepted`) when an accept of theirs passes its check and its
+   `grant` is the number of a grant of theirs in the log, above the number of every
+   removal of theirs and above the `grant` of every leave of theirs. The owner needs no
+   accept and reads as accepted.
+6. The epoch is the highest an epoch document started, or 0.
+7. The roster's own `seq` is the highest number among the statements of the node's key
+   that passed their check, which is what the owner's next statement is numbered above.
 
-The members are listed owner first, then by `since`, then by key. A device removal makes
-every signature of its device count for nothing, a leave's among them, so a leave signed
-by a device that was removed afterwards no longer ends its person's membership.
+The members are listed owner first, then by `seq`, then by key. A device removal makes
+every signature of its device count for nothing, a leave's and an accept's among them,
+so a leave signed by a device that was removed afterwards no longer ends its person's
+membership.
+
+**A leave names its grant** because a member's device can't take a number of the node's
+key. It gives up the membership that the statement numbered `grant` gave. A grant with
+a higher number, signed after the owner heard of the leave or before, makes the person
+a member again.
+
+**When a member judges their place.** A device that follows a room is sent the log in
+the relay's order, so someone removed and named again meets the removal before the
+grant that names them again. A member's Aleph therefore judges its own person's place
+(whether they are a member, what they may do, whether it owes an accept) only once the
+relay said `caught-up` on that line (The line to a relay, below), and again at each
+control document that arrives after it.
+
+### Accepting
+
+A person named in a node by its owner has it only once they accept, and the owner reads
+that they haven't yet until then. The accept is that word, kept in the room's log, so
+every computer of the owner's reads the same answer, whichever of them was running when
+it was given.
+
+- **Who writes one.** The person's Aleph, signed by the device they accept on, when the
+  node opens there and the roster doesn't count them as having accepted: after they say
+  yes to a node they were named in, and after a request to join by an invitation was
+  granted. It names the grant that holds for them then.
+- **Once is enough.** A change of role gives the person a grant with a higher number,
+  and the accept of the earlier one still counts (rule 5). Another computer of theirs
+  that reads the accept in the log writes none. One that opens the node before the
+  accept reached it writes its own, and two accepts of one grant say the same thing.
+  Someone removed, or who left, and named again owes a new one.
+- **A no writes nothing.** Declining a node, and blocking its owner, write no document
+  and send nothing. The owner can't tell either from someone who hasn't answered.
+- **Who may put one.** The relay takes an accept from a device of the member it names,
+  as it takes a leave.
+- **What a relay learns.** That this person's Aleph took the node, and when. It already
+  saw their device follow the room.
 
 ## A record
 
@@ -306,6 +389,139 @@ seven, then the seven a request made on its last day waits), so it checks the pr
 every request it answers, and a person who doesn't hold the link never gets an answer or
 the owner's card.
 
+## An invitation in an inbox
+
+Naming a person in a node grants them in the room and wraps the content key for their
+person key at once (The room's control log, above). What tells them is an invitation
+left at their own instance, in their inbox. It reaches someone on another instance, and
+someone whose Aleph is closed when the node is shared. This section is the document
+alone: the inbox that holds it, with its routes, its counts for each inbox and each
+sender and the keys an operator bars, is the instance's
+([instance-api.md](instance-api.md), from step 1a.3).
+
+The invitation is `{ invitation, sig, signer }`, signed by a device of the person who
+shares, under `inbox-invitation`. Its body is in clear, so that the instance can check
+it and hold its sender to limits:
+
+| Field of `invitation` | Type and encoding                                                         | Holds                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `v`                   | the integer `1`                                                           | The format's version.                                                                                                                                                                            |
+| `to`                  | 64 lowercase hex characters                                               | The person it is for, whose inbox it is left in.                                                                                                                                                 |
+| `from`                | 64 lowercase hex characters                                               | The person who shares: the one who vouches for the device that signed.                                                                                                                           |
+| `handle`, `domain`    | a handle claim's `name` and `domain` ([instance-api.md](instance-api.md)) | The sender's handle and the instance it is on, as the sender states them. An operator reads them to hold a sender to limits and to bar one. Nobody has checked them when the invitation arrives. |
+| `room`                | 64 lowercase hex characters                                               | The node's key. An inbox keeps one invitation for each `from` and `room`, a later one in place of the earlier.                                                                                   |
+| `sealed`              | standard base64, at most 4,096 bytes once decoded                         | What only the person reads, in a sealed box for `to` (below).                                                                                                                                    |
+| `sent_at`             | `2026-12-23T10:15:00Z`                                                    | When it was signed.                                                                                                                                                                              |
+
+Ana's desktop invites Bea to her list of bookshops (the vector `invitation`, whose
+`sealed` is 1,252 characters and is shortened here, as the proof is):
+
+```json
+{
+  "invitation": {
+    "v": 1,
+    "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+    "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+    "handle": "ana",
+    "domain": "aleph.example",
+    "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+    "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSB…",
+    "sent_at": "2026-12-23T10:15:00Z"
+  },
+  "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+  "signer": { "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051", "statement": { … } }
+}
+```
+
+Bea's key opens the box, which holds Ana's relay (`wss://relay.example/v1/relay`), the
+node's block, the role `edit`, the title `Bookshops to visit` and Ana's card.
+
+The box is the box of a wrap (The seal, above) for the X25519 key that `to` converts
+to, with one difference: the HKDF's info is `aleph-inbox-v1`, so it opens as no other
+box and no other box opens as it. It holds the UTF-8 of the canonical JSON of:
+
+| Field   | Type and encoding                                                | Holds                                                                                             |
+| ------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `v`     | the integer `1`                                                  | The version of what the box holds.                                                                |
+| `relay` | a relay's address the app connects to, of at most 255 characters | Where the room is.                                                                                |
+| `node`  | a block's id                                                     | The shared node's block, as the room's open names it.                                             |
+| `role`  | `edit` or `view`                                                 | What the grant lets the person do, for the words of the request. The room's roster is what holds. |
+| `title` | a string                                                         | The node's name as plain text on one line, of at most 200 characters.                             |
+| `card`  | a signed profile card ([signed-block.md](signed-block.md))       | The sender's card, whose name has at most 64 characters by the card's own rules.                  |
+
+**What it carries, and what it never carries.** The relay's address and the room are
+all a member's device needs to follow the room, and the grant and the wrap that make
+the person a member are in the room's log already. So an invitation never holds a
+content key, the node's key, an invitation's secret or a link's secret, in the box or
+outside it. An instance that keeps, loses or leaks an inbox gives nobody the node:
+whoever reads an invitation that isn't theirs learns the room's name, and the relay
+refuses the room to anyone the roster doesn't name.
+
+### The check of an invitation
+
+The check takes the invitation, the person whose inbox it is and the removals the
+reader knows, and needs no secret. The instance runs it before it keeps an invitation,
+and the person's Aleph runs it again. It runs in this order, and the first step that
+fails gives the answer.
+
+1. The shape is an invitation's, as `inbox-format.ts` writes one (`malformed`).
+2. The box is at most 4,096 bytes (`too-large`).
+3. `to` is the person whose inbox it is (`wrong-inbox`).
+4. The device's signature is checked against its proof, with the purpose
+   `inbox-invitation` (`bad-statement`, `wrong-device`, `bad-signature`, `removed`), and
+   `from` is the person who vouches for the device (`wrong-person`).
+
+An invitation that passes answers with `from`, the device, the handle, the domain and
+the room.
+
+### Opening one
+
+The person's Aleph opens an invitation that passed its check, on a computer that holds
+the person's key. The first step that fails gives the answer.
+
+1. The box opens with the seed of `to`, for `aleph-inbox-v1` (`bad-seal`).
+2. What it holds is JSON in UTF-8 of the shape above, its `card` held only to be an
+   object (`bad-content`). A relay's address with a query or a fragment is no relay's
+   address, so nothing rides on it.
+3. The card passes the card's check, with the removals the reader knows, and its author
+   is `from` (`bad-card`).
+
+It then cleans and cuts the title (below) and answers with the relay, the node, the
+role, the title, whether the title was cut, and the card. Before it shows the handle as
+the sender's, it asks the handle's instance whether that handle is the key `from`, as
+naming a person does. When it follows the room, it holds the invitation to the room's
+open: the open names the same `node`, and its owner is `from`.
+
+### The caps
+
+Requests would be a channel for spam through titles and names (`docs/plans/network.md`,
+section 5), so both are held to N5's limits. Characters are counted as Unicode code
+points, as a name's are.
+
+| What                | At most        | Who holds it, and what happens to a longer one                                                                                                                                                                                          |
+| ------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The title           | 200 characters | The sender's Aleph cleans and cuts it before it seals it. The reader cleans and cuts again whatever the box holds, and says that it cut, so a window can show an ellipsis. A reader never refuses an invitation for its title's length. |
+| The sender's name   | 64 characters  | The card's own rules ([signed-block.md](signed-block.md), The name's rules). A card with a longer name fails the card's check, and the invitation is refused (`bad-card`).                                                              |
+| The box             | 4,096 bytes    | The instance, which can't read a title or a name and so counts bytes. It refuses a longer one (`too-large`). A title of 200 characters and a card whose name has 64 fit, at four bytes of UTF-8 a character.                            |
+| The relay's address | 255 characters | The reader. A longer one is `bad-content`.                                                                                                                                                                                              |
+
+**Cleaning a title.** The steps run in this order, so that every reader shows the same
+text:
+
+1. Every control character, format character, line separator and paragraph separator
+   that isn't white space is taken out, except the two joiners (U+200C and U+200D),
+   which emoji and some scripts need. That takes out the marks that reverse the reading
+   direction.
+2. Each run of white space, line breaks among them, becomes one space (U+0020).
+3. A space at the start goes, and so does one at the end.
+4. When more than 200 code points are left, the first 200 stay, a space at their end
+   goes, and the reader knows that it cut.
+
+A hidden character between two spaces therefore leaves one space. White space is
+Unicode's `White_Space` property, and the categories are those of Unicode 17.0, as for a
+name ([signed-block.md](signed-block.md), One Unicode version). Cleaning a title that is
+clean already changes nothing.
+
 ## The node's key for its owner (D23)
 
 Only the owner invites and removes, because only the owner holds the node's key. The
@@ -397,26 +613,25 @@ number it gave what it stored) or with `error` (with `code` and one English sent
 developer). A request with no answer when the line drops is sent again after the next
 welcome, and a record sent twice is taken twice and reads the same.
 
-| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. A `caught-up` follows, once everything stored was sent. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each removal about them and each leave of theirs after `control`. |
-| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                                                                                     |
-| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                                                               |
-| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                                                                                                                                                                                                   |
-| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `put-owner-wrap` with `id`, `room` and `wrap`                                                    | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                                                                                                                                                                                                      |
-| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                     |
+| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each removal about them and each leave of theirs after `control`. |
+| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave, an accept or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave, an accept or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                         |
+| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                         |
+| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                                                                                                                                                             |
+| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                                                                                                                                                              |
+| `put-owner-wrap` with `id`, `room` and `wrap`                                                    | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                                                                                                                                                                |
+| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
-record when it was stored), `record` (with `n`, `envelope`, `bytes` and `covers` for a
-checkpoint), `caught-up`, `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A device reads whether its
-person is still a member only after `caught-up`: before it, the log it is replaying may hold a removal that a later
-grant took back. A former member acts on the removal or the leave it is handed, which it checks as any control
-document, and never on `not-allowed` alone. An owner who stops sharing a node puts a removal for every other member
-and no epoch after them: nothing is written in the room again. A device that left a room, or stopped sharing one,
-keeps the documents it signed until the relay answers each, and puts them with no follow. The relay sends `granted`, with the
+record when it was stored), `caught-up`, `record` (with `n`, `envelope`, `bytes` and `covers` for a
+checkpoint), `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A former member acts on the removal or the leave it is
+handed, which it checks as any control document, and never on `not-allowed` alone. An owner who stops sharing a node
+puts a removal for every other member, each with the next number of the node's key, and no epoch after them: nothing
+is written in the room again. A device that left a room, or stopped sharing one, keeps the documents it signed until
+the relay answers each, and puts them with no follow. The relay sends `granted`, with the
 `room`, its `node` and its `owner`, to a person's devices for each room whose owner named
 that person a member: after their welcome, and at the wrap for the person's own key to those
 that don't follow the room yet. It is how a node shared with a handle reaches someone who
@@ -425,6 +640,18 @@ statement its person signed, each connected member's device that follows the roo
 wrap of the current epoch's key, and every follower hears it, so that a device that holds the
 key wraps it for them (D26). The relay sends it when a device follows and when a control
 document is added.
+
+**`caught-up`** is `{ "type": "caught-up", "room": "…" }`. The relay sends it once for each
+`follow` it allows, after the last control document that follow replays and before the first
+record, and alone when the device held every control document already. A room's log is
+replayed in the order it was stored, so someone removed and named again is sent the removal
+first: before `caught-up` a device holds a part of the log, and after it the whole. A
+member's Aleph judges its person's place in the roster only after it (The roster, above),
+and sends neither a record nor an accept before it. Each `control` that arrives later is
+one new document, judged as it comes. The message is the relay's word and carries no
+signature. A relay that sends it early, or that keeps a document back, delays what a member
+learns and can't make a member of anyone, since every document is checked by its own
+signature.
 
 The person who may open a room is one in the operator's list (`ALEPH_RELAY_KEYS`), anyone
 when the operator says `open`, or a person who holds a name on the instance the relay is in.
@@ -493,23 +720,33 @@ SHA-256 of its `seed_text`. Every other secret a case needs is the SHA-256 of a 
 invitations' secrets. The boxes and seals were made with fixed nonces and one-time keys,
 which the file doesn't hold.
 
-| Member        | What a second implementation does with it                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                                                                                                                                                                                                              |
-| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`.                                                                                                                                                                                                                                                                            |
-| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none.                                                                                                                                                                                                                                                                                                                        |
-| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                             |
-| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                        |
-| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                      |
-| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                                                                                                                                                                                                           |
-| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                                                                                                                                                                                                      |
-| `owner_wraps` | Runs the owner wrap's check on `wrap` for `room`, and compares the verdict and, for a case that passes, `to`. Then, whatever the verdict, opens its box with the seed of the party `opener` for `aleph-owner-wrap-v1`, and expects the seed of the party `bookshops` where `opens` is true and nothing where it is false: a box made for another key, one that holds other bytes, and one made for `aleph-wrap-v1` all give nothing. |
+| Member        | What a second implementation does with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`. The cases hold an accept, a grant with no number, an open numbered 1 and a grant numbered 0.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none: each member's `role`, `seq`, `since` and `accepted`, and the roster's own `seq`. The cases hold two statements of one second, a number repeated, a lower number signed at a later time, someone removed and named again (the roster a member judges after `caught-up`), a leave and the grant after it, and each rule of an accept.                                                                                                                                                                                         |
+| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                                                                                                                                                                                                                           |
+| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `owner_wraps` | Runs the owner wrap's check on `wrap` for `room`, and compares the verdict and, for a case that passes, `to`. Then, whatever the verdict, opens its box with the seed of the party `opener` for `aleph-owner-wrap-v1`, and expects the seed of the party `bookshops` where `opens` is true and nothing where it is false: a box made for another key, one that holds other bytes, and one made for `aleph-wrap-v1` all give nothing.                                                                                                                                                                                                      |
+| `invitations` | Runs the invitation's check on `invitation` for the inbox of the party `inbox`, with `removals`, and compares the verdict and, for a case that passes, `from`, `handle`, `domain` and `room`. Then, for a case that passes, opens it with the seed of the party `opener` and compares the verdict with `opens` and, where that is `ok`, the opened `relay`, `node`, `role`, `title`, `cut` and `card_name`. The cases hold a title of 235 characters that a reader cleans and cuts, a box of exactly 4,096 bytes and one of 4,097, a box made as a wrap's is, a relay's address that carries a query, and a card that isn't the sender's. |
 
 A second implementation checks the signatures and opens the boxes in the file. It
 doesn't have to produce the same ones.
 
+`caught-up` has no member of its own: it carries no signature, and what a member reads
+after it is a roster, which `rosters` holds.
+
 ## Not yet
 
+- **The inbox itself.** The instance's routes to leave an invitation, read one's own and
+  delete one, with the counts for each inbox and each sender and the keys an operator
+  bars, are step 1a.3. Until then the relay's `granted` tells a person's devices of a
+  room on the relay they are connected to.
+- **Taking a decline back.** A decline is kept on the computer that said it and writes
+  nothing (`docs/plans/network-1-people.md`, What it taught, item 12).
 - **A publish grant's removal (SN7)** and the owner passing the node's key to another
   member (SN4).
 - **Taking the node's key back from a computer the owner removed.** It needs a new key for

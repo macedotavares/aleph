@@ -34,6 +34,8 @@ const TAG_BYTES = 16
 const WRAP_INFO = Buffer.from('aleph-wrap-v1', 'utf8')
 /** The info of the box that holds a node's own key for its owner (D23). */
 export const OWNER_WRAP_INFO = Buffer.from('aleph-owner-wrap-v1', 'utf8')
+/** The info of the box that holds what an invitation left in an inbox says to the person it is for. */
+export const INBOX_INFO = Buffer.from('aleph-inbox-v1', 'utf8')
 
 function mod(value: bigint): bigint {
   const rest = value % P

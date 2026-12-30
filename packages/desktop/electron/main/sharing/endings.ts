@@ -29,7 +29,7 @@ import { trashBlock } from '../services/trash.js'
 import { asSharing } from '../services/shared-guard.js'
 import { endedNames, keepEndedName } from './ended-names.js'
 import { endedNodes, markEnded, removeManifest } from './manifest.js'
-import { membersNow, timeOver, type EndingAction } from './network.js'
+import { membersNow, signedNext, type EndingAction } from './network.js'
 import { nodeDir, removeNodeFiles } from './node-store.js'
 import type { LiveNode } from './node.js'
 import { Outbox } from './outbox.js'
@@ -153,8 +153,12 @@ export class Endings {
     if (node?.state.stage !== 'open') return refused('not-found')
     const { actor } = node.host
     if (node.keys.node !== null || node.state.owner === actor.person) return refused('is-owner')
-    const leave = await actor.leave({ room: node.room, at: timeOver(node, actor.person) })
-    this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
+    // The leave gives up the membership the grant that stands gave, by its number. Someone the log already took out has none to give up.
+    const mine = node.roster()?.members.find((member) => member.person === actor.person)
+    if (mine !== undefined) {
+      const leave = await actor.leave({ room: node.room, grant: mine.seq, at: node.host.clock() })
+      this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
+    }
     await this.keepCopy(node)
     return { ok: true, node: id }
   }
@@ -172,9 +176,11 @@ export class Endings {
     if (seed === null || node.state.owner !== node.host.actor.person) return refused('not-owner')
     if (ctx === null || node.state.stage !== 'open') return refused('failed')
     const owed = await node.run(() => {
+      // Each removal takes a number above every statement this computer knows, so it holds over each grant of its person.
+      const { seq, at } = signedNext(node)
       const removals = membersNow(node)
         .filter(({ person }) => person !== node.state.owner)
-        .map(({ person }) => makeMemberRemoval(seed, { person, at: timeOver(node, person) }))
+        .map(({ person }, nth) => makeMemberRemoval(seed, { person, seq: seq + nth, at }))
       // A room the relay never took has nobody in it: there is nothing to tell.
       return Promise.resolve(node.state.opened ? [...node.state.pending, ...removals] : [])
     })

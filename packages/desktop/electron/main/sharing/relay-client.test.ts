@@ -92,6 +92,9 @@ describe('a line to step 4’s relay', () => {
     const sent = await ana.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1, 2, 3]))))
     expect(sent).toEqual({ ok: true, n: 1 })
     await until('Bea hears the record', () => bea.heard.some((event) => event.type === 'record' && event.n === 1))
+    // The relay's word that the log is whole is handed on as it came: after the two documents, before the record.
+    const order = bea.heard.flatMap(({ type }) => (type === 'control' || type === 'caught-up' || type === 'record' ? [type] : []))
+    expect(order).toEqual(['control', 'control', 'caught-up', 'record'])
     // The relay never sends a device its own record back.
     expect(ana.heard.filter((event) => event.type === 'record')).toEqual([])
   })
@@ -128,8 +131,9 @@ describe('a line to step 4’s relay', () => {
     const waiting = bea.client.request(asRequest(recordOf(beaLaptop, new Uint8Array([2]))))
     expect(await waiting).toEqual({ ok: true, n: 2 })
     await until('Bea hears the record she missed', () => bea.heard.some((event) => event.type === 'record' && event.n === 1))
-    // The documents she held already are not sent again.
+    // The documents she held already are not sent again, and each line's follow is told once that the log is whole.
     expect(bea.heard.filter((event) => event.type === 'control')).toHaveLength(2)
+    expect(bea.heard.filter((event) => event.type === 'caught-up')).toHaveLength(2)
     expect(bea.ups).toHaveLength(2)
   })
 

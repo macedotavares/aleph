@@ -18,8 +18,7 @@
 //                       it for a member's device the relay says lacks one.
 //   presence            another member's caret and selection, sealed as a
 //                       record's bytes are and never stored, handed to the
-//                       windows that show the node. An empty one is the word
-//                       that a member has the node (`accepted.ts`).
+//                       windows that show the node.
 //
 // And what an owner's computer takes for itself (D23): an owner wrap, the
 // node's key in a sealed box for the owner's person key or for one of the
@@ -36,7 +35,7 @@
 // relay names a device, and a card names a person.
 
 import { randomBytes } from 'node:crypto'
-import { checkJoinRequest, checkOwnerWrap, checkSignedProfile, makeJoinAnswer, makeMemberGrant, roleOf, verifyStatement } from '@aleph/identity'
+import { checkJoinRequest, checkOwnerWrap, checkSignedProfile, makeJoinAnswer, makeMemberGrant, nextSeq, roleOf, verifyStatement } from '@aleph/identity'
 import {
   formatInviteLink,
   type DeviceStatement,
@@ -47,7 +46,6 @@ import {
   type RoomControl,
   type SharedInvitation,
 } from '@aleph/shared'
-import { heardHere } from './accepted.js'
 import { controlOf, headedFrame, openPresence, readHeadedFrame, sealPresence } from './envelope.js'
 import type { LiveNode } from './node.js'
 import { writeNodeKeys, type KeptInvitation } from './node-store.js'
@@ -197,9 +195,8 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   const forDevice = await host.actor.wrap({ ...wrap, to: check.device, kind: 'device' })
   // An invitation answers one request (D33): it is spent in the write that queues its grant.
   invitation.used_by = check.person
-  // Their Aleph asked for the node: nobody waits for them to accept it (`accepted.ts`).
-  ;(state.accepted ??= []).push(check.person)
-  state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', at: host.clock() }), forPerson, forDevice)
+  const seq = nextSeq(node.roster(), state.pending)
+  state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', seq, at: host.clock() }), forPerson, forDevice)
   node.writeCard(check.card)
   node.save()
   host.emit({ kind: 'changed' })
@@ -283,20 +280,17 @@ function takePresence(node: LiveNode, event: Extract<RelayEvent, { type: 'presen
   const read = frame === null ? null : readPresence(frame, event.device)
   if (read === null || roleOf(roster, read.person) === null) return
   if (host.removals().some((removal) => removal.subject === event.device)) return
-  if (read.bytes.length === 0) {
-    heardHere(node, read.person, sendPresence)
-    return
-  }
-  if (node.windows.size === 0) return
+  // A caret's bytes are never empty: an empty presence shows nothing.
+  if (read.bytes.length === 0 || node.windows.size === 0) return
   host.emit({ kind: 'presence', presence: { node: node.id, person: read.person, device: event.device, bytes: read.bytes }, to: [...node.windows] })
 }
 
-/** A presence sealed and sent to the room (D18): a window's, or the empty one of `accepted.ts`. It is dropped while the relay is away, and never stored. False with no key to seal it. */
+/** A window's presence sealed and sent to the room (D18). It is dropped while the relay is away, and never stored. False with no key to seal it, and before the room's log is whole. */
 export function sendPresence(node: LiveNode, bytes: Uint8Array): boolean {
   const { state, keys, host } = node
   const roster = node.roster()
   const key = roster === null ? undefined : keys.epochs.get(roster.epoch)
-  if (roster === null || key === undefined || !state.opened) return false
+  if (roster === null || key === undefined || !state.opened || !node.caughtUp) return false
   const sealed = sealPresence({ room: state.room, device: host.actor.device, epochKey: key }, headedFrame(host.actor.proof, bytes))
   host.client(state.relay).presence(state.room, roster.epoch, sealed)
   return true

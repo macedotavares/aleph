@@ -138,12 +138,12 @@ export function roomGranted(ctx: RoomContext, person: PublicKeyHex, room: Public
 export const roomsGranted = (ctx: RoomContext, person: PublicKeyHex): RoomRow[] =>
   ctx.store.roomsWrappedFor(person).flatMap((room) => roomGranted(ctx, person, room) ?? [])
 
-/** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave or wrap. */
+/** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave, accept or wrap. */
 function mayPutControl(caller: Caller, row: RoomRow, roster: Roster | null, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): Refusal | null {
   if (check.purpose === 'room-open') return refuse(BAD_DOCUMENT, 'A room is opened once.')
   if (check.person === null) return caller.person === row.owner ? null : refuse(NOT_ALLOWED, 'Only the owner’s devices put what the room’s key signs.')
-  if (check.person !== caller.person) return refuse(NOT_ALLOWED, 'A device puts only the leaves and wraps its own person signed.')
-  return isMember(roster, check.person) ? null : refuse(NOT_ALLOWED, 'Only a member leaves a room or wraps its key.')
+  if (check.person !== caller.person) return refuse(NOT_ALLOWED, 'A device puts only the leaves, accepts and wraps its own person signed.')
+  return isMember(roster, check.person) ? null : refuse(NOT_ALLOWED, 'Only a member leaves a room, accepts it or wraps its key.')
 }
 
 /** What a stored wrap adds for the question who lacks one. */
@@ -153,8 +153,8 @@ function wrapNoteOf(doc: unknown): { epoch: number; recipient: PublicKeyHex; kin
 }
 
 /**
- * Adds a control document to `room`'s log: a grant, a removal, an epoch, a leave or a wrap
- * that passes its check (D24 to D27), put by whom `mayPutControl` allows. A grant to someone
+ * Adds a control document to `room`'s log: a grant, a removal, an epoch, a leave, an accept or
+ * a wrap that passes its check (D24 to D27), put by whom `mayPutControl` allows. A grant to someone
  * new is held to the room's members, and every document to the room's bytes. An epoch is the
  * one after the room's own. A grant answers the person's knock in the same write.
  */

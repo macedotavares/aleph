@@ -67,8 +67,6 @@ export interface NodeHost {
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
   /** Where this person stands in the room after what was heard, and what the owner's computer owes it (`standing.ts`). `refused`: the relay turned this computer's follow away. */
   stand: (node: LiveNode, refused: boolean) => Promise<void>
-  /** A change `person` made arrived: they have the node (`accepted.ts`). */
-  took: (node: LiveNode, person: PublicKeyHex) => void
   /** A joined node's document holds its rows: they are made in the index (`join.ts`). */
   land: (node: LiveNode) => Promise<void>
   /** The jobs process's host, null where there is none: every node's work is then done here. */
@@ -102,10 +100,16 @@ export class LiveNode {
   landRefused = false
   /** The relay refused an owner wrap for a reason another try meets again: none is sent until the next start (`node-send.ts`). */
   ownerWrapsRefused = false
-  /** This computer said on this line that the node is here (`accepted.ts`). */
-  greeted = false
-  /** The relay said on this line that it sent everything it stored: where this person stands in the room is read only then (`standing.ts`). */
+  /**
+   * Whether the relay said `caught-up` on the line that stands (docs/formats/shared-node.md, The line to a relay).
+   * A follow replays the room's log in the order it was stored, so until then this computer holds a part of it, and
+   * someone removed and named again has met the removal alone. This person's place in the roster is judged, and
+   * anything that place decides is sent, only once it is true. A line that drops leaves it as it was: what was
+   * judged holds for what is typed offline, and the next line judges again.
+   */
   caughtUp = false
+  /** The lines this node's room was followed on, counted, so a `caught-up` said on a line that dropped counts for nothing. */
+  private lineNo = 0
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
   sending: Promise<void> = Promise.resolve()
   /** The rows the node was shared with as the jobs process cut them, while its first checkpoint isn't written (`seed-cut.ts`). */
@@ -217,10 +221,10 @@ export class LiveNode {
     return this.rosters.now(this.state.room, this.state.controls, this.host.removals())
   }
 
-  /** The epoch the room is in and its content key, when this person edits and this computer holds the key. */
+  /** The epoch the room is in and its content key, when this person edits, the log that says so is whole and this computer holds the key. */
   writing(): { epoch: number; key: Uint8Array } | null {
     const roster = this.roster()
-    if (roster === null || roleOf(roster, this.host.actor.person) !== 'edit') return null
+    if (roster === null || !this.caughtUp || roleOf(roster, this.host.actor.person) !== 'edit') return null
     const key = this.keys.epochs.get(roster.epoch)
     return key === undefined ? null : { epoch: roster.epoch, key }
   }
@@ -237,23 +241,41 @@ export class LiveNode {
     this.host.pump(this)
   }
 
+  /** The line to the relay came up, and the room is followed again on it: the log counts as whole once the relay says so there. */
+  lineUp(): void {
+    this.lineNo += 1
+    this.caughtUp = false
+  }
+
   /** A message of this room from its relay. */
   hear(event: RelayEvent): void {
     if (event.type === 'record') this.seen = Math.max(this.seen, event.n)
-    void this.enqueue(() => this.take(event))
+    const line = this.lineNo
+    void this.enqueue(() => this.take(event, line))
   }
 
-  private async take(event: RelayEvent): Promise<void> {
+  private async take(event: RelayEvent, line: number): Promise<void> {
     if (event.type === 'control') await this.takeControl(event)
+    else if (event.type === 'caught-up') await this.takeCaughtUp(line)
     else if (event.type === 'record') await this.takeRecord(event)
     else if (event.type === 'error') {
       this.host.note('relay', event.code)
       // A follow the relay refused: what it handed over before says whether this person was taken out.
       if (event.code === 'not-allowed') await this.host.stand(this, true)
-    } else if (event.type === 'caught-up') {
-      this.caughtUp = true
-      await this.host.stand(this, false)
     } else await this.host.duty(this, event)
+  }
+
+  /**
+   * The relay said on the line `line` that it sent every control document it holds: this person's place is judged
+   * (`standing.ts`), and what it decides goes.
+   */
+  private async takeCaughtUp(line: number): Promise<void> {
+    if (line !== this.lineNo) return
+    this.caughtUp = true
+    this.settleRole()
+    this.save()
+    await this.host.stand(this, false)
+    this.host.pump(this)
   }
 
   private async takeControl(event: Extract<RelayEvent, { type: 'control' }>): Promise<void> {
@@ -298,10 +320,13 @@ export class LiveNode {
     if (!(await writeNodeKeys(this.dir, actor, this.keys))) this.host.note('keys', 'key-store')
   }
 
-  /** This person's role and the owner, as the roster gives them, written where the index and the windows read them. */
+  /**
+   * This person's role and the owner, as the roster gives them, written where the index and the windows read them.
+   * Nothing is judged from a part of the log: until the relay said `caught-up`, what was last written stands.
+   */
   settleRole(): void {
     const roster = this.roster()
-    if (roster === null) return
+    if (roster === null || !this.caughtUp) return
     const role: MemberRole = roleOf(roster, this.host.actor.person) ?? 'view'
     if (this.state.role === role && this.state.owner === roster.owner) return
     this.state.role = role
@@ -356,10 +381,8 @@ export class LiveNode {
       )
       if (!opened.ok && (opened.reason === 'no-key' || opened.reason === 'no-roster')) break
       this.held.shift()
-      if (opened.ok) {
-        this.apply(opened, record.sealed.length)
-        this.host.took(this, opened.author)
-      } else this.host.note('record', opened.reason)
+      if (opened.ok) this.apply(opened, record.sealed.length)
+      else this.host.note('record', opened.reason)
       state.heard.record = Math.max(state.heard.record, record.n)
       took = true
     }

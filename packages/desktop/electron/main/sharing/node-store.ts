@@ -98,8 +98,6 @@ export interface NodeState {
   stage: 'sharing' | 'joining' | 'open'
   /** Someone shared the node with this person, who hasn't opened it: its rows are in no index and no file, whatever the stage's own work has done (`network.ts`). */
   waiting?: true
-  /** On an owner's computer, the people named whose Aleph said the node is theirs (`accepted.ts`). */
-  accepted?: PublicKeyHex[]
   /** The epoch this computer started that still waits for its checkpoint under the new key (D27, `removal.ts`). */
   rekeyed?: number
 }

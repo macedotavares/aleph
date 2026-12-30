@@ -22,10 +22,11 @@ const roster: Roster = {
   node: '019b4f2a-7c00-7000-8000-000000000005',
   owner: keys.ana,
   epoch: 0,
+  seq: 2,
   members: [
-    { person: keys.ana, role: 'edit', since: '2026-12-23T10:00:00Z' },
-    { person: keys.bea, role: 'edit', since: '2026-12-23T10:05:00Z' },
-    { person: keys.cai, role: 'view', since: '2026-12-23T10:05:00Z' },
+    { person: keys.ana, role: 'edit', seq: 0, since: '2026-12-23T10:00:00Z', accepted: true },
+    { person: keys.bea, role: 'edit', seq: 1, since: '2026-12-23T10:05:00Z', accepted: true },
+    { person: keys.cai, role: 'view', seq: 2, since: '2026-12-23T10:05:00Z', accepted: true },
   ],
 }
 const known = { removals: [], roster }

@@ -8,7 +8,7 @@ import type { KeyWrap, RoomControl } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaLaptop, bea, beaLaptop, cai, garden } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay } from '../../../../relay/src/test-support/relay.js'
-import { controlsOf, live, membersOf, trio, type Scene } from './test-endings.js'
+import { controlsOf, live, membersOf, purposesOf, trio, type Scene } from './test-endings.js'
 import { checkAndOpen } from './envelope.js'
 import { FERRY, PACK, TRIP, member, removeRoots, until } from './test-support.js'
 
@@ -37,10 +37,17 @@ describe('Ana takes Bea out of the trip plan', () => {
     expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toEqual({ ok: true, node: TRIP })
     await until('Ana and Cai read two members at epoch 1', () => [a, c].every((one) => membersOf(one) === 2 && live(one).writing()?.epoch === 1))
     await until('the relay took everything Ana signed', () => live(a).state.pending.length === 0)
-    const purposes = controlsOf(scene, room).map((doc) => doc['purpose'] ?? (doc['wrap'] === undefined ? 'leave' : 'wrap'))
+    const log = controlsOf(scene, room)
+    const purposes = purposesOf(scene, room)
     // The removal stands before the epoch: no member wraps the new key for someone its roster still holds.
     expect(purposes.indexOf('member-removal')).toBeGreaterThan(0)
     expect(purposes.indexOf('epoch')).toBeGreaterThan(purposes.indexOf('member-removal'))
+    // The node's key numbered them above the two grants (1 and 2), the removal first: it holds over Bea's grant by its number.
+    expect(log.flatMap((doc) => (doc['purpose'] === 'member-removal' || doc['purpose'] === 'epoch' ? [[doc['purpose'], doc['seq']]] : []))).toEqual([
+      ['member-removal', 3],
+      ['epoch', 4],
+    ])
+    expect(live(c).roster()?.seq).toBe(4)
     const wraps = wrapsOf(room, 1)
     expect(wraps.map(({ wrap }) => wrap.to).sort()).toEqual(expect.arrayContaining([a.actor.person, cai.key, a.actor.device]))
     // Nothing of epoch 1 is for Bea or her computer, and none of it opens with her keys.
@@ -122,7 +129,8 @@ describe('two of Ana’s computers start an epoch at the same moment', () => {
     const other = new Uint8Array(32).fill(9)
     const line = await connect(scene.relay, anaLaptop)
     const put = (control: unknown) => line.ask({ type: 'put-control', id: nextId(), room: node.room, control } as Parameters<typeof line.ask>[0])
-    expect(await put(makeEpoch(seed, { epoch: 1, at: AT }))).toMatchObject({ type: 'ack' })
+    // It takes the next number as it reads the room, which is the one the desktop gave its removal: the two don't meet.
+    expect(await put(makeEpoch(seed, { epoch: 1, seq: (node.roster()?.seq ?? 0) + 1, at: AT }))).toMatchObject({ type: 'ack' })
     for (const to of [ana.key, bea.key, cai.key]) {
       const wrap = makeWrap({ room: node.room, epoch: 1, epochKey: other, to, kind: 'person' }, anaLaptop.seed, anaLaptop.proof)
       expect(await put(wrap)).toMatchObject({ type: 'ack' })
@@ -143,8 +151,8 @@ describe('a relay that lies', () => {
     const { a, c } = await trio(scene)
     const node = live(c)
     // Signed by another node's key, and one signed by the right key with its subject changed after.
-    const other = makeMemberRemoval(garden.seed, { person: bea.key, at: AT + 3_600_000 })
-    const real = makeMemberRemoval(live(a).keys.node ?? new Uint8Array(32), { person: cai.key, at: AT + 3_600_000 })
+    const other = makeMemberRemoval(garden.seed, { person: bea.key, seq: 9, at: AT + 3_600_000 })
+    const real = makeMemberRemoval(live(a).keys.node ?? new Uint8Array(32), { person: cai.key, seq: 9, at: AT + 3_600_000 })
     const forged = [other, { ...other, issuer: node.room }, { ...real, subject: bea.key }]
     let n = node.state.heard.control
     for (const control of forged) node.hear({ type: 'control', room: node.room, n: ++n, records: 0, control: control as RoomControl })
@@ -157,13 +165,32 @@ describe('a relay that lies', () => {
     const { a, c } = await trio(scene)
     const owner = live(a)
     const seed = owner.keys.node ?? new Uint8Array(32)
-    const removal = makeMemberRemoval(seed, { person: bea.key, at: AT + 600_000 })
-    const again = makeMemberGrant(seed, { person: bea.key, role: 'edit', at: AT + 1_200_000 })
+    const seq = owner.roster()?.seq ?? 0
+    const removal = makeMemberRemoval(seed, { person: bea.key, seq: seq + 1, at: AT + 600_000 })
+    const again = makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 2, at: AT + 1_200_000 })
     const node = live(c)
     let n = node.state.heard.control
     for (const control of [removal, again, removal]) node.hear({ type: 'control', room: node.room, n: ++n, records: 0, control })
     await node.idle()
     expect(node.roster()?.members.map((held) => held.person)).toContain(bea.key)
+  })
+
+  it('takes nobody out with a removal numbered below the grant that stands, whatever time it carries and wherever it is stored', async () => {
+    const { a, c } = await trio(scene)
+    const seed = live(a).keys.node ?? new Uint8Array(32)
+    const seq = live(a).roster()?.seq ?? 0
+    // The removal says a later time than the grant that let Bea back in, and the relay hands it over last: its number is the lower one.
+    const removal = makeMemberRemoval(seed, { person: bea.key, seq: seq + 1, at: AT + 7_200_000 })
+    const again = makeMemberGrant(seed, { person: bea.key, role: 'view', seq: seq + 2, at: AT + 600_000 })
+    const node = live(c)
+    let n = node.state.heard.control
+    for (const control of [again, removal]) node.hear({ type: 'control', room: node.room, n: ++n, records: 0, control })
+    await node.idle()
+    expect(node.roster()?.members.find((held) => held.person === bea.key)).toMatchObject({ role: 'view', seq: seq + 2 })
+    // One with the grant's own number holds over it.
+    node.hear({ type: 'control', room: node.room, n: n + 1, records: 0, control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 2, at: AT }) })
+    await node.idle()
+    expect(node.roster()?.members.map((held) => held.person)).not.toContain(bea.key)
   })
 
   it('gets no new key out of Cai for Bea’s computer by keeping the removal from him', async () => {

@@ -79,3 +79,11 @@ export const heldAs = (one: Member): { state: string; role: string | null } | nu
 export function controlsOf(scene: Scene, room: string): Array<Record<string, unknown>> {
   return scene.relay.store.controls(room, 0).map((held) => JSON.parse(new TextDecoder().decode(held.document)) as Record<string, unknown>)
 }
+
+/** What each of the room's control documents is, in the relay's order: its purpose, a device-signed one's among them. */
+export const purposesOf = (scene: Scene, room: string): string[] =>
+  controlsOf(scene, room).map((doc) => {
+    if (typeof doc['purpose'] === 'string') return doc['purpose']
+    if (doc['wrap'] !== undefined) return 'wrap'
+    return doc['accept'] === undefined ? 'member-leave' : 'member-accept'
+  })

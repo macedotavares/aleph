@@ -35,7 +35,6 @@ import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import { sharedRoomOf } from '../db/shared-rows.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
-import { tookIt } from './accepted.js'
 import { unsharedElsewhere } from './unshared.js'
 import { Endings } from './endings.js'
 import { Joins, landJoin, lostRows } from './join.js'
@@ -515,7 +514,6 @@ export class SharingService {
       stand: standing((node) => {
         this.endings.ended(node)
       }),
-      took: tookIt,
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
       bigFrom: this.deps.bigFrom ?? BIG_NODE_ROWS,
@@ -866,7 +864,7 @@ export class SharingService {
     const { state } = node
     const you = actor.person
     const roster = node.roster()
-    const role: MemberRole = roster === null ? state.role : (roleOf(roster, you) ?? 'view')
+    const role: MemberRole = roster === null || !node.caughtUp ? state.role : (roleOf(roster, you) ?? 'view')
     return {
       node: state.node,
       title: titleOf(ctx.db, node),

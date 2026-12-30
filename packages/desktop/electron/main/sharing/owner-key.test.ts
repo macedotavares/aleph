@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { makeDeviceStatement, makeMemberRemoval, publicKeyOf } from '@aleph/identity'
+import { makeDeviceStatement, makeMemberRemoval, nextSeq, publicKeyOf } from '@aleph/identity'
 import type { OwnerWrap, PublicKeyHex } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop, type Device } from '../../../../relay/src/test-support/parties.js'
@@ -150,6 +150,18 @@ describe('the node’s key on the owner’s computers (D23)', () => {
     const c = await caiJoinsBy(l)
     await until('the laptop sees two members', async () => (await l.service.nodes())[0]?.members.length === 2)
     expect((await c.service.nodes())[0]).toMatchObject({ owner: ana.key, role: 'edit', you: cai.key })
+    // Cai's Aleph says in the room that he has the node, once it landed there: the laptop reads it as any computer of Ana's would.
+    const caiAtLaptop = async () => (await l.service.nodes())[0]?.members.find((one) => one.person === cai.key)
+    await until('the laptop reads that Cai has the node', async () => (await caiAtLaptop()) !== undefined && (await caiAtLaptop())?.waiting === undefined)
+    expect(
+      l.service
+        .peek(TRIP)
+        ?.roster()
+        ?.members.map((one) => [one.person, one.accepted]),
+    ).toEqual([
+      [ana.key, true],
+      [cai.key, true],
+    ])
     expect(ROWS.map((id) => c.text(id))).toEqual(['Trip plan', 'Today: Book the ferry', 'Pack the maps and the tent', 'The harbour map'])
     // The key the laptop read is sealed beside its content keys, so a restart finds it with the relay away.
     const kept = await readNodeKeys(nodeDir(l.indexDir, TRIP), l.actor)
@@ -241,7 +253,7 @@ describe('the node’s key on the owner’s computers (D23)', () => {
     const seed = a.service.peek(TRIP)?.keys.node
     if (seed === null || seed === undefined) throw new Error('Ana’s desktop holds no key of the node')
     const owner = await connect(relay, anaDesktop)
-    const removal = makeMemberRemoval(seed, { person: bea.key, at: AT + 60_000 })
+    const removal = makeMemberRemoval(seed, { person: bea.key, seq: nextSeq(node.roster(), []), at: AT + 60_000 })
     expect(await owner.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack' })
     owner.close()
     await until('Bea’s computer heard the removal', () => node.roster()?.members.some((one) => one.person === bea.key) === false)

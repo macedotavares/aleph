@@ -22,6 +22,8 @@ export const MEMBER_GRANT_PURPOSE = 'member-grant'
 export const MEMBER_REMOVAL_PURPOSE = 'member-removal'
 /** The purpose a member's device signs under to leave a room. */
 export const MEMBER_LEAVE_PURPOSE = 'member-leave'
+/** The purpose a member's device signs under to say its person took the node they were named in. */
+export const MEMBER_ACCEPT_PURPOSE = 'member-accept'
 /** The purpose of the statement in which the node's key starts a new content key. */
 export const EPOCH_PURPOSE = 'epoch'
 /** The purpose a device signs a wrap of the content key under. */
@@ -38,26 +40,39 @@ export const OWNER_WRAP_PURPOSE = 'owner-wrap'
 export type MemberRole = 'edit' | 'view'
 
 /**
+ * What every statement of the node's key in a room's log carries beside a
+ * statement's fields: `seq`, the number the node's key gave it
+ * (docs/formats/shared-node.md, The numbers of the node's key). The room's
+ * open is 0 and every later statement takes a number above those its signer
+ * knows. Of two statements about one person the higher number holds, so
+ * `issued_at` orders nothing.
+ */
+export interface Numbered {
+  seq: number
+}
+
+/**
  * The first document in a room. The node's key (`issuer`, the room's name)
  * signs it, so a room proves itself. It names the node's block and its owner,
- * who is a member with `edit` from it on. The content key's first epoch is 0.
+ * who is a member with `edit` from it on. The content key's first epoch is 0,
+ * and its number is 0.
  */
-export interface RoomOpen extends Statement<'room-open'> {
+export interface RoomOpen extends Statement<'room-open'>, Numbered {
   /** The shared node's block id. */
   node: string
 }
 
 /** The node's key (`issuer`) makes the person `subject` a member who may `role`. */
-export interface MemberGrant extends Statement<'member-grant'> {
+export interface MemberGrant extends Statement<'member-grant'>, Numbered {
   role: MemberRole
 }
 
 /**
  * The node's key (`issuer`) takes the membership of the person `subject` back.
- * Of a grant and a removal for one person, the later `issued_at` holds, and a
- * tie goes to the removal (D24).
+ * Of a grant and a removal for one person, the higher `seq` holds, and at one
+ * number the removal does (D24).
  */
-export type MemberRemoval = Statement<'member-removal'>
+export type MemberRemoval = Statement<'member-removal'> & Numbered
 
 /**
  * The node's key starts epoch `epoch`, with a new content key that its owner's
@@ -69,23 +84,53 @@ export interface EpochDoc {
   purpose: 'epoch'
   /** The node's key: the room's name. */
   issuer: PublicKeyHex
+  /** The number the node's key gave this statement, from 1. */
+  seq: number
   /** From 1: the room's open is epoch 0. */
   epoch: number
   issued_at: string // '2026-12-23T10:15:00Z'
   sig: SignatureHex // by the node's key
 }
 
-/** The body a member's device signs to leave `room` on its person's behalf. */
+/**
+ * The body a member's device signs to leave `room` on its person's behalf.
+ * `grant` is the number of the statement that makes the person a member as
+ * they leave, which the leave gives up: a device can't take a number of the
+ * node's key, so it names one. A grant with a higher number makes the person
+ * a member again.
+ */
 export interface MemberLeaveBody {
   v: 1
   room: PublicKeyHex
   person: PublicKeyHex
+  grant: number
   left_at: string // '2026-12-23T10:15:00Z'
 }
 /** A member's leave as it travels: it ends the membership as a removal does (D24). */
 export interface MemberLeave {
   leave: MemberLeaveBody
   sig: SignatureHex // by a device of leave.person, purpose 'member-leave'
+  signer: SignerProof
+}
+
+/**
+ * The body a member's device signs to say its person took the node (docs/formats/shared-node.md,
+ * Accepting). `grant` is the number of the grant that holds for them as they accept. The
+ * room's log keeps it, so every computer of the owner's reads the same answer. It counts
+ * until a removal or a leave of theirs with that number or a higher one: a change of role
+ * asks for no new one. Declining and blocking write nothing.
+ */
+export interface MemberAcceptBody {
+  v: 1
+  room: PublicKeyHex
+  person: PublicKeyHex
+  grant: number
+  accepted_at: string // '2026-12-23T10:15:00Z'
+}
+/** A member's accept as it travels. */
+export interface MemberAccept {
+  accept: MemberAcceptBody
+  sig: SignatureHex // by a device of accept.person, purpose 'member-accept'
   signer: SignerProof
 }
 
@@ -181,16 +226,23 @@ export type OwnerWrapRefusal = 'malformed' | 'wrong-room' | 'bad-signature'
 export type OwnerWrapCheck = { ok: true; to: PublicKeyHex; kind: 'person' | 'device' } | { ok: false; reason: OwnerWrapRefusal }
 
 /** The documents a room's control log holds, which the relay numbers and every member checks. A request to join travels apart, as a knock. */
-export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | EpochDoc | KeyWrap
+export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | MemberAccept | EpochDoc | KeyWrap
 
 /** A member as a room's control documents leave them. */
 export interface RosterMember {
   person: PublicKeyHex
   role: MemberRole
+  /** The number of the grant that stands, which a leave of theirs names; 0, the room's open, for the owner. */
+  seq: number
   /** When the grant that stands was issued; the room's open for the owner. */
   since: string
+  /**
+   * Whether they took the node: an accept of theirs names a grant of theirs in the log, above every removal and
+   * every leave of theirs. Always true for the owner, who needs none.
+   */
+  accepted: boolean
 }
-/** Who a room's members are, read from its control documents (D24): the owner first. */
+/** Who a room's members are, read from its control documents (D24): the owner first, then by the number of the grant that stands. */
 export interface Roster {
   room: PublicKeyHex
   /** The shared node's block id. */
@@ -198,21 +250,23 @@ export interface Roster {
   owner: PublicKeyHex
   /** The epoch the latest epoch document started, 0 for none. */
   epoch: number
+  /** The highest number among the statements of the node's key that passed their check: the owner's next statement is numbered above it. */
+  seq: number
   members: RosterMember[]
 }
 
-/** The purposes of a room's control documents: four the node's key signs, two a member's device signs. */
-export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'member-leave' | 'wrap'
+/** The purposes of a room's control documents: four the node's key signs, three a member's device signs. */
+export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'member-leave' | 'member-accept' | 'wrap'
 
 /**
  * Why a control document was refused: its shape (`malformed`), another room
  * than the one asked about (`wrong-room`), its signature, its device's proof
- * (N1's reasons), or a leave signed for another person (`wrong-person`).
+ * (N1's reasons), or a leave or an accept signed for another person (`wrong-person`).
  */
 export type ControlRefusal = 'malformed' | 'wrong-room' | 'bad-statement' | 'wrong-device' | 'bad-signature' | 'removed' | 'wrong-person'
 /**
  * The answer of a control document's check. `person` and `device` name who
- * signed a leave or a wrap, and are null for what the node's key signs.
+ * signed a leave, an accept or a wrap, and are null for what the node's key signs.
  */
 export type ControlCheck =
   | { ok: true; purpose: ControlPurpose; person: PublicKeyHex | null; device: PublicKeyHex | null }

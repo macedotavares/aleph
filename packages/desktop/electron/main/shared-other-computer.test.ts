@@ -343,6 +343,18 @@ describe('a node a person joined on one of their computers', () => {
     expect(await desktop.service.network({ do: 'accept', room })).toEqual({ ok: true, node: TRIP })
     await until('the laptop holds the node', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsShared(laptop))
     expect((await laptop.service.state()).requests).toEqual([])
+    // Bea reads the yes in the room's log, where either of Ana's computers put it, for the grant that named her.
+    await until(
+      'Bea reads that Ana has the node',
+      () =>
+        b.service
+          .peek(TRIP)
+          ?.roster()
+          ?.members.find((one) => one.person === ana.key)?.accepted === true,
+    )
+    expect((await b.service.nodes())[0]?.members.find((one) => one.person === ana.key)?.waiting).toBeUndefined()
+    const accepts = present(b.service.peek(TRIP)).state.controls.flatMap(({ control }) => ('accept' in control ? [control.accept] : []))
+    expect(new Set(accepts.map(({ person, grant }) => `${person} ${grant}`))).toEqual(new Set([`${ana.key} 1`]))
     for (const one of [desktop, laptop]) {
       expect(sharedTexts(one)).toEqual(['Book the ferry', 'Pack the maps', 'The harbour map', 'Trip plan'])
       expect(one.notes).toEqual([])

@@ -188,9 +188,9 @@ export const nextId = (): number => ++ids
 /** The open of a room for `node` by Ana, signed by its key. */
 export const openOf = (node: Key = tripPlan, owner: PublicKeyHex = ana.key) => makeRoomOpen(node.seed, { owner, node: NODE, at: AT })
 
-/** The node's grant of `role` to `person`, issued `minutes` after the open. */
-export const grantOf = (person: PublicKeyHex, role: MemberRole, minutes = 5, node: Key = tripPlan) =>
-  makeMemberGrant(node.seed, { person, role, at: AT + minutes * 60_000 })
+/** The node's grant of `role` to `person`, as its key's statement number `seq`, issued that many minutes after the open. */
+export const grantOf = (person: PublicKeyHex, role: MemberRole, seq = 1, node: Key = tripPlan) =>
+  makeMemberGrant(node.seed, { person, role, seq, at: AT + seq * 60_000 })
 
 /** A record message from `device`: `bytes` sealed at epoch 0, as an update, or as a checkpoint that `covers` records. */
 export function recordOf(device: Device, bytes: Uint8Array, covers?: number, room: PublicKeyHex = tripPlan.key): RelayClientMessage {

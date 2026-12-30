@@ -166,7 +166,7 @@ describe('a relay that lies to Bea', () => {
   it('ends nothing with a refusal alone, nor with a removal the node’s key did not sign', async () => {
     const { b } = await trio(scene)
     const node = live(b)
-    const forged = { ...makeMemberRemoval(garden.seed, { person: bea.key, at: AT + 3_600_000 }), issuer: node.room }
+    const forged = { ...makeMemberRemoval(garden.seed, { person: bea.key, seq: 9, at: AT + 3_600_000 }), issuer: node.room }
     node.hear({ type: 'control', room: node.room, n: node.state.heard.control + 1, records: 0, control: forged as RoomControl })
     node.hear({ type: 'error', room: node.room, code: 'not-allowed', message: 'Only the devices of the room’s members follow it.' })
     await node.idle()
@@ -179,15 +179,22 @@ describe('a relay that lies to Bea', () => {
     const { a, b } = await trio(scene)
     const seed = live(a).keys.node ?? new Uint8Array(32)
     const node = live(b)
-    // The log is heard again from a line that just came up: its end has not been said.
-    node.caughtUp = false
+    // The log is heard again from a line that just came up: the relay has not said `caught-up` on it.
+    node.lineUp()
+    const seq = node.roster()?.seq ?? 0
     const { makeMemberGrant } = await import('@aleph/identity')
     const n = node.state.heard.control
-    node.hear({ type: 'control', room: node.room, n: n + 1, records: 0, control: makeMemberRemoval(seed, { person: bea.key, at: AT + 600_000 }) })
+    node.hear({ type: 'control', room: node.room, n: n + 1, records: 0, control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 1, at: AT + 600_000 }) })
     await node.idle()
     await new Promise((done) => setTimeout(done, 50))
     expect(b.service.peek(TRIP)).toBe(node)
-    node.hear({ type: 'control', room: node.room, n: n + 2, records: 0, control: makeMemberGrant(seed, { person: bea.key, role: 'edit', at: AT + 1_200_000 }) })
+    node.hear({
+      type: 'control',
+      room: node.room,
+      n: n + 2,
+      records: 0,
+      control: makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 2, at: AT + 1_200_000 }),
+    })
     node.hear({ type: 'caught-up', room: node.room })
     await node.idle()
     await new Promise((done) => setTimeout(done, 50))

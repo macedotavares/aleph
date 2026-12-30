@@ -14,6 +14,7 @@ import {
   joinAnswerCard,
   makeJoinRequest,
   makeMemberLeave,
+  makeMemberAccept,
   makeProfile,
   makeRelayHello,
   makeWrap,
@@ -32,6 +33,7 @@ import type {
   JoinRequest,
   KeyWrap,
   MemberLeave,
+  MemberAccept,
   OwnerWrap,
   PublicKeyHex,
   RelayHello,
@@ -76,8 +78,10 @@ export interface Actor {
   unseal(sealed: unknown): Promise<Uint8Array | null>
   /** A content key wrapped for a person's or a device's key, signed by this device (D25, D26). */
   wrap(input: WrapInput & { epochKey: Uint8Array }): Promise<KeyWrap>
-  /** This person's leave of `room`, signed by this device (D24). */
-  leave(input: { room: PublicKeyHex; at: number }): Promise<MemberLeave>
+  /** This person's leave of `room`, signed by this device (D24): it gives up the membership the statement numbered `grant` gave. */
+  leave(input: { room: PublicKeyHex; grant: number; at: number }): Promise<MemberLeave>
+  /** This device's word that the person took the node of `room`, naming the grant that holds for them (docs/formats/shared-node.md, Accepting). */
+  accept(input: { room: PublicKeyHex; grant: number; at: number }): Promise<MemberAccept>
   /** This device's hello to a relay (D36). */
   hello(input: { challenge: string; relay: string }): Promise<RelayHello>
   /** A request to join by an invitation, with the person's card sealed for the owner (D32). */
@@ -153,6 +157,7 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     },
     wrap: (input) => withDevice((seed) => makeWrap(input, seed, proof)),
     leave: (input) => withDevice((seed) => makeMemberLeave(input, seed, proof)),
+    accept: (input) => withDevice((seed) => makeMemberAccept(input, seed, proof)),
     hello: (input) => withDevice((seed) => makeRelayHello(input, seed, proof)),
     joinRequest: (input) => withDevice((seed) => makeJoinRequest(input, seed, proof)),
     answerCard: (answer) => withDevice((seed) => joinAnswerCard(answer, seed)),

@@ -3,7 +3,18 @@
 // and the hello. Each test starts a relay on port 0 and talks to it with Node's own
 // WebSocket. Every value is invented.
 
-import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap, openOwnerWrap } from '@aleph/identity'
+import {
+  makeMemberAccept,
+  makeMemberRemoval,
+  makeRelayHello,
+  makeRoomOpen,
+  makeWrap,
+  openOwnerWrap,
+  roleOf,
+  rosterOf,
+  signBytes,
+  signingBytes,
+} from '@aleph/identity'
 import type { PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -166,6 +177,23 @@ describe('who follows and who puts', () => {
     expect(await ana.ask(later)).toMatchObject({ type: 'error', code: 'unknown-epoch' })
   })
 
+  it('stores no statement of the node’s key that has no number, and takes a number twice: the roster’s rule settles it', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    const body = { v: 1, purpose: 'member-grant', issuer: room, subject: beaPerson.key, role: 'edit', issued_at: '2026-12-26T10:05:00Z' }
+    const unnumbered = { ...body, sig: signBytes(tripPlan.seed, signingBytes('member-grant', body)) }
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: unnumbered as never })).toMatchObject({
+      type: 'error',
+      code: 'malformed',
+      message: expect.stringContaining('seq') as string,
+    })
+    // Two of Ana's computers each sign number 1 before hearing the other: the relay keeps both, and view holds over edit.
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'edit', 1) })).toMatchObject({ type: 'ack', n: 2 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'view', 1) })).toMatchObject({ type: 'ack', n: 3 })
+    const bea = await device(beaLaptop)
+    expect(await bea.ask(recordOf(beaLaptop, bytes('Pack the maps')))).toMatchObject({ type: 'error', code: 'not-editor' })
+  })
+
   it('stops a removed member’s following, and keeps the documents of the owner’s key to the owner', async () => {
     const ana = await start()
     await openRoom(ana, 'edit')
@@ -176,11 +204,105 @@ describe('who follows and who puts', () => {
       type: 'error',
       code: 'not-allowed',
     })
-    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 9, at: AT + 10 * 60_000 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
     expect(await bea.next('control')).toMatchObject({ n: 3, control: { purpose: 'member-removal' } })
     expect(await ana.ask(recordOf(anaDesktop, bytes('After Bea left')))).toMatchObject({ type: 'ack' })
     expect(await bea.drain()).toEqual([])
+  })
+})
+
+describe('caught-up (docs/formats/shared-node.md, The line to a relay)', () => {
+  const typesOf = (messages: RelayServerMessage[]): string[] => messages.map((m) => m.type)
+
+  it('follows the last control document a follow replays, and comes before the first record', async () => {
+    const ana = await start()
+    await openRoom(ana, 'view')
+    expect(await ana.ask(recordOf(anaDesktop, bytes('Book the ferry')))).toMatchObject({ type: 'ack', n: 1 })
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    const heard = await bea.drain()
+    expect(typesOf(heard)).toEqual(['control', 'control', 'caught-up', 'record', 'needs-wrap'])
+    expect(heard[2]).toEqual({ type: 'caught-up', room })
+  })
+
+  it('is said alone to a device that held every control document already, and once for each follow', async () => {
+    const ana = await start()
+    await openRoom(ana, 'view')
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 2, record: 0 })
+    expect(typesOf(await bea.drain())).toEqual(['caught-up', 'needs-wrap'])
+    // A room with its open alone, followed by its owner's other computer from the start and again from where it stands.
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 0, record: 0 })
+    expect(typesOf(await laptop.drain()).filter((type) => type !== 'needs-wrap')).toEqual(['control', 'control', 'caught-up'])
+    laptop.send({ type: 'follow', room, control: 2, record: 0 })
+    expect(typesOf(await laptop.drain()).filter((type) => type !== 'needs-wrap')).toEqual(['caught-up'])
+  })
+
+  it('is not said again for a document stored after it: that one arrives alone', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 0, record: 0 })
+    expect(typesOf(await laptop.drain())).toEqual(['control', 'caught-up', 'needs-wrap'])
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'edit') })).toMatchObject({ type: 'ack', n: 2 })
+    // Bea's devices hold no wrap yet, which the relay says after the grant: no second `caught-up` comes with it.
+    expect(typesOf(await laptop.drain())).toEqual(['control', 'needs-wrap'])
+  })
+
+  it('tells someone removed and named again that the log is whole only after the grant that names them again', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 2, at: AT + 2 * 60_000 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'view', 3) })).toMatchObject({ type: 'ack', n: 4 })
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    const heard = await bea.drain()
+    expect(typesOf(heard)).toEqual(['control', 'control', 'control', 'control', 'caught-up', 'needs-wrap'])
+    const documents = heard.flatMap((m) => (m.type === 'control' ? [m.control] : []))
+    const beaIn = (count: number): string | null => {
+      const roster = rosterOf(room, documents.slice(0, count), { removals: [] })
+      return roster === null ? null : roleOf(roster, beaPerson.key)
+    }
+    // Read a document at a time, the log says she can edit, then that she was removed, and only whole that she can view.
+    expect([beaIn(2), beaIn(3), beaIn(4)]).toEqual(['edit', null, 'view'])
+    expect(heard.findIndex((m) => m.type === 'caught-up')).toBe(4)
+  })
+})
+
+describe('an accept (docs/formats/shared-node.md, Accepting)', () => {
+  const acceptBy = (device: typeof beaLaptop, grant = 1) => makeMemberAccept({ room, grant, at: AT + 6 * 60_000 }, device.seed, device.proof)
+
+  it('is kept in the room’s log from a member’s own device, heard by the owner at once and by a computer that follows later', async () => {
+    const ana = await start()
+    await openRoom(ana, 'view')
+    ana.send({ type: 'follow', room, control: 2, record: 0 })
+    await ana.drain()
+    const bea = await device(beaLaptop)
+    expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: acceptBy(beaLaptop) })).toMatchObject({ type: 'ack', n: 3 })
+    expect(await ana.next('control')).toMatchObject({ n: 3, control: { accept: { person: beaPerson.key, grant: 1 } } })
+    // Ana's laptop wasn't running: it reads the same word from the log.
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 0, record: 0 })
+    const documents = (await laptop.drain()).flatMap((m) => (m.type === 'control' ? [m.control] : []))
+    expect(rosterOf(room, documents, { removals: [] })?.members.map((member) => [member.person, member.accepted])).toEqual([
+      [anaPerson.key, true],
+      [beaPerson.key, true],
+    ])
+  })
+
+  it('is taken from no one but a member’s own device', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    // Ana's desktop puts the accept Bea's laptop signed, and Cai, whom nobody named, puts one of their own.
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: acceptBy(beaLaptop) })).toMatchObject({ type: 'error', code: 'not-allowed' })
+    const cai = await device(caiLaptop)
+    expect(await cai.ask({ type: 'put-control', id: nextId(), room, control: acceptBy(caiLaptop) })).toMatchObject({ type: 'error', code: 'not-allowed' })
+    const bea = await device(beaLaptop)
+    const changed = { ...acceptBy(beaLaptop), accept: { ...acceptBy(beaLaptop).accept, grant: 2 } }
+    expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: changed })).toMatchObject({ type: 'error', code: 'bad-document' })
   })
 })
 
@@ -198,7 +320,8 @@ describe('records', () => {
     const caughtUp = await laptop.drain()
     expect(numbers(caughtUp)).toEqual([2, 3])
     const sent = recordOf(anaDesktop, bytes('Pack the maps'))
-    expect(caughtUp[0]).toMatchObject({ type: 'record', room, n: 2, envelope: { change: { author: anaPerson.key, kind: 'update', epoch: 0 } } })
+    expect(caughtUp.map((m) => m.type)).toEqual(['caught-up', 'record', 'record', 'needs-wrap'])
+    expect(caughtUp[1]).toMatchObject({ type: 'record', room, n: 2, envelope: { change: { author: anaPerson.key, kind: 'update', epoch: 0 } } })
     expect(sent.type).toBe('put-record')
   })
 
@@ -410,7 +533,7 @@ describe('a person named in a room (docs/plans/network.md, rule 3)', () => {
   it('hears nothing of a room its owner removed them from, nor of a wrap with no grant', async () => {
     const ana = await start()
     await name(ana)
-    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 9, at: AT + 10 * 60_000 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack' })
     const cai = await device(caiLaptop)
     await ana.ask({ type: 'put-control', id: nextId(), room, control: wrapFor(caiPerson.key) })
@@ -452,11 +575,11 @@ describe('the node’s key for its owner (D23)', () => {
     const bea = await device(beaLaptop)
     bea.send({ type: 'follow', room, control: 0, record: 0 })
     const heard = await bea.drain()
-    expect(heard.map((m) => m.type).sort()).toEqual(['caught-up', 'control', 'control', 'needs-wrap'])
+    expect(heard.map((m) => m.type)).toEqual(['control', 'control', 'caught-up', 'needs-wrap'])
     expect(JSON.stringify(heard)).not.toContain('owner-wrap')
     expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
     expect(await bea.drain()).toEqual([])
-    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 9, at: AT + 10 * 60_000 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
     await bea.next('control')
     // Removed, Bea's computer is refused the room, and hears nothing with the refusal.

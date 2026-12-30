@@ -2,7 +2,10 @@
 // D22 to D28), one request at a time, each after the relay answered the one
 // before:
 //
-//   1. the control documents that wait, the room's open first;
+//   1. the control documents that wait, the room's open first. The rest
+//      waits until the relay said `caught-up` on the line: before it this
+//      computer holds a part of the room's log, and can't tell its person's
+//      place (docs/formats/shared-node.md, The line to a relay);
 //   1b. on a computer that holds the node's key, that key wrapped for the
 //      owner's person key and for each of the owner's other computers the
 //      relay holds no owner wrap for (D23), so the recovery sheet and those
@@ -11,7 +14,9 @@
 //      acknowledged, as records that each name one peer (D7, D29);
 //   3. a checkpoint, when the records since the last pass 2 MiB or 5,000
 //      (D28), and once after the owner's Aleph sent the rows a node was
-//      shared with, so a member who joins starts from one (D6).
+//      shared with, so a member who joins starts from one (D6);
+//   4. this person's accept of a node someone else shared with them, once,
+//      when the room's log doesn't hold one that counts (`accepted.ts`).
 //
 // A node of many rows was built in the jobs process, which left its rows cut
 // into records and its snapshot beside the document (`seed-cut.ts`): those
@@ -36,9 +41,8 @@
 
 import { makeOwnerWrap } from '@aleph/identity'
 import type { PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
-import { sayHere } from './accepted.js'
+import { sayAccepted } from './accepted.js'
 import { checkpointFrame, sealRecord } from './envelope.js'
-import { sendPresence } from './node-duties.js'
 import { epochRefused } from './removal.js'
 import type { LiveNode } from './node.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
@@ -74,7 +78,7 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
       if (answer.ok) node.addControl(answer.n, node.seen, control)
       else if (!(opening && answer.code === 'room-exists')) node.host.note('control', answer.code)
       // An epoch the relay refused was started first by another of the owner's computers (`removal.ts`).
-      if (!answer.ok && 'purpose' in control && control.purpose === 'epoch') return epochRefused(node, control.epoch)
+      if (!answer.ok && 'purpose' in control && control.purpose === 'epoch') await epochRefused(node, control.epoch)
       if (opening) {
         // An open the relay holds already was this computer's own, sent before a line dropped: the follow brings it back with its number.
         state.opened = true
@@ -83,6 +87,8 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
       }
       node.settleRole()
       node.save()
+      // A document of this computer's own took its place in the log, as one heard does: a removal that landed after another computer's epoch is owed a key of its own (`standing.ts`).
+      await node.host.stand(node, false)
     })
   }
 }
@@ -242,22 +248,22 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
 
 /** One pass of everything the node has to send. */
 async function pass(node: LiveNode): Promise<void> {
-  // A node that waits for this person sends nothing of theirs: a checkpoint would tell its owner that it was taken (`accepted.ts`).
+  // A node that waits for this person sends nothing of theirs: a checkpoint would tell its owner that it was taken, before they said so (`accepted.ts`).
   if (node.state.waiting === true) return
   const client = node.host.client(node.state.relay)
   if (!(await sendControls(node, client))) return
-  if (!node.state.opened || !(await sendOwnerWraps(node, client)) || !(await sendRecords(node, client))) return
+  // Until the relay said `caught-up`, this computer holds a part of the room's log: it sends nothing its person's place decides.
+  if (!node.state.opened || !node.caughtUp) return
+  if (!(await sendOwnerWraps(node, client)) || !(await sendRecords(node, client))) return
   await sendCheckpoint(node, client)
-  if (!node.greeted) node.greeted = sayHere(node, sendPresence)
+  await sayAccepted(node)
 }
 
 const running = new WeakMap<LiveNode, { again: boolean }>()
 
-/** The line came up: what `node` holds goes, and this computer says once on the line that the node is here (`accepted.ts`). */
+/** The line came up: the room's log counts as whole again once the relay says so on it, and what `node` holds goes. */
 export function greet(node: LiveNode): void {
-  node.greeted = false
-  // The follow was sent again with this line: its end is said again too.
-  node.caughtUp = false
+  node.lineUp()
   pump(node)
 }
 

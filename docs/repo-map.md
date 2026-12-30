@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1232, most imported first.
+Showing 50 of 1254, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 294 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 83 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 86 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -25,7 +25,7 @@ Showing 50 of 1232, most imported first.
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 31 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 31 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 30 files
@@ -34,21 +34,21 @@ Showing 50 of 1232, most imported first.
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 29 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
+- `SignedProfile` (interface) packages/shared/src/types/published.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
-- `SignedProfile` (interface) packages/shared/src/types/published.ts, 26 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 26 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 24 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 24 files
+- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 23 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
-- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
@@ -117,33 +117,33 @@ Showing 40 of 146, most imported first.
 
 ## packages/identity
 
-Showing 25 of 134, most imported first.
+Showing 25 of 144, most imported first.
 
-- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 14 files
+- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 16 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 11 files
-- `checkSignedProfile` (function) packages/identity/src/profile.ts, 8 files
+- `signAs` (function) packages/identity/src/statements.ts, 10 files
+- `checkSignedProfile` (function) packages/identity/src/profile.ts, 9 files
 - `isRecord` (function) packages/identity/src/shapes.ts, 8 files
-- `signAs` (function) packages/identity/src/statements.ts, 8 files
 - `signingBytes` (function) packages/identity/src/shapes.ts, 8 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
 - `roleOf` (function) packages/identity/src/shared-node.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
+- `checkSigned` (function) packages/identity/src/statements.ts, 5 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 5 files
+- `makeProfile` (function) packages/identity/src/profile.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
+- `signProfile` (function) packages/identity/src/profile.ts, 5 files
 - `verifyStatement` (function) packages/identity/src/statements.ts, 5 files
-- `checkSigned` (function) packages/identity/src/statements.ts, 4 files
+- `PartyName` (type) packages/identity/src/vector-parties.ts, 4 files
+- `at` (const) packages/identity/src/vector-parties.ts, 4 files
+- `broken` (const) packages/identity/src/vector-parties.ts, 4 files
+- `keys` (const) packages/identity/src/vector-parties.ts, 4 files
 - `makeDeviceStatement` (function) packages/identity/src/statements.ts, 4 files
-- `makeProfile` (function) packages/identity/src/profile.ts, 4 files
+- `proofOf` (const) packages/identity/src/vector-parties.ts, 4 files
 - `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
+- `removalOf` (const) packages/identity/src/vector-parties.ts, 4 files
 - `requestWordOf` (function) packages/identity/src/recovery.ts, 4 files
-- `signProfile` (function) packages/identity/src/profile.ts, 4 files
-- `AuthoredKind` (interface) packages/identity/src/acts-for.ts, 3 files
-- `PURPOSES` (const) packages/identity/src/shapes.ts, 3 files
-- `PartyName` (type) packages/identity/src/vector-parties.ts, 3 files
-- `SEED_BYTES` (const) packages/identity/src/keys.ts, 3 files
-- `VectorParty` (interface) packages/identity/src/vector-check.ts, 3 files
-- `at` (const) packages/identity/src/vector-parties.ts, 3 files
 
 ## packages/api
 
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2474, most imported first.
+Showing 60 of 2472, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 190 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files

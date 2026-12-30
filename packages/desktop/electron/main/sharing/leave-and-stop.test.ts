@@ -14,7 +14,7 @@ import { AT, startTestRelay } from '../../../../relay/src/test-support/relay.js'
 import { HANDLERS } from '../ipc/registry.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { nodeDir } from './node-store.js'
-import { controlsOf, heldAs, live, membersOf, trio, type Scene } from './test-endings.js'
+import { controlsOf, heldAs, live, membersOf, purposesOf as purposes, trio, type Scene } from './test-endings.js'
 import { FERRY, MAPS, PACK, TRIP, member, removeRoots, until, type Member } from './test-support.js'
 
 let scene: Scene
@@ -32,8 +32,7 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-const purposesOf = (room: string): string[] =>
-  controlsOf(scene, room).map((doc) => (doc['purpose'] as string | undefined) ?? (doc['wrap'] === undefined ? 'member-leave' : 'wrap'))
+const purposesOf = (room: string): string[] => purposes(scene, room)
 const isFrozen = (one: Member): boolean => one.service.peek(TRIP) === null && heldAs(one)?.state === 'ended'
 const inTrash = (one: Member, id: string): boolean => one.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
 const sharedRows = (one: Member): string[] => one.db.prepare('SELECT block_id FROM shared_blocks ORDER BY block_id').pluck().all() as string[]
@@ -64,6 +63,15 @@ describe('Bea leaves the trip plan', () => {
     await until('the relay took everything Ana signed', () => live(a).state.pending.length === 0)
     const purposes = purposesOf(room)
     expect(purposes.indexOf('epoch')).toBeGreaterThan(purposes.indexOf('member-leave'))
+    // The leave gives up the membership her grant gave, by that grant's number: her device can take none of the node's key.
+    const grants = controlsOf(scene, room).filter((doc) => doc['purpose'] === 'member-grant')
+    expect(grants.map((doc) => [doc['subject'], doc['seq']])).toEqual([
+      [bea.key, 1],
+      [cai.key, 2],
+    ])
+    expect(controlsOf(scene, room).flatMap((doc) => (doc['leave'] === undefined ? [] : [doc['leave']]))).toMatchObject([{ person: bea.key, grant: 1 }])
+    // Ana's new key takes the next number of the node's key.
+    expect(controlsOf(scene, room).find((doc) => doc['purpose'] === 'epoch')).toMatchObject({ epoch: 1, seq: 3 })
     const wraps = controlsOf(scene, room).filter(
       (doc): doc is Record<string, unknown> & KeyWrap => (doc['wrap'] as { epoch?: number } | undefined)?.epoch === 1,
     )
@@ -139,6 +147,13 @@ describe('Ana stops sharing the trip plan', () => {
     // The others: a removal each, signed by the node's key, and a copy that stays.
     await until('Bea and Cai each keep a copy', () => isFrozen(b) && isFrozen(c))
     expect(purposesOf(room).filter((purpose) => purpose === 'member-removal')).toHaveLength(2)
+    // The node's key numbered them above the grants they take back (1 and 2), and started no epoch after: nothing is written in the room again.
+    const numbered = controlsOf(scene, room).flatMap((doc) => (doc['purpose'] === 'member-removal' ? [[doc['subject'], doc['seq']]] : []))
+    expect(numbered).toEqual([
+      [bea.key, 3],
+      [cai.key, 4],
+    ])
+    expect(purposesOf(room)).not.toContain('epoch')
     expect(b.text(FERRY)).toBe('Book the ferry')
     expect(c.text(MAPS)).toBe('The harbour map')
     await until('Ana’s computer has nothing left to send', async () => (await a.service.owed()) === 0)
