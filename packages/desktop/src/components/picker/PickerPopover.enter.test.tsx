@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { present } from '@aleph/shared'
+import { ESCAPE_FOLLOWS_MS } from '../../lib/pick-hold.js'
 import { PickerPopover, type PickerItem } from './PickerPopover.js'
 
 const NAMES = ['Source', 'Season', 'Season end']
@@ -53,7 +54,7 @@ async function open({ slow = false } = {}) {
     await settle(50)
   }
   const picked = () => onPick.mock.calls.map((c) => (c[0] as PickerItem).id)
-  return { input, type, press, answer, picked, asked }
+  return { input, type, press, answer, picked, asked, onClose }
 }
 
 afterEach(() => {
@@ -100,10 +101,23 @@ describe('Enter before the list has narrowed', () => {
     expect(picked()).toEqual(['create:Seasons'])
   })
 
-  it('is dropped by Escape', async () => {
+  it('goes through with an Escape on its heels, which comes after the pick', async () => {
+    const { type, press, answer, picked, onClose } = await open({ slow: true })
+    type('Season')
+    press('Enter')
+    press('Escape')
+    expect(onClose).not.toHaveBeenCalled()
+    await answer()
+    await settle(100)
+    expect(picked()).toEqual(['Season'])
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('is dropped by an Escape once the wait can be noticed', async () => {
     const { type, press, answer, picked } = await open({ slow: true })
     type('Season')
     press('Enter')
+    await settle(ESCAPE_FOLLOWS_MS + 20)
     press('Escape')
     await answer()
     expect(picked()).toEqual([])

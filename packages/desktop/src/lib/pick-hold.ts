@@ -5,8 +5,11 @@
 //
 // While it waits, the pause before the search ends at once, and what is typed
 // next is held, then typed where the focus is once the pick has landed, so it
-// can't change the query the Enter was pressed for. Escape, a press of the
-// pointer, or no answer in time drops the Enter and what was held.
+// can't change the query the Enter was pressed for. An Escape on the heels of
+// the Enter waits with it and is pressed again after the pick: "#tag", Enter,
+// Escape typed in one go tags the row and leaves it. Once the wait can be
+// noticed, Escape gives up on it. That, a press of the pointer, or no answer in
+// time drops the Enter and what was held.
 
 import { typeHeldKeysInto } from './held-keys.js'
 import { hurryPauses } from './typing-pause.js'
@@ -20,6 +23,9 @@ export interface PickHold {
 /** A list that never answers stops holding the keys after this. */
 const PICK_HOLD_MS = 5000
 
+/** An Escape sooner than this after the Enter is the next key typed; later, it gives up on the wait. */
+export const ESCAPE_FOLLOWS_MS = 400
+
 /** Keys that would act on the list or the field being waited on. */
 const WAITED = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 
@@ -32,9 +38,17 @@ export function startPickHold(onCancel: () => void = () => {}): PickHold {
     settle = resolve
   })
   let over = false
+  const began = performance.now()
+  let escapes = false
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
-      cancel()
+      if (performance.now() - began >= ESCAPE_FOLLOWS_MS) {
+        cancel()
+        return
+      }
+      e.preventDefault()
+      e.stopPropagation()
+      escapes = true
       return
     }
     if (e.metaKey || e.ctrlKey || !WAITED.has(e.key)) return
@@ -70,6 +84,10 @@ export function startPickHold(onCancel: () => void = () => {}): PickHold {
       await act()
       // The pick draws before the held text looks for where to go.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      if (escapes)
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }),
+        )
     },
     '',
     { fields: true },

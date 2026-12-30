@@ -90,7 +90,7 @@ test('Add tag on a selection takes the tag typed, and makes no second one', () =
   run(async (ws, page) => {
     await text(page, 'Flatbread').click()
     await text(page, 'Season').click({ modifiers: ['Shift'] })
-    await page.getByRole('toolbar', { name: 'Rows' }).locator('[data-action="selection.add-tag"]').click()
+    await page.getByRole('toolbar', { name: 'Rows' }).locator('[data-action="row.add-tag"]').click()
     await expect(search(page)).toBeFocused()
     await expect(items(page).first()).toHaveText('#archive')
     await enter(page, 'seasonal')
@@ -109,6 +109,16 @@ test('@ in a row links the node typed and makes no second one; typing on follows
     await expect(editor).toContainText('Season soon')
     await expect.poll(() => workspaceText(ws.dir)).toContain('[[id:' + id(3))
     expect(headings(ws, 'Season')).toBe(1)
+  }))
+
+test('# in a row, Enter and Escape typed in one go: the row has the tag', () =>
+  run(async (ws, page) => {
+    await text(page, 'Flatbread').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' #seasonal')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/^\*\*\* Flatbread\s+:seasonal:$/m)
   }))
 
 test('# in a row takes the tag typed', () =>

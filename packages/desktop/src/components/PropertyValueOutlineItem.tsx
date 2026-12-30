@@ -870,8 +870,6 @@ function PropertyValueRow({
         hurryPauses()
         return true
       }
-      // Escape drops a waiting Enter, with a list showing or none yet.
-      if (e.key === 'Escape') setEnterWaits(false)
       if (!suggestOpen(row)) return false
       const to = arrowIndex(e.key, selectedSuggestIndex, firstIndex, lastIndex, true)
       if (to !== null) {
@@ -887,6 +885,7 @@ function PropertyValueRow({
       }
       if (e.key === 'Escape') {
         e.preventDefault()
+        setEnterWaits(false)
         setIsFocused(false)
         return true
       }
