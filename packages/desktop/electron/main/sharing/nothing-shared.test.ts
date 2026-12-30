@@ -85,7 +85,7 @@ describe('a workspace that shares nothing', () => {
     expect(a.notes).toEqual([])
     // The windows are told nothing: there is nothing to show.
     expect(a.events.filter((event) => event.kind !== 'changed')).toEqual([])
-    expect(await a.service.state()).toEqual({ nodes: [], joins: [], requests: [], people: [] })
+    expect(await a.service.state()).toEqual({ nodes: [], joins: [], requests: [], people: [], ended: [] })
   }, 30_000)
 
   it('asks nothing of anyone with no identity', async () => {

@@ -243,7 +243,7 @@ const liveOf = (windows: SharingStart['windows']): WindowLike[] => windows().fil
 
 /** Whether `state` shows a window anything: a window that loads isn't sent one that shows nothing. */
 const showsAnything = (state: SharingState | null): state is SharingState =>
-  state !== null && [state.nodes, state.joins, state.requests, state.people].some((held) => held.length > 0)
+  state !== null && [state.nodes, state.joins, state.requests, state.people, state.ended].some((held) => held.length > 0)
 
 /** The state as the service holds it now, each member named from their card, sent to every window. */
 async function sendState(windows: SharingStart['windows']): Promise<void> {

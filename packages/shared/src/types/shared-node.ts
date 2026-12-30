@@ -321,8 +321,24 @@ export const SHARED_VIEW_ONLY = 'You can view this node. Its owner can let you e
  * which is leaving it: neither is built before SN4 step 3.
  */
 export const SHARED_NODE_STAYS = 'A shared node can’t be deleted yet. Aleph can’t stop sharing a node or leave one until a later version.'
+/**
+ * What any change says in a copy of a node that is no longer shared with this
+ * person (docs/plans/network.md, rule 19): its owner took them out or stopped
+ * sharing it, or they left it.
+ */
+export const SHARED_ENDED = 'This node is no longer shared with you. Your copy stays as it is.'
 /** Every refusal a shared node gives, in the words its toast shows. */
-export const SHARED_REFUSALS: readonly string[] = [SHARED_NOT_YET, SHARED_VIEW_ONLY, SHARED_NODE_STAYS]
+export const SHARED_REFUSALS: readonly string[] = [SHARED_NOT_YET, SHARED_VIEW_ONLY, SHARED_NODE_STAYS, SHARED_ENDED]
+
+/** A node that is no longer shared with this person, of which they keep a copy that stays as it is (rule 19). */
+export interface SharedEnding {
+  /** The node's block id. */
+  node: string
+  /** The node's name as plain text, '' for an unnamed one. */
+  title: string
+  /** Who shared it, null where the index never learned. */
+  owner: PublicKeyHex | null
+}
 
 /** What a window shows of one shared node. */
 export interface SharedNodeView {

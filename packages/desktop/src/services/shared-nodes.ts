@@ -20,7 +20,7 @@ import type { MemberRole, NetworkPerson, NetworkRequest, SharedJoin, SharedNodeD
 import { sharingIpc, type SharingSource } from '../lib/shared-ipc.js'
 
 const NOTHING_SHARED: ReadonlyMap<string, MemberRole> = new Map()
-const NOTHING: SharingState = { nodes: [], joins: [], requests: [], people: [] }
+const NOTHING: SharingState = { nodes: [], joins: [], requests: [], people: [], ended: [] }
 
 /** What the main process last said of sharing in this window. */
 export class SharedNodesStore {

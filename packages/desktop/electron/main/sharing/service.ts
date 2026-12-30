@@ -40,7 +40,7 @@ import { tookIt } from './accepted.js'
 import { Endings } from './endings.js'
 import { Joins, landJoin } from './join.js'
 import { LineWatch } from './line-watch.js'
-import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
+import { awaitedNodes, endedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
@@ -128,7 +128,21 @@ export class SharingService {
   private readonly wait: Wait
   private readonly lines: LineWatch | null
 
-  private readonly endings = new Endings({ nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>() })
+  private readonly endings = new Endings({
+    nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
+    ctx: () => (this.deps.getCtx()?.indexDir === this.attached?.indexDir ? this.deps.getCtx() : null),
+    release: (node) => this.attached?.nodes.delete(node.id) === true,
+    unused: (relay) => {
+      this.dropUnused(relay)
+    },
+    changed: () => {
+      this.deps.announce()
+      this.deps.emit({ kind: 'changed' })
+    },
+    note: (what, code) => {
+      this.note(what, code)
+    },
+  })
 
   constructor(private readonly deps: SharingDeps) {
     this.clock = deps.clock ?? Date.now
@@ -489,7 +503,9 @@ export class SharingService {
       },
       pump,
       duty,
-      stand: standing(() => undefined),
+      stand: standing((node) => {
+        this.endings.ended(node)
+      }),
       took: tookIt,
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
@@ -862,10 +878,10 @@ export class SharingService {
   /** What the windows are told at each change (`SharingState`), with no member's name: the router adds them from each node's cards. */
   async state(): Promise<SharingState> {
     const ready = await this.ready()
-    if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [] }
+    if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [], ended: [] }
     const { attached, ctx } = ready
     const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
-    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all() }
+    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: endedNodes(ctx.db) }
   }
 
   /**

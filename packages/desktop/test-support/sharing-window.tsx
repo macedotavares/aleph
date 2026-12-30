@@ -77,7 +77,7 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     asked: [] as string[],
     /** The main process sends every window the state, whole. */
     emit: () => {
-      for (const listener of listeners) listener({ nodes: fake.nodes, joins: fake.joins, requests: [], people: fake.people })
+      for (const listener of listeners) listener({ nodes: fake.nodes, joins: fake.joins, requests: [], people: fake.people, ended: [] })
     },
     openLink: (link: string) => {
       for (const listener of linkListeners) listener(link)

@@ -67,11 +67,11 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
 /** A window's store, told the shared nodes as the main process tells it: at the window's load, and at each change. */
 function source(initial: SharedNodeDetails[]) {
   const store = new SharedNodesStore()
-  store.take({ nodes: initial, joins: [], requests: [], people: [] })
+  store.take({ nodes: initial, joins: [], requests: [], people: [], ended: [] })
   return {
     store,
     answer(next: SharedNodeDetails[]) {
-      store.take({ nodes: next, joins: [], requests: [], people: [] })
+      store.take({ nodes: next, joins: [], requests: [], people: [], ended: [] })
     },
   }
 }

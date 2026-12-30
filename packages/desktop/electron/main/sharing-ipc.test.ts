@@ -361,7 +361,7 @@ describe('sharing on', () => {
     expect(await call('sharing:set-relay', 7, ' wss://other.example ')).toEqual({ ok: true })
     expect(saved).toBe('wss://other.example')
     expect(await call('sharing:profile', 7)).toMatchObject({ relay: 'wss://other.example' })
-    for (const id of [7, 8]) expect(r.sent.get(id)).toContainEqual([SHARING_CHANGED_CHANNEL, { nodes: [], joins: [], requests: [], people: [] }])
+    for (const id of [7, 8]) expect(r.sent.get(id)).toContainEqual([SHARING_CHANGED_CHANNEL, { nodes: [], joins: [], requests: [], people: [], ended: [] }])
     expect(await call('sharing:set-relay', 7, 'ws://relay.example')).toEqual({ ok: false, reason: 'no-relay' })
     expect(saved).toBe('wss://other.example')
     expect(await call('sharing:set-relay', 7, '')).toEqual({ ok: true })

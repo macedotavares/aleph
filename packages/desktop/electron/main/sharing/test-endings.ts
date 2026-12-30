@@ -71,6 +71,10 @@ export function live(one: Member): LiveNode {
 /** How many members the trip plan has, as `one`'s roster reads now; 0 where the node isn't live. */
 export const membersOf = (one: Member): number => one.service.peek(TRIP)?.roster()?.members.length ?? 0
 
+/** How the index holds the trip plan on `one`'s computer: its state and this person's role, null where it isn't shared. */
+export const heldAs = (one: Member): { state: string; role: string | null } | null =>
+  (one.db.prepare('SELECT state, role FROM shared_nodes WHERE node_id = ?').get(TRIP) as { state: string; role: string | null } | undefined) ?? null
+
 /** The room's control documents as the relay stores them, in order. */
 export function controlsOf(scene: Scene, room: string): Array<Record<string, unknown>> {
   return scene.relay.store.controls(room, 0).map((held) => JSON.parse(new TextDecoder().decode(held.document)) as Record<string, unknown>)

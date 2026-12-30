@@ -1,0 +1,141 @@
+// What someone keeps of a shared node once it is no longer shared with them (docs/plans/network.md, rules 18 and 19;
+// docs/plans/network-1-people.md, 1d): where they opened it, a copy that stays as it was, read and never changed,
+// marked as no longer shared, with its keys and its document gone from the computer. A node that still waited for
+// their answer goes whole. Their Aleph ends a node only on a removal the node's key signed, read to the log's end.
+// The relay runs in this process, over a real socket. Every name and text is invented.
+
+import { existsSync } from 'node:fs'
+import { makeMemberRemoval } from '@aleph/identity'
+import { SHARED_ENDED, type RoomControl } from '@aleph/shared'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bea, garden } from '../../../../relay/src/test-support/parties.js'
+import { AT, startTestRelay } from '../../../../relay/src/test-support/relay.js'
+import { HANDLERS } from '../ipc/registry.js'
+import { nodeDir } from './node-store.js'
+import { heldAs, live, membersOf, trio, type Scene } from './test-endings.js'
+import { FERRY, MAPS, PACK, TRIP, removeRoots, until, type Member } from './test-support.js'
+
+let scene: Scene
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(AT)
+  scene = { relay: await startTestRelay(), roots: [], members: [] }
+})
+
+afterEach(async () => {
+  for (const one of scene.members) await one.close()
+  await scene.relay.close()
+  removeRoots(scene.roots)
+  vi.useRealTimers()
+})
+
+const sharedRows = (one: Member): string[] => one.db.prepare('SELECT block_id FROM shared_blocks ORDER BY block_id').pluck().all() as string[]
+
+/** What a gesture on Bea's copy is answered: the refusal's words, or null when it went through. */
+function refusalOf(one: Member, run: () => unknown): string | null {
+  try {
+    run()
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
+/** Bea holds a copy that stays: the rows as they were, nothing live, nothing of the node in app data. */
+async function expectFrozen(b: Member, rows: string[]): Promise<void> {
+  await until('Bea’s node is no longer live', () => b.service.peek(TRIP) === null && heldAs(b)?.state === 'ended')
+  expect(heldAs(b)).toEqual({ state: 'ended', role: 'view' })
+  expect(sharedRows(b)).toEqual(rows)
+  expect(existsSync(nodeDir(b.indexDir, TRIP))).toBe(false)
+  expect((await b.service.state()).ended).toEqual([{ node: TRIP, title: 'Trip plan', owner: scene.members[0]?.actor.person }])
+  expect(await b.service.awaited()).toEqual([])
+}
+
+describe('Ana takes Bea out while Bea’s Aleph runs', () => {
+  it('leaves Bea a copy that stays as it was, which takes no change and says why', async () => {
+    const { a, b, c } = await trio(scene)
+    const rows = sharedRows(b)
+    const file = b.sharedFile(TRIP)
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await expectFrozen(b, rows)
+    expect(b.sharedFile(TRIP)).toBe(file)
+    // What Ana writes after reaches Cai and never Bea.
+    a.window(TRIP).type(FERRY, 0, 'Early: ')
+    await until('Cai reads Ana’s words', () => c.text(FERRY)?.startsWith('Early: ') === true)
+    expect(b.text(FERRY)).toBe('Book the ferry')
+    // Every change to the copy is refused in the words of a node no longer shared.
+    const place = b.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(MAPS, PACK) as string
+    const gestures: Array<() => unknown> = [
+      () => HANDLERS['update_block']?.(b.ctx, { id: FERRY, content: 'Book the late ferry', blockType: null }),
+      () => HANDLERS['create_block']?.(b.ctx, { content: 'Tide times', parentId: TRIP, position: 'a0' }),
+      () => HANDLERS['trash_block']?.(b.ctx, { blockId: MAPS }),
+      () => HANDLERS['remove_placement']?.(b.ctx, { placementId: place }),
+    ]
+    for (const gesture of gestures) expect(refusalOf(b, gesture)?.endsWith(SHARED_ENDED)).toBe(true)
+    expect(b.text(FERRY)).toBe('Book the ferry')
+  })
+
+  it('keeps what Bea typed and had not sent in her copy, and sends none of it', async () => {
+    const { a, b } = await trio(scene)
+    b.offline()
+    b.window(TRIP).type(PACK, 0, 'Tent first. ')
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('the relay took the removal', () => membersOf(a) === 2 && live(a).state.pending.length === 0)
+    b.online()
+    await expectFrozen(b, sharedRows(b))
+    expect(b.text(PACK)).toBe('Tent first. Pack the maps')
+    expect(a.text(PACK)).toBe('Pack the maps')
+  })
+})
+
+describe('Bea’s Aleph was closed through the removal', () => {
+  it('learns of it at its next start, from the removal the relay hands it, and keeps the copy', async () => {
+    const { a, b } = await trio(scene)
+    const rows = sharedRows(b)
+    const workspace = { root: b.root, folder: b.folder, indexDir: b.indexDir, db: b.db, ctx: b.ctx }
+    await b.service.stop()
+    scene.members.splice(scene.members.indexOf(b), 1)
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('the relay took the removal', () => membersOf(a) === 2 && live(a).state.pending.length === 0)
+    const { member } = await import('./test-support.js')
+    const b2 = member({ actor: b.actor, relay: scene.relay.address, text: '', clock: () => Date.now(), roots: scene.roots, workspace })
+    scene.members.push(b2)
+    await b2.service.settle()
+    await expectFrozen(b2, rows)
+  })
+})
+
+describe('a relay that lies to Bea', () => {
+  it('ends nothing with a refusal alone, nor with a removal the node’s key did not sign', async () => {
+    const { b } = await trio(scene)
+    const node = live(b)
+    const forged = { ...makeMemberRemoval(garden.seed, { person: bea.key, at: AT + 3_600_000 }), issuer: node.room }
+    node.hear({ type: 'control', room: node.room, n: node.state.heard.control + 1, records: 0, control: forged as RoomControl })
+    node.hear({ type: 'error', room: node.room, code: 'not-allowed', message: 'Only the devices of the room’s members follow it.' })
+    await node.idle()
+    await new Promise((done) => setTimeout(done, 50))
+    expect(b.service.peek(TRIP)).toBe(node)
+    expect(heldAs(b)).toEqual({ state: 'open', role: 'edit' })
+  })
+
+  it('ends nothing in the middle of a log that takes Bea out and lets her back in', async () => {
+    const { a, b } = await trio(scene)
+    const seed = live(a).keys.node ?? new Uint8Array(32)
+    const node = live(b)
+    // The log is heard again from a line that just came up: its end has not been said.
+    node.caughtUp = false
+    const { makeMemberGrant } = await import('@aleph/identity')
+    const n = node.state.heard.control
+    node.hear({ type: 'control', room: node.room, n: n + 1, records: 0, control: makeMemberRemoval(seed, { person: bea.key, at: AT + 600_000 }) })
+    await node.idle()
+    await new Promise((done) => setTimeout(done, 50))
+    expect(b.service.peek(TRIP)).toBe(node)
+    node.hear({ type: 'control', room: node.room, n: n + 2, records: 0, control: makeMemberGrant(seed, { person: bea.key, role: 'edit', at: AT + 1_200_000 }) })
+    node.hear({ type: 'caught-up', room: node.room })
+    await node.idle()
+    await new Promise((done) => setTimeout(done, 50))
+    expect(b.service.peek(TRIP)).toBe(node)
+    expect(heldAs(b)?.state).toBe('open')
+  })
+})

@@ -3,7 +3,7 @@
 // window and Network make of the main process for them (`sharing:network`).
 
 import type { PublicKeyHex } from './identity.js'
-import type { MemberRole, SharedJoin, SharedNodeDetails, SharingFailure } from './shared-node.js'
+import type { MemberRole, SharedEnding, SharedJoin, SharedNodeDetails, SharingFailure } from './shared-node.js'
 
 /** Someone this person shares with: their key, and what they are called on their instance. */
 export interface NetworkPerson {
@@ -70,7 +70,8 @@ export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string } 
  * What the sharing service tells every window, whole, each time it changes:
  * the shared nodes this computer holds a document of, the requests to join
  * that wait for their owners, the nodes shared with this person that wait for
- * them, and the people they know or blocked. A window keeps the last one it was
+ * them, the people they know or blocked, and the copies kept of nodes no
+ * longer shared with them. A window keeps the last one it was
  * sent and asks for none of it. In a workspace where all of it is empty, no
  * window is sent one.
  */
@@ -79,4 +80,6 @@ export interface SharingState {
   joins: SharedJoin[]
   requests: NetworkRequest[]
   people: NetworkPerson[]
+  /** The copies this person keeps of nodes no longer shared with them. */
+  ended: SharedEnding[]
 }
