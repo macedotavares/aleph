@@ -314,6 +314,9 @@ export class SharingService {
         changed: () => {
           this.deps.emit({ kind: 'changed' })
         },
+        ended: (node) => {
+          this.endings.found(node)
+        },
       }),
     }
     this.attached = attached

@@ -45,7 +45,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkJoinAnswer } from '@aleph/identity'
-import type { JoinAnswer, JoinRequest, PublicKeyHex, RoomOpen, SharedJoin, SignedProfile } from '@aleph/shared'
+import type { JoinAnswer, JoinRequest, MemberLeave, MemberRemoval, PublicKeyHex, RoomControl, RoomOpen, SharedJoin, SignedProfile } from '@aleph/shared'
 import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
@@ -74,6 +74,11 @@ export interface JoinsHost {
   adopt: (dir: string, state: NodeState) => LiveNode | null
   note: (what: string, code: string) => void
   changed: () => void
+  /**
+   * The node `node`, which the folder's files hold and this computer keeps no document of, is no longer shared with
+   * this person: the relay refused its room and handed over what ended their time in it (`endings.ts`).
+   */
+  ended: (node: string) => void
 }
 
 /** The requests to join that wait for their owners, and the asking that goes with each. */
@@ -194,6 +199,12 @@ export class Joins {
     const asked = kept ?? (found === undefined ? undefined : { room, relay: found.relay })
     if (asked === undefined) return null
     const check = controlOf(event.control, asked.room, [])
+    // A found room whose first word is this person's removal or leave: the relay hands it over as it refuses the follow.
+    if (kept === undefined && found !== undefined && check.ok && this.endsHere(check.purpose, event.control)) {
+      this.found.delete(room)
+      this.host.ended(found.node)
+      return null
+    }
     if (!check.ok || check.purpose !== 'room-open') return null
     const open = event.control as RoomOpen
     // A manifest names its node by its file's name: a room opened for another block is not the one the files hold.
@@ -238,6 +249,12 @@ export class Joins {
     this.asking.delete(asked.room)
     this.found.delete(asked.room)
     return this.host.adopt(dir, state)
+  }
+
+  /** Whether the checked control `doc` ends this person's time in its room: a removal of them the node's key signed, or a leave of their own. */
+  private endsHere(purpose: string, doc: RoomControl): boolean {
+    if (purpose === 'member-removal') return (doc as MemberRemoval).subject === this.host.person
+    return purpose === 'member-leave' && (doc as MemberLeave).leave.person === this.host.person
   }
 
   /**

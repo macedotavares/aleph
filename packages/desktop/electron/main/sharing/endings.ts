@@ -90,6 +90,17 @@ export class Endings {
   }
 
   /**
+   * A node the folder's files hold, of which this computer keeps no document, is no longer shared with this person
+   * (`join.ts`): another of their computers kept the copy, or the index was built again. Its rows are the copy.
+   */
+  found(id: string): void {
+    const ctx = this.host.ctx()
+    if (ctx === null) return
+    markEnded(ctx.db, id)
+    this.host.changed()
+  }
+
+  /**
    * The node taken off this computer, and its rows kept as a copy where this person had opened it: the last of what
    * they typed is written into the index first, then the index marks it, and the document and the keys go.
    */

@@ -8,12 +8,13 @@ import { existsSync } from 'node:fs'
 import { makeMemberRemoval } from '@aleph/identity'
 import { SHARED_ENDED, type RoomControl } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { bea, garden } from '../../../../relay/src/test-support/parties.js'
+import { bea, beaDesktop, garden } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay } from '../../../../relay/src/test-support/relay.js'
 import { HANDLERS } from '../ipc/registry.js'
 import { nodeDir } from './node-store.js'
 import { heldAs, live, membersOf, trio, type Scene } from './test-endings.js'
-import { FERRY, MAPS, PACK, TRIP, removeRoots, until, type Member } from './test-support.js'
+import { sharedRoomOf } from '../db/shared-rows.js'
+import { FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 let scene: Scene
 
@@ -103,6 +104,35 @@ describe('Bea’s Aleph was closed through the removal', () => {
     scene.members.push(b2)
     await b2.service.settle()
     await expectFrozen(b2, rows)
+  })
+})
+
+describe('Bea’s other computer, which holds the folder’s files and no document of the node', () => {
+  it('reads at its start that the node is no longer shared with her, and keeps the copy the files hold', async () => {
+    const { a, b } = await trio(scene)
+    const room = sharedRoomOf(b.db, TRIP)
+    if (room === null) throw new Error('Bea’s index names no room')
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('Bea’s laptop keeps a copy', () => heldAs(b)?.state === 'ended')
+    // Her desktop: an index built from the files her folder brought, with the room its manifest names.
+    const d = member({
+      actor: testActor(bea, beaDesktop, 'Bea Sousa', { holdsPersonKey: false }),
+      relay: scene.relay.address,
+      text: TRIP_WORKSPACE,
+      clock: Date.now,
+      roots: scene.roots,
+    })
+    scene.members.push(d)
+    d.db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (?, ?, ?, ?)').run(TRIP, room.room, room.relay, room.openedAt)
+    await d.service.settle()
+    await until('her desktop keeps a copy', () => heldAs(d)?.state === 'ended')
+    expect(heldAs(d)).toEqual({ state: 'ended', role: 'view' })
+    expect(d.service.peek(TRIP)).toBeNull()
+    expect(await d.service.awaited()).toEqual([])
+    expect((await d.service.state()).ended.map(({ node, title }) => ({ node, title }))).toEqual([{ node: TRIP, title: 'Trip plan' }])
+    expect(refusalOf(d, () => HANDLERS['update_block']?.(d.ctx, { id: FERRY, content: 'Book the late ferry', blockType: null }))?.endsWith(SHARED_ENDED)).toBe(
+      true,
+    )
   })
 })
 
