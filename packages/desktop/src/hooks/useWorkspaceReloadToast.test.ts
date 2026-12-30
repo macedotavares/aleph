@@ -71,6 +71,13 @@ describe('the reload toast’s words', () => {
     expect(reloadToastText(counts(0, 1))).toBe('Updated from the file, 1 kept beside yours')
   })
 
+  it('says why nothing was removed when a file’s edit began from a version History doesn’t keep', () => {
+    expect(reloadToastText({ ...counts(3, 1), baseMissing: true })).toBe(
+      'Updated from the file: 3 headings, 1 kept beside yours. The file was edited from an older version that History doesn’t keep, so no node was removed.',
+    )
+    expect(reloadToastText({ ...counts(2, 0), baseMissing: false })).toBe('Updated from the file: 2 headings')
+  })
+
   it('names up to three files left out, and two with a count past that', () => {
     expect(leftOutToastText(['a.org'])).toBe('Left out of the workspace: a.org')
     expect(leftOutToastText(['a.org', 'b.org', 'c.org'])).toBe('Left out of the workspace: a.org, b.org, c.org')
