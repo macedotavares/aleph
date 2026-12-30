@@ -22,7 +22,7 @@ export interface ScratchOptions {
   keys?: string[]
   maxRequestBytes?: number
   maxItemsPerWrite?: number
-  /** The instance runs the relay of shared nodes too, open to everyone. */
+  /** The instance runs the relay of shared nodes too, by the rule it ships with: whoever holds a handle here shares nodes on it, with anyone they let in. */
   relay?: boolean
   /** For `restart`: empties the data folder first, so the instance starts with nothing. */
   wipe?: boolean
@@ -104,7 +104,7 @@ async function run(folder: string, data: string, port: number, served: string, o
     ALEPH_REGISTRATION: options.registration ?? '',
     ALEPH_REGISTRATION_KEYS: options.keys?.join(',') ?? '',
     ALEPH_MAX_REQUEST_BYTES: String(options.maxRequestBytes ?? ''),
-    ...(options.relay === true ? { ALEPH_RELAY: 'on', ALEPH_RELAY_OPEN: 'open' } : {}),
+    ...(options.relay === true ? { ALEPH_RELAY: 'on' } : {}),
     ALEPH_MAX_ITEMS_PER_WRITE: String(options.maxItemsPerWrite ?? ''),
   }
   const child = spawn(process.execPath, [path.join(folder, 'instance.mjs')], { cwd: folder, env })
