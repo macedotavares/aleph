@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
-import { ANA_PERSON, READY_VIEW } from '../../test-support/identity-bridge.js'
+import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
 import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
 import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
@@ -274,6 +274,7 @@ describe('Network', () => {
         workspaceOpen: true,
         folderIdentity: { person: ANA_PERSON, madeOn: 'Ana’s laptop' },
         request,
+        requestLocked: false,
       }
       let view: IdentityView = waiting
       let changed: () => void = () => undefined
@@ -308,6 +309,38 @@ describe('Network', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('says a locked computer’s request waits, and shows the line for approval once the passphrase opens it', async () => {
+    const locked: IdentityView = { ...NONE_VIEW, keyStore: 'passphrase', locked: true }
+    const request = { words: ['amber', 'basin', 'cedar', 'delta', 'ember'], expiresAt: '2026-12-23T10:30:00Z', expired: false }
+    let view: IdentityView = locked
+    vi.stubGlobal('aleph', {
+      identity: true,
+      identityState: () => Promise.resolve(view),
+      identityUnlock: () => {
+        view = { ...NONE_VIEW, keyStore: 'passphrase', request }
+        return Promise.resolve({ ok: true })
+      },
+      onIdentityChanged: () => () => undefined,
+      onSharingChanged: () => () => undefined,
+      sharingNetwork: () => Promise.resolve(answer),
+    })
+    await identityCalls.refresh()
+    render(<NetworkView />)
+    await wait(0)
+    const line = 'Your key is locked, so this computer’s request for approval waits.'
+    // A locked computer that asked for nothing has nothing to say here.
+    expect(screen.queryByRole('button', { name: 'Unlock…' })).toBeNull()
+    view = { ...locked, requestLocked: true }
+    await act(() => identityCalls.refresh().then(() => undefined))
+    expect(screen.getByText(line)).toBeTruthy()
+    await press('Unlock…')
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'ana-test-passphrase' } })
+    await press('Unlock')
+    expect(screen.queryByText(line)).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByText(/^This computer is waiting for approval\./)).toBeTruthy()
   })
 
   it('says what waits while the key is locked, with the way to unlock it', async () => {

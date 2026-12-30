@@ -18,6 +18,7 @@ const NONE: IdentityView = {
   workspaceOpen: true,
   folderIdentity: null,
   request: null,
+  requestLocked: false,
 }
 const READY: IdentityView = {
   available: true,

@@ -147,6 +147,8 @@ export const APPROVAL_WAITING_LINE =
 /** Where a passphrase locks this person's key: what waits for it, and the button that asks. */
 export const UNLOCK = {
   line: 'Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.',
+  /** On a computer that asked to be approved: the lock keeps its request unread, so the line promises no outcome. */
+  requestLine: 'Your key is locked, so this computer’s request for approval waits.',
   button: 'Unlock…',
 }
 

@@ -94,9 +94,12 @@ function askedOf(bytes: Uint8Array): Asked | null {
   return written === null ? null : { words, at, device, request: written }
 }
 
+/** Whether app data holds a sealed request. The answer opens nothing, so a locked store gives it too. */
+export const hasSealedRequest = (ctx: Context): boolean => existsSync(join(ctx.dir, 'request.sealed'))
+
 /** The request this computer waits on, opened for one operation, or null when there is none or it won't open now. */
 async function openAsked(ctx: Context): Promise<Asked | null> {
-  if (!existsSync(join(ctx.dir, 'request.sealed'))) return null
+  if (!hasSealedRequest(ctx)) return null
   const opened = await withSealed(ctx, 'request', askedOf)
   return opened.ok ? opened.value : null
 }

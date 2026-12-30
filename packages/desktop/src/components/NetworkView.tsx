@@ -15,8 +15,9 @@
 // with the person can arrive here until then), the person's own instance out of
 // reach (a line there too, once a read of their inbox found so, since what is
 // shared with them waits there unseen; the approval's line takes its place),
-// and the key locked (`UnlockLine`). Each list draws only while it holds
-// something, but With me and By me, which say what they are for.
+// and the key locked (`UnlockLine`, which also speaks for a computer whose
+// request for approval the lock keeps unread). Each list draws only while it
+// holds something, but With me and By me, which say what they are for.
 
 import type { ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'

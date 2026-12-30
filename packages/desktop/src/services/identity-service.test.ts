@@ -6,7 +6,16 @@ import type { IdentityResult, IdentityView } from '@aleph/shared'
 // `identity:changed` and after each call. The bridge is a fake that answers
 // what the test sets; module state is fresh in each test.
 
-const NONE: IdentityView = { available: true, status: 'none', keyStore: 'system', locked: false, workspaceOpen: true, folderIdentity: null, request: null }
+const NONE: IdentityView = {
+  available: true,
+  status: 'none',
+  keyStore: 'system',
+  locked: false,
+  workspaceOpen: true,
+  folderIdentity: null,
+  request: null,
+  requestLocked: false,
+}
 const READY: IdentityView = {
   available: true,
   status: 'ready',

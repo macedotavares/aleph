@@ -881,4 +881,36 @@ test.describe('settings identity', () => {
       await ws.close()
     }
   })
+
+  test('17. a waiting computer whose key store is locked after a relaunch says so in Network, then waits', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: PASSPHRASE_STORE })
+    let peer: Peer | undefined
+    try {
+      // The other computer makes the identity this one asks to join.
+      peer = await launchPeer(ws, { env: PASSPHRASE_STORE })
+      await openIdentity(peer.page)
+      await setUp(peer.page, { passphrase: PASSPHRASE })
+
+      await openIdentity(ws.page)
+      await ws.page.getByRole('button', { name: 'Ask to approve this computer', exact: true }).click({ timeout: WITHIN_A_TICK })
+      await dialogOf(ws.page).getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE)
+      await dialogOf(ws.page).getByLabel('Type it again', { exact: true }).fill(PASSPHRASE)
+      await dialogOf(ws.page).getByRole('button', { name: 'Continue', exact: true }).click()
+      await expect(ws.page.locator('.identity-words')).toBeVisible()
+
+      const page = await ws.relaunch()
+      await gotoSection(page, 'Network')
+      const locked = page.getByText('Your key is locked, so this computer’s request for approval waits.')
+      await expect(locked).toBeVisible()
+
+      await page.getByRole('button', { name: 'Unlock…', exact: true }).click()
+      await dialogOf(page).getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE)
+      await dialogOf(page).getByRole('button', { name: 'Unlock', exact: true }).click()
+      await expect(locked).toHaveCount(0)
+      await expect(page.getByText(/^This computer is waiting for approval\./)).toBeVisible()
+    } finally {
+      await peer?.close()
+      await ws.close()
+    }
+  })
 })
