@@ -882,7 +882,7 @@ test.describe('settings identity', () => {
     }
   })
 
-  test('17. a waiting computer whose key store is locked after a relaunch says so in Network, then waits', async () => {
+  test('17. a waiting computer whose key store is locked after a relaunch says so in Settings and Network, then waits', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: PASSPHRASE_STORE })
     let peer: Peer | undefined
     try {
@@ -899,8 +899,23 @@ test.describe('settings identity', () => {
       await expect(ws.page.locator('.identity-words')).toBeVisible()
 
       const page = await ws.relaunch()
-      await gotoSection(page, 'Network')
       const locked = page.getByText('Your key is locked, so this computer’s request for approval waits.')
+      await openIdentity(page)
+      await expect(locked).toBeVisible()
+      await expect(page.getByRole('button', { name: /^Ask/ })).toHaveCount(0)
+      const unlock = page.getByRole('button', { name: 'Unlock…', exact: true })
+      const row = page.locator('.settings-item', { has: unlock })
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        const box = present(await unlock.boundingBox())
+        const middle = box.y + box.height / 2
+        expectWithin('the Unlock button’s label against its button', theme, centre(await textInk(page, unlock, 'U')) - middle)
+        expectWithin('the Unlock button against its row', theme, middle - (await twoLineCentre(page, row)))
+      }
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.settings-pane')).toHaveCount(0)
+
+      await gotoSection(page, 'Network')
       await expect(locked).toBeVisible()
 
       await page.getByRole('button', { name: 'Unlock…', exact: true }).click()
@@ -908,6 +923,8 @@ test.describe('settings identity', () => {
       await dialogOf(page).getByRole('button', { name: 'Unlock', exact: true }).click()
       await expect(locked).toHaveCount(0)
       await expect(page.getByText(/^This computer is waiting for approval\./)).toBeVisible()
+      await openIdentity(page)
+      await expect(page.locator('.identity-words')).toBeVisible()
     } finally {
       await peer?.close()
       await ws.close()

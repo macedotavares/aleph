@@ -4,6 +4,7 @@ import type { IdentityDevice, IdentityResult, IdentityView } from '@aleph/shared
 import { identityCalls, useIdentity } from '../../hooks/useIdentity.js'
 import { SHEET_ASK, SHEET_WARNING, deviceLine, failureLine, keyInFours, timeOfDay } from '../../lib/identity-words.js'
 import { MOTION, tween } from '../../lib/motion.js'
+import { UNLOCK } from '../../lib/network-words.js'
 import { BUTTONS } from '../../lib/published-words.js'
 import { showToast } from '../../lib/toast.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
@@ -23,7 +24,9 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // them. One page a state of the identity's view: none (with or without an
 // identity in the workspace's folder), waiting for approval, ready, removed,
 // and the two the key store can leave (unreadable, unavailable). The rail
-// shows no entry while identity is off (`SettingsPane`).
+// shows no entry while identity is off (`SettingsPane`). While a locked key
+// store keeps a request for approval unread, the page says it waits and offers
+// Unlock…, as Network does, so no second request is made.
 //
 // Where publishing is on, the ready page holds its name and its published
 // nodes under the devices (`PublishingGroups.tsx`).
@@ -158,6 +161,8 @@ function useIdentityActions(view: IdentityView) {
     busy,
     close,
     remove,
+    /** Asks for the passphrase and does nothing after it: the view then opens what the lock kept unread. */
+    unlock: guard(close),
     setUp: guard(setUp),
     ask: guard(ask),
     cancel: () => void run(identityCalls.cancelAsk, failed),
@@ -245,6 +250,9 @@ function folderNote(made: None['folderIdentity']): string {
 /** No identity on this computer: make one, bring one back, or ask to join the one the workspace has. */
 function NonePage({ view, actions }: { view: None; actions: Actions }) {
   const { request } = view
+  if (view.requestLocked) {
+    return <NotePage label="Request" note={UNLOCK.requestLine} button={UNLOCK.button} onPress={actions.unlock} busy={actions.busy} />
+  }
   if (request !== null && !request.expired) {
     return (
       <SettingsPage lead="Waiting for approval. On a computer that holds your key, open Settings › Identity, choose Approve a computer, and type these words.">
