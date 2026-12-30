@@ -140,6 +140,10 @@ export const relayAwayLine = (relay: string): string =>
 /** Network's line while the person's own instance is out of reach, where nodes shared with them wait unseen. */
 export const inboxAwayLine = (domain: string): string => `Aleph can’t reach your instance at ${domain}. Nodes people share with you show here once it can.`
 
+/** Network's line while this computer waits for another to approve it, when nothing shared with the person can arrive here. */
+export const APPROVAL_WAITING_LINE =
+  'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on a computer that holds your key.'
+
 /** Where a passphrase locks this person's key: what waits for it, and the button that asks. */
 export const UNLOCK = {
   line: 'Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.',

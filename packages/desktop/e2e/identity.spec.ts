@@ -25,7 +25,7 @@ import { randomWords } from '@aleph/identity'
 import { DAY_NAMES, MONTH_NAMES, RECOVERY_WORD_COUNT, REQUEST_WORD_COUNT, present } from '@aleph/shared'
 import { identityOn } from '../electron/main/identity/gate.js'
 import { inkIn, textInk, type Ink } from './ink.js'
-import { launchPeer, launchWith, ONE_PROPERTY_ONE_TAG, type Peer, type Workspace } from './workspace.js'
+import { gotoSection, launchPeer, launchWith, ONE_PROPERTY_ONE_TAG, type Peer, type Workspace } from './workspace.js'
 
 const ON = { ALEPH_IDENTITY: '1' }
 const PASSPHRASE_STORE = { ALEPH_IDENTITY: '1', ALEPH_KEY_STORE: 'passphrase' }
@@ -348,6 +348,15 @@ test.describe('settings identity', () => {
       ).toBeVisible()
       await expect(asking.getByRole('button', { name: 'Cancel request', exact: true })).toBeVisible()
 
+      // While it waits, Network on the asking computer says why nothing shared with its person shows there.
+      const waitingLine = asking.getByText(
+        'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on a computer that holds your key.',
+      )
+      await asking.keyboard.press('Escape')
+      await expect(asking.locator('.settings-pane')).toHaveCount(0)
+      await gotoSection(asking, 'Network')
+      await expect(waitingLine).toHaveAttribute('role', 'status')
+
       // The first computer lists nothing of the request: no row, no Approve button on a row, no toast, however long it waits.
       await ws.page.waitForTimeout(6_000)
       await expect(devicesOf(ws.page)).toHaveCount(1)
@@ -368,6 +377,10 @@ test.describe('settings identity', () => {
       await dialogOf(ws.page).getByRole('button', { name: 'Approve', exact: true }).click()
       await expect(dialogOf(ws.page)).toHaveCount(0)
       await expect(ws.page.locator('.toast')).toContainText(/^Approved .+/)
+
+      // The line goes once the approval arrives, with Network still open.
+      await expect(waitingLine).toHaveCount(0, { timeout: WITHIN_A_TICK })
+      await openIdentity(asking)
 
       // Both list two devices, and the one that asked holds no key.
       await expect(devicesOf(ws.page)).toHaveCount(2)

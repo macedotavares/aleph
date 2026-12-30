@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
+import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { ANA_PERSON, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
 import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
@@ -256,6 +256,54 @@ describe('Network', () => {
       })
       await wait(0)
       expect(calls).toEqual([{ do: 'look' }, { do: 'look' }])
+      expect(screen.queryByText(line)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says this computer waits for approval, shows that line alone beside one of the instance, and takes it back once approved or run out', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const request = { words: ['amber', 'basin', 'cedar', 'delta', 'ember'], expiresAt: '2026-12-23T10:30:00Z', expired: false }
+      const waiting: Extract<IdentityView, { status: 'none' }> = {
+        available: true,
+        status: 'none',
+        keyStore: 'system',
+        locked: false,
+        workspaceOpen: true,
+        folderIdentity: { person: ANA_PERSON, madeOn: 'Ana’s laptop' },
+        request,
+      }
+      let view: IdentityView = waiting
+      let changed: () => void = () => undefined
+      vi.stubGlobal('aleph', {
+        identity: true,
+        identityState: () => Promise.resolve(view),
+        onIdentityChanged: (callback: () => void) => {
+          changed = callback
+          return () => undefined
+        },
+        onSharingChanged: () => () => undefined,
+        sharingNetwork: () => Promise.resolve(answer),
+      })
+      const become = async (next: IdentityView): Promise<void> => {
+        view = next
+        await act(() => identityCalls.refresh().then(changed))
+      }
+      await identityCalls.refresh()
+      answer = { ok: true, inboxAway: 'aleph.example' }
+      render(<NetworkView />)
+      await wait(0)
+      const line =
+        'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on a computer that holds your key.'
+      const away = 'Aleph can’t reach your instance at aleph.example. Nodes people share with you show here once it can.'
+      expect(screen.getByText(line).getAttribute('role')).toBe('status')
+      expect(screen.queryByText(away)).toBeNull()
+      await become(READY_VIEW)
+      expect(screen.queryByText(line)).toBeNull()
+      expect(screen.getByText(away)).toBeTruthy()
+      await become({ ...waiting, request: { ...request, words: [], expired: true } })
       expect(screen.queryByText(line)).toBeNull()
     } finally {
       vi.useRealTimers()
