@@ -755,9 +755,9 @@ hold for good.
 
 ### What a delete leaves
 
-A person who declines a node, or blocks its sender, deletes the invitation, and
-the sender must go on seeing "hasn't accepted yet"
-(`docs/plans/network-1-people.md`). If a delete removed everything, the sender
+A person who declines a node deletes the invitation, and the sender must go on
+seeing "hasn't accepted yet" (`docs/plans/network-1-people.md`). A block deletes
+nothing (What Aleph does with an inbox, below). If a delete removed everything, the sender
 could ask the instance: the same invitation left again would answer `stored`
 where it had answered `unchanged`. So the two deletes differ.
 
@@ -795,6 +795,75 @@ Ana's desktop asks for her inbox on `aleph.example`:
   "signer": { "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051", "statement": { … } }
 }
 ```
+
+### What Aleph does with an inbox
+
+The instance sets no pace and keeps no state beyond the invitations, so the
+routine is the client's. This is the one Aleph's desktop app follows, and the
+one its phone app is to follow.
+
+**When it reads.** A person's Aleph reads their inbox:
+
+- when it starts, when a workspace opens, and when the person takes a handle;
+- when the computer wakes from sleep, and when a line to a relay comes up,
+  which is how it learns that the network is back;
+- when the person opens Network, and every 30 seconds while Network shows;
+- when a relay says the person was named in a room (`granted`,
+  [shared-node.md](shared-node.md)). A relay says so only over a line that is
+  open for another node, so this is the quick path for someone who already
+  shares something. The invitation may reach the instance a moment after the
+  relay's word, so a read that doesn't find it is followed by three more, 1, 3
+  and 8 seconds apart;
+- every 5 minutes otherwise.
+
+A read that reaches no instance is tried again after 15 seconds, then at twice
+that each time, up to the 5 minutes. Someone with no handle has no inbox, and
+their Aleph asks nothing.
+
+Every computer of a person reads on its own, so a thousand people with one
+computer each ask about 3.3 times a second between them. A read answers the
+whole inbox. One invitation is about 2,000 bytes with a few wraps, and an inbox
+empties as its person answers, so a read is a few thousand bytes for most
+people. A request field for "only what is new" would save little of that, so
+the read has none. One would be an addition to the signed request, with vectors
+of its own.
+
+**Who deletes, and when.**
+
+| What happened                                                      | Who deletes | When                                                                            |
+| ------------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------- |
+| The person accepted the node.                                      | The person. | Once the node is open on one of their computers, so a failed accept loses none. |
+| The person declined it.                                            | The person. | At once. The next read on each of their other computers no longer shows it.     |
+| The person blocked the sender.                                     | Nobody.     | The invitations stay, hidden on the person's computers while the block stands.  |
+| The sender reads the person's accept in the room's log.            | The sender. | At once, which frees the place a person's delete kept.                          |
+| The sender took the person out of the node, or stopped sharing it. | The sender. | At once.                                                                        |
+
+A block deletes nothing so that it can be undone: what the blocked person
+shared, before the block and during it, shows again when they are unblocked.
+The person's list of who is blocked travels with their workspace, so the block
+holds on each of their computers. While the block stands the invitations count toward `invitations_per_inbox`,
+and each sender is held to `invitations_per_sender`.
+
+A delete that reaches no instance is kept by the computer that owes it and sent
+again at each start, wake and read. The sender's Aleph leaves an invitation once
+the room's log holds the person's grant, because the relay admits nobody
+before that. An instance that doesn't take the invitation is asked again after
+30 seconds, then at twice that each time, up to 30 minutes, and at each start
+and wake. Only the computer that named the person leaves the invitation and
+takes it back.
+
+A computer approved after an invitation was made has no wrap of its key. It
+shows nothing of that invitation, and the person's other computers open it.
+
+**A node the person keeps a copy of.** Someone taken out of a node, or who left
+it, keeps a copy. An invitation to that node asks them nothing, because they
+said yes to it before: their Aleph follows the room as it reads the invitation,
+the copy goes live again where they put it, and the invitation is deleted as
+after an accept. A relay's `granted` for such a room is followed at once, with
+no read. Someone with no handle has no inbox, so a node shared with them once
+more reaches the copy they keep by that word of the relay, or when their Aleph
+next starts. Sharing a node with someone who has no handle and keeps no copy
+of it reaches nobody, and Aleph offers no such person in the Share window.
 
 ### A barred key
 

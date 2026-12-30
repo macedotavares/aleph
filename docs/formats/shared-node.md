@@ -242,8 +242,12 @@ it was given.
   that reads the accept in the log writes none. One that opens the node before the
   accept reached it writes its own, and two accepts of one grant say the same thing.
   Someone removed, or who left, and named again owes a new one.
-- **A no writes nothing.** Declining a node, and blocking its owner, write no document
-  and send nothing. The owner can't tell either from someone who hasn't answered.
+- **A no writes nothing in the room.** Declining a node, and blocking its owner, write
+  no document and send the relay nothing. The owner can't tell either from someone who
+  hasn't answered. A decline deletes the invitation from the person's inbox, which
+  their instance answers the owner for as it did before, and a block leaves it there
+  ([instance-api.md](instance-api.md), What a delete leaves and What Aleph does with an
+  inbox).
 - **Who may put one.** The relay takes an accept from a device of the member it names,
   as it takes a leave.
 - **What a relay learns.** That this person's Aleph took the node, and when. It already
@@ -580,6 +584,11 @@ the sender's, it asks the handle's instance whether that handle is the key `from
 naming a person does. When it follows the room, it holds the invitation to the room's
 open: the open names the same `node`, and its owner is `from`.
 
+Aleph fetches nothing of the node before the person accepts: a request is shown from
+the invitation alone. Accepting follows the room on the invitation's relay as a member
+does. A relay that refuses the follow, or a room whose open names another node or
+another owner, gives no node, and the person is told that it is no longer there.
+
 A computer answered `no-wrap` still reads the body: who sent the invitation, under
 which handle, and for which room. It can't read the title, the card or the relay.
 
@@ -727,8 +736,7 @@ is written in the room again. A device that left a room, or stopped sharing one,
 the relay answers each, and puts them with no follow. The relay sends `granted`, with the
 `room`, its `node` and its `owner`, to a person's devices for each room whose owner named
 that person a member: after their welcome, and at the wrap for the person's own key to those
-that don't follow the room yet. It is how a node shared with a handle reaches someone who
-never asked for it. A `needs-wrap` names, by the
+that don't follow the room yet. It brings nothing in: Aleph takes it as a reason to read the person's inbox at once ([instance-api.md](instance-api.md), What Aleph does with an inbox), where the invitation to that room is. A `needs-wrap` names, by the
 statement its person signed, each connected member's device that follows the room and has no
 wrap of the current epoch's key, and every follower hears it, so that a device that holds the
 key wraps it for them (D26). The relay sends it when a device follows and when a control
@@ -835,12 +843,9 @@ after it is a roster, which `rosters` holds.
 
 ## Not yet
 
-- **The app's use of the inbox.** The instance has the inbox, with its routes to leave
-  an invitation, read one's own and delete one
-  ([instance-api.md](instance-api.md), The inbox). The desktop leaves no invitation there
-  and reads none yet, and it asks no instance for a person's computers. Until it does,
-  the relay's `granted` tells a person's devices of a room on the relay they are
-  connected to.
+- **The phone's use of the inbox.** The desktop leaves invitations and reads its
+  person's inbox ([instance-api.md](instance-api.md), What Aleph does with an inbox).
+  The phone app does neither yet.
 - **A computer approved after an invitation was made.** The invitation holds no wrap for
   it, so that computer learns who sent it and for which room and can't read the rest
   (`no-wrap`). The person's other computers open it. Nothing adds a wrap to an invitation
