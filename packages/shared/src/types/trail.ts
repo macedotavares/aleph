@@ -41,12 +41,16 @@ export const TRAIL_CONFIG = {
   meaning: {
     /** How many blocks each side holds: the nearest X, and the nearest Y, through explicit hops. */
     side: 300,
-    /** The lowest cosine a meaning hop takes. */
-    threshold: 0.88,
+    /** The lowest cosine a meaning hop takes, in the shipped model's scores: Related's floor (`RELATED_CONFIG.minScore`). */
+    threshold: 0.55,
     /** A block's meaning hops, its best on the other side. */
     perBlock: 3,
-    /** A meaning hop costs `cost.meaning + scale × (1 − cosine)`. */
-    scale: 10,
+    /**
+     * A meaning hop costs `cost.meaning + scale × (1 − cosine)`: a hop at the
+     * threshold costs 1.2 more than one between two blocks that say the same,
+     * as with granite-97m (10 at 0.88).
+     */
+    scale: 2.67,
   },
   /** A hop walked lately (the activity log) costs this much of what it would. */
   walked: 0.8,

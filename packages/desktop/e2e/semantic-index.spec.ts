@@ -56,7 +56,7 @@ test.describe('the semantic index', () => {
     const ws = await launchWith(ORG)
     try {
       const status = await indexed(ws.page)
-      expect(status.model).toContain('granite-embedding-97m')
+      expect(status.model).toContain('bekko-embedding-v1-a25m')
       expect(status.error).toBeNull()
 
       // "tired" shares no word with either note, and one is in Portuguese.

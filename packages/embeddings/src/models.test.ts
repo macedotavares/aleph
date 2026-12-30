@@ -19,11 +19,11 @@ describe('the models', () => {
 
   it('give e5 the query and passage marks its card asks for, and the others none', () => {
     expect(MODELS.e5Small.prefixes).toEqual({ query: 'query: ', document: 'passage: ' })
-    for (const m of [MODELS.bekko, MODELS.granite97m, MODELS.granite311m]) expect(m.prefixes).toEqual({ query: '', document: '' })
+    for (const m of [MODELS.bekko, MODELS.bekkoA25m, MODELS.granite97m, MODELS.granite311m]) expect(m.prefixes).toEqual({ query: '', document: '' })
   })
 
-  it('ship granite97m, its id and size the ones the semantic index stores', () => {
-    expect(APP_MODEL).toBe(MODELS.granite97m)
-    expect([APP_MODEL.id, APP_MODEL.dimensions, APP_MODEL.pooling]).toEqual(['granite-embedding-97m-multilingual-r2@w8e4', 384, 'cls'])
+  it('ship bekkoA25m, its id and size the ones the semantic index stores', () => {
+    expect(APP_MODEL).toBe(MODELS.bekkoA25m)
+    expect([APP_MODEL.id, APP_MODEL.dimensions, APP_MODEL.pooling]).toEqual(['bekko-embedding-v1-a25m@w8e4', 384, 'mean'])
   })
 })

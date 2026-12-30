@@ -366,7 +366,7 @@ const VECTORS = new Map<string, Float32Array>([
   [FISH_A, unit(1, 0, 0)],
   [FISH_A2, unit(1, 0, 0)],
   [FISH_B, unit(0.95, Math.sqrt(1 - 0.95 ** 2), 0)],
-  [FISH_C, unit(0.8, -0.6, 0)],
+  [FISH_C, unit(0.5, -Math.sqrt(0.75), 0)],
   [SOUP_A, unit(0, 0, 1)],
   [SOUP_B, unit(0, 0.1, Math.sqrt(1 - 0.01))],
 ])
@@ -395,8 +395,8 @@ describe('meaning hops (TQ2)', () => {
       expect(hop.kind).toBe('meaning')
       expect(hop.reason).toBe('close in meaning')
       expect(hop.score).toBeCloseTo(0.95, 5)
-      // 1.5 + 10 × (1 − 0.95), with no stop in the middle.
-      expect(present(answer.paths[0]).cost).toBeCloseTo(2, 5)
+      // 1.5 + 2.67 × (1 − 0.95), with no stop in the middle.
+      expect(present(answer.paths[0]).cost).toBeCloseTo(1.6335, 5)
     }, fakeIndex()))
 
   it('lists a meaning path beside the explicit one, with no mark, when what you wrote joins them', () =>

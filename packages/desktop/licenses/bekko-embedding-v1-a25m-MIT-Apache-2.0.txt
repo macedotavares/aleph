@@ -1,14 +1,45 @@
-granite-embedding-97m-multilingual-r2
-Copyright IBM Corp. Released by IBM under the Apache License, Version 2.0:
-https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
+bekko-embedding-v1-a25m
+By Yuichi Tateno (hotchpotch), released under the MIT License:
+https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m
+(revision 44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c). Its page names the licence
+and gives no copyright line of its own.
 
-Aleph ships a quantized copy of the ONNX build published by onnx-community:
-https://huggingface.co/onnx-community/granite-embedding-97m-multilingual-r2-ONNX
-(revision 536a9f241cb3f02a9c5995a1e708c784bd274859). Modified: Aleph's
-scripts/quantize-model.py turns that build's onnx/model.onnx into 8-bit
-weights for its matrix multiplications and a 4-bit token embedding table;
-nothing else changes. The tokenizer files ship unmodified. The tokenizer is pruned
-from the GPT-OSS tokenizer, which OpenAI released under the Apache License 2.0.
+It was made from mmBERT-small, by JHU-CLSP, released under the MIT License:
+https://huggingface.co/jhu-clsp/mmBERT-small
+
+Aleph ships a quantized copy. Modified: Aleph's scripts/quantize-model.py turns
+its onnx/model_fp32_not_recommended.onnx into 8-bit weights for its matrix
+multiplications and a 4-bit token embedding table; nothing else changes. The
+tokenizer files ship unmodified. Their vocabulary is that of Google's Gemma 2
+tokenizer, which Google publishes under the Apache License 2.0:
+https://github.com/google/gemma_pytorch
+
+The MIT License comes first below, for the two models, then the Apache License
+2.0, for the vocabulary.
+
+
+MIT License
+
+bekko-embedding-v1-a25m: by Yuichi Tateno
+mmBERT: Copyright (c) 2026 JHU-CLSP
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 
                                  Apache License

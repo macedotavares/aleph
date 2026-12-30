@@ -10,24 +10,25 @@
 # ///
 """Make the embedding model Aleph ships, from the full-precision ONNX file.
 
-The int8 file published beside the model (`onnx/model_quantized.onnx`)
-quantizes activations to 8 bits as well as weights. On x64 CPUs without
-VNNI (AMD Zen 3 and older, many Intel chips) ONNX Runtime's int8 kernels
-overflow on it, and every text comes out as nearly the same vector: every
-cosine 0.999, so a search by meaning returns noise (macedotavares/aleph#3).
+An int8 file that quantizes activations to 8 bits as well as weights is
+unsafe: on x64 CPUs without VNNI (AMD Zen 3 and older, many Intel chips)
+ONNX Runtime's int8 kernels overflowed on the last model's, and every text
+came out as nearly the same vector: every cosine 0.999, so a search by
+meaning returned noise (macedotavares/aleph#3).
 
 This file quantizes the weights only, and activations stay float, so no
 CPU's int8 kernels touch them: the matrix multiplications' weights in 8-bit
 blocks of 32 (MatMulNBits), then the token embedding table in 4-bit blocks
-of 32 (GatherBlockQuantized). It ranks as the float model does and is
-smaller than the int8 file: 75 MB against 98.
+of 32 (GatherBlockQuantized). It ranks as the float model does (a cosine of
+0.98 or more to its vectors) at 90 MB against 493.
 
 The output is the same bytes on every run, with the versions pinned above, so
 the SHA-256 in scripts/fetch-model.mjs checks a file anyone can make again:
 
     uv run scripts/quantize-model.py <model.onnx> <out.onnx>
 
-where <model.onnx> is `onnx/model.onnx` of the revision fetch-model.mjs pins.
+where <model.onnx> is `onnx/model_fp32_not_recommended.onnx` of the revision
+fetch-model.mjs pins, the float weights (its card advises against their size).
 Any other file is refused.
 """
 
@@ -40,8 +41,8 @@ from onnxruntime.quantization.matmul_nbits_quantizer import (
     MatMulNBitsQuantizer,
 )
 
-# onnx/model.onnx at the revision scripts/fetch-model.mjs pins.
-SOURCE_SHA256 = "68e592b160673d30250824c1116bc6ab33f70efb22b97c9e1d7ce1e69c1c9d70"
+# onnx/model_fp32_not_recommended.onnx at the revision scripts/fetch-model.mjs pins.
+SOURCE_SHA256 = "ce76a9f8767ea73d6805be7ab45deec4cb595f3aeb81e1851fec99242a189e79"
 
 
 def weight_only(model, bits, op, axis):

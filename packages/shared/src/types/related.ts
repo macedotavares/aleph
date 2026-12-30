@@ -20,12 +20,14 @@ export const RELATED_CONFIG = {
   /** A block with less text of its own than this is no suggestion. */
   minCandidateChars: 12,
   /**
-   * The lowest score listed. On evalspace the best unrelated block reaches
-   * 0.85 to 0.88 by chance, so at 0.88 about 3 pages in 10 list nothing,
-   * and a few true lists go with the junk: Miguel's choice of 2026-11-16
-   * (docs/plans/related-blocks.md, RB1b).
+   * The lowest score listed, in the scores of the model the app ships. It was
+   * 0.88 with granite-97m, Miguel's choice of 2026-11-16 (docs/plans/
+   * related-blocks.md, RB1b): by chance the best unrelated block reached 0.85
+   * to 0.88 there. bekko-a25m spreads its scores wider and lower, and 0.55
+   * lets as few unrelated rows through (1 pair in 10,000 of short rows).
+   * Provisional until `related-eval` runs on evalspace (backlog #2278).
    */
-  minScore: 0.88,
+  minScore: 0.55,
   /**
    * A page whose own text and rows hold fewer characters asks for nothing:
    * a few words' vector sits near anything holding them, so a short page's

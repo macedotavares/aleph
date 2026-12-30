@@ -32,12 +32,16 @@ export interface RankCandidate {
   textRank: number | null
 }
 
+// The three numbers below are in the shipped model's cosines. They were set on
+// evalspace with granite-97m (0.1, 0.1 and 0.07); bekko-a25m spreads a query's
+// scores about 2.5 times as wide, so each is 2.5 times what it was, until
+// `cmdf-eval` runs again on the marked searches (backlog #2278).
 /** How much holding every word of the query lifts a result's cosine. */
-export const WORD_LIFT = 0.1
+export const WORD_LIFT = 0.25
 /** How much the query found whole in a block's own text lifts it. */
-export const PHRASE_LIFT = 0.1
+export const PHRASE_LIFT = 0.25
 /** A result scoring further than this below the best is left out. */
-export const SCORE_MARGIN = 0.07
+export const SCORE_MARGIN = 0.18
 
 /**
  * The list, best first, at most `limit` long. Blocks named what was typed

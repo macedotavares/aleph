@@ -11,8 +11,8 @@ const c = (id: string, cosine: number | null, words = 0, extra: Partial<RankCand
 describe('one list', () => {
   it('ranks by meaning, lifted by the words a result holds', () => {
     // b is closer in meaning; a holds every word, which lifts it past.
-    expect(rankOneList([c('b', 0.85), c('a', 0.8, 1)], 10)).toEqual(['a', 'b'])
-    expect(0.8 + WORD_LIFT).toBeGreaterThan(0.85)
+    expect(rankOneList([c('b', 0.6), c('a', 0.5, 1)], 10)).toEqual(['a', 'b'])
+    expect(0.5 + WORD_LIFT).toBeGreaterThan(0.6)
   })
 
   it('puts a block named what was typed first, whatever its score', () => {
@@ -26,7 +26,7 @@ describe('one list', () => {
   })
 
   it('scores a block with no vector yet as the lowest that has one', () => {
-    // `new` scores as b, the lowest with a vector, lifted by half its words: 0.93.
+    // `new` scores as b, the lowest with a vector, lifted by half its words, past a.
     expect(rankOneList([c('new', null, 0.5, { textRank: 0 }), c('a', 0.9), c('b', 0.88)], 10)).toEqual(['new', 'a', 'b'])
   })
 
@@ -38,10 +38,10 @@ describe('one list', () => {
     // A query of four words: a long sentence
     // holding its words scored closer in meaning than the tagged node named
     // by them; the phrase puts the node first.
-    const sentence = c('sentence', 0.86, 1)
-    const node = c('node', 0.83, 1, { phrase: 1, tagged: true })
+    const sentence = c('sentence', 0.6, 1)
+    const node = c('node', 0.5, 1, { phrase: 1, tagged: true })
     expect(rankOneList([sentence, node], 10)).toEqual(['node', 'sentence'])
-    expect(0.83 + PHRASE_LIFT).toBeGreaterThan(0.86)
+    expect(0.5 + PHRASE_LIFT).toBeGreaterThan(0.6)
     // Found in a note alone, half the lift.
     expect(rankOneList([c('title', 0.8, 1, { phrase: 1 }), c('note', 0.8, 1, { phrase: 0.5 })], 10)).toEqual(['title', 'note'])
     // A tie: the tagged result first, whatever the text search's order.

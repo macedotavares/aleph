@@ -1,9 +1,12 @@
-// The candidates S1 evaluated (docs/plans/s1-semantic-evaluation.md), kept
-// so the evaluation can rerun as better models come out. All MIT or Apache
-// 2.0, the licences that keep Aleph free software. Pooling and prefixes come
-// from each model's sentence-transformers config on the hub. Aleph ships
-// `granite97m` (picked 2026-09-30): the only candidate but e5 whose
-// tokenizer doesn't come from Gemma.
+// The candidates S1 evaluated (docs/plans/s1-semantic-evaluation.md) and
+// those met since, kept so the evaluation can rerun as better models come
+// out. The weights of each are under MIT or Apache 2.0, the licences that
+// keep Aleph free software; where a tokenizer or the training data came from
+// rules none out, unless the weights derive from a model with stricter terms
+// (the user's rule, 2026-12-30). Pooling and prefixes come from each model's
+// sentence-transformers config on the hub. Aleph ships `bekkoA25m`, over
+// `granite97m` (2026-09-30 to 2026-12-30), which misses very short notes
+// (backlog #2278).
 
 export type Pooling = 'mean' | 'cls'
 
@@ -47,11 +50,22 @@ export const MODELS = {
     licence: 'MIT',
   },
   // Its weights quantized alone, activations float (8-bit matrices, a 4-bit
-  // embedding table): the hub's int8 file gives every text nearly the same
-  // vector on x64 CPUs without VNNI (macedotavares/aleph#3). Made from the
-  // hub's onnx/model.onnx by packages/desktop/scripts/quantize-model.py;
+  // embedding table): a file with int8 activations can give every text nearly
+  // the same vector on x64 CPUs without VNNI (macedotavares/aleph#3). Made
+  // from the hub's float file by packages/desktop/scripts/quantize-model.py;
   // fetch-model.mjs gets it from a release of the repository below, and the
   // tokenizer from the hub's.
+  bekkoA25m: {
+    id: 'bekko-embedding-v1-a25m@w8e4',
+    repo: 'macedotavares/aleph-models',
+    onnxFile: 'onnx/model_w8e4.onnx',
+    pooling: 'mean',
+    dimensions: 384,
+    maxTokens: 8192,
+    prefixes: { query: '', document: '' },
+    licence: 'MIT',
+  },
+  // Quantized as bekkoA25m is, from the hub's onnx/model.onnx.
   granite97m: {
     id: 'granite-embedding-97m-multilingual-r2@w8e4',
     repo: 'macedotavares/aleph-models',
@@ -77,4 +91,4 @@ export const MODELS = {
 export type ModelKey = keyof typeof MODELS
 
 /** The model the app ships and its semantic index runs. */
-export const APP_MODEL: ModelSpec = MODELS.granite97m
+export const APP_MODEL: ModelSpec = MODELS.bekkoA25m

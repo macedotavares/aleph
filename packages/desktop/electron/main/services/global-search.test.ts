@@ -148,11 +148,11 @@ describe('the one list', () => {
 
   it('merges both halves: the blocks named from what was typed first, then meaning lifted by the words', async () => {
     // COD shares no word with "lusomar" but is closest in meaning here.
-    const c = withMeaning({ [COD]: 0.86, [SHOP]: 0.8, [MEETING]: 0.79 })
+    const c = withMeaning({ [COD]: 0.75, [SHOP]: 0.6, [MEETING]: 0.58 })
     const list = await listed(c, 'lusomar')
     // Named exactly what was typed, then named from it ("Lusomar, o projecto antigo").
     expect(list.slice(0, 2)).toEqual([NAMED, OLD])
-    // SHOP holds the word and is close in meaning: 0.8 + 0.1 passes COD's 0.86.
+    // SHOP holds the word and is close in meaning: 0.6 + 0.25 passes COD's 0.75.
     expect(list[2]).toBe(SHOP)
     expect(list).toEqual(expect.arrayContaining([MEETING, TWICE, COD]))
     expect(list.indexOf(COD)).toBeGreaterThan(list.indexOf(MEETING))

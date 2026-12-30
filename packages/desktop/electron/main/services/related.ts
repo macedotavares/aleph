@@ -20,7 +20,7 @@
 // matched, so an item tied to the page stays out; and a page whose own
 // text and rows hold under `minQueryChars` characters asks for nothing,
 // since a few words' vector sits near everything. Nothing below `minScore`
-// is listed (0.88, his answer of 2026-11-16). And what Unlinked mentions
+// is listed (a floor since his answer of 2026-11-16). And what Unlinked mentions
 // lists stays out (his Inbox, 2026-11-16): a block that holds the page's
 // name scores near it for that name alone, and the page shows it already.
 // So does a tagged item whose row the page lists, under Mentioned in,

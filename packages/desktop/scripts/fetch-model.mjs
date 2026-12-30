@@ -21,21 +21,21 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 
-const MODEL_ID = 'granite-embedding-97m-multilingual-r2@w8e4'
-const HUB = 'https://huggingface.co/onnx-community/granite-embedding-97m-multilingual-r2-ONNX/resolve/536a9f241cb3f02a9c5995a1e708c784bd274859'
-const RELEASE = 'https://github.com/macedotavares/aleph-models/releases/download/granite-embedding-97m-multilingual-r2-w8e4'
+const MODEL_ID = 'bekko-embedding-v1-a25m@w8e4'
+const HUB = 'https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c'
+const RELEASE = 'https://github.com/macedotavares/aleph-models/releases/download/bekko-embedding-v1-a25m-w8e4'
 const FILES = {
   'onnx/model_w8e4.onnx': {
-    url: `${RELEASE}/granite-embedding-97m-multilingual-r2-w8e4.onnx`,
-    sha256: 'd25dda0eaaf14c852ae86b3dc6e0348c26e7816b5ceddf163aa5b9acf491dfa4',
+    url: `${RELEASE}/bekko-embedding-v1-a25m-w8e4.onnx`,
+    sha256: 'bbb5ec09591c6247894f2a573ac73e0492904bd5ca40cb7f991ef7fc3bcd7abb',
   },
   'tokenizer.json': {
     url: `${HUB}/tokenizer.json`,
-    sha256: '51947676cae1f991fa51c6b9a24e14ee5460e5f0b9f692f13bb3159829d1592a',
+    sha256: '8bd47075711f75a143d1b78e01a41cc65c1c591b00d3cfeffc23db07adce1392',
   },
   'tokenizer_config.json': {
     url: `${HUB}/tokenizer_config.json`,
-    sha256: '6ed69389e30a8ecabfce2f9ebcdf0c908b34056f24d994340f2f216521c057d5',
+    sha256: '2ee40d1066ac855e1ea38ac422dbe1f3ddf84c9d415e79272adce569668f3de4',
   },
 }
 

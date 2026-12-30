@@ -4,13 +4,13 @@
 // copies (the vector store writes to the file it opens) and asks each pair
 // of a list you choose from your notes, "connect X to Y", the app's own
 // question, four ways: with what you wrote alone, and with meaning hops at
-// thresholds 0.85, 0.88 and 0.91. Each answer prints its paths, cheapest
+// thresholds 0.5, 0.55 and 0.6. Each answer prints its paths, cheapest
 // first, each hop's reason before its stop and the path's cost, so the set
 // that reads best can become the default. The activity log is left out:
 // a hop walked lately costs here what any other does.
 //
 //   pnpm trail-eval --workspace ~/Library/Application\ Support/Aleph/workspaces/<key>
-//     --pairs ../../evalspace.trails.json [--scale 10] [--side 300] [--per-block 3]
+//     --pairs ../../evalspace.trails.json [--scale 2.67] [--side 300] [--per-block 3]
 //
 // The pairs file is a JSON list of [X, Y], each a block id, an aleph://id/
 // link or a heading's text.
@@ -26,7 +26,7 @@ import { flag } from './flags.js'
 const workspace = flag('workspace')
 const pairsFile = flag('pairs')
 if (workspace === undefined || pairsFile === undefined) {
-  console.error('usage: pnpm trail-eval --workspace <app-data workspace dir> --pairs <file> [--scale 10] [--side 300] [--per-block 3]')
+  console.error('usage: pnpm trail-eval --workspace <app-data workspace dir> --pairs <file> [--scale 2.67] [--side 300] [--per-block 3]')
   process.exit(1)
 }
 const base: TrailMeaningTunables = {
@@ -37,7 +37,7 @@ const base: TrailMeaningTunables = {
 }
 const sets: Array<{ label: string; meaning: TrailMeaningTunables | null }> = [
   { label: 'explicit only', meaning: null },
-  ...[0.85, 0.88, 0.91].map((threshold) => ({ label: `meaning at ${threshold}`, meaning: { ...base, threshold } })),
+  ...[0.5, 0.55, 0.6].map((threshold) => ({ label: `meaning at ${threshold}`, meaning: { ...base, threshold } })),
 ]
 
 // Copies, with their write-ahead logs, so nothing of the app's is touched.

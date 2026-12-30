@@ -8,7 +8,7 @@
 // item is listed as the item, once; nothing below the floor is listed; and a
 // page of a few words asks for nothing. The cases above are held apart from
 // those three by `LOOSE`, which takes the floor and the gate off. His answer
-// of 2026-11-16 set the floor at 0.88, and his Inbox of the same day leaves
+// of 2026-11-16 set the floor, and his Inbox of the same day leaves
 // out what Unlinked mentions lists, a rule every case runs with.
 //
 // Since his answers of 2026-11-19 (docs/plans/exact-clones.md, decision 7),
@@ -232,9 +232,9 @@ describe('related blocks, fewer and stronger', () => {
     }))
 
   it('lists nothing below the floor, so a page with nothing close shows nothing', () =>
-    withCtx(ALL.map((blockId, i) => ({ blockId, score: 0.87 - i * 0.01 })), async (ctx) => {
+    withCtx(ALL.map((blockId, i) => ({ blockId, score: RELATED_CONFIG.minScore - 0.01 - i * 0.01 })), async (ctx) => {
       // His answer of 2026-11-16.
-      expect(RELATED_CONFIG.minScore).toBe(0.88)
+      expect(RELATED_CONFIG.minScore).toBe(0.55)
       const floored = { ...LOOSE, minScore: RELATED_CONFIG.minScore }
       expect(ids(await getRelated(ctx, PAGE, floored))).toEqual([])
       // Above it, the same list as ever.
