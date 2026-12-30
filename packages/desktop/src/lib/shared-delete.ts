@@ -14,20 +14,25 @@ import { ringIfRefused } from './shared-lock.js'
 import { openEnding } from './sharing-dialogs.js'
 import { showToast } from './toast.js'
 
-/** Whether the delete of the node `blockId`, refused with `err`, goes on here. False for any other failure, and for a refusal this window can't take further. */
-export function deleteGoesOn(err: unknown, blockId: string): boolean {
+/**
+ * Whether the delete of the node `blockId`, refused with `err`, goes on here. False for any other failure, and for a
+ * refusal this window can't take further. `done` runs once the node is deleted, as after any delete.
+ */
+export function deleteGoesOn(err: unknown, blockId: string, done?: () => void): boolean {
   if (!(err instanceof Error) || !SHARED_REFUSALS.some((words) => err.message.includes(words))) return false
   const store = windowSharedNodes()
   const details = store.detailsOf(blockId)
   if (details !== undefined && details.owner === details.you && details.keyed) {
-    openEnding({ how: 'delete', node: blockId })
+    openEnding({ how: 'delete', node: blockId, ...(done === undefined ? {} : { done }) })
     return true
   }
   if (store.endedOf(blockId) === undefined) return false
   void shareIpc.network({ do: 'stop', node: blockId, trash: true }).then((answer) => {
     // The copy is this person's own node from here: Undo brings it back from the Trash as one.
-    if (answer.ok) historyStore.run({ kind: 'trashBlock', blockId }, blockId)
-    else showToast(endingFailure(answer.reason), [], { failed: true })
+    if (answer.ok) {
+      historyStore.run({ kind: 'trashBlock', blockId }, blockId)
+      done?.()
+    } else showToast(endingFailure(answer.reason), [], { failed: true })
   })
   return true
 }

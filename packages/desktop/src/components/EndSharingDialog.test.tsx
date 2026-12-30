@@ -111,10 +111,12 @@ describe('the owner ends a node’s sharing from the Share window', () => {
 describe('the owner deletes a node they share', () => {
   it('is asked first, and the delete stops sharing it and sends it to the Trash; Undo brings it back and shares it again', async () => {
     const fake = await shared()
+    const done = vi.fn()
     act(() => {
-      expect(deleteGoesOn(refusal, NODE)).toBe(true)
+      expect(deleteGoesOn(refusal, NODE, done)).toBe(true)
     })
     expect(screen.getByText('Delete Trip plan?')).toBeTruthy()
+    expect(done).not.toHaveBeenCalled()
     expect(words()).toEqual([
       'Deleting this node stops sharing it. Bea Sousa and Cai Reis each keep a copy as it is now. Later changes stop reaching them.',
       'The node goes to the Trash. Undo brings it back and shares it again.',
@@ -123,6 +125,8 @@ describe('the owner deletes a node they share', () => {
     expect(asked(fake)).toEqual([{ do: 'stop', node: NODE, trash: true }])
     expect(currentToast()?.text).toBe('Deleted Trip plan and stopped sharing it')
     expect(dialog()).toBeNull()
+    // The surface that asked goes on as after any delete.
+    expect(done).toHaveBeenCalledTimes(1)
     await act(() => historyStore.undo())
     expect(restoreBlock).toHaveBeenCalledWith(NODE)
     expect(

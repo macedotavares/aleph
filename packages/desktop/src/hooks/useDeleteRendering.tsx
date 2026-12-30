@@ -98,7 +98,7 @@ export function useDeleteRendering(onDeleted?: () => void, onRefused?: () => voi
       }, r.blockId)
     } catch (err) {
       // A shared node its owner deletes asks first, and a copy of one no longer shared goes (`lib/shared-delete.ts`).
-      if (deleteGoesOn(err, r.blockId)) return 'confirming'
+      if (deleteGoesOn(err, r.blockId, refresh)) return 'confirming'
       // why: a shared node's refusal is an answer, shown as its toast; any other failure is the caller's.
       if (!toastSharedLock(err)) throw err
       refusedRef.current?.()

@@ -10,7 +10,9 @@ import { openPublish } from './publish-open.js'
 
 /** A question before a node's sharing ends, in part or whole (`components/EndSharingDialog.tsx`). */
 export type EndingAsked =
-  | { how: 'delete' | 'stop' | 'leave'; node: string }
+  | { how: 'stop' | 'leave'; node: string }
+  /** `done` runs once the node is deleted: what the surface that asked does after any delete. */
+  | { how: 'delete'; node: string; done?: () => void }
   /** `name` is the person's as the Share window showed it. */
   | { how: 'remove'; node: string; person: PublicKeyHex; name: string }
 

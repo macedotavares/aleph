@@ -3,7 +3,7 @@
 // asks the sharing service and leaves the owner's step in the undo history (`services/history/end-sharing-step.ts`).
 // A leave leaves no step: only the owner brings someone back.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { NetworkAction, NetworkAnswer, NodeMember, SharedNodeDetails } from '@aleph/shared'
 import { endingFailure, endingWords, fullHandle } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
@@ -37,6 +37,10 @@ export function useEndSharing(asked: EndingAsked, onClose: () => void): EndShari
   // Read once, as the question opens: the node goes from the store as the answer lands.
   const [details] = useState<SharedNodeDetails | undefined>(() => windowSharedNodes().detailsOf(asked.node))
   const [busy, setBusy] = useState(false)
+  // A node that stopped being shared as the question was asked: there is nothing to ask.
+  useEffect(() => {
+    if (details === undefined) onClose()
+  }, [details, onClose])
   if (details === undefined) return null
   const others = details.members.filter(({ person }) => person !== details.owner)
   const { action, people } = workOf(asked, others)
@@ -62,6 +66,7 @@ export function useEndSharing(asked: EndingAsked, onClose: () => void): EndShari
         asked.node,
       )
     showToast(words.done)
+    if (asked.how === 'delete') asked.done?.()
     if (asked.how === 'remove') showShare(asked.node)
     else onClose()
   }
