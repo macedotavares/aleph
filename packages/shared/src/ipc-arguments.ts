@@ -156,6 +156,14 @@ const sharingRows = (value: unknown): string | null =>
 const sharingKey = (value: unknown, what: string): string | null => (isText(value) && /^[0-9a-f]{64}$/.test(value) ? null : `${what} is named by its key`)
 const sharingInvitation = (value: unknown): string | null => (isText(value) && /^[0-9a-f]{32}$/.test(value) ? null : 'An invitation is named by its id')
 
+/** What ends a node's sharing: someone taken out, this person leaving, or the owner's stop, with or without the Trash. */
+function endingAction(action: Record<string, unknown>): string | null {
+  const node = sharedNodeId(action['node'])
+  if (node !== null || action['do'] === 'leave') return node
+  if (action['do'] === 'remove') return sharingKey(action['person'], 'A person')
+  return action['trash'] === undefined || typeof action['trash'] === 'boolean' ? null : 'A node goes to the Trash or stays'
+}
+
 /** What the Share window and Network ask (`NetworkAction`): each by its own name, with its own fields. */
 function networkAction(value: unknown): string | null {
   const action = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
@@ -175,6 +183,10 @@ function networkAction(value: unknown): string | null {
       return sharingKey(action['room'], 'A shared node')
     case 'unblock':
       return sharingKey(action['person'], 'A person')
+    case 'remove':
+    case 'leave':
+    case 'stop':
+      return endingAction(action)
     default:
       return 'That is nothing the network does'
   }

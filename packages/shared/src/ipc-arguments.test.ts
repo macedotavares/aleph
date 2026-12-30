@@ -318,12 +318,21 @@ describe('the sharing channels', () => {
       { do: 'decline', room: KEY },
       { do: 'block', room: KEY },
       { do: 'unblock', person: KEY },
+      { do: 'remove', node: NODE, person: KEY },
+      { do: 'leave', node: NODE },
+      { do: 'stop', node: NODE },
+      { do: 'stop', node: NODE, trash: true },
     ])
       expect(refused('sharing:network', action)).toBeNull()
     for (const action of [
       undefined,
       'find',
-      { do: 'remove', node: NODE, person: KEY },
+      { do: 'forget', node: NODE },
+      { do: 'remove', node: NODE },
+      { do: 'remove', node: NODE, person: '@bea' },
+      { do: 'leave' },
+      { do: 'stop', node: '../../etc' },
+      { do: 'stop', node: NODE, trash: 'yes' },
       { do: 'find' },
       { do: 'find', typed: 'a'.repeat(321) },
       { do: 'share', node: NODE, person: KEY, role: 'own' },
