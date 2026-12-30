@@ -58,7 +58,7 @@ describe('the committed shared-node vectors', () => {
     expect(committed).toEqual(buildSharedNodeVectors())
   })
 
-  it('hold 8 conversion, 23 document, 25 roster, 5 wrap, 9 join, 6 answer, 12 record, 5 hello, 10 owner wrap and 19 invitation cases, each with a name of its own', () => {
+  it('hold 8 conversion, 23 document, 25 roster, 5 wrap, 9 join, 6 answer, 12 record, 5 hello, 10 owner wrap and 25 invitation cases, each with a name of its own', () => {
     const groups = [
       committed.documents,
       committed.rosters,
@@ -70,7 +70,7 @@ describe('the committed shared-node vectors', () => {
       committed.owner_wraps,
       committed.invitations,
     ]
-    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 23, 25, 5, 9, 6, 12, 5, 10, 19])
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 23, 25, 5, 9, 6, 12, 5, 10, 25])
     const names = groups.flat().map((vector) => vector.name)
     expect(new Set(names).size).toBe(names.length)
   })
@@ -131,7 +131,7 @@ describe('the committed shared-node vectors', () => {
       removed: true,
       'wrong-person': true,
     }
-    const opening: Record<InvitationOpenRefusal, true> = { 'bad-seal': true, 'bad-content': true, 'bad-card': true }
+    const opening: Record<InvitationOpenRefusal, true> = { 'no-wrap': true, 'bad-seal': true, 'bad-content': true, 'bad-card': true }
     expect(reasons(committed.invitations)).toEqual([...Object.keys(invitation), 'ok'].sort())
     const opened = committed.invitations.flatMap((vector) => (vector.opens === undefined ? [] : [vector.opens]))
     expect([...new Set(opened)].sort()).toEqual([...Object.keys(opening), 'ok'].sort())

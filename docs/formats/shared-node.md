@@ -494,9 +494,11 @@ removal signed by the person's key names it, among those the instance lists and 
 the sender holds already. The sender checks both signatures itself. An instance that
 put a key of its own in the list would be handed a wrap and could read the invitation,
 so a statement whose signature fails counts for nothing, and neither does one signed by
-another person. When more than 16 computers are left, the 16 whose statements are the
-latest get a wrap, and statements of the same second go by their key, the lower first.
-A person whose instance lists no computer gets the wrap for their own key alone.
+another person. A statement that names 64 characters no wrap can be made for is passed
+over too, so that it stops no invitation. When more than 16 computers are left, the 16
+whose statements are the latest get a wrap, and statements of the same second go by
+their key, the lower first. A person whose instance lists no computer gets the wrap for
+their own key alone.
 
 Whoever reads an invitation reads the keys of the person's computers in `wraps`. They
 are no secret, since `readDevices` serves the same statements to anyone who asks.

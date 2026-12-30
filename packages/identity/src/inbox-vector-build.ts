@@ -1,28 +1,32 @@
 import {
   INBOX_INVITATION_PURPOSE,
   INVITATION_BOX_BYTES,
+  INVITATION_DEVICES,
   type DeviceRemoval,
   type InboxInvitation,
   type InboxInvitationBody,
   type InvitationOpenRefusal,
   type InvitationRefusal,
+  type InvitationWrap,
   type MemberRole,
   type PublicKeyHex,
   type SignedProfile,
 } from '@aleph/shared'
-import { INBOX_INFO, wrapWith } from './box.js'
+import { BOX_KEY_BYTES, INBOX_INFO, NONCE_BYTES, sealWith, wrapWith } from './box.js'
 import { canonicalJson } from './canonical-json.js'
 import { makeInboxInvitationWith, type InvitationInput } from './inbox.js'
+import { publicKeyOf } from './keys.js'
 import { makeProfile, signProfile } from './profile.js'
 import { signAs } from './statements.js'
-import { at, broken, desktop, keys, laptop, nonceOf, oneTimeOf, proofOf, removalOf, seeds, type PartyName } from './vector-parties.js'
+import { at, broken, bytesOfText, desktop, keys, laptop, proofOf, removalOf, seeds, type PartyName } from './vector-parties.js'
 
 // Makes the vectors of an invitation left in an inbox (docs/formats/shared-node.md, An
 // invitation in an inbox), which the builder of shared-node-vectors.json puts in the file's
 // `invitations`. It is exported from no index. Ana names Bea in the shared node whose key is
-// `bookshops`, and her desktop leaves the invitation in Bea's inbox. Every box is made with a
-// one-time key and a nonce that are the SHA-256 of a fixed text, so the same bytes come out at
-// every run. Every name and text is invented.
+// `bookshops`, and her desktop leaves the invitation in Bea's inbox, for Bea's key and for her
+// laptop, which holds no key of Bea's own. Every invitation's key, one-time key and nonce is the
+// SHA-256 of a fixed text, so the same bytes come out at every run. Every name and text is
+// invented.
 
 const ROOM = keys.bookshops
 const NODE = '019b4f2a-7c00-7000-8000-000000000005'
@@ -57,26 +61,49 @@ const cardBy = (person: PartyName, name: string, by: { seed: Uint8Array; proof: 
   signProfile(makeProfile({ author: keys[person], name, issuedAt: SENT }), by.seed, by.proof)
 const ANA_CARD = cardBy('ana', 'Ana Lima', desktop)
 
+const TITLE = 'Bookshops to visit'
+
 const INPUT: InvitationInput = {
   to: keys.bea,
+  devices: [keys['bea-laptop']],
   handle: 'ana',
   domain: 'aleph.example',
   room: ROOM,
   relay: RELAY,
   node: NODE,
   role: 'edit',
-  title: 'Bookshops to visit',
+  title: TITLE,
   card: ANA_CARD,
   at: SENT,
 }
-const fixed = (text: string) => ({ oneTime: oneTimeOf(`inbox ${text}`), nonce: nonceOf(`inbox ${text}`) })
+/** The bytes an invitation named `text` draws for `what`: the first `length` of a fixed text's SHA-256. */
+const drawn =
+  (text: string) =>
+  (what: string, length: number): Uint8Array =>
+    bytesOfText(`aleph test inbox ${text} ${what}`, length)
 const made = (text: string, over: Partial<InvitationInput> = {}, by = desktop): InboxInvitation =>
-  makeInboxInvitationWith({ ...INPUT, ...over }, by.seed, by.proof, fixed(text))
+  makeInboxInvitationWith({ ...INPUT, ...over }, by.seed, by.proof, drawn(text))
 /** What Ana's Aleph seals, for the cases whose box another program made. */
-const CONTENT = { v: 1, relay: RELAY, node: NODE, role: 'edit', title: 'Bookshops to visit', card: ANA_CARD }
-/** A box for Bea that holds `content` as canonical JSON, made for `info`. */
-const boxOf = (text: string, content: object, info: Uint8Array = INBOX_INFO): string =>
-  Buffer.from(wrapWith(keys.bea, Buffer.from(canonicalJson(content), 'utf8'), oneTimeOf(`inbox ${text}`), nonceOf(`inbox ${text}`), info)).toString('base64')
+const CONTENT = { v: 1, relay: RELAY, node: NODE, role: 'edit', title: TITLE, card: ANA_CARD }
+/** A wrap named for `to` that holds the bytes `key`, in a box made for the key `boxFor` and for `info`. */
+function wrapOf(text: string, to: PublicKeyHex, key: Uint8Array, info: Uint8Array = INBOX_INFO, boxFor: PublicKeyHex = to): InvitationWrap {
+  const draw = drawn(text)
+  return { to, box: Buffer.from(wrapWith(boxFor, key, draw(`one-time ${to}`, BOX_KEY_BYTES), draw(`nonce ${to}`, NONCE_BYTES), info)).toString('base64') }
+}
+/**
+ * The wraps and the box of an invitation another program made: `content` as canonical JSON,
+ * sealed under a key that is wrapped for Bea's key and for her laptop. `info` is what the wraps
+ * are made for, and `boxFor` the key Bea's own wrap is made for.
+ */
+function boxed(text: string, content: object, info: Uint8Array = INBOX_INFO, boxFor: PublicKeyHex = keys.bea): Pick<InboxInvitationBody, 'wraps' | 'sealed'> {
+  const key = drawn(text)('key', BOX_KEY_BYTES)
+  return {
+    wraps: [wrapOf(text, keys.bea, key, info, boxFor), wrapOf(text, keys['bea-laptop'], key, info)],
+    sealed: Buffer.from(sealWith(key, drawn(text)('nonce', NONCE_BYTES), Buffer.from(canonicalJson(content), 'utf8'))).toString('base64'),
+  }
+}
+/** The key of a computer of Bea's that no case opens with, so the file holds nothing its seed is made from. */
+const otherDevice = (n: number): PublicKeyHex => publicKeyOf(bytesOfText(`aleph test inbox device ${n}`))
 /** Ana's invitation with `body` over it, signed as it stands by her desktop, so that a check refuses it for what it says alone. */
 function signedAsItStands(body: Partial<InboxInvitationBody>): InboxInvitation {
   const invitation = { ...made('plain').invitation, ...body }
@@ -119,69 +146,114 @@ function refuses(
  * the line break: more than an invitation shows. A reader that made one space of the white
  * space before it took the mark out would leave two spaces there.
  */
-const LONG_TITLE = `Bookshops to visit \u202E\nin the spring ${'and after '.repeat(20)}`
+const LONG_TITLE = `${TITLE} \u202E\nin the spring ${'and after '.repeat(20)}`
 
-export function invitationVectors(): InvitationVector[] {
-  const plain = made('plain')
-  const beaCard = cardBy('bea', 'Ana Lima', { seed: seeds['bea-laptop'], proof: proofOf('bea', 'bea-laptop') })
-  const cleaned = 'Bookshops to visit in the spring and after and after'
+/** What opening answers for an invitation that says what Ana's Aleph sealed. */
+const AS_SEALED = { opens: 'ok', title: TITLE, cut: false } as const
+
+/** The invitations Ana's Aleph made, and who opens each: Bea's own key, her laptop's, a computer approved later, and a stranger's. */
+function madeByAna(plain: InboxInvitation, most: InboxInvitation): InvitationVector[] {
+  const forBeaAlone = made('view', { role: 'view', devices: [] }, laptop)
   return [
-    passes('invitation', 'Ana’s desktop invites Bea to the node, as someone who edits.', plain, { opens: 'ok', title: 'Bookshops to visit', cut: false }),
-    passes('invitation-view', 'An invitation to read the node, from Ana’s laptop.', made('view', { role: 'view' }, laptop), {
-      opens: 'ok',
-      role: 'view',
-      title: 'Bookshops to visit',
-      cut: false,
+    passes(
+      'invitation',
+      'Ana’s desktop invites Bea to the node, as someone who edits. Its key is wrapped for Bea’s own key and for her laptop, and Bea’s seed opens it.',
+      plain,
+      AS_SEALED,
+    ),
+    passes('invitation-device-reader', 'Bea’s laptop holds no key of Bea’s own. Its seed opens the wrap made for it, and so the same invitation.', plain, {
+      opener: 'bea-laptop',
+      ...AS_SEALED,
     }),
+    passes('invitation-view', 'An invitation to read the node, from Ana’s laptop, wrapped for Bea’s own key alone.', forBeaAlone, {
+      role: 'view',
+      ...AS_SEALED,
+    }),
+    passes('invitation-later-device', 'The same invitation was made before Bea approved her laptop, so it holds no wrap for the laptop’s key.', forBeaAlone, {
+      opener: 'bea-laptop',
+      opens: 'no-wrap',
+    }),
+    passes(
+      'invitation-most-wraps',
+      'An invitation with 17 wraps, the most one holds: Bea’s own key and sixteen computers, her laptop the last of them. The laptop finds its wrap by its key.',
+      most,
+      { opener: 'bea-laptop', ...AS_SEALED },
+    ),
+    passes('invitation-other-reader', 'Cai’s key has no wrap in Bea’s invitation, so Cai’s seed opens nothing.', plain, { opener: 'cai', opens: 'no-wrap' }),
+  ]
+}
+
+/** The invitations whose wraps or box another program made, which pass the check and open as what they hold, or as nothing. */
+function madeByAnother(): InvitationVector[] {
+  const beaCard = cardBy('bea', 'Ana Lima', { seed: seeds['bea-laptop'], proof: proofOf('bea', 'bea-laptop') })
+  const cleaned = `${TITLE} in the spring and after and after`
+  return [
     passes(
       'invitation-long-title',
       'Another program sealed a title of 235 characters over two lines, with a mark that reverses the reading direction between a space and the line break. A reader cleans it to one line of 232, shows its first 200 characters and knows that it cut.',
-      signedAsItStands({ sealed: boxOf('long', { ...CONTENT, title: LONG_TITLE }) }),
+      signedAsItStands(boxed('long', { ...CONTENT, title: LONG_TITLE })),
       { opens: 'ok', title: `${cleaned}${' and after'.repeat(15)}`.slice(0, 200).trimEnd(), cut: true },
     ),
-    passes('invitation-other-reader', 'Cai’s seed opens nothing of Bea’s invitation.', plain, { opener: 'cai', opens: 'bad-seal' }),
-    passes('invitation-device-reader', 'The box is for Bea’s own key, so the seed of her laptop opens nothing.', plain, {
-      opener: 'bea-laptop',
-      opens: 'bad-seal',
-    }),
     passes(
       'invitation-sealed-as-wrap',
-      'A box made for Bea as a wrap of a room’s key is made (aleph-wrap-v1), which doesn’t open as an invitation’s.',
-      signedAsItStands({ sealed: boxOf('as wrap', CONTENT, Buffer.from('aleph-wrap-v1', 'utf8')) }),
+      'Wraps made for Bea as a wrap of a room’s key is made (aleph-wrap-v1), which don’t open as an invitation’s.',
+      signedAsItStands(boxed('as wrap', CONTENT, Buffer.from('aleph-wrap-v1', 'utf8'))),
+      { opens: 'bad-seal' },
+    ),
+    passes(
+      'invitation-wrap-of-another',
+      'The wrap that names Bea’s key holds a box made for Cai’s, which Bea’s seed doesn’t open.',
+      signedAsItStands(boxed('of another', CONTENT, INBOX_INFO, keys.cai)),
       { opens: 'bad-seal' },
     ),
     passes(
       'invitation-largest',
-      'A sealed member of 4,096 bytes, the most an inbox takes. Its bytes are no box, so the check passes and nothing opens.',
+      'A sealed member of 4,096 bytes, the most an inbox takes. Its bytes are no box, so the check passes, Bea’s wrap opens and the box doesn’t.',
       signedAsItStands({ sealed: bytesOf(INVITATION_BOX_BYTES) }),
       { opens: 'bad-seal' },
     ),
-    passes('invitation-bad-content', 'A box that holds a role of its own.', signedAsItStands({ sealed: boxOf('role', { ...CONTENT, role: 'owner' }) }), {
+    passes('invitation-bad-content', 'A box that holds a role of its own.', signedAsItStands(boxed('role', { ...CONTENT, role: 'owner' })), {
       opens: 'bad-content',
     }),
     passes(
       'invitation-with-secret',
       'A box whose relay’s address carries a query, where a link’s secret would travel.',
-      signedAsItStands({ sealed: boxOf('query', { ...CONTENT, relay: `${RELAY}?s=0f1e2d3c` }) }),
+      signedAsItStands(boxed('query', { ...CONTENT, relay: `${RELAY}?s=0f1e2d3c` })),
       { opens: 'bad-content' },
     ),
     passes(
       'invitation-card-of-another',
       'The card in the box is Bea’s own, signed by her laptop and named as Ana.',
-      signedAsItStands({ sealed: boxOf('card', { ...CONTENT, card: beaCard }) }),
+      signedAsItStands(boxed('card', { ...CONTENT, card: beaCard })),
       { opens: 'bad-card' },
     ),
     passes(
       'invitation-card-removed-device',
       'The card in the box was signed by Ana’s laptop, which Ana has removed. The invitation is from her desktop.',
-      signedAsItStands({ sealed: boxOf('laptop card', { ...CONTENT, card: cardBy('ana', 'Ana Lima', laptop) }) }),
+      signedAsItStands(boxed('laptop card', { ...CONTENT, card: cardBy('ana', 'Ana Lima', laptop) })),
       { opens: 'bad-card', removals: [removalOf('ana', 'ana-laptop')] },
     ),
+  ]
+}
+
+/** The invitations the check refuses, one for each of its reasons and for each rule of the wraps. */
+function refusedByTheCheck(plain: InboxInvitation, most: InboxInvitation): InvitationVector[] {
+  const { wraps } = plain.invitation
+  const oneMore = wrapOf('one more', otherDevice(INVITATION_DEVICES), bytesOfText('aleph test inbox one more'))
+  return [
     refuses('invitation-malformed', 'A handle written with its @.', signedAsItStands({ handle: '@ana' }), 'malformed'),
+    refuses('invitation-wrap-twice', 'Two wraps for the key of Bea’s laptop.', signedAsItStands({ wraps: [...wraps, ...wraps.slice(1)] }), 'malformed'),
+    refuses('invitation-no-person-wrap', 'A wrap for Bea’s laptop and none for Bea’s own key.', signedAsItStands({ wraps: wraps.slice(1) }), 'malformed'),
     refuses(
       'invitation-too-large',
       'A sealed member of 4,097 bytes, one more than an inbox takes.',
       signedAsItStands({ sealed: bytesOf(INVITATION_BOX_BYTES + 1) }),
+      'too-large',
+    ),
+    refuses(
+      'invitation-too-many-wraps',
+      'An invitation with 18 wraps, one more than an inbox takes.',
+      signedAsItStands({ wraps: [...most.invitation.wraps, oneMore] }),
       'too-large',
     ),
     refuses('invitation-wrong-inbox', 'Bea’s invitation, left in Cai’s inbox.', plain, 'wrong-inbox', { inbox: 'cai' }),
@@ -206,4 +278,11 @@ export function invitationVectors(): InvitationVector[] {
     refuses('invitation-removed', 'An invitation by Ana’s desktop, which Ana has removed.', plain, 'removed', { removals: [removalOf('ana', 'ana-desktop')] }),
     refuses('invitation-for-another', 'Ana’s desktop signs an invitation that says it is from Cai.', signedAsItStands({ from: keys.cai }), 'wrong-person'),
   ]
+}
+
+export function invitationVectors(): InvitationVector[] {
+  const plain = made('plain')
+  // Bea's laptop and fifteen more computers: with her own key, the most wraps an invitation holds.
+  const most = made('most', { devices: [...Array.from({ length: INVITATION_DEVICES - 1 }, (_, n) => otherDevice(n + 1)), keys['bea-laptop']] })
+  return [...madeByAna(plain, most), ...madeByAnother(), ...refusedByTheCheck(plain, most)]
 }

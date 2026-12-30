@@ -86,7 +86,7 @@ describe('what the client answers', () => {
   describe('what an instance says of itself', () => {
     const older = { block_bytes: 1_048_576, request_bytes: 8_388_608, blocks_per_author: 100_000, bytes_per_author: 536_870_912 }
     const before = { ...older, names_per_author: 5, items_per_write: 1000, removals_per_person: 100 }
-    const inbox = { invitation_bytes: 8192, invitations_per_inbox: 200, invitations_per_sender: 100 }
+    const inbox = { invitation_bytes: 12_288, invitations_per_inbox: 200, invitations_per_sender: 100 }
     const told = (limits: object) => ({ protocol: 1, domain: 'aleph.example', registration: 'listed', limits, source: 'https://example.org/source' })
 
     it('is read from an instance of before the inbox, which tells none of the inbox’s three limits', async () => {

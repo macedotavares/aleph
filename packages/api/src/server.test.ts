@@ -47,7 +47,7 @@ describe('a whole pass through an instance', () => {
     const told = await value(client.instance({}))
     expect(told).toMatchObject({ protocol: 1, domain: DOMAIN, registration: 'listed', source: 'https://example.org/source' })
     // It has an inbox, so it tells the inbox's three limits with the others.
-    expect(told.limits).toEqual({ ...LIMITS, invitation_bytes: 8192, invitations_per_inbox: 200, invitations_per_sender: 100 })
+    expect(told.limits).toEqual({ ...LIMITS, invitation_bytes: 12_288, invitations_per_inbox: 200, invitations_per_sender: 100 })
 
     expect(await value(client.writeBlocks({ body: { publish: [node, rowA, rowB] } }))).toEqual({ published: ['stored', 'stored', 'stored'], unpublished: [] })
     expect(await value(client.readBlock({ params: { author, id: 'node' } }))).toEqual(node)

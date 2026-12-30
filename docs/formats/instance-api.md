@@ -91,7 +91,7 @@ GET /v1/instance
      "limits":{"block_bytes":1048576,"request_bytes":8388608,
                "blocks_per_author":100000,"bytes_per_author":536870912,
                "names_per_author":5,"items_per_write":1000,
-               "removals_per_person":100,"invitation_bytes":8192,
+               "removals_per_person":100,"invitation_bytes":12288,
                "invitations_per_inbox":200,"invitations_per_sender":100},
      "source":"https://example.org/source"}
 ```
@@ -215,6 +215,11 @@ The answer lists the statements of the computers that have signed something the
 instance accepted for the person, and the removals it holds. Both lists are
 empty for someone it never saw.
 
+Someone who shares a node with the person reads this list to learn which
+computers an invitation is wrapped for ([shared-node.md](shared-node.md), The
+wraps). The sender's Aleph checks each statement and each removal itself, so a
+key that an instance added to the list gets no wrap.
+
 ```
 GET /v1/people/<ana>/devices
 200 {"person":"<ana>","statements":[{ … }],"removals":[{ … }]}
@@ -256,11 +261,13 @@ node. In these three examples `<bea>` stands for Bea as a person, who is
 `1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4`, and `<shop>`
 for the room of the node she shares with Ana, which is
 `47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081`. Bea has no
-name on `aleph.example`, and she needs none to leave an invitation there.
+name on `aleph.example`, and she needs none to leave an invitation there. The
+invitation's key is wrapped for Ana's own key and for her desktop, which
+`<desktop>` stands for.
 
 ```
 PUT /v1/people/<ana>/inbox/<bea>/<shop>
-{"invitation":{"v":1,"to":"<ana>","from":"<bea>","handle":"bea","domain":"other.example","room":"<shop>","sealed":"…","sent_at":"2026-12-23T10:15:00Z"},"sig":"…","signer":{ … }}
+{"invitation":{"v":1,"to":"<ana>","from":"<bea>","handle":"bea","domain":"other.example","room":"<shop>","wraps":[{"to":"<ana>","box":"…"},{"to":"<desktop>","box":"…"}],"sealed":"…","sent_at":"2026-12-23T10:15:00Z"},"sig":"…","signer":{ … }}
 200 {"result":"stored"}
 ```
 
@@ -621,11 +628,13 @@ the node was shared. A key with no current name here has no inbox, and all three
 routes answer `not-registered` for it.
 
 An inbox keeps one invitation for each sender and room. The instance can't read
-the node's title or the sender's name, because both travel in a box sealed for
-the person. It reads the sender's key, and the handle and the domain the sender
-states, which it keeps beside the invitation for its operator and never checks.
-An invitation carries no key of the node, so an instance that loses or leaks an
-inbox gives nobody the node.
+the node's title or the sender's name, because both travel in a sealed box that
+only the person's computers open: the box's key is wrapped for the person's key
+and for each of their computers, and the instance holds none of those seeds. It
+reads the sender's key, the keys the wraps are for, and the handle and the
+domain the sender states, which it keeps beside the invitation for its operator
+and never checks. An invitation carries no key of the node, so an instance that
+loses or leaks an inbox gives nobody the node.
 
 ### Leaving an invitation
 
@@ -634,9 +643,9 @@ with a name on this instance or without. It is judged in this order, and the
 first step that fails gives the answer:
 
 1. Its shape is an invitation's (`malformed`).
-2. Its size: the sealed box is at most 4,096 bytes once decoded, and the
-   canonical bytes of the whole document are at most `invitation_bytes`
-   (`too-large`). No signature has been read yet.
+2. Its size: the sealed box is at most 4,096 bytes once decoded, there are at
+   most 17 wraps, and the canonical bytes of the whole document are at most
+   `invitation_bytes` (`too-large`). No signature has been read yet.
 3. `to`, `from` and `room` are the path's person, sender and room
    (`address-mismatch`).
 4. The invitation's check, with the removals the instance holds for the sender:
@@ -674,7 +683,11 @@ The instance holds nothing to the format's two caps on what a person is shown,
 200 characters of title and 64 of name, because both are inside the sealed box.
 The person's Aleph cuts the title and checks the card when it opens the box
 ([shared-node.md](shared-node.md), The caps). The instance's part is the size of
-the box and of the document.
+the box and of the document, and the wraps. It reads their shape with no secret:
+each is for a key of its own, one is for the person, and there are at most 17.
+A list that breaks the first two rules is `malformed`. The instance can't tell
+whether a wrap's key is a computer of the person's, and a wrap made for a key
+that isn't only lets that key read what the sender wrote.
 
 ### The two requests
 
@@ -846,18 +859,18 @@ variable names and their defaults are in
 [SELF-HOSTING.md](../../packages/api/SELF-HOSTING.md). Rate limits are the job of
 the proxy in front of the instance.
 
-| Limit                    | Default     | What it counts                                                                                                                                       | Past it          |
-| ------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `block_bytes`            | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a card, a claim, a release or a removal.                                                  | `too-large`      |
-| `request_bytes`          | 8,388,608   | The bytes of a request's body.                                                                                                                       | `too-large`      |
-| `items_per_write`        | 1,000       | The documents in one write. It can't be set above 1,000.                                                                                             | `malformed`      |
-| `blocks_per_author`      | 100,000     | The addresses one author uses, unpublished ones included.                                                                                            | `over-quota`     |
-| `bytes_per_author`       | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, the card, the claims, the release and the device statements noted for it.            | `over-quota`     |
-| `names_per_author`       | 5           | The names one author holds, former and released ones included.                                                                                       | `too-many-names` |
-| `removals_per_person`    | 100         | The removals one person holds. Removals don't count toward `bytes_per_author`, so a full quota never stops someone from reporting a stolen computer. | `over-quota`     |
-| `invitation_bytes`       | 8,192       | The canonical bytes of one invitation left in an inbox. Its sealed box is held to 4,096 bytes whatever this is set to.                               | `too-large`      |
-| `invitations_per_inbox`  | 200         | The invitations one inbox holds. It can't be set above 1,000, because a read answers the whole inbox.                                                | `inbox-full`     |
-| `invitations_per_sender` | 100         | The invitations one sender's key holds on the instance, counted across every inbox.                                                                  | `over-quota`     |
+| Limit                    | Default     | What it counts                                                                                                                                                                                                                                                             | Past it          |
+| ------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `block_bytes`            | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a card, a claim, a release or a removal.                                                                                                                                                                        | `too-large`      |
+| `request_bytes`          | 8,388,608   | The bytes of a request's body.                                                                                                                                                                                                                                             | `too-large`      |
+| `items_per_write`        | 1,000       | The documents in one write. It can't be set above 1,000.                                                                                                                                                                                                                   | `malformed`      |
+| `blocks_per_author`      | 100,000     | The addresses one author uses, unpublished ones included.                                                                                                                                                                                                                  | `over-quota`     |
+| `bytes_per_author`       | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, the card, the claims, the release and the device statements noted for it.                                                                                                                                  | `over-quota`     |
+| `names_per_author`       | 5           | The names one author holds, former and released ones included.                                                                                                                                                                                                             | `too-many-names` |
+| `removals_per_person`    | 100         | The removals one person holds. Removals don't count toward `bytes_per_author`, so a full quota never stops someone from reporting a stolen computer.                                                                                                                       | `over-quota`     |
+| `invitation_bytes`       | 12,288      | The canonical bytes of one invitation left in an inbox. Its sealed box is held to 4,096 bytes and its wraps to 17 whatever this is set to. The fullest invitation those allow is 10,177 bytes, so a lower number refuses some invitations to a person with many computers. | `too-large`      |
+| `invitations_per_inbox`  | 200         | The invitations one inbox holds. It can't be set above 1,000, because a read answers the whole inbox.                                                                                                                                                                      | `inbox-full`     |
+| `invitations_per_sender` | 100         | The invitations one sender's key holds on the instance, counted across every inbox.                                                                                                                                                                                        | `over-quota`     |
 
 A member of a shared node is charged for the statement of their own computer. An
 invitation counts toward nobody's `bytes_per_author`: the two counts and its size

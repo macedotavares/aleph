@@ -12,6 +12,7 @@ import {
   type InboxReadBody,
   type InboxReadRequest,
   type InstanceLimits,
+  type PublicKeyHex,
   type PublishGrant,
   type SignedBlock,
   type SignedHandleClaim,
@@ -25,7 +26,7 @@ import { makePublishedBlocks } from '../services/published-blocks.js'
 import type { InstanceSettings } from '../services/settings.js'
 import { makeSigners } from '../services/signers.js'
 import { AT, day, DOMAIN, settings } from './instance.js'
-import { ana, anaDesktop, bea, beaLaptop, beasGrant, bookshops, type Device, type Party } from './parties.js'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop, beasGrant, bookshops, caiLaptop, type Device, type Party } from './parties.js'
 
 /** Every service over one store, with `limits` over the defaults and `over` over the other settings. */
 export function newInstance(limits: Partial<InstanceLimits> = {}, store = makeStore(openDatabase(':memory:')), over: Partial<InstanceSettings> = {}) {
@@ -98,13 +99,29 @@ interface Inviting {
   room?: string
   at?: number
   title?: string
+  /** The computers of `to` the invitation is wrapped for beside the person's own key: every one the tests know, unless said otherwise. */
+  devices?: PublicKeyHex[]
 }
 
-/** The invitation Bea's laptop leaves for Ana to the shared node, signed on the 12th, unless said otherwise. Its box is sealed anew each time. */
-export function invitationOf({ to = ana, by = beaLaptop, room = bookshops.key, at = day(12), title = 'Bookshops to visit' }: Inviting = {}): InboxInvitation {
+/** The keys of the computers the tests know of `person`. */
+const computersOf = (person: Party): PublicKeyHex[] =>
+  [anaDesktop, anaLaptop, beaLaptop, caiLaptop].filter((device) => device.owner === person).map((device) => device.key)
+
+/**
+ * The invitation Bea's laptop leaves for Ana to the shared node, signed on the 12th and wrapped for Ana's key and her two
+ * computers, unless said otherwise. Its box is sealed anew each time.
+ */
+export function invitationOf({
+  to = ana,
+  by = beaLaptop,
+  room = bookshops.key,
+  at = day(12),
+  title = 'Bookshops to visit',
+  devices = computersOf(to),
+}: Inviting = {}): InboxInvitation {
   const card = signProfile(makeProfile({ author: by.owner.key, name: 'Bea Sousa', issuedAt: day(1) }), by.seed, by.proof)
   const where = { handle: 'bea', domain: 'other.example', relay: 'wss://relay.example/v1/relay', node: '019b4f2a-7c00-7000-8000-000000000005' }
-  return makeInboxInvitation({ to: to.key, room, role: 'edit', title, card, at, ...where }, by.seed, by.proof)
+  return makeInboxInvitation({ to: to.key, devices, room, role: 'edit', title, card, at, ...where }, by.seed, by.proof)
 }
 
 /** Where an invitation is left, and where it is deleted from. */

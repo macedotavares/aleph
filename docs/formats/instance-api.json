@@ -3152,6 +3152,23 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },
+          "wraps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "box": {
+                  "type": "string"
+                }
+              },
+              "required": ["to", "box"],
+              "additionalProperties": {}
+            }
+          },
           "sealed": {
             "type": "string"
           },
@@ -3160,12 +3177,12 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           }
         },
-        "required": ["v", "to", "from", "handle", "domain", "room", "sealed", "sent_at"],
+        "required": ["v", "to", "from", "handle", "domain", "room", "wraps", "sealed", "sent_at"],
         "additionalProperties": {},
-        "description": "What the sender of an invitation signs, in clear: who it is for, who shares, the handle and the domain the sender states, the room of the node and a box sealed for the person."
+        "description": "What the sender of an invitation signs, in clear: who it is for, who shares, the handle and the domain the sender states, the room of the node, a sealed box, and the box's key wrapped for the person's key and for each of their computers."
       },
       "InboxInvitation": {
-        "description": "An invitation to a shared node as it is left in an inbox. See docs/formats/shared-node.md, An invitation in an inbox. Its sealed box holds at most 4,096 bytes. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
+        "description": "An invitation to a shared node as it is left in an inbox. See docs/formats/shared-node.md, An invitation in an inbox. Its sealed box holds at most 4,096 bytes, and it holds at most 17 wraps, each for a key of its own and one of them for the person it is for. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
         "type": "object",
         "properties": {
           "invitation": {

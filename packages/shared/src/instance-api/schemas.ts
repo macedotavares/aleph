@@ -210,8 +210,19 @@ export const signedHandleRelease = describes<SignedHandleRelease>()(
 
 // An inbox: the invitation left in one, and the two requests about one.
 
+const invitationWrap = z.looseObject({ to: publicKey, box: z.string() })
 export const invitationBody = describes<InboxInvitationBody>()(
-  z.looseObject({ v: version, to: publicKey, from: publicKey, handle: handleName, domain, room: publicKey, sealed: z.string(), sent_at: time }),
+  z.looseObject({
+    v: version,
+    to: publicKey,
+    from: publicKey,
+    handle: handleName,
+    domain,
+    room: publicKey,
+    wraps: z.array(invitationWrap),
+    sealed: z.string(),
+    sent_at: time,
+  }),
 )
 export const inboxInvitation = describes<InboxInvitation>()(
   asArrived(inboxInvitationProblems, z.looseObject({ invitation: invitationBody, sig: signature, signer: signerProof })),
@@ -417,12 +428,12 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [
     invitationBody,
     'InboxInvitationBody',
-    'What the sender of an invitation signs, in clear: who it is for, who shares, the handle and the domain the sender states, the room of the node and a box sealed for the person.',
+    "What the sender of an invitation signs, in clear: who it is for, who shares, the handle and the domain the sender states, the room of the node, a sealed box, and the box's key wrapped for the person's key and for each of their computers.",
   ],
   [
     inboxInvitation,
     'InboxInvitation',
-    `An invitation to a shared node as it is left in an inbox. See docs/formats/shared-node.md, An invitation in an inbox. Its sealed box holds at most 4,096 bytes. ${BEYOND}`,
+    `An invitation to a shared node as it is left in an inbox. See docs/formats/shared-node.md, An invitation in an inbox. Its sealed box holds at most 4,096 bytes, and it holds at most 17 wraps, each for a key of its own and one of them for the person it is for. ${BEYOND}`,
   ],
   [inboxReadBody, 'InboxReadBody', 'The body of a request to read an inbox: person asks the instance at domain for their inbox, at asked_at.'],
   [inboxReadRequest, 'InboxReadRequest', `A request to read an inbox as it travels. Only a device of its person may sign it. ${BEYOND}`],

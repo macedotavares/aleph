@@ -1,7 +1,8 @@
 // The inbox each person with a name here has (docs/formats/instance-api.md, The inbox): the
 // invitations to shared nodes that others leave in it, which the person reads and deletes.
-// Anyone may leave one, so what an inbox costs is held by the size of an invitation, a count
-// for each inbox and one for each sender's key, and the keys the operator barred. Reading and
+// Anyone may leave one, so what an inbox costs is held by the size of an invitation (its bytes,
+// its box's and the number of its wraps), a count for each inbox and one for each sender's key,
+// and the keys the operator barred. Reading and
 // deleting take a request a device signs. A request is answered once: its fingerprint is noted
 // until its time has passed, so a copy of one is refused while it is fresh and after.
 //
@@ -14,7 +15,7 @@ import { canonicalJson, checkInboxDelete, checkInboxInvitation, checkInboxRead, 
 import {
   CLOCK_SKEW_MS,
   inboxInvitationProblems,
-  invitationBoxFits,
+  invitationFits,
   type InboxDeleteAnswer,
   type InboxDeleteRequest,
   type InboxInvitation,
@@ -69,8 +70,8 @@ function keep({ store, settings }: Services, signed: InboxInvitation, document: 
 
 /**
  * The invitation `body` for the address in the path. The checks run in this order: its shape
- * (`malformed`); its size, the whole document and the sealed box, before any signature is read
- * (`too-large`); what it names against the path (`address-mismatch`); the invitation's own check,
+ * (`malformed`); its size, the whole document, the sealed box and the number of wraps, before
+ * any signature is read (`too-large`); what it names against the path (`address-mismatch`); the invitation's own check,
  * with the removals held for the sender; the clock (`ahead-of-clock`); and the keys the operator
  * barred (`barred`).
  */
@@ -80,8 +81,8 @@ function leaveInvitation(services: Services, path: InvitationAddress, body: unkn
   const signed = body as InboxInvitation
   const kept = storable(signed, settings.limits.invitation_bytes)
   if (!kept.ok) return kept
-  const { to, from, room, sealed, sent_at: sentAt } = signed.invitation
-  if (!invitationBoxFits(sealed)) return refuse('too-large')
+  const { to, from, room, sent_at: sentAt } = signed.invitation
+  if (!invitationFits(signed.invitation)) return refuse('too-large')
   if (to !== path.person || from !== path.from || room !== path.room) return refuse('address-mismatch')
   const checked = checkInboxInvitation(signed, path.person, { removals: signers.removalsFor(signed) })
   if (!checked.ok) return refuse(codeOf(checked.reason))
