@@ -194,7 +194,8 @@ export function tagsOf(db: Ctx['db'], ids: readonly string[]): Map<string, strin
 export function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] {
   const { db } = ctx
   const ids = items.map((i) => i.block.id)
-  const mentionCounts = batchCountBlockMentions(ctx, ids)
+  const unseen = new Set<string>()
+  const mentionCounts = batchCountBlockMentions(ctx, ids, unseen)
   // A Library entry and a pin are placements References never lists
   // (`batchUnlistedPlacements`).
   const unlisted = batchUnlistedPlacements(ctx, ids)
@@ -221,6 +222,7 @@ export function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): Bloc
       item.referenceCount += c
     }
     item.referenceCount -= unlisted.get(item.block.id) ?? 0
+    if (unseen.has(item.block.id)) item.linkedUnseen = true
     const tags = tagMap.get(item.block.id)
     if (tags !== undefined) {
       item.tags = tags

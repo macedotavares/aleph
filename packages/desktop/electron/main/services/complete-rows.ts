@@ -53,10 +53,10 @@ export function splitTags(csv: string | null): string[] {
  * mentioning block lives nowhere else. A value holding a pill of `blockId` beside
  * text counts one for its (non-trashed) holder, matching "Appears as".
  */
-export function countBlockMentions(ctx: Ctx, blockId: string): number {
+export function countBlockMentions(ctx: Ctx, blockId: string, every = false): number {
   const binds = [LIBRARY_BLOCK_ID, blockId, blockId, blockId, blockId]
   const [all, underShared] = rawGet(ctx.db, `SELECT ${mentionCountSql(false)}, ${UNDER_SHARED_SQL}`, ...binds) as [number, number]
-  const leftOut = leftOutOfReferences(ctx.db, underShared, blockId)
+  const leftOut = leftOutOfReferences(ctx.db, !every && underShared, blockId)
   if (leftOut.size === 0) return all
   const without = JSON.stringify([...leftOut])
   return countOr(ctx.db, 0, `SELECT ${mentionCountSql(true)}`, LIBRARY_BLOCK_ID, blockId, blockId, without, blockId, blockId, without)
@@ -109,12 +109,12 @@ export const PROPERTY_HOMES_SQL = `(block_id IN (SELECT id FROM property_definit
  * ./references.ts): a pinned search node on Home read "1" over an empty
  * References panel, and so did every shared node (backlog #2194).
  */
-export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<string, number> {
-  return new Map([...unlistedPlaces(ctx, blockIds)].map(([id, { places, fields }]) => [id, places + fields]))
+export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[], every = false): Map<string, number> {
+  return new Map([...unlistedPlaces(ctx, blockIds, every)].map(([id, { places, fields }]) => [id, places + fields]))
 }
 
 /** `batchUnlistedPlacements`, its rows apart from its fields. */
-function unlistedPlaces(ctx: Ctx, blockIds: string[]): Map<string, { places: number; fields: number }> {
+function unlistedPlaces(ctx: Ctx, blockIds: string[], every = false): Map<string, { places: number; fields: number }> {
   const out = new Map<string, { places: number; fields: number }>()
   if (blockIds.length === 0) return out
   const of = (id: string): { places: number; fields: number } => {
@@ -139,7 +139,7 @@ function unlistedPlaces(ctx: Ctx, blockIds: string[]): Map<string, { places: num
     if (id === null) underShared = true
     else of(id as string).places += Number(n)
   }
-  if (!underShared) return out
+  if (!underShared || every) return out
   const rows = unplacedRows(ctx.db)
   if (rows.size === 0) return out
   const theirs = JSON.stringify([...rows.keys()])
@@ -278,13 +278,15 @@ export function finishRows(
     placementCount: number
     propValueRefCount?: number
     referenceCount: number
+    linkedUnseen?: true
     isClone?: boolean
     facts?: RowFacts
   }>,
   facts: 'now' | 'later' = 'now',
 ): ReadonlyMap<string, PlaceCount> {
   const ids = rows.map((r) => r.block.id)
-  const mentions = batchCountBlockMentions(ctx, ids)
+  const unseen = new Set<string>()
+  const mentions = batchCountBlockMentions(ctx, ids, unseen)
   const unlisted = batchUnlistedPlacements(ctx, ids)
   const tagged = batchTaggedCounts(ctx, ids)
   const places = batchPlaceCounts(ctx, ids)
@@ -292,6 +294,7 @@ export function finishRows(
     row.referenceCount += mentions.get(row.block.id) ?? 0
     row.referenceCount += tagged.get(row.block.id) ?? 0
     row.referenceCount -= unlisted.get(row.block.id) ?? 0
+    if (unseen.has(row.block.id)) row.linkedUnseen = true
     const c = places.get(row.block.id)
     row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c)
   }
@@ -425,9 +428,10 @@ export function isListedClonePlacement(ctx: Ctx, placementId: string): boolean {
  * repeated three times in the same content still counts as one — what
  * the original COUNT(*) over an FTS-matched JOIN computed). A value block
  * with no placement contributes one per value pointing at it, as
- * `countBlockMentions` counts it.
+ * `countBlockMentions` counts it. `unseen` takes each target that had a link
+ * left out of its count.
  */
-export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<string, number> {
+export function batchCountBlockMentions(ctx: Ctx, blockIds: string[], unseen?: Set<string>): Map<string, number> {
   const counts = new Map<string, number>()
   for (const id of blockIds) counts.set(id, 0)
   if (blockIds.length === 0) {
@@ -469,8 +473,9 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
   ) as Array<[string | null, number, string]>
   const theirs = rows.some(([target]) => target === null) ? unplacedRows(ctx.db) : null
   for (const [target, placementCount, row] of rows) {
-    if (target === null || (theirs !== null && leavesOut(theirs, row, target))) continue
-    counts.set(target, (counts.get(target) ?? 0) + placementCount)
+    if (target === null) continue
+    if (theirs !== null && leavesOut(theirs, row, target)) unseen?.add(target)
+    else counts.set(target, (counts.get(target) ?? 0) + placementCount)
   }
   return counts
 }

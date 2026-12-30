@@ -5,7 +5,7 @@
 // (`apply_outline_edit`), and reads the lists back equal to what the window
 // made of them, which the main process's prediction test holds.
 import type { Block, BlockWithPlacement, Placement, TaskState } from './types/block.js'
-import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
+import { FIELDS_KIND, TEMPLATE_KIND, isLinked } from './types/block.js'
 import type { CopyOp, CreateOp, MadeUnder, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
 import { isNoView } from './types/view.js'
 import { contentKind } from './content-kind.js'
@@ -786,7 +786,7 @@ export function mergeEdit(m: Merge): KeyEdit | 'refused' | null {
 function mergeRefused(m: Merge): boolean {
   const { into, away } = m
   const held =
-    away.placementCount + (away.propValueRefCount ?? 0) > 1 || away.referenceCount > 1 || (away.tags?.length ?? 0) > 0 || away.facts?.fields !== 'none'
+    away.placementCount + (away.propValueRefCount ?? 0) > 1 || isLinked(away) || (away.tags?.length ?? 0) > 0 || away.facts?.fields !== 'none'
   if (held || (into.block.kind ?? null) !== null || (away.block.kind ?? null) !== null || away.view !== undefined || into.view !== undefined) return true
   // A file's row may hold its clippings' place (the main process keeps it
   // for them), and a view hiding done tasks hides rows from the window.

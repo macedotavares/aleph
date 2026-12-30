@@ -4,7 +4,7 @@
 // to the trash as the main process's delete trashes it, each row under it
 // with a trash row naming it (`settleTrashHeld`), and an undo shows it again
 // with its rows in the undo's first frame, from the lists the edit read.
-import type { BlockWithPlacement } from './types/block.js'
+import { isLinked, type BlockWithPlacement } from './types/block.js'
 import { listKey, withUnwrap, type KeyEdit, type UnwrapAhead } from './outline-edits.js'
 
 /** A block's rows as the window shows them, whole: undefined where it holds none of them, or only some. */
@@ -40,7 +40,7 @@ export function removeEdit(row: BlockWithPlacement, unwrap?: UnwrapAhead, rowsOf
  * many as its facts count. Each list goes into `under` as it is walked.
  */
 function goesWhole(row: BlockWithPlacement, rowsOf: RowsOf | undefined, under: Map<string, readonly BlockWithPlacement[]>): boolean {
-  const held = (row.tags?.length ?? 0) > 0 || (row.propValueRefCount ?? 0) > 0 || row.placementCount !== 1 || row.referenceCount > 1
+  const held = (row.tags?.length ?? 0) > 0 || (row.propValueRefCount ?? 0) > 0 || row.placementCount !== 1 || isLinked(row)
   if (held || row.block.view?.hideDone === true) return false
   const rows = rowsOf?.(row.block.id) ?? []
   // A row read with no count holds no rows the window can vouch for.

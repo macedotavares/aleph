@@ -10,10 +10,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, splitText } from '@aleph/org'
-import { HOME_BLOCK_ID, ROOT_BLOCK_ID, formulaSourceKey, hostTimeZone } from '@aleph/shared'
+import { HOME_BLOCK_ID, ROOT_BLOCK_ID, formulaSourceKey, hostTimeZone, mergeEdit, present, removeEdit } from '@aleph/shared'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import type { SharedRoom } from '../db/shared-rows.js'
+import { HANDLERS } from '../ipc/registry.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getReferenceCount } from './block-reads.js'
 import { getChildren } from './child-rows.js'
@@ -40,6 +41,7 @@ const MINE = id(11)
 const PLAIN = id(12)
 const MY_TICKET = id(13)
 const CHART = id(14)
+const CARD = id(15)
 const ABOUT = id(30)
 const VIA = id(31)
 
@@ -54,7 +56,7 @@ const SOURCE =
   h(1, 'Root', ROOT_BLOCK_ID) +
   h(2, 'Home', HOME_BLOCK_ID) +
   h(3, 'Trip plan', TRIP) +
-  h(4, `Read ${toNotes} beside ${link(ASK, 'the question')} and [[file:assets/tides.pdf][the tides]]`, BEFORE) +
+  h(4, `Read ${toNotes} beside ${link(ASK, 'the question')} and [[file:assets/tides.pdf][the tides]] with ${link(CARD, 'the ferry card')}`, BEFORE) +
   `**** [[ref:${NOTES}][Harbour notes]]\n` +
   h(4, 'Ask about the harbour notes', ASK) +
   h(4, 'Tickets', TICKETS, fields) +
@@ -62,6 +64,7 @@ const SOURCE =
   h(3, `Mine, see ${toNotes}`, MINE) +
   h(3, 'The harbour notes are long', PLAIN) +
   h(3, 'My ticket', MY_TICKET, fields) +
+  h(3, 'Ferry card', CARD) +
   h(3, 'A line from the tide tables', CHART, ':KIND: quote\n:NOTER_PAGE: (1 . 0.5)\n:NOTER_DOCUMENT: assets/tides.pdf\n') +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'about', ABOUT, ':TYPE: free\n') +
@@ -190,5 +193,32 @@ describe('the References of a node a row of someone else’s shared node names',
     expect(changes.drain()?.refs).toContain(NOTES)
     unplace()
     expect(changes.drain()?.refs).toContain(NOTES)
+  })
+})
+
+describe('a row of the person’s that only a row of the unplaced node links to', () => {
+  const rowOf = (block: string) => present(getChildren(ctx, HOME_BLOCK_ID).find((row) => row.block.id === block))
+  /** Whether each way a merge or a delete asks lets the row go: the main process's merge, and the merge and the delete at the key. */
+  function goes(block: string) {
+    const [away, into] = [rowOf(block), rowOf(MINE)]
+    const content = `${into.block.content}${away.block.content}`
+    const merge = { into, away, content, before: into.block.content, note: null, awayRows: [], intoRows: [], at: 7 }
+    // `canMergeAway` asks this channel so (`src/services/merge-guard.test.ts`), and lets a block of one reference go.
+    const every = present(HANDLERS.get_reference_count)(ctx, { id: block, every: true }) as number
+    return { merge: every <= 1, mergeAtKey: mergeEdit(merge) !== null, removeAtKey: removeEdit(away) !== null }
+  }
+  const KEPT = { merge: false, mergeAtKey: false, removeAtKey: false }
+
+  it('counts the link for no one to see, and is kept for it as a linked row is', () => {
+    expect([refs(CARD).mentionedInTotal, rowOf(CARD).referenceCount, getReferenceCount(ctx, CARD)]).toEqual([0, 1, 1])
+    expect(goes(CARD)).toEqual(KEPT)
+    // A row nothing links to goes each way, so the answers above are the link's.
+    expect(goes(PLAIN)).toEqual({ merge: true, mergeAtKey: true, removeAtKey: true })
+  })
+
+  it('is kept while the person places the node too, its link counted', () => {
+    place()
+    expect([rowOf(CARD).referenceCount, getReferenceCount(ctx, CARD)]).toEqual([2, 2])
+    expect(goes(CARD)).toEqual(KEPT)
   })
 })

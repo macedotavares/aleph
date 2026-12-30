@@ -227,6 +227,10 @@ export interface BlockWithPlacement extends HeadingPlace {
   // shows `referenceCount - 1` (excluding the current rendering, whether
   // it's a placement or a property value).
   referenceCount: number
+  // A row of a node someone else shared, which the person hasn't placed, links
+  // to it. `referenceCount` leaves that link out, as References does, and a
+  // merge or a delete keeps the node for it all the same.
+  linkedUnseen?: true
   // An orphan (O7): untagged, in the Library, with no place outside it and
   // nothing referencing it. Set by `getChildren` on the Library's own rows;
   // absent elsewhere. The row shows an "Orphan" chip.
@@ -275,6 +279,9 @@ export interface BlockWithPlacement extends HeadingPlace {
   // (`ROW_FACTS_CAP`), which read them.
   facts?: RowFacts
 }
+
+/** Whether a link holds the row's node, one its count shows or one it leaves out: a merge and a delete keep such a node. */
+export const isLinked = (row: BlockWithPlacement): boolean => row.referenceCount > 1 || row.linkedUnseen === true
 
 /**
  * Where a field's value with no place of its own is held: the node's path,

@@ -1,4 +1,5 @@
 import { emptyRowText, FORMULA_KIND, type Block } from '@aleph/shared'
+import { everyReferenceCount } from '../lib/references-ipc.js'
 import { localDataService } from './local-data-service.js'
 
 /**
@@ -6,7 +7,8 @@ import { localDataService } from './local-data-service.js'
  * or Delete at the end of the row above it. A merge moves the text into the
  * neighbour and trashes the block, so only a block nothing else holds or
  * points at may go: no tags, no properties, no other placement, no link or
- * value pointing at it.
+ * value pointing at it. A link from an unplaced shared node's row counts here,
+ * though the count a person sees leaves it out.
  *
  * Every such block used to draw as a clone pill, which never merges. A
  * node's own row draws as the node now (docs/plans/library-home-clones.md),
@@ -15,7 +17,7 @@ import { localDataService } from './local-data-service.js'
 export async function canMergeAway(blockId: string): Promise<boolean> {
   const [renderings, references, tags, properties] = await Promise.all([
     localDataService.getRenderingCount(blockId),
-    localDataService.getReferenceCount(blockId),
+    everyReferenceCount(blockId),
     localDataService.getBlockTags(blockId),
     localDataService.getBlockProperties(blockId),
   ])

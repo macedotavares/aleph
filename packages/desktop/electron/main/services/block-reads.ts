@@ -57,15 +57,15 @@ export function getPlacementCount(ctx: Ctx, id: string): number {
  * rows (which don't get the count from a listing query) to render the
  * reference badge.
  */
-export function getReferenceCount(ctx: Ctx, id: string): number {
+export function getReferenceCount(ctx: Ctx, id: string, every = false): number {
   const { db } = ctx
   const placements = pluckGet<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', id) ?? 0
   const propRefs = fieldCount(db, id)
-  const mentions = countBlockMentions(ctx, id)
+  const mentions = countBlockMentions(ctx, id, every)
   // What References lists: its Library entry and its pin never are
   // (`batchUnlistedPlacements`), and a tag's carriers are
   // (`batchTaggedCounts`).
-  const unlisted = batchUnlistedPlacements(ctx, [id]).get(id) ?? 0
+  const unlisted = batchUnlistedPlacements(ctx, [id], every).get(id) ?? 0
   const tagged = batchTaggedCounts(ctx, [id]).get(id) ?? 0
   return placements + propRefs + mentions + tagged - unlisted
 }
