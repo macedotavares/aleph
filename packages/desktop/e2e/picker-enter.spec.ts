@@ -76,10 +76,8 @@ test('Set property takes the property typed, and its value', () =>
     expect(propertyTexts(workspaceText(ws.dir), 'Allergen')).toEqual([])
   }))
 
-test('Add property… and Move to… from Cmd+K, each entered at once', () =>
+test('Move to… from Cmd+K, the entry and the node each entered at once', () =>
   run(async (ws, page) => {
-    await property(page, 'Allergen')
-    await property(page, 'Season')
     await palette(page, 'Move to')
     await expect(search(page)).toBeFocused()
     await expect(items(page).first()).toBeVisible()

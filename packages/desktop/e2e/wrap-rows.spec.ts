@@ -34,7 +34,7 @@ test('a selection goes under a new row in its place, the caret in it, and one un
     await text(page, 'Peas').click({ modifiers: ['ControlOrMeta'] })
     await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
     await rowWithText(page, 'Beans').click({ button: 'right' })
-    await item(page, 'Put 2 blocks under a new row').click()
+    await item(page, 'Put 2 nodes under a new row').click()
     // The new row holds the caret: what is typed names it.
     await expect(page.locator('.block-editor-input:focus')).toHaveText('')
     await page.keyboard.type('Sowing')
