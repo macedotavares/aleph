@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { fromSharedText, spliceOf, toSharedText, type SharedRowText } from '@aleph/shared'
 import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { breakTextEdit, restartTextEdit } from '../services/history/index.js'
@@ -47,14 +47,22 @@ export function useSharedText(
   const inPast = useHistoryInView()
 
   // The editable can be swapped (pill mode): follow whatever the ref holds after each render.
-  useEffect(() => {
+  const follow = (early: boolean): void => {
     // A past version's rows are read from its own index, and no copy that goes on changing draws in them.
     const el = inPast ? null : ref.current
     const now = binding.current
     if (now === null && el === null) return
     if (now !== null && now.el === el && now.blockId === blockId && now.replica === replica) return
+    // Before the paint, only a row the copy holds already, which asks nothing: a row made at the key is bound in the frame it shows (SN2 step 4).
+    if (early && el !== null && !replica.holdsNow(blockId)) return
     now?.stop()
     binding.current = el === null ? null : new EditorBinding(el, blockId, replica, () => menu.current())
+  }
+  useLayoutEffect(() => {
+    follow(true)
+  })
+  useEffect(() => {
+    follow(false)
   })
   useEffect(
     () => () => {

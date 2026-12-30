@@ -81,6 +81,8 @@ export interface SharedPeople {
 export interface SharedReplica {
   /** The row `id` of a shared node, from its copy; null where it isn't shared, while the window doesn't know yet, and for a row whose text the node doesn't share. */
   row(id: string): SharedRow | null
+  /** Whether an open copy holds the row `id` now, asking nothing: a row made at the key is held from its first frame (SN2 step 4). */
+  holdsNow(id: string): boolean
   /** Called each time `row(id)` may answer differently: a copy opened, the shared nodes changed. Returns the way to stop. */
   watch(callback: () => void): () => void
   /** A node's label for a mention, from the index: undefined while it is asked, null for a node this workspace doesn't hold (D4). */
@@ -594,6 +596,12 @@ class Copies implements SharedReplica, SharedTextSteps, SharedLater {
   private readonly labelling = new Set<string>()
 
   constructor(private readonly deps: ReplicaDeps) {}
+
+  holdsNow(id: string): boolean {
+    const node = this.homes.get(id)
+    const copy = typeof node === 'string' ? this.copies.get(node) : undefined
+    return copy?.state === 'open' && copy.holds(id)
+  }
 
   row(id: string): SharedRow | null {
     const node = this.homeOf(id)
