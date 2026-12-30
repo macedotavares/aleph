@@ -329,10 +329,22 @@ describe('what a pick puts in', () => {
   it('takes the list for the word under the caret when the key comes before the caret move is heard (backlog #1995)', () => {
     type('=SUM')
     expect(keys()).toEqual(['f:SUM', 'f:SUMIF'])
-    // The arrow has moved the caret, and `selectionchange` has not arrived.
+    // The arrow has moved the caret, and `selectionchange` has not arrived. The list read again has SUBSTITUTE second, where the old one had SUMIF.
     setCursorAt(el, '=SU'.length)
+    expect(assist.key('ArrowDown', false)).toBe(true)
     expect(assist.key('Enter', false)).toBe(true)
     expect(serializeEditorDOM(el)).toBe('=SUBSTITUTE(')
+  })
+
+  it('highlights the name the caret stands in, so Enter keeps it (backlog #1998)', () => {
+    type('=SUM(1)', '=SU'.length)
+    expect(keys()?.slice(0, 3)).toEqual(['f:SUM', 'f:SUBSTITUTE', 'f:SUMIF'])
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe('=SUM(1)')
+    expect(getCursorOffset(el)).toBe('=SUM('.length)
+    // A word that names nothing whole ranks by the letters before the caret, as before.
+    type('=SUMX(1)', '=SU'.length)
+    expect(keys()?.[0]).toBe('f:SUBSTITUTE')
   })
 
   it('leaves Enter to the row when the caret has left the word before the list heard of it', () => {
@@ -908,10 +920,10 @@ describe('a formula in a sentence (FX5 2.24)', () => {
     sentence('we have {=SUM} left')
     setCursorAt(el, 12)
     inline.read(false)
-    // The caret is after "SU": SUBSTITUTE comes first, then SUM.
+    // The caret is after "SU": SUM, the name it stands in, comes first (#1998), then SUBSTITUTE.
     inline.key('ArrowDown', false)
     inline.key('Enter', false)
-    expect(serializeEditorDOM(el)).toBe('we have {=SUM(} left')
+    expect(serializeEditorDOM(el)).toBe('we have {=SUBSTITUTE(} left')
   })
 
   it('lists the functions for a word at the body’s start, anchored at the row’s offset, and a pick goes in there', () => {
