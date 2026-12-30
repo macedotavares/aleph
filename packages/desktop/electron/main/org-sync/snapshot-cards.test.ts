@@ -6,7 +6,9 @@
 // node's cards are its results. Statements stay flat from 50 cards to 500,
 // 500 cards a turn of the main process's loop give what one pass gives, and
 // the thread's write, a write with no time to wait and a quit's all carry
-// cards that stand to `snapshotProblems`.
+// cards that stand to `snapshotProblems`. A field whose formula waits until
+// writing pauses (backlog #1713) is worked out for a write with no time to
+// wait: its card says whether the new value is empty.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -16,6 +18,7 @@ import type { Database } from 'better-sqlite3'
 import {
   HOME_BLOCK_ID,
   NO_VIEW,
+  formulaCellKey,
   present,
   ROOT_BLOCK_ID,
   hostTimeZone,
@@ -29,8 +32,11 @@ import { openWorkspaceIndex } from '../open-workspace.js'
 import { DB_FILENAME } from '../db/index.js'
 import type { Ctx } from '../services/context.js'
 import { getChildren } from '../services/child-rows.js'
+import { updateBlock } from '../services/block-edits.js'
 import { FormulaKeeper } from '../services/formula-kept.js'
+import type { LateOptions } from '../services/formula-late.js'
 import { snapshotLists, snapshotListsNow } from '../services/formula-snapshot-reads.js'
+import { computedShown } from '../services/view-formulas.js'
 import { setBlockView } from '../services/views.js'
 import { loadWorkspace } from './load.js'
 import { loadSerializeData } from './serialize-data.js'
@@ -39,16 +45,20 @@ import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
 import { cardListsOf, cardsNow, cardsOf, withCards, type CardList } from './snapshot-cards.js'
 import { writeFolderText } from './test-support.js'
 import { countedAsync } from '../../../test-support/counted.js'
+import { lateClock } from '../../../test-support/late-clock.js'
 import { heading } from '../../../test-support/org-headings.js'
-import { INV1, INV2, INVOICES, LIST, PRICE, TOTAL, id } from '../../../test-support/invoice-workspace.js'
+import { INV1, INV2, INVOICES, LIST, P, PRICE, Q, TOTAL, formula, id } from '../../../test-support/invoice-workspace.js'
 
 const dirs: string[] = []
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
-/** `text` as a workspace folder with its index; with `keeper`, a formulas' keeper opened on it and settled. */
-async function opened(text: string, keeper = false): Promise<{ folder: string; index: string; db: Database; ctx: Ctx; keeper: FormulaKeeper | null }> {
+/** `text` as a workspace folder with its index; with `keeper`, a formulas' keeper opened on it and settled, its slow formulas waiting as it says. */
+async function opened(
+  text: string,
+  keeper: false | LateOptions | 'live' = false,
+): Promise<{ folder: string; index: string; db: Database; ctx: Ctx; keeper: FormulaKeeper | null }> {
   const root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-cards-'))
   dirs.push(root)
   const folder = join(root, 'w')
@@ -61,7 +71,7 @@ async function opened(text: string, keeper = false): Promise<{ folder: string; i
     zone: hostTimeZone(),
   })
   if (!open.ok) throw open.error
-  const formulas = keeper ? new FormulaKeeper() : null
+  const formulas = keeper === false ? null : new FormulaKeeper(keeper === 'live' ? {} : { late: keeper })
   const ctx: Ctx = { db: open.db, requestOrgSync: () => {}, ...(formulas === null ? {} : { formulas }) }
   if (formulas !== null) {
     formulas.open(ctx)
@@ -169,8 +179,11 @@ const RESULTS = id(25)
 
 describe('a Cards list worked out on the main process', () => {
   /** The invoices with their list and their search node laid out as Cards, showing Total, set by a formula, and Price; Invoice 1 with a cover. */
-  async function invoices(keeper = true) {
-    const text = INVOICES.replace(`:ID: ${INV1}\n`, `:ID: ${INV1}\n:COVER: [[file:assets/invoice-1.jpg]]\n`)
+  async function invoices(keeper: false | LateOptions | 'live' = 'live', total = `=${P}*${Q}`) {
+    const text = INVOICES.replace(formula(`=${P}*${Q}`), () => formula(total)).replace(
+      `:ID: ${INV1}\n`,
+      `:ID: ${INV1}\n:COVER: [[file:assets/invoice-1.jpg]]\n`,
+    )
     const open = await opened(text, keeper)
     for (const list of [LIST, RESULTS]) setBlockView(open.ctx, list, cards(undefined, [TOTAL, PRICE]))
     return open
@@ -204,6 +217,33 @@ describe('a Cards list worked out on the main process', () => {
       // The card names Total, and the node carries its value worked out.
       expect(present(snapshot.nodes[INV1]).fields).toContainEqual({ field: TOTAL, values: ['36'] })
       expect(snapshotProblems(snapshot)).toEqual([])
+    } finally {
+      writer.close()
+      open.db.close()
+    }
+  })
+
+  it('of a field whose formula waits for a pause, written with no time to wait, say what it gives now', async () => {
+    // Total: the Price up to 15, and nothing above it.
+    const open = await invoices(lateClock().late, `=IF(${P}>15; ""; ${P})`)
+    const { ctx, keeper } = open
+    const writer = writerOf(open)
+    const take = (block: string, text: string) => {
+      updateBlock(ctx, block, text, null)
+      present(keeper).take(ctx, { blocks: [block], places: [], lists: [], results: [] })
+    }
+    try {
+      // Invoice 2's Total, which no formula links alone: the cards' read is what asks for it.
+      present(keeper).valuesOf(ctx, [formulaCellKey(INV2, TOTAL)])
+      take(id(32), '13')
+      present(keeper).late.settleAll()
+      expect(computedShown(ctx, TOTAL, [INV2]).get(INV2)).toEqual(['13'])
+      take(id(32), '20')
+      expect(present(keeper).late.size).toBeGreaterThan(0)
+      expect(computedShown(ctx, TOTAL, [INV2]).get(INV2)).toEqual(['13'])
+      writer.saved()
+      writer.flush()
+      expect(present(written(open.folder).nodes[LIST]).cards?.fields?.[INV2]).toEqual([PRICE])
     } finally {
       writer.close()
       open.db.close()

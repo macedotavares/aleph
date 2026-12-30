@@ -78,8 +78,8 @@ export const EMPTY: FormulaValue = { kind: 'empty' }
 export interface KeeperReads {
   /** A node's cell, read once and kept until a change set names it. */
   cell(ctx: Ctx, node: string): Cell | null
-  /** A formula's result for a world reading it, a list's summary for one whose result is a list (FX6, D20): pending travels by `world.pending`. */
-  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaResult
+  /** A formula's result for a world reading it, a list's summary for one whose result is a list (FX6, D20): pending travels by `world.pending`; for a window's read (`kept`), the kept value of one that waits for a pause (#1713). */
+  resultFor(ctx: Ctx, id: string, world: { pending: boolean; kept?: boolean }): FormulaResult
   /** The items of the formula `id`, whose result is a list, for the formula `world` works out (FX6, D15); null for a cycle or a read still out. */
   itemsFor(ctx: Ctx, id: string, world: Evaluating): FormulaList | null
   /** The list of a node's rows, kept, read now when no formula read it yet; a list read from the graph by its source's key (FX6, D13). */
@@ -88,6 +88,8 @@ export interface KeeperReads {
   rowsBeing(ctx: Ctx, list: KeptList, id: string): readonly number[]
   isFormula(node: string): boolean
   fact(id: string): KeptFormula | undefined
+  /** `fact`, one that waits for a pause worked out first (#1713). */
+  factNow(id: string): KeptFormula | undefined
   /** The workspace's decimal mark. */
   decimalMark(): '.' | ','
   /** A node's cell as the keeper holds it, read nowhere; undefined for one it doesn't hold. */
@@ -126,6 +128,8 @@ export class Evaluating implements FormulaWorld, FieldWorld {
   /** The lists read whole: the others were read up to the formula's place (ABOVE). */
   readonly whole: Set<string>
   private stillOut = false
+  /** A window's read of a value: a formula that waits for a pause gives the value it keeps, and is not worked out for it (#1713). */
+  kept = false
   /** THIS's slots, read with a cell's evaluation (FX4 step 7): none kept. */
   slots: ReadonlyMap<string, Slot> | null = null
   /** The list whose rows were handed out last: a row named by a number is its row. */
@@ -640,6 +644,8 @@ export interface Transient {
   readonly loops: ReadonlySet<string>
   /** The cells being worked out for the preview, innermost last: met again, a cycle (FX4). */
   readonly cells: Set<string>
+  /** Whether the formulas read that wait for a pause give the values they keep: a picker's list. Any other read has them worked out first (#1713). */
+  readonly kept: boolean
 }
 
 /**
@@ -692,9 +698,13 @@ export class Previewing extends Evaluating {
     return kept === undefined ? (this.node(id)?.cell ?? null) : kept
   }
 
+  private factOf(id: string): KeptFormula | undefined {
+    return this.t.kept ? this.keeper.fact(id) : this.keeper.factNow(id)
+  }
+
   protected override formula(id: string): FormulaResult {
     if (this.t.loops.has(id)) return CYCLE
-    const fact = this.keeper.fact(id)
+    const fact = this.factOf(id)
     if (fact === undefined) return EMPTY
     if ('pending' in fact) {
       this.pending = true
@@ -780,7 +790,7 @@ export class Previewing extends Evaluating {
   /** A cell: the kept one's value, or worked out for the preview alone, a cell met again on its way a cycle. */
   override cellValue(key: string): FormulaValue {
     if (this.t.loops.has(key) || this.t.cells.has(key)) return CYCLE
-    const fact = this.keeper.fact(key)
+    const fact = this.factOf(key)
     if (fact !== undefined && !('pending' in fact)) return oneValue(fact.value)
     const parsed = this.keeper.columnOf(this.ctx, key)
     const holder = cellKeyParts(key)?.holder

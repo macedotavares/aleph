@@ -53,11 +53,11 @@ Showing 50 of 1151, most imported first.
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
+- `FormulaResult` (type) packages/shared/src/types/formula.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 15 files
-- `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `PublishingResult` (type) packages/shared/src/types/publishing.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 14 files
@@ -147,9 +147,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2266, most imported first.
+Showing 60 of 2274, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 177 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 178 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 177 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 64 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
@@ -163,10 +163,10 @@ Showing 60 of 2266, most imported first.
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
+- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
-- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files

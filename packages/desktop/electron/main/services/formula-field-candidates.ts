@@ -170,6 +170,7 @@ export async function formulaFieldAnswer(
           ctx,
           [holder],
           ranked.map((d) => d.id),
+          true,
         )[0]
   return {
     fields: ranked.map((d, i): FormulaFieldCandidate => {
