@@ -2,8 +2,8 @@
 // network.md, rules 21, 22 and 25), in one place so the windows and the tests
 // read them alike.
 
-import type { MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
-import { namesInWords } from './name-words.js'
+import type { MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, SharedEnding, SharedNodeDetails } from '@aleph/shared'
+import { cutName, namesInWords } from './name-words.js'
 import { relayHost, shareFailure } from './sharing-words.js'
 
 const ROLE_WORDS = { edit: 'can edit', view: 'can view' } as const
@@ -47,6 +47,81 @@ export const withMeLine = (node: SharedNodeDetails): string => `${ownerName(node
 
 /** The toast when the owner took away the right to edit while this person's caret was in the node. */
 export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(node)} changed what you can do here. You can view this node now, not edit it.`
+
+/** A node by its name inside a sentence, "this node" for one with none. */
+const nodeInWords = (title: string): string => (title === '' ? 'this node' : cutName(title))
+/** The same at a sentence's start. */
+const nodeFirst = (title: string): string => (title === '' ? 'This node' : cutName(title))
+
+/** Under the title of a copy this person keeps of a node no longer shared with them (docs/plans/network.md, rule 19). */
+const NO_LONGER_SHARED = 'No longer shared'
+export const endedLine = (ended: SharedEnding): string => (ended.ownerName === undefined ? NO_LONGER_SHARED : `${ended.ownerName} · ${NO_LONGER_SHARED}`)
+/** The toast when a node stops being shared with this person while their Aleph runs. */
+export const endedToast = (title: string): string => `${nodeFirst(title)} is no longer shared with you. Your copy stays as it is now.`
+
+export const STOP_SHARING_BUTTON = 'Stop sharing…'
+export const LEAVE_BUTTON = 'Leave…'
+export const removePerson = (name: string): string => `Remove ${name}`
+
+/** What the question before a node's sharing ends says, and the toast once it has (docs/plans/network.md, rules 18 to 20). */
+interface EndingWords {
+  title: string
+  body: string[]
+  confirm: string
+  done: string
+}
+
+/** What the people who lose the node keep, in the plan's words: "Bea keeps a copy as it is now. Later changes stop reaching them." */
+function whatTheyKeep(names: readonly string[]): string {
+  const keep = names.length === 1 ? `${namesInWords(names)} keeps a copy` : `${namesInWords(names)} each keep a copy`
+  return `${keep} as it is now. Later changes stop reaching them.`
+}
+
+/** `others` are the people in the node beside its owner, by name. */
+export function endingWords(how: 'remove' | 'stop' | 'delete' | 'leave', title: string, others: readonly string[], owner: string): EndingWords {
+  const node = nodeInWords(title)
+  if (how === 'remove')
+    return {
+      title: `Remove ${namesInWords(others)} from ${node}?`,
+      body: [whatTheyKeep(others)],
+      confirm: 'Remove',
+      done: `Removed ${namesInWords(others)} from ${node}`,
+    }
+  if (how === 'leave')
+    return {
+      title: `Leave ${node}?`,
+      body: [
+        'You keep a copy as it is now, to read and to copy from. Later changes stop reaching you.',
+        `Undo can’t take you back. ${owner} can share the node with you again.`,
+      ],
+      confirm: 'Leave',
+      done: `Left ${node}`,
+    }
+  const nobody = 'Nobody else is in this node yet. Its invitation links stop working.'
+  if (how === 'stop')
+    return {
+      title: `Stop sharing ${node}?`,
+      body: [others.length === 0 ? nobody : whatTheyKeep(others), 'The node stays in your notes. Undo shares it again.'],
+      confirm: 'Stop sharing',
+      done: `Stopped sharing ${node}`,
+    }
+  return {
+    title: `Delete ${node}?`,
+    body: [
+      others.length === 0 ? `Deleting this node stops sharing it. ${nobody}` : `Deleting this node stops sharing it. ${whatTheyKeep(others)}`,
+      'The node goes to the Trash. Undo brings it back and shares it again.',
+    ],
+    confirm: 'Delete and stop sharing',
+    done: `Deleted ${node} and stopped sharing it`,
+  }
+}
+
+/** Why a node's sharing didn't end. */
+export function endingFailure(reason: NetworkFailure): string {
+  if (reason === 'not-owner') return 'Only the node’s owner can do that.'
+  if (reason === 'not-found') return 'This node is no longer shared.'
+  return 'That didn’t work. Try again.'
+}
 
 /** Network's line while the relay is out of reach. */
 export const relayAwayLine = (relay: string): string =>

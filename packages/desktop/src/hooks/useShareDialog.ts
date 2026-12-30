@@ -145,6 +145,8 @@ export interface ShareWindow {
   canCopy: boolean
   copy: () => void
   cancel: (invitation: string) => void
+  /** How this person ends the node's sharing from here: its owner, on a computer that holds its key, stops it, and anyone else in it leaves. Null for a node not shared, or still on its way. */
+  ends: 'stop' | 'leave' | null
 }
 
 /** What the window reads of the node and of the person, again at each change of sharing. */
@@ -450,5 +452,12 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
     canCopy,
     copy,
     cancel,
+    ends: endsBy(node, waiting !== null),
   }
+}
+
+function endsBy(node: SharedNodeDetails | null, waiting: boolean): 'stop' | 'leave' | null {
+  if (node === null || waiting) return null
+  if (node.owner !== node.you) return 'leave'
+  return node.keyed ? 'stop' : null
 }

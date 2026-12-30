@@ -315,12 +315,16 @@ export const SHARED_NOT_YET = 'A shared node can’t take this change yet. You c
 /** What any change says to a member who can only view. */
 export const SHARED_VIEW_ONLY = 'You can view this node. Its owner can let you edit it.'
 /**
- * What a delete of a shared node itself says, to its owner and to a member
- * alike (docs/plans/network.md, rule 20; backlog #2229). The owner's delete
- * stops sharing the node, and a member's takes their last place of it away,
- * which is leaving it: neither is built before SN4 step 3.
+ * What a delete of a shared node itself says where it can't go
+ * (docs/plans/network.md, rule 20; backlog #2229). The owner's delete of the
+ * node on its own stops sharing it, after a question in the window
+ * (`NetworkAction`, `stop`), so the owner reads this for a selection that
+ * holds the node among other rows. A member's delete would take their last
+ * place of it away, which waits for a node no file holds
+ * (docs/plans/network-1-people.md, section 5): they leave the node.
  */
-export const SHARED_NODE_STAYS = 'A shared node can’t be deleted yet. Aleph can’t stop sharing a node or leave one until a later version.'
+export const SHARED_NODE_STAYS =
+  'A shared node can’t be deleted here. Its owner deletes it on its own, which stops sharing it. Someone it’s shared with leaves it: Share… in its menu, then Leave….'
 /**
  * What any change says in a copy of a node that is no longer shared with this
  * person (docs/plans/network.md, rule 19): its owner took them out or stopped
@@ -338,6 +342,8 @@ export interface SharedEnding {
   title: string
   /** Who shared it, null where the index never learned. */
   owner: PublicKeyHex | null
+  /** Their name as their card in the node gave it when the sharing ended; absent where it gave none. */
+  ownerName?: string
 }
 
 /** What a window shows of one shared node. */

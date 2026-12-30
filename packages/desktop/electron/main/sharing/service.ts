@@ -888,7 +888,7 @@ export class SharingService {
     if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [], ended: [] }
     const { attached, ctx } = ready
     const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
-    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: endedNodes(ctx.db) }
+    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list(ctx) }
   }
 
   /**

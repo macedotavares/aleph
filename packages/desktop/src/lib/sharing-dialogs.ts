@@ -1,13 +1,20 @@
 // Which of the sharing windows is open (docs/plans/shared-node.md, step 9): a
 // row's menu and the palette open Share…, the palette and an aleph://join link
-// open Join. One at a time, drawn by `components/SharingDialogs.tsx`, which is
+// open Join, and a question stands before a node's sharing ends. One at a time, drawn by `components/SharingDialogs.tsx`, which is
 // mounted once, so a row that scrolls away takes no window with it.
 
 import { useSyncExternalStore } from 'react'
+import type { PublicKeyHex } from '@aleph/shared'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { openPublish } from './publish-open.js'
 
-export type SharingDialog = { kind: 'share'; node: string } | { kind: 'join'; link: string }
+/** A question before a node's sharing ends, in part or whole (`components/EndSharingDialog.tsx`). */
+export type EndingAsked =
+  | { how: 'delete' | 'stop' | 'leave'; node: string }
+  /** `name` is the person's as the Share window showed it. */
+  | { how: 'remove'; node: string; person: PublicKeyHex; name: string }
+
+export type SharingDialog = { kind: 'share'; node: string } | { kind: 'join'; link: string } | ({ kind: 'end' } & EndingAsked)
 
 let current: SharingDialog | null = null
 const listeners = new Set<() => void>()
@@ -36,6 +43,11 @@ export const openShare = (node: string): void => {
 /** Opens Join, its field holding `link` when the person opened one. The link is a secret: nothing logs or keeps it. */
 export const openJoin = (link = ''): void => {
   show({ kind: 'join', link })
+}
+
+/** Asks before a node's sharing ends: a person taken out, the node left, its sharing stopped, or the node deleted by its owner. */
+export const openEnding = (asked: EndingAsked): void => {
+  show({ kind: 'end', ...asked })
 }
 
 export const closeSharingDialog = (): void => {

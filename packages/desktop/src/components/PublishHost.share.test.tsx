@@ -49,7 +49,7 @@ function stand({ identity = READY_VIEW, accounts = [], held = null, away = false
       return Promise.resolve({ ok: true })
     },
     onSharingChanged: (callback: (state: unknown) => void) => {
-      callback({ nodes: shared, joins: [], requests: [], people: [] })
+      callback({ nodes: shared, joins: [], requests: [], people: [], ended: [] })
       return () => undefined
     },
     publishedState: () => Promise.resolve(published()),

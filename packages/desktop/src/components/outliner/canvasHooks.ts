@@ -39,7 +39,7 @@ import { IS_MAC, isMacContextClick, isModKey, typesCharacter } from '../../lib/k
 import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
 import { rememberCopied } from '../../lib/plain-paste.js'
 import { ringRowBell } from '../../lib/row-bell.js'
-import { ringIfRefused } from '../../lib/shared-lock.js'
+import { ringOrGoOn } from '../../lib/shared-delete.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
@@ -532,7 +532,7 @@ export function useSelectionActions(
         })
       }
       if (libraryRows.length === 0) {
-        await ringIfRefused(run(), () => topMostSelected(model, keys).find((r) => r.el !== null)?.el)
+        await ringOrGoOn(run(), renderings, () => topMostSelected(model, keys).find((r) => r.el !== null)?.el)
         return
       }
       await requestDissolveRef.current(

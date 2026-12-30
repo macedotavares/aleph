@@ -62,13 +62,15 @@ describe('a selection’s delete that holds a shared node', () => {
 
 describe('a delete of a shared node', () => {
   it('answers refused, with the toast saying why, and throws nothing', async () => {
-    vi.stubGlobal('aleph', { invoke: () => Promise.reject(refusal(SHARED_NODE_STAYS)) })
+    vi.stubGlobal('aleph', { invoke: () => Promise.reject(refusal(SHARED_NODE_STAYS)), onSharingChanged: () => () => {} })
     const onDeleted = vi.fn()
     const ring = vi.fn()
     const { result } = renderHook(() => useDeleteRendering(onDeleted, ring))
     await expect(result.current.deleteRendering(TRIP)).resolves.toBe('refused')
     expect(ring).toHaveBeenCalledTimes(1)
-    expect(currentToast()?.text).toBe('A shared node can’t be deleted yet. Aleph can’t stop sharing a node or leave one until a later version.')
+    expect(currentToast()?.text).toBe(
+      'A shared node can’t be deleted here. Its owner deletes it on its own, which stops sharing it. Someone it’s shared with leaves it: Share… in its menu, then Leave….',
+    )
     expect(onDeleted).not.toHaveBeenCalled()
   })
 

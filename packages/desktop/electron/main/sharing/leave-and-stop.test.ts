@@ -86,6 +86,24 @@ describe('Bea leaves the trip plan', () => {
     await until('Bea’s computer has nothing left to send', async () => (await b2.service.owed()) === 0)
   })
 
+  it('names Ana on the copy, and Bea’s delete of the copy sends it to the Trash as a node of her own', async () => {
+    const { a, b } = await trio(scene)
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect((await b.service.state()).ended).toEqual([{ node: TRIP, title: 'Trip plan', owner: live(a).state.owner, ownerName: 'Ana Lima' }])
+    // The copy alone goes, by the same action the owner's delete takes. Stopping what isn't shared is nothing to do.
+    expect(await b.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: false, reason: 'not-found' })
+    expect(await b.service.network({ do: 'stop', node: TRIP, trash: true })).toEqual({ ok: true, node: TRIP })
+    expect(inTrash(b, TRIP)).toBe(true)
+    expect(heldAs(b)).toBeNull()
+    expect(sharedRows(b)).toEqual([])
+    expect((await b.service.state()).ended).toEqual([])
+    await until('Ana reads that Bea left', () => membersOf(a) === 2)
+    // Out of the Trash it is a node of Bea's own, which takes her changes.
+    HANDLERS['restore_block']?.(b.ctx, { blockId: TRIP })
+    HANDLERS['update_block']?.(b.ctx, { id: FERRY, content: 'Book the late ferry', blockType: null })
+    expect(b.text(FERRY)).toBe('Book the late ferry')
+  })
+
   it('is not for the owner, who stops sharing the node', async () => {
     const { a } = await trio(scene)
     expect(await a.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: false, reason: 'is-owner' })

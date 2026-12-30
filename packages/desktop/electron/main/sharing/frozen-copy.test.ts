@@ -48,7 +48,7 @@ async function expectFrozen(b: Member, rows: string[]): Promise<void> {
   expect(heldAs(b)).toEqual({ state: 'ended', role: 'view' })
   expect(sharedRows(b)).toEqual(rows)
   expect(existsSync(nodeDir(b.indexDir, TRIP))).toBe(false)
-  expect((await b.service.state()).ended).toEqual([{ node: TRIP, title: 'Trip plan', owner: scene.members[0]?.actor.person }])
+  expect((await b.service.state()).ended).toEqual([{ node: TRIP, title: 'Trip plan', owner: scene.members[0]?.actor.person, ownerName: 'Ana Lima' }])
   expect(await b.service.awaited()).toEqual([])
 }
 

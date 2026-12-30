@@ -17,13 +17,14 @@
 // their answer was never in their workspace, and goes whole. The room stays in the index, so each start asks the
 // relay once, and a node shared with them again goes live as one found in the files does (`manifest.ts`).
 
-import { makeMemberRemoval } from '@aleph/identity'
-import type { NetworkAnswer, NetworkFailure, PublicKeyHex } from '@aleph/shared'
+import { checkSignedProfile, makeMemberRemoval } from '@aleph/identity'
+import type { NetworkAnswer, NetworkFailure, PublicKeyHex, SharedEnding } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { moveHomeFromShared } from '../services/shared-home.js'
 import { trashBlock } from '../services/trash.js'
 import { asSharing } from '../services/shared-guard.js'
-import { markEnded, removeManifest } from './manifest.js'
+import { endedNames, keepEndedName } from './ended-names.js'
+import { endedNodes, markEnded, removeManifest } from './manifest.js'
 import { membersNow, timeOver, type EndingAction } from './network.js'
 import { removeNodeFiles } from './node-store.js'
 import type { LiveNode } from './node.js'
@@ -31,6 +32,14 @@ import { Outbox } from './outbox.js'
 import type { RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
 import { removeMembers } from './removal.js'
+
+/** The owner's name on the card they signed in the node's document, null where it holds none that checks. */
+function ownerNameOf(node: LiveNode): string | null {
+  const card = node.document.members().get(node.state.owner)
+  if (card === undefined) return null
+  const check = checkSignedProfile(card, { removals: [] })
+  return check.ok && check.author === node.state.owner ? (card.profile.name ?? null) : null
+}
 
 /** What the endings need of the service that holds the nodes. */
 export interface EndingsHost {
@@ -89,6 +98,8 @@ export class Endings {
     if (!host.release(node)) return
     const kept = node.state.stage === 'open' && node.state.waiting !== true
     const ctx = host.ctx()
+    const dir = host.indexDir()
+    if (kept && dir !== null) keepEndedName(dir, node.id, ownerNameOf(node))
     await node.stop(kept && ctx !== null)
     if (kept && ctx !== null) markEnded(ctx.db, node.id)
     removeNodeFiles(node.dir)
@@ -121,7 +132,7 @@ export class Endings {
   private async stop(id: string, trash: boolean): Promise<NetworkAnswer> {
     const { host } = this
     const node = host.nodes().get(id)
-    if (node === undefined) return refused('not-found')
+    if (node === undefined) return trash ? this.discard(id) : refused('not-found')
     const seed = node.keys.node
     const ctx = host.ctx()
     if (seed === null || node.state.owner !== node.host.actor.person) return refused('not-owner')
@@ -149,6 +160,37 @@ export class Endings {
     host.unused(node.state.relay)
     host.changed()
     return { ok: true, node: id }
+  }
+
+  /**
+   * A copy this person kept of a node no longer shared with them goes to the Trash: it is theirs, and shared with
+   * nobody. Its rows are their own from here, so out of the Trash it is a node of theirs.
+   */
+  private async discard(id: string): Promise<NetworkAnswer> {
+    const { host } = this
+    const ctx = host.ctx()
+    if (ctx === null || !endedNodes(ctx.db).some(({ node }) => node === id)) return refused('not-found')
+    await this.write(ctx, () => {
+      moveHomeFromShared(ctx, id)
+      trashBlock(ctx, id)
+    })
+    const [folder, dir] = [host.deps().folder(), host.indexDir()]
+    if (folder !== null) removeManifest(folder, id, host.deps().writesFiles())
+    if (dir !== null) keepEndedName(dir, id, null)
+    host.changed()
+    return { ok: true, node: id }
+  }
+
+  /** The copies this person keeps of nodes no longer shared with them, each with its author's name where one was kept. */
+  list(ctx: Ctx): SharedEnding[] {
+    const ended = endedNodes(ctx.db)
+    const dir = this.host.indexDir()
+    if (ended.length === 0 || dir === null) return ended
+    const names = endedNames(dir)
+    return ended.map((one) => {
+      const ownerName = names[one.node]
+      return ownerName === undefined ? one : { ...one, ownerName }
+    })
   }
 
   /** `change` as one write of the index, as no window and with the shared node's guard lifted, in its turn of the workspace's write line. */

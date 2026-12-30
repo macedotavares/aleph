@@ -29,6 +29,7 @@ import { graphNodeOf } from './useGraphMembership.js'
 import { insideSharedNode } from './useShareState.js'
 import { identityAvailable } from '../services/identity-service.js'
 import { openShare } from '../lib/sharing-dialogs.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
 import { openPublish } from '../lib/publish-open.js'
 import { publishedCalls, usePublishedState, usePublishingOn } from './usePublished.js'
@@ -257,7 +258,8 @@ export function useBlockMenuActions(
       if (!identityAvailable() || protectedBlock || ANCHOR_BLOCK_IDS.has(blockId)) return undefined
       // Not known yet counts as a day: the answer is read as the row mounts.
       if (calendar !== false || isTag || (definitionTypes?.has(blockId) ?? false)) return undefined
-      if (CONTAINER_KINDS.includes(blockKind as BlockKind) || insideSharedNode(blockId)) return undefined
+      // A copy of a node no longer shared with this person is someone else's node: it isn't theirs to share.
+      if (CONTAINER_KINDS.includes(blockKind as BlockKind) || insideSharedNode(blockId) || windowSharedNodes().endedOf(blockId) !== undefined) return undefined
       return () => { openShare(blockId) }
     },
     // Every block, a section's anchor included: its link opens its page.

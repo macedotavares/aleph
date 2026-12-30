@@ -36,6 +36,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'renameTag':
         blocks.add(c.blockId)
         break
+      case 'endSharing':
+        blocks.add(c.node)
+        break
       case 'renameAsset':
         for (const id of c.blocks) blocks.add(id)
         break

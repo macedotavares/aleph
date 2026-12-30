@@ -16,7 +16,7 @@ Showing 50 of 1232, most imported first.
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 80 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 82 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -48,7 +48,7 @@ Showing 50 of 1232, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
-- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 19 files
+- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
@@ -122,10 +122,10 @@ Showing 25 of 134, most imported first.
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 14 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 11 files
+- `checkSignedProfile` (function) packages/identity/src/profile.ts, 8 files
 - `isRecord` (function) packages/identity/src/shapes.ts, 8 files
 - `signAs` (function) packages/identity/src/statements.ts, 8 files
 - `signingBytes` (function) packages/identity/src/shapes.ts, 8 files
-- `checkSignedProfile` (function) packages/identity/src/profile.ts, 7 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
 - `roleOf` (function) packages/identity/src/shared-node.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2459, most imported first.
+Showing 60 of 2461, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 190 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
@@ -277,24 +277,24 @@ Showing 60 of 2459, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2592, most imported first.
+Showing 60 of 2609, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 61 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 56 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 41 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 31 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 34 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 22 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 21 files
+- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
-- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 19 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
@@ -312,6 +312,7 @@ Showing 60 of 2592, most imported first.
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
@@ -331,11 +332,10 @@ Showing 60 of 2592, most imported first.
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 11 files
+- `Command` (type) packages/desktop/src/services/history/types.ts, 10 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
-- `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files

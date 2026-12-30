@@ -16,6 +16,7 @@ import {
   recordDissolveLibraryNode,
 } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { deleteGoesOn } from '../lib/shared-delete.js'
 import { toastSharedLock } from '../lib/shared-lock.js'
 import { useLibraryDissolve } from './useLibraryDissolve.js'
 import { Button } from '../components/buttons/Button.js'
@@ -48,9 +49,11 @@ export interface RenderingToDelete {
  *   next sync. That destroys something the user cannot see from here, so it
  *   asks first, through the dialog this hook returns.
  *
- * - A shared node stays until its sharing can be stopped (backlog #2229):
- *   the main process refuses the delete, the toast says why, and
- *   `onRefused` rings the surface's row or title.
+ * - A shared node's delete is refused by the main process (backlog #2229).
+ *   Its owner is then asked, since deleting it stops sharing it, and a copy
+ *   of a node no longer shared goes to the Trash (`lib/shared-delete.ts`).
+ *   For anyone else the toast says why, and `onRefused` rings the surface's
+ *   row or title.
  *
  * `deleteRendering` resolves `'deleted'` once the delete has landed,
  * `'confirming'` when it opened a dialog, or `'refused'` when a shared node
@@ -94,6 +97,8 @@ export function useDeleteRendering(onDeleted?: () => void, onRefused?: () => voi
         await maybeCollapseWrapper(r.parentBlockId, r.parentPlacementId, r.grandparentBlockId, bump)
       }, r.blockId)
     } catch (err) {
+      // A shared node its owner deletes asks first, and a copy of one no longer shared goes (`lib/shared-delete.ts`).
+      if (deleteGoesOn(err, r.blockId)) return 'confirming'
       // why: a shared node's refusal is an answer, shown as its toast; any other failure is the caller's.
       if (!toastSharedLock(err)) throw err
       refusedRef.current?.()
