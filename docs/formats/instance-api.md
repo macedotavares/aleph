@@ -921,6 +921,10 @@ older than 17.0, or on a Node older than 24.
   check and the signer's removal. N5 decides whether to follow a release's
   `moved_to`, how a domain that serves a static well-known file names its
   instance, and what is cached.
+- **The inbox in the app.** The instance takes invitations and serves them, and the
+  desktop app leaves none and reads none yet. Until it does, a share reaches a person
+  through the relay of their own instance
+  ([shared-node.md](shared-node.md), Not yet).
 - **An invitation that ends by itself.** An invitation stays in an inbox until
   the person or its sender deletes it, or the person leaves the instance.
 - **The sender's handle, checked by the instance.** The instance keeps the
