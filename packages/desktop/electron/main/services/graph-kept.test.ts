@@ -5,7 +5,10 @@
 // trash emptied, values that live only in their field and what links to them,
 // a fixed field's options), the graph its log keeps equals a projection of the whole
 // index, node for node and edge for edge, its chunks equal its rows, and a
-// window's copy, opened once and kept by the change sets, equals them.
+// window's copy, opened once and kept by the change sets, equals them. A
+// second walk shares two nodes, gives one to someone else, and pins, places
+// and takes it out, so the graph leaves that node out and draws it again
+// (docs/plans/network-1-people.md, 1b.3).
 //
 // Both sides of that comparison start from `projectGraph`: the keeper's first
 // build runs it, so a change to what it draws, made alike on both sides,
@@ -25,7 +28,7 @@ import type { Database } from 'better-sqlite3'
 import { present, type GraphDelta } from '@aleph/shared'
 import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
 import { DAY_ROW, DONE, HOME, OPTIONS, SOURCE, STEP, TAGS, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
-import { SCENARIOS } from '../../../test-support/scenarios.js'
+import { SCENARIOS, SHARED_SCENARIOS, THEIRS_SCENARIOS, withSharing } from '../../../test-support/shared-scenarios.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 import { ChangeSets } from '../change-sets.js'
@@ -317,7 +320,7 @@ describe('the kept graph', () => {
     expect(takeGraphDelta(db)).toEqual({ nodes: [], edges: [], labels: [], tags: [], whole: true })
   })
 
-  for (const [name, run] of SCENARIOS) {
+  for (const [name, run] of [...SCENARIOS, ...SHARED_SCENARIOS, ...THEIRS_SCENARIOS]) {
     it(`follows the writes: ${name}`, () => {
       const { ctx, check } = session()
       const steps: string[] = []
@@ -507,6 +510,29 @@ describe('the kept graph', () => {
     buildGraph(db)
     expect(placesById(db)).toEqual(places)
   })
+
+  it('follows a random walk of 1,000 steps that shares two nodes, gives one to someone else, and pins, places and takes it out (1b.3)', async () => {
+    const { ctx, check, reopened } = session()
+    const walk = withSharing(ctx, walkOps(ctx, seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x1b3))))
+    const seen = { unplaced: false, placedAgain: false }
+    const unplaced = () => db.prepare('SELECT EXISTS (SELECT 1 FROM graph_unplaced)').pluck().get() === 1
+    check('before the walk')
+    for (walk.at.n = 0; walk.at.n < 1000; walk.at.n++) {
+      if (walk.at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+      try {
+        walk.pick(walk.ops)()
+      } catch (err) {
+        // A refused step writes nothing; the graph's log refusing a write is a bug.
+        if (((err as { message?: string }).message ?? '').includes('graph_')) throw err
+      }
+      check(`step ${walk.at.n}`)
+      if (unplaced()) seen.unplaced = true
+      else if (seen.unplaced) seen.placedAgain = true
+    }
+    expect(walk.shared()).toBe(2)
+    expect(reopened.n).toBe(0)
+    expect(seen).toEqual({ unplaced: true, placedAgain: true })
+  }, 180_000)
 
   // A drag's save and the layout's at its end, before any settle: each an
   // upsert, whose conflict clause a trigger's own gives way to. A log row

@@ -18,6 +18,7 @@ import { statement } from '../db/statements.js'
 import { type Ctx } from './context.js'
 import { dayIso } from './calendar-blocks.js'
 import { DATE_FIELD_SQL } from './date-values.js'
+import { unplacedBlocks, unplacedNodes } from './shared-placed.js'
 
 const NODE_LABEL_MAX_CHARS = 80
 
@@ -139,6 +140,8 @@ export interface GraphProjection {
   days: Map<string, string>
   /** Each value that lives only in its field, with the rows holding it (`drawnAs`). */
   folded: Map<string, string[]>
+  /** The nodes someone else shared that the person hasn't placed: every block of theirs is left out with them. */
+  unplaced: ReadonlySet<string>
 }
 
 /**
@@ -242,6 +245,10 @@ export function projectGraph(conn: Database, joins?: Joins): GraphProjection {
   for (const row of statement(conn, 'SELECT block_id FROM trash').all() as TrashRow[]) {
     trashed.add(row.block_id)
   }
+  // A node someone else shared that the person hasn't placed is left out with every block of it, as the files leave
+  // them out (docs/plans/network-1-people.md, 1b.3); the rule for one block asks `hidden` (`./graph-rule.ts`).
+  const unplaced = unplacedNodes(conn)
+  const left = unplacedBlocks(conn, unplaced)
 
   // Collect tagged block_ids and the tags they wear.
   const blockFirstTag = new Map<string, string>()
@@ -257,7 +264,7 @@ export function projectGraph(conn: Database, joins?: Joins): GraphProjection {
       .prepare('SELECT block_id, tag FROM block_tags ORDER BY block_id ASC, tag ASC')
       .all() as BlockTagRow[]
     for (const { block_id: blockId, tag } of rows) {
-      if (isAnchor(blockId) || trashed.has(blockId)) {
+      if (isAnchor(blockId) || trashed.has(blockId) || left.has(blockId)) {
         continue
       }
       if (!blockFirstTag.has(blockId)) {
@@ -312,6 +319,7 @@ export function projectGraph(conn: Database, joins?: Joins): GraphProjection {
   const rawEdgeSet = new Set<string>()
   const rawJoins: Joins = new Map()
   const link = (owner: string, target: string, by: string | null): void => {
+    if (left.has(owner) || left.has(target)) return
     const pair = pairKey(owner, target)
     rawEdgeSet.add(pair)
     if (joins !== undefined) joinedBy(rawJoins, pair, [by])
@@ -410,6 +418,8 @@ export function projectGraph(conn: Database, joins?: Joins): GraphProjection {
       owner !== target &&
       !trashed.has(owner) &&
       !trashed.has(target) &&
+      !left.has(owner) &&
+      !left.has(target) &&
       // Both endpoints must reference real blocks we have content for.
       // (Targets of inline `[[id:…]]` to non-existent blocks are
       // already filtered above; this also drops clone edges to
@@ -435,7 +445,7 @@ export function projectGraph(conn: Database, joins?: Joins): GraphProjection {
     blockNodeIds.add(a)
     blockNodeIds.add(b)
   }
-  return { blockFirstTag, tagSet, supertagEdges, linkEdges, blockNodeIds, days, folded }
+  return { blockFirstTag, tagSet, supertagEdges, linkEdges, blockNodeIds, days, folded, unplaced }
 }
 
 /** Whether a day's heading names it as every other surface does ("Friday, 25 September"). */

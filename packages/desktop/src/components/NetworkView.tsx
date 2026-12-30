@@ -10,7 +10,9 @@
 // me, and opening it is the only word it needs.
 //
 // Its states: nothing shared (a line under each heading that says what shows
-// there), the relay out of reach (a line, after a second), and the key locked
+// there), the relay out of reach (a line, after a second), the person's own
+// instance out of reach (a line beside it, once a read of their inbox found
+// so, since what is shared with them waits there unseen), and the key locked
 // (`UnlockLine`). Each list draws only while it holds something, but With me
 // and By me, which say what they are for.
 
@@ -33,6 +35,7 @@ import {
   WITH_ME,
   WITH_ME_EMPTY,
   fullHandle,
+  inboxAwayLine,
   personName,
   relayAwayLine,
   requestNote,
@@ -129,6 +132,11 @@ export function NetworkView() {
       {page.away !== null && (
         <p className="network-about" role="status">
           {relayAwayLine(page.away)}
+        </p>
+      )}
+      {page.inboxAway !== null && (
+        <p className="network-about" role="status">
+          {inboxAwayLine(page.inboxAway)}
         </p>
       )}
       <OutlinerShell collapseStorageKey="network" defaultCollapsed hoistedBlockId={SHARED_BLOCK_ID} className="outliner network-outline">

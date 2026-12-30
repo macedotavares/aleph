@@ -31,11 +31,12 @@ import {
   setRawForRecord,
 } from './record.js'
 
-const mocks = vi.hoisted(() => ({ bump: vi.fn(), flush: vi.fn(), touched: vi.fn(), stays: vi.fn() }))
+const mocks = vi.hoisted(() => ({ bump: vi.fn(), flush: vi.fn(), touched: vi.fn(), stays: vi.fn(), takenOut: vi.fn() }))
 vi.mock('../data-version-bridge.js', () => ({ bridgeBump: mocks.bump }))
 vi.mock('./text-edit-coalesce.js', () => ({ flushTextEdit: mocks.flush }))
 vi.mock('../../lib/undo-mark.js', () => ({ markTouched: mocks.touched }))
 vi.mock('../../lib/stays-in-library.js', () => ({ announceStaysInLibrary: mocks.stays }))
+vi.mock('../../lib/taken-out.js', () => ({ announceTakenOut: mocks.takenOut }))
 
 type Raw = Record<string, Mock<(...args: never[]) => unknown>>
 let raw: Raw
@@ -160,6 +161,15 @@ describe('a Delete', () => {
     method('deleteRendering', { kind: 'detached', isReference: false, unpinned: null, staysNamed: { by: 'a mention' } })
     await recordDeleteRendering('p', 'a', 'parent', 'a0')
     expect(mocks.stays).toHaveBeenCalledWith({ blockId: 'a', by: 'a mention' })
+  })
+
+  it('says so, once, when a node someone shared leaves its last place in the outline', async () => {
+    method('deleteRendering', { kind: 'detached', isReference: false, unpinned: null, outOfOutline: true })
+    await recordDeleteRendering('p', 'a', 'parent', 'a0')
+    expect(mocks.takenOut.mock.calls).toEqual([['a']])
+    method('deleteRendering', { kind: 'detached', isReference: false, unpinned: null })
+    await recordDeleteRendering('p', 'b', 'parent', 'a0')
+    expect(mocks.takenOut).toHaveBeenCalledTimes(1)
   })
 
   it('on a selection records each row that answered, and none for a row with no answer', async () => {

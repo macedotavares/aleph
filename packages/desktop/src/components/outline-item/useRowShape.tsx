@@ -167,6 +167,7 @@ export function useRowShape(props: OutlineItemProps) {
                 (isLiveTag ? displayTagName(liveBlock?.content ?? item.block.content) : blockTitleText(liveBlock ?? item.block))
               }
               node={liveBlock ?? item.block}
+              notPlaced={item.notPlaced === true}
               onOpen={openFromName}
             />
           ),

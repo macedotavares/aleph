@@ -61,7 +61,7 @@ export interface NetworkHost {
   /** Shares a node of this person's that isn't shared yet. */
   share: (node: string) => Promise<{ ok: true } | { ok: false; reason: NetworkFailure }>
   /** This person's inbox, as this computer read it. */
-  inbox: Pick<InboxReader, 'requests' | 'find' | 'decline' | 'look' | 'blocked'>
+  inbox: Pick<InboxReader, 'requests' | 'find' | 'decline' | 'look' | 'away' | 'blocked'>
   /** Brings the node an invitation names to this computer (`arrival.ts`). */
   take: (invited: Invited) => Promise<NetworkAnswer>
   /** The owner named `person`, whose inbox is on `domain`, in `node`: an invitation is owed (`inbox-sender.ts`). */
@@ -161,15 +161,19 @@ export class Network {
   act(action: NetworkAction): Promise<NetworkAnswer> {
     if (action.do === 'find') return this.host.people.find(action.typed)
     if (action.do === 'accept') return this.accept(action)
-    if (action.do === 'look') {
-      this.host.inbox.look()
-      return Promise.resolve(DONE)
-    }
+    if (action.do === 'look') return this.look()
     const run = this.line.then(() => this.change(action))
     this.line = run.catch(() => {
       // why: the caller hears the failure; the next call runs all the same.
     })
     return run
+  }
+
+  /** The inbox read for a window that shows Network, which answers with the instance that read couldn't reach, if any. */
+  private async look(): Promise<NetworkAnswer> {
+    await this.host.inbox.look()
+    const away = this.host.inbox.away()
+    return away === null ? DONE : { ok: true, inboxAway: away }
   }
 
   private change(action: Exclude<NetworkAction, { do: 'find' | 'look' }>): NetworkAnswer | Promise<NetworkAnswer> {

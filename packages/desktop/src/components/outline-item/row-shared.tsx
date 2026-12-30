@@ -11,6 +11,7 @@ import { eventMatches } from '../../lib/keymap.js'
 import { readActions } from '../../lib/action-registry.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { useShownText } from '../../hooks/useShownText.js'
+import { NOT_IN_OUTLINE } from '../../lib/network-words.js'
 
 /** The key a tag's Fields list's + row takes the caret under: a field's pick sends it there. */
 export const addFieldKey = (fieldsBlockId: string): string => `stop:add:${fieldsBlockId}`
@@ -204,13 +205,34 @@ export const offersOnAPin = (id: string): boolean => id !== 'delete'
  * A sidebar row's name (R4): one line, cut with an ellipsis, a press on it
  * opening the node. It stands in the row's content cell, as a view's group
  * head does, so the row keeps its bullet, its menu and its rows.
+ *
+ * `notPlaced` is the pin of a node someone shares with this person that their
+ * outline holds nowhere (#2295): its name takes the muted ink, and its tooltip
+ * says so. A screen reader hears the same words, since ink alone reaches none.
  */
-export function SidebarName({ label, node, onOpen }: { label: string; node: { id: string; content: string }; onOpen: (e: ReactMouseEvent) => void }) {
+export function SidebarName({
+  label,
+  node,
+  notPlaced = false,
+  onOpen,
+}: {
+  label: string
+  node: { id: string; content: string }
+  notPlaced?: boolean
+  onOpen: (e: ReactMouseEvent) => void
+}) {
   // A formula in the node's sentence shows its value (#1641).
   const shownOf = useShownText()
   const shown = shownOf(node.id, label, node.content).trim() || 'Untitled'
   return (
-    <button type="button" className="sidebar-row-name" title={shown} onClick={onOpen}>
+    <button
+      type="button"
+      className="sidebar-row-name"
+      data-unplaced={notPlaced ? '' : undefined}
+      title={notPlaced ? NOT_IN_OUTLINE : shown}
+      aria-description={notPlaced ? NOT_IN_OUTLINE : undefined}
+      onClick={onOpen}
+    >
       {shown}
     </button>
   )

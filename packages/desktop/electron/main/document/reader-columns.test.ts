@@ -77,6 +77,7 @@ const DERIVED: Record<string, string> = {
   graph_nodes: 'the Graph, derived',
   graph_pending: 'a queue of Graph changes',
   graph_tags: 'the Graph, derived',
+  graph_unplaced: 'the Graph, derived',
   index_zone: "the zone the index's times were read in",
   labels_behind: 'a queue of labels to follow their node',
   labels_behind_names: 'a queue of labels to follow their node',

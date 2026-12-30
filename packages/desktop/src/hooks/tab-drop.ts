@@ -78,6 +78,12 @@ async function land(row: Row, parentId: string, clone: boolean): Promise<Landed 
   return { blockId: row.blockId, placementId: row.placementId }
 }
 
+/** Why a drop into the node itself, or under it, places nothing. */
+export const INSIDE_ITSELF = 'A node can’t go inside itself.'
+
+/** Why a new place for a node wasn't made, when the refusal has no words of its own. */
+export const PLACE_REFUSED = 'Aleph couldn’t place that node there.'
+
 /** The toast after a drop: what landed, and what was there already. */
 export function tabDropWords(pageName: string, landed: number, there: number, clone: boolean): string {
   if (landed === 0) return there === 1 ? `${pageName} already has that node.` : `${pageName} already has those nodes.`
@@ -124,7 +130,7 @@ function show(target: TabTarget, parentId: string, first: Landed, openNode: (blo
 export async function dropOnTab(drag: DraggedRows, target: TabTarget, clone: boolean, deps: TabDropDeps): Promise<void> {
   const parentId = target.parentId === TODAY_PAGE ? (await localDataService.getOrCreateToday()).dayId : target.parentId
   if (await wouldCreateCycle(drag.draggedBlockIds, parentId)) {
-    showToast('A node can’t go inside itself.', [], { failed: true })
+    showToast(INSIDE_ITSELF, [], { failed: true })
     return
   }
   const rows = rowsOf(drag)
@@ -142,9 +148,9 @@ export async function dropOnTab(drag: DraggedRows, target: TabTarget, clone: boo
               const done = await land(row, parentId, clone)
               if (done !== null) landed.push(done)
             } catch (err) {
-              // Refused there (a cycle, a calendar level): the rest go on, and the toast says why.
+              // Refused there (a cycle, a calendar level): the rest go on, and the toast says why, in a placing's words for a new place.
               console.error('a row refused at its drop on a tab', err)
-              refusals.push(errorWords(err, 'Aleph couldn’t move that node.'))
+              refusals.push(errorWords(err, clone ? PLACE_REFUSED : 'Aleph couldn’t move that node.'))
             }
           }
         },

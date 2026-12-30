@@ -222,7 +222,13 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // the opening time moved into it out of `shared_nodes`. No load of the files fills it: a share, a join, a take of the
 // workspace's document and an open's read of a manifest do. The corpus holds no shared node, so it is empty, and a
 // kept index holds what a load builds.
-const RECORDED = { version: 66, digest: 'd91ba66cd326dce0' }
+// And again with migrations v76 and v77 (docs/plans/network-1-people.md, 1a.1 and 1b.1): whose a shared node is, first
+// as `theirs` on `shared_nodes`, then as `owner` and `theirs` on `shared_rooms`, which v77 fills from the rows v76
+// wrote. No load of the files fills either, and the corpus holds no shared node, so a kept index holds what a load
+// builds. And with migration v78 (1b.3): `graph_unplaced`, the nodes the Graph leaves out, with v78's triggers on
+// `shared_rooms`. Its row in `graph_pending` builds every kept graph again at its first settle, as v73's does, so a
+// kept index holds what a load builds.
+const RECORDED = { version: 66, digest: 'd0fed42faadc653b' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

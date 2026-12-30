@@ -18,6 +18,9 @@ import { SectionButton } from './SectionButton.js'
 // row primitive's, which the e2e spec opens. Every name here is invented.
 
 const jump = vi.fn(() => Promise.resolve())
+/** The nodes the person's outline holds nowhere, as their rows under the Shared node and the title's hook tell it. */
+const unplaced = vi.hoisted(() => new Set<string>())
+vi.mock('../hooks/useNotPlaced.js', () => ({ useNotPlaced: (node: string) => unplaced.has(node) }))
 vi.mock('../contexts/NavigationContext.js', () => ({
   useNavigationContext: () => ({ jumpToBlock: jump, activeSection: 'home', navigateToSection: vi.fn() }),
 }))
@@ -29,12 +32,12 @@ vi.mock('./NetworkRows.js', () => ({
     end,
   }: {
     nodes: SharedNodeDetails[]
-    about?: (node: SharedNodeDetails) => string
+    about?: (node: SharedNodeDetails, notPlaced: boolean) => string
     end?: (node: SharedNodeDetails) => ReactNode
   }) =>
     nodes.map((node) => (
       <div key={node.node} data-testid="row">
-        {node.title} {about?.(node)}
+        {node.title} {about?.(node, unplaced.has(node.node))}
         {end?.(node)}
       </div>
     )),
@@ -84,6 +87,7 @@ let answer: NetworkAnswer = { ok: true }
 beforeEach(async () => {
   calls = []
   answer = { ok: true }
+  unplaced.clear()
   localStorage.clear()
   vi.stubGlobal('aleph', {
     identity: true,
@@ -142,6 +146,17 @@ describe('Network', () => {
     expect(rows('With me')).toEqual(['Garden Bea Sousa · can edit', 'Trip plan Bea Sousa · can edit'])
     // Who has a node of yours is in its Share window, not in the list.
     expect(rows('By me')).toEqual(['Reading list Share…'])
+  })
+
+  it('says on a With me row that the node isn’t in the outline', () => {
+    render(<NetworkView />)
+    unplaced.add(id(3))
+    tell({ nodes: [fromBea(1, 'Trip plan'), fromBea(3, 'Garden')] })
+    expect(
+      within(group('With me') ?? document.body)
+        .getAllByTestId('row')
+        .map((row) => row.textContent),
+    ).toEqual(['Garden Bea Sousa · can edit · Not in your outline', 'Trip plan Bea Sousa · can edit'])
   })
 
   it('lists a hundred nodes', () => {
@@ -227,6 +242,26 @@ describe('Network', () => {
     expect(screen.queryByText(line)).toBeNull()
   })
 
+  it('says when your own instance can’t be reached to read what was shared with you, and takes the line back at the next read that reaches it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      answer = { ok: true, inboxAway: 'aleph.example' }
+      render(<NetworkView />)
+      await wait(0)
+      const line = 'Aleph can’t reach your instance at aleph.example. Nodes people share with you show here once it can.'
+      expect(screen.getByText(line).getAttribute('role')).toBe('status')
+      answer = { ok: true }
+      act(() => {
+        vi.advanceTimersByTime(30_000)
+      })
+      await wait(0)
+      expect(calls).toEqual([{ do: 'look' }, { do: 'look' }])
+      expect(screen.queryByText(line)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('says what waits while the key is locked, with the way to unlock it', async () => {
     vi.stubGlobal('aleph', {
       identity: true,
@@ -257,6 +292,16 @@ describe('the line under a shared node’s title', () => {
     expect(screen.getByText('Bea Sousa · can edit')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'People…' }))
     expect(screen.getByRole('status').textContent).toBe('share')
+  })
+
+  it('says the node isn’t in the outline under its title, and says nothing of it once placed', () => {
+    unplaced.add(id(1))
+    const { rerender } = render(<SharedPageLine blockId={id(1)} />)
+    tell({ nodes: [fromBea(1, 'Trip plan')] })
+    expect(screen.getByText('Bea Sousa · can edit · Not in your outline')).toBeTruthy()
+    unplaced.clear()
+    rerender(<SharedPageLine blockId={id(1)} />)
+    expect(screen.getByText('Bea Sousa · can edit')).toBeTruthy()
   })
 
   it('isn’t there on a node of yours, nor on one that isn’t shared', () => {

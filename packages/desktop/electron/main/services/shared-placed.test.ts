@@ -18,16 +18,19 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { updateBlock } from './block-edits.js'
 import { searchBlocks } from './block-search.js'
+import { getChildren } from './child-rows.js'
 import type { Ctx } from './context.js'
 import { getPinnedBlocks, pinBlock, unpinBlock } from './favorites.js'
 import { liveAmong } from './library-filing.js'
+import { readChildrenWindow } from './list-window.js'
 import { createPlacement } from './placement-edits.js'
 import { positionAfterLast } from './positions.js'
-import { trashBlock } from './trash.js'
+import { restoreBlock, trashBlock } from './trash.js'
+import { emptyTrash } from './trash-view.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { asSharing } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
-import { unplacedNodes } from './shared-placed.js'
+import { unplacedAmong, unplacedBlocks, unplacedNodes } from './shared-placed.js'
 
 const ZONE = hostTimeZone()
 const STAMP = '[2026-12-30 Wed 09:00]'
@@ -79,12 +82,46 @@ describe('a node someone else shared, pinned and never placed', () => {
     pinBlock(ctx, TRIP)
   })
 
+  it('`unplacedBlocks` names the node and each of its rows while no place holds it, and nothing once it is placed', () => {
+    expect(unplacedBlocks(db)).toEqual(new Set([TRIP, FERRY, MAPS]))
+    // It answers for the nodes it is handed: the trip, and not the notes, which Home holds.
+    expect(unplacedAmong(db, [TRIP, NOTES])).toEqual(new Set([TRIP]))
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    expect(unplacedBlocks(db)).toEqual(new Set())
+  })
+
   it('stays out of the outline’s lists and of search, and Favorites still lists it', () => {
     expect(placesOf(TRIP)).toEqual([FAVORITES_BLOCK_ID, SHARED_BLOCK_ID].sort())
     expect(unplacedNodes(db)).toEqual(new Set([TRIP]))
     expect(liveAmong(db, [TRIP, FERRY, MAPS])).toEqual(new Set())
     expect(searchBlocks(ctx, 'ferry').map(({ block }) => block.id)).toEqual([])
     expect(getPinnedBlocks(ctx).map(({ block }) => block.id)).toEqual([TRIP])
+  })
+
+  it('marks a pinned row and the Shared node’s row of a node someone else shared that isn’t placed, and neither once it is placed', () => {
+    pinBlock(ctx, NOTES)
+    /** Each list's rows with their mark, by node: the pinned rows, the Shared node's, and a window of the Shared node. */
+    const marks = () =>
+      [getPinnedBlocks(ctx), getChildren(ctx, SHARED_BLOCK_ID), readChildrenWindow(ctx, { parentId: SHARED_BLOCK_ID, at: { index: 0 }, count: 10 }).rows].map(
+        (rows) => rows.map((row) => [row.block.id, row.notPlaced === true]),
+      )
+    expect(marks()).toEqual([
+      [
+        [TRIP, true],
+        [NOTES, false],
+      ],
+      [[TRIP, true]],
+      [[TRIP, true]],
+    ])
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    expect(marks()).toEqual([
+      [
+        [TRIP, false],
+        [NOTES, false],
+      ],
+      [[TRIP, false]],
+      [[TRIP, false]],
+    ])
   })
 
   it('is written as its pin’s line with its title, a link to it keeps its title too, and no file holds its heading or its rows', () => {
@@ -117,6 +154,26 @@ describe('a node someone else shared, pinned and never placed', () => {
     const { text } = renderTrash(db, renderFolder(db).written)
     expect(text).toContain(`[[id:${TRIP}][Trip plan]]`)
     for (const needle of [`:ID: ${TRIP}`, 'Book the ferry', 'The harbour map']) expect(text).not.toContain(needle)
+  })
+
+  it('is no row of the Trash when a row of the person’s that held its one place in the outline goes there, and outlives Empty trash', () => {
+    // A node someone else shared never goes to the Trash (`settleTrashHeld`): the person's row takes its place there, the
+    // node stays in Network with its rows, and deleting for good takes the person's row alone (docs/plans/network.md,
+    // rule 20). Until 1b.3 the Trash held the node under the row, and Empty trash took the node and its rows.
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    trashBlock(ctx, NOTES)
+    // The Trash holds the person's row alone: the node and its rows are no rows of it.
+    expect(db.prepare('SELECT block_id FROM trash ORDER BY block_id').pluck().all()).toEqual([NOTES])
+    expect(unplacedNodes(db)).toEqual(new Set([TRIP]))
+    // Brought back, the row places the node again.
+    restoreBlock(ctx, NOTES)
+    expect(unplacedNodes(db)).toEqual(new Set())
+    trashBlock(ctx, NOTES)
+    emptyTrash(ctx)
+    const kept = db.prepare('SELECT id FROM blocks WHERE id IN (?, ?, ?, ?) ORDER BY id').pluck().all(TRIP, FERRY, MAPS, NOTES)
+    expect(kept).toEqual([TRIP, FERRY, MAPS].sort())
+    expect(placesOf(TRIP)).toContain(SHARED_BLOCK_ID)
+    expect(unplacedNodes(db)).toEqual(new Set([TRIP]))
   })
 })
 

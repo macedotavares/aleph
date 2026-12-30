@@ -13,6 +13,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { fieldCountSql } from './node-places.js'
 import { settleHeldNode } from './trash-held.js'
 import { assertSharedPlaceMade } from './shared-guard.js'
+import { unplacedNodes } from './shared-placed.js'
 
 function isAnchorId(id: string): boolean {
   return ANCHOR_BLOCK_IDS.has(id)
@@ -109,6 +110,10 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
   // Each pin is a row of the sidebar's outline (R4), its block whole and
   // its view with it, as a list of entries brings them.
   completeRows(ctx, items)
+  // A pinned node shared with this person may stand nowhere in the outline,
+  // and its row says so (./shared-placed.ts).
+  const unplaced = unplacedNodes(ctx.db)
+  for (const item of items) if (unplaced.has(item.block.id)) item.notPlaced = true
   // A calendar year, month or day reads its date by where it sits
   // (`getBlockRole`), so a pinned one carries its chain; the calendar's
   // blocks never move, so no landing has to follow it.

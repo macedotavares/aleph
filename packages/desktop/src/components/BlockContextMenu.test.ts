@@ -72,6 +72,15 @@ describe('the row menu on a surface that offers some of it', () => {
     expect(labels(3)).toEqual(['Bring back on…', 'Put 3 blocks under a new row', 'Unwrap'])
   })
 
+  // A selection holding a shared node's home row moves that node alone (1b.2), so Move to… counts what it takes.
+  it('names a selection’s Move to… by the nodes it takes', () => {
+    const moveLabel = (batchCount: number, moveCount?: number) =>
+      blockMenuEntries({ ...every, batchCount, moveCount }).flatMap((e) => (e !== 'divider' && e.id === 'move-to' ? [e.label] : []))
+    expect(moveLabel(3)).toEqual(['Move 3 blocks to…'])
+    expect(moveLabel(3, 2)).toEqual(['Move 2 blocks to…'])
+    expect(moveLabel(3, 1)).toEqual(['Move to…'])
+  })
+
   // Share… is left out, never greyed, where the node can't be shared (`useBlockMenuActions.share.test.tsx` holds where).
   it('has no Share… where the row can’t be shared', () => {
     expect(ids(blockMenuEntries({ ...every, onShare: undefined }))).not.toContain('share')

@@ -30,6 +30,9 @@ interface ListedBlockEntryProps {
   about?: ReactNode
   // Buttons at the end of that line, never beside the row's text: Share… in Network.
   end?: ReactNode
+  // The row can be dragged by its bullet, which also lets a press on it take
+  // the caret: Network's rows, whose drop places the node.
+  draggable?: boolean
   // Tag-view rows are pre-deduped to canonical placements, so the breadcrumb
   // is redundant noise there. Default true preserves backlink-listing UX.
   showBreadcrumb?: boolean
@@ -49,6 +52,7 @@ function ListedBlockEntryRow({
   note,
   about,
   end,
+  draggable = false,
   showBreadcrumb = about === undefined && end === undefined,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
@@ -90,7 +94,7 @@ function ListedBlockEntryRow({
           // ("Mentioned in", "Tagged with this", "Used by tags", …) showed
           // its `Options` container and hid its settings rows — the same
           // half-a-subtree the properties pane was showing.
-          decorationOverrides={listingRow({ editors: true })}
+          decorationOverrides={{ ...listingRow({ editors: true }), draggable }}
           rowExtrasAppend={action ? (
             <Button
               className="references-entry-link-button"
@@ -124,6 +128,7 @@ function sameEntryProps(prev: ListedBlockEntryProps, next: ListedBlockEntryProps
     prev.note === next.note &&
     prev.about === next.about &&
     prev.end === next.end &&
+    prev.draggable === next.draggable &&
     prev.showBreadcrumb === next.showBreadcrumb &&
     samePlaces(prev.siblings, next.siblings)
   )

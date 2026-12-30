@@ -4,7 +4,8 @@
 // (`services/shared-nodes.ts`), which asks nothing; and the call its buttons
 // make. Opening it has this person's inbox read, and again every 30 seconds
 // while it shows, so what was shared with them a moment ago shows without a
-// wait (docs/formats/instance-api.md, The inbox).
+// wait (docs/formats/instance-api.md, The inbox). Each read answers with the
+// instance it couldn't reach, if any, which the page names.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedEnding, SharedNodeDetails } from '@aleph/shared'
@@ -24,6 +25,8 @@ export interface NetworkPage {
   blocked: NetworkPerson[]
   /** The relay out of reach for long enough to say it; null while every one answers. */
   away: string | null
+  /** This person's own instance, which the last read of their inbox couldn't reach; null while it answers. */
+  inboxAway: string | null
   busy: boolean
   act: (action: NetworkAction) => Promise<NetworkAnswer>
 }
@@ -62,15 +65,23 @@ function useAct(): Pick<NetworkPage, 'busy' | 'act'> {
 export function useNetwork(): NetworkPage {
   const store = windowSharedNodes()
   useSyncExternalStore(store.subscribe, store.changes)
+  const [inboxAway, setInboxAway] = useState<string | null>(null)
   useEffect(() => {
+    let alive = true
     const look = (): void => {
-      void shareIpc.network({ do: 'look' }).catch(() => {
-        // why: with no identity or no workspace there is no inbox to read, and the page says so itself.
-      })
+      void shareIpc
+        .network({ do: 'look' })
+        .then((answer) => {
+          if (alive) setInboxAway(answer.ok ? (answer.inboxAway ?? null) : null)
+        })
+        .catch(() => {
+          // why: with no identity or no workspace there is no inbox to read, and the page says so itself.
+        })
     }
     look()
     const again = setInterval(look, LOOK_EVERY_MS)
     return () => {
+      alive = false
       clearInterval(again)
     }
   }, [])
@@ -85,6 +96,7 @@ export function useNetwork(): NetworkPage {
     requests: strangers(requests).sort(byTitle),
     blocked: store.people().filter((person) => person.blocked),
     away: away ? down : null,
+    inboxAway,
     ...useAct(),
   }
 }

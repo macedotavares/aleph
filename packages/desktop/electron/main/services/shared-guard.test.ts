@@ -616,7 +616,8 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
   }
   const sorted = (): string[] => [...places()].sort()
-  const taken = { kind: 'detached', isReference: false, unpinned: null }
+  /** A Delete of the node's last place: the outline holds it nowhere after. */
+  const taken = { kind: 'detached', isReference: false, unpinned: null, outOfOutline: true }
 
   // Backlog #2229: the delete of a shared node did nothing and said nothing. Until a node's sharing can be stopped (SN4 step 3),
   // the delete is refused in words of its own, by whichever gesture.
@@ -641,9 +642,43 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     fromBea(role)
     const trashed = attempt(() => HANDLERS['trash_block']?.(ctx, { blockId: TRIP }))
     expect([trashed.error?.endsWith(SHARED_NODE_STAYS), trashed.changed]).toEqual([true, []])
-    // The outline's `trash` stands for a row that goes to the Trash, so it is refused too, by its own check of what the delete did.
-    const edited = attempt(() => HANDLERS['apply_outline_edit']?.(ctx, trashEdit(placementOf(TRIP, HOME_BLOCK_ID))))
-    expect([edited.error === null, edited.changed]).toEqual([false, []])
+  })
+
+  // Decision 13 of 1b.2 (docs/plans/network-1-people.md): the outline's `trash`, which the MCP and the API reach, takes a member's
+  // last place away as Delete does in the window, and its `restore`, which is its undo, makes the same place again.
+  it.each(['edit', 'view'] as const)('loses its last place to the outline’s trash by a member who can %s, and its restore makes it again', (role) => {
+    fromBea(role)
+    HANDLERS['pin_block']?.(ctx, { blockId: TRIP })
+    const rows = rowPlaces()
+    const placeOf = (id: string): unknown => db.prepare('SELECT id, block_id, parent_id, position FROM placements WHERE id = ?').get(id)
+    const last = placementOf(TRIP, HOME_BLOCK_ID)
+    const was = placeOf(last) as { position: string }
+    HANDLERS['apply_outline_edit']?.(ctx, trashEdit(last))
+    expect(sorted()).toEqual([FAVORITES_BLOCK_ID, SHARED_BLOCK_ID].sort())
+    expectAtHome(rows)
+    HANDLERS['apply_outline_edit']?.(ctx, edit({ kind: 'restore', blockId: TRIP, placementId: last, parentId: HOME_BLOCK_ID, position: was.position }))
+    expect(placeOf(last)).toEqual(was)
+    expect(sorted()).toEqual([FAVORITES_BLOCK_ID, HOME_BLOCK_ID, SHARED_BLOCK_ID].sort())
+    expectAtHome(rows)
+  })
+
+  // Any other node a `trash` would only detach stays, and the edit is refused: the window took its row away as trashed.
+  it('keeps a place the outline’s trash would only take away, of a row of the person’s own or of a copy no longer shared', () => {
+    fromBea('edit')
+    HANDLERS['create_placement']?.(ctx, { blockId: NOTES, parentId: LIST, position: 'a0', isReference: false, placementId: 'p-notes' })
+    HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: LIST, position: 'a1', isReference: false, placementId: 'p-trip' })
+    db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
+    const count = (): number => db.prepare('SELECT COUNT(*) FROM placements').pluck().get() as number
+    const before = count()
+    const cases: Array<[string, string]> = [
+      [NOTES, placementOf(NOTES, HOME_BLOCK_ID)],
+      [TRIP, placementOf(TRIP, HOME_BLOCK_ID)],
+    ]
+    for (const [blockId, placementId] of cases) {
+      const { error } = attempt(() => HANDLERS['apply_outline_edit']?.(ctx, edit({ kind: 'trash', blockId, placementId, parentId: HOME_BLOCK_ID })))
+      expect([blockId, error?.includes('The row is held elsewhere, and stays')]).toEqual([blockId, true])
+    }
+    expect(count()).toBe(before)
   })
 
   it.each([
@@ -661,6 +696,28 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     // In no place of the outline, with its pin, and filed nowhere.
     expect(sorted()).toEqual([FAVORITES_BLOCK_ID, SHARED_BLOCK_ID].sort())
     expectAtHome(rows)
+  })
+
+  it.each(['edit', 'view'] as const)('says nothing of leaving the outline where a member who can %s takes one of two places', (role) => {
+    fromBea(role)
+    HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: NOTES, position: 'a0', isReference: false, placementId: 'p-second' })
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })).toEqual({
+      kind: 'detached',
+      isReference: false,
+      unpinned: null,
+    })
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: 'p-second' })).toEqual(taken)
+  })
+
+  it('says nothing of leaving the outline where a pin is deleted from a node never placed', () => {
+    fromBea('edit')
+    HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })
+    HANDLERS['pin_block']?.(ctx, { blockId: TRIP })
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, FAVORITES_BLOCK_ID) })).toEqual({
+      kind: 'detached',
+      isReference: false,
+      unpinned: null,
+    })
   })
 
   it('says nothing of the Library when a row of the member’s own still names it', () => {

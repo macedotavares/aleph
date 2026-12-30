@@ -812,6 +812,32 @@ that receives no frame of any kind in the 10 seconds after its `ping` gives the 
 and connects again. Parts keep a `pong` from waiting behind more than 256 KiB, and a
 line of about 85 kbit/s or more brings a frame within those 25 seconds.
 
+## Where a computer keeps a room
+
+A computer keeps each room it knows in its index, in `shared_rooms`, one row a node. The
+workspace's document carries the row to the person's other computers as a settings row, and a
+Rebuild Index keeps it.
+
+| Column | What it holds |
+|---|---|
+| `node_id` | The node's id, the row's key. |
+| `room` | The room's key, which names it at the relay. |
+| `relay` | The relay's address. |
+| `opened_at` | When the room was opened, as its open document gives it. |
+| `owner` | The owner's person key, a public key in hex, or null where this computer doesn't know it yet. |
+| `theirs` | 1 when someone else shared the node with this person, and 0 when this person shares it. |
+
+`owner` and `theirs` (migration v77; `docs/plans/network-1-people.md`, 1b.1) are the same on
+every computer of the person. A copy the person keeps is followed only into its own room or a
+room its known owner opened (`ownsCopy`), and a node with `theirs` set reaches the person's
+files only while they place it. What is each computer's own stays in `shared_nodes`: its role
+in the node and whether it holds the node's document.
+
+A node placed in the person's outline also has a manifest in the folder,
+`.aleph/shared/<node>.json`, which holds `v` (1), `node`, `relay` and `opened_at`. The save
+lands it in the same list of renames as the node's file and the line that places it, and
+removes it with the file when the last place goes.
+
 ## The test vectors
 
 `packages/shared/fixtures/shared-node-vectors.json` holds the cases, made from fixed

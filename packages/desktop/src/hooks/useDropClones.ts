@@ -17,10 +17,10 @@ interface CloneDrop extends DroppedAt {
  * node's own, written `[[id:…]]`. A node the list holds already is left out
  * (a node appears at most once under one parent), and so is one the main
  * process refuses there. Dropped under a clone, they go under the wrapper it
- * becomes, as a drop's moves do. Returns the list they went into and the row
- * that shows it; null when none was placed.
+ * becomes, as a drop's moves do. Returns the list they went into, the row that
+ * shows it, how many landed, how many it held already and the first refusal.
  */
-async function dropClones(blockIds: readonly string[], drop: CloneDrop): Promise<{ parentId: string; placementId: string | null } | null> {
+async function dropClones(blockIds: readonly string[], drop: CloneDrop) {
   return historyStore.batch(
     'drop-clones',
     async () => {
@@ -34,8 +34,11 @@ async function dropClones(blockIds: readonly string[], drop: CloneDrop): Promise
       }
       const siblings = await localDataService.getChildren(parentId)
       const there = new Set(siblings.map((s) => s.block.id))
-      const placing = [...new Set(blockIds)].filter((id) => !there.has(id))
-      if (placing.length === 0) return null
+      const nodes = [...new Set(blockIds)]
+      const placing = nodes.filter((id) => !there.has(id))
+      const held = nodes.length - placing.length
+      let refusal: { error: unknown } | null = null
+      if (placing.length === 0) return { parentId, placementId, landed: 0, held, refusal }
       const keys = await keysAt(parentId, placeOfDrop(at, siblings, []), placing.length)
       const beside = besideDrop(at, bridgeShownList(parentId) ?? [], [])
       const placed: string[] = []
@@ -46,10 +49,11 @@ async function dropClones(blockIds: readonly string[], drop: CloneDrop): Promise
         } catch (err: unknown) {
           // Refused there (the Library's top, a calendar level, a node into itself): the rest go on.
           console.error('a clone refused at its drop', err)
+          refusal ??= { error: err }
         }
       }
       await holdRowsAt(parentId, placed, beside)
-      return placed.length === 0 ? null : { parentId, placementId }
+      return { parentId, placementId, landed: placed.length, held, refusal }
     },
     blockIds[0] ?? null,
   )

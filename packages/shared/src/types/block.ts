@@ -231,6 +231,10 @@ export interface BlockWithPlacement extends HeadingPlace {
   // nothing referencing it. Set by `getChildren` on the Library's own rows;
   // absent elsewhere. The row shows an "Orphan" chip.
   orphan?: boolean
+  // A node someone else shared that the outline holds nowhere, so it stands
+  // in Network and in its pin alone. Set on the pinned rows and the Shared
+  // node's rows; absent elsewhere.
+  notPlaced?: boolean
   // Its place in its list's view (V1), set when the list has one: the
   // list shows in this order, under these groups, and keeps your order for
   // every edit.
@@ -738,6 +742,8 @@ export type DeletedRendering =
        * for the toast that says so.
        */
       staysNamed?: { values: number; mentions: number }
+      /** A node someone else shared is in no place of the outline now, and stays in Network. */
+      outOfOutline?: true
     }
   | { kind: 'trashed' }
 

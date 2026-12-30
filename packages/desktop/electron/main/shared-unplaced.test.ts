@@ -10,9 +10,9 @@
 // Every name and every row is invented.
 
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { SHARED_BLOCK_ID, sharedFile } from '@aleph/org'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,6 +36,7 @@ import { positionAfterLast } from './services/positions.js'
 import { unplacedNodes } from './services/shared-placed.js'
 import { sharedCopyOf } from './db/shared-rows.js'
 import { testInstance, type TestInstance } from './sharing/test-instance.js'
+import { orgWriteStaging } from './workspace-folder.js'
 import {
   EMPTY_WORKSPACE,
   FERRY,
@@ -185,6 +186,24 @@ function watchFolders(dirs: readonly string[]): Set<string> {
   return found
 }
 
+/**
+ * Watches both copies of the folder for a moment that holds half a placed node, from now until the test stops it: the
+ * node's file without its manifest, or the link line without both. What it found, by folder.
+ */
+function watchHalves(dirs: readonly string[]): Set<string> {
+  const found = new Set<string>()
+  watching = setInterval(() => {
+    for (const dir of dirs) {
+      const node = existsSync(join(dir, sharedFile(TRIP)))
+      const kept = existsSync(join(dir, manifest(TRIP)))
+      const linked = existsSync(join(dir, 'home.org')) && readFileSync(join(dir, 'home.org'), 'utf8').includes(`[[id:${TRIP}]`)
+      if (node && !kept) found.add(`${dir}: the node’s file without its manifest`)
+      if (linked && !(node && kept)) found.add(`${dir}: the link line without the node’s file and its manifest`)
+    }
+  }, 20)
+  return found
+}
+
 /** A wait a tenth as long as the one asked for: Bea's share waits 0.4 s for the relay, which two sessions at work beside it can take. */
 const patient = (ms: number, then: () => void): (() => void) => {
   const handle = setTimeout(then, Math.ceil(ms / 10))
@@ -317,14 +336,17 @@ describe('a node shared with someone, before they place it', () => {
     expect([...seen]).toEqual([])
     if (watching !== null) clearInterval(watching)
 
-    // Ana places it on the laptop: the node's file and the link line are written, and reach the desktop's copy of the folder.
+    // Ana places it on the laptop: the node's file, its manifest and the link line are written in one save, before any
+    // settle of a sharing service, and reach the desktop's copy of the folder. Neither copy holds half the node at any moment.
+    const halves = watchHalves(dirs)
     place(laptop)
     await until('the desktop holds the place', () => JSON.stringify(placesOf(desktop, TRIP)) === JSON.stringify([NOTES, SHARED_BLOCK_ID].sort()))
-    // The laptop writes the files now, since Ana worked on it last. The manifest is the sharing service's to write, at its next settle.
+    // The laptop writes the files now, since Ana worked on it last.
     await until('the laptop writes the files', () => laptop.session.writesFiles())
-    await laptop.service.settle()
     await until('the laptop’s files hold the node whole', () => folderHoldsNode(dirs[1]))
     await until('the desktop’s copy of the folder holds it too', () => folderHoldsNode(dirs[0]))
+    if (watching !== null) clearInterval(watching)
+    expect([...halves]).toEqual([])
     for (const one of [desktop, laptop]) {
       expect(unplacedNodes(ctxOf(one).db)).toEqual(new Set())
       expect(renderFiles(ctxOf(one).db, [sharedFile(TRIP)])?.get(sharedFile(TRIP))).toContain('Book the ferry')
@@ -501,7 +523,7 @@ describe('a computer stopped while a node shared with its person is accepted, pl
   }
 
   /** The computer started again on what `stop` left, in the same folder and the same app data, once the one that runs has stopped. */
-  async function startAfter(stop: Stop, change?: (folder: string) => void): Promise<Computer> {
+  async function startAfter(stop: Stop, change?: (folder: string, app: string) => void): Promise<Computer> {
     const actor = present(computers[0]).actor
     for (const one of computers.splice(0)) {
       await one.service.stop()
@@ -511,7 +533,7 @@ describe('a computer stopped while a node shared with its person is accepted, pl
     for (const path of [dir, app]) rmSync(path, { recursive: true, force: true })
     cpSync(stop.folder, dir, { recursive: true })
     cpSync(stop.app, app, { recursive: true })
-    change?.(dir)
+    change?.(dir, app)
     return startComputer(all(), 'desktop', dir, anaDesktop, {}, actor)
   }
 
@@ -535,7 +557,7 @@ describe('a computer stopped while a node shared with its person is accepted, pl
    * Starts on what `stop` left and waits for the computer to come to rest in one of `states`, by name. The save and the
    * service's settle run once more, and it is still there: the name of the state it rests in.
    */
-  async function restsIn(stop: Stop, states: Record<string, (one: Computer) => boolean>, change?: (folder: string) => void): Promise<string> {
+  async function restsIn(stop: Stop, states: Record<string, (one: Computer) => boolean>, change?: (folder: string, app: string) => void): Promise<string> {
     const one = await startAfter(stop, change)
     const which = (): string[] => Object.keys(states).filter((name) => states[name]?.(one) === true)
     const settle = async (): Promise<void> => {
@@ -593,6 +615,9 @@ describe('a computer stopped while a node shared with its person is accepted, pl
     // Placing: stopped once the index holds the place and no file does, and between the two files the save writes.
     place(desktop)
     stops.push(stopHere(desktop, 'placing, before a save'))
+    // The save lands the node's file, its manifest and the link line together, before the sharing service settles.
+    desktop.session.flush()
+    expect(folderHoldsNode(dir)).toBe(true)
     await desktop.service.settle()
     await until('the folder holds the node whole', () => placed(desktop))
     desktop.session.flush()
@@ -605,17 +630,46 @@ describe('a computer stopped while a node shared with its person is accepted, pl
       removePlacement(ctxOf(desktop), at)
     })
     const taking = stopHere(desktop, 'taking out, before a save')
-    await until('the node’s file is gone', () => !existsSync(join(dir, sharedFile(TRIP))))
+    // The save takes the node's file and its manifest away with the link line, before the sharing service settles.
+    desktop.session.flush()
+    for (const path of [sharedFile(TRIP), manifest(TRIP)]) expect(existsSync(join(dir, path))).toBe(false)
+    expect(fileText(dir, 'home.org')).not.toContain(`[[id:${TRIP}]`)
     await desktop.service.settle()
     await until('the folder holds nothing of the node', () => unplaced(desktop))
     desktop.session.flush()
     const out = stopHere(desktop, 'taken out and saved')
     expect(desktop.notes).toEqual([])
+    const staging = relative(desktop.app, orgWriteStaging(present(ctxOf(desktop).indexDir)))
 
     const copy = (from: Stop, path: string) => (folder: string) => {
       mkdirSync(join(folder, 'shared'), { recursive: true })
       cpSync(join(from.folder, path), join(folder, path))
     }
+    /**
+     * A save's landing cut short once its list of renames is written, as the landing orders it: `writes` take their
+     * texts from the folder of `from`, `removes` follow, and the first `done` steps are made in the folder. Each step
+     * not made has its text staged in the app data's `org-write/`, where the list names it.
+     */
+    const cutShort = (from: Stop, writes: readonly string[], removes: readonly string[], done: number) => (folder: string, app: string) => {
+      const at = join(app, staging)
+      mkdirSync(at, { recursive: true })
+      const steps = [
+        ...writes.map((path, n) => {
+          const text = join(from.folder, path)
+          const into = n < done ? join(folder, path) : join(at, `${n}.org`)
+          mkdirSync(dirname(into), { recursive: true })
+          cpSync(text, into)
+          return { from: join(at, `${n}.org`), to: path }
+        }),
+        ...removes.map((path, n) => {
+          if (writes.length + n < done) rmSync(join(folder, path))
+          return { remove: path }
+        }),
+      ]
+      writeFileSync(join(at, 'renames.json'), JSON.stringify({ dir: folder, steps }))
+    }
+    const placingWrites = [sharedFile(TRIP), manifest(TRIP), 'home.org']
+    const outRemoves = [sharedFile(TRIP), manifest(TRIP)]
     const rested: Record<string, string> = {}
     // Accepting: the node waits for an answer, or it is accepted and in no place.
     for (const stop of stops.slice(0, 3)) rested[stop.name] = await restsIn(stop, { waits, unplaced })
@@ -624,12 +678,26 @@ describe('a computer stopped while a node shared with its person is accepted, pl
     rested[placing.name] = await restsIn(placing, { unplaced, placed })
     rested['placing, the node’s file written and the link line not'] = await restsIn(placing, { unplaced, placed }, copy(whole, sharedFile(TRIP)))
     rested['placing, the link line written and the node’s file not'] = await restsIn(placing, { unplaced, placed }, copy(whole, 'home.org'))
+    // Placing with its list of renames written: an open finishes it, nothing renamed yet or the node's file and manifest in.
+    rested['placing, the list written and nothing renamed'] = await restsIn(placing, { unplaced, placed }, cutShort(whole, placingWrites, [], 0))
+    rested['placing, the node’s file and manifest renamed and the link line not'] = await restsIn(
+      placing,
+      { unplaced, placed },
+      cutShort(whole, placingWrites, [], 2),
+    )
     // Taking out: the same two.
     rested[taking.name] = await restsIn(taking, { unplaced, placed })
     rested['taking out, the node’s file gone and the link line not'] = await restsIn(taking, { unplaced, placed }, (folder) => {
       rmSync(join(folder, sharedFile(TRIP)))
     })
     rested['taking out, the link line gone and the node’s file not'] = await restsIn(taking, { unplaced, placed }, copy(out, 'home.org'))
+    // Taking out with its list of renames written: nothing done yet, or the link line gone and the node's file and manifest still there.
+    rested['taking out, the list written and nothing done'] = await restsIn(taking, { unplaced, placed }, cutShort(out, ['home.org'], outRemoves, 0))
+    rested['taking out, the link line gone by the list and the node’s file and manifest not'] = await restsIn(
+      taking,
+      { unplaced, placed },
+      cutShort(out, ['home.org'], outRemoves, 1),
+    )
     // And the stops at rest start as they stopped.
     rested[before.name] = await restsIn(before, { unplaced, placed })
     rested[whole.name] = await restsIn(whole, { unplaced, placed })
@@ -641,12 +709,16 @@ describe('a computer stopped while a node shared with its person is accepted, pl
       'placing, before a save': 'placed',
       'placing, the node’s file written and the link line not': 'placed',
       'placing, the link line written and the node’s file not': 'placed',
+      'placing, the list written and nothing renamed': 'placed',
+      'placing, the node’s file and manifest renamed and the link line not': 'placed',
       'taking out, before a save': 'unplaced',
       'taking out, the node’s file gone and the link line not': 'unplaced',
       'taking out, the link line gone and the node’s file not': 'unplaced',
+      'taking out, the list written and nothing done': 'unplaced',
+      'taking out, the link line gone by the list and the node’s file and manifest not': 'unplaced',
       'accepted and saved': 'unplaced',
       'placed and saved': 'placed',
       'taken out and saved': 'unplaced',
     })
-  }, 240_000)
+  }, 360_000)
 })

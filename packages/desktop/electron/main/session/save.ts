@@ -28,7 +28,9 @@ import { SaveFlight, onThread, type Landing, type SavedText } from '../save-flig
 import { TextParts } from '../org-sync/text-parts.js'
 import { trashRecord, unwrittenAfter } from '../workspace-trash.js'
 import { type RenderedTrash } from '../org-sync/trash-render.js'
+import { oneSave } from '../org-sync/home-place.js'
 import { type HistoryWriter } from '../history/workspace-history.js'
+import { manifestChanges } from '../sharing/manifest.js'
 import { type SessionOpen, DOCUMENT_BACKLOG, ORG_FLUSH_DEBOUNCE_MS, conflictNote } from './context.js'
 
 /** Or from how many files reached: the count a catch-up's landings keep ahead (`CATCH_UP_LAND_FILES`, `org-sync/step-costs.ts`). */
@@ -100,8 +102,10 @@ export function installSave(s: SessionOpen): void {
     // holds until they follow it: a stop between leaves them unmarked (EA15b).
     s.last.unmark(changes.keys())
     const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : present(of.get(path))]))
-    // Marked as Aleph's write where a document records how the computers' edits combine (#1845).
-    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs, s.document !== null)
+    // Marked as Aleph's write where a document records how the computers' edits combine (#1845). A shared node's
+    // manifest lands with its file, in the same list (docs/plans/network-1-people.md, 1b.1, point 12).
+    const beside = manifestChanges(s.db, s.folder, changes)
+    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs, { mark: s.document !== null, beside })
     recordOrgFiles(s.db, wrote, gone, unwritten, s.indexLoad, clockNow(), clean)
     // This computer's own versions, the last few hundred: a sync copy of one goes, whoever writes the files (#1845).
     for (const { blob } of wrote.values()) {
@@ -404,6 +408,54 @@ export function installSave(s: SessionOpen): void {
   }
 
   /**
+   * The save's render, its check against a full render and the trash file's,
+   * which take one answer of whose the shared nodes are (`oneSave`). Null
+   * when the render reaches more files than a save renders here and the jobs
+   * process took it (`saveAway`).
+   */
+  const renderSave = (by: HistoryWriter, away: boolean, keep: boolean): { out: RenderedOrg; trash: RenderedTrash } | null =>
+    oneSave(s.db, () => {
+      let out: RenderedOrg
+      // The render takes whatever the catch-up's steps rendered (EA15b part 2e).
+      s.aheadSince = null
+      try {
+        // One that reaches more files than a save renders here gives its
+        // record back and goes there too.
+        const bounded = away ? s.writer.render({ files: SAVE_JOB_FILES, bytes: SAVE_JOB_BYTES }, keep) : s.writer.render(undefined, keep)
+        if (bounded !== null) out = bounded
+        else {
+          if (saveAway(by)) return null
+          out = s.writer.render(undefined, keep)
+        }
+      } catch (err) {
+        s.writer.reset('a render failed')
+        throw err
+      }
+      // Not while a rename's holders are behind: the files keep the old name
+      // there until the catch-up writes them (EA15b part 2c).
+      if (s.verifyEverySave && !s.writer.labelsBehind()) {
+        // Every file as the save leaves the folder, against a full render.
+        const changes = new Map(
+          [...changesFrom(out.files, out.whole, (_, text) => blobId(String(text)))].map(([path, text]) => [path, text === null ? null : String(text)]),
+        )
+        const full = renderFolder(s.db)
+        const records = readOrgFileRecords(s.db)
+        const blob = (path: string) => {
+          if (!changes.has(path)) return records.get(path)?.blob ?? null
+          const text = changes.get(path) ?? null
+          return text === null ? null : blobId(text)
+        }
+        const apart = apartFrom([...records.keys(), ...changes.keys()], full.files, blob)
+        if (apart.length > 0) {
+          for (const path of apart) s.divergence(path, (changes.has(path) ? changes.get(path) : s.last.read(path)) ?? '', full.files.get(path) ?? '')
+          out = { ...out, files: full.files, whole: true, carries: full.written, asked: null, touched: { ...out.touched, globals: true } }
+        }
+      }
+      // The trash file beside them, and what neither holds (EA4).
+      return { out, trash: s.trashFile.render(out.carries, out.touched) }
+    })
+
+  /**
    * Render what changed and write it; `by` names its version's writer.
    * The render is made here; its texts' ids and writes go through the
    * thread pool when they pass `poolBytes` and `wait` doesn't ask for the
@@ -421,44 +473,9 @@ export function installSave(s: SessionOpen): void {
     if (away && s.writer.waiting() > s.saveJobBlocks && saveAway(by)) return
     // A landing of a rename's catch-up counts from the step that asked for it (EA15b part 2d).
     const start = begun ?? performance.now()
-    let out: RenderedOrg
-    // The render takes whatever the catch-up's steps rendered (EA15b part 2e).
-    s.aheadSince = null
-    try {
-      // One that reaches more files than a save renders here gives its
-      // record back and goes there too.
-      const bounded = away ? s.writer.render({ files: SAVE_JOB_FILES, bytes: SAVE_JOB_BYTES }, keep) : s.writer.render(undefined, keep)
-      if (bounded !== null) out = bounded
-      else {
-        if (saveAway(by)) return
-        out = s.writer.render(undefined, keep)
-      }
-    } catch (err) {
-      s.writer.reset('a render failed')
-      throw err
-    }
-    // Not while a rename's holders are behind: the files keep the old name
-    // there until the catch-up writes them (EA15b part 2c).
-    if (s.verifyEverySave && !s.writer.labelsBehind()) {
-      // Every file as the save leaves the folder, against a full render.
-      const changes = new Map(
-        [...changesFrom(out.files, out.whole, (_, text) => blobId(String(text)))].map(([path, text]) => [path, text === null ? null : String(text)]),
-      )
-      const full = renderFolder(s.db)
-      const records = readOrgFileRecords(s.db)
-      const blob = (path: string) => {
-        if (!changes.has(path)) return records.get(path)?.blob ?? null
-        const text = changes.get(path) ?? null
-        return text === null ? null : blobId(text)
-      }
-      const apart = apartFrom([...records.keys(), ...changes.keys()], full.files, blob)
-      if (apart.length > 0) {
-        for (const path of apart) s.divergence(path, (changes.has(path) ? changes.get(path) : s.last.read(path)) ?? '', full.files.get(path) ?? '')
-        out = { ...out, files: full.files, whole: true, carries: full.written, asked: null, touched: { ...out.touched, globals: true } }
-      }
-    }
-    // The trash file beside them, and what neither holds (EA4).
-    const trash = s.trashFile.render(out.carries, out.touched)
+    const made = renderSave(by, away, keep)
+    if (made === null) return
+    const { out, trash } = made
     const unwritten = unwrittenAfter(s.db, out, trash, s.lastTrash)
     s.lastTrash = trash
     // The render took every write so far: one after it marks the index
@@ -860,7 +877,7 @@ function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>): void
   // A file the folder couldn't read is never written over (#1345); History keeps the merge whole.
   const writable = new Map([...changes].filter(([path]) => !isUnread(s.unread, path)))
   s.last.unmark(writable.keys())
-  writeOrgFiles(s.folder, s.staging, writable)
+  writeOrgFiles(s.folder, s.staging, writable, manifestChanges(s.db, s.folder, writable))
   if (writable.size < changes.size) {
     const left = [...changes.keys()].filter((path) => !writable.has(path))
     console.warn(`[org] not written at the close, since it could not be read: ${left.join(', ')}; History keeps the merge`)

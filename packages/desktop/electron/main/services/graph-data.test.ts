@@ -16,12 +16,15 @@ import { WorkspaceCopies } from '../workspace-files.js'
 import { PlacesCopy, placesHere } from '../graph-places.js'
 import type { Ctx } from './context.js'
 import { writeGraphPositions } from './graph.js'
-import { getGraphMembership, settleGraph } from './graph-kept.js'
+import { buildGraph, getGraphMembership, keepLayout, settleGraph } from './graph-kept.js'
 import { readGraph } from '../../../test-support/graph-read.js'
-import { trashBlock } from './trash.js'
+import { restoreBlock, trashBlock } from './trash.js'
 import { addTag } from './tag-edits.js'
 import { createBlock } from './block-edits.js'
-import { createPlacement } from './placement-edits.js'
+import { createPlacement, removePlacement } from './placement-edits.js'
+import { pinBlock } from './favorites.js'
+import { moveHomeToShared } from './shared-home.js'
+import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { GRAPH_NODE_BLOCK, HOME_BLOCK_ID as HOME_ID } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -356,6 +359,125 @@ ${drawer('00000000-0000-0000-0000-000000000006')}`
       settleGraph(ctx.db)
       expect(kindOf(TODO)).toBe(GRAPH_NODE_BLOCK)
       expect(ctx.db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'graph_pending_option_*'").pluck().all()).toEqual([])
+    })
+  })
+})
+
+// docs/plans/network-1-people.md, 1b.3: a node someone else shared that the
+// person hasn't placed is in no file, so the Graph leaves it out with every
+// block of it and every line touching one, and draws it again once placed.
+describe('a node someone else shared (docs/plans/network-1-people.md, 1b.3)', () => {
+  const TRIP = 'fa000000-0000-4000-a000-0000000000a1'
+  const FERRY = 'fa000000-0000-4000-a000-0000000000a2'
+  const ASK = 'fa000000-0000-4000-a000-0000000000a3'
+  const IDEAS = 'fa000000-0000-4000-a000-0000000000a4'
+  const PACKING = 'fa000000-0000-4000-a000-0000000000a5'
+  const TENT = 'fa000000-0000-4000-a000-0000000000a6'
+  const SHARED_SOURCE = SOURCE.replace(
+    '*** Met on',
+    `*** Trip plan  :trip:\n${drawer(TRIP)}**** Book the ferry with [[id:${ANA}][Ana]]\n${drawer(FERRY)}**** Ask about [[id:${TRIP}][Trip plan]]\n${drawer(ASK)}*** Met on`,
+  )
+  /** The room of a node someone else shared: the owner's key is invented. */
+  const ROOM: SharedRoom = { room: 'c1'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'b1'.repeat(32), theirs: true }
+  const ROOM2: SharedRoom = { ...ROOM, room: 'c2'.repeat(32) }
+  const homePlace = (ctx: Ctx, id: string) =>
+    ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, HOME_ID) as string
+  /** The node as it arrives from someone else: its room says so, and the person's outline holds it nowhere. */
+  const theirs = (ctx: Ctx) => {
+    moveHomeToShared(ctx, TRIP, ROOM)
+    removePlacement(ctx, homePlace(ctx, TRIP))
+  }
+  const OF_IT = [TRIP, FERRY, ASK, 'tag:trip']
+  /** What the graph a window reads holds of the node, its rows and its tag, and whether it still draws the person's own nodes. */
+  const ofIt = (ctx: Ctx) => {
+    const { nodes, edges } = readGraph(ctx)
+    const ids = nodes.map(n => n.id)
+    return {
+      nodes: OF_IT.filter(id => ids.includes(id)),
+      edges: edges.filter(e => OF_IT.includes(e.source) || OF_IT.includes(e.target)).map(e => `${e.kind} ${e.source} ${e.target}`),
+      theirsToo: [ANA, RUI, 'tag:person'].every(id => ids.includes(id)),
+    }
+  }
+  /** None of the node, its rows and its tag, nor a line touching one. */
+  const OUT = { nodes: [], edges: [], theirsToo: true }
+  /** All of them, with the line into the node, the line out of a row of it and the node's tag. */
+  const DRAWN = {
+    nodes: OF_IT,
+    edges: expect.arrayContaining([`link ${ASK} ${TRIP}`, `link ${FERRY} ${ANA}`, `supertag ${TRIP} tag:trip`]) as unknown,
+    theirsToo: true,
+  }
+
+  it('leaves out a node someone else shared that the person hasn’t placed, its rows, its tag where only it carries one, and every line touching them; draws them once placed; leaves them out when the place goes', () => {
+    withCtx(SHARED_SOURCE, ctx => {
+      expect(ofIt(ctx)).toEqual(DRAWN)
+      theirs(ctx)
+      expect(ofIt(ctx)).toEqual(OUT)
+      pinBlock(ctx, TRIP)
+      expect(ofIt(ctx)).toEqual(OUT)
+      createPlacement(ctx, TRIP, HOME_ID, 'zz')
+      expect(ofIt(ctx)).toEqual(DRAWN)
+      removePlacement(ctx, homePlace(ctx, TRIP))
+      expect(ofIt(ctx)).toEqual(OUT)
+    })
+  })
+
+  it('follows whose the node is when only its room changes', () => {
+    withCtx(SHARED_SOURCE, ctx => {
+      theirs(ctx)
+      expect(ofIt(ctx)).toEqual(OUT)
+      setSharedRoom(ctx.db, TRIP, { ...ROOM, theirs: false })
+      expect(ofIt(ctx)).toEqual(DRAWN)
+      setSharedRoom(ctx.db, TRIP, ROOM)
+      expect(ofIt(ctx)).toEqual(OUT)
+    })
+  })
+
+  it('leaves out a node placed under a row that goes to the Trash, and draws it when the row comes back', () => {
+    withCtx(SHARED_SOURCE, ctx => {
+      theirs(ctx)
+      expect(ofIt(ctx)).toEqual(OUT)
+      createBlock(ctx, 'Ideas for the summer', null, HOME_ID, 'zz', { id: IDEAS })
+      createPlacement(ctx, TRIP, IDEAS, 'a0')
+      expect(ofIt(ctx)).toEqual(DRAWN)
+      // The row holds the node's last place, so the node goes to the Trash with it.
+      trashBlock(ctx, IDEAS)
+      expect(ofIt(ctx)).toEqual(OUT)
+      restoreBlock(ctx, IDEAS)
+      expect(ofIt(ctx)).toEqual(DRAWN)
+    })
+  })
+
+  it('keeps the places a node was given when it is taken out, and draws it there when placed again; a node never drawn keeps none', () => {
+    withCtx(SHARED_SOURCE, ctx => {
+      const own = (id: string) => ctx.db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').raw().get(id) as [number, number] | undefined
+      moveHomeToShared(ctx, TRIP, ROOM)
+      readGraph(ctx)
+      writeGraphPositions(ctx, [[TRIP, 120, -40]])
+      keepLayout(ctx.db, [[FERRY, 7, 9]])
+      removePlacement(ctx, homePlace(ctx, TRIP))
+      expect(ofIt(ctx)).toEqual(OUT)
+      expect(own(TRIP)).toEqual([120, -40])
+      expect(own(FERRY)).toEqual([7, 9])
+      createPlacement(ctx, TRIP, HOME_ID, 'zz')
+      const { nodes } = readGraph(ctx)
+      expect(nodes.find(n => n.id === TRIP)).toMatchObject({ x: 120, y: -40 })
+      expect(nodes.find(n => n.id === FERRY)).toMatchObject({ x: 7, y: 9 })
+      ctx.db.transaction(() => {
+        createBlock(ctx, 'Packing', null, HOME_ID, 'zy', { id: PACKING })
+        createBlock(ctx, `Tent, ask [[id:${ANA}][Ana]]`, null, PACKING, 'a0', { id: TENT })
+        moveHomeToShared(ctx, PACKING, ROOM2)
+        removePlacement(ctx, homePlace(ctx, PACKING))
+      })()
+      const none = () => {
+        const ids = readGraph(ctx).nodes.map(n => n.id)
+        expect(ids.filter(id => id === PACKING || id === TENT)).toEqual([])
+        expect([own(PACKING), own(TENT)]).toEqual([undefined, undefined])
+      }
+      none()
+      ctx.db.transaction(() => {
+        buildGraph(ctx.db)
+      })()
+      none()
     })
   })
 })

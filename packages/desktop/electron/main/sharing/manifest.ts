@@ -27,13 +27,16 @@
 //
 // Only the computer that writes the folder's files writes a manifest (D11):
 // `writeManifest` asks first, and answers false where another computer writes.
+// Its save lands the manifest with the node's file, in one list of renames
+// (`manifestChanges`, docs/plans/network-1-people.md, 1b.1, point 12), and
+// the settle repairs it after the writer role moves to another computer.
 
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { SHARED_BLOCK_ID } from '@aleph/org'
+import { SHARED_BLOCK_ID, sharedIdOf } from '@aleph/org'
 import { isRelayUrl, plainInline, type MemberRole, type PublicKeyHex, type SharedEnding, type SharedNodeManifest } from '@aleph/shared'
-import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
+import { setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
@@ -43,6 +46,14 @@ import { SETTINGS_DIR } from '../workspace-settings.js'
 
 /** A shared node's manifest, by its path under `.aleph/`. */
 const manifestName = (nodeId: string): string => `shared/${nodeId}.json`
+
+/** A manifest's text, as every writer of it writes it. */
+const manifestText = ({ node, relay, opened_at: openedAt }: SharedNodeManifest): string =>
+  `${JSON.stringify({ v: 1, node, relay, opened_at: openedAt }, null, 2)}\n`
+
+/** Whether the manifest `had` read already holds `manifest`. */
+const holds = (had: SharedNodeManifest | null, manifest: SharedNodeManifest): boolean =>
+  had !== null && had.node === manifest.node && had.relay === manifest.relay && had.opened_at === manifest.opened_at
 
 const HEX_KEY = /^[0-9a-f]{64}$/u
 
@@ -75,14 +86,36 @@ function readManifest(folder: string, nodeId: string): SharedNodeManifest | null
  */
 function writeManifest(folder: string, nodeId: string, manifest: SharedNodeManifest, writes: boolean): boolean {
   if (!writes) return false
-  const had = readManifest(folder, nodeId)
-  if (had !== null && had.node === manifest.node && had.relay === manifest.relay && had.opened_at === manifest.opened_at) return true
-  writeCopyText(
-    folder,
-    manifestName(nodeId),
-    `${JSON.stringify({ v: 1, node: manifest.node, relay: manifest.relay, opened_at: manifest.opened_at }, null, 2)}\n`,
-  )
+  if (holds(readManifest(folder, nodeId), manifest)) return true
+  writeCopyText(folder, manifestName(nodeId), manifestText(manifest))
   return true
+}
+
+/**
+ * The manifests a save lands beside the org files it writes, by their path in
+ * the folder (docs/plans/network-1-people.md, 1b.1, point 12). `paths` are the
+ * save's files, null for each it removes. For each `shared/<id>.org` it
+ * writes, the manifest built from the room's row, unless the folder's
+ * manifest reads the same already or the index holds no room for the node.
+ * For each it removes, the manifest's removal. A save that writes no
+ * `shared/` file reads no statement and no file.
+ */
+export function manifestChanges(db: Database, folder: string, paths: ReadonlyMap<string, unknown>): Map<string, string | null> {
+  const beside = new Map<string, string | null>()
+  for (const [path, text] of paths) {
+    const nodeId = sharedIdOf(path)
+    if (nodeId === null) continue
+    const at = `${SETTINGS_DIR}/${manifestName(nodeId)}`
+    if (text === null) {
+      beside.set(at, null)
+      continue
+    }
+    const room = sharedRoomOf(db, nodeId)
+    if (room === null) continue
+    const manifest: SharedNodeManifest = { v: 1, node: room.room, relay: room.relay, opened_at: room.openedAt }
+    if (!holds(readManifest(folder, nodeId), manifest)) beside.set(at, manifestText(manifest))
+  }
+  return beside
 }
 
 /** The manifest of a node its owner stopped sharing, removed from `folder` where this computer writes the folder's files. */

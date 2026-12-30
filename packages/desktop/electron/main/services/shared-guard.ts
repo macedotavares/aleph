@@ -47,7 +47,7 @@ function refuse(db: Database, ...ids: string[]): never {
 }
 
 /** How the index holds the shared node `id` is a block of: this person's role in it, and `ended` once it is no longer shared with them. Null for a block that isn't shared. */
-function standingOf(db: Database, id: string): { role: string | null; state: string } | null {
+export function standingOf(db: Database, id: string): { role: string | null; state: string } | null {
   const node = sharedNodeOf(db, id)
   if (node === null) return null
   const held = statement(db, 'SELECT role, state FROM shared_nodes WHERE node_id = ?').get(node) as { role: string | null; state: string } | undefined

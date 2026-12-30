@@ -42,6 +42,7 @@ import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile } from '@aleph/
 import { yearsOf } from './year-files.js'
 import { present } from '@aleph/shared'
 import { dateFilesLeft, sharedFilesLeft } from './files-left.js'
+import { oneSave } from './home-place.js'
 import { HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type OrgText, type WalkChanges } from './file-scope.js'
 import { FilesCarry } from './files-carry.js'
 import { STEP_COSTS, fileCost, landNow, primesFirst, tooLargeForAStep, type StepCosts } from './step-costs.js'
@@ -866,6 +867,11 @@ export class OrgWriter {
   render(bounds: SaveBounds, keepMonth?: boolean): RenderedOrg | null
   render(bounds?: undefined, keepMonth?: boolean): RenderedOrg
   render(bounds?: SaveBounds, keepMonth = false): RenderedOrg | null {
+    // Every walk and file of the render takes one answer of whose the shared nodes are (`oneSave`).
+    return oneSave(this.db, () => this.renderOnce(bounds, keepMonth))
+  }
+
+  private renderOnce(bounds: SaveBounds | undefined, keepMonth: boolean): RenderedOrg | null {
     const db = this.db
     const recorded = this.drain()
     // The name each listed node's holders take from this render on is one

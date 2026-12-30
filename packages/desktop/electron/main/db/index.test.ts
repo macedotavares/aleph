@@ -7,12 +7,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
+import { setSharedRoom, type SharedRoom } from './shared-rows.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
 import { v74 } from './migrations/v74.js'
 import { v75 } from './migrations/v75.js'
 import { v76 } from './migrations/v76.js'
 import { v77 } from './migrations/v77.js'
+import { v78 } from './migrations/v78.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-index-'))
@@ -205,6 +207,59 @@ describe('v77, whose a shared node is', () => {
         { node_id: 'n2', owner: 'o2', theirs: 0 },
         { node_id: 'n4', owner: null, theirs: 0 },
       ])
+      db.close()
+    })
+  })
+})
+
+// The nodes the Graph leaves out (docs/plans/network-1-people.md, 1b.3): v78 makes the table the Graph keeps them in, and
+// logs a node whose room alone changes whose it is, which no write to the node's places says.
+describe('v78, the nodes the Graph leaves out', () => {
+  const room: SharedRoom = { room: 'k1', relay: 'wss://relay.example', openedAt: '2026-12-30T10:15:00Z', owner: 'o1', theirs: true }
+
+  it('makes the table, and logs a node each time its room says, or stops saying, that someone else shared it', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      expect(db.prepare('SELECT COUNT(*) FROM graph_unplaced').pluck().get()).toBe(0)
+      /** What `write` logs into an empty `graph_pending`. */
+      const logged = (write: () => void) => {
+        db.exec('DELETE FROM graph_pending')
+        write()
+        return db.prepare('SELECT kind, id FROM graph_pending').all()
+      }
+      /** What writing the room of `id` logs. */
+      const written = (id: string, as: SharedRoom) =>
+        logged(() => {
+          setSharedRoom(db, id, as)
+        })
+      const node = [{ kind: 'b', id: 'n1' }]
+      expect(written('n1', room)).toEqual(node)
+      expect(written('n1', room)).toEqual([])
+      expect(written('n1', { ...room, room: 'k2' })).toEqual([])
+      expect(written('n1', { ...room, theirs: false })).toEqual(node)
+      setSharedRoom(db, 'n1', room)
+      expect(logged(() => db.prepare("DELETE FROM shared_rooms WHERE node_id = 'n1'").run())).toEqual(node)
+      // A room of the person's own node changes nothing the Graph leaves out, as it comes or goes.
+      expect(written('n2', { ...room, theirs: false })).toEqual([])
+      expect(logged(() => db.prepare("DELETE FROM shared_rooms WHERE node_id = 'n2'").run())).toEqual([])
+      db.close()
+    })
+  })
+
+  it('has a graph kept before it built again', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec(`
+        DROP TRIGGER graph_pending_room_insert;
+        DROP TRIGGER graph_pending_room_delete;
+        DROP TRIGGER graph_pending_room_theirs;
+        DROP TABLE graph_unplaced;
+        DELETE FROM graph_pending;
+      `)
+      db.transaction(() => {
+        v78(db)
+      })()
+      expect(db.prepare('SELECT kind, id FROM graph_pending').all()).toEqual([{ kind: 'all', id: '' }])
       db.close()
     })
   })

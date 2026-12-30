@@ -21,7 +21,8 @@
 //
 // Everything is read in one read transaction: the files, the trash file and
 // what they leave out are the index as it stood at one moment, whatever is
-// written while the job runs. A write made meanwhile is the next save's.
+// written while the job runs. A write made meanwhile is the next save's. Whose
+// the shared nodes are is read once for the job, as for a save here (`oneSave`).
 
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
@@ -31,6 +32,7 @@ import { registerIndexFunctions } from './db/links.js'
 import { registerQueryFunctions } from './db/query-functions.js'
 import { EncodedText, readOrgFileRecords, type OrgFileRecord, type Unwritten } from './org-file-state.js'
 import { renderFiles } from './org-sync/file-scope.js'
+import { oneSave } from './org-sync/home-place.js'
 import { FilesCarry } from './org-sync/files-carry.js'
 import { idsIn } from './org-sync/text-parts.js'
 import { touchedFiles, type SaveAsk } from './org-sync/org-writer.js'
@@ -86,7 +88,7 @@ export function runSaveJob(job: SaveJob): SavedAway {
     registerQueryFunctions(db)
     // A typing's labels wait in the main process, keyed by its connection: this one takes them as they stand (#1789).
     for (const [id, from] of job.deferred) deferLabels(db, id, from)
-    return db.transaction(() => renderAway(db, job))()
+    return db.transaction(() => oneSave(db, () => renderAway(db, job)))()
   } finally {
     try {
       db.close()

@@ -103,8 +103,10 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   onWrap?: (() => void) | undefined
   // Unwrap (backlog #150): the row's own rows lifted into its place.
   onUnwrap?: (() => void) | undefined
-  // Opened on a row of a multi-selection: how many blocks Move to… takes.
+  // Opened on a row of a multi-selection: how many blocks it holds.
   batchCount?: number | undefined
+  // How many nodes Move to… takes from that selection: its rows at a shared node's home alone, when it holds any.
+  moveCount?: number | undefined
   // Right-clicked on an inline link pill: edit that link's label.
   onEditLinkLabel?: (() => void) | undefined
   // Right-clicked on a pill: the row's fields that accept its node, each
@@ -181,6 +183,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       return group.length > 0 ? [group] : []
     })
   const many = (n: number | undefined): n is number => n !== undefined && n > 1
+  const moving = p.moveCount ?? p.batchCount
   return {
     lead: groups(
       // The pill the menu opened on: its label, and the row's fields it can fill.
@@ -215,7 +218,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       },
       // Where it sits.
       (add) => {
-        add('move-to', 'folder_arrow_right', many(p.batchCount) ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+        add('move-to', 'folder_arrow_right', many(moving) ? `Move ${moving} blocks to…` : 'Move to…', p.onMoveTo)
         add('bring-back', 'calendar_arrow_right', 'Bring back on…', p.onBringBack)
         add('duplicate', 'square_multiple', many(p.batchCount) ? `Duplicate ${p.batchCount} blocks` : 'Duplicate', p.onDuplicate)
         add('wrap', 'text_bullet_list_tree', many(p.batchCount) ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)

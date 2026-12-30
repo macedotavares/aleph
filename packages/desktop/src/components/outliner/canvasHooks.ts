@@ -44,7 +44,7 @@ import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
-import { rememberMoveTo } from '../../hooks/useMoveTo.js'
+import { rememberMoveTo, usePlaceSelection } from '../../hooks/useMoveTo.js'
 import { COLLAPSE_ALL_EVENT } from '../../lib/collapse-all.js'
 import { GUARD_ROWS, guardText } from '../../lib/expansion-guard.js'
 import { showToast } from '../../lib/toast.js'
@@ -454,6 +454,7 @@ export function useSelectionActions(
   const { ensureExpanded } = useCollapseContext()
   const ensureExpandedRef = useRef(ensureExpanded)
   ensureExpandedRef.current = ensureExpanded
+  const placedSelection = usePlaceSelection()
   const { bump, heldList, hiddenIn } = useDataVersion()
   const heldListRef = useRef(heldList)
   heldListRef.current = heldList
@@ -814,13 +815,12 @@ export function useSelectionActions(
       })
     }
 
-    // Move to… on a selection (O3): every top-most row to the end of the
-    // destination, in order.
+    // Move to… on a selection (O3): each top-most row to the destination's end, in order. Network's rows are placed there.
     async function moveSelectedTo(destinationId: string) {
       const rows = structuralRows()
       if (rows.length === 0 || ringsFixed(model, selectedIdsRef.current)) return
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        await historyStore.batch('selection-move-to', async () => {
+        if (!(await placedSelection(rows, destinationId))) await historyStore.batch('selection-move-to', async () => {
           for (const row of rows) {
             const parentId = present(row.parentBlockId)
             const own = (await localDataService.getChildren(parentId)).find(
@@ -966,7 +966,7 @@ export function useSelectionActions(
       window.removeEventListener('keydown', handleKeyDown, true)
       actionsRef.current = null
     }
-  }, [containerRef, model, clear, bump, actionsRef, setSelectedIds, anchorRef, viaKeyboardRef])
+  }, [containerRef, model, clear, bump, actionsRef, setSelectedIds, anchorRef, viaKeyboardRef, placedSelection])
 
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): a copy, a
   // cut and a paste with rows selected, a paste with nothing focused, and

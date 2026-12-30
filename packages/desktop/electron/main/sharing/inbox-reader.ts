@@ -112,6 +112,9 @@ export function ownsCopy(copy: Copy, room: PublicKeyHex, from: PublicKeyHex): bo
   return copy.owner === null ? null : false
 }
 
+/** `domain`, when its answer says it couldn't be reached; null for any other answer. */
+const unreachedAt = (answer: { ok: boolean; code?: string }, domain: string): string | null => (answer.code === 'unreachable' ? domain : null)
+
 export class InboxReader {
   /** The invitations the last read answered that opened here, by sender and room. */
   private opened = new Map<string, Invited>()
@@ -126,6 +129,8 @@ export class InboxReader {
   private again = false
   /** Whether the person went by a handle at the last read: with none there is no inbox, and nothing is asked. */
   private held = false
+  /** The instance the last read couldn't reach, which Network names; null once a read reaches it, and for someone with no inbox. */
+  private unreached: string | null = null
   /** The wait after the next read that reaches no instance. */
   private awayMs = AWAY_FIRST_MS
   private cancelNext: (() => void) | null = null
@@ -199,12 +204,14 @@ export class InboxReader {
     await this.restore()
     this.held = host.held()
     if (!this.held) {
+      this.unreached = null
       this.keep(new Map())
       return true
     }
     const domain = host.home()
     const body = await host.actor.inboxRead({ domain, at: host.clock() })
     const answer = await clientFor(domain, host.fetch).readInbox({ params: { person: host.actor.person }, body })
+    this.unreached = unreachedAt(answer, domain)
     if (!answer.ok) {
       // An instance from before the inbox answers `not-found`, and one this person left `not-registered`: neither holds anything to show.
       if (answer.code === 'not-found' || answer.code === 'not-registered') this.keep(new Map())
@@ -429,9 +436,14 @@ export class InboxReader {
     if (!this.held && !this.stopped && this.host.held()) void this.read()
   }
 
-  /** A window opened Network, or still shows it: the inbox is read, unless a read runs now. */
-  look(): void {
-    if (this.reading === null) void this.read()
+  /** A window opened Network, or still shows it: the inbox is read, unless a read runs now. Settles once that read is done. */
+  look(): Promise<void> {
+    return this.reading ?? this.read()
+  }
+
+  /** The instance this person's last read of their inbox couldn't reach, so a node shared with them may wait there unseen; null while it answers. */
+  away(): string | null {
+    return this.unreached
   }
 
   /**

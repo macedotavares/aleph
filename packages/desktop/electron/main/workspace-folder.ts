@@ -24,7 +24,10 @@
 // app data, on the same disk, so nothing temporary sits in the synced
 // folder; a write of several files writes the list of its renames there
 // first, and an open that finds the list finishes them
-// (`finishOrgWrite`), so a save of several files lands whole.
+// (`finishOrgWrite`), so a save of several files lands whole. A shared
+// node's manifest in `.aleph/shared/` joins the list of the save that
+// writes or removes the node's file (docs/plans/network-1-people.md, 1b.1,
+// point 12), and the list runs in one order (`inLandingOrder`).
 //
 // Each write also keeps a copy of what it wrote in app data beside the
 // index (`LastWritten`): a file changed outside Aleph is read against it,
@@ -45,6 +48,9 @@ export type FolderTexts = ReadonlyMap<string, string>
 
 /** A write's changes: a text for each file written, null for each removed. */
 export type FolderChanges = ReadonlyMap<string, string | null>
+
+/** No file beside a write's org files. */
+const NOTHING_BESIDE: FolderChanges = new Map()
 
 /** A file's size and time, which say it changed without reading it. */
 export interface OrgFileStamp {
@@ -513,12 +519,42 @@ const LIST = 'renames.json'
 type Step = { from: string; to: string } | { remove: string }
 
 /**
+ * The steps of a landing in their fixed order (docs/plans/network-1-people.md,
+ * 1b.1, point 13). Writes go first: files under `shared/`, then the files
+ * beside the org files (a shared node's manifest), then every other file.
+ * Removes go last: other files, then `shared/` files, then those beside. So
+ * a link line in the folder always finds its node's file and manifest,
+ * whatever a sync service brings first, and a node's file never stands
+ * without its manifest.
+ */
+function inLandingOrder(org: readonly Step[], beside: readonly Step[]): Step[] {
+  const shared = (step: Step): boolean => ('remove' in step ? step.remove : step.to).startsWith(`${SHARED_DIR}/`)
+  const writes = (steps: readonly Step[]) => steps.filter((step) => !('remove' in step))
+  const removes = (steps: readonly Step[]) => steps.filter((step) => 'remove' in step)
+  return [
+    ...writes(org).filter(shared),
+    ...writes(beside),
+    ...writes(org).filter((step) => !shared(step)),
+    ...removes(org).filter((step) => !shared(step)),
+    ...removes(org).filter(shared),
+    ...removes(beside),
+  ]
+}
+
+/**
  * Write `changes` into the folder `dir`: each text through a file in
  * `staging` (in app data, made if new) and a rename, each null by removing
- * the file. Returns what each written file holds, as the index records it.
+ * the file. `beside` lands with them, a text or a removal for each file of
+ * `.aleph/` it names. Returns what each written org file holds, as the
+ * index records it.
  */
-export function writeOrgFiles(dir: string, staging: string, changes: FolderChanges): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
-  if (changes.size === 0) return { wrote: new Map(), gone: [] }
+export function writeOrgFiles(
+  dir: string,
+  staging: string,
+  changes: FolderChanges,
+  beside: FolderChanges = NOTHING_BESIDE,
+): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
+  if (changes.size === 0 && beside.size === 0) return { wrote: new Map(), gone: [] }
   if (!existsSync(dir)) throw new Error(`Aleph can’t find the workspace folder at ${dir}.`)
   mkdirSync(staging, { recursive: true })
   const steps = new Map<string, string | null>()
@@ -534,7 +570,7 @@ export function writeOrgFiles(dir: string, staging: string, changes: FolderChang
     steps.set(path, from)
     blobs.set(path, blobId(text))
   }
-  return landOrgFiles(dir, staging, steps, blobs)
+  return landOrgFiles(dir, staging, steps, blobs, { beside })
 }
 
 /**
@@ -610,7 +646,13 @@ export function unstage(staged: StagedTexts): void {
  * an open finishes. Returns what each written file holds, as the index
  * records it, named by `blobs`.
  *
- * With `mark`, a session's save (backlog #1845, docs/plans/sync-order.md):
+ * `how.beside` names files of the folder's `.aleph/` that land in the same list,
+ * each with its text or null for a removal: a shared node's manifest, with
+ * the node's file (docs/plans/network-1-people.md, 1b.1, point 12). They are
+ * staged here, and the records, History and the writer role's list of
+ * written files leave them out, since none of them is an org file.
+ *
+ * With `how.mark`, a session's save (backlog #1845, docs/plans/sync-order.md):
  * each staged file whose last line ends, or that is empty, gains the
  * written mark naming its blob before anything lands, so the file says by
  * itself that Aleph wrote it. Its record keeps the blob of the text without
@@ -621,14 +663,15 @@ export function landOrgFiles(
   staging: string,
   changes: ReadonlyMap<string, string | null>,
   blobs: ReadonlyMap<string, string>,
-  mark = false,
+  { mark = false, beside = NOTHING_BESIDE }: { mark?: boolean; beside?: FolderChanges } = {},
 ): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
   const wrote = new Map<string, OrgFileRecord>()
   const gone: string[] = []
-  if (changes.size === 0) return { wrote, gone }
+  if (changes.size === 0 && beside.size === 0) return { wrote, gone }
   if (!existsSync(dir)) throw new Error(`Aleph can’t find the workspace folder at ${dir}.`)
   if (mark) for (const [path, from] of changes) if (from !== null) markStaged(from, present(blobs.get(path)))
-  const steps: Step[] = [...changes].map(([path, from]) => (from === null ? { remove: path } : { from, to: path }))
+  const asSteps = (of: ReadonlyMap<string, string | null>): Step[] => [...of].map(([path, from]) => (from === null ? { remove: path } : { from, to: path }))
+  const steps = inLandingOrder(asSteps(changes), asSteps(stageBeside(staging, beside)))
   // Several land as one: the list first, which an open finishes.
   const several = steps.length > 1
   if (several) writeFileSync(join(staging, LIST), JSON.stringify({ dir, steps }))
@@ -639,6 +682,24 @@ export function landOrgFiles(
     else wrote.set(path, stamped(dir, path, present(blobs.get(path))))
   }
   return { wrote, gone }
+}
+
+/** The texts of `beside` staged in `staging`, each by its path; a removal stays null. */
+function stageBeside(staging: string, beside: FolderChanges): Map<string, string | null> {
+  const staged = new Map<string, string | null>()
+  if (beside.size === 0) return staged
+  mkdirSync(staging, { recursive: true })
+  let n = 0
+  for (const [path, text] of beside) {
+    if (text === null) {
+      staged.set(path, null)
+      continue
+    }
+    const file = join(staging, `beside-${n++}`)
+    writeFileSync(file, text, 'utf8')
+    staged.set(path, file)
+  }
+  return staged
 }
 
 /** The written mark naming `blob` appended to the staged file `file`, when its last line ends or it is empty: its last byte read, and the line written, through one handle. */
@@ -677,8 +738,10 @@ function runSteps(dir: string, steps: readonly Step[]): void {
     }
     if (!existsSync(step.from)) continue
     const to = join(dir, step.to)
-    // Never the workspace folder itself: only the layout's own folders.
-    if (dirname(to) !== dir && !existsSync(dirname(to))) mkdirSync(dirname(to))
+    // Never the workspace folder itself: only the layout's own folders, and
+    // `.aleph/shared/` for a manifest. A folder that is gone stays gone: the
+    // rename then fails, as it did before a manifest could land.
+    if (dirname(to) !== dir && !existsSync(dirname(to))) mkdirSync(dirname(to), { recursive: existsSync(dir) })
     try {
       renameSync(step.from, to)
     } catch (err) {

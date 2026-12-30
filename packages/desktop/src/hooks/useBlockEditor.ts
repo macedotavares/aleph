@@ -57,6 +57,7 @@ import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { indent, indentUnit, insertText, newline, outdent } from '../lib/code-edit.js'
 import { deleteLinkBeforeCaret } from '../lib/link-backspace.js'
+import { pasteScheme, placesOnPaste } from './place-shared.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 import { useOutsideText } from './useOutsideText.js'
@@ -1361,9 +1362,10 @@ export function useBlockEditor({
   // to the node, the node's name its label (over selected text, the text),
   // or, pasted as clones, a clone of the node where Paste as Clones puts
   // rows: the row itself when it's empty, a row before or after it
-  // otherwise. Cmd+Z right after takes the second step back and leaves the
-  // address. A node the address no longer names (gone, or in the Trash)
-  // leaves it an address, and so does a selection a link can't hold.
+  // otherwise. A node someone else shared, pasted alone on an empty row, is
+  // placed there too (network-1-people.md, 1b.2). Cmd+Z right after takes the
+  // second step back and leaves the address. A node the address no longer names
+  // (gone, or in the Trash) leaves it an address, as a selection no link holds does.
   const pasteNodeAddress = useCallback(
     async (el: HTMLElement, address: string, nodeId: string, asClones: boolean) => {
       closeTypingRun()
@@ -1385,16 +1387,15 @@ export function useBlockEditor({
       // Typing that landed meanwhile keeps the address as it is.
       if (name === null || serializeEditorDOM(el) !== typed) return
       const rowsPaste = handlersRef.current.onRowsPaste
-      if (asClones && rowsPaste && !singleRowRef.current) {
-        // One step, the clone and the row's text as it was
-        // (`recordAddressAsClone`). A clone refused leaves the address.
-        await recordAddressAsClone({ blockId, typed, before }, at, async () => {
-          const placed = await rowsPaste({ payload: null, text: formatOrgLink(nodeId, name, 'ref'), asClones: true, at })
-          if (placed === true) setEditorContent(el, before)
-          return placed === true
-        })
-        return
+      const place = async () => {
+        const placed = await rowsPaste?.({ payload: null, text: formatOrgLink(nodeId, name, pasteScheme(nodeId, asClones)), asClones: true, at })
+        if (placed === true) setEditorContent(el, before)
+        return placed === true
       }
+      // One step, the clone and the row's text as it was (`recordAddressAsClone`).
+      // A clone refused leaves the address; a place nobody asked for, the link.
+      const places = placesOnPaste(nodeId, at, asClones) && rowsPaste !== undefined && !singleRowRef.current
+      if (places && ((await recordAddressAsClone({ blockId, typed, before }, at, place)) || asClones)) return
       setCursorAt(el, start + address.length)
       insertPillAtCursor(el, nodeId, label ?? name, start)
       const linked = serializeEditorDOM(el)

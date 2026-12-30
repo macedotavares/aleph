@@ -6,7 +6,7 @@ import { ANCHOR_IDS, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCK_ID } from 
 import { present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { firstLiveFieldHolder, reachingRoot } from '../services/node-places.js'
-import { homeAmong, theirsOf, writtenPlace, type Theirs } from './home-place.js'
+import { homeAmong, renderReads, type RenderReads, type Theirs } from './home-place.js'
 import { liveDefinitionIds } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
 
@@ -34,10 +34,10 @@ export class IndexWalk {
   protected readonly rowOf: Statement
   /** The zone the index read the files' times in, which cuts the Library's months. */
   protected readonly zone: string
-  /** The blocks of the nodes someone else shared, read once a walk (`theirsOf`). */
+  /** The blocks of the nodes someone else shared, read once a save (`renderReads`). */
   private theirs: Theirs
-  /** Whether the writer takes a place (`writtenPlace`), with what it read kept for the walk. */
-  protected written: ReturnType<typeof writtenPlace>
+  /** Whether the writer takes a place (`writtenPlace`), with what it read kept for the save. */
+  protected written: RenderReads['written']
 
   constructor(protected readonly db: Database) {
     this.zone = readIndexZone(db)
@@ -47,15 +47,20 @@ export class IndexWalk {
       { pluck: true },
     )
     this.rowOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
-    this.theirs = theirsOf(db)
-    this.written = writtenPlace(db, this.theirs)
+    const reads = renderReads(db)
+    this.theirs = reads.theirs
+    this.written = reads.written
   }
 
-  /** A walk's start, for a walk kept between saves: the homes of values, whose the shared nodes are and which are placed are read again as asked. */
+  /**
+   * A walk's start, for a walk kept between saves: the homes of values are read again as asked, and whose the shared
+   * nodes are and which are placed are the save's (`oneSave`), so no walk keeps them from an earlier one.
+   */
   protected startWalk(): void {
     this.homes.clear()
-    this.theirs = theirsOf(this.db)
-    this.written = writtenPlace(this.db, this.theirs)
+    const reads = renderReads(this.db)
+    this.theirs = reads.theirs
+    this.written = reads.written
   }
 
   /** Whether the writer puts `id` under `parent` as a placement line: its canonical place is elsewhere. */

@@ -917,7 +917,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         batch={
           menuBatch
             ? {
-                blockIds: menuBatch,
+                ...menuBatch,
                 moveTo: (destinationId) => selectionActionsRef.current?.moveSelectedTo(destinationId) ?? Promise.resolve(),
                 delete: () => {
                   void selectionActionsRef.current?.deleteSelected()

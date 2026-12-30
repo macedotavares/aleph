@@ -45,8 +45,12 @@ function ownerName(node: SharedNodeDetails): string {
   return owner?.name ?? (owner === undefined ? null : fullHandle(owner)) ?? 'Someone without a name'
 }
 
-/** At the end of a row in With me: who shares the node, and what this person may do in it. */
-export const withMeLine = (node: SharedNodeDetails): string => `${ownerName(node)} · ${ROLE_WORDS[node.role]}`
+/** Said of a node someone shares with this person that their outline holds nowhere. */
+export const NOT_IN_OUTLINE = 'Not in your outline'
+
+/** Over a row in With me and under the node's title: who shares it, what this person may do in it, and whether their outline holds it nowhere. */
+export const withMeLine = (node: SharedNodeDetails, notPlaced = false): string =>
+  `${ownerName(node)} · ${ROLE_WORDS[node.role]}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
 
 /** The toast when the owner took away the right to edit while this person's caret was in the node. */
 export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(node)} changed what you can do here. You can view this node now, not edit it.`
@@ -55,6 +59,9 @@ export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(nod
 const nodeInWords = (title: string): string => (title === '' ? 'this node' : cutName(title))
 /** The same at a sentence's start. */
 const nodeFirst = (title: string): string => (title === '' ? 'This node' : cutName(title))
+
+/** The toast when a delete took a node someone shares with this person out of the last place their outline held it. */
+export const takenOutWords = (title: string): string => `Took ${nodeInWords(title)} out of your outline. It stays in Network.`
 
 /** Under the title of a copy this person keeps of a node no longer shared with them (docs/plans/network.md, rule 19). */
 const NO_LONGER_SHARED = 'No longer shared'
@@ -129,6 +136,9 @@ export function endingFailure(reason: NetworkFailure): string {
 /** Network's line while the relay is out of reach. */
 export const relayAwayLine = (relay: string): string =>
   `Aleph can’t reach the relay at ${relayHost(relay)}. What’s shared here may be out of date, and what you write goes out once it can.`
+
+/** Network's line while the person's own instance is out of reach, where nodes shared with them wait unseen. */
+export const inboxAwayLine = (domain: string): string => `Aleph can’t reach your instance at ${domain}. Nodes people share with you show here once it can.`
 
 /** Where a passphrase locks this person's key: what waits for it, and the button that asks. */
 export const UNLOCK = {
