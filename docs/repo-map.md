@@ -28,8 +28,8 @@ Showing 50 of 1280, most imported first.
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 31 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 31 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 30 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 29 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
@@ -277,16 +277,16 @@ Showing 60 of 2495, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2622, most imported first.
+Showing 60 of 2626, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 160 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 61 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 57 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 42 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 36 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 43 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 37 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
@@ -300,11 +300,11 @@ Showing 60 of 2622, most imported first.
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
+- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
-- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 15 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files

@@ -67,6 +67,7 @@ import { ToastLayer } from './components/ToastLayer.js'
 import { PublishHost } from './components/PublishHost.js'
 import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
+import { useTakenOutToast } from './hooks/useTakenOutToast.js'
 import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, sectionKeys, sectionOn, shownSections } from './lib/sections.js'
 import { features as currentFeatures, useFeatures } from './lib/features.js'
 import { NetworkView } from './components/NetworkView.js'
@@ -588,6 +589,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   useWorkspaceReloadToast()
   // A delete that left a node in the Library alone, kept by what names it.
   useStaysInLibraryToast()
+  useTakenOutToast()
   const { view, navigateToSection, navigateToReview, navigateToBlock, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)

@@ -60,6 +60,9 @@ const nodeInWords = (title: string): string => (title === '' ? 'this node' : cut
 /** The same at a sentence's start. */
 const nodeFirst = (title: string): string => (title === '' ? 'This node' : cutName(title))
 
+/** The toast when a delete took a node someone shares with this person out of the last place their outline held it. */
+export const takenOutWords = (title: string): string => `Took ${nodeInWords(title)} out of your outline. It stays in Network.`
+
 /** Under the title of a copy this person keeps of a node no longer shared with them (docs/plans/network.md, rule 19). */
 const NO_LONGER_SHARED = 'No longer shared'
 export const endedLine = (ended: SharedEnding): string => (ended.ownerName === undefined ? NO_LONGER_SHARED : `${ended.ownerName} · ${NO_LONGER_SHARED}`)
