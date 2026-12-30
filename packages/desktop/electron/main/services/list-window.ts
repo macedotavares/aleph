@@ -14,9 +14,11 @@
 // read, over the writer's random walk.
 
 import { LIBRARY_BLOCK_ID, formatViewWhere, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type HeldRows, type HeldRun, type ListAt, type ListPlacing, type ListWindow, present, viewPlaces, withHeldRows } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import type { Ctx, KeptOrder } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
+import { unplacedNodes } from './shared-placed.js'
 import { childRowsIn, countChildRows, countChildRowsUpTo, type ChildRowsWindow } from './child-rows.js'
 import { keptWithHeld, placingOf, positionsAround, runsIn, shownWithHeld } from './list-held.js'
 import { blocksAhead, countsHeadings, placeHeadings } from './list-headings.js'
@@ -388,6 +390,11 @@ function finishWindow(ctx: Ctx, parentId: string | null, rows: BlockWithPlacemen
   if (parentId === LIBRARY_BLOCK_ID) {
     const orphans = libraryOrphansAmong(ctx.db, rows.map((row) => row.block.id))
     for (const row of rows) if (orphans.has(row.block.id)) row.orphan = true
+  }
+  // Network's rows say which nodes the outline holds nowhere (./shared-placed.ts).
+  if (parentId === SHARED_BLOCK_ID) {
+    const unplaced = unplacedNodes(ctx.db)
+    for (const row of rows) if (unplaced.has(row.block.id)) row.notPlaced = true
   }
   const places = finishRows(ctx, rows, 'later')
   attachViews(ctx.db, rows.map((row) => row.block))

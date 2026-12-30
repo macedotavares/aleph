@@ -3,12 +3,13 @@
 // (docs/plans/split-placements.md, seam 6).
 
 import { LIBRARY_BLOCK_ID, type BlockWithPlacement, type ChildPlace, present } from '@aleph/shared'
-import { DAYS_BLOCK_ID } from '@aleph/org'
+import { DAYS_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { builtSql, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { rawAll } from './sql-rows.js'
 import { finishRows, splitTags, tagsCsvSql } from './complete-rows.js'
 import { libraryOrphans } from './library-filing.js'
+import { unplacedNodes } from './shared-placed.js'
 import { readNames } from './names.js'
 import { attachViews, placeInView, getBlockView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
@@ -55,6 +56,11 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
   if (parentId === LIBRARY_BLOCK_ID) {
     const orphans = libraryOrphans(ctx.db)
     for (const item of items) if (orphans.has(item.block.id)) item.orphan = true
+  }
+  // Network's rows say which nodes the outline holds nowhere (./shared-placed.ts).
+  if (parentId === SHARED_BLOCK_ID) {
+    const unplaced = unplacedNodes(ctx.db)
+    for (const item of items) if (unplaced.has(item.block.id)) item.notPlaced = true
   }
 
   // One FTS query for the whole set instead of N. This is the Library hot

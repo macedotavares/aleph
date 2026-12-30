@@ -29,7 +29,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
-import { joinFolder, sharedFile, splitText } from '@aleph/org'
+import { SHARED_BLOCK_ID, joinFolder, sharedFile, splitText } from '@aleph/org'
 import { HOME_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
 import { generateNKeysBetween } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
@@ -43,10 +43,11 @@ import { OrgWriter } from '../org-sync/org-writer.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { manifestChanges } from '../sharing/manifest.js'
-import { updateBlock } from './block-edits.js'
+import { createBlock, updateBlock } from './block-edits.js'
 import type { Ctx, WriteSteps } from './context.js'
+import { getChildren } from './child-rows.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
-import { pinBlock } from './favorites.js'
+import { getPinnedBlocks, pinBlock } from './favorites.js'
 import { applyOutlineEdit, outlineEditSteps } from './outline-edit.js'
 import { pasteRows, pasteRowsSteps } from './paste-rows.js'
 import { createPlacement, removePlacement } from './placement-edits.js'
@@ -467,6 +468,38 @@ describe('what placing costs a delete, in a workspace that shares nothing', () =
     },
     120_000,
   )
+})
+
+describe('what placing costs a read, and a member’s delete', () => {
+  it('in a workspace that shares nothing, the pinned rows and the Shared node’s rows ask the one combined question once, and Home’s rows ask nothing', async () => {
+    const ctx = workspace(100, false)
+    for (const id of ids(3)) pinBlock(ctx, id)
+    expect(await asked(() => getPinnedBlocks(ctx))).toEqual({ named: 1, whole: 1, theirs: 0 })
+    expect(await asked(() => getChildren(ctx, SHARED_BLOCK_ID))).toEqual({ named: 1, whole: 1, theirs: 0 })
+    expect(await asked(() => getChildren(ctx, HOME_BLOCK_ID))).toEqual({ named: 0, whole: 0, theirs: 0 })
+  }, 120_000)
+
+  it('delete_rendering of a member’s last place reads as many statements for a node of 100 rows as for one of 1,000', async () => {
+    /** The statements of the Delete that takes the node out of the outline, the node holding `rows` rows. */
+    const cost = async (rows: number) => {
+      const ctx = workspace(0, false)
+      for (const [i, position] of generateNKeysBetween(null, null, rows).entries()) {
+        createBlock(ctx, `Row ${i + 1}`, null, FERRY, position, { id: row(i + 1) })
+      }
+      moveHomeToShared(ctx, TRIP, { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: true })
+      ctx.db
+        .prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, 'edit', 'open') ON CONFLICT(node_id) DO UPDATE SET role = excluded.role")
+        .run(TRIP)
+      const last = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, HOME_BLOCK_ID) as string
+      let answer: unknown
+      const of = await counted(() => {
+        answer = deleteRendering(ctx, last)
+      })
+      expect(answer).toMatchObject({ kind: 'detached', outOfOutline: true })
+      return of
+    }
+    expect(await cost(1000)).toEqual(await cost(100))
+  }, 120_000)
 })
 
 // What a transaction keeps of `shared_blocks` stands until the table is

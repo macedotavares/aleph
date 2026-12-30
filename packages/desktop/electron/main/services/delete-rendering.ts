@@ -18,7 +18,7 @@
 import type { DeletedRendering } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { Ctx, WriteSteps } from './context.js'
-import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-filing.js'
+import { deleteDecision, fileIfUnplaced, liveAmong, placesOutsideLibrary } from './library-filing.js'
 import { removePlacement } from './placement-edits.js'
 import { trashBlock } from './trash.js'
 import { statement } from '../db/statements.js'
@@ -52,11 +52,21 @@ function deleteOne(ctx: Ctx, placementId: string): DeletedRendering {
     const isReference = ctx.db.prepare('SELECT is_reference FROM placements WHERE id = ?').pluck().get(placementId) === 1
     removePlacement(ctx, placementId)
     // No pin follows a pin taken off, or the last place of a node someone else shared, and nothing is said of the Library.
-    const onlyPlaceGoes = decision.parentId === FAVORITES_BLOCK_ID || isTheirs(ctx.db, decision.blockId)
+    const isPin = decision.parentId === FAVORITES_BLOCK_ID
+    const theirPlace = !isPin && isTheirs(ctx.db, decision.blockId)
+    const onlyPlaceGoes = isPin || theirPlace
     const unpinned = onlyPlaceGoes ? null : unpinIfPlaceless(ctx, decision.blockId)
     fileIfUnplaced(ctx.db, decision.blockId)
     const staysNamed = onlyPlaceGoes ? null : namedInLibraryAlone(ctx, decision.blockId)
-    return { kind: 'detached', isReference, unpinned, ...(staysNamed !== null ? { staysNamed } : {}) }
+    // A node someone else shared that the outline no longer holds stays in Network, and the toast says so.
+    const outOfOutline = theirPlace && !liveAmong(ctx.db, [decision.blockId]).has(decision.blockId)
+    return {
+      kind: 'detached',
+      isReference,
+      unpinned,
+      ...(staysNamed !== null ? { staysNamed } : {}),
+      ...(outOfOutline ? { outOfOutline: true as const } : {}),
+    }
   }
   // A copy of a Template row you delete stays out of its node
   // (docs/plans/template-rows-you-delete.md).

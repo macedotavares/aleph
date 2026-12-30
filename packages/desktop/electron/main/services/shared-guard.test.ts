@@ -616,7 +616,8 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
   }
   const sorted = (): string[] => [...places()].sort()
-  const taken = { kind: 'detached', isReference: false, unpinned: null }
+  /** A Delete of the node's last place: the outline holds it nowhere after. */
+  const taken = { kind: 'detached', isReference: false, unpinned: null, outOfOutline: true }
 
   // Backlog #2229: the delete of a shared node did nothing and said nothing. Until a node's sharing can be stopped (SN4 step 3),
   // the delete is refused in words of its own, by whichever gesture.
@@ -661,6 +662,28 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     // In no place of the outline, with its pin, and filed nowhere.
     expect(sorted()).toEqual([FAVORITES_BLOCK_ID, SHARED_BLOCK_ID].sort())
     expectAtHome(rows)
+  })
+
+  it.each(['edit', 'view'] as const)('says nothing of leaving the outline where a member who can %s takes one of two places', (role) => {
+    fromBea(role)
+    HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: NOTES, position: 'a0', isReference: false, placementId: 'p-second' })
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })).toEqual({
+      kind: 'detached',
+      isReference: false,
+      unpinned: null,
+    })
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: 'p-second' })).toEqual(taken)
+  })
+
+  it('says nothing of leaving the outline where a pin is deleted from a node never placed', () => {
+    fromBea('edit')
+    HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })
+    HANDLERS['pin_block']?.(ctx, { blockId: TRIP })
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, FAVORITES_BLOCK_ID) })).toEqual({
+      kind: 'detached',
+      isReference: false,
+      unpinned: null,
+    })
   })
 
   it('says nothing of the Library when a row of the member’s own still names it', () => {

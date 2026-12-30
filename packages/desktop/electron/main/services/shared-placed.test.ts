@@ -18,9 +18,11 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { updateBlock } from './block-edits.js'
 import { searchBlocks } from './block-search.js'
+import { getChildren } from './child-rows.js'
 import type { Ctx } from './context.js'
 import { getPinnedBlocks, pinBlock, unpinBlock } from './favorites.js'
 import { liveAmong } from './library-filing.js'
+import { readChildrenWindow } from './list-window.js'
 import { createPlacement } from './placement-edits.js'
 import { positionAfterLast } from './positions.js'
 import { trashBlock } from './trash.js'
@@ -85,6 +87,32 @@ describe('a node someone else shared, pinned and never placed', () => {
     expect(liveAmong(db, [TRIP, FERRY, MAPS])).toEqual(new Set())
     expect(searchBlocks(ctx, 'ferry').map(({ block }) => block.id)).toEqual([])
     expect(getPinnedBlocks(ctx).map(({ block }) => block.id)).toEqual([TRIP])
+  })
+
+  it('marks a pinned row and the Shared node’s row of a node someone else shared that isn’t placed, and neither once it is placed', () => {
+    pinBlock(ctx, NOTES)
+    /** Each list's rows with their mark, by node: the pinned rows, the Shared node's, and a window of the Shared node. */
+    const marks = () =>
+      [getPinnedBlocks(ctx), getChildren(ctx, SHARED_BLOCK_ID), readChildrenWindow(ctx, { parentId: SHARED_BLOCK_ID, at: { index: 0 }, count: 10 }).rows].map(
+        (rows) => rows.map((row) => [row.block.id, row.notPlaced === true]),
+      )
+    expect(marks()).toEqual([
+      [
+        [TRIP, true],
+        [NOTES, false],
+      ],
+      [[TRIP, true]],
+      [[TRIP, true]],
+    ])
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    expect(marks()).toEqual([
+      [
+        [TRIP, false],
+        [NOTES, false],
+      ],
+      [[TRIP, false]],
+      [[TRIP, false]],
+    ])
   })
 
   it('is written as its pin’s line with its title, a link to it keeps its title too, and no file holds its heading or its rows', () => {
