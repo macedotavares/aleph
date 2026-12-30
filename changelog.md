@@ -2,6 +2,50 @@
 
 _Every release is also on [GitHub](https://github.com/macedotavares/aleph/releases)._
 
+## Aleph 0.1.83 · 30 December 2026
+
+This release lets you set a property on many rows at once, export a single node from its menu, and give a tag an icon that every node with that tag shows. Writing mode now glides to the line you're writing instead of jumping, and several fixes keep your rows in place after a crash.
+
+[Download Aleph](https://alephweb.org/download)
+
+### What's new
+
+- **Set a property on many rows.** Select rows and choose Set property in the toolbar, or right-click one of them. The list shows every property, the ones the rows already hold first, and you can create a new one there. The value reaches every selected row, including rows that never had that property, and one undo takes it all back.
+- **Export a node.** Right-click a node and choose Export… to print it or save it as PDF, Markdown or Word, with everything under it. The page you're on stays open.
+- **A tag's icon.** Give a tag an icon on its page, and every node with that tag shows it before its name, in its row, in links to it and at the top of its page. A node with an icon of its own keeps its own.
+- **Remove link.** Right-click a link to a node and choose Remove link to keep its words as plain text. The node it pointed to stays where it is.
+
+### What's better
+
+- **Writing mode glides.** When you press Enter or move the cursor, the page glides to keep the line you're writing at its height. It used to jump.
+- **Escape in writing mode.** In a page's title, the first Escape takes the cursor out of the title and the second leaves writing mode. View… in writing mode now shows the page's view options.
+- **The Graph and fields.** A field's options are drawn like any other value, and they hide with their field when you untick it. A search, or Show in graph, now tells you which option is hiding the node you asked for.
+- **Sorted, grouped and filtered lists.** A row you add, or move in with Tab or Shift+Tab, stays where you put it until you next open the page. A row you add inside a group takes that group's value.
+- **Menus.** Every entry of the right-click menu has an icon, and an entry in the Trash offers only what makes sense for a deleted node. The text toolbar's Link to a node button shows an @, as typing a link does.
+- **Cards** under a row end with a + to add one, as a page of cards does.
+- **Files kept online only.** Picking a file that a sync service keeps online only no longer freezes the window while it downloads.
+- **Updates to the browser engine Aleph is built on**, with its security fixes.
+
+### What's fixed
+
+- **After a crash:** a row you had just typed, or just moved, is put back in its place the next time Aleph starts, and Aleph reads your files again after a crash that came between a reload and the save after it.
+- **Two rows moved under each other** at the same moment, on two computers, now both stay.
+- **History:** Restore now brings back a row's other places, its links and its properties in five cases where it missed them.
+- **Rows on days from a Template:** a row you drop beside one of them stays there, and Enter between two of them keeps the new row where you made it.
+- **A name ending in ]:** a node whose name was a link label ending in a bracket no longer gains an invisible character.
+- **A connected app's tick:** when an app such as Claude ticks a repeating task and you undo it, the task's dates go back too.
+- **Other names:** a name added while the editor was still reading the last one now joins the others.
+- **Pictures:** a picture that sync has just brought from another computer is no longer listed as unused.
+- **Clean up** no longer waits for ever on a computer you haven't used for 90 days.
+- **The Notebook** is called Notebook everywhere it's listed, Cloned in included.
+- **Renaming a workspace:** Settings shows the rename's warning only once the folder has been renamed.
+
+### Known issues
+
+- **Web links made by themselves:** a web link Aleph made from an address you typed or pasted can't be removed yet. One made with the toolbar's Add link can.
+- **Undo after setting a tag's icon:** the first Cmd+Z can take away the row you typed just before it, and the second takes the icon.
+- **A node's icon** sits a little low beside its row's text.
+
 ## Aleph 0.1.82 · 28 December 2026
 
 This release fixes two ways a row could be lost when you use Aleph on more than one computer, so please update all of them. It also makes Aleph work better with files that iCloud, OneDrive or Nextcloud keeps online only, and keeps the whole Graph in view.

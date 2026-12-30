@@ -6,7 +6,7 @@
 
 Aleph is in beta, so keep a backup of your notes. [What that means](#what-beta-means)
 
-Aleph runs on Macs with Apple silicon (M1 or later), and Intel Macs aren't supported. The download is about 300 MB.
+Aleph runs on Macs with Apple silicon (M1 or later), and Intel Macs aren't supported. The download is about 270 MB.
 
 1. Open the disk image you downloaded.
 2. Drag Aleph into your Applications folder.
