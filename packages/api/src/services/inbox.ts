@@ -58,7 +58,8 @@ function keep({ store, settings }: Services, signed: InboxInvitation, document: 
   if (held !== undefined && sentAt < held.sentAt) return refuse('stale')
   if (held?.sentAt === sentAt) return held.fingerprint === fingerprint ? accept({ result: 'unchanged' }) : refuse('conflict')
   store.putInvitation({ person, sender, room, sentAt, fingerprint, handle, domain, document, receivedAt: stampOf(at) })
-  // One that took another's place raised neither count. One whose person deleted it counts for nothing, so its successor is new to both.
+  // One that took another's place raised neither count. One whose person deleted it held its sender's place and none in the
+  // inbox, so its successor is new to the inbox alone, and the sender's count, checked again, stands as it was.
   if (held?.live !== 1) {
     if (store.invitationsIn(person) > settings.limits.invitations_per_inbox) return refuse('inbox-full')
     if (store.invitationsFrom(sender) > settings.limits.invitations_per_sender) return refuse('over-quota')

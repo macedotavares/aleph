@@ -398,19 +398,26 @@ describe('an invitation its person deleted', () => {
     expect(leave(held, AT, deleted)).toEqual(refused('stale'))
   })
 
-  it('frees its place in the inbox and in its sender’s count', () => {
+  it('frees its place in the inbox and keeps its place in its sender’s count', () => {
     const on = newInstance({ invitations_per_inbox: 2, invitations_per_sender: 2 })
     claimNames(on)
     const second = invitationOf({ room: room() })
     for (const invitation of [held, second]) expect(leave(invitation, AT, on)).toEqual(answered('stored'))
-    expect(leave(invitationOf({ room: room() }), AT, on)).toEqual(refused('inbox-full'))
-    expect(on.inbox.delete(addressOf(held), deleteOf(held), AT)).toEqual(answered('deleted'))
-    expect([on.store.invitationsIn(ana.key), on.store.invitationsFrom(bea.key)]).toEqual([1, 1])
-    // Bea had two waiting, the most she may, and the inbox was full: both take one more now.
-    expect(leave(invitationOf({ room: room() }), AT, on)).toEqual(answered('stored'))
-    expect(leave(invitationOf({ room: room(), by: caiLaptop }), AT, on)).toEqual(refused('inbox-full'))
-    // Bea has two waiting again, so another inbox takes no third of hers.
+    // Bea has two waiting, the most she may, so another inbox takes no third of hers.
     expect(leave(invitationOf({ room: room(), to: bea }), AT, on)).toEqual(refused('over-quota'))
+    expect(on.inbox.delete(addressOf(held), deleteOf(held), AT)).toEqual(answered('deleted'))
+    expect([on.store.invitationsIn(ana.key), on.store.invitationsFrom(bea.key)]).toEqual([1, 2])
+    // Ana's delete looks to Bea like silence: she is refused a third as before.
+    expect(leave(invitationOf({ room: room(), to: bea }), AT, on)).toEqual(refused('over-quota'))
+    // The inbox has a place again, for someone else.
+    expect(leave(invitationOf({ room: room(), by: caiLaptop }), AT, on)).toEqual(answered('stored'))
+    // A later one from Bea in the deleted one's place is new to the inbox, which is full again, and her count stands at two.
+    expect(leave(invitationOf({ at: day(13) }), AT, on)).toEqual(refused('inbox-full'))
+    expect(on.store.invitationsFrom(bea.key)).toBe(2)
+    // Bea's own delete of what was kept frees her place.
+    expect(on.inbox.delete(addressOf(held), deleteOf(held, { by: beaLaptop }), AT)).toEqual(answered('deleted'))
+    expect(on.store.invitationsFrom(bea.key)).toBe(1)
+    expect(leave(invitationOf({ room: room(), to: bea }), AT, on)).toEqual(answered('stored'))
   })
 
   it('goes whole when its sender is barred', () => {

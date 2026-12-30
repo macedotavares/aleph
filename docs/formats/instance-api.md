@@ -724,7 +724,8 @@ for that room, or holds one signed at another time.
 The sender may delete an invitation as well as the person, so that someone who
 shared a node by mistake, or took the person out of it again, can take the
 invitation back. It also frees the sender's count of `invitations_per_sender`,
-which an invitation nobody reads would otherwise hold for good.
+which an invitation nobody reads, or one its person deleted, would otherwise
+hold for good.
 
 ### What a delete leaves
 
@@ -735,8 +736,8 @@ could ask the instance: the same invitation left again would answer `stored`
 where it had answered `unchanged`. So the two deletes differ.
 
 The person's delete drops the invitation's document and keeps its address, its
-`sent_at` and its fingerprint. What is kept is served to nobody and counts for
-neither limit. The person's delete of an invitation they deleted before answers
+`sent_at` and its fingerprint. What is kept is served to nobody and takes no
+place in the inbox, and it keeps its place in the sender's count. The person's delete of an invitation they deleted before answers
 `unchanged`.
 
 The sender is answered from what is kept exactly as from the invitation. The
@@ -745,10 +746,13 @@ same `sent_at` is `conflict`, and a later one is `stored` and is in the inbox
 again. The sender's own delete answers `deleted` and removes what is kept too,
 as it removes an invitation.
 
-The limits are where a delete can still show. A sender who has
-`invitations_per_sender` waiting is refused one more, and is no longer refused
-once a person deleted one of them. What is kept goes when the sender deletes it,
-when the person leaves the instance and when the operator bars the sender.
+The sender's count is why what is kept keeps its place there. A sender who has
+`invitations_per_sender` waiting is refused one more, and if a person's delete
+freed a place, the next one would be stored and show the delete. So a declined
+invitation holds one of the sender's places until the sender deletes it, as an
+unread one does. The inbox's own count drops at once: a sender who meets a full
+inbox learns from it only that some invitation went, and not whose. What is kept goes when the sender deletes it, when the
+person leaves the instance and when the operator bars the sender.
 
 Ana's desktop asks for her inbox on `aleph.example`:
 

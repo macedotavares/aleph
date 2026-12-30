@@ -229,10 +229,11 @@ function inboxStatements(db: DatabaseSync) {
      ON CONFLICT (person, sender, room) DO UPDATE SET sent_at = excluded.sent_at, fingerprint = excluded.fingerprint, handle = excluded.handle,
        domain = excluded.domain, document = excluded.document, received_at = excluded.received_at`,
   )
-  // A row with no document is what is left of an invitation its person deleted: it is served to nobody and counted nowhere.
+  // A row with no document is what is left of an invitation its person deleted. It is served to nobody and takes no place in
+  // the inbox, and it keeps its place in its sender's count, so that a decline looks to the sender like silence.
   const readAll = db.prepare('SELECT document FROM inbox WHERE person = ? AND document IS NOT NULL ORDER BY received_at, rowid')
   const countIn = db.prepare('SELECT count(*) AS held FROM inbox WHERE person = ? AND document IS NOT NULL')
-  const countFrom = db.prepare('SELECT count(*) AS held FROM inbox WHERE sender = ? AND document IS NOT NULL')
+  const countFrom = db.prepare('SELECT count(*) AS held FROM inbox WHERE sender = ?')
   const drop = db.prepare('UPDATE inbox SET document = NULL WHERE person = ? AND sender = ? AND room = ? AND sent_at = ? AND document IS NOT NULL')
   const remove = db.prepare('DELETE FROM inbox WHERE person = ? AND sender = ? AND room = ? AND sent_at = ?')
   const removeOf = db.prepare('DELETE FROM inbox WHERE person = ?')
