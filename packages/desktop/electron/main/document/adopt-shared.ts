@@ -46,15 +46,19 @@ function unshare(db: Database, side: DocumentSide, node: string): boolean {
   return asSharing(db, () => moveHomeFromShared({ db, requestOrgSync: () => undefined }, node)) !== false
 }
 
-/** The room the document holds for `node` written into the index where it reads differently; whether it was. */
+/**
+ * The room the document holds for `node` written into the index where it reads differently, whose the node is
+ * included; whether it was. The document leaves a null column out of its row, so an owner it lacks reads as unknown.
+ */
 function writeRoom(db: Database, side: DocumentSide, node: string): boolean {
   const value = side.settings(ROOMS, node)[0]?.value
-  const [room, relay, openedAt] = [text(value?.['room']), text(value?.['relay']), text(value?.['opened_at'])]
+  const [room, relay, openedAt, owner] = [text(value?.['room']), text(value?.['relay']), text(value?.['opened_at']), text(value?.['owner'])]
   // A row the document holds half of leaves the index's as it is.
   if (room === null || relay === null || openedAt === null) return false
+  const theirs = value?.['theirs'] === 1
   const had = sharedRoomOf(db, node)
-  if (had !== null && had.room === room && had.relay === relay && had.openedAt === openedAt) return false
-  setSharedRoom(db, node, { room, relay, openedAt })
+  if (had !== null && had.room === room && had.relay === relay && had.openedAt === openedAt && had.owner === owner && had.theirs === theirs) return false
+  setSharedRoom(db, node, { room, relay, openedAt, owner, theirs })
   return true
 }
 

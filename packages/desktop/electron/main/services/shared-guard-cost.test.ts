@@ -76,7 +76,8 @@ function countStatements(db: Database): void {
       if (counting) {
         runs++
         if (/\bshared_(blocks|nodes)\b/.test(this.source)) asks++
-        if (/\bshared_blocks LIMIT 1\b/.test(this.source)) wholeAsks++
+        // One statement asks it with whether a node someone else shared is held (`../db/shared-rows.ts`, `readShared`).
+        if (/\bEXISTS \(SELECT 1 FROM shared_blocks\)/.test(this.source)) wholeAsks++
       }
       return original.apply(this, args)
     }

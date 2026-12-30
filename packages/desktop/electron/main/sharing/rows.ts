@@ -28,7 +28,7 @@ import {
   type DocumentEntry,
   type LabelOf,
 } from '@aleph/shared'
-import { setTheirs, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
@@ -120,8 +120,6 @@ export function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at
 export interface Landing {
   /** On today's page, as its last row: a node joined by a link (D34). Without it the node is made under its home alone, in no place. */
   today: boolean
-  /** Someone else shared the node with this person: it is marked so with its rows (`shared_nodes.theirs`), and stays out of the files until it has a place. */
-  theirs: boolean
 }
 
 /**
@@ -153,7 +151,9 @@ function fillStub(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, id: stri
  * Makes a joined node's rows in the index from its document (D34): the node
  * as the last row of today's page, each row under it in its list's order,
  * then the node's home moved to the Shared node, which leaves a link line on
- * the day, and its room written with the move. A row the document marks `r`,
+ * the day, and its room written with the move. The room says whose the node
+ * is (`room.theirs`), so it goes in with its rows: no save between the two
+ * finds a node of someone else's to write. A row the document marks `r`,
  * whose heading lives in another member's workspace, is passed over.
  *
  * A node shared by name lands under the Shared node alone (`how.today`
@@ -206,8 +206,6 @@ export function* makeRowsSteps(
   while (move.next().done !== true) yield made.size
   // A stub was the Library's, and the Library's rule keeps an entry something links to. The node's home is the Shared node now, so the entry goes last.
   if (stub) statement(ctx.db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(nodeId, LIBRARY_BLOCK_ID)
-  // Whose it is goes in with its rows: no save between the two finds a node of someone else's to write.
-  if (how.theirs) setTheirs(ctx.db, nodeId, true)
   return made
 }
 

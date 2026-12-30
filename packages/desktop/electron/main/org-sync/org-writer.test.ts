@@ -31,7 +31,7 @@ import {
   walkOps,
   type Check,
 } from '../../../test-support/writer-workspace.js'
-import { SCENARIOS, SHARED_SCENARIOS, withSharing } from '../../../test-support/shared-scenarios.js'
+import { SCENARIOS, SHARED_SCENARIOS, THEIRS_SCENARIOS, withSharing } from '../../../test-support/shared-scenarios.js'
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -454,7 +454,7 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
 }
 
 describe('a save that reads what changed writes what a full render writes', () => {
-  for (const [name, run] of [...SCENARIOS, ...SHARED_SCENARIOS]) it(name, async () => { const before = unscoped.checks; await withWorkspace(run); expect(unscoped.checks, 'the scenario held its saves to a full render at least once').toBeGreaterThan(before) })
+  for (const [name, run] of [...SCENARIOS, ...SHARED_SCENARIOS, ...THEIRS_SCENARIOS]) it(name, async () => { const before = unscoped.checks; await withWorkspace(run); expect(unscoped.checks, 'the scenario held its saves to a full render at least once').toBeGreaterThan(before) })
 })
 
 // docs/plans/leaner-files.md: a month and a day write their `:ID:` and no

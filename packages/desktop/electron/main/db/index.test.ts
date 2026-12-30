@@ -11,6 +11,8 @@ import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
 import { v74 } from './migrations/v74.js'
 import { v75 } from './migrations/v75.js'
+import { v76 } from './migrations/v76.js'
+import { v77 } from './migrations/v77.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-index-'))
@@ -164,6 +166,45 @@ describe('v75, the shared nodes’ rooms', () => {
       expect(() =>
         db.prepare("INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES ('n1', 'k2', 'wss://other.example', '2026-12-24T10:15:00Z')").run(),
       ).toThrow(/UNIQUE/u)
+      db.close()
+    })
+  })
+})
+
+// Whose a shared node is, kept with its room so every computer of the person reads it (docs/plans/network-1-people.md,
+// 1b.1): v77 moves `owner` and `theirs` out of `shared_nodes` into `shared_rooms`.
+describe('v77, whose a shared node is', () => {
+  it('copies the owner and whether the node is someone else’s into its room, and drops both from the node’s row', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_blocks; DROP TABLE shared_nodes; DROP TABLE shared_rooms;')
+      db.transaction(() => {
+        v74(db)
+        v75(db)
+        v76(db)
+      })()
+      db.exec(`
+        INSERT INTO shared_nodes (node_id, role, owner, state, theirs) VALUES
+          ('n1', 'edit', 'o1', 'open', 1), ('n2', 'edit', 'o2', 'open', 0), ('n3', 'view', 'o3', 'ended', 1);
+        INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES
+          ('n1', 'k1', 'wss://relay.example', '2026-12-23T10:15:00Z'),
+          ('n2', 'k2', 'wss://relay.example', '2026-12-24T10:15:00Z'),
+          ('n4', 'k4', 'wss://relay.example', '2026-12-25T10:15:00Z');
+      `)
+      db.transaction(() => {
+        v77(db)
+      })()
+      expect(db.prepare('SELECT * FROM shared_nodes ORDER BY node_id').all()).toEqual([
+        { node_id: 'n1', role: 'edit', state: 'open' },
+        { node_id: 'n2', role: 'edit', state: 'open' },
+        { node_id: 'n3', role: 'view', state: 'ended' },
+      ])
+      // A room whose node `shared_nodes` doesn't hold knows nobody yet; a node with no room keeps nothing of either.
+      expect(db.prepare('SELECT node_id, owner, theirs FROM shared_rooms ORDER BY node_id').all()).toEqual([
+        { node_id: 'n1', owner: 'o1', theirs: 1 },
+        { node_id: 'n2', owner: 'o2', theirs: 0 },
+        { node_id: 'n4', owner: null, theirs: 0 },
+      ])
       db.close()
     })
   })

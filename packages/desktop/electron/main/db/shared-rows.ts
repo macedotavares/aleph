@@ -1,7 +1,8 @@
 // The rows of `shared_blocks`, read for the services' guard
 // (`services/shared-guard.ts`) and the document's reader
 // (`document/reader.ts`): whether the workspace shares a node at all, and
-// which shared node a block belongs to.
+// which shared node a block belongs to. And the rows of `shared_rooms`: each
+// shared node's room, and whose the node is.
 //
 // Inside a transaction each answer is read once and kept by the transaction's
 // unit (`./transaction-units.ts`), which is what makes a write of a thousand
@@ -15,21 +16,28 @@
 // (`../org-sync/shared-blocks.ts`), which calls `forgetShared` after it
 // writes, so a transaction that shares a node and then changes a row reads
 // the table again. `services/shared-guard-cost.test.ts` fails when another
-// file writes the table.
+// file writes the table. `setSharedRoom` calls it too, since a room's row
+// says whose its node is.
 
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from './statements.js'
 import { unitOf } from './transaction-units.js'
 
-/** What a transaction read of `shared_blocks`. */
+/** Whether the workspace shares a node, and whether it holds a node someone else shared (`readShared`). */
+interface Shares {
+  /** Whether `shared_blocks` holds a row. */
+  any: boolean
+  /** Whether a room says someone else shared its node (`shared_rooms.theirs`). */
+  theirs: boolean
+}
+
+/** What a transaction read of `shared_blocks` and `shared_rooms`. */
 interface Kept {
-  /** Whether the table holds a row; null until asked. */
-  any: boolean | null
+  /** What the workspace shares; null until asked. */
+  shares: Shares | null
   /** Each block asked about, with its shared node; null for one that isn't shared. */
   nodes: Map<string, string | null>
-  /** Whether a node someone else shared is among them (`shared_nodes.theirs`); null until asked. */
-  theirs: boolean | null
 }
 
 const kept = new WeakMap<object, Kept>()
@@ -40,7 +48,7 @@ function keptOf(db: Database): Kept | null {
   if (unit === null) return null
   let held = kept.get(unit)
   if (held === undefined) {
-    held = { any: null, nodes: new Map(), theirs: null }
+    held = { shares: null, nodes: new Map() }
     kept.set(unit, held)
   }
   return held
@@ -52,13 +60,26 @@ export function forgetShared(db: Database): void {
   if (unit !== null) kept.delete(unit)
 }
 
+/**
+ * Whether the workspace shares a node, and whether it holds a node someone else shared, in one statement: the one read
+ * a transaction makes in a workspace that shares none. Both are asked together because just after a rebuild a node
+ * someone else shared may have its room and no row in `shared_blocks` yet.
+ */
+function readShared(db: Database): Shares {
+  const held = keptOf(db)
+  if (held?.shares != null) return held.shares
+  const [any, theirs] = statement(db, 'SELECT EXISTS (SELECT 1 FROM shared_blocks), EXISTS (SELECT 1 FROM shared_rooms WHERE theirs = 1)').raw().get() as [
+    number,
+    number,
+  ]
+  const shares = { any: any === 1, theirs: theirs === 1 }
+  if (held !== null) held.shares = shares
+  return shares
+}
+
 /** Whether the workspace shares a node: the one read a transaction makes in a workspace that shares none. */
 export function sharesAny(db: Database): boolean {
-  const held = keptOf(db)
-  if (held !== null && held.any !== null) return held.any
-  const any = statement(db, 'SELECT 1 FROM shared_blocks LIMIT 1').get() !== undefined
-  if (held !== null) held.any = any
-  return any
+  return readShared(db).any
 }
 
 /** The shared node `id` is a block of: its own id for the node itself; null for a block that isn't shared. */
@@ -66,7 +87,7 @@ export function sharedNodeOf(db: Database, id: string): string | null {
   const held = keptOf(db)
   const known = held?.nodes.get(id)
   if (known !== undefined) return known
-  if (held?.any === false) return null
+  if (held?.shares?.any === false) return null
   const node = (statement(db, 'SELECT node_id FROM shared_blocks WHERE block_id = ?', { pluck: true }).get(id) as string | undefined) ?? null
   held?.nodes.set(id, node)
   return node
@@ -79,7 +100,7 @@ export function sharedNodeOf(db: Database, id: string): string | null {
 export function sharedAmong(db: Database, ids: readonly string[]): Map<string, string> {
   const held = keptOf(db)
   const out = new Map<string, string>()
-  if (held?.any === false) return out
+  if (held?.shares?.any === false) return out
   const unknown: string[] = []
   for (const id of new Set(ids)) {
     const known = held?.nodes.get(id)
@@ -112,6 +133,9 @@ export function sharedAmong(db: Database, ids: readonly string[]): Map<string, s
  */
 export const notSharedSql = (column: string): string => `${column} NOT IN (SELECT block_id FROM shared_blocks)`
 
+/** The parents that give a node someone else shared no place in the person's outline (`theirsHomeSql`). */
+const NO_PLACE: readonly string[] = [SHARED_BLOCK_ID, LIBRARY_BLOCK_ID]
+
 /**
  * The one rule of a node someone else shared with this person (docs/plans/network.md, rules 13, 14 and 17;
  * docs/plans/network-1-people.md, section 5): the Shared node is its home in the index, and gives it no place in
@@ -122,7 +146,7 @@ export const notSharedSql = (column: string): string => `${column} NOT IN (SELEC
  * none for the readers that walk nothing. A node this person shares (`theirs` 0) keeps its home's place, as before.
  */
 const theirsHomeSql = (block: string, parent: string): string =>
-  `(${parent} IN ('${SHARED_BLOCK_ID}', '${LIBRARY_BLOCK_ID}') AND ${block} IN (SELECT node_id FROM shared_nodes WHERE theirs = 1))`
+  `(${parent} IN (${NO_PLACE.map((id) => `'${id}'`).join(', ')}) AND ${block} IN (SELECT node_id FROM shared_rooms WHERE theirs = 1))`
 
 /**
  * `theirsHomeSql` as a walk adds it to the condition of a step, ` AND NOT (…)`: nothing in a workspace that holds no
@@ -134,67 +158,65 @@ export function exceptTheirsHomeSql(db: Database, block: string, parent: string)
 
 /** Whether the workspace holds a node someone else shared: the one read of a workspace that shares nothing answers it. */
 function holdsTheirs(db: Database): boolean {
-  if (!sharesAny(db)) return false
-  const held = keptOf(db)
-  if (held !== null && held.theirs !== null) return held.theirs
-  const theirs = statement(db, 'SELECT 1 FROM shared_nodes WHERE theirs = 1 LIMIT 1').get() !== undefined
-  if (held !== null) held.theirs = theirs
-  return theirs
+  return readShared(db).theirs
 }
 
-/** The nodes someone else shared with this person, as the sharing service marked them (`shared_nodes.theirs`). */
+/** The nodes someone else shared with this person, as their rooms say (`shared_rooms.theirs`). */
 export function theirsNodes(db: Database): string[] {
   if (!holdsTheirs(db)) return []
-  return statement(db, 'SELECT node_id FROM shared_nodes WHERE theirs = 1 ORDER BY node_id', { pluck: true }).all() as string[]
+  return statement(db, 'SELECT node_id FROM shared_rooms WHERE theirs = 1 ORDER BY node_id', { pluck: true }).all() as string[]
 }
 
-/** Marks the shared node `nodeId` as someone else's, or as this person's own: the row is made where the index holds none. */
-export function setTheirs(db: Database, nodeId: string, theirs: boolean): void {
-  statement(
-    db,
-    `INSERT INTO shared_nodes (node_id, theirs) VALUES (@node, @theirs)
-     ON CONFLICT(node_id) DO UPDATE SET theirs = excluded.theirs WHERE theirs IS NOT excluded.theirs`,
-  ).run({ node: nodeId, theirs: theirs ? 1 : 0 })
-  forgetShared(db)
+/** Whether someone else shared the node `nodeId` with this person. A workspace that holds no such node reads nothing more. */
+export function isTheirs(db: Database, nodeId: string): boolean {
+  if (!holdsTheirs(db)) return false
+  return statement(db, 'SELECT 1 FROM shared_rooms WHERE node_id = ? AND theirs = 1').get(nodeId) !== undefined
 }
 
 /**
  * A shared node's room as the index holds it (`shared_rooms`): the key the
- * room is named for, its relay's address and when it was opened. It is what
- * `.aleph/shared/<node>.json` holds in the folder, and the workspace's
- * document keeps it, so a person's other computers learn of the node from it
- * (docs/plans/shared-node.md, D9, D11).
+ * room is named for, its relay's address and when it was opened, which is
+ * what `.aleph/shared/<node>.json` holds in the folder. With them, whose the
+ * node is: the owner's person key (null where this computer doesn't know it
+ * yet), and whether someone else shared it with this person. The workspace's
+ * document keeps the row, so a person's other computers learn of the node
+ * and of whose it is from it (docs/plans/shared-node.md, D9, D11;
+ * docs/plans/network-1-people.md, 1b.1).
  */
 export interface SharedRoom {
   room: string
   relay: string
   openedAt: string
+  owner: string | null
+  theirs: boolean
 }
 
 /** The room of the shared node `nodeId`, or null where the index holds none. */
 export function sharedRoomOf(db: Database, nodeId: string): SharedRoom | null {
-  const row = statement(db, 'SELECT room, relay, opened_at AS openedAt FROM shared_rooms WHERE node_id = ?').get(nodeId) as SharedRoom | undefined
-  return row ?? null
+  const row = statement(db, 'SELECT room, relay, opened_at AS openedAt, owner, theirs FROM shared_rooms WHERE node_id = ?').get(nodeId) as
+    | (Omit<SharedRoom, 'theirs'> & { theirs: number })
+    | undefined
+  return row === undefined ? null : { ...row, theirs: row.theirs === 1 }
 }
 
 /**
- * The room the index holds the shared node `nodeId` in, and its owner where its manifest names one: a computer that
- * learnt of the node from the workspace's document alone knows its room and not yet its owner. Null where the index
- * holds no room for it.
+ * The room the index holds the shared node `nodeId` in, and its owner where the room's row names one: a computer
+ * learns the owner with the room, from the workspace's document. Null where the index holds no room for it.
  */
 export function sharedCopyOf(db: Database, nodeId: string): { room: string; owner: string | null } | null {
-  const row = statement(db, 'SELECT r.room, n.owner FROM shared_rooms r LEFT JOIN shared_nodes n ON n.node_id = r.node_id WHERE r.node_id = ?').get(nodeId) as
-    | { room: string; owner: string | null }
-    | undefined
+  const row = statement(db, 'SELECT room, owner FROM shared_rooms WHERE node_id = ?').get(nodeId) as { room: string; owner: string | null } | undefined
   return row ?? null
 }
 
-/** The room of the shared node `nodeId` written where the index holds none, or another. */
+/** The room of the shared node `nodeId` written where the index holds none, or another. Whose the node is may change with it. */
 export function setSharedRoom(db: Database, nodeId: string, room: SharedRoom): void {
   statement(
     db,
-    `INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (@node, @room, @relay, @openedAt)
-     ON CONFLICT(node_id) DO UPDATE SET room = excluded.room, relay = excluded.relay, opened_at = excluded.opened_at
-     WHERE room IS NOT excluded.room OR relay IS NOT excluded.relay OR opened_at IS NOT excluded.opened_at`,
-  ).run({ node: nodeId, ...room })
+    `INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (@node, @room, @relay, @openedAt, @owner, @theirs)
+     ON CONFLICT(node_id) DO UPDATE SET room = excluded.room, relay = excluded.relay, opened_at = excluded.opened_at,
+       owner = excluded.owner, theirs = excluded.theirs
+     WHERE room IS NOT excluded.room OR relay IS NOT excluded.relay OR opened_at IS NOT excluded.opened_at
+       OR owner IS NOT excluded.owner OR theirs IS NOT excluded.theirs`,
+  ).run({ node: nodeId, room: room.room, relay: room.relay, openedAt: room.openedAt, owner: room.owner, theirs: room.theirs ? 1 : 0 })
+  forgetShared(db)
 }

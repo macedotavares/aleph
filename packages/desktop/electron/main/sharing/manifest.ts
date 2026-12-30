@@ -4,8 +4,8 @@
 // and isn't secret, the node's key, the relay's address and when it was
 // opened. No key, link or secret is ever written to it (D31).
 //
-// The index holds the same three facts in `shared_rooms`, and the workspace's
-// document keeps that table (`../document/reader.ts`), so a node shared or
+// The index holds the same three facts in `shared_rooms`, with whose the node
+// is (`owner` and `theirs`), and the workspace's document keeps that table (`../document/reader.ts`), so a node shared or
 // joined on one of a person's computers reaches the others by their logs, as
 // every other edit does, while they run. The manifest is the folder's copy of
 // the row: the computer that writes the folder's files writes it from the row
@@ -24,7 +24,6 @@
 //           keys are here; `ended`, it is no longer shared with this person,
 //           and its rows are a copy that stays as it is (rule 19).
 //   role    this person's role in the room, `edit` or `view`.
-//   owner   the owner's person key.
 //
 // Only the computer that writes the folder's files writes a manifest (D11):
 // `writeManifest` asks first, and answers false where another computer writes.
@@ -34,7 +33,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { isRelayUrl, plainInline, type MemberRole, type PublicKeyHex, type SharedEnding, type SharedNodeManifest } from '@aleph/shared'
-import { forgetShared, setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
+import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
@@ -110,7 +109,8 @@ export function settleSharedNodes(db: Database, folder: string): void {
     if (unlisted === 1) statement(db, 'INSERT OR IGNORE INTO shared_nodes (node_id) VALUES (?)').run(node)
     if (roomless === 0) continue
     const manifest = readManifest(folder, node)
-    if (manifest !== null) setSharedRoom(db, node, { room: manifest.node, relay: manifest.relay, openedAt: manifest.opened_at })
+    // A manifest doesn't say whose the node is: the sharing service writes it once the room's documents do.
+    if (manifest !== null) setSharedRoom(db, node, { room: manifest.node, relay: manifest.relay, openedAt: manifest.opened_at, owner: null, theirs: false })
   }
 }
 
@@ -217,23 +217,21 @@ export function adoptOwnNodes(db: Database, ids: readonly string[], asNoWindow: 
 export interface SharedNodeRow extends SharedRoom {
   node: string
   role: MemberRole
+  /** The owner's person key, which goes into the room's row with `theirs` (`../db/shared-rows.ts`). */
   owner: PublicKeyHex
   state: 'found' | 'open'
-  /** Someone else shared the node with this person (`shared_nodes.theirs`, `../db/shared-rows.ts`). */
-  theirs: boolean
 }
 
 /** The service's word on a shared node written to its rows, made when the index holds none. */
 export function setSharedNode(db: Database, row: SharedNodeRow): void {
   statement(
     db,
-    `INSERT INTO shared_nodes (node_id, role, owner, state, theirs) VALUES (@node, @role, @owner, @state, @theirs)
-     ON CONFLICT(node_id) DO UPDATE SET role = excluded.role, owner = excluded.owner, state = excluded.state, theirs = excluded.theirs
-     WHERE role IS NOT excluded.role OR owner IS NOT excluded.owner OR state IS NOT excluded.state OR theirs IS NOT excluded.theirs`,
-  ).run({ node: row.node, role: row.role, owner: row.owner, state: row.state, theirs: row.theirs ? 1 : 0 })
-  // Whose the node is may have changed, which a transaction keeps its read of (`../db/shared-rows.ts`).
-  forgetShared(db)
-  setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt })
+    `INSERT INTO shared_nodes (node_id, role, state) VALUES (@node, @role, @state)
+     ON CONFLICT(node_id) DO UPDATE SET role = excluded.role, state = excluded.state
+     WHERE role IS NOT excluded.role OR state IS NOT excluded.state`,
+  ).run({ node: row.node, role: row.role, state: row.state })
+  // Whose the node is goes with its room, which a transaction keeps its read of (`setSharedRoom` forgets it).
+  setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt, owner: row.owner, theirs: row.theirs })
 }
 
 /**
@@ -249,7 +247,8 @@ export function markEnded(db: Database, nodeId: string): void {
 export function endedNodes(db: Database): SharedEnding[] {
   const rows = statement(
     db,
-    `SELECT n.node_id AS node, n.owner, b.content FROM shared_nodes n JOIN blocks b ON b.id = n.node_id
+    `SELECT n.node_id AS node, r.owner, b.content FROM shared_nodes n JOIN blocks b ON b.id = n.node_id
+     LEFT JOIN shared_rooms r ON r.node_id = n.node_id
      WHERE n.state = 'ended' AND n.node_id NOT IN (SELECT block_id FROM trash) ORDER BY n.node_id`,
   ).all() as Array<{ node: string; owner: string | null; content: string }>
   return rows.map(({ node, owner, content }) => ({ node, owner, title: plainInline(content.split('\n')[0] ?? '').trim() }))

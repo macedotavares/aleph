@@ -115,6 +115,9 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['tag_children', r => [[`${r}.tag_id`, CHANGES], [`${r}.child_id`, CHANGES]]],
   // A field's heading and switch per tag, on the definition's drawer (docs/plans/inverse-by-tag.md).
   ['tag_field_settings', r => [[`${r}.property_id`, CHANGES]]],
+  // Whose a shared node is decides where its heading goes, so a change of it renders the node's files again
+  // (docs/plans/network-1-people.md, 1b.1).
+  ['shared_rooms', r => [[`${r}.node_id`, CHANGES], [`${r}.node_id`, MOVED]]],
 ]
 /** The tables read whole at every save that name no block: the tags' bindings and the preamble. */
 const READ_WHOLE = ['tag_properties', 'org_preamble'] as const

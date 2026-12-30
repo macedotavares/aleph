@@ -60,11 +60,13 @@ describe('the local state an old index hands a rebuild', () => {
 })
 
 describe('the shared nodes’ rooms through a rebuild', () => {
-  const ROOM = { node_id: 'id-trip', room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' }
+  const ROOM = { node_id: 'id-trip', room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z', owner: 'cd'.repeat(32), theirs: 1 }
   const rooms = (of: Database) => of.prepare('SELECT * FROM shared_rooms').all()
 
   it('are read from the old index, written into the one built and carried into the one swapped in', () => {
-    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (@node_id, @room, @relay, @opened_at)').run(ROOM)
+    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (@node_id, @room, @relay, @opened_at, @owner, @theirs)').run(
+      ROOM,
+    )
     const local = readLocalState(db)
     expect(local?.rooms).toEqual([ROOM])
     buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, rooms: [ROOM] })
@@ -82,6 +84,12 @@ describe('the shared nodes’ rooms through a rebuild', () => {
   it('are none from an index made before them', () => {
     db.exec('DROP TABLE shared_rooms')
     expect(readLocalState(db)?.rooms).toEqual([])
+  })
+
+  it('know nobody from an index made before whose a node is joined its room (v77)', () => {
+    db.exec('ALTER TABLE shared_rooms DROP COLUMN owner; ALTER TABLE shared_rooms DROP COLUMN theirs')
+    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (?, ?, ?, ?)').run(ROOM.node_id, ROOM.room, ROOM.relay, ROOM.opened_at)
+    expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, owner: null, theirs: 0 }])
   })
 })
 

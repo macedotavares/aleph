@@ -1,7 +1,9 @@
 // A shared node's room in the index (`shared_rooms`, docs/plans/shared-node.md, D9, D11), as the sharing
 // service reads and writes it: the manifest is written from the row by the computer that writes the files,
 // whenever the role is there, and an index that names a room for a node it holds as the person's own takes the
-// node as shared. The two computers of one person over a syncing folder are in `../shared-other-computer.test.ts`.
+// node as shared. Whose a node is travels in the same row (`owner` and `theirs`, docs/plans/network-1-people.md,
+// 1b.1), so a computer that learnt of the node from the workspace's document alone knows its owner. The two
+// computers of one person over a syncing folder are in `../shared-other-computer.test.ts`.
 //
 // Every name and every row is invented.
 
@@ -9,9 +11,15 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { publicKeyOf } from '@aleph/identity'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ana, anaDesktop, anaLaptop } from '../../../../relay/src/test-support/parties.js'
+import { HOME_BLOCK_ID } from '@aleph/shared'
+import { ana, anaDesktop, anaLaptop, bea } from '../../../../relay/src/test-support/parties.js'
 import { startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
-import { sharedRoomOf } from '../db/shared-rows.js'
+import { exchange, settled, withDevices } from '../../../test-support/devices.js'
+import { isTheirs, sharedCopyOf, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import { createBlock } from '../services/block-edits.js'
+import { positionAfterLast } from '../services/positions.js'
+import { asSharing } from '../services/shared-guard.js'
+import { moveHomeToShared } from '../services/shared-home.js'
 import { isSharedNode } from './rows.js'
 import { FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
@@ -45,7 +53,7 @@ describe('a shared node’s room in the index', () => {
     members.push(a)
     expect(await a.service.share(TRIP)).toEqual({ ok: true })
     const state = a.service.peek(TRIP)?.state
-    expect(sharedRoomOf(a.db, TRIP)).toEqual({ room: state?.room, relay: relay.address, openedAt: state?.opened_at })
+    expect(sharedRoomOf(a.db, TRIP)).toEqual({ room: state?.room, relay: relay.address, openedAt: state?.opened_at, owner: ana.key, theirs: false })
     // Another computer writes the files: this one writes no manifest (D11).
     await a.service.settle()
     expect(existsSync(manifestOf(a))).toBe(false)
@@ -84,7 +92,9 @@ describe('a shared node’s room in the index', () => {
       writes: () => false,
     })
     members.push(l)
-    l.db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (?, ?, ?, ?)').run(TRIP, room.room, room.relay, room.openedAt)
+    l.db
+      .prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (?, ?, ?, ?, ?, 0)')
+      .run(TRIP, room.room, room.relay, room.openedAt, room.owner)
     expect(isSharedNode(l.db, TRIP)).toBe(false)
     await l.service.settle()
     expect(isSharedNode(l.db, TRIP)).toBe(true)
@@ -99,5 +109,25 @@ describe('a shared node’s room in the index', () => {
     // It writes no file of the folder: the computer that does writes the manifest.
     expect(existsSync(manifestOf(l))).toBe(false)
     expect(l.notes).toEqual([])
+  })
+
+  it('carries whose the node is to the person’s other computer through the workspace’s document', async () => {
+    await withDevices((a, b) => {
+      const node = createBlock(a.ctx, 'Trip to the coast', null, HOME_BLOCK_ID, positionAfterLast(a.ctx.db, HOME_BLOCK_ID)).block.id
+      settled(a)
+      exchange([a, b])
+      expect(isTheirs(b.ctx.db, node)).toBe(false)
+      // Bea shared the node with Ana, and Ana's first computer holds its room: whose it is goes in the same row.
+      const room: SharedRoom = { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: bea.key, theirs: true }
+      asSharing(a.ctx.db, () => moveHomeToShared(a.ctx, node, room))
+      settled(a)
+      expect(sharedCopyOf(a.ctx.db, node)).toEqual({ room: room.room, owner: bea.key })
+
+      // The second computer learns of the node from the document alone: no sharing service told it anything.
+      exchange([a, b])
+      expect(sharedRoomOf(b.ctx.db, node)).toEqual(room)
+      expect(sharedCopyOf(b.ctx.db, node)).toEqual({ room: room.room, owner: bea.key })
+      expect(isTheirs(b.ctx.db, node)).toBe(true)
+    })
   })
 })

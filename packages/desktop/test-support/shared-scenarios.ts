@@ -6,6 +6,8 @@
 // index and the workspace's document; the tests of two devices leave them
 // out until the sharing service carries a shared node's rows between them.
 
+import { SHARED_BLOCK_ID } from '@aleph/org'
+import { setSharedRoom, type SharedRoom } from '../electron/main/db/shared-rows.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { createBlock, updateBlock } from '../electron/main/services/block-edits.js'
 import { movePlacement } from '../electron/main/services/placement-edits.js'
@@ -87,6 +89,30 @@ export const SHARED_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: 
       updateBlock(ctx, MENTION, `Dinner with [[id:${PERSON}][Ana]]`, typeOf(ctx, MENTION))
       updateBlock(ctx, STEP, 'A step, reworded', typeOf(ctx, STEP))
       check('a word typed in each')
+    },
+  ],
+]
+
+/**
+ * The cases where whose a shared node is changes (docs/plans/network-1-people.md, 1b.1), run by the tests of the
+ * saves alone: a save by file must render a node's files again when its room says it is someone else's, as a full
+ * render does. The kept index and the workspace's document wait for steps 3 and 4 of 1b.1, which decide where such a
+ * node's heading goes.
+ */
+export const THEIRS_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'a node already in the files becomes someone else’s through its room, then the person’s own again (1b.1)',
+    (ctx, check) => {
+      const room: SharedRoom = { room: 'ef'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: null, theirs: false }
+      moveHomeToShared(ctx, PROJECT, room)
+      check('the node shared, its room in the index')
+      // The node keeps its home under the Shared node alone, which a node someone else shared doesn't count as a place.
+      ctx.db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id IS NOT ?').run(PROJECT, SHARED_BLOCK_ID)
+      check('the node at its home alone, still in a file of its own')
+      setSharedRoom(ctx.db, PROJECT, { ...room, owner: 'ab'.repeat(32), theirs: true })
+      check('the room says someone else shared the node: no file holds it')
+      setSharedRoom(ctx.db, PROJECT, room)
+      check('the room says the node is the person’s own again: its file comes back')
     },
   ],
 ]
