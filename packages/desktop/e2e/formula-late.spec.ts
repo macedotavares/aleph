@@ -42,6 +42,9 @@ const shown = async (page: Page) =>
 async function typeIn(page: Page): Promise<void> {
   await gotoSection(page, 'Notebook')
   await expect.poll(() => shown(page)).toEqual(['6', '12'])
+  // The numbers wait under their fold.
+  await row(page, TAKINGS).hover()
+  await row(page, TAKINGS).locator('.outline-item-toggle').click()
   await row(page, FIRST).locator('.block-editor-input').click()
   await page.keyboard.press('ControlOrMeta+ArrowRight')
   await page.keyboard.type('0')
@@ -93,13 +96,15 @@ test('a slow formula’s own text shows its value at once', async () => {
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type('+1000')
     // Read before the pause can have come: the number typed above counts in it too.
-    await expect(row(page, TOTAL)).toContainText('1 105', { timeout: 900 })
+    await expect(row(page, TOTAL)).toContainText(/1\D?105/, { timeout: 900 })
   })
 })
 
 test('a quit before the pause loses nothing: the next launch shows what the numbers give', async () => {
   await slowly(async (page, ws) => {
     await page.keyboard.type('7')
+    // Past the row's own write, short of the pause.
+    await page.waitForTimeout(700)
     const again = await ws.relaunch()
     await gotoSection(again, 'Notebook')
     await expect.poll(() => shown(again)).toEqual(['112', '224'])
