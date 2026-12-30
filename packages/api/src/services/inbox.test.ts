@@ -282,10 +282,11 @@ describe('a copied request', () => {
     expect(instance.inbox.read(ana.key, asked, AT + MINUTE)).toEqual(refused('replayed'))
     const wiped = deleteOf(held)
     expect(instance.inbox.delete(addressOf(held), wiped, AT)).toEqual(answered('deleted'))
-    // The sender leaves it again, and the copy of the old request deletes nothing.
-    expect(leave(held)).toEqual(answered('stored'))
+    // The sender leaves a later one, and the copy of the old request deletes nothing.
+    const later = invitationOf({ at: day(13) })
+    expect(leave(later)).toEqual(answered('stored'))
     expect(instance.inbox.delete(addressOf(held), wiped, AT)).toEqual(refused('replayed'))
-    expect(anasInbox()).toEqual([held])
+    expect(anasInbox()).toEqual([later])
   })
 
   it('is refused for its age once five minutes have passed, and its note goes with the next request', () => {
@@ -336,6 +337,90 @@ describe('deleting an invitation', () => {
     for (const invitation of [fromBea, fromCai]) expect(leave(invitation)).toEqual(answered('stored'))
     expect(instance.inbox.delete(addressOf(fromBea), deleteOf(fromBea, { by: beaLaptop }), AT)).toEqual(answered('deleted'))
     expect(anasInbox()).toEqual([fromCai])
+  })
+})
+
+describe('an invitation its person deleted', () => {
+  const held = invitationOf()
+  const takeBack = (on: typeof instance) => on.inbox.delete(addressOf(held), deleteOf(held, { by: beaLaptop }), AT)
+
+  /** Two instances that hold Bea's invitation in Ana's inbox. On the second, Ana deleted it. */
+  function untouchedAndDeleted(): Array<typeof instance> {
+    return [false, true].map((deleted) => {
+      const on = newInstance()
+      claimNames(on)
+      expect(leave(held, AT, on)).toEqual(answered('stored'))
+      if (deleted) expect(on.inbox.delete(addressOf(held), deleteOf(held), AT)).toEqual(answered('deleted'))
+      return on
+    })
+  }
+
+  // Each is what the sender can send to learn whether the person deleted the invitation, with the answer it gets either way.
+  it.each([
+    ['the same invitation again', (on: typeof instance) => leave(held, AT, on), answered('unchanged')],
+    ['one signed earlier', (on: typeof instance) => leave(invitationOf({ at: day(11) }), AT, on), refused('stale')],
+    ['another of the same second', (on: typeof instance) => leave(invitationOf({ title: 'Another list' }), AT, on), refused('conflict')],
+    ['one signed later', (on: typeof instance) => leave(invitationOf({ at: day(13) }), AT, on), answered('stored')],
+    ['the sender’s own delete', takeBack, answered('deleted')],
+    [
+      'the sender’s delete of another time',
+      (on: typeof instance) => on.inbox.delete(addressOf(held), deleteOf(invitationOf({ at: day(11) }), { by: beaLaptop }), AT),
+      answered('unchanged'),
+    ],
+  ])('answers the sender alike, deleted or not, for %s', (_what, probe, answer) => {
+    const [untouched, deleted] = untouchedAndDeleted() as [typeof instance, typeof instance]
+    expect(probe(untouched)).toEqual(answer)
+    expect(probe(deleted)).toEqual(answer)
+  })
+
+  it('answers the sender alike for a second delete and for the invitation left again after it', () => {
+    for (const on of untouchedAndDeleted()) {
+      expect(takeBack(on)).toEqual(answered('deleted'))
+      expect(takeBack(on)).toEqual(answered('unchanged'))
+      // The sender took everything back, so the same invitation is new again.
+      expect(leave(held, AT, on)).toEqual(answered('stored'))
+      expect(anasInbox(on)).toEqual([held])
+    }
+  })
+
+  it('is served to nobody, and deleting it again changes nothing', () => {
+    const [, deleted] = untouchedAndDeleted() as [typeof instance, typeof instance]
+    expect(anasInbox(deleted)).toEqual([])
+    expect(deleted.inbox.delete(addressOf(held), deleteOf(held), AT)).toEqual(answered('unchanged'))
+    expect(deleted.store.invitationAt(ana.key, bea.key, held.invitation.room)).toMatchObject({ sentAt: held.invitation.sent_at, live: 0 })
+  })
+
+  it('comes back when its sender signs a later one', () => {
+    const [, deleted] = untouchedAndDeleted() as [typeof instance, typeof instance]
+    const later = invitationOf({ at: day(13) })
+    expect(leave(later, AT, deleted)).toEqual(answered('stored'))
+    expect(anasInbox(deleted)).toEqual([later])
+    expect(leave(held, AT, deleted)).toEqual(refused('stale'))
+  })
+
+  it('frees its place in the inbox and in its sender’s count', () => {
+    const on = newInstance({ invitations_per_inbox: 2, invitations_per_sender: 2 })
+    claimNames(on)
+    const second = invitationOf({ room: room() })
+    for (const invitation of [held, second]) expect(leave(invitation, AT, on)).toEqual(answered('stored'))
+    expect(leave(invitationOf({ room: room() }), AT, on)).toEqual(refused('inbox-full'))
+    expect(on.inbox.delete(addressOf(held), deleteOf(held), AT)).toEqual(answered('deleted'))
+    expect([on.store.invitationsIn(ana.key), on.store.invitationsFrom(bea.key)]).toEqual([1, 1])
+    // Bea had two waiting, the most she may, and the inbox was full: both take one more now.
+    expect(leave(invitationOf({ room: room() }), AT, on)).toEqual(answered('stored'))
+    expect(leave(invitationOf({ room: room(), by: caiLaptop }), AT, on)).toEqual(refused('inbox-full'))
+    // Bea has two waiting again, so another inbox takes no third of hers.
+    expect(leave(invitationOf({ room: room(), to: bea }), AT, on)).toEqual(refused('over-quota'))
+  })
+
+  it('goes whole when its sender is barred', () => {
+    const store = makeStore(openDatabase(':memory:'))
+    const on = newInstance({}, store)
+    claimNames(on)
+    expect(leave(held, AT, on)).toEqual(answered('stored'))
+    expect(on.inbox.delete(addressOf(held), deleteOf(held), AT)).toEqual(answered('deleted'))
+    newInstance({}, store, { barredKeys: [bea.key] })
+    expect(store.invitationAt(ana.key, bea.key, held.invitation.room)).toBeUndefined()
   })
 })
 

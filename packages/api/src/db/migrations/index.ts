@@ -11,7 +11,8 @@ import { inTransaction } from '../transaction.js'
  * Version 2, the inbox (docs/formats/instance-api.md, The inbox): the invitations left for each
  * person, one for each sender and room, with the handle and the domain the sender stated for the
  * operator to read, and the requests about an inbox the instance has answered, each kept until
- * its time has passed.
+ * its time has passed. An invitation its person deleted keeps its row with no `document`, so that
+ * its sender is answered as before (The inbox, What a delete leaves).
  */
 function addInbox(db: DatabaseSync): void {
   db.exec(`
@@ -23,7 +24,7 @@ CREATE TABLE inbox (
   fingerprint TEXT NOT NULL,
   handle      TEXT NOT NULL,
   domain      TEXT NOT NULL,
-  document    BLOB NOT NULL,
+  document    BLOB,
   received_at TEXT NOT NULL,
   PRIMARY KEY (person, sender, room)
 ) STRICT;

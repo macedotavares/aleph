@@ -665,6 +665,11 @@ answers `inbox-full`, and one that leaves its sender with more than
 `over-quota`. An invitation that takes the place of another raises neither
 count, so it is never refused for them.
 
+An invitation its person deleted is held, for this table, as the invitation it
+was: the inbox keeps when it was signed and its fingerprint (What a delete
+leaves, below). It counts for neither limit, so a later one that takes its place
+is new to both.
+
 The instance holds nothing to the format's two caps on what a person is shown,
 200 characters of title and 64 of name, because both are inside the sealed box.
 The person's Aleph cuts the title and checks the card when it opens the box
@@ -720,6 +725,30 @@ The sender may delete an invitation as well as the person, so that someone who
 shared a node by mistake, or took the person out of it again, can take the
 invitation back. It also frees the sender's count of `invitations_per_sender`,
 which an invitation nobody reads would otherwise hold for good.
+
+### What a delete leaves
+
+A person who declines a node, or blocks its sender, deletes the invitation, and
+the sender must go on seeing "hasn't accepted yet"
+(`docs/plans/network-1-people.md`). If a delete removed everything, the sender
+could ask the instance: the same invitation left again would answer `stored`
+where it had answered `unchanged`. So the two deletes differ.
+
+The person's delete drops the invitation's document and keeps its address, its
+`sent_at` and its fingerprint. What is kept is served to nobody and counts for
+neither limit. The person's delete of an invitation they deleted before answers
+`unchanged`.
+
+The sender is answered from what is kept exactly as from the invitation. The
+same invitation again is `unchanged`, an earlier one is `stale`, another of the
+same `sent_at` is `conflict`, and a later one is `stored` and is in the inbox
+again. The sender's own delete answers `deleted` and removes what is kept too,
+as it removes an invitation.
+
+The limits are where a delete can still show. A sender who has
+`invitations_per_sender` waiting is refused one more, and is no longer refused
+once a person deleted one of them. What is kept goes when the sender deletes it,
+when the person leaves the instance and when the operator bars the sender.
 
 Ana's desktop asks for her inbox on `aleph.example`:
 
@@ -926,7 +955,8 @@ older than 17.0, or on a Node older than 24.
   through the relay of their own instance
   ([shared-node.md](shared-node.md), Not yet).
 - **An invitation that ends by itself.** An invitation stays in an inbox until
-  the person or its sender deletes it, or the person leaves the instance.
+  the person or its sender deletes it, or the person leaves the instance. What a
+  person's delete leaves of one stays as long.
 - **The sender's handle, checked by the instance.** The instance keeps the
   handle and the domain a sender states and asks nobody whether they are that
   key's. The person's Aleph asks the handle's instance before it shows them.

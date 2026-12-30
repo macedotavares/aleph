@@ -79,8 +79,10 @@ To stop one sender, add their key to `ALEPH_BARRED_KEYS` and restart the instanc
 
 ```sh
 sudo sqlite3 "$(docker volume inspect -f '{{ .Mountpoint }}' aleph_instance_data)/instance.db" \
-  "SELECT sender, handle, domain, count(*) FROM inbox GROUP BY sender ORDER BY count(*) DESC LIMIT 20"
+  "SELECT sender, handle, domain, count(document) FROM inbox GROUP BY sender ORDER BY count(document) DESC LIMIT 20"
 ```
+
+A row with no `document` is what the instance keeps of an invitation that its person deleted, so that the sender can't tell it was deleted. The query above leaves those rows out of its count.
 
 A key costs nothing to make, so someone who makes a new key for every invitation passes both counts and the bar. Limit the rate of `PUT` requests under `/v1/people/` at your proxy if that happens.
 

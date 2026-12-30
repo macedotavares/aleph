@@ -4,6 +4,11 @@
 // for each inbox and one for each sender's key, and the keys the operator barred. Reading and
 // deleting take a request a device signs. A request is answered once: its fingerprint is noted
 // until its time has passed, so a copy of one is refused while it is fresh and after.
+//
+// A sender must not learn from the instance that the person deleted an invitation, since a
+// decline and a block both leave "hasn't accepted yet" with the sender
+// (docs/plans/network-1-people.md). So the person's delete drops the document and keeps when the
+// invitation was signed and its fingerprint, and the sender is answered from those as before.
 
 import { canonicalJson, checkInboxDelete, checkInboxInvitation, checkInboxRead, fingerprintOfCanonical, stampOf, timeOf } from '@aleph/identity'
 import {
@@ -53,8 +58,8 @@ function keep({ store, settings }: Services, signed: InboxInvitation, document: 
   if (held !== undefined && sentAt < held.sentAt) return refuse('stale')
   if (held?.sentAt === sentAt) return held.fingerprint === fingerprint ? accept({ result: 'unchanged' }) : refuse('conflict')
   store.putInvitation({ person, sender, room, sentAt, fingerprint, handle, domain, document, receivedAt: stampOf(at) })
-  // One that took another's place raised neither count.
-  if (held === undefined) {
+  // One that took another's place raised neither count. One whose person deleted it counts for nothing, so its successor is new to both.
+  if (held?.live !== 1) {
     if (store.invitationsIn(person) > settings.limits.invitations_per_inbox) return refuse('inbox-full')
     if (store.invitationsFrom(sender) > settings.limits.invitations_per_sender) return refuse('over-quota')
   }
@@ -133,7 +138,12 @@ function readInbox(services: Services, person: PublicKeyHex, body: unknown, at: 
   return once(services, checked, read, at, () => inboxBytes(store.inboxOf(person)))
 }
 
-/** Deletes the invitation the request names, for the inbox's person or for its sender. One the inbox doesn't hold answers `unchanged`. */
+/**
+ * Deletes the invitation the request names, for the inbox's person or for its sender. The person's
+ * delete leaves when it was signed and its fingerprint, and answers `unchanged` for one deleted
+ * before. The sender's takes everything, and answers `deleted` for one the person deleted before
+ * too, as it would had the person done nothing. One the inbox never held answers `unchanged`.
+ */
 function deleteInvitation(services: Services, path: InvitationAddress, body: unknown, at: number): ServiceResult<InboxDeleteAnswer> {
   const { store, signers } = services
   const checked = checkInboxDelete(body, { removals: signers.removalsFor(body) })
@@ -141,7 +151,8 @@ function deleteInvitation(services: Services, path: InvitationAddress, body: unk
   const { delete: named } = body as InboxDeleteRequest
   if (named.person !== path.person || named.from !== path.from || named.room !== path.room) return refuse('address-mismatch')
   return once(services, checked, named, at, (): InboxDeleteAnswer => {
-    const deleted = store.deleteInvitation(named.person, named.from, named.room, named.sent_at)
+    const act = checked.signer === named.from ? store.deleteInvitation : store.dropInvitation
+    const deleted = act(named.person, named.from, named.room, named.sent_at)
     return { result: deleted ? 'deleted' : 'unchanged' }
   })
 }

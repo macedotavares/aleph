@@ -223,15 +223,17 @@ interface InvitationRow {
 }
 
 function inboxStatements(db: DatabaseSync) {
-  const read = db.prepare('SELECT sent_at AS sentAt, fingerprint FROM inbox WHERE person = ? AND sender = ? AND room = ?')
+  const read = db.prepare('SELECT sent_at AS sentAt, fingerprint, document IS NOT NULL AS live FROM inbox WHERE person = ? AND sender = ? AND room = ?')
   const put = db.prepare(
     `INSERT INTO inbox (person, sender, room, sent_at, fingerprint, handle, domain, document, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (person, sender, room) DO UPDATE SET sent_at = excluded.sent_at, fingerprint = excluded.fingerprint, handle = excluded.handle,
        domain = excluded.domain, document = excluded.document, received_at = excluded.received_at`,
   )
-  const readAll = db.prepare('SELECT document FROM inbox WHERE person = ? ORDER BY received_at, rowid')
-  const countIn = db.prepare('SELECT count(*) AS held FROM inbox WHERE person = ?')
-  const countFrom = db.prepare('SELECT count(*) AS held FROM inbox WHERE sender = ?')
+  // A row with no document is what is left of an invitation its person deleted: it is served to nobody and counted nowhere.
+  const readAll = db.prepare('SELECT document FROM inbox WHERE person = ? AND document IS NOT NULL ORDER BY received_at, rowid')
+  const countIn = db.prepare('SELECT count(*) AS held FROM inbox WHERE person = ? AND document IS NOT NULL')
+  const countFrom = db.prepare('SELECT count(*) AS held FROM inbox WHERE sender = ? AND document IS NOT NULL')
+  const drop = db.prepare('UPDATE inbox SET document = NULL WHERE person = ? AND sender = ? AND room = ? AND sent_at = ? AND document IS NOT NULL')
   const remove = db.prepare('DELETE FROM inbox WHERE person = ? AND sender = ? AND room = ? AND sent_at = ?')
   const removeOf = db.prepare('DELETE FROM inbox WHERE person = ?')
   const removeFrom = db.prepare('DELETE FROM inbox WHERE sender = ?')
@@ -239,8 +241,12 @@ function inboxStatements(db: DatabaseSync) {
   const forget = db.prepare('DELETE FROM requests_seen WHERE until < ?')
   const held = (statement: StatementSync, key: string) => (statement.get(key) as { held: number }).held
   return {
-    /** When the invitation an inbox holds from a sender for a room was signed, and its fingerprint. */
-    invitationAt: (person: string, sender: string, room: string) => read.get(person, sender, room) as Pick<InvitationRow, 'sentAt' | 'fingerprint'> | undefined,
+    /**
+     * When the invitation an inbox holds from a sender for a room was signed, and its fingerprint. `live` is 0 for one its
+     * person deleted, of which the inbox keeps these two alone.
+     */
+    invitationAt: (person: string, sender: string, room: string) =>
+      read.get(person, sender, room) as (Pick<InvitationRow, 'sentAt' | 'fingerprint'> & { live: 0 | 1 }) | undefined,
     /** Stores an invitation over the one its inbox held from that sender for that room. */
     putInvitation(row: InvitationRow): void {
       put.run(row.person, row.sender, row.room, row.sentAt, row.fingerprint, row.handle, row.domain, row.document, row.receivedAt)
@@ -250,12 +256,17 @@ function inboxStatements(db: DatabaseSync) {
     invitationsIn: (person: string) => held(countIn, person),
     /** How many invitations one sender's key holds, across every inbox. */
     invitationsFrom: (sender: string) => held(countFrom, sender),
-    /** Deletes the invitation from a sender for a room that was signed at `sentAt`, and answers whether the inbox held it. */
+    /**
+     * Drops the document of the invitation from a sender for a room that was signed at `sentAt`, and keeps when it was signed
+     * and its fingerprint. Answers whether the inbox held the invitation with its document.
+     */
+    dropInvitation: (person: string, sender: string, room: string, sentAt: string) => Number(drop.run(person, sender, room, sentAt).changes) > 0,
+    /** Deletes everything of the invitation from a sender for a room that was signed at `sentAt`, whether or not its person deleted it before. Answers whether anything was held. */
     deleteInvitation: (person: string, sender: string, room: string, sentAt: string) => Number(remove.run(person, sender, room, sentAt).changes) > 0,
     deleteInboxOf(person: string): void {
       removeOf.run(person)
     },
-    /** Deletes every invitation a sender left, in whichever inbox, and answers how many there were. */
+    /** Deletes every invitation a sender left, in whichever inbox, with what is kept of the ones deleted, and answers how many rows went. */
     deleteInvitationsFrom: (sender: string) => Number(removeFrom.run(sender).changes),
     /** Notes a request the instance answers, until the time after which it is refused for its age. Answers false for one it had noted. */
     noteRequest: (fingerprint: string, until: string) => Number(note.run(fingerprint, until).changes) > 0,
