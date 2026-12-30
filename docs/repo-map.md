@@ -47,9 +47,9 @@ Showing 50 of 1280, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
+- `DocumentEntry` (interface) packages/shared/src/document.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 20 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
@@ -212,19 +212,19 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2506, most imported first.
+Showing 60 of 2515, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 190 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 190 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 18 files
+- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 16 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
-- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 15 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
@@ -254,6 +254,7 @@ Showing 60 of 2506, most imported first.
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
+- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 9 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 9 files
@@ -268,12 +269,11 @@ Showing 60 of 2506, most imported first.
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
+- `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 8 files
 - `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
+- `SharedDocument` (class) packages/desktop/electron/main/sharing/shared-document.ts, 8 files
 - `WorkspaceJobs` (interface) packages/desktop/electron/main/workspace-jobs.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
-- `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
-- `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
-- `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 
 ## packages/desktop/src
 

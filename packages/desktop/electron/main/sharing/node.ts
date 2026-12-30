@@ -17,6 +17,7 @@
 
 import { roleOf } from '@aleph/identity'
 import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, SharedNodePresence, SignedProfile } from '@aleph/shared'
+import { sharedNodeOf } from '../db/shared-rows.js'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
@@ -173,6 +174,10 @@ export class LiveNode {
       },
       line: (task) => {
         void this.enqueue(task)
+      },
+      touched: () => {
+        const db = host.ctx().db
+        return host.touched().drainListsOf((id) => id === state.node || sharedNodeOf(db, id) === state.node)
       },
       wait: host.wait,
     })
@@ -367,8 +372,27 @@ export class LiveNode {
     return this.held.length > 0
   }
 
-  /** Takes the waiting records in order, up to the first whose key is still missing. */
+  /**
+   * Takes the waiting records in order, up to the first whose key is still missing. A node open in the index takes
+   * them in a turn of the write line, with what the index changed written into the document first (`translate.ts`).
+   */
   private async drain(): Promise<void> {
+    const { state } = this
+    let took = false
+    if (state.stage === 'joining') took = this.openHeld()
+    else
+      await this.rows.take(() => {
+        took = this.openHeld()
+        return took
+      })
+    if (!took) return
+    this.document.save()
+    this.saveSoon()
+    if (state.stage === 'joining') await this.host.land(this)
+  }
+
+  /** The waiting records opened and taken into the document, in order, up to the first whose key is still missing: whether any was. */
+  private openHeld(): boolean {
     const { state } = this
     let took = false
     for (let record = this.held[0]; record !== undefined; record = this.held[0]) {
@@ -386,10 +410,7 @@ export class LiveNode {
       state.heard.record = Math.max(state.heard.record, record.n)
       took = true
     }
-    if (!took) return
-    this.document.save()
-    this.saveSoon()
-    if (state.stage === 'joining') await this.host.land(this)
+    return took
   }
 
   /** A checked record taken into the document, written toward the index and shown to the windows. */
@@ -420,11 +441,9 @@ export class LiveNode {
     }
     if (!document.gainedSince(before)) return
     // A node still joining has no rows in the index: they are made from the document whole, once it holds them (`join.ts`).
-    const structure = document.structureTaken()
-    if (state.stage !== 'joining') {
-      this.rows.mark(structure.lists, structure.rows)
-      this.projection.mark(ids)
-    }
+    // An open one's rows are the take's to write (`translate.ts`), and their text the projection's.
+    document.structureTaken()
+    if (state.stage !== 'joining') this.projection.mark(ids)
     // What the document gained, which can be more than this record: operations that waited for the ones it brought
     // (a member's peers arrive as records of their own, in no order between them) land with it.
     if (this.windows.size > 0) this.show(document.updatesSince(before), null)

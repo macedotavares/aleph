@@ -462,8 +462,6 @@ async function settleHeld(node: LiveNode, ctx: Ctx, wrap: <T>(fn: () => T) => T)
   try {
     const made = ctx.line === undefined ? settle() : await ctx.line.turn(settle)
     if (made.size > 0) recordWritten(document, made, false)
-    // The lists read alike on both sides now, and are kept so (`translate.ts`).
-    document.keepLists()
     return true
   } catch {
     // why: the lists stay as the index holds them; the note names the step, and the next start of a node still joining tries again.

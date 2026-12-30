@@ -1,6 +1,6 @@
 // A shared node's document takes rows made, taken away and moved (docs/plans/shared-node.md, SN2 step 2): a record
 // written for a row made, a list set to what the index holds, both taken by another copy, which hears whose list and
-// whose record changed, and each list kept as the index last held it.
+// whose record changed, and names what an import changed for the take that writes it into the index (D1).
 
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -107,15 +107,19 @@ describe('rows made, taken away and moved in a shared document', () => {
     expect(member.children(TRIP)).toEqual([{ b: PACK }, { b: FERRY }])
   })
 
-  it('keeps each list as the index last held it, across a close', () => {
-    const { owner } = pair()
-    expect(owner.listsKept).toBe(false)
-    expect(owner.listed(TRIP)).toBeNull()
-    owner.keepLists()
-    expect(owner.listsKept).toBe(true)
-    expect(owner.listed(TRIP)).toEqual([{ b: FERRY }, { b: PACK }])
-    expect(owner.listed(FERRY)).toBeNull()
-    owner.setListed(FERRY, [{ b: PACK, r: 1 }])
-    expect(owner.listed(FERRY)).toEqual([{ b: PACK, r: 1 }])
+  it('names what an import changed for the take: the lists, the records and the rows put in a list', () => {
+    const { owner, member } = pair()
+    const at = member.point()
+    // The owner puts a new row under the maps, and takes the ferry away.
+    owner.putRow({ id: TIDE, created: CREATED, updated: CREATED, kind: null, content: 'Check the tide' })
+    owner.setChildren(PACK, [{ b: TIDE }], () => null)
+    owner.setChildren(TRIP, [{ b: PACK }], () => null)
+    owner.dropRow(FERRY)
+    pass(owner, member)
+    const names = member.namesSince(at)
+    expect([...names.lists].sort()).toEqual([PACK, TRIP].sort())
+    expect([...names.records].sort()).toEqual([FERRY, TIDE].sort())
+    expect([...names.inserted]).toEqual([TIDE])
+    expect(member.namesSince(member.point()).lists.size).toBe(0)
   })
 })

@@ -73,8 +73,6 @@ export function recordWritten(document: SharedDocument, texts: Iterable<readonly
     for (const [id, content] of texts) document.setWritten(id, hashOf(content), content)
     if (settled) document.setMeta(SETTLED, JSON.stringify(at))
   })
-  // The index holds each list as the document does too (`translate.ts`).
-  if (settled) document.keepLists()
 }
 
 /** Keeps a document just built from `rows`, and records each row's text as the index holds it: what a build leaves, here or in the jobs process. */

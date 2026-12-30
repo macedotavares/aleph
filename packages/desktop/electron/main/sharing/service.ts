@@ -951,8 +951,8 @@ export class SharingService {
       if (fresh.length > 0) node.save()
       const ids = document.take(bytes)
       document.save()
-      const structure = document.structureTaken()
-      node.rows.mark(structure.lists, structure.rows)
+      // A window writes a row's record and its text, never a list: the index's lists are the take's (`translate.ts`).
+      document.structureTaken()
       node.projection.mark(ids)
       node.show(bytes, windowId)
       node.unsent.note(peers, document.counters(), state.own)
