@@ -272,7 +272,7 @@ pnpm format:fix <files>   # prettier --write on the files named
 ```
 
 `lefthook.yml` at the root. `pnpm install` runs lefthook's postinstall, which
-writes `pre-commit` and `commit-msg` into `.git/hooks`. A git worktree shares
+writes `pre-commit`, `commit-msg` and `pre-push` into `.git/hooks`. A git worktree shares
 that folder, so the hooks stand for every checkout of the repo that holds a
 `lefthook.yml` and the packages' `node_modules`.
 
@@ -341,6 +341,25 @@ message rule. Run both with `pnpm test:guarded
 `packages/desktop`. A seeded violation of each job was also staged in a working
 tree and the hook run on it (the commit message of this step lists them).
 
+## The push check
+
+```
+pnpm check:push-history   # the branch checked out: may it be pushed to the public repository?
+```
+
+The repository was rebuilt on 2026-12-18 from a cleaned history, and is public. A
+clone, a branch or a tag from before that day still holds the names and addresses
+the rebuild removed (backlog #1689). GitHub refuses one over `main` as a forced
+push, and takes it as a new branch, or merged into the new history. The check
+(`scripts/quality/push-history-lib.ts`) reads the first commits each ref reaches,
+and refuses a ref that reaches any but the clean history's own, `691c2dccc`, and
+the website's on `gh-pages`, `2c90e124a`. A push to `aleph-archive`, the private
+repository that keeps the old history, passes. A shallow clone can't show where
+its history starts, so it is refused until `git fetch --unshallow`. It takes 1.5
+seconds. The `pre-push` hook runs it on every push (`.lefthook/pre-push/push-history.sh`),
+as a script: lefthook skips a pre-push command when the branch checked out has nothing new. A clone made before the check doesn't hold it, so old clones are deleted,
+not relied on to refuse. `push-history.test.ts` holds it, over repositories it makes.
+
 ## The Claude Code hooks
 
 `.claude/settings.json` is committed, with the scripts it runs in
@@ -408,9 +427,10 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   and the supply-chain checks (`scripts/quality/ratchet.ts`, `ratchet-lib.ts`,
   `supply-chain-lib.ts`, `audit-deps.ts`, `check-dependencies.ts`), the
   ratchet's count (`scan.ts`, `scan-cache.ts`), the full lint's report
-  (`lint-full.ts`, `lint-full-lib.ts`), and the folders
+  (`lint-full.ts`, `lint-full-lib.ts`), the push check (`push-history.ts`,
+  `push-history-lib.ts`), and the folders
   `scripts/quality/eslint-rules/`, `scripts/quality/hooks/`, `.claude/hooks/`,
-  `.github/workflows/` and `.git/hooks/`, and any `settings.json` or
+  `.github/workflows/`, `.git/hooks/` and `.lefthook/` (the scripts lefthook runs), and any `settings.json` or
   `settings.local.json` of a `.claude` folder, the person's own included, since the
   override variable could be set in one. The tools that write numbers stay open:
   `pnpm quality:baseline`, `pnpm check:ratchet --tighten`, `pnpm lint:prune`,

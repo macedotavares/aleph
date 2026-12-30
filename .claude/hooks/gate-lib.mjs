@@ -52,6 +52,8 @@ export const PROTECTED_FILES = [
   'scripts/quality/check-dependencies.ts',
   'scripts/quality/scan.ts',
   'scripts/quality/scan-cache.ts',
+  'scripts/quality/push-history.ts',
+  'scripts/quality/push-history-lib.ts',
   'scripts/quality/lint-full.ts',
   'scripts/quality/lint-full-lib.ts',
   '.claude/settings.json',
@@ -59,7 +61,14 @@ export const PROTECTED_FILES = [
 ]
 
 /** Folders whose every file is protected. */
-export const PROTECTED_FOLDERS = ['scripts/quality/eslint-rules/', 'scripts/quality/hooks/', '.claude/hooks/', '.github/workflows/', '.git/hooks/']
+export const PROTECTED_FOLDERS = [
+  'scripts/quality/eslint-rules/',
+  'scripts/quality/hooks/',
+  '.claude/hooks/',
+  '.github/workflows/',
+  '.git/hooks/',
+  '.lefthook/',
+]
 
 /** True when `rel` (a path from the repo root, with `/`) is protected. */
 export function isProtected(rel) {
