@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isMenuCommand } from '@aleph/shared'
 import { pressKeys, type PaletteAction } from '../lib/actions.js'
 import { readActions, useProvideActions } from '../lib/action-registry.js'
 import { currentOverrides, defaultKeys, eventMatches, isRecordingKeys, loadKeymap } from '../lib/keymap.js'
@@ -29,7 +30,13 @@ export function useCustomShortcuts(): void {
         const keys = changed[id]
         if (keys === null || keys === undefined || id === 'app.palette' || !eventMatches(keys, e)) continue
         const action = readActions().find((a) => a.id === id)
-        if (action === undefined) continue
+        if (action === undefined) {
+          // A menu item's keys that this window has no action for: kept from
+          // its own handlers and left to the menu, which runs it once.
+          if (!isMenuCommand(id)) continue
+          e.stopImmediatePropagation()
+          return
+        }
         e.preventDefault()
         e.stopImmediatePropagation()
         action.run()

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext, type SelectionActions } from '../../contexts/SelectionContext.js'
-import { catalogAction } from '../../lib/action-catalog.js'
+import { catalogAction } from '@aleph/shared'
 import { formatKeys } from '../../lib/actions.js'
 import { nodesOf, selectedNodes } from '../../lib/selection-rows.js'
 import type { RowsModel } from '../../lib/visible-rows.js'

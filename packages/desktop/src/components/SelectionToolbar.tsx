@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Emphasis } from '@aleph/shared'
 import { readActions } from '../lib/action-registry.js'
-import { catalogAction } from '../lib/action-catalog.js'
+import { catalogAction } from '@aleph/shared'
 import { formatKeys } from '../lib/actions.js'
 import { effectiveKeys } from '../lib/keymap.js'
 import { takesLinks } from '../lib/text-commands.js'
