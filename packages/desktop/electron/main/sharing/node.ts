@@ -96,7 +96,7 @@ export class LiveNode {
   seen: number
   /** The relay refused a checkpoint for a reason another try meets again: none is written until the next start. */
   checkpointRefused = false
-  /** A join's rows could not be made in this run: the next start tries again (`join.ts`). */
+  /** A join's rows could not be made in this run: the next start tries again (`join.ts`). Also set where this person left the node as its copy was going live, so no row is made (`endings.ts`). */
   landRefused = false
   /** The relay refused an owner wrap for a reason another try meets again: none is sent until the next start (`node-send.ts`). */
   ownerWrapsRefused = false

@@ -94,6 +94,33 @@ describe('Bea leaves the trip plan', () => {
     await until('Bea’s computer has nothing left to send', async () => (await b2.service.owed()) === 0)
   })
 
+  it('holds when Ana changed what Bea may do before the leave reached the room: Bea’s Aleph says it again for the grant that stands', async () => {
+    const { a, b, c } = await trio(scene)
+    const room = live(a).room
+    b.offline()
+    expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
+    await until('the relay took Ana’s word', () => live(a).state.pending.length === 0)
+    // Bea hasn't heard it. Her leave gives up grant 1, and Ana's later word about her is numbered 3: by the numbers she is in the room still.
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    a.window(TRIP).type(FERRY, 0, 'Early: ')
+    await until('Ana’s words are in her index', () => a.text(FERRY)?.startsWith('Early: ') === true)
+    b.online()
+    // Her Aleph reads the log whole, finds its leave stored after the grant that stands, and gives that one up too.
+    const leaves = (): unknown[] => controlsOf(scene, room).flatMap((doc) => (doc['leave'] === undefined ? [] : [(doc['leave'] as { grant: number }).grant]))
+    await until('the room holds a leave of each grant', () => leaves().join() === '1,3')
+    await until('Ana and Cai read two members', () => [a, c].every((one) => membersOf(one) === 2))
+    // The copy stayed as it was throughout: nothing Ana wrote after reached it.
+    expect(isFrozen(b)).toBe(true)
+    expect(b.text(FERRY)).toBe('Book the ferry')
+    await until('Bea’s computer has nothing left to send', async () => (await b.service.owed()) === 0)
+    // A start later, the relay turns her computer away with the leave that holds, and nothing more is said.
+    const b2 = await startedAgain(b)
+    await until('Bea’s computer is at rest', async () => (await b2.service.owed()) === 0)
+    expect(isFrozen(b2)).toBe(true)
+    expect(b2.text(FERRY)).toBe('Book the ferry')
+    expect(leaves().join()).toBe('1,3')
+  }, 20_000)
+
   it('names Ana on the copy, and Bea’s delete of the copy sends it to the Trash as a node of her own', async () => {
     const { a, b } = await trio(scene)
     expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })

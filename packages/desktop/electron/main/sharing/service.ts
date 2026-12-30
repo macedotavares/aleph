@@ -511,9 +511,7 @@ export class SharingService {
       },
       pump,
       duty,
-      stand: standing((node) => {
-        this.endings.ended(node)
-      }),
+      stand: standing(this.endings),
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
       bigFrom: this.deps.bigFrom ?? BIG_NODE_ROWS,

@@ -110,6 +110,28 @@ export class Endings {
   }
 
   /**
+   * `node`'s log keeps this person in it by a grant stored before a leave of theirs (`standing.ts`): the leave is
+   * signed again for that grant and kept for the relay, and the node goes from this computer as at the first leave.
+   * A copy that was being made live again is not: its rows stay as they were.
+   */
+  left(node: LiveNode, grant: number): void {
+    if (this.ending.has(node.id)) return
+    this.ending.add(node.id)
+    // The records that follow on the line make no rows: this person left.
+    node.landRefused = true
+    void node.host.actor
+      .leave({ room: node.room, grant, at: node.host.clock() })
+      .then((leave) => {
+        this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
+        return this.keepCopy(node)
+      })
+      .catch((error: unknown) => {
+        this.host.note('ended', error instanceof Error ? error.name : 'failed')
+      })
+      .finally(() => this.ending.delete(node.id))
+  }
+
+  /**
    * A node the folder's files hold, of which this computer keeps no document, is no longer shared with this person
    * (`join.ts`): another of their computers kept the copy, or the index was built again. Its rows are the copy.
    */

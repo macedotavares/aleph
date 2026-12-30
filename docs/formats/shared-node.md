@@ -212,6 +212,12 @@ key. It gives up the membership that the statement numbered `grant` gave. A gran
 a higher number, signed after the owner heard of the leave or before, makes the person
 a member again.
 
+**A leave that crosses a grant is said again.** A leave signed before its device heard of a
+later grant gives up the grant before, and the person is a member still. Their Aleph reads
+the log whole, finds a leave of theirs stored after the grant that stands, and signs a
+leave for that grant. A grant the relay stored after the leave is the owner naming the
+person again, and asks for no second leave.
+
 **When a member judges their place.** A device that follows a room is sent the log in
 the relay's order, so someone removed and named again meets the removal before the
 grant that names them again. A member's Aleph therefore judges its own person's place
