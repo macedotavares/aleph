@@ -748,7 +748,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C15: a value typed since stays, after the version’s', () => {
+  it('C15: a value typed since stays, after the version’s', () => {
     const version = index(FILMED)
     const live = index(retitled(FILMED))
     const added = present(addPropertyValue(live, summaryOf(FILM), 'The ending works', null).refBlockId)
@@ -758,7 +758,7 @@ describe('Restore, through a node’s properties (backlog #96)', () => {
     expect(unnamed(live)).toBe(0)
   })
 
-  it.fails('C16: in a property that takes one value, the value typed since goes to the Trash; undo and redo', () => {
+  it('C16: in a property that takes one value, the value typed since goes to the Trash; undo and redo', () => {
     const version = index(SINGLE)
     const live = index(SINGLE)
     removeValue(live, valueId(live, TYPED), true)

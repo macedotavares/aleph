@@ -32,6 +32,7 @@ import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
 import {
   LIBRARY_BLOCK_ID,
+  type TrashValueFrom,
   type BlockView,
   type NodeVersion,
   type RestoreReceipt,
@@ -47,6 +48,7 @@ import { statement } from '../db/statements.js'
 import { stubLinksToGone } from '../org-sync/links-to-gone.js'
 import { makeStub } from '../org-sync/load.js'
 import { nodeValueLabel } from '../services/value-labels.js'
+import { bringBackRemovedNode, heldFrom, trashLeftNode } from '../services/value-removal.js'
 import { settleStoredSources } from '../services/tag-fields.js'
 import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
@@ -436,7 +438,27 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   }
   for (const id of writeOwn) planNamed(id, id)
   for (const [fresh, from] of copies) planNamed(fresh, from)
-  for (const id of writeOwn) if (exists(id)) planOldLines(id)
+  // A value typed into a written holder's property since the version (Q1, answer A, 2026-12-30): it stays, after the
+  // version's values, as a row added since stays; in a property that takes one value the version's takes its place,
+  // and it goes to the Trash as a value you replace does.
+  /** The value rows typed since that each holder keeps, with their property rows. */
+  const staying = new Map<string, TypedSince[]>()
+  /** The values replaced, each with the row and the property it leaves. */
+  const leaving: Array<{ id: string; from: TrashValueFrom | null }> = []
+  const planTypedSince = (id: string) => {
+    const held = new Set(valuesOf(version, id, () => true).map(v => v.ref))
+    for (const v of valuesOf(live, id, () => true)) {
+      if (!v.lives || trashed(v.ref) || claimed.has(v.ref) || held.has(v.ref)) continue
+      const kept = typedSince(live, id, v.ref)
+      if (takesSeveral(live, kept.prop) || !holdsIn(version, id, kept.prop)) staying.set(id, [...(staying.get(id) ?? []), kept])
+      else leaving.push({ id: v.ref, from: heldFrom(live, id, v.ref) })
+    }
+  }
+  for (const id of writeOwn) {
+    if (!exists(id)) continue
+    planOldLines(id)
+    planTypedSince(id)
+  }
 
   const written = [...new Set<string>([...writeOwn, ...untrash, ...copies.keys(), ...lines.keys(), ...goneValues.keys(), ...dropLines])]
   const parents = [...finalLists.keys()]
@@ -453,7 +475,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     for (const [fresh, from] of copies) copyBlockRow(copying, from, fresh)
     for (const [fresh, from] of lines) copyBlockRow(copying, from, fresh)
     for (const [id, name] of goneValues) makeStub(live, id, name, false, now)
-    for (const id of writeOwn) copyOwnTables(copying, id, id)
+    for (const id of writeOwn) {
+      copyOwnTables(copying, id, id)
+      keepTypedSince(live, staying.get(id) ?? [])
+    }
     for (const [fresh, from] of copies) copyOwnTables(copying, from, fresh)
     for (const [parent, list] of finalLists) {
       const existing = new Map(
@@ -484,6 +509,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
 
   const blocks = [...written, ...stubs]
   const after = snapshot(live, blocks, parents)
+  // Outside the rows a snapshot holds: the Trash and the Library of a value replaced, which undo and redo run again.
+  const left = leaving.filter(l => trashLeftNode(ctx, l.id, l.from))
   // The Library files what the page's rows hold now, and what they held.
   reconcileSubtree(ctx, pageId)
   reconcileLibraryFilingOf(ctx, namedBefore)
@@ -497,13 +524,14 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     restored: writeOwn.size,
     copied,
     unfiled: [...unfile],
-    left: [],
+    left,
   }
 }
 
 /** Undo or redo a Restore: write the receipt's rows back. */
 export function applyRestoreReceipt(ctx: Ctx, receipt: RestoreReceipt, side: 'before' | 'after'): void {
   const namedBefore = valueTargets(ctx.db, receipt.blocks)
+  if (side === 'before') for (const l of receipt.left) bringBackRemovedNode(ctx, l.id)
   applySnapshot(ctx.db, receipt.blocks, receipt.parents, receipt[side])
   // A value taken out of the Trash had a Library entry, which no child list in the receipt holds.
   for (const id of receipt.unfiled) {
@@ -511,11 +539,64 @@ export function applyRestoreReceipt(ctx: Ctx, receipt: RestoreReceipt, side: 'be
     if (side === 'before' && !filed) fileInLibrary(ctx.db, id)
     if (side === 'after' && filed) statement(ctx.db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(id, LIBRARY_BLOCK_ID)
   }
+  if (side === 'after') for (const l of receipt.left) trashLeftNode(ctx, l.id, l.from)
   for (const parent of receipt.parents) reconcileSubtree(ctx, parent)
   // The blocks too: a node made for a link has its place in the Library alone.
   reconcileLibraryFilingOf(ctx, [...namedBefore, ...receipt.blocks])
   ctx.requestOrgSync()
   notifyGraphChanged()
+}
+
+/** A value typed into a property since the version: its row of `block_property_values`, and its property's row. */
+interface TypedSince {
+  prop: Record<string, unknown>
+  value: Record<string, unknown>
+}
+
+/** `holder`'s first value naming `node`, and its property's row, as the live index holds them. */
+function typedSince(live: Database, holder: string, node: string): TypedSince {
+  const value = statement(
+    live,
+    `SELECT v.* FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+      WHERE bp.block_id = ? AND v.ref_block_id = ? ORDER BY bp.key, v.position LIMIT 1`,
+  ).get(holder, node) as Record<string, unknown>
+  const prop = statement(live, 'SELECT * FROM block_properties WHERE id = ?').get(value['property_id']) as Record<string, unknown>
+  return { prop, value }
+}
+
+/** A property takes several values: it has no definition, or its definition says so. */
+function takesSeveral(live: Database, prop: Record<string, unknown>): boolean {
+  const field = prop['property_id'] as string | null
+  if (field === null) return true
+  const multi = statement(live, 'SELECT multi FROM property_definitions WHERE id = ?', { pluck: true }).get(field) as number | undefined
+  return multi !== 0
+}
+
+/** `holder`'s row in `db` of the property `prop` is a row of: the same definition, or the same name where it has none. */
+function propertyRowOf(db: Database, holder: string, prop: Record<string, unknown>): string | undefined {
+  const field = prop['property_id'] as string | null
+  return (
+    field === null
+      ? statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id IS NULL AND key = ?', { pluck: true }).get(holder, prop['key'])
+      : statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', { pluck: true }).get(holder, field)
+  ) as string | undefined
+}
+
+/** `db`'s `holder` holds a value in the property `prop` is a row of. */
+function holdsIn(db: Database, holder: string, prop: Record<string, unknown>): boolean {
+  const row = propertyRowOf(db, holder, prop)
+  return row !== undefined && statement(db, 'SELECT 1 FROM block_property_values WHERE property_id = ?').get(row) !== undefined
+}
+
+/** The values typed since that a holder keeps, written back after the version's: into the row of their property, made when it has none, last. */
+function keepTypedSince(live: Database, kept: readonly TypedSince[]): void {
+  for (const { prop, value } of kept) {
+    const found = propertyRowOf(live, prop['block_id'] as string, prop)
+    if (found === undefined) insertRows(live, 'block_properties', [prop])
+    const row = found ?? (prop['id'] as string)
+    const next = statement(live, 'SELECT COALESCE(MAX(position), -1) + 1 FROM block_property_values WHERE property_id = ?', { pluck: true }).get(row) as number
+    insertRows(live, 'block_property_values', [{ ...value, property_id: row, position: next }])
+  }
 }
 
 /** What writing a node's rows from the version needs: both indexes, the time, which definitions are live, and the node a value names. */

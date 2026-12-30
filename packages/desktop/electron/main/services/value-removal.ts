@@ -295,6 +295,21 @@ function valueFromOf(db: Database, valueId: string): TrashValueFrom | null {
   return heldValue(db, valueId)?.from ?? null
 }
 
+/**
+ * The row and the field through which `holderId` holds the node `nodeId`, its first such value's, as
+ * `valueFromOf` gives them; null when it holds it no more. History's Restore names them for a value it replaces
+ * (backlog #96).
+ */
+export function heldFrom(db: Database, holderId: string, nodeId: string): TrashValueFrom | null {
+  const valueId = statement(
+    db,
+    `SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+      WHERE bp.block_id = ? AND v.ref_block_id = ? ORDER BY bp.key, v.position LIMIT 1`,
+    PLUCK,
+  ).get(holderId, nodeId) as string | undefined
+  return valueId === undefined ? null : valueFromOf(db, valueId)
+}
+
 /** The value `valueId` as it stands, with the row and the field that hold it; null when it is gone. */
 function heldValue(db: Database, valueId: string): (NonNullable<RemovedValue['removed']> & { from: TrashValueFrom }) | null {
   const row = statement(
