@@ -11,9 +11,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { joinFolder, sharedFile, splitText } from '@aleph/org'
+import { SHARED_BLOCK_ID, joinFolder, sharedFile, splitText } from '@aleph/org'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, SHARED_NODE_STAYS, SHARED_VIEW_ONLY, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
+import { setSharedRoom } from '../db/shared-rows.js'
 import { restoreVersion } from '../history/restore.js'
 import { HANDLERS } from '../ipc/registry.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -594,24 +595,125 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(places()).toContain(HOME_BLOCK_ID)
   })
 
-  // Backlog #2229: the delete of a shared node did nothing and said nothing. Until a node's sharing can be stopped (SN4 step 3),
-  // the delete is refused in words of its own, whoever asks and by whichever gesture.
-  it.each(['edit', 'view'])('stays when it is deleted, and says that a shared node can’t be deleted yet, to a member who can %s', (role) => {
+  /** The node as `owner` shared it: with this person where `theirs`, by this person otherwise. */
+  const roomOf = (owner: string, theirs: boolean): void => {
+    setSharedRoom(db, TRIP, { room: 'trip-room', relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner, theirs })
+  }
+  /** The node as Bea shared it with this person, who may edit it or only view it. */
+  const fromBea = (role: 'edit' | 'view'): void => {
+    roomOf('bea-key', true)
     db.prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, ?, 'open') ON CONFLICT(node_id) DO UPDATE SET role = excluded.role").run(TRIP, role)
+  }
+  const trashEdit = (placement: string): Args => edit({ kind: 'trash', blockId: TRIP, placementId: placement, parentId: HOME_BLOCK_ID })
+  /** The places of the node's rows, which a place of the node taken away leaves alone. */
+  const rowPlaces = (): unknown[] =>
+    db.prepare('SELECT block_id, parent_id, position FROM placements WHERE block_id IN (?, ?, ?) ORDER BY block_id').all(FERRY, PACK, MAPS)
+  /** Whether the node is whole and at home: its rows where they were, under the Shared node, and nothing of it in the Trash. */
+  const expectAtHome = (rows: unknown[]): void => {
+    expect(rowPlaces()).toEqual(rows)
+    expect(places()).toContain(SHARED_BLOCK_ID)
+    expect(sharedNodeOf(db, FERRY)).toBe(TRIP)
+    expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+  }
+  const sorted = (): string[] => [...places()].sort()
+  const taken = { kind: 'detached', isReference: false, unpinned: null }
+
+  // Backlog #2229: the delete of a shared node did nothing and said nothing. Until a node's sharing can be stopped (SN4 step 3),
+  // the delete is refused in words of its own, by whichever gesture.
+  it('keeps its owner’s last place, and says that a shared node can’t be deleted yet', () => {
+    roomOf('ana-key', false)
     const last = placementOf(TRIP, HOME_BLOCK_ID)
     const gestures: Array<[string, Args]> = [
       ['delete_rendering', { placementId: last }],
       ['remove_placement', { placementId: last }],
       ['trash_block', { blockId: TRIP }],
-      ['apply_outline_edit', edit({ kind: 'trash', blockId: TRIP, placementId: last, parentId: HOME_BLOCK_ID })],
+      ['apply_outline_edit', trashEdit(last)],
     ]
     for (const [channel, args] of gestures) {
       const { error, changed } = attempt(() => HANDLERS[channel]?.(ctx, args))
       expect([channel, error?.endsWith(SHARED_NODE_STAYS), changed]).toEqual([channel, true, []])
     }
     expect(places()).toContain(HOME_BLOCK_ID)
-    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TRIP)).toBeUndefined()
   })
+
+  // Backlog #2251: the node itself is never a member's to delete (docs/plans/network.md, rule 20).
+  it.each(['edit', 'view'] as const)('is never sent to the Trash by a member who can %s', (role) => {
+    fromBea(role)
+    const trashed = attempt(() => HANDLERS['trash_block']?.(ctx, { blockId: TRIP }))
+    expect([trashed.error?.endsWith(SHARED_NODE_STAYS), trashed.changed]).toEqual([true, []])
+    // The outline's `trash` stands for a row that goes to the Trash, so it is refused too, by its own check of what the delete did.
+    const edited = attempt(() => HANDLERS['apply_outline_edit']?.(ctx, trashEdit(placementOf(TRIP, HOME_BLOCK_ID))))
+    expect([edited.error === null, edited.changed]).toEqual([false, []])
+  })
+
+  it.each([
+    ['edit', 'delete_rendering'],
+    ['edit', 'remove_placement'],
+    ['view', 'delete_rendering'],
+    ['view', 'remove_placement'],
+  ] as const)('loses its last place to a member who can %s, by %s, and keeps its rows, its home and its pin', (role, channel) => {
+    fromBea(role)
+    HANDLERS['pin_block']?.(ctx, { blockId: TRIP })
+    const rows = rowPlaces()
+    const answer = HANDLERS[channel]?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })
+    // A Delete says what it did; a place removed says nothing.
+    expect(answer).toEqual(channel === 'delete_rendering' ? taken : undefined)
+    // In no place of the outline, with its pin, and filed nowhere.
+    expect(sorted()).toEqual([FAVORITES_BLOCK_ID, SHARED_BLOCK_ID].sort())
+    expectAtHome(rows)
+  })
+
+  it('says nothing of the Library when a row of the member’s own still names it', () => {
+    fromBea('edit')
+    HANDLERS['update_block']?.(ctx, { id: NOTES, content: `Notes on [[id:${TRIP}][Trip plan]]`, blockType: null })
+    expect(HANDLERS['delete_rendering']?.(ctx, { placementId: placementOf(TRIP, HOME_BLOCK_ID) })).toEqual(taken)
+    expect(places()).toEqual([SHARED_BLOCK_ID])
+  })
+
+  // A copy no longer shared is the person's own to keep or send to the Trash (rule 19), and nothing else holds its rows: its last
+  // place is refused here, which the window takes to the Trash as a node of theirs (`src/lib/shared-delete.ts`).
+  it('keeps the last place of a copy no longer shared, so its Delete sends it to the Trash and never loses it', () => {
+    fromBea('edit')
+    db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
+    const last = placementOf(TRIP, HOME_BLOCK_ID)
+    for (const channel of ['delete_rendering', 'remove_placement']) {
+      const { error, changed } = attempt(() => HANDLERS[channel]?.(ctx, { placementId: last }))
+      expect([channel, error?.endsWith(SHARED_NODE_STAYS), changed]).toEqual([channel, true, []])
+    }
+    expect(places()).toContain(HOME_BLOCK_ID)
+  })
+
+  // A selection's Delete takes each row as its own Delete does: the member's own go to the Trash, and the node's place goes.
+  it.each(['edit', 'view'] as const)('loses its place in a selection a member who can %s deletes, among rows of their own', (role) => {
+    fromBea(role)
+    const rows = rowPlaces()
+    const placementIds = [placementOf(TRIP, HOME_BLOCK_ID), placementOf(LIST, HOME_BLOCK_ID)]
+    expect(HANDLERS['delete_renderings']?.(ctx, { placementIds })).toEqual([taken, { kind: 'trashed' }])
+    expect(places()).toEqual([SHARED_BLOCK_ID])
+    expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([LIST])
+    expect(rowPlaces()).toEqual(rows)
+  })
+
+  // The undo of a Delete that took a place away makes the place again, and the undo of a place made takes it away.
+  it.each(['edit', 'view'] as const)(
+    'is placed again by the undo of taking it out, and taken out by the undo of placing it, for a member who can %s',
+    (role) => {
+      fromBea(role)
+      const rows = rowPlaces()
+      const last = placementOf(TRIP, HOME_BLOCK_ID)
+      const position = db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(last) as string
+      HANDLERS['delete_rendering']?.(ctx, { placementId: last })
+      expect(places()).toEqual([SHARED_BLOCK_ID])
+      HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: HOME_BLOCK_ID, position, isReference: false, placementId: last })
+      expect(sorted()).toEqual([HOME_BLOCK_ID, SHARED_BLOCK_ID].sort())
+      HANDLERS['remove_placement']?.(ctx, { placementId: last })
+      HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: NOTES, position: 'a0', isReference: false, placementId: 'p-placed' })
+      expect(sorted()).toEqual([NOTES, SHARED_BLOCK_ID].sort())
+      HANDLERS['remove_placement']?.(ctx, { placementId: 'p-placed' })
+      expect(places()).toEqual([SHARED_BLOCK_ID])
+      expectAtHome(rows)
+    },
+  )
 
   it('once it is no longer shared, is deleted as any node of the person’s own, and comes back from the Trash whole', () => {
     // What stopping leaves (SN4 step 3): no row of the node in `shared_blocks`, and its home back in the person's outline.

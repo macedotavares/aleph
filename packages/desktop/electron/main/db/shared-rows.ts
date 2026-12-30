@@ -133,8 +133,8 @@ export function sharedAmong(db: Database, ids: readonly string[]): Map<string, s
  */
 export const notSharedSql = (column: string): string => `${column} NOT IN (SELECT block_id FROM shared_blocks)`
 
-/** The parents that give a node someone else shared no place in the person's outline (`theirsHomeSql`). */
-const NO_PLACE: readonly string[] = [SHARED_BLOCK_ID, LIBRARY_BLOCK_ID]
+/** The parents that give a node someone else shared no place in the person's outline (`theirsHomeSql`), and no owner's node one either (`../services/shared-guard.ts`). */
+export const NO_PLACE = [SHARED_BLOCK_ID, LIBRARY_BLOCK_ID] as const
 
 /**
  * The one rule of a node someone else shared with this person (docs/plans/network.md, rules 13, 14 and 17;

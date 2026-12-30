@@ -15,17 +15,19 @@
 // `../org-sync/shared-blocks.ts`). The shared node's own places in the outline
 // are the member's: each is a link line in a file of theirs, kept by the
 // workspace's document, so a member places the node, moves it and takes a
-// place of it away as they would any row (D34). One place stays, since a
-// shared node with none could be reached from nowhere, and it never goes to
-// the Trash: a delete of it by its owner stops sharing it, and a member's
-// takes their last place away (docs/plans/network.md, rule 20), and neither
-// is built before a node's sharing can be stopped (SN4 step 3). Until then
-// the delete is refused in words of its own (backlog #2229).
+// place of it away as they would any row (D34). A member may take away their
+// last place of a node someone else shared, whether they can edit or only
+// view, and the node stays in Network (docs/plans/network.md, rule 20). The
+// owner's last place stays until they stop sharing, since their node with no
+// place could be reached from nowhere. A shared node itself never goes to the
+// Trash: a delete of it, or of its owner's last place, is refused in words of
+// its own (backlog #2229), which the window takes further for the owner
+// (`src/lib/shared-delete.ts`).
 
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_ENDED, SHARED_NODE_STAYS, SHARED_NOT_YET, SHARED_VIEW_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
+import { NO_PLACE, isTheirs, sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { AppError } from './context.js'
 
@@ -52,7 +54,7 @@ function standingOf(db: Database, id: string): { role: string | null; state: str
   return held ?? { role: null, state: 'found' }
 }
 
-/** Refuses a delete of a shared node itself, or of the last place it has in this person's outline, whatever they may do in it. */
+/** Refuses a delete of a shared node itself, whatever this person may do in it, and of the last place an owner's node has in their outline. */
 function refuseDelete(): never {
   throw AppError.invalidInput(SHARED_NODE_STAYS)
 }
@@ -334,14 +336,17 @@ export function assertSharedRenderingGoes(ctx: Db, blockId: string, parentId: st
   assertSharedPlaceGoes(ctx, blockId, parentId)
 }
 
+/** The parents under which a shared node's place is none of its own in the outline: a pin is none either. */
+const NOT_ITS_OWN = [...NO_PLACE, FAVORITES_BLOCK_ID] as const
+
 /**
  * Refuse taking away the place `blockId` has under `parentId` when it is the
  * last place a shared row has in its node (the row goes to the Trash, it is
  * never left with no place), when it is inside a shared node this person can
- * only view, when the row is another node's, or when it is the last place the
- * shared node has in the outline. A member who can edit takes away a line
- * that links to a block from outside the node, and one of two places a row
- * has in it.
+ * only view, when the row is another node's, or when it is the last place a
+ * node this person shares has in their outline; a node someone else shared
+ * may lose its last place. A member who can edit takes away a line that links
+ * to a block from outside the node, and one of two places a row has in it.
  */
 export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string | null): void {
   const { db } = ctx
@@ -354,14 +359,16 @@ export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string
     if (node === null || (places.get(blockId, node) as number) > 1) return
   }
   if (ownPlaceOf(db, blockId, parentId) === null) return
-  // The node's own places: under a parent of the member's, neither its home nor the Library's entry nor a pin.
+  // The node's own places: under a parent of the person's, neither its home nor the Library's entry nor a pin.
   const own = statement(
     db,
-    `SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id NOT IN ('${SHARED_BLOCK_ID}', '${LIBRARY_BLOCK_ID}', '${FAVORITES_BLOCK_ID}')`,
+    `SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id NOT IN (${NOT_ITS_OWN.map((id) => `'${id}'`).join(', ')})`,
     { pluck: true },
   ).get(blockId) as number
   const pin = parentId === FAVORITES_BLOCK_ID || parentId === LIBRARY_BLOCK_ID
-  if (!pin && own <= 1) refuseDelete()
+  // A node someone else shared stays in Network without a place. A copy no longer shared stays nowhere else: it is the
+  // person's own to keep or send to the Trash (rule 19), which the window does on this refusal.
+  if (!pin && own <= 1 && (!isTheirs(db, blockId) || standingOf(db, blockId)?.state === 'ended')) refuseDelete()
 }
 
 /** `assertSharedPlaceGoes` for the placement `placementId`: one that isn't there is passed over. */

@@ -41,7 +41,7 @@ import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
-import { exceptTheirsHomeSql } from '../db/shared-rows.js'
+import { exceptTheirsHomeSql, isTheirs } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, homeless, ownFieldsBelowArm, rowsBelowArm, standingNowhere } from './node-places.js'
 import { notCode } from './code-blocks.js'
@@ -172,12 +172,7 @@ function isTagged(db: Database, blockId: string): boolean {
 }
 
 function hasLibraryPlacement(db: Database, blockId: string): boolean {
-  return (
-    (statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?', PLUCK).get(
-      blockId,
-      LIBRARY_BLOCK_ID,
-    ) as number) > 0
-  )
+  return (statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?', PLUCK).get(blockId, LIBRARY_BLOCK_ID) as number) > 0
 }
 
 /**
@@ -227,12 +222,10 @@ export function placesOutsideLibrary(
  * 2026-11-19: the row's line marks it, docs/plans/exact-clones.md).
  */
 function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness): boolean {
-  const parents = statement(
-    db,
-    'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL',
-    PLUCK,
-  ).all(blockId) as string[]
-  return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && pid !== SHARED_BLOCK_ID && live.has(pid))
+  const parents = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL', PLUCK).all(
+    blockId,
+  ) as string[]
+  return parents.some((pid) => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && pid !== SHARED_BLOCK_ID && live.has(pid))
 }
 
 /**
@@ -358,7 +351,7 @@ function clippedFromOutside(db: Database, blockId: string, live: Liveness): bool
       inside.add(blockId)
     }
     const within = inside
-    if ((parentsOf.all(id) as string[]).some(pid => !within.has(pid) && live.has(pid))) return true
+    if ((parentsOf.all(id) as string[]).some((pid) => !within.has(pid) && live.has(pid))) return true
   }
   return false
 }
@@ -391,15 +384,13 @@ function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   for (const _ of clippingsOfFile(db, blockId, live)) return true
   const values = fieldCount(db, blockId)
   if (values > 0) return true
-  const searches = statement(
-    db,
-    "SELECT source_id FROM block_links WHERE target = ? AND kind = 'query' AND source_kind = 'query'",
-    PLUCK,
-  ).all(blockId) as string[]
-  if (searches.some(id => live.has(id))) return true
+  const searches = statement(db, "SELECT source_id FROM block_links WHERE target = ? AND kind = 'query' AND source_kind = 'query'", PLUCK).all(
+    blockId,
+  ) as string[]
+  if (searches.some((id) => live.has(id))) return true
   // A trail's question names its two ends (TQ3).
   const trails = statement(db, 'SELECT block_id FROM block_trails WHERE ? IN (from_id, to_id)', PLUCK).all(blockId) as string[]
-  if (trails.some(id => live.has(id))) return true
+  if (trails.some((id) => live.has(id))) return true
   if (madeThere(db, blockId, live)) return true
   return keptByItsAddress(db, blockId)
 }
@@ -462,13 +453,7 @@ function createdAt(db: Database, blockId: string): number {
  * then the nearest time before or after: by the time index in the list
  * form, by the table's key in the other.
  */
-export function creationKey(
-  db: Database,
-  created: number,
-  at: string | null,
-  moving: readonly string[] | 'table',
-  placed: string | null,
-): string {
+export function creationKey(db: Database, created: number, at: string | null, moving: readonly string[] | 'table', placed: string | null): string {
   const near = moving === 'table' ? { created, at } : { library: LIBRARY_BLOCK_ID, created, at, moving: JSON.stringify(moving) }
   // A time with no page reads as no time: `MAX` and `MIN` over nothing answer null.
   const keyAt = (sql: string, extra: string, time: number | undefined | null) =>
@@ -535,7 +520,7 @@ export function* refileInLibrarySteps(db: Database, blockIds: readonly string[])
   ).all(LIBRARY_BLOCK_ID, JSON.stringify(blockIds)) as Array<{ placement: string; position: string; created: number; id: string }>
   const setPosition = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
   if (pages.length < REFILE_BY_TABLE) {
-    const ids = pages.map(p => p.id)
+    const ids = pages.map((p) => p.id)
     let placed: string | null = null
     for (const page of pages) {
       placed = creationKey(db, page.created, page.position, ids, placed)
@@ -555,7 +540,7 @@ export function* refileInLibrarySteps(db: Database, blockIds: readonly string[])
   }
   empty()
   try {
-    statement(db, 'INSERT OR IGNORE INTO temp.refile_moving (id) SELECT value FROM json_each(?)').run(JSON.stringify(pages.map(p => p.id)))
+    statement(db, 'INSERT OR IGNORE INTO temp.refile_moving (id) SELECT value FROM json_each(?)').run(JSON.stringify(pages.map((p) => p.id)))
     yield
     // The Library's pages that stay, in the list's order, a stretch a step.
     const stretch = statement(
@@ -617,7 +602,7 @@ export function sortLibrary(db: Database): void {
         'JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position, p.rowid',
     )
     .all(LIBRARY_BLOCK_ID) as Array<{ placement: string; position: string; created: number }>
-  const keys = rows.map(row => row.position)
+  const keys = rows.map((row) => row.position)
   for (let i = 1; i < keys.length; i++) {
     if (present(keys[i]) > present(keys[i - 1])) continue
     let next = i + 1
@@ -634,11 +619,7 @@ export function sortLibrary(db: Database): void {
 
 /** A page whose making changed (the backlog's `created`) goes to its new place. */
 export function refileByCreation(db: Database, blockId: string): void {
-  statement(db, 'UPDATE placements SET position = ? WHERE block_id = ? AND parent_id = ?').run(
-    libraryPosition(db, blockId),
-    blockId,
-    LIBRARY_BLOCK_ID,
-  )
+  statement(db, 'UPDATE placements SET position = ? WHERE block_id = ? AND parent_id = ?').run(libraryPosition(db, blockId), blockId, LIBRARY_BLOCK_ID)
 }
 
 /** A Library placement for `blockId`, at its creation's place: the rule's own write. */
@@ -651,10 +632,13 @@ export function fileInLibrary(db: Database, blockId: string): Placement {
     createdAt: now(),
     isReference: false,
   }
-  statement(
-    db,
-    'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)',
-  ).run(placement.id, blockId, LIBRARY_BLOCK_ID, placement.position, placement.createdAt)
+  statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)').run(
+    placement.id,
+    blockId,
+    LIBRARY_BLOCK_ID,
+    placement.position,
+    placement.createdAt,
+  )
   return placement
 }
 
@@ -852,10 +836,7 @@ export function* reconcileFilingInOrderSteps(db: Database, blockIds: readonly st
  */
 export function libraryOrphans(db: Database): Set<string> {
   const filed = db
-    .prepare(
-      'SELECT block_id FROM placements WHERE parent_id = ? ' +
-        'AND block_id NOT IN (SELECT block_id FROM trash)',
-    )
+    .prepare('SELECT block_id FROM placements WHERE parent_id = ? ' + 'AND block_id NOT IN (SELECT block_id FROM trash)')
     .pluck()
     .all(LIBRARY_BLOCK_ID) as string[]
   return orphansOf(db, filed)
@@ -912,7 +893,7 @@ export function fileIfOrphaned(db: Database, blockId: string): void {
   const live = livenessOf(db)
   const parents = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', PLUCK).all(blockId) as string[]
   // A pin is a link line, no home.
-  if (!parents.some(p => p !== FAVORITES_BLOCK_ID && live.has(p))) addLibraryPlacement(db, blockId)
+  if (!parents.some((p) => p !== FAVORITES_BLOCK_ID && live.has(p))) addLibraryPlacement(db, blockId)
 }
 
 /**
@@ -965,12 +946,10 @@ export function fileUnplacedRows(db: Database, blockIds: readonly string[]): voi
  * it in a ring no file writes, and the next open would drop it with its rows:
  * it doesn't count, so the node's last place outside its own subtree is its
  * last place (backlog #1981, `belowAlone`). A value names the node wherever
- * its holder stands, and keeps it, filed in the Library.
+ * its holder stands, and keeps it, filed in the Library. A node someone else
+ * shared is never trashed: it stays in Network (docs/plans/network.md, rule 20).
  */
-export function deleteDecision(
-  db: Database,
-  placementId: string,
-): { blockId: string; parentId: string | null; outcome: 'detach' | 'trash' } {
+export function deleteDecision(db: Database, placementId: string): { blockId: string; parentId: string | null; outcome: 'detach' | 'trash' } {
   const p = statement(db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
     | { block_id: string; parent_id: string | null }
     | undefined
@@ -986,6 +965,12 @@ export function deleteDecision(
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
   const keep =
-    remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live) || keptByItsAddress(db, p.block_id) || madeThere(db, p.block_id, live)
+    remaining > 0 ||
+    values > 0 ||
+    mentioned ||
+    clippedFromOutside(db, p.block_id, live) ||
+    keptByItsAddress(db, p.block_id) ||
+    madeThere(db, p.block_id, live) ||
+    isTheirs(db, p.block_id)
   return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
 }

@@ -7,9 +7,6 @@
 // git Aleph ships. Ana is the person the node is shared with, on a desktop that writes the files and a laptop
 // beside it. Bea shares her trip plan with Ana's handle.
 //
-// Taking the node out of its last place is done here with the guard lifted: the gesture, and the guard that lets
-// the person it was shared with make it, are step 1b's.
-//
 // Every name and every row is invented.
 
 import { spawnSync } from 'node:child_process'
@@ -35,7 +32,6 @@ import { searchBlocks } from './services/block-search.js'
 import { liveAmong } from './services/library-filing.js'
 import { createPlacement, removePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
-import { asSharing } from './services/shared-guard.js'
 import { unplacedNodes } from './services/shared-placed.js'
 import { testInstance, type TestInstance } from './sharing/test-instance.js'
 import {
@@ -314,9 +310,7 @@ describe('a node shared with someone, before they place it', () => {
     const { db } = ctxOf(desktop)
     const placed = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, NOTES) as string
     asWindow(1, () => {
-      asSharing(db, () => {
-        removePlacement(ctxOf(desktop), placed)
-      })
+      removePlacement(ctxOf(desktop), placed)
     })
     await until('the laptop holds the node in no place again', () => holdsUnplaced(laptop))
     await until('the desktop writes the files', () => desktop.session.writesFiles())
@@ -560,9 +554,7 @@ describe('a computer stopped while a node shared with its person is accepted, pl
     const { db } = ctxOf(desktop)
     const at = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, NOTES) as string
     asWindow(1, () => {
-      asSharing(db, () => {
-        removePlacement(ctxOf(desktop), at)
-      })
+      removePlacement(ctxOf(desktop), at)
     })
     const taking = stopHere(desktop, 'taking out, before a save')
     await until('the node’s file is gone', () => !existsSync(join(dir, sharedFile(TRIP))))

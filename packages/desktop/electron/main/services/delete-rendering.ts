@@ -11,7 +11,9 @@
 //
 // A pin goes with the node's last place (docs/plans/library-out-of-paths.md,
 // §5): a node kept in the Library alone is no longer pinned, and one the pin
-// alone placed is filed in the Library.
+// alone placed is filed in the Library. A node someone else shared keeps its
+// pin, a shortcut and no place, and nothing files it: it stays in Network
+// (docs/plans/network-1-people.md, 1b.1).
 
 import type { DeletedRendering } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
@@ -20,6 +22,7 @@ import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-
 import { removePlacement } from './placement-edits.js'
 import { trashBlock } from './trash.js'
 import { statement } from '../db/statements.js'
+import { isTheirs } from '../db/shared-rows.js'
 import { runSteps } from './write-line.js'
 import { libraryNodeUsage } from './library-dissolve.js'
 import { noteCopyTakenOut } from './template-declines.js'
@@ -37,9 +40,11 @@ export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering
   if (decision.outcome === 'detach') {
     const isReference = ctx.db.prepare('SELECT is_reference FROM placements WHERE id = ?').pluck().get(placementId) === 1
     removePlacement(ctx, placementId)
-    const unpinned = decision.parentId === FAVORITES_BLOCK_ID ? null : unpinIfPlaceless(ctx, decision.blockId)
+    // No pin follows a pin taken off, or the last place of a node someone else shared, and nothing is said of the Library.
+    const onlyPlaceGoes = decision.parentId === FAVORITES_BLOCK_ID || isTheirs(ctx.db, decision.blockId)
+    const unpinned = onlyPlaceGoes ? null : unpinIfPlaceless(ctx, decision.blockId)
     fileIfUnplaced(ctx.db, decision.blockId)
-    const staysNamed = decision.parentId === FAVORITES_BLOCK_ID ? null : namedInLibraryAlone(ctx, decision.blockId)
+    const staysNamed = onlyPlaceGoes ? null : namedInLibraryAlone(ctx, decision.blockId)
     return { kind: 'detached', isReference, unpinned, ...(staysNamed !== null ? { staysNamed } : {}) }
   }
   // A copy of a Template row you delete stays out of its node
