@@ -5,16 +5,19 @@
 // over its row and under its title says "Not in your outline" until then, and one Undo takes the place away. A drag over
 // Network's own list, a destination that holds the node already and a destination inside the node change nothing. Ana's files
 // are as they were. Network's rows take no selection (no sweep, no Cmd+click, no Shift with an arrow), so no case here
-// selects two of them. Every name is invented.
+// selects two of them. The Graph leaves the node out until she places it, and again once Undo takes the place away
+// (step 1b.3). Every name is invented.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { present, type SharedNodeDetails } from '@aleph/shared'
+import { present, type GraphMembership, type SharedNodeDetails } from '@aleph/shared'
 import { takenOutWords, withMeLine } from '../src/lib/network-words.js'
+import { invokeIn } from '../test-support/in-app.js'
 import { heading } from '../test-support/org-headings.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { graphScene, waitForGraph } from './graph.js'
 import { lineEndKey } from './line-keys.js'
 import { buttonOf, dialogOf, give, group } from './network-support.js'
 import {
@@ -223,6 +226,15 @@ async function newRowAfter(page: Page, id: string): Promise<void> {
   await page.keyboard.press(lineEndKey)
   await page.keyboard.press('Enter')
   await expect.poll(() => page.evaluate(() => document.activeElement?.textContent.replace(/\u200B/g, ''))).toBe('')
+}
+
+/** Whether Bea's Graph draws the node: `null` while the view has neither a scene nor its empty state. */
+function graphDraws(page: Page): Promise<boolean | null> {
+  return page.evaluate(async (id) => {
+    const view = document.querySelector<HTMLElement & { __graph?: () => Promise<{ nodes: Array<{ id: string }> }> }>('.graph-view')
+    if (view?.querySelector('.graph-empty-message')?.textContent.startsWith('No connections yet')) return false
+    return view?.__graph ? (await view.__graph()).nodes.some((n) => n.id === id) : null
+  }, TRIP)
 }
 
 interface AnaFiles {
@@ -531,4 +543,35 @@ placing('Ana’s outline and files don’t change when Bea places the node', asy
   await expect.poll(() => anaFiles(pair).shared).toContain('Book the ferry soon')
   expect(butForTheRow(anaFiles(pair))).toEqual(butForTheRow(before))
   await expect(tripRow(a)).toHaveCount(1)
+})
+
+placing('the Graph leaves Trip plan out until Bea places it, draws it with the line from her row once she does, and leaves it out after Undo', async (pair) => {
+  const { b } = pair
+  await startUnplaced(pair)
+  await listed(b).locator('.block-editor-input').first().click({ button: 'right' })
+  await menuItem(b, 'Copy link').click()
+  const link = await copied(b)
+
+  // A row of her own names the node in a sentence, which gives the Graph a line to draw and no place to the node.
+  await gotoSection(b, 'Notebook')
+  await newRowAfter(b, GARDEN)
+  await b.keyboard.type('Ask Ana about ')
+  await expect.poll(() => files(pair)).toContain('*** Ask Ana about')
+  await paste(b, link)
+  await expect.poll(() => files(pair)).toContain(`[[id:${TRIP}][Trip plan]]`)
+  const nodeOf = async (): Promise<string | null> => (await invokeIn<GraphMembership>(b, 'get_graph_membership', { ids: [TRIP] })).nodeOf[TRIP] ?? null
+  await expect.poll(nodeOf).toBeNull()
+
+  await gotoSection(b, 'Network')
+  await moveToRecipes(b, listed(b).locator('.block-editor-input').first())
+  await expect.poll(nodeOf).toBe(TRIP)
+  await gotoSection(b, 'Graph')
+  await waitForGraph(b)
+  expect((await graphScene(b)).edges.some((e) => e.target === TRIP)).toBe(true)
+
+  await gotoSection(b, 'Notebook')
+  await b.keyboard.press('ControlOrMeta+z')
+  await expect.poll(nodeOf).toBeNull()
+  await gotoSection(b, 'Graph')
+  await expect.poll(() => graphDraws(b)).toBe(false)
 })
