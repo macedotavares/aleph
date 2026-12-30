@@ -1971,7 +1971,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2138,12 +2138,6 @@
     }
   },
   "packages/desktop/src/components/outliner/useFileDrop.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
-    },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     },
@@ -2162,9 +2156,6 @@
       "count": 2
     },
     "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -2451,9 +2442,6 @@
     }
   },
   "packages/desktop/src/hooks/useRowsClipboard.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
