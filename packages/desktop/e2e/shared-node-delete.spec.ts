@@ -3,8 +3,8 @@
 // delete now asks who loses the node, stops sharing it and sends it to the Trash, and Undo brings it back, shared. Stop sharing…
 // in the Share window leaves the node the owner's own. Either way the member keeps a copy that stays as it is and says so. A
 // member's own delete of the node, and a selection that holds it among other rows, still ring and say why. Duplicate on the
-// copy that stays gives the member a node of their own (rule 19). Two copies on a relay: Ana's shares "Trip plan" and Bea's
-// joins it. Every name is invented.
+// copy that stays gives the member a node of their own (rule 19). The owner takes the member out by their line's button, and the
+// member leaves from the Share window. Two copies on a relay: Ana's shares "Trip plan" and Bea's joins it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
@@ -12,6 +12,7 @@ import { SHARED_NODE_STAYS } from '@aleph/shared'
 import { elementInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import {
+  ANA,
   BEA,
   CALL,
   CAMPING,
@@ -253,5 +254,63 @@ test('the member makes a copy they can edit from the one that stays, with Duplic
     await expect(rowEditor(b, TRIP)).toHaveText('Trip plan')
     await expect(rowEditor(b, TRIP)).toHaveAttribute('contenteditable', 'false')
     expect((await heard(b)).failures).toEqual([])
+  })
+})
+
+test('the owner takes the member out by the button on their line, and the member keeps a copy', async () => {
+  test.setTimeout(300_000)
+  await withPair(async (pair) => {
+    const { a } = pair
+    await listenTo(a)
+    await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
+    await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+    const bea = question(a).locator('.share-person', { hasText: BEA })
+    await bea.getByRole('button', { name: `Remove ${BEA}` }).click()
+    await expect(question(a).locator('.confirm-title')).toHaveText(`Remove ${BEA} from Trip plan?`)
+    await expect(question(a)).toContainText(`${BEA} keeps a copy as it is now. Later changes stop reaching them.`)
+    await question(a).getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(a.getByText(`Removed ${BEA} from Trip plan`)).toBeVisible({ timeout: 15_000 })
+
+    // The Share window is back, with Bea gone from it.
+    await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
+    await expect(bea).toHaveCount(0, { timeout: 15_000 })
+    await closeShare(a)
+
+    // Bea keeps her copy. The node is still Ana's shared node, and what she writes in it reaches Bea no more.
+    await keepsACopy(pair, 'Book the ferry')
+    await selectIn(a, FERRY, 'Book the ferry'.length)
+    await a.keyboard.type(' early')
+    await expect.poll(() => rowText(a, FERRY)).toBe('Book the ferry early')
+    await expect(pair.b.locator(MAIN).getByText('Book the ferry', { exact: true })).toBeVisible()
+    expect((await heard(a)).failures).toEqual([])
+  })
+})
+
+test('the member leaves from the Share window, keeps a copy, and is gone from the owner’s list', async () => {
+  test.setTimeout(300_000)
+  await withPair(async (pair) => {
+    const { a, b } = pair
+    await listenTo(b)
+    await b.locator(`${MAIN} .shared-page-line`).getByRole('button', { name: 'People…' }).click()
+    await question(b).getByRole('button', { name: 'Leave…' }).click()
+    await expect(question(b).locator('.confirm-title')).toHaveText('Leave Trip plan?')
+    await expect(question(b)).toContainText('You keep a copy as it is now, to read and to copy from. Later changes stop reaching you.')
+    await expect(question(b)).toContainText(`Undo can’t take you back. ${ANA} can share the node with you again.`)
+    await question(b).getByRole('button', { name: 'Leave', exact: true }).click()
+    await expect(b.getByText('Left Trip plan')).toBeVisible({ timeout: 15_000 })
+    await expect(question(b)).toHaveCount(0)
+
+    // Her copy stays as it is, and nothing tells her what she chose herself.
+    await expect(b.locator(`${MAIN} .shared-page-line`)).toHaveText('Ana Lima · No longer shared')
+    await expect(rowEditor(b, FERRY)).toHaveAttribute('contenteditable', 'false')
+    await expect(b.getByText(ENDED_TOAST)).toHaveCount(0)
+    expect((await heard(b)).failures).toEqual([])
+
+    // Ana's Share window lists Bea no more, once the leave reached the room.
+    await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
+    await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+    await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
+    await expect(question(a).locator('.share-person', { hasText: BEA })).toHaveCount(0, { timeout: 30_000 })
+    await closeShare(a)
   })
 })
