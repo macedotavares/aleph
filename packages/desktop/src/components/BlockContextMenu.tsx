@@ -107,6 +107,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   onEditLinkLabel?: (() => void) | undefined
   // Right-clicked on a link to a node: its text stays, the link goes (#2217).
   onRemoveLink?: (() => void) | undefined
+  /** Export…: the File menu's print and exports, for this node and what's under it (#2215). */
+  onExport?: (() => void) | undefined
   // Right-clicked on a pill: the row's fields that accept its node, each
   // set to it by its entry (FD1, docs/plans/fields.md).
   setFieldEntries?: Array<{ label: string; run: () => void }> | undefined
@@ -236,6 +238,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       add('connect', 'flow', 'Connect…', p.onConnect)
       add('history', 'history', 'History', p.onShowHistory)
       add('copy-link', 'link', 'Copy link', p.onCopyLink)
+      add('export', 'arrow_export_ltr', 'Export…', p.onExport)
       // Publishing (docs/plans/n4-publish.md, 4.12), after the node's own link.
       add('publish', 'globe', MENU.publish, p.onPublish)
       add('publish-changes', 'globe_sync', MENU.publishChanges, p.onPublishChanges)

@@ -30,7 +30,7 @@ const GROUPS: string[][] = [
   ['Add tag', 'Add property…', 'Add note', 'Edit note', 'Add checkbox', 'Remove checkbox', 'Attach file…', 'Other names…', 'Icon…'],
   ['Turn into search node', 'Turn into plain block', 'Turn into code block', 'Turn into text', 'Language…'],
   ['Move to…', 'Bring back on…', 'Duplicate', 'Put under a new row', 'Unwrap'],
-  ['View…', 'Open in new tab', 'Open to the side', 'Open in main view', 'Pin to sidebar', 'Unpin from sidebar', 'Show in graph', 'Connect…', 'History', 'Copy link'],
+  ['View…', 'Open in new tab', 'Open to the side', 'Open in main view', 'Pin to sidebar', 'Unpin from sidebar', 'Show in graph', 'Connect…', 'History', 'Copy link', 'Export…'],
 ]
 
 /** The menu as drawn, the left column before the right: labels, with '—' for each divider and for the rule between the columns. */

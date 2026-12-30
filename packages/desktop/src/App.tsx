@@ -84,6 +84,7 @@ import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { useReadAhead } from './hooks/useReadAhead.js'
 import { useExportPage } from './hooks/useExportPage.js'
+import { PrintSheet } from './components/PrintSheet.js'
 import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -1423,6 +1424,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
           </div>
         </main>
         <SidePaneSlot />
+        <PrintSheet />
       </div>
       <ToastLayer />{/* above MainContent's `key`: a switch of version keeps a toast as it is */}
       </FileNodesProvider>

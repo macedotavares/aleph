@@ -7,6 +7,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import { exportDocument, printPage } from './export-bridge.js'
+import { clearSheet, drawSheet, sheetIsUp } from './print-sheet.js'
 import { showToast } from './toast.js'
 import { now } from '@aleph/shared/clock'
 
@@ -76,6 +77,26 @@ async function pageDrawnWhole(): Promise<void> {
 }
 
 const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path
+
+/**
+ * Print or export a node from its row's menu (#2215), the page in front left
+ * where it is. Markdown and Word are written from the node's rows; a print and
+ * a PDF are the node's page, drawn out of sight for the length of it
+ * (`lib/print-sheet.ts`). A second one asked while one is being made is left.
+ */
+export async function runNodeExport(kind: PageExport, blockId: string): Promise<void> {
+  if (kind === 'markdown' || kind === 'word') {
+    await runPageExport(kind, blockId)
+    return
+  }
+  if (sheetIsUp()) return
+  try {
+    await drawSheet(blockId)
+    await runPageExport(kind, blockId)
+  } finally {
+    clearSheet()
+  }
+}
 
 /**
  * Prints or exports the node `blockId`, the page in front; null when no page
