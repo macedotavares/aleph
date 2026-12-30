@@ -103,6 +103,7 @@ export const KEPT_FROM = new Set([
   'graph_nodes',
   'graph_pending',
   'graph_tags',
+  'graph_unplaced',
   'search_words',
   'search_dictionary',
   'notes_fts',

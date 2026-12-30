@@ -20,7 +20,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import { sharedNodeOf, theirsNodes } from '../db/shared-rows.js'
+import { sharedNodeOf, theirsBlocks, theirsNodes } from '../db/shared-rows.js'
 import { liveAmong } from './library-filing.js'
 
 const NONE: ReadonlySet<string> = new Set()
@@ -30,10 +30,23 @@ const NONE: ReadonlySet<string> = new Set()
  * a workspace nobody shared a node with, at the cost of one statement.
  */
 export function unplacedNodes(db: Database): ReadonlySet<string> {
-  const theirs = theirsNodes(db)
+  return unplacedAmong(db, theirsNodes(db))
+}
+
+/** Those of `theirs`, nodes someone else shared, that the person's outline holds nowhere (`liveAmong`). */
+export function unplacedAmong(db: Database, theirs: readonly string[]): ReadonlySet<string> {
   if (theirs.length === 0) return NONE
   const placed = liveAmong(db, theirs)
   return new Set(theirs.filter((id) => !placed.has(id)))
+}
+
+/**
+ * The blocks of the nodes `unplaced` names: each node and each of its rows, which the writer leaves out of the files and
+ * the Graph leaves out with them (docs/plans/network-1-people.md, 1b.3). None, and no statement, where no node is unplaced.
+ */
+export function unplacedBlocks(db: Database, unplaced: ReadonlySet<string> = unplacedNodes(db)): ReadonlySet<string> {
+  if (unplaced.size === 0) return NONE
+  return new Set([...theirsBlocks(db)].filter(([, node]) => unplaced.has(node)).map(([block]) => block))
 }
 
 /**

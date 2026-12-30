@@ -29,7 +29,7 @@ import { trashBlock } from './trash.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { asSharing } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
-import { unplacedNodes } from './shared-placed.js'
+import { unplacedAmong, unplacedBlocks, unplacedNodes } from './shared-placed.js'
 
 const ZONE = hostTimeZone()
 const STAMP = '[2026-12-30 Wed 09:00]'
@@ -79,6 +79,14 @@ describe('a node someone else shared, pinned and never placed', () => {
     // Its place under Home goes, which leaves the Shared node as its home and no place: the node as it arrives from Network.
     db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(TRIP, HOME_BLOCK_ID)
     pinBlock(ctx, TRIP)
+  })
+
+  it('`unplacedBlocks` names the node and each of its rows while no place holds it, and nothing once it is placed', () => {
+    expect(unplacedBlocks(db)).toEqual(new Set([TRIP, FERRY, MAPS]))
+    // It answers for the nodes it is handed: the trip, and not the notes, which Home holds.
+    expect(unplacedAmong(db, [TRIP, NOTES])).toEqual(new Set([TRIP]))
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    expect(unplacedBlocks(db)).toEqual(new Set())
   })
 
   it('stays out of the outline’s lists and of search, and Favorites still lists it', () => {
