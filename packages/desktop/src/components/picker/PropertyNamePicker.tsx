@@ -36,7 +36,7 @@ export function PropertyNamePicker({
   /** Null lists nothing, Create neither. */
   load: () => Promise<PropertyNames | null>
   placeholder: string
-  emptyText: string | (() => string)
+  emptyText: string | ((query: string) => string)
   onPick: (pick: PropertyPick) => void
   onClose: () => void
 }) {

@@ -20,7 +20,7 @@ import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
 import { useShownLinks } from '../../hooks/useShownText.js'
 import { asWebAddress, parseSoleLink } from '../../lib/render-links.js'
-import { useSearchBlocks } from '../../hooks/useSearchBlocks.js'
+import { useSearchBlocksRead } from '../../hooks/useSearchBlocks.js'
 import { firstActive } from '../../lib/near-rows.js'
 import { useRequiredFieldPrompt } from '../../hooks/useRequiredFieldPrompt.js'
 import { useTagBlocks } from '../../hooks/useTagBlocks.js'
@@ -322,7 +322,7 @@ export function useRowEditor(
   // A web address typed or pasted in the search is a link to it, not a search.
   const selectionAddress = selectionMention === null ? null : asWebAddress(selectionSearchQuery)
   const selectionEffectiveQuery = selectionMention === null || selectionAddress !== null ? null : selectionSearchQuery.trim() || selectionMention.label
-  const selectionMentionResults = useSearchBlocks(selectionEffectiveQuery, item.block.id)
+  const { results: selectionMentionResults, answeredFor: selectionAnsweredFor } = useSearchBlocksRead(selectionEffectiveQuery, item.block.id)
   useEffect(() => {
     // The first row found as typed; none when every row was found by what was
     // typed may have meant (S5): Enter then makes the node, as with no row.
@@ -518,6 +518,7 @@ export function useRowEditor(
     selectionAddress,
     selectionMention,
     selectionMentionResults,
+    selectionMentionBehind: selectionEffectiveQuery !== null && selectionAnsweredFor !== selectionEffectiveQuery,
     selectionSearchQuery,
     setSelectedSelectionMentionIndex,
     setSelectionSearchQuery,

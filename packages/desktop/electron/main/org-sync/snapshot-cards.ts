@@ -107,6 +107,9 @@ export async function cardsOf(
 
 /** The same with no waiting, for a write that has no time to wait: worked out for `ms` at most, the cards left carrying nothing. */
 export function cardsNow(ctx: Ctx, lists: readonly CardList[], results: ReadonlyMap<string, readonly string[]>, ms = NOW_MS): CardsWorked {
+  // A list on screen shows the value a formula keeps while it waits for a pause. The last file a session writes takes the new one
+  // (#1713); a run in turns had them worked out as it began, and another follows a write made since.
+  ctx.formulas?.late.settleAll()
   const out = new Map<string, SnapshotCards>()
   const until = performance.now() + ms
   for (const list of lists) {

@@ -69,8 +69,10 @@ import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import { exportDocument, isExportKind, printPage } from '../export-files.js'
+import { holdLeastWidth } from '../window-floor.js'
 import type { PreferenceStore } from '../preferences.js'
 import { onSettingsTaken, readWorkspaceSettings, updateWorkspaceSettings, workspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
+import { followMenuKeys } from '../menu-keys.js'
 import {
   createWorkspace,
   forgetRecentWorkspace,
@@ -160,7 +162,9 @@ export function registerIpc(deps: IpcDeps): void {
     return status.status === 'ready' ? status.dir : null
   }
   /** Every window keeps the workspace's settings, quick capture's included: all of them take a change. */
+  const followMenu = (): void => { followMenuKeys(openDir(), deps.preferences?.get().keymap ?? {}) }
   const tellWindows = (settings: WorkspaceSettings): void => {
+    followMenu()
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-settings-changed', settings)
   }
   // Settings another device changed reach every window as they land (EA13c).
@@ -433,6 +437,9 @@ export function registerIpc(deps: IpcDeps): void {
     try {
       const dir = openDir()
       event.returnValue = dir === null ? DEFAULT_WORKSPACE_SETTINGS : readWorkspaceSettings(dir)
+      // A window that boots is on the workspace open now: so is the menu, whose keys it may have held as it reloaded.
+      followMenu()
+      event.sender.setIgnoreMenuShortcuts(false)
     } catch (err) {
       console.error('[ipc] workspace-settings-sync failed:', err)
       event.returnValue = DEFAULT_WORKSPACE_SETTINGS
@@ -584,6 +591,9 @@ export function registerIpc(deps: IpcDeps): void {
     return exportDocument(event.sender, ctx, blockId, kind)
   })
   handleFromApp('aleph:print_page', (event) => printPage(event.sender))
+  handleFromApp('aleph:hold_window_width', (event, width: unknown) => {
+    if (typeof width === 'number' && Number.isFinite(width)) holdLeastWidth(event.sender, width)
+  })
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium and the system draw natively (the sidebar's
@@ -826,6 +836,7 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:set_keymap', (event, keymap: unknown) => {
     const clean = splitKeymap(readKeymap(keymap)).global
     deps.preferences?.set({ keymap: clean })
+    followMenu()
     // Every other window keeps its own copy, read as it loaded: quick
     // capture and a second window take the new keys at once (2026-10-11).
     for (const win of BrowserWindow.getAllWindows()) {
@@ -834,6 +845,7 @@ export function registerIpc(deps: IpcDeps): void {
     // Quick capture's key is a global one, which the main process holds (W2).
     refreshCaptureKey()
   })
+  handleFromApp('aleph:hold_menu_keys', (event, held: unknown) => { event.sender.setIgnoreMenuShortcuts(held === true) })
 
   // Web embeds (MD3, docs/plans/media-figures.md): each site's switch, and a
   // link's preview, read for a card a window shows. They are the workspace's

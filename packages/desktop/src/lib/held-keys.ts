@@ -38,6 +38,8 @@ export async function typeHeldKeysInto(
   accepts: (editor: HTMLElement) => boolean,
   work: () => Promise<unknown>,
   first = '',
+  /** `fields`: a form field takes the held text too, as a search box does. */
+  { fields = false }: { fields?: boolean } = {},
 ): Promise<void> {
   const held: string[] = first === '' ? [] : [first]
   const origin = document.activeElement
@@ -77,7 +79,7 @@ export async function typeHeldKeysInto(
   window.addEventListener('focusin', moved, true)
   try {
     await work()
-    const editor = await focusedEditor(accepts)
+    const editor = await focusedEditor(accepts, fields)
     release()
     if (editor && held.length > 0) document.execCommand('insertText', false, held.join(''))
   } finally {
@@ -85,12 +87,13 @@ export async function typeHeldKeysInto(
   }
 }
 
-function focusedEditor(accepts: (editor: HTMLElement) => boolean): Promise<HTMLElement | null> {
+function focusedEditor(accepts: (editor: HTMLElement) => boolean, fields: boolean): Promise<HTMLElement | null> {
   const deadline = performance.now() + FOCUS_TIMEOUT_MS
   return new Promise((resolve) => {
     const check = () => {
       const el = document.activeElement
-      if (el instanceof HTMLElement && el.isContentEditable && accepts(el)) resolve(el)
+      const field = fields && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
+      if (el instanceof HTMLElement && (el.isContentEditable || field) && accepts(el)) resolve(el)
       else if (performance.now() > deadline) resolve(null)
       else requestAnimationFrame(check)
     }

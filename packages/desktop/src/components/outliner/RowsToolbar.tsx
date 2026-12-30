@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext, type SelectionActions } from '../../contexts/SelectionContext.js'
-import { catalogAction } from '../../lib/action-catalog.js'
+import { catalogAction } from '@aleph/shared'
 import { formatKeys } from '../../lib/actions.js'
 import { nodesOf, selectedNodes } from '../../lib/selection-rows.js'
 import type { RowsModel } from '../../lib/visible-rows.js'
@@ -182,7 +182,7 @@ function SelectionPicker({ open, onClose }: { open: Open; onClose: () => void })
   return <Picker anchorEl={open.at} blockIds={blockIds} onClose={onClose} />
 }
 
-/** Move to…'s picker in the toolbar's place, as the row menu's Move N blocks to… opens it. */
+/** Move to…'s picker in the toolbar's place, as the row menu's Move N nodes to… opens it. */
 function MoveSelection({ anchorEl, onClose }: { anchorEl: HTMLElement; onClose: () => void }) {
   const { actionsRef } = useSelectionContext()
   const [blockIds] = useState(() => actionsRef.current?.selectedBlockIds() ?? [])

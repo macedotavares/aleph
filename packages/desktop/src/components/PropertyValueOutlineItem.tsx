@@ -14,6 +14,7 @@ import {
 } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
+import { hurryPauses } from '../lib/typing-pause.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useSearchBlocks, useSearchBlocksRead } from '../hooks/useSearchBlocks.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -866,6 +867,7 @@ function PropertyValueRow({
       ) {
         e.preventDefault()
         setEnterWaits(true)
+        hurryPauses()
         return true
       }
       if (!suggestOpen(row)) return false

@@ -3,16 +3,27 @@
 // is on screen. The palette's providers offer them by these ids, with labels
 // of their own where the row's state names them ("Edit note").
 
-import { QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from '@aleph/shared'
-import type { ActionGroup } from './actions.js'
-import { MENU } from './published-words.js'
+import { QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from './types/capture.js'
+
+// Here, where the main process can read it too: the app menu shows its
+// commands' keys from the same list (backlog #1735).
+
+export type ActionGroup = 'Row' | 'Text' | 'Go to' | 'App' | 'Settings'
+
+/** The row menu's publishing entries, which the catalog names too (`published-words.ts`). */
+export const PUBLISH_MENU = {
+  publish: 'Publish…',
+  publishChanges: 'Publish changes…',
+  copyLink: 'Copy public link',
+  unpublish: 'Unpublish…',
+}
 
 export interface CatalogAction {
   id: string
   name: string
   group: ActionGroup
   keys?: string
-  /** The keys belong to the app menu, which takes them before the window: not rebindable. */
+  /** The system's own keys for it: they can't be moved, and no other action takes them. */
   fixed?: boolean
 }
 
@@ -62,10 +73,10 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.history', name: 'History', group: 'Row' },
   { id: 'row.copy-link', name: 'Copy link', group: 'Row' },
   // Publishing (docs/plans/n4-publish.md, 4.12): the row's entries, no keys of their own.
-  { id: 'row.publish', name: MENU.publish, group: 'Row' },
-  { id: 'row.publish-changes', name: MENU.publishChanges, group: 'Row' },
-  { id: 'row.copy-public-link', name: MENU.copyLink, group: 'Row' },
-  { id: 'row.unpublish', name: MENU.unpublish, group: 'Row' },
+  { id: 'row.publish', name: PUBLISH_MENU.publish, group: 'Row' },
+  { id: 'row.publish-changes', name: PUBLISH_MENU.publishChanges, group: 'Row' },
+  { id: 'row.copy-public-link', name: PUBLISH_MENU.copyLink, group: 'Row' },
+  { id: 'row.unpublish', name: PUBLISH_MENU.unpublish, group: 'Row' },
   { id: 'row.delete', name: 'Delete block', group: 'Row' },
   { id: 'text.bold', name: 'Bold', group: 'Text', keys: 'Mod+B' },
   { id: 'text.italic', name: 'Italic', group: 'Text', keys: 'Mod+I' },
@@ -99,11 +110,11 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'app.sidebar', name: 'Show or hide the sidebar', group: 'App' },
   // No key of its own: the person gives it one (docs/plans/writing-mode.md).
   { id: 'app.writing-mode', name: 'Writing mode', group: 'App' },
-  { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', fixed: true },
-  { id: 'app.new-window', name: 'New window', group: 'App', keys: 'Mod+Shift+N', fixed: true },
+  { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T' },
+  { id: 'app.new-window', name: 'New window', group: 'App', keys: 'Mod+Shift+N' },
   { id: 'app.select-all', name: 'Select all', group: 'App', keys: 'Mod+A', fixed: true },
-  { id: 'app.paste-as-clones', name: 'Paste as clones', group: 'App', keys: 'Mod+Shift+V', fixed: true },
-  { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', fixed: true },
+  { id: 'app.paste-as-clones', name: 'Paste as clones', group: 'App', keys: 'Mod+Shift+V' },
+  { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W' },
   { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab' },
   { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab' },
   // Cmd+Opt+T, since Cmd+Shift+T is Add tag (your answer, 2026-12-02, backlog #141).

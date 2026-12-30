@@ -163,7 +163,7 @@ test('the row menu duplicates a selection', async () => {
     await selectRow(page, 'Bruno')
     await text(page, 'Plans').click({ modifiers: ['ControlOrMeta'] })
     await rowWithText(page, 'Bruno').click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Duplicate 2 blocks' }).click()
+    await page.locator('.block-context-menu-item', { hasText: 'Duplicate 2 nodes' }).click()
     await expect.poll(() => rows(page)).toEqual(['Meeting', 'Bruno', 'Plans', 'Bruno', 'Plans', 'see Meeting'])
   } finally {
     await ws.close()

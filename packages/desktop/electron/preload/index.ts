@@ -178,6 +178,7 @@ const api = {
     ipcRenderer.invoke('aleph:export_document', blockId, kind),
   /** The system's print dialog for the page; true once printed. */
   printPage: (): Promise<boolean> => ipcRenderer.invoke('aleph:print_page'),
+  holdWindowWidth: (width: number): void => void ipcRenderer.invoke('aleph:hold_window_width', width),
 
   /**
    * A copy or cut of selected rows, as its clipboard flavours
@@ -314,6 +315,8 @@ const api = {
   /** Custom shortcuts (K2): the keys the person gave the global actions, this Mac's, by action. */
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
   setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
+  /** While keys are recorded, the app menu's do nothing in this window. */
+  holdMenuKeys: (held: boolean): void => void ipcRenderer.invoke('aleph:hold_menu_keys', held),
   onKeymapChanged(callback: (keymap: Record<string, string | null>) => void): () => void {
     const listener = (_e: unknown, keymap: Record<string, string | null>) => { callback(keymap) }
     ipcRenderer.on('aleph:keymap-changed', listener)

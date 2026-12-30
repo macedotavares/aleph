@@ -25,6 +25,12 @@
 // page it sits in to another. `formula-built-ins.test.ts` holds the single
 // cases.
 //
+// Once more with every formula slow (backlog #1713, `formula-late.ts`): the
+// formulas wait until writing pauses, which it does after some of the writes.
+// After each write the windows, which read a formula again when it is named,
+// hold what the keeper keeps; after each pause both hold what a keeper built
+// from scratch gives. `formula-late.test.ts` holds the single cases.
+//
 // The oracle is a second keeper, opened on the index as it stands: the same
 // evaluator over the same reads, so what is held is that each change set
 // reaches every value it changes. The evaluator's own answers are held by
@@ -39,6 +45,7 @@ import type { Database } from 'better-sqlite3'
 import { FORMULA_KIND, formulaCellKey, inlineCellKey, type KeptFormula } from '@aleph/shared'
 import { DIRECTOR, FILM, HOME, MENTION, PERSON, PROJECT, SEARCH, SOURCE, seeded, storedFormula, walkOps } from '../../../test-support/writer-workspace.js'
 import { counted } from '../../../test-support/counted.js'
+import { lateClock } from '../../../test-support/late-clock.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
@@ -50,6 +57,7 @@ import { movePlacement } from './placement-edits.js'
 import type { Ctx } from './context.js'
 import { createFieldFormula } from './field-formula.js'
 import { rowHash, type RowHash } from './formula-columns.js'
+import type { LateOptions } from './formula-late.js'
 import { columnKey, columnKeyParts } from './formula-field-columns.js'
 import { readGraphColumns } from './formula-graph-lists.js'
 import { FormulaKeeper } from './formula-kept.js'
@@ -82,8 +90,9 @@ afterEach(() => {
  * a long list, of a node's rows or read from the graph, is read on a thread
  * that answers once the writes made right after have gone. `short`: the
  * keeper's lengths lowered, so the walk's lists take the long path.
+ * `waits`: when a slow formula waits; none does without it.
  */
-function session(options: { late?: boolean; short?: boolean; hash?: RowHash } = {}) {
+function session(options: { late?: boolean; short?: boolean; hash?: RowHash; waits?: LateOptions } = {}) {
   const hash = options.hash ?? rowHash
   const trashHeld = new TrashHeldWatch(db)
   trashHeld.install()
@@ -112,6 +121,7 @@ function session(options: { late?: boolean; short?: boolean; hash?: RowHash } = 
     heard: (ids) => heard.push(ids),
     ...(options.short === true ? { limits: { whole: 3, moved: 4, thread: 6 } } : {}),
     hash,
+    late: options.waits ?? null,
   })
   const ctx: Ctx = {
     db,
@@ -162,6 +172,25 @@ function kept(keeper: FormulaKeeper): Record<string, KeptFormula | undefined> {
 const formulaIds = () =>
   db.prepare(`SELECT id FROM blocks WHERE kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash) ORDER BY rowid`).pluck().all() as string[]
 
+/**
+ * The windows of a walk whose slow formulas wait: `hears` reads again what a
+ * step and the keeper named since; `holds` says what they show by now, a
+ * formula never named read as a row on screen reads it.
+ */
+function windowsOf(keeper: FormulaKeeper, heard: Array<readonly string[] | 'all'>) {
+  const shown = new Map<string, KeptFormula | undefined>()
+  return {
+    hears(named: readonly string[]) {
+      for (const ids of [named, ...heard.splice(0)]) for (const id of ids === 'all' ? [...shown.keys()] : ids) shown.set(id, keeper.fact(id))
+    },
+    holds() {
+      const ids = readFormulas(db).map(([id]) => id)
+      for (const id of ids) if (!shown.has(id)) shown.set(id, keeper.fact(id))
+      return Object.fromEntries(ids.map((id) => [id, shown.get(id)]))
+    },
+  }
+}
+
 /** A hash as weak as can be: every id in one of three. */
 const weakHash: RowHash = (id) => id.charCodeAt(id.length - 1) % 3
 
@@ -174,14 +203,20 @@ function asFormula(ctx: Ctx, id: string, typed: string): void {
 describe('the kept formulas', () => {
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   const runs = [
-    { seed: 0xf02a, late: false, short: false, weak: false },
-    { seed: 0xf02b, late: true, short: true, weak: false },
+    { seed: 0xf02a, late: false, short: false, weak: false, waits: false },
+    { seed: 0xf02b, late: true, short: true, weak: false, waits: false },
     // Every id in one of three hashes: each row a change set names is found among others, and its read picks it out.
-    { seed: 0xf02c, late: true, short: true, weak: true },
+    { seed: 0xf02c, late: true, short: true, weak: true, waits: false },
+    // Every formula slow, worked out when writing pauses (#1713).
+    { seed: 0xf02d, late: false, short: false, weak: false, waits: true },
+    { seed: 0xf02e, late: true, short: true, weak: false, waits: true },
   ] as const
-  for (const { seed, late, short, weak } of runs) {
-    it(`equal a keeper built from scratch after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)}${short ? ', lists past the keeper’s lengths, read late' : ''}${weak ? ', ids sharing three hashes' : ''})`, async () => {
-      const { ctx, keeper, step } = session({ late, short, ...(weak ? { hash: weakHash } : {}) })
+  for (const { seed, late, short, weak, waits } of runs) {
+    it(`equal a keeper built from scratch after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)}${short ? ', lists past the keeper’s lengths, read late' : ''}${weak ? ', ids sharing three hashes' : ''}${waits ? ', every formula slow' : ''})`, async () => {
+      const time = lateClock()
+      const { ctx, keeper, step, heard } = session({ late, short, ...(weak ? { hash: weakHash } : {}), ...(waits ? { waits: time.late } : {}) })
+      const windows = windowsOf(keeper, heard)
+      let waited = 0
       const random = seeded(seed)
       const { ops, at, pick, live } = walkOps(ctx, random, { calendar: false })
       const any = () => pick([...live(), ...formulaIds()])
@@ -352,10 +387,25 @@ describe('the kept formulas', () => {
           // A refused operation changes nothing, or rolls back what it began.
         }
         const named = step()
+        windows.hears(named)
         if (named.length > 0) changed++
         if (named.some((id) => graphs.has(id))) graphChanged++
         if (named.some((id) => days.has(id))) daysChanged++
         await keeper.settled()
+        time.turn()
+        windows.hears([])
+        // Nothing changes its value without the windows hearing of it.
+        expect(windows.holds(), label).toEqual(kept(keeper))
+        if (keeper.late.size > 0) {
+          waited++
+          if (random() < 0.6) return
+          time.pause()
+          await keeper.settled()
+          time.turn()
+          windows.hears([])
+        }
+        expect(keeper.late.size, label).toBe(0)
+        expect(windows.holds(), label).toEqual(kept(keeper))
         const now = kept(keeper)
         const fresh = await freshKeeper()
         expect(now, label).toEqual(Object.fromEntries(readFormulas(db).map(([id]) => [id, fresh.fact(id)])))
@@ -369,6 +419,9 @@ describe('the kept formulas', () => {
         if (at.n % 4 === 3) await walk(dayOps, `step ${String(at.n)}, its step about days`)
         if (at.n % 10 === 9) await letGo()
       }
+      // Formulas waited after most of its writes, when every one is slow.
+      expect(waited > STEPS / 4).toBe(waits)
+      expect(waited === 0).toBe(!waits)
       // The walk made formulas, its writes changed their values often (46 and 52 steps of 300
       // when written), and most steps held a formula whose value is a number.
       expect(formulaIds().length).toBeGreaterThan(3)

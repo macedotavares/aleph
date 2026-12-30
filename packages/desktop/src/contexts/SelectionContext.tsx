@@ -4,7 +4,7 @@ import { useInSidePane } from './SidePaneContext.js'
 /**
  * What can be done to the whole selection, registered by the shell that
  * owns the outline's container (`useSelectionActions`). A row's menu reads
- * these to offer "Move N blocks to…" and "Delete N blocks".
+ * these to offer "Move N nodes to…" and "Delete N nodes".
  */
 export interface SelectionActions {
   deleteSelected: () => Promise<void>

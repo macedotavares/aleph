@@ -1,8 +1,7 @@
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, catalogAction } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { useInSidePane } from '../contexts/SidePaneContext.js'
 import { useProvideActions } from '../lib/action-registry.js'
-import { catalogAction } from '../lib/action-catalog.js'
 
 /**
  * The sections whose own page is rows the person writes, and so opens its

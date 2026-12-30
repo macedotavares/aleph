@@ -438,7 +438,9 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   themselves and may lower them.
 - Run a shell command that skips the commit hooks (`--no-verify`, `git commit -n`,
   `LEFTHOOK=0`, `HUSKY=0`, `LEFTHOOK_EXCLUDE`, `git -c core.hooksPath=…`,
-  `git config core.hooksPath`, `lefthook uninstall`), freezes new violations
+  `git config core.hooksPath <path>` or `--unset`, the name in any case, since
+  git reads it so; a read such as `git config --get core.hooksPath` passes,
+  `lefthook uninstall`), freezes new violations
   (`eslint --suppress-all`, `--suppress-rule`), writes a protected file (a
   redirect, `tee`, `sed -i`, `perl -i`, `mv`, `cp`, `rm`, `git checkout <rev> --
   <file>`, `git restore` and the like, read by words and quotes), or makes a
@@ -539,7 +541,7 @@ findings as the reason.
 
 **Held by a test.** `scripts/quality/claude-hooks.test.ts` runs each script with
 the JSON Claude Code sends: the settings file's wiring, a denial for each protected
-file and for 26 shell commands, 19 more that must pass, the override and what it
+file and for 32 shell commands, 23 more that must pass, the override and what it
 does not open, the `PostToolUse` findings (a seeded `any`, an unformatted new
 file, a file over its ceiling, a cut-off run), and the `Stop` gate in a throwaway
 repository (a seeded violation blocks and names its check, a loosening that is

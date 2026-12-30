@@ -1,9 +1,8 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from '@aleph/shared'
-import { ACTION_CATALOG } from './action-catalog.js'
+import { QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, ACTION_CATALOG } from '@aleph/shared'
 import { readActions, useProvideActions } from './action-registry.js'
-import { bindKeys, currentOverrides, effectiveKeys, eventMatches, globalHolder, keysOf, resetKeymap } from './keymap.js'
+import { bindKeys, clashOf, currentOverrides, effectiveKeys, eventMatches, globalHolder, keysOf, resetKeymap } from './keymap.js'
 import { setFeature } from './features.js'
 import { IS_MAC } from './keys.js'
 import { changeWorkspaceSettings, workspaceSettings } from './workspace-settings.js'
@@ -120,6 +119,17 @@ describe('one action to a key (backlog #1735)', () => {
     } finally {
       await setFeature('map', true)
     }
+  })
+})
+
+describe('the clash a key would make (backlog #1735)', () => {
+  it('can be moved from a workspace’s action, and not from a global one, the system or a fixed action', () => {
+    expect(clashOf('row.add-tag', 'Mod+T')).toEqual({ kind: 'movable', name: 'New tab' })
+    expect(clashOf('row.add-tag', 'Mod+Shift+T')).toBeNull()
+    expect(clashOf('row.add-tag', QUICK_CAPTURE_KEYS)).toEqual({ kind: 'global', name: 'Quick capture' })
+    expect(clashOf(QUICK_CAPTURE_ACTION, 'Mod+B')).toEqual({ kind: 'movable', name: 'Bold' })
+    expect(clashOf('row.add-tag', 'Mod+,')).toEqual({ kind: 'fixed', name: 'Settings' })
+    expect(clashOf('row.add-tag', 'Mod+R')).toEqual({ kind: 'fixed', name: 'Reload' })
   })
 })
 

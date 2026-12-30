@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
-import { catalogAction } from '../../lib/action-catalog.js'
+import { catalogAction } from '@aleph/shared'
 import { eventMatches } from '../../lib/keymap.js'
 import type { KnownRow, RowsModel } from '../../lib/visible-rows.js'
 

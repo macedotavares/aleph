@@ -38,8 +38,10 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { DocumentSide } from './document-side.js'
+import { looked, missedRecords, missedTaken } from './base-look.js'
+import { BaseUpkeep } from './base-upkeep.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
-import { DocumentFolder, PACK_BUCKETS, roleFacts, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile, LOGS_KEPT_MS } from './folder.js'
+import { DocumentFolder, roleFacts, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile } from './folder.js'
 import { foldRecords } from './fold-log.js'
 import { importBase } from './join-buckets.js'
 import { markRejoined, rejoinedMark } from './rejoined-mark.js'
@@ -95,13 +97,6 @@ const TICK_MS = 25
  * bucket at least.
  */
 const SEED_TICK_MS = 8
-
-/** A base older than this is written again. */
-const BASE_EVERY_MS = 30 * 24 * 3600 * 1000
-
-/** Logs past the base this large have it written again. */
-const BASE_PAST_BYTES = 10 * 1024 * 1024
-
 
 /** The rows a take changed the text of that the document remembers, for a copy the window asks for. */
 const TEXTS_TAKEN = 256
@@ -200,8 +195,8 @@ export class WorkspaceDocument {
   private scheduled = false
   /** The seed's plan while it runs, and the next bucket it takes. */
   private seeding: { plan: SeedPlan; next: number; peer: bigint } | null = null
-  /** The base being written, the next pack, each device's last day of log it holds, and the packs' sizes so far. */
-  private basing: { version: string; next: number; logs: Record<string, string>; sizes: number[] } | null = null
+  /** The folder's bases: written, and looked at for what they hold (`base-upkeep.ts`). */
+  private readonly bases: BaseUpkeep
   private closed = false
   /** When the folder's upkeep last ran, and on which day. */
   private upkept: { at: number; day: string } | null = null
@@ -217,8 +212,6 @@ export class WorkspaceDocument {
   private takeApply: Landing | null = null
   /** Whether the outbox may hold what a log refused, before this open or since: the next poll writes it (#1921). */
   private logOwed = true
-  /** Whether the log said once that this document, joined before lineages, writes no base. */
-  private lineageless = false
 
   constructor(
     private db: Database,
@@ -236,6 +229,15 @@ export class WorkspaceDocument {
     this.repairs = new Repairs(db, this.store, this.identity.id, this.now)
     this.triggers = new DocumentTriggers(db)
     this.waiting = readWaiting(this.store)
+    this.bases = new BaseUpkeep(this.folder, this.store, {
+      identity: this.identity,
+      zone: opts.zone,
+      now: this.now,
+      writes: () => this.writes(),
+      lineage: () => this.lineage(),
+      heard: () => this.heardVersion(),
+      holdBase: version => { this.holdBase(version) },
+    })
   }
 
   /**
@@ -568,7 +570,7 @@ export class WorkspaceDocument {
 
   unpark(): void {
     this.store.takeBack()
-    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null || this.caughtUp.size > 0) this.schedule()
+    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.bases.busy || this.caughtUp.size > 0) this.schedule()
   }
 
   /** One tick of the document's work: the seed's next buckets, else the translator's next ids, else the base's next packs. */
@@ -582,7 +584,7 @@ export class WorkspaceDocument {
         const start = this.clock()
         do this.translateStep(TICK_PART)
         while ((this.queue.size > 0 || this.triggers.pending()) && this.clock() - start < TICK_MS)
-        if (this.queue.size === 0 && this.basing !== null) this.baseStep()
+        if (this.queue.size === 0) this.bases.tick(() => this.clock() - start < TICK_MS)
       }
     } catch (err) {
       // The document may now miss what was drained: it is read again whole at the next open.
@@ -591,7 +593,7 @@ export class WorkspaceDocument {
       this.queue = new Map()
     }
     this.tellCaughtUp()
-    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null) this.schedule()
+    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.bases.busy) this.schedule()
   }
 
   private seedStep(): void {
@@ -609,7 +611,7 @@ export class WorkspaceDocument {
     this.store.setMeta('seeded', '1')
     this.store.setMeta('files', filesSignature(this.db))
     console.warn(`[document] seeded its document: ${String(s.plan.buckets.length)} buckets`)
-    if (this.writes()) this.startBase()
+    if (this.writes()) this.bases.start()
   }
 
   /** The document's lineage (`lineage.ts`, #1378): its seed's peer and when it was made; null for one joined before lineages. */
@@ -738,7 +740,8 @@ export class WorkspaceDocument {
     this.upkept = { at: now, day }
     try {
       this.foldPastDays()
-      this.keepBase()
+      this.bases.keep()
+      if (this.bases.busy) this.schedule()
     } catch (err) {
       console.error('[document] the folder upkeep failed:', err)
     }
@@ -768,20 +771,30 @@ export class WorkspaceDocument {
   take(): Applied | null {
     if (this.closed || this.seeding !== null || !this.db.open) return null
     if (this.logOwed) this.writeLog()
+    if (this.bases.look()) this.schedule()
     const byBucket = new Map<number, Array<{ device: string; bytes: Uint8Array }>>()
     const heard: Array<[device: string, log: LogFile, h: Heard]> = []
-    for (const read of unheardLogs(this.folder, this.store)) {
-      const { device } = read
-      for (const [b, bytes] of read.records) {
+    const bring = (device: string, records: readonly DocumentRecord[]): void => {
+      for (const [b, bytes] of records) {
         const list = byBucket.get(b)
         if (list === undefined) byBucket.set(b, [{ device, bytes }])
         else list.push({ device, bytes })
         this.hear(device, bytes)
       }
-      heard.push([device, read.log, read.heard])
+    }
+    for (const read of unheardLogs(this.folder, this.store)) {
+      bring(read.device, read.records)
+      heard.push([read.device, read.log, read.heard])
+    }
+    // And what a base holds that no log brought (#2244).
+    const missed = missedRecords(this.folder, this.store)
+    if (missed !== null) bring(missed.by, missed.records)
+    const heardAll = (): void => {
+      for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
+      missedTaken(this.store, missed)
     }
     if (byBucket.size === 0 && this.waiting.lists.size === 0 && strandedIds(this.store).length === 0) {
-      for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
+      heardAll()
       return null
     }
     // What this device holds goes in first: the index is written from the merge.
@@ -817,17 +830,17 @@ export class WorkspaceDocument {
       bound: names.settings.get('tag_properties') ?? [],
     })
     this.waiting = keepWaiting(this.store, applied)
-    for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
+    heardAll()
     this.store.trim()
     return applied
   }
 
   // --- a large take, imported in the jobs process (EA15b part 8c) -------------------
 
-  /** Bytes of the others' logs this device hasn't taken: the gate on a take's size. */
+  /** Bytes of the others' logs this device hasn't taken, and of the buckets a base holds more of (#2244): the gate on a take's size. */
   takeBytesWaiting(): number {
     if (this.closed || this.seeding !== null || !this.db.open) return 0
-    return [...unheardDevices(this.folder, this.store).values()].reduce((sum, bytes) => sum + bytes, 0)
+    return [...unheardDevices(this.folder, this.store).values()].reduce((sum, bytes) => sum + bytes, looked(this.store).lacks?.bytes ?? 0)
   }
 
   /** How far the take landing has got, in the ids its record named, for the window's quiet line (EA15d part 5); null while none lands. */
@@ -839,7 +852,8 @@ export class WorkspaceDocument {
 
   /** What the import job takes beside the paths: whose log to leave alone, and the lists still waiting; and the one device whose change it brings, for the window's quiet line (EA15d part 5). */
   takeImportAsk(): { deviceId: string; waiting: string[]; from: string | undefined } {
-    return { deviceId: this.identity.id, waiting: [...this.waiting.lists], from: deviceNameOf(this.folder, unheardDevices(this.folder, this.store).keys()) }
+    const by = looked(this.store).lacks?.by
+    return { deviceId: this.identity.id, waiting: [...this.waiting.lists], from: deviceNameOf(this.folder, [...unheardDevices(this.folder, this.store).keys(), ...(by === undefined ? [] : [by])]) }
   }
 
   /** Whether a take the jobs process imported waits to be applied (a crash leaves one too). */
@@ -1009,9 +1023,9 @@ export class WorkspaceDocument {
     this.store.setMeta('apartLogs', null)
   }
 
-  /** Whether this device has taken every log it has heard of, with no take waiting to land (#1353). */
+  /** Whether this device has taken every log it has heard of and what every whole base holds (#2244), with no take waiting to land (#1353). */
   inStep(): boolean {
-    return !this.closed && this.db.open && this.seeding === null && this.takeApply === null && !this.pendingTake() && unheardDevices(this.folder, this.store).size === 0
+    return !this.closed && this.db.open && this.seeding === null && this.takeApply === null && !this.pendingTake() && unheardDevices(this.folder, this.store).size === 0 && !this.bases.waits()
   }
 
   /** The base of an older lineage this computer joins again, once whole (#1378, `rejoin.ts`); null with none due. */
@@ -1386,6 +1400,11 @@ export class WorkspaceDocument {
     return true
   }
 
+  /** Whether a whole base in the folder may hold what no log brought here (#2244): one not looked at yet, or found to and not taken. */
+  baseWaits(): boolean {
+    return !this.closed && this.bases.waits()
+  }
+
   /** The device whose take last changed `id`'s text, and when that edit was made; null when none did lately. */
   textFrom(id: string): { by: string; at: number } | null {
     const t = this.textsTaken.get(id)
@@ -1448,96 +1467,17 @@ export class WorkspaceDocument {
     }
   }
 
-  // --- the base ----------------------------------------------------------------
-
-  /**
-   * The base written again by the computer that writes the files (§4, §6)
-   * when there is none, it's a month old, or the devices' logs past it pass
-   * 10 MB. On every computer, its own logs the base holds go after 90 days.
-   */
-  private keepBase(): void {
-    if (this.seeding !== null || this.basing !== null) return
-    const base = this.folder.latestBase(this.lineage() ?? undefined)
-    if (this.writes()) {
-      let past = 0
-      for (const device of [this.identity.id, ...this.folder.others()]) {
-        const held = base?.logs[device] ?? ''
-        for (const l of this.folder.logs(device)) if (l.day > held) past += l.size
-      }
-      if (base === null || this.now() - base.made > BASE_EVERY_MS || past > BASE_PAST_BYTES) {
-        this.startBase()
-        return
-      }
-    }
-    if (base === null) return
-    const held = base.logs[this.identity.id] ?? ''
-    const old = this.folder.logFile(this.now() - LOGS_KEPT_MS, this.opts.zone).day
-    for (const l of this.folder.logs()) if (l.day <= held && l.day < old) this.folder.removeLog(l.path)
-    this.store.forgetOwnTextsBefore(this.now() - LOGS_KEPT_MS)
-  }
-
   /** Whether this computer writes the folder's shared files now (§6). */
   private writes(): boolean {
     return this.opts.writes?.() !== false
   }
 
-  /** The base begun, naming how far it holds each device's log: as far as the index has taken it. */
-  private startBase(): void {
-    if (this.lineage() === null) {
-      if (!this.lineageless) console.warn('[document] this document has no lineage; it writes no base')
-      this.lineageless = true
-      return
-    }
-    const at = this.now()
-    const stamp = new Date(at).toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, 'Z')
-    const version = `${stamp}-${this.identity.id.slice(0, 8)}`
-    const logs = Object.fromEntries(Object.entries(this.heardVersion()).map(([device, [day]]) => [device, day]))
-    logs[this.identity.id] ??= this.folder.logFile(at, this.opts.zone).day
-    this.basing = { version, next: 0, logs, sizes: [] }
-    this.folder.beginBase(version)
-    this.schedule()
-  }
-
-  private baseStep(): void {
-    const b = present(this.basing)
-    // The role given up meanwhile: the next writer writes it.
-    if (!this.writes()) {
-      this.basing = null
-      this.folder.dropBase(b.version)
-      return
-    }
-    const pack = b.next
-    const records: DocumentRecord[] = []
-    for (const bucket of this.store.stored(pack * PACK_BUCKETS, (pack + 1) * PACK_BUCKETS)) {
-      const whole = this.store.snapshot(bucket)
-      if (whole === null) continue
-      records.push([bucket, whole.snapshot])
-      if (whole.pending !== undefined) records.push([bucket, whole.pending])
-    }
-    b.sizes.push(this.folder.writePack(b.version, pack, records))
-    b.next++
-    if (b.next * PACK_BUCKETS < this.store.n) return
-    this.basing = null
-    const lineage = this.lineage() ?? { seed: '', at: 0 }
-    this.folder.finishBase({
-      version: b.version,
-      buckets: this.store.n,
-      packs: Math.ceil(this.store.n / PACK_BUCKETS),
-      made: this.now(),
-      by: this.identity.id,
-      logs: b.logs,
-      sizes: b.sizes,
-      seed: lineage.seed,
-      seededAt: lineage.at,
-    })
-    this.holdBase(b.version)
-  }
-
-  /** The seed, the translator and the base run to their end now: the tests. */
+  /** The seed, the translator and the bases run to their end now: the tests. */
   settle(): void {
     while (this.seeding !== null) this.seedStep()
     this.flush()
-    while (this.basing !== null) this.baseStep()
+    do while (this.bases.busy) this.bases.step()
+    while (this.bases.look())
   }
 
   /**

@@ -1,4 +1,5 @@
 import { canonicalTagName } from '@aleph/shared'
+import { useHeldPick, type PickKey } from '../hooks/useHeldPick.js'
 import { TagName } from './TagName.js'
 import { TextInput } from './buttons/TextInput.js'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -270,6 +271,7 @@ export function SelectionMentionAutocomplete({
   searchQuery,
   setSearchQuery,
   results,
+  behind,
   selectedIndex,
   setSelectedIndex,
   onSelect,
@@ -286,6 +288,8 @@ export function SelectionMentionAutocomplete({
   searchQuery: string
   setSearchQuery: (s: string) => void
   results: BlockWithPlacement[]
+  /** Whether `results` answer something other than what is typed. */
+  behind: boolean
   selectedIndex: number
   setSelectedIndex: (updater: number | ((prev: number) => number)) => void
   onSelect: (id: string) => void
@@ -332,6 +336,17 @@ export function SelectionMentionAutocomplete({
   const [removePicked, setRemovePicked] = useState(false)
   useEffect(() => { setRemovePicked(false) }, [address])
 
+  // The list's own keys, once it has answered for what is typed.
+  const listKey = (e: PickKey | React.KeyboardEvent) => {
+    if (stepSelection(e, setSelectedIndex, results.length) || e.key !== 'Enter') return undefined
+    e.preventDefault()
+    if (isModKey(e) || selectedIndex === -1) return onCreate()
+    const r = results[selectedIndex]
+    if (r) onSelect(r.block.id)
+    return undefined
+  }
+  const hold = useHeldPick({ query: searchQuery, behind, onKey: listKey })
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (address !== null) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -346,17 +361,9 @@ export function SelectionMentionAutocomplete({
         return
       }
     }
-    if (stepSelection(e, setSelectedIndex, results.length)) return
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      if (isModKey(e) || selectedIndex === -1) {
-        void onCreate()
-      } else {
-        const r = results[selectedIndex]
-        if (r) onSelect(r.block.id)
-      }
-      return
-    }
+    // Cmd+Enter makes a node whatever the list holds.
+    if (!(e.key === 'Enter' && isModKey(e)) && hold(e)) return
+    void listKey(e)
     if (e.key === 'Escape') {
       e.preventDefault()
       onClose()

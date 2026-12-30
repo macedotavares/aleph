@@ -14,10 +14,24 @@
 // a Portuguese layout types `[` (Option+8): Cmd+[ is Cmd+Option+8 there.
 
 import { useSyncExternalStore } from 'react'
-import { isGlobalAction, splitKeymap, type Features, type Keymap, present } from '@aleph/shared'
+import {
+  ACTION_CATALOG,
+  catalogAction,
+  clashingHolder,
+  isGlobalAction,
+  liveTogether,
+  oneHolderEach,
+  parseKeys,
+  placesOf,
+  sameKeys,
+  splitKeymap,
+  systemKeys,
+  type Features,
+  type Keymap,
+  type ParsedKeys,
+} from '@aleph/shared'
 import { getKeymap, onKeymapChanged, setKeymap } from './ipc.js'
 import { IS_MAC, isModKey } from './keys.js'
-import { ACTION_CATALOG, catalogAction } from './action-catalog.js'
 import { features } from './features.js'
 import { goSection, sectionKeys } from './sections.js'
 import { changeWorkspaceSettings, subscribeWorkspaceSettings, workspaceSettings } from './workspace-settings.js'
@@ -58,35 +72,9 @@ export function currentOverrides(): Keymap {
   const shortcuts = workspaceSettings().shortcuts
   const on = features()
   if (merged?.shortcuts !== shortcuts || merged.mac !== macKeys || merged.features !== on) {
-    merged = { shortcuts, mac: macKeys, features: on, keymap: { ...oneHolderEach(shortcuts), ...macKeys } }
+    merged = { shortcuts, mac: macKeys, features: on, keymap: { ...oneHolderEach(shortcuts, IS_MAC, defaultKeys), ...macKeys } }
   }
   return merged.keymap
-}
-
-/**
- * The workspace's keys, each held by one action: keys the person gave an
- * action are its own, and an action whose default they are has none. A
- * default can come to a key after the person gave it away: New tab's Cmd+T
- * arrived in a workspace where Add tag had it, and the palette listed both
- * (backlog #1735). Of two actions given the same keys, which only a hand edit
- * or two computers' changes can leave, the first holds them. Off the Mac,
- * keys naming Ctrl hold a press before keys naming Mod, as `eventMatches`
- * reads it.
- */
-function oneHolderEach(shortcuts: Keymap): Keymap {
-  // An action this version doesn't know takes nothing from one it does.
-  const given = Object.keys(shortcuts).filter((id) => catalogAction(id) !== undefined)
-  const rest = ACTION_CATALOG.map((a) => a.id).filter((id) => !Object.hasOwn(shortcuts, id) && !isGlobalAction(id))
-  const wants = [...given.map((id) => ({ id, keys: shortcuts[id] })), ...rest.map((id) => ({ id, keys: defaultKeys(id) }))]
-    .flatMap(({ id, keys }) => (keys === null || keys === undefined ? [] : [{ id, keys }]))
-  const namesCtrl = (keys: string) => !IS_MAC && parse(keys).ctrl
-  const out: Keymap = { ...shortcuts }
-  const held: string[] = []
-  for (const { id, keys } of [...wants.filter((w) => namesCtrl(w.keys)), ...wants.filter((w) => !namesCtrl(w.keys))]) {
-    if (held.some((h) => sameKeys(h, keys))) out[id] = null
-    else held.push(keys)
-  }
-  return out
 }
 
 /** The keys `id` has while the person gives it no others: the catalog's, and a section's by its place among those this computer shows. */
@@ -110,7 +98,7 @@ export function bindKeys(id: string, keys: string | null | undefined): string | 
   const wanted = keys === undefined ? defaultKeys(id) : keys
   if (wanted !== undefined && wanted !== null) {
     for (const other of allIdsWithKeys(wanted)) {
-      if (other === id || isGlobalAction(other) !== global) continue
+      if (other === id || isGlobalAction(other) !== global || !liveTogether(placesOf(other), placesOf(id))) continue
       next[other] = null
       took = other
     }
@@ -124,6 +112,29 @@ export function bindKeys(id: string, keys: string | null | undefined): string | 
     void changeWorkspaceSettings({ shortcuts: next })
   }
   return took
+}
+
+/**
+ * What giving `id` `keys` would run into, asked before anything moves: the
+ * system's or the menu's own keys, or a fixed action's, which stay where they
+ * are (`system`, `fixed`); a global action's, which a workspace's action
+ * can't take (`global`); or another action's, which the person may move here
+ * (`movable`). Null when the keys are free. `name` is the holder's.
+ */
+export function clashOf(id: string, keys: string): Clash | null {
+  const stays = [...systemKeys(IS_MAC), ...ACTION_CATALOG.filter((a) => a.fixed === true && a.id !== id).map((a) => ({ keys: a.keys ?? '', name: a.name }))]
+  const system = stays.find((s) => sameKeys(s.keys, keys, IS_MAC))
+  if (system !== undefined) return { kind: 'fixed', name: system.name }
+  const held = allIdsWithKeys(keys).map((other) => ({ id: other, keys, places: placesOf(other) }))
+  const holder = clashingHolder({ id, keys, places: placesOf(id) }, held, IS_MAC)
+  if (holder === null) return null
+  const name = catalogAction(holder)?.name ?? holder
+  return { kind: isGlobalAction(holder) && !isGlobalAction(id) ? 'global' : 'movable', name }
+}
+
+export interface Clash {
+  kind: 'fixed' | 'global' | 'movable'
+  name: string
 }
 
 /** Every action back to its default keys, but the global actions': theirs are this Mac's. */
@@ -146,7 +157,7 @@ export function globalHolder(keys: string): string | null {
 function allIdsWithKeys(keys: string): string[] {
   const overrides = currentOverrides()
   const ids = new Set<string>()
-  for (const [id, k] of Object.entries(overrides)) if (k !== null && sameKeys(k, keys)) ids.add(id)
+  for (const [id, k] of Object.entries(overrides)) if (k !== null && sameKeys(k, keys, IS_MAC)) ids.add(id)
   // A default the person hasn't changed counts too.
   return [...ids, ...defaultsWith(keys).filter((id) => !Object.hasOwn(overrides, id))]
 }
@@ -154,7 +165,7 @@ function allIdsWithKeys(keys: string): string[] {
 function defaultsWith(keys: string): string[] {
   return ACTION_CATALOG.map((a) => a.id).filter((id) => {
     const own = defaultKeys(id)
-    return own !== undefined && sameKeys(own, keys)
+    return own !== undefined && sameKeys(own, keys, IS_MAC)
   })
 }
 
@@ -174,43 +185,21 @@ export function useKeymap(): Keymap {
 
 // --- reading a key press --------------------------------------------------------
 
-interface Parsed {
-  mod: boolean
-  ctrl: boolean
-  alt: boolean
-  shift: boolean
-  key: string
-}
-
-function parse(keys: string): Parsed {
-  const parts = keys.split('+')
-  // `Mod++`: the key itself is a plus.
-  const key = keys.endsWith('++') ? '+' : present(parts.pop())
-  return { mod: parts.includes('Mod'), ctrl: parts.includes('Ctrl'), alt: parts.includes('Alt'), shift: parts.includes('Shift'), key }
-}
-
 /** Off the Mac, Mod is Ctrl: the one Control key, whichever of the two names it. */
-const control = (k: Parsed) => k.mod || k.ctrl
-
-const sameKeys = (a: string, b: string) => {
-  const x = parse(a)
-  const y = parse(b)
-  const sameControl = IS_MAC ? x.mod === y.mod && x.ctrl === y.ctrl : control(x) === control(y)
-  return sameControl && x.alt === y.alt && x.shift === y.shift && x.key.toLowerCase() === y.key.toLowerCase()
-}
+const control = (k: ParsedKeys) => k.mod || k.ctrl
 
 const NAMED = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Space'])
 const isLetter = (k: string) => /^[a-z]$/i.test(k)
 const isDigit = (k: string) => /^\d$/.test(k)
 const isNamed = (k: string) => NAMED.has(k) || /^F\d{1,2}$/.test(k)
 
-let ctrlBound: { overrides: Keymap; bindings: Parsed[] } | null = null
+let ctrlBound: { overrides: Keymap; bindings: ParsedKeys[] } | null = null
 
 /** The keys in force that name Ctrl, as the person's changes leave them: theirs, else each action's default. */
-function ctrlBindings(): Parsed[] {
+function ctrlBindings(): ParsedKeys[] {
   const overrides = currentOverrides()
   if (ctrlBound?.overrides !== overrides) {
-    const bindings: Parsed[] = []
+    const bindings: ParsedKeys[] = []
     for (const k of effectiveAll(overrides)) if (k.ctrl) bindings.push(k)
     ctrlBound = { overrides, bindings }
   }
@@ -218,10 +207,10 @@ function ctrlBindings(): Parsed[] {
 }
 
 /** A global action's keys are the system's, which takes them before any window: they shadow nothing in one. */
-function effectiveAll(overrides: Keymap): Parsed[] {
-  const all: Parsed[] = []
-  for (const [id, keys] of Object.entries(overrides)) if (keys !== null && !isGlobalAction(id)) all.push(parse(keys))
-  for (const a of ACTION_CATALOG) if (a.keys !== undefined && !Object.hasOwn(overrides, a.id) && !isGlobalAction(a.id)) all.push(parse(a.keys))
+function effectiveAll(overrides: Keymap): ParsedKeys[] {
+  const all: ParsedKeys[] = []
+  for (const [id, keys] of Object.entries(overrides)) if (keys !== null && !isGlobalAction(id)) all.push(parseKeys(keys))
+  for (const a of ACTION_CATALOG) if (a.keys !== undefined && !Object.hasOwn(overrides, a.id) && !isGlobalAction(a.id)) all.push(parseKeys(a.keys))
   return all
 }
 
@@ -233,7 +222,7 @@ function effectiveAll(overrides: Keymap): Parsed[] {
  * Command, and neither yields.
  */
 export function eventMatches(keys: string, e: KeyboardEvent): boolean {
-  const k = parse(keys)
+  const k = parseKeys(keys)
   if (!matchesPress(k, e)) return false
   return IS_MAC || !k.mod || k.ctrl || !ctrlBindings().some((c) => matchesPress(c, e))
 }
@@ -270,15 +259,15 @@ export function historyStep(e: KeyboardEvent): 1 | -1 | 0 {
   return 0
 }
 
-function sameShiftAlt(k: Parsed, e: KeyboardEvent): boolean {
+function sameShiftAlt(k: ParsedKeys, e: KeyboardEvent): boolean {
   return e.shiftKey === k.shift && e.altKey === k.alt
 }
 
-function modifiersMatch(k: Parsed, e: KeyboardEvent): boolean {
+function modifiersMatch(k: ParsedKeys, e: KeyboardEvent): boolean {
   return IS_MAC ? isModKey(e) === k.mod && e.ctrlKey === k.ctrl : e.ctrlKey === control(k)
 }
 
-function matchesPress(k: Parsed, e: KeyboardEvent): boolean {
+function matchesPress(k: ParsedKeys, e: KeyboardEvent): boolean {
   if (!modifiersMatch(k, e)) return false
   if (isLetter(k.key)) {
     const L = k.key.toUpperCase()
@@ -328,10 +317,12 @@ export function keysOf(e: KeyboardEvent): string | null {
   return [...parts, key].join('+')
 }
 
-/** While Settings › Shortcuts records keys, no shortcut runs. */
+/** While Settings › Shortcuts records keys, no shortcut runs, the app menu's included: Cmd+T is recorded and opens no tab. */
 let recording = false
 export function setRecordingKeys(on: boolean): void {
   recording = on
+  // No bridge under test.
+  if (typeof window.aleph !== 'undefined') window.aleph.holdMenuKeys(on)
 }
 export function isRecordingKeys(): boolean {
   return recording

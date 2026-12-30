@@ -48,8 +48,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   /** Add property… (docs/plans/ad-hoc-keys.md): omitted where the node takes no fields. */
   onAddField?: (() => void) | undefined
   // When the right-clicked row is part of an active multi-selection, the
-  // "Add tag" entry retitles to "Add tag to N blocks" and the submit path
-  // applies the tag to all selected blocks. Caller passes the count;
+  // "Add tag" entry retitles to "Add tag to N nodes…" and the submit path
+  // applies the tag to all selected nodes. Caller passes the count;
   // anything > 1 flips the label.
   addTagMultiCount?: number | undefined
   /** On a selection, how many nodes the property entry sets (#2143); above one it reads "Set property on N nodes…". */
@@ -71,7 +71,7 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   canDelete: boolean
   onDelete: () => void
   // What Delete does here, when it is not "Delete block" ("Remove from
-  // search", "Delete 3 blocks").
+  // search", "Delete 3 nodes").
   deleteAs?: DeleteEntry | undefined
   // Opens the block in a new tab (W1, docs/plans/tabs-and-windows.md).
   onOpenInNewTab?: (() => void) | undefined
@@ -167,6 +167,9 @@ export interface BlockMenuLayout {
   end: MenuGroup[]
 }
 
+/** A count as the copy writes it: 1,200. */
+const count = (n: number): string => n.toLocaleString('en')
+
 type Add = (id: string, icon: LineIcon, label: string, run: (() => void | Promise<void>) | undefined, extra?: Partial<BlockMenuEntry>) => void
 
 export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
@@ -198,8 +201,8 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
     change: groups(
       // What the block holds.
       (add) => {
-        add('add-tag', 'tag', many(p.addTagMultiCount) ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag', p.onAddTag)
-        add('add-field', 'text_field', many(p.addFieldMultiCount) ? `Set property on ${p.addFieldMultiCount.toLocaleString('en')} nodes…` : 'Add property…', p.onAddField)
+        add('add-tag', 'tag', many(p.addTagMultiCount) ? `Add tag to ${count(p.addTagMultiCount)} nodes…` : 'Add tag', p.addTagMultiCount === 0 ? undefined : p.onAddTag)
+        add('add-field', 'text_field', many(p.addFieldMultiCount) ? `Set property on ${count(p.addFieldMultiCount)} nodes…` : 'Add property…', p.onAddField)
         add('note', 'note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote)
         add('checkbox', p.hasCheckbox ? 'square_dismiss' : 'checkbox_checked', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox)
         add('attach-file', 'attach', 'Attach file…', p.onAttachFile)
@@ -218,10 +221,10 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       },
       // Where it sits.
       (add) => {
-        add('move-to', 'folder_arrow_right', many(p.batchCount) ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+        add('move-to', 'folder_arrow_right', many(p.batchCount) ? `Move ${count(p.batchCount)} nodes to…` : 'Move to…', p.onMoveTo)
         add('bring-back', 'calendar_arrow_right', 'Bring back on…', p.onBringBack)
-        add('duplicate', 'square_multiple', many(p.batchCount) ? `Duplicate ${p.batchCount} blocks` : 'Duplicate', p.onDuplicate)
-        add('wrap', 'text_bullet_list_tree', many(p.batchCount) ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)
+        add('duplicate', 'square_multiple', many(p.batchCount) ? `Duplicate ${count(p.batchCount)} nodes` : 'Duplicate', p.onDuplicate)
+        add('wrap', 'text_bullet_list_tree', many(p.batchCount) ? `Put ${count(p.batchCount)} nodes under a new row` : 'Put under a new row', p.onWrap)
         add('unwrap', 'arrow_step_out', 'Unwrap', p.onUnwrap)
       },
     ),

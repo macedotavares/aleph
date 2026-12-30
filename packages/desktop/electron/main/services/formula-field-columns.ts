@@ -461,6 +461,9 @@ export class ColumnWork {
   /** The kept lists' columns whose formula reads the graph with THIS (FX6, D22), by their keys: each with the kinds of list it reads. */
   private readonly graphs = new Map<string, readonly GraphKind[]>()
 
+  /** `made`: told of each column made on a kept list, whose rows are read for the first time (`formula-late.ts`). */
+  constructor(private readonly made: () => void) {}
+
   reset(): void {
     this.entries.clear()
     this.unions.clear()
@@ -483,6 +486,8 @@ export class ColumnWork {
     if (column?.computed !== computed) {
       column = new FieldColumn(def, computed, list.length)
       list.columns.set(def, column)
+      // A list a row read for itself is read again at each evaluation: its columns are never new.
+      if (!list.now) this.made()
     }
     return column
   }

@@ -74,7 +74,7 @@ export function nodesOf(rows: readonly KnownRow[]): string[] {
 /**
  * The nodes of every selected row (`nodesOf`), a row under a selected row
  * included and one the window leaves out too: what the toolbar's Set property,
- * Add tag and Remove tag change, and the menu's Set property.
+ * Add tag and Remove tag change, and the menu's Set property and Add tag.
  */
 export function selectedNodes(rows: Pick<RowsModel, 'known'>, keys: ReadonlySet<string>): string[] {
   return nodesOf(rows.known().filter((r) => keys.has(r.key)))
@@ -90,6 +90,16 @@ export function menuPropertyTargets(rows: Pick<RowsModel, 'known'>, selected: Re
   if (readOnly || !selected.has(key)) return null
   const nodes = selectedNodes(rows, selected)
   return nodes.length > 1 ? nodes : null
+}
+
+/**
+ * The nodes the right-click menu's Add tag takes on the row `key`: those of
+ * every highlighted row (`selectedNodes`), as the toolbar's Add tag does, or
+ * null on a row outside a selection of two or more. An empty list is a
+ * selection with no node to tag.
+ */
+export function menuTagTargets(rows: Pick<RowsModel, 'known'>, selected: ReadonlySet<string>, key: string): string[] | null {
+  return selected.size > 1 && selected.has(key) ? selectedNodes(rows, selected) : null
 }
 
 /** The rows of the page itself: References and the Properties tables left out. */
