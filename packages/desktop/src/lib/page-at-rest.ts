@@ -2,12 +2,13 @@
 // its calls answered, a long list read whole, its faces and pictures loaded,
 // and nothing on it still moving. A page asked for as it opens is otherwise
 // printed with its title part of the way from the row it was opened from
-// (`BlockTitleText`). It waits for that state and for no length of time; a
-// page that never reaches it within the limit is refused, never printed.
+// (`BlockTitleText`). It waits for that state and for no length of time. A
+// page is refused, never printed in part, once it has stopped getting there: a
+// long list has all the time it takes while its rows keep arriving.
 
 import { callsInFlight, callsLanded } from './calls-in-flight.js'
 
-/** The longest a page is waited for before the print or export is refused. */
+/** The longest a page is waited for with no more of a long list arriving, before the print or export is refused. */
 const PAGE_WAIT_MS = 30_000
 
 /** The frames in a row the page stands unchanged: a motion just mounted writes its first values a frame late. */
@@ -72,20 +73,32 @@ async function settle(page: () => Element | null, busy: () => boolean, over: () 
 
 /**
  * Resolves once the page `page` finds is at rest, `busy` saying whether a long
- * list is still being read; rejects with `PageNotReadyError` after `within` ms.
+ * list is still being read; rejects with `PageNotReadyError` after `within` ms,
+ * counted again each time more of that list is drawn.
  */
 export async function pageAtRest(page: () => Element | null, busy: () => boolean, within = PAGE_WAIT_MS): Promise<void> {
   let over = false
   let timer: ReturnType<typeof setTimeout> | undefined
+  let refuse: () => void = () => {}
   const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
+    refuse = () => {
       over = true
       reject(new PageNotReadyError('The page did not come to rest.'))
-    }, within)
+    }
   })
+  const countAgain = () => {
+    clearTimeout(timer)
+    timer = setTimeout(refuse, within)
+  }
+  countAgain()
+  const arriving = new MutationObserver(() => {
+    if (busy()) countAgain()
+  })
+  arriving.observe(document.body, { subtree: true, childList: true })
   try {
     await Promise.race([settle(page, busy, () => over), limit])
   } finally {
+    arriving.disconnect()
     clearTimeout(timer)
   }
 }

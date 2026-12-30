@@ -51,6 +51,30 @@ describe('pageAtRest', () => {
     expect(frames).toBe(10)
   })
 
+  it('gives a long list the time it takes while its rows keep arriving, and refuses one that stops', async () => {
+    const el = page()
+    let rows = 0
+    const arrive = (last: number) => {
+      el.append(document.createElement('p'))
+      if (++rows < last) setTimeout(arrive, 100, last)
+    }
+    arrive(8)
+    // 700 ms of rows, past a limit of 400.
+    await pageAtRest(
+      () => el,
+      () => rows < 8,
+      400,
+    )
+    expect(rows).toBe(8)
+    await expect(
+      pageAtRest(
+        () => el,
+        () => true,
+        200,
+      ),
+    ).rejects.toBeInstanceOf(PageNotReadyError)
+  })
+
   it('refuses a page that never stops changing, once the limit is reached', async () => {
     const el = page()
     let live = true
