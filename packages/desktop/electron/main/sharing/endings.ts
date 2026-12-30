@@ -144,9 +144,9 @@ export class Endings {
       // A room the relay never took has nobody in it: there is nothing to tell.
       return Promise.resolve(node.state.opened ? [...node.state.pending, ...removals] : [])
     })
-    if (owed === null) return refused('failed')
+    // Nothing is kept for the relay of a node that went from this computer meanwhile.
+    if (owed === null || !host.release(node)) return refused('failed')
     this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed })
-    if (!host.release(node)) return refused('failed')
     // What the windows typed last reaches the index before the rows are the owner's own.
     await node.stop(true)
     await this.write(ctx, () => {

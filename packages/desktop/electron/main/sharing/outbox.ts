@@ -104,8 +104,8 @@ export class Outbox {
       const control = entry?.controls[0]
       if (control === undefined) return
       const answer = await client.request({ type: 'put-control', room, control })
-      // No answer: the line was stopped. The document stays for the next start.
-      if (!answer.ok && (answer.code === 'closed' || answer.code === 'internal')) return
+      // No answer, or one about the line and not the document: it stays for the next start.
+      if (!answer.ok && (answer.code === 'closed' || answer.code === 'internal' || answer.code === 'no-hello')) return
       if (!answer.ok) this.host.note('outbox', answer.code)
       // The folder may be another workspace's by now: the file read is the one this pass began with.
       const kept = readOwed(dir)
