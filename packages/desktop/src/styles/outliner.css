@@ -9050,8 +9050,8 @@ button.day-heading-label:hover {
    draws its picture above its line's centre by 0.055 of its size when the
    line is the font's own (`.emoji-panel`): the icon drops by that to sit on
    the name's capitals in the title, a crumb and a tab, each held within
-   0.75px from the pixels (e2e/page-icons.spec.ts). A box on the text's own
-   line takes its own drop, below. */
+   0.75px from the pixels (e2e/page-icons.spec.ts). A row's and a
+   suggestion's are set apart, below. */
 .node-icon {
   display: inline-block;
   margin-right: 0.25em;
@@ -9067,22 +9067,32 @@ button.day-heading-label:hover {
    task's box is, so what stands under the text starts at one inset. */
 .node-icon--row {
   --node-icon-size: var(--doc-heading-size, var(--type-body-size));
+  /* The name's line: a heading's, an open tab's, or the body's. */
+  --node-icon-line: var(--doc-heading-line, var(--tab-heading-line, calc(var(--type-body-size) * var(--type-body-leading))));
   flex: none;
   align-self: flex-start;
   width: calc(var(--node-icon-size) * 1.25);
-  margin: calc(var(--row-first-line-center) - var(--node-icon-size) * 0.5) 4px 0 0;
+  margin: calc(var(--row-first-line-center) - var(--node-icon-line) / 2) 4px 0 0;
+  font-family: var(--font-emoji-in-line);
   font-size: var(--node-icon-size);
+  line-height: var(--node-icon-line);
   text-align: center;
+  translate: none;
 }
 
-/* A row's icon and a suggestion's stand in a box of line-height 1 centred on
-   the name's line, so the drop is the gap between two ink centres, measured
-   from the pixels at 12 to 30px: Apple Color Emoji's picture centres 0.031em
-   above its box's centre, Geist's capitals 0.015em above their line's, so
-   the picture drops 0.017em. The 0.055em above is the emoji's own line's.
-   At the body's 15px and each heading's 23, 21, 19 and 17px
-   it leaves the icon within 0.5px of the capitals, in both themes. */
-.node-icon--row,
+/* A row's icon takes no drop: its box is the name's line, the same top and
+   height, set in Geist first, so the picture stands on the name's baseline
+   and both snap to the screen's pixels alike. Apple Color Emoji centres its
+   picture 0.375em above the baseline at every size, and Geist's capitals
+   centre 0.355em above it (half of 0.71em). A box of line-height 1 in the
+   emoji's own face hung from that face's ascent, which is larger under
+   24px, so a row's icon stood 2px low on a 1x screen (backlog #2284). At
+   1x the picture itself is drawn a whole pixel high at 14 and 21px. */
+
+/* A suggestion's icon stands in a box of line-height 1 centred on the name's
+   line: Apple Color Emoji's picture centres 0.031em above its box's centre
+   at 2x, Geist's capitals 0.015em above their line's, so it drops 0.017em.
+   The 0.055em above is the emoji's own line's. */
 .suggestion-row .node-icon {
   translate: 0 0.017em;
 }

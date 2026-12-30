@@ -159,9 +159,12 @@ export async function launchWith(
     env = {},
     now,
     parent,
+    switches = [],
   }: {
     checkChanges?: boolean
     env?: Record<string, string>
+    /** Chromium switches after the harness's own: `--force-device-scale-factor=1`, a spec that reads a 1× screen's pixels. */
+    switches?: string[]
     /** The time the app's clock starts at, in ISO form ("2026-03-02T10:00:00", local time): `ALEPH_NOW` (docs/plans/app-clock.md). */
     now?: string
     /**
@@ -184,7 +187,7 @@ export async function launchWith(
     lines.length = 0
     const next = await electron.launch({
       executablePath: APP,
-      args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
+      args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES, ...switches],
       // A test's own variables after the harness's: a stand-in for a web service.
       env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...nowEnv(now), ...env },
     })
