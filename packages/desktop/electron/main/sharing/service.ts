@@ -36,6 +36,7 @@ import type { Ctx } from '../services/context.js'
 import { sharedRoomOf } from '../db/shared-rows.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { tookIt } from './accepted.js'
+import { unsharedElsewhere } from './unshared.js'
 import { Endings } from './endings.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch } from './line-watch.js'
@@ -189,6 +190,7 @@ export class SharingService {
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
     const attached = this.attached
     if (attached === null) return
+    await this.endings.letGo(ctx)
     this.settleManifests(attached)
     this.settleDevices(attached, actor)
     this.followFound(attached, ctx)
@@ -411,7 +413,8 @@ export class SharingService {
     const dir = nodeDir(attached.indexDir, id)
     const state = readNodeState(dir)
     // A share that stopped before its write landed left an index that never shared the node: its files go, whatever they hold.
-    if (state?.stage === 'sharing' && !isSharedNode(ctx.db, id)) {
+    // So did a node another of this person's computers un-shared while this one was off (`unshared.ts`).
+    if (state !== null && ((state.stage === 'sharing' && !isSharedNode(ctx.db, id)) || unsharedElsewhere(ctx.db, state, attached.actor.person))) {
       removeNodeFiles(dir)
       return
     }

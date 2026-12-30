@@ -36,6 +36,7 @@ import { Outbox } from './outbox.js'
 import type { RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
 import { removeMembers } from './removal.js'
+import { unsharedElsewhere } from './unshared.js'
 
 /** The owner's name on the card they signed in the node's document, null where it holds none that checks. */
 function ownerNameOf(node: LiveNode): string | null {
@@ -197,6 +198,23 @@ export class Endings {
     const folder = this.host.deps().folder()
     if (folder !== null) removeManifest(folder, id, this.host.deps().writesFiles())
     this.outbox.finished(id)
+  }
+
+  /**
+   * The nodes another of this person's computers made the workspace's own again, let go on this one (`unshared.ts`):
+   * their documents stop, with what a window typed last written into their rows, and their files in app data go.
+   * Nothing is said in their rooms: the computer that ended the sharing said it.
+   */
+  async letGo(ctx: Ctx): Promise<void> {
+    const { host } = this
+    const ended = [...host.nodes().values()].filter((node) => unsharedElsewhere(ctx.db, node.state, node.host.actor.person))
+    for (const node of ended) {
+      if (!host.release(node)) continue
+      await node.stop(true)
+      removeNodeFiles(node.dir)
+      host.unused(node.state.relay)
+      host.changed()
+    }
   }
 
   /**

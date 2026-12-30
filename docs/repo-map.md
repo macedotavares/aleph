@@ -16,7 +16,7 @@ Showing 50 of 1232, most imported first.
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 82 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 83 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2473, most imported first.
+Showing 60 of 2474, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 190 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
