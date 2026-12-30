@@ -1,6 +1,6 @@
 import type { BlockWithPlacement, OutlineEditAnswer, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
-import type { Batch, Command, ReplayExtras } from './types.js'
+import type { Batch, Command, ReplayExtras, SharedPoint } from './types.js'
 import { displayTagName, isLongWriteCancelled, present, textOpLabels, viewChangeTravels, now as clockNow } from '@aleph/shared'
 import { getCursorOffset, setCursorAt } from '../../lib/editor-dom.js'
 import { cssEscape, holdDomWrites, releaseDomWrites, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
@@ -10,6 +10,9 @@ import { touchedBy } from './touched.js'
 import { applyCommand } from './apply-command.js'
 import { skippedOnReplay } from './replay-skip.js'
 import { ringRowBell } from '../../lib/row-bell.js'
+import { laterLeft } from '../../lib/network-words.js'
+import { showToast } from '../../lib/toast.js'
+import { laterNames, pointNow, sharedPointOf } from './shared-later.js'
 
 /** A block id as a step's commands name it. */
 const BLOCK_ID = /[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}/g
@@ -385,6 +388,9 @@ class HistoryStore {
   }
 
   private pushBatch(batch: Batch) {
+    // A step on rows of a shared node keeps where the node stood, for its undo's check (D45).
+    const shared = sharedPointOf(batch.commands)
+    if (shared !== undefined) batch.shared = shared
     this.past.push(batch)
     if (this.past.length > CAPACITY) this.past.shift()
     this.future = []
@@ -400,14 +406,7 @@ class HistoryStore {
       ringRowBell(document.activeElement)
       return
     }
-    if (batch.stale) {
-      ringRowBell(document.activeElement)
-      return
-    }
-    if (this.replayedAtKey(batch, 'undo')) {
-      this.future.push(batch)
-      return
-    }
+    if (await this.doneFirst(batch, 'undo')) return
     this.busy = true
     const at = this.reportStep('undo')
     try {
@@ -432,14 +431,7 @@ class HistoryStore {
       ringRowBell(document.activeElement)
       return
     }
-    if (batch.stale) {
-      ringRowBell(document.activeElement)
-      return
-    }
-    if (this.replayedAtKey(batch, 'redo')) {
-      this.past.push(batch)
-      return
-    }
+    if (await this.doneFirst(batch, 'redo')) return
     this.busy = true
     const at = this.reportStep('redo')
     try {
@@ -454,6 +446,47 @@ class HistoryStore {
       this.busy = false
       this.reportStep('redo', at)
     }
+  }
+
+  /**
+   * What a step taken off its stack may end in before the main process's
+   * replay: true when it ended. A stale step is dropped with the bell; one
+   * whose rows someone else changed since is dropped with a toast (D45); one
+   * the window can replay at the key is replayed, and goes on the other stack.
+   */
+  private async doneFirst(batch: Batch, dir: 'undo' | 'redo'): Promise<boolean> {
+    if (batch.stale) {
+      ringRowBell(document.activeElement)
+      return true
+    }
+    if (batch.shared !== undefined && (await this.leftForOthers(batch.shared, dir))) return true
+    if (!this.replayedAtKey(batch, dir)) return false
+    if (dir === 'undo') this.future.push(batch)
+    else this.past.push(batch)
+    this.repoint(batch)
+    return true
+  }
+
+  /**
+   * A step on rows of a shared node that someone else changed since (D45):
+   * it is dropped, as a stale step is, and a toast names them. The keys wait
+   * while the main process answers.
+   */
+  private async leftForOthers(shared: SharedPoint, step: 'undo' | 'redo'): Promise<boolean> {
+    this.busy = true
+    try {
+      const names = await laterNames(shared)
+      if (names.length === 0) return false
+      showToast(laterLeft(step, names))
+      return true
+    } finally {
+      this.busy = false
+    }
+  }
+
+  /** Once a step on shared rows ran back or forth, its next undo or redo asks about the changes made from here. */
+  private repoint(batch: Batch): void {
+    if (batch.shared !== undefined) batch.shared = pointNow(batch.shared)
   }
 
   /**
@@ -548,6 +581,7 @@ class HistoryStore {
             this.coalescerResume?.()
           }
           this.focusBatch(batch, dir)
+          this.repoint(batch)
           // The rows a step brings back mount in the commit after this.
           const touched = touchedBy(batch.commands)
           requestAnimationFrame(() => { markTouched(touched) })

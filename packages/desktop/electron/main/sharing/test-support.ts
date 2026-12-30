@@ -380,6 +380,21 @@ export class TestWindow {
     return this.row(id, (text) => text.toString())
   }
 
+  /**
+   * Writes the record of a row made at the key, as the window's copy writes it before the edit is sent (SN2 step 4,
+   * `shared-replica.ts`'s `make`): its times and its text, in the containers Loro names by the row's id. Sends it.
+   */
+  make(id: string, words: string, at: number): void {
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
+    const record = blocks.ensureMergeableMap(id)
+    const minute = Math.floor(at / 60_000) * 60_000
+    record.set('created', minute)
+    record.set('updated', minute)
+    const text = record.ensureMergeableText(SHARED_TEXT)
+    if (words !== '') text.insert(0, words)
+    this.doc.commit({ origin: 'at-key' })
+  }
+
   /** Types `words` into the row at `at`, and sends the edit. */
   type(id: string, at: number, words: string): void {
     this.row(id, (text) => {

@@ -14,6 +14,7 @@ import { heldRows } from './held-rows.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { drawnAhead, drawnCommand } from './drawn-edits.js'
 import { keptFormula } from '../lib/formula-text.js'
+import { writeAtKey } from './shared-replica.js'
 
 export interface AtKey extends EditLanding {
   /** The undo step's label. */
@@ -97,6 +98,8 @@ export function editAtKey(made: AtKey): boolean {
   }
   // A text written is the baseline the typing after it is measured from.
   for (const op of edit.ops) if (op.kind === 'text') historyStore.rebaseText(op.blockId, op.content)
+  // In a shared node, the window's copy holds the rows made and the texts set before the edit leaves (SN2 step 4).
+  writeAtKey(edit.ops)
   send(edit, seq, made.bellBlockId ?? made.primaryBlockId, (answer) => {
     // What only the main process knew goes into the step: a tick's mapped
     // fields as they were (T9), a wrapper gone for good as it was, and what
@@ -138,6 +141,7 @@ export function replayAtKey(
   for (const [key, list] of under ?? []) lists.set(key, [...list])
   const seq = bridgeLandEdit(ops, lists, { made: rows, ...(under !== undefined ? { keep: [...under.keys()] } : {}) })
   if (seq === null) return false
+  writeAtKey(ops)
   send({ ops }, seq, primaryBlockId, answered, refused)
   return true
 }

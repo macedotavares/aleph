@@ -3,10 +3,9 @@ import { fromSharedText, spliceOf, toSharedText, type SharedRowText } from '@ale
 import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { breakTextEdit, restartTextEdit } from '../services/history/index.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
-import { windowReplica, type SharedAnchor, type SharedBinder, type SharedHold, type SharedReplica, type SharedRow } from '../services/shared-replica.js'
+import { windowReplica, type SharedReplica } from '../services/shared-replica.js'
+import type { SharedAnchor, SharedBinder, SharedHold, SharedRow } from '../services/shared-row.js'
 import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
-import { refuseInShared } from '../lib/shared-lock.js'
-import { isModKey } from '../lib/keys.js'
 import { selectShared, sharedSelection } from '../lib/shared-offsets.js'
 
 /** How often a menu's hold looks again at whether the menu closed, in milliseconds. */
@@ -79,18 +78,6 @@ export function useSharedText(
  */
 export function savesThroughCopy(blockId: string): boolean {
   return sharedTextNode(blockId) !== null
-}
-
-/**
- * Enter or Shift+Enter in a row of a shared node, which takes changes to its
- * text alone for now (docs/plans/shared-node.md, D41): the bell and the one
- * toast, before a split cuts the row's text, which the copy would send while
- * the main process refuses the new row. True when it was refused.
- */
-export function refusesSharedEnter(e: { altKey: boolean; metaKey: boolean; ctrlKey: boolean }, blockId: string, el: HTMLElement): boolean {
-  if (isModKey(e) || e.altKey || sharedTextNode(blockId) === null) return false
-  refuseInShared(el)
-  return true
 }
 
 /** The bound editors, by their element, for the window's one `selectionchange` hearer. */

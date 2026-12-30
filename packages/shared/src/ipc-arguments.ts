@@ -149,6 +149,10 @@ const sharingBytes = (value: unknown): string | null =>
   (value instanceof Uint8Array || value instanceof ArrayBuffer) && value.byteLength <= SHARING_BYTES_LIMIT
     ? null
     : 'A change to a shared node comes as its bytes'
+/** The most rows a step of History names: more than any one gesture touches. */
+const SHARING_ROWS_LIMIT = 100_000
+const sharingRows = (value: unknown): string | null =>
+  Array.isArray(value) && value.length <= SHARING_ROWS_LIMIT && value.every((row) => isText(row) && row.length <= 64) ? null : 'A step’s rows come as their ids'
 const sharingKey = (value: unknown, what: string): string | null => (isText(value) && /^[0-9a-f]{64}$/.test(value) ? null : `${what} is named by its key`)
 const sharingInvitation = (value: unknown): string | null => (isText(value) && /^[0-9a-f]{32}$/.test(value) ? null : 'An invitation is named by its id')
 
@@ -251,6 +255,7 @@ const APP_CHANNELS: Record<string, Check> = {
   'sharing:close': ([node]) => sharedNodeId(node),
   'sharing:update': ([node, bytes]) => sharedNodeId(node) ?? sharingBytes(bytes),
   'sharing:presence': ([node, bytes]) => sharedNodeId(node) ?? sharingBytes(bytes),
+  'sharing:later': ([node, since, rows]) => sharedNodeId(node) ?? sharingBytes(since) ?? sharingRows(rows),
 }
 
 /** Why a call to an app-level channel is refused, or null: its arguments as the bridge sends them. */

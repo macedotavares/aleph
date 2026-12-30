@@ -291,6 +291,15 @@ describe('the sharing channels', () => {
     }
   })
 
+  it('take a version and a step’s rows to ask who changed them since (D45)', () => {
+    expect(refused('sharing:later', NODE, new Uint8Array([1, 2]), [NODE])).toBeNull()
+    expect(refused('sharing:later', NODE, new Uint8Array([1, 2]), [])).toBeNull()
+    expect(refused('sharing:later', NODE, 'AQID', [NODE])).not.toBeNull()
+    expect(refused('sharing:later', NODE, new Uint8Array([1, 2]), NODE)).not.toBeNull()
+    expect(refused('sharing:later', NODE, new Uint8Array([1, 2]), [7])).not.toBeNull()
+    expect(refused('sharing:later', 'a node', new Uint8Array([1, 2]), [NODE])).not.toBeNull()
+  })
+
   it('take a name and a link as text of a sensible length', () => {
     expect(refused('sharing:set-name', 'Ana Lima')).toBeNull()
     expect(refused('sharing:set-name', 'a'.repeat(201))).not.toBeNull()

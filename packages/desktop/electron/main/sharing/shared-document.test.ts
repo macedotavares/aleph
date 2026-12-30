@@ -393,6 +393,62 @@ describe('a text another path wrote (D42)', () => {
   })
 })
 
+// D45: an undo of a structural step never undoes another member's later work, so the window asks who changed the step's rows since.
+describe('who changed a step’s rows since a version (D45)', () => {
+  it('names the other member who edited a row, gave it rows or moved it, and leaves out this person’s own changes and the other rows', () => {
+    const anaDoc = seeded(11n)
+    const beaDoc = copyOf(anaDoc, 22n)
+    const [first, second, third] = [rowId(0), rowId(1), rowId(2)]
+    const mine = (peer: string): boolean => peer === anaDoc.peer
+    const since = anaDoc.version().encode()
+    const fromBea = (change: () => void): void => {
+      const before = beaDoc.version()
+      change()
+      anaDoc.take(beaDoc.updatesSince(before))
+    }
+    const who = (...rows: string[]) => anaDoc.othersSince(since, new Set(rows), mine)
+
+    // Ana's own words in the first row are nobody else's.
+    anaDoc.setTextFrom(first, 'Book the ferry today', null)
+    expect(who(first)).toEqual([])
+    // Bea's words in the second row: hers, and only the second row's.
+    fromBea(() => beaDoc.setTextFrom(second, 'Book the *ferry* early, Bea', null))
+    expect(who(first)).toEqual([])
+    expect(who(second)).toEqual([beaDoc.peer])
+    // A row Bea makes under the third: the third was given a row.
+    const tide = '019b5a10-0000-7000-8000-00000000c020'
+    fromBea(() => {
+      beaDoc.putRow({ id: tide, created: CREATED, updated: CREATED, kind: null, content: 'Check the tide' })
+      beaDoc.setChildren(third, [{ b: tide }], () => null)
+    })
+    expect(who(third)).toEqual([beaDoc.peer])
+    expect(who(tide)).toEqual([beaDoc.peer])
+    // Bea moves the first row to the end of the node's list.
+    expect(who(first)).toEqual([])
+    fromBea(() => {
+      const list = beaDoc.children(NODE)
+      beaDoc.setChildren(NODE, [...list.filter((entry) => entry.b !== first), present(list.find((entry) => entry.b === first))], () => null)
+    })
+    expect(who(first)).toEqual([beaDoc.peer])
+    // And under another row: an entry placing it there.
+    const later = anaDoc.version().encode()
+    fromBea(() => {
+      beaDoc.setChildren(
+        NODE,
+        beaDoc.children(NODE).filter((entry) => entry.b !== first),
+        () => null,
+      )
+      beaDoc.setChildren(third, [...beaDoc.children(third), { b: first }], () => null)
+    })
+    expect(anaDoc.othersSince(later, new Set([first]), mine)).toEqual([beaDoc.peer])
+    expect(anaDoc.othersSince(later, new Set([second]), mine)).toEqual([])
+
+    // From the version now, nothing; and bytes that are no version say nothing.
+    expect(anaDoc.othersSince(anaDoc.version().encode(), new Set([first, second, third]), mine)).toEqual([])
+    expect(anaDoc.othersSince(new Uint8Array([9, 9, 9]), new Set([first]), mine)).toBeNull()
+  })
+})
+
 describe('what History reads of a document (SN5)', () => {
   it('names each change’s peer, time and rows, and each row’s text where the document stood after it', () => {
     const owner = newDocument(1n)

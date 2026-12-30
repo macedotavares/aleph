@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { present } from '@aleph/shared'
 import { caretAt, select, type } from '../../test-support/editor-fixtures.js'
 import { recordingService } from '../../test-support/recording-service.js'
 import { hubLabel, sharedHub, type SharedHub } from '../../test-support/shared-copies.js'
@@ -150,6 +151,23 @@ describe('useSharedText', () => {
     expect(bounds.get(FERRY)?.()).toBe(false)
     expect(document.querySelector('[data-shared]')).toBeNull()
     expect(savesThroughCopy(FERRY)).toBe(false)
+  })
+
+  // SN2 step 4: Enter in a bound row writes the new row into the copy first, so its editor binds in the frame it mounts.
+  it('binds the editor of a row made at the key as it mounts, and what is typed in it reaches the other window', async () => {
+    const { hub, a, b } = await two()
+    const made = '019b5a10-0000-7000-8000-00000000b002'
+    a.replica.atKey({ made: [{ id: made, parent: CALL, content: 'Bring the tickets', at: Date.parse('2026-12-30T10:15:00Z') }], texts: [] })
+    const bounds = new Map<string, () => boolean>()
+    const { container } = render(<Row id={made} content="Bring the tickets" replica={a.replica} menu={a.menu} bounds={bounds} others={new Map()} />)
+    expect(bounds.get(made)?.()).toBe(true)
+    const el = present(container.querySelector<HTMLDivElement>(`[data-row="${made}"]`))
+    typeInto(el.firstChild, 'Bring the tickets'.length, ' and the map')
+    await hub.settle()
+    expect(hub.mainText(made)).toBe('Bring the tickets and the map')
+    // Bea's copy holds the row's text too; her outline draws the row once its place reaches her index.
+    expect(b.replica.row(made)?.read().text).toBe('Bring the tickets and the map')
+    expect(serializeEditorDOM(el)).toBe('Bring the tickets and the map')
   })
 
   it('draws the copy’s text where the index’s is behind it', async () => {

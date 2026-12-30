@@ -63,7 +63,7 @@ import { holdsBlock, isSharedNode } from './rows.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
 import { openSharedDocument, peersIn } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
-import { offerVersions } from './versions.js'
+import { laterBy, offerVersions } from './versions.js'
 
 export type { SharingEvent } from './node.js'
 
@@ -964,6 +964,11 @@ export class SharingService {
       node.unsent.note(peers, document.counters(), state.own)
       pump(node)
     })
+  }
+
+  /** The people besides this one who changed one of `rows` of the node since a window's version `since` (D45, `laterBy`). */
+  later(nodeId: string, since: Uint8Array, rows: readonly string[]): Promise<PublicKeyHex[]> {
+    return laterBy(this.liveNode(nodeId), since, rows)
   }
 
   /** A window's caret and selection in the node, for the other members (D18). */

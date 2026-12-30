@@ -151,6 +151,7 @@ const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
   'sharing:close': { args: [TRIP], off: null },
   'sharing:update': { args: [TRIP, new Uint8Array([1])], off: null },
   'sharing:presence': { args: [TRIP, new Uint8Array([1])], off: null },
+  'sharing:later': { args: [TRIP, new Uint8Array([1]), [TRIP]], off: [] },
 }
 
 describe('sharing off', () => {

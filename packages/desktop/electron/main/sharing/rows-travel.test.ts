@@ -120,6 +120,48 @@ describe('rows made, moved and taken away in a shared node', () => {
     await agree(a, b)
   }, 60_000)
 
+  // SN2 step 4: the window's copy writes the record of a row Enter makes before the edit reaches the index.
+  it('a row whose record Ana’s window wrote first reaches Bea once, with the words typed in it before its place was written', async () => {
+    const { a, b } = await pair()
+    const wa = a.window(TRIP)
+    wa.make(TIDE, 'Check the tide', AT)
+    createBlock(a.ctx, 'Check the tide', null, TRIP, positionAfterLast(a.db, TRIP), { id: TIDE })
+    // Typed in its editor, bound as it mounted, before the translator's pass.
+    wa.type(TIDE, 'Check the tide'.length, ' at six')
+    await until('Bea’s index holds Ana’s row with its words', () => b.text(TIDE) === 'Check the tide at six')
+    await until('Ana’s index holds them', () => a.text(TIDE) === 'Check the tide at six')
+    expect(under(b, TRIP)).toEqual(['Book the ferry', 'Pack the maps', 'Check the tide at six'])
+    const document = a.service.peek(TRIP)?.document
+    expect(document?.children(TRIP).filter((entry) => entry.b === TIDE)).toHaveLength(1)
+    expect(document?.facts(TIDE)).toMatchObject({ created: Math.floor(AT / 60_000) * 60_000 })
+    await agree(a, b)
+    expect(sharedRows(b)).toEqual([TRIP, FERRY, PACK, MAPS, TIDE].sort())
+  }, 60_000)
+
+  // D45: the window asks who besides Ana changed a step's rows since the step, before its undo runs.
+  it('names Bea, and Bea alone, as the one who changed a row of Ana’s step since it was made', async () => {
+    const { a, b } = await pair()
+    const wa = a.window(TRIP)
+    const point = wa.doc.oplogVersion().encode()
+    wa.make(TIDE, 'Check the tide', AT)
+    createBlock(a.ctx, 'Check the tide', null, TRIP, positionAfterLast(a.db, TRIP), { id: TIDE })
+    wa.type(TIDE, 'Check the tide'.length, ' at six')
+    await until('Bea holds Ana’s row', () => b.text(TIDE) === 'Check the tide at six')
+    await a.service.idle()
+    // Ana's own window and her index's writes are hers.
+    expect(await a.service.later(TRIP, point, [TIDE, TRIP])).toEqual([])
+    // Bea types in the row.
+    b.window(TRIP).type(TIDE, 0, 'Now ')
+    await until('Ana’s index holds Bea’s words', () => a.text(TIDE) === 'Now Check the tide at six')
+    expect(await a.service.later(TRIP, point, [TIDE])).toEqual([b.actor.person])
+    expect(await a.service.later(TRIP, point, [FERRY])).toEqual([])
+    // From a point after Bea's words, nobody.
+    expect(await a.service.later(TRIP, a.window(TRIP).doc.oplogVersion().encode(), [TIDE])).toEqual([])
+    // A node this computer holds no document of, and bytes that are no version, say nobody.
+    expect(await a.service.later(PACK, point, [TIDE])).toEqual([])
+    expect(await a.service.later(TRIP, new Uint8Array([9, 9]), [TIDE])).toEqual([])
+  }, 60_000)
+
   it('a row the owner moves, and one the member moves, stand in the same place for both', async () => {
     const { a, b } = await pair()
     // Ana puts the harbour map under the ferry; Bea puts the ferry after the maps.

@@ -16,7 +16,7 @@ Showing 50 of 1228, most imported first.
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 76 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 77 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -28,10 +28,10 @@ Showing 50 of 1228, most imported first.
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 31 files
+- `BlockKind` (type) packages/shared/src/types/block.ts, 30 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 29 files
-- `BlockKind` (type) packages/shared/src/types/block.ts, 29 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
@@ -48,10 +48,10 @@ Showing 50 of 1228, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
+- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
-- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 18 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 17 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2444, most imported first.
+Showing 60 of 2445, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 188 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
@@ -277,7 +277,7 @@ Showing 60 of 2444, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2578, most imported first.
+Showing 60 of 2589, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -287,7 +287,7 @@ Showing 60 of 2578, most imported first.
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 41 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 30 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 31 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 22 files
@@ -295,8 +295,8 @@ Showing 60 of 2578, most imported first.
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 19 files
-- `isModKey` (function) packages/desktop/src/lib/keys.ts, 19 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
+- `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files

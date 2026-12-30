@@ -239,6 +239,8 @@ declare global {
       /** This window's own edit of the node's document, as Loro exports it. */
       sharingUpdate(nodeId: string, bytes: Uint8Array): Promise<null>
       sharingPresence(nodeId: string, bytes: Uint8Array): Promise<null>
+      /** The people besides this one who changed one of `rows` of the node since the copy's version `since` (D45), by key; '' for one nobody can name. */
+      sharingLater(nodeId: string, since: Uint8Array, rows: string[]): Promise<string[]>
       onSharingUpdate(callback: (update: SharedNodeUpdate) => void): () => void
       onSharingPresence(callback: (presence: SharedNodePresence) => void): () => void
       /** Every change of sharing, with the whole state; the window's load is sent the last one where it shows anything. */

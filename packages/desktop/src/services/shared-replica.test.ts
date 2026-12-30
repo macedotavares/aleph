@@ -1,7 +1,7 @@
 import { ATOM_CHAR, type SharedRowText } from '@aleph/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { sharedHub, type HubWindow } from '../../test-support/shared-copies.js'
-import type { SharedBinder, SharedRow } from './shared-replica.js'
+import type { SharedBinder, SharedRow } from './shared-row.js'
 
 // The window's copies of a shared node (docs/plans/shared-node.md, D13 to
 // D18), two windows on one node through a stand-in for the main process.
@@ -287,5 +287,70 @@ describe('the window copy of a shared node', () => {
     expect(row.read()).toEqual(bold)
     expect(endSharedTextStep(CALL, 'node-trip')).toBeNull()
     unbind()
+  })
+
+  // SN2 step 4: Enter in a bound row makes a row whose editor binds as it mounts.
+  describe('an edit at the key', () => {
+    const NEW = '019b5a10-0000-7000-8000-00000000b001'
+    const AT = Date.parse('2026-12-30T10:15:42Z')
+
+    it('puts the row it makes in the copy at once, its record sent before the call returns, as the main process writes one', async () => {
+      const hub = sharedHub(ROWS)
+      const w = hub.window()
+      await opened(w)
+      const sent = w.sent.length
+      expect(w.replica.atKey({ made: [{ id: NEW, parent: CALL, content: 'Bring the tickets', at: AT }], texts: [] })).toEqual([NEW])
+      expect(w.replica.row(NEW)?.read()).toEqual(plain('Bring the tickets'))
+      expect(w.sent.length).toBe(sent + 1)
+      expect(hub.mainText(NEW)).toBe('Bring the tickets')
+      expect(hub.mainRecord(NEW)).toMatchObject({ created: Date.parse('2026-12-30T10:15:00Z'), updated: Date.parse('2026-12-30T10:15:00Z') })
+      // The main process writing the same row first would write the same record: Loro names it by the row's id.
+      expect(hub.mainRecordId(NEW)).toBe(hub.mergeableId(NEW))
+    })
+
+    it('tells an editor that asked before the record was written, so it binds', async () => {
+      const hub = sharedHub(ROWS)
+      const w = hub.window()
+      await opened(w)
+      const heard = vi.fn()
+      w.replica.watch(heard)
+      expect(w.replica.row(NEW)).toBeNull()
+      w.replica.atKey({ made: [{ id: NEW, parent: CALL, content: '', at: AT }], texts: [] })
+      expect(heard).toHaveBeenCalled()
+      expect(w.replica.row(NEW)?.read()).toEqual(plain(''))
+    })
+
+    it('leaves to the main process a row holding a mention, one under a row of no shared node, and every row for someone who can only view', async () => {
+      const hub = sharedHub(ROWS)
+      const w = hub.window()
+      await opened(w)
+      const mention = { id: NEW, parent: CALL, content: `See [[id:${LIST}][Camping list]]`, at: AT }
+      expect(w.replica.atKey({ made: [mention], texts: [] })).toEqual([])
+      expect(w.replica.atKey({ made: [{ ...mention, content: 'Bring the tickets', parent: 'row-private' }], texts: [] })).toEqual([])
+      w.become('view')
+      await hub.settle()
+      await opened(w)
+      expect(w.replica.atKey({ made: [{ ...mention, content: 'Bring the tickets' }], texts: [] })).toEqual([])
+      expect(hub.mainText(NEW)).toBe('')
+    })
+
+    it('sets a row’s text, which no undo of this window’s typing takes back, and leaves the typing before it its own step', async () => {
+      const hub = sharedHub(ROWS)
+      const w = hub.window()
+      const row = await opened(w)
+      row.write(plain('Now call the harbour office'), 4)
+      const { endSharedTextStep } = await import('./history/shared-text-step.js')
+      const unbind = row.bind(quiet())
+      expect(endSharedTextStep(CALL, 'node-trip')).not.toBeNull()
+      w.replica.atKey({ made: [], texts: [{ id: CALL, content: 'Now call the harbour' }] })
+      expect(row.read()).toEqual(plain('Now call the harbour'))
+      expect(hub.mainText(CALL)).toBe('Now call the harbour')
+      expect(endSharedTextStep(CALL, 'node-trip')).toBeNull()
+      // The one undo step is the typing: the cut stays.
+      expect(w.replica.undo('node-trip')).toBe(true)
+      expect(row.read().text).toBe('Call the harbour')
+      expect(w.replica.undo('node-trip')).toBe(false)
+      unbind()
+    })
   })
 })

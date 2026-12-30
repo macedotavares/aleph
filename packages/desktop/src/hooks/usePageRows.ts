@@ -97,10 +97,10 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
   // Search-kind children are computed from the filter, so the "+" doesn't
   // belong there either — adding rows to a search view would write blocks
   // that the next refilter wouldn't recognize. The Library files itself
-  // (O7): new rows go to the Notebook. A shared node takes no row yet (docs/plans/shared-node.md, D41), and never
-  // one from someone who can only view it: the page offers none, and a key typed with nothing focused starts none.
-  const shared = sharedOf(useSharedRoles(), hoistedBlockId, hoistStack) !== undefined
-  const showAddRow = !listsCalendar && !isSearchKind && !isLibraryRoot && !shared
+  // (O7): new rows go to the Notebook. A shared node takes rows from someone who can edit it (docs/plans/shared-node.md,
+  // SN2), and none from someone who can only view it: the page offers none, and a key typed with nothing focused starts none.
+  const viewed = sharedOf(useSharedRoles(), hoistedBlockId, hoistStack)?.viewed === true
+  const showAddRow = !listsCalendar && !isSearchKind && !isLibraryRoot && !viewed
   // A tag holds Fields and Template and nothing else, so its page offers
   // those two places to add a row in place of the bare +.
   const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0

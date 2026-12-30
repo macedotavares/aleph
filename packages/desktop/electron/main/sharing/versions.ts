@@ -98,6 +98,27 @@ function personOf(node: LiveNode): (device: PublicKeyHex | undefined) => PublicK
   return (device) => (device === undefined ? undefined : (node.state.persons?.[device] ?? cards.get(device)))
 }
 
+/**
+ * The people other than this one who changed one of `rows` of the node since
+ * `since`, a version of a window's copy as Loro encodes one (D45): whose later
+ * work an undo or a redo of a step on those rows would undo. Their keys in
+ * order, '' for a peer nobody here can name. Empty for no node, where nobody
+ * did, and for bytes that are no version of its document. It runs on the
+ * node's line, so the window's updates sent before it are taken first.
+ */
+export async function laterBy(node: LiveNode | null, since: Uint8Array, rows: readonly string[]): Promise<PublicKeyHex[]> {
+  if (node === null || rows.length === 0) return []
+  let keys: PublicKeyHex[] = []
+  await node.enqueue(() => {
+    const { state, document, host } = node
+    const person = personOf(node)
+    const you = host.actor.person
+    const mine = (peer: string): boolean => peer === document.peer || state.own[peer] !== undefined || person(state.peers[peer]) === you
+    keys = [...new Set((document.othersSince(since, new Set(rows), mine) ?? []).map((peer) => person(state.peers[peer]) ?? ''))].sort()
+  })
+  return keys
+}
+
 /** The versions of `node`, newest first. */
 function versionsOf(node: LiveNode, people: People): SharedVersion[] {
   const { document, state, host } = node
