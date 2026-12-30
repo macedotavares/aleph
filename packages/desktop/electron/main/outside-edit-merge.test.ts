@@ -291,4 +291,24 @@ describe('an edit made outside Aleph on an older version', () => {
       expect.stringContaining("[startup] home.org was edited outside Aleph on a version History doesn't hold; merged with nothing removed"),
     ])
   }, 20_000)
+
+  it('j. merges at the close an edit made on an older version, with an edit Aleph still holds unsaved', async () => {
+    const s = await started(GIT)
+    updateBlock(ctxOf(s), FILMS, 'Films to watch this winter', null)
+    const older = await writtenWith(s, 'Films to watch this winter')
+    await cut(s)
+    await twoRowsAdded(s)
+    // Typed in Aleph and not yet saved when the editor saves its older copy, and Aleph quits within the second.
+    updateBlock(ctxOf(s), FILMS, 'Films to watch over the holidays', null)
+    writeFileSync(
+      org,
+      savedFromOlder(older, (body) => body.replace('* Groceries\n', '* Groceries for the week\n')),
+    )
+    s.close()
+    session = null
+    const text = file()
+    for (const row of ['Ada Lind’s new film', 'Bread from the corner shop', 'Films to watch over the holidays', 'Groceries for the week'])
+      expect(text).toContain(row)
+    expect(heard).toHaveLength(0)
+  }, 20_000)
 })
