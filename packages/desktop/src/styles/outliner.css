@@ -5432,6 +5432,13 @@ span.file-chip-thumb {
   pointer-events: none;
 }
 
+/* The pin of a node someone else shared that the outline holds nowhere takes
+   the muted ink (#2295). It stands before the hover, which colours it as it
+   colours every name. */
+.sidebar-row-name[data-unplaced] {
+  color: var(--ink-muted);
+}
+
 .sidebar-row-name:hover {
   color: var(--accent);
 }

@@ -4,7 +4,8 @@
 // the node's link on an empty row each make one more place and leave the home alone, so Network keeps listing the node. The line
 // over its row and under its title says "Not in your outline" until then, and one Undo takes the place away. A drag over
 // Network's own list, a destination that holds the node already and a destination inside the node change nothing. Ana's files
-// are as they were. Network's rows take no selection (no sweep, no Cmd+click, no Shift with an arrow), so no case here
+// are as they were. A pin of the node draws its name muted and says the same words until then (#2295).
+// Network's rows take no selection (no sweep, no Cmd+click, no Shift with an arrow), so no case here
 // selects two of them. The Graph leaves the node out until she places it, and again once Undo takes the place away
 // (step 1b.3). Every name is invented.
 
@@ -13,11 +14,12 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present, type GraphMembership, type SharedNodeDetails } from '@aleph/shared'
-import { takenOutWords, withMeLine } from '../src/lib/network-words.js'
+import { NOT_IN_OUTLINE, takenOutWords, withMeLine } from '../src/lib/network-words.js'
 import { invokeIn } from '../test-support/in-app.js'
 import { heading } from '../test-support/org-headings.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { graphScene, waitForGraph } from './graph.js'
+import { colourDistance, mainColour, pixelsIn, type Rgb } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { buttonOf, dialogOf, give, group } from './network-support.js'
 import {
@@ -263,7 +265,85 @@ function placing(name: string, body: (pair: Pair) => Promise<void>, anaTree = AN
   })
 }
 
+/** The name on the pin of `title` in the sidebar. */
+const pinName = (page: Page, title: string): Locator =>
+  page.locator('.sidebar-pin > .outline-item > .outline-item-row .sidebar-row-name', { hasText: new RegExp(`^${title}$`) })
+
+async function pinByMenu(page: Page, on: Locator): Promise<void> {
+  await on.click({ button: 'right' })
+  await menuItem(page, 'Pin to sidebar').click()
+}
+
+/** The colour a name's strokes draw, read from its pixels as the one furthest from the ground under them, and that ground. */
+async function inkOfName(page: Page, name: Locator): Promise<{ ink: Rgb; ground: Rgb }> {
+  const box = present(await name.boundingBox())
+  const ground = await mainColour(page, box)
+  const pixels = await pixelsIn(page, box)
+  let ink = ground
+  for (let x = box.x; x < box.x + box.width; x += 0.5) {
+    for (let y = box.y; y < box.y + box.height; y += 0.5) {
+      const at = pixels.at(x, y)
+      if (colourDistance(at, ground) > colourDistance(ink, ground)) ink = at
+    }
+  }
+  return { ink, ground }
+}
+
 // ---- the cases ---------------------------------------------------------------
+
+placing('a pin of the node draws its name muted and says it isn’t in her outline, until the node is placed', async (pair) => {
+  const { b } = pair
+  await startUnplaced(pair)
+  await pinByMenu(b, listed(b).locator('.block-editor-input').first())
+  await gotoSection(b, 'Notebook')
+  await pinByMenu(b, rowEditor(b, GARDEN))
+  await gotoSection(b, 'Network')
+
+  const shared = pinName(b, 'Trip plan')
+  const own = pinName(b, 'Garden jobs')
+  await expect(shared).toHaveAttribute('title', NOT_IN_OUTLINE)
+  await expect(shared).toHaveAccessibleDescription(NOT_IN_OUTLINE)
+  await expect(shared).toHaveAttribute('data-unplaced', '')
+  await expect(own).toHaveAttribute('title', 'Garden jobs')
+  await expect(own).not.toHaveAttribute('data-unplaced')
+  await expect(own).not.toHaveAttribute('aria-description')
+  // The pin's row keeps the height of any other.
+  expect(present(await shared.boundingBox()).height).toBe(present(await own.boundingBox()).height)
+  // The words in the app's own tooltip, under the pointer.
+  await shared.hover()
+  await expect(b.locator('.app-tooltip')).toHaveText(NOT_IN_OUTLINE)
+
+  // In both themes the muted name reads apart from a pin's own ink, nearer the sidebar's ground than it. The window's
+  // material isn't in a screenshot, so the sidebar takes the colour the material stands for under its veil.
+  await b.locator('.sidebar').evaluate((el) => {
+    el.style.background = 'var(--sidebar-material)'
+  })
+  for (const theme of ['light', 'dark']) {
+    await b.evaluate((t) => {
+      document.documentElement.setAttribute('data-theme', t)
+    }, theme)
+    await b.mouse.move(700, 500)
+    await expect(b.locator('.app-tooltip')).toHaveCount(0)
+    await b.waitForTimeout(400)
+    const muted = await inkOfName(b, shared)
+    const plain = await inkOfName(b, own)
+    expect(colourDistance(muted.ink, plain.ink)).toBeGreaterThan(0.04)
+    expect(colourDistance(muted.ink, muted.ground)).toBeLessThan(colourDistance(plain.ink, plain.ground))
+  }
+  await b.evaluate(() => {
+    document.documentElement.removeAttribute('data-theme')
+  })
+
+  // Placed, the pin looks like any other; taken out again by Undo, it says so again.
+  await moveToRecipes(b, listed(b).locator('.block-editor-input').first())
+  await expect(shared).not.toHaveAttribute('data-unplaced')
+  await expect(shared).toHaveAttribute('title', 'Trip plan')
+  await expect(shared).not.toHaveAttribute('aria-description')
+  await expect.poll(async () => colourDistance((await inkOfName(b, shared)).ink, (await inkOfName(b, own)).ink)).toBeLessThan(0.02)
+  await b.keyboard.press('ControlOrMeta+z')
+  await expect(shared).toHaveAttribute('data-unplaced', '')
+  await expect(shared).toHaveAttribute('title', NOT_IN_OUTLINE)
+})
 
 placing('the line in With me and under the title says the node isn’t in her outline, and stops once it is placed', async (pair) => {
   const { b } = pair

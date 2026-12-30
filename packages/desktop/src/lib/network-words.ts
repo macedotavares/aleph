@@ -46,7 +46,7 @@ function ownerName(node: SharedNodeDetails): string {
 }
 
 /** Said of a node someone shares with this person that their outline holds nowhere. */
-const NOT_IN_OUTLINE = 'Not in your outline'
+export const NOT_IN_OUTLINE = 'Not in your outline'
 
 /** Over a row in With me and under the node's title: who shares it, what this person may do in it, and whether their outline holds it nowhere. */
 export const withMeLine = (node: SharedNodeDetails, notPlaced = false): string =>
