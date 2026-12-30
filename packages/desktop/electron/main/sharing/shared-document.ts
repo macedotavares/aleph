@@ -44,8 +44,9 @@ import {
 } from '@aleph/shared'
 import { newPeer } from '../document/device.js'
 import { loro, release, type Loro } from '../document/loro.js'
+import { nameChanges, noNames, type DocumentNames } from '../document/applier.js'
 import { BucketStore } from '../document/store.js'
-import { listOf, setList } from '../document/translator.js'
+import { listOf, setList } from '../document/list-set.js'
 
 /** The one bucket the store holds. */
 const BUCKET = 0
@@ -82,12 +83,6 @@ export interface TakenStructure {
   lists: string[]
   rows: string[]
 }
-
-/** Where the store keeps a row's list as the index last held it, beside the rows' own records of what was written. */
-const listKey = (parent: string): string => `list ${parent}`
-
-/** Where the store keeps whether every list was kept once (`keepLists`). */
-const LISTS_KEPT = 'lists-kept'
 
 /** A run of one peer's operations, as a record carries it (D7): the bytes, and the counter it ends before. */
 export interface OwnSpan {
@@ -230,6 +225,34 @@ function mergeRow(base: SharedRowText, ours: SharedRowText, theirs: SharedRowTex
   }
 }
 
+/** A row's record written into `doc` where it holds none: whether it was written. */
+export function putRowIn(doc: Loro.LoroDoc, row: RowRecord): boolean {
+  if (recordIn(doc, row.id, () => true) === true) return false
+  const blocks = doc.getMap(SHARED_BLOCKS)
+  try {
+    writeRowRecord(blocks, row)
+  } finally {
+    blocks.free()
+  }
+  return true
+}
+
+/** A row's record and its list taken out of `doc`: whether it held either. */
+export function dropRowIn(doc: Loro.LoroDoc, id: string): boolean {
+  let held = false
+  for (const name of [SHARED_BLOCKS, SHARED_LISTS]) {
+    const map = doc.getMap(name)
+    const had: unknown = map.get(id)
+    if (had !== undefined) {
+      map.delete(id)
+      held = true
+    }
+    release(had)
+    map.free()
+  }
+  return held
+}
+
 export class SharedDocument {
   private readonly store: BucketStore
   private doc: Loro.LoroDoc
@@ -245,7 +268,8 @@ export class SharedDocument {
   private waiting = false
 
   constructor(path: string, peer: bigint = newPeer()) {
-    this.store = new BucketStore(path, peer, 1)
+    // The document keeps its own updates at each save: the translator's and the repairs' writes wait for it.
+    this.store = new BucketStore(path, peer, 1, true)
     this.doc = sameConfig(this.store.doc(BUCKET))
     this.saved = this.doc.oplogVersion()
     this.unsubscribe = this.listen()
@@ -371,30 +395,12 @@ export class SharedDocument {
    * Whether it wrote.
    */
   putRow(row: RowRecord): boolean {
-    if (this.has(row.id)) return false
-    const blocks = this.doc.getMap(SHARED_BLOCKS)
-    try {
-      writeRowRecord(blocks, row)
-    } finally {
-      blocks.free()
-    }
-    return true
+    return putRowIn(this.doc, row)
   }
 
   /** Takes away the record and the list of a row that left the node, as this computer's own operation. Whether it held either. */
   dropRow(id: string): boolean {
-    let held = false
-    for (const name of [SHARED_BLOCKS, SHARED_LISTS]) {
-      const map = this.doc.getMap(name)
-      const had: unknown = map.get(id)
-      if (had !== undefined) {
-        map.delete(id)
-        held = true
-      }
-      release(had)
-      map.free()
-    }
-    return held
+    return dropRowIn(this.doc, id)
   }
 
   /**
@@ -788,36 +794,22 @@ export class SharedDocument {
     this.store.project(id, { hash, names: JSON.stringify({ text }) })
   }
 
-  /** A row's list as this computer's index last held it; null for a row whose list was never kept. */
-  listed(parent: string): DocumentEntry[] | null {
-    const kept = this.store.projection(listKey(parent))
-    return kept === undefined ? null : (JSON.parse(kept.names) as DocumentEntry[])
-  }
-
-  /** Records a row's list as this computer's index holds it now. */
-  setListed(parent: string, entries: readonly DocumentEntry[]): void {
-    this.store.project(listKey(parent), { hash: '', names: JSON.stringify(entries) })
-  }
-
-  /**
-   * Records every list as the index holds it, where the index holds the rows
-   * as the document does: after a build, and after a join made them.
-   */
-  keepLists(): void {
-    this.store.transaction(() => {
-      for (const parent of this.parents()) this.setListed(parent, this.children(parent))
-      this.store.setMeta(LISTS_KEPT, '1')
-    })
-  }
-
-  /** Whether every list was kept once: false for a node shared before lists travelled, whose index is then read as the document says. */
-  get listsKept(): boolean {
-    return this.store.meta(LISTS_KEPT) !== null
-  }
-
   /** `fn` in one transaction of the document's store. */
   transaction<T>(fn: () => T): T {
     return this.store.transaction(fn)
+  }
+
+  /** The store, whose one bucket the workspace's translator, applier and repairs write and read (D1). */
+  get buckets(): BucketStore {
+    return this.store
+  }
+
+  /** What the document changed since it stood at `at` (`point`): the records, the lists and the rows put in a list. */
+  namesSince(at: DocumentPoint): DocumentNames {
+    this.doc.commit()
+    const names = noNames()
+    nameChanges(this.doc, at, this.doc.frontiers(), names)
+    return names
   }
 
   close(): void {

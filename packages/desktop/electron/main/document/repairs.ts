@@ -23,7 +23,7 @@ import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, entryOutranks, 
 import { noNames, type DocumentNames } from './applier.js'
 import type { Loro } from './loro.js'
 import type { BucketStore } from './store.js'
-import { listOf } from './translator.js'
+import { listOf } from './list-set.js'
 
 /** The buckets a repair writes, each committed once and kept for the log. */
 class Writes {
@@ -78,6 +78,8 @@ export class Repairs {
     /** Who a repair's move names: this device. */
     private readonly device: string,
     private readonly now: () => number,
+    /** Where a row a loop sends back goes when the parent it came from can't take it: Home, or a shared node's own row. */
+    private readonly fallback: string = HOME_BLOCK_ID,
   ) {
     this.parents = db.prepare(`SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id != '${LIBRARY_BLOCK_ID}'`).pluck()
     this.above = db
@@ -151,9 +153,9 @@ export class Repairs {
   /**
    * The first block of `inserted` that stands under itself, its loop broken:
    * the latest move on it goes back to the parent it came from, at the end
-   * of its list, where that parent stands outside the loop; else to Home.
-   * One loop a call, since the next is read from the index the applier
-   * writes.
+   * of its list, where that parent stands outside the loop; else to
+   * `fallback`: Home, or a shared node itself. One loop a call, since the
+   * next is read from the index the applier writes.
    */
   loops(inserted: ReadonlySet<string>): DocumentNames {
     const out = noNames()
@@ -179,7 +181,7 @@ export class Repairs {
         return members.has(to) || (this.above.all(to) as string[]).includes(edge.child) ? null : to
       }
       const pick = edges.find(edge => back(edge) !== null) ?? present(edges[0])
-      const to = back(pick) ?? HOME_BLOCK_ID
+      const to = back(pick) ?? this.fallback
       w.list(pick.parent, (list, entries) => {
         const i = entries.findIndex(x => x.b === pick.child)
         if (i >= 0) list.delete(i, 1)

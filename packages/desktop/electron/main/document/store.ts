@@ -92,6 +92,13 @@ export class BucketStore {
     /** This process's peer: each start takes its own (§1), and a rejoin another (`forget`). */
     public peer: bigint,
     readonly n: number = DOCUMENT_BUCKETS,
+    /**
+     * Whether the store's owner keeps its updates itself, as a shared node's
+     * document does at each save (`../sharing/shared-document.ts`): `keep`
+     * then writes nothing, and the translator and the repairs that write
+     * into its bucket leave the keeping to it.
+     */
+    private readonly savesItself = false,
   ) {
     this.db = new Database(path)
     this.db.pragma('journal_mode = WAL')
@@ -124,6 +131,7 @@ export class BucketStore {
 
   /** A bucket's update this device made: kept past its snapshot, and in the outbox for the log. */
   keep(b: number, update: Uint8Array): void {
+    if (this.savesItself) return
     const seq = (statement(this.db, 'SELECT ifnull(max(seq), 0) + 1 FROM updates WHERE bucket = ?', { pluck: true }).get(b) as number)
     statement(this.db, 'INSERT INTO updates (bucket, seq, bytes) VALUES (?, ?, ?)').run(b, seq, update)
     statement(this.db, 'INSERT INTO outbox (bucket, bytes) VALUES (?, ?)').run(b, update)

@@ -11,10 +11,10 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1287, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 294 files
+- `present` (function) packages/shared/src/present.ts, 298 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 100 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
@@ -47,6 +47,7 @@ Showing 50 of 1287, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
+- `DocumentEntry` (interface) packages/shared/src/document.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 19 files
@@ -56,7 +57,6 @@ Showing 50 of 1287, most imported first.
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 17 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 16 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
@@ -212,16 +212,17 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2508, most imported first.
+Showing 60 of 2530, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 191 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 190 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
-- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 17 files
+- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 18 files
+- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 16 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
@@ -232,7 +233,6 @@ Showing 60 of 2508, most imported first.
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
-- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
@@ -246,6 +246,7 @@ Showing 60 of 2508, most imported first.
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
+- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 11 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 10 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 10 files
@@ -266,14 +267,13 @@ Showing 60 of 2508, most imported first.
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
-- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `unplacedNodes` (function) packages/desktop/electron/main/services/shared-placed.ts, 9 files
+- `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
+- `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 8 files
+- `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
+- `SharedDocument` (class) packages/desktop/electron/main/sharing/shared-document.ts, 8 files
 - `WorkspaceJobs` (interface) packages/desktop/electron/main/workspace-jobs.ts, 8 files
-- `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
-- `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
-- `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
-- `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 
 ## packages/desktop/src
 

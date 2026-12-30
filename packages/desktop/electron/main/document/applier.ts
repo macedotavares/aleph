@@ -7,6 +7,9 @@
 // block, a value written as its own line made a value block again, the
 // Library's places from each record's mark. A record costs what it touches,
 // where reading the files again would cost a month's file at each import.
+// A list's places are written by its document's rules (`list-places.ts`):
+// the workspace's, or a shared node's, whose take writes its lists alone
+// (`applyLists`, D1 of docs/plans/shared-node.md).
 //
 // The session's triggers record every write, so the windows, the kept
 // searches and the writer hear them as any write's. The document's own
@@ -15,14 +18,10 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID,
-  DOCUMENT_ROOTS,
-  LIBRARY_BLOCK_ID,
+import { LIBRARY_BLOCK_ID,
   TAGS_BLOCK_ID,
   calendarOrder,
-  dateOfId,
   formatOrgLink,
-  generateNKeysBetween,
   labelOf,
   type DocumentEntry,
   type DocumentValue, present, now as clockNow } from '@aleph/shared'
@@ -31,7 +30,6 @@ import { asRelabel } from '../db/relabel.js'
 import { foreignKeys, type ForeignKey } from '../db/foreign-keys.js'
 import { statement } from '../db/statements.js'
 import { dateInPlace } from '../services/calendar-dates.js'
-import { sortCalendar } from '../services/calendar-blocks.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
 import { libraryPosition, valueTargets } from '../services/library-filing.js'
@@ -43,14 +41,16 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { numberTagFieldSettings } from '../services/tag-field-settings.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
-import { adoptRooms, ownRowsListed, roomsFirst } from './adopt-shared.js'
-import { same, sameEntries, sameRecord } from './doc-read.js'
+import { adoptRooms, roomsFirst } from './adopt-shared.js'
+import { same, sameRecord } from './doc-read.js'
 import type { DocumentSide } from './document-side.js'
+import { writePlaces, type ListInto, type ListRules } from './list-places.js'
 import type { Loro } from './loro.js'
 import type { Projection } from './store.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import { TakenBuiltRows } from './taken-built-rows.js'
 import { recordHash } from './translator.js'
+import { inDateOrder, WorkspaceLists } from './workspace-lists.js'
 
 /** What an import changed in the document: the records, the child lists and the settings rows, by the block each belongs to. */
 export interface DocumentNames {
@@ -154,6 +154,8 @@ export class Applier {
     private readonly db: Database,
     private readonly reader: DocumentReader,
     private readonly side: DocumentSide,
+    /** What a place does that is its document's own: the workspace's, or a shared node's (`list-places.ts`). */
+    private readonly lists: ListRules = new WorkspaceLists(db, reader),
   ) {}
 
   /** A take's rooms named in its first part (`adopt-shared.ts`); how many. */
@@ -172,6 +174,20 @@ export class Applier {
       // What it left with no place is written down before the index commits it (#2100); a take landing in parts writes it once, at its end.
       if (!later) this.side.standing(this.db, applied)
       return applied
+    })()
+  }
+
+  /**
+   * The lists `names` names and nothing else, in one transaction: a shared
+   * node's take (D1 of docs/plans/shared-node.md), whose rows its document's
+   * rules make, move and send to the Trash. Its records' text is the
+   * projection's to write (`../sharing/projection.ts`).
+   */
+  applyLists(names: DocumentNames, now: number): Pick<Applied, 'lists' | 'waiting' | 'awaited' | 'placed'> {
+    return this.db.transaction(() => {
+      const into = { placed: new Set<string>(), stays: new Set<string>(), awaited: new Set<string>() }
+      const { lists, waiting } = this.writeLists(names.lists, now, into)
+      return { lists, waiting, awaited: [...into.awaited], placed: [...into.placed] }
     })()
   }
 
@@ -283,17 +299,10 @@ export class Applier {
     // block's places in order; then the other settings, which name tags by
     // their place under Tags.
     settings += this.writeSettingsOf(TRASH, names, contentOf, now)
-    const waiting: string[] = []
     const awaited = new Set<string>()
     const placed = new Set<string>(adopted.unplaced)
     const stays = new Set<string>()
-    let lists = 0
-    for (const parent of names.lists) {
-      if (parent === LIBRARY_BLOCK_ID) continue
-      const r = this.writeList(parent, side.list(parent), now, { placed, stays, awaited })
-      if (r === 'written' || r === 'waiting') lists++
-      if (r === 'waiting') waiting.push(parent)
-    }
+    const { lists, waiting } = this.writeLists(names.lists, now, { placed, stays, awaited })
     for (const [id, was] of before) this.redated(id, was.content, textOf(id))
     for (const [id, rec] of written) {
       this.writeLibrary(id, rec.own['lib'] === 1)
@@ -767,118 +776,25 @@ export class Applier {
   }
 
   /**
-   * A parent's places brought to the document's list: the places at its
-   * start and its end that read alike stay, and the ones between are
-   * written, each keeping its id, at keys between their neighbours. A year,
-   * month or day the files leave out keeps its place, and its key: the keys
-   * written stop short of it, and the calendar's list is put in date order
-   * after, as a reload puts it (EA11). One that rows stand under here
-   * keeps its place too, into `stays`, where the document's list left it
-   * out: the other device emptied it as this one gave it a row, and the
-   * translator writes it again (EA13d's probe). An entry whose block the
-   * index doesn't hold yet waits for the import that brings it, its block in
-   * `awaited` (#111).
+   * Each parent's places brought to the document's list (`list-places.ts`),
+   * by the rules of the places this applier writes: the workspace's
+   * (`workspace-lists.ts`) or a shared node's. A list left with an entry
+   * whose block the index doesn't hold yet waits for the import that brings
+   * it, its block in `awaited` (#111).
    */
-  private writeList(
-    parent: string,
-    entries: readonly DocumentEntry[],
-    now: number,
-    into: { placed: Set<string>; stays: Set<string>; awaited: Set<string> },
-  ): 'same' | 'written' | 'waiting' {
-    const { placed, stays, awaited } = into
-    const db = this.db
-    const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
-    // A parent the index doesn't hold: a day another device made and left
-    // out of the files (its rows went to the trash before this computer took
-    // it) is made from its date, under the year and the month the document
-    // holds (`dateInPlace`, #2073); anything else waits for the import that brings it.
-    if (parent !== DOCUMENT_ROOTS && exists.get(parent) === undefined) {
-      // An empty list of a block gone has nothing to place (EA13c: a new computer reads every list).
-      if (entries.length === 0) return 'same'
-      if ((dateOfId(parent)?.d ?? null) === null || !dateInPlace(db, parent)) {
-        for (const e of entries) awaited.add(e.b)
-        return 'waiting'
-      }
-      this.reader.begin()
+  private writeLists(parents: Iterable<string>, now: number, into: ListInto): { lists: number; waiting: string[] } {
+    const waiting: string[] = []
+    let lists = 0
+    for (const parent of this.lists.begin(parents)) {
+      if (parent === LIBRARY_BLOCK_ID) continue
+      const read = this.lists.read(parent, this.side.list(parent), into)
+      const r = typeof read === 'string' ? read : writePlaces(this.lists, read, now)
+      if (typeof read !== 'string') this.lists.after(parent)
+      if (r !== 'same') lists++
+      if (r === 'waiting') waiting.push(parent)
     }
-    // A shared block's rows are its node's document's to place (D5, `adopt-shared.ts`).
-    if (parent !== DOCUMENT_ROOTS && this.reader.inSharedNode(parent)) return ownRowsListed(db, this.reader, entries, placed)
-    const seen = new Set<string>()
-    let waiting = false
-    const target: DocumentEntry[] = []
-    for (const e of entries) {
-      if (seen.has(e.b)) continue
-      seen.add(e.b)
-      if (exists.get(e.b) === undefined) {
-        waiting = true
-        awaited.add(e.b)
-        continue
-      }
-      target.push(e.r === 1 ? { b: e.b, r: 1 } : { b: e.b })
-    }
-    const visible = this.reader.list(parent)
-    if (sameEntries(visible, target)) return waiting ? 'waiting' : 'same'
-    // The Calendar's, a year's or a month's: a year, month or day the
-    // document's list leaves out that something under it holds here stays.
-    const depth = parent === DAYS_BLOCK_ID ? 0 : this.reader.calendarDepth(parent)
-    const wanted = new Set(target.map(e => e.b))
-    if (depth !== null && depth < 3) {
-      for (const e of visible) if (!wanted.has(e.b) && this.reader.calendarDepth(e.b) === depth + 1) stays.add(e.b)
-    }
-    // The blocks that come into the list or leave it.
-    const had = new Set(visible.map(e => e.b))
-    const wants = new Set(target.map(e => e.b))
-    for (const b of had) if (!wants.has(b)) placed.add(b)
-    for (const b of wants) if (!had.has(b)) placed.add(b)
-    const pid = parent === DOCUMENT_ROOTS ? null : parent
-    const rows = (
-      pid === null
-        ? statement(db, 'SELECT id, block_id, position, is_reference FROM placements WHERE parent_id IS NULL').all()
-        : statement(db, 'SELECT id, block_id, position, is_reference FROM placements WHERE parent_id = ?').all(pid)
-    ) as Array<{ id: string; block_id: string; position: string; is_reference: number }>
-    const byBlock = new Map(rows.map(r => [r.block_id, r]))
-    let start = 0
-    let end = 0
-    const alike = (x: DocumentEntry, y: DocumentEntry) => x.b === y.b && (x.r ?? 0) === (y.r ?? 0)
-    while (start < visible.length && start < target.length && alike(present(visible[start]), present(target[start]))) start++
-    while (end < visible.length - start && end < target.length - start && alike(present(visible[visible.length - 1 - end]), present(target[target.length - 1 - end]))) end++
-    const lo = start > 0 ? present(byBlock.get(present(visible[start - 1]).b)).position : null
-    let hi = end > 0 ? present(byBlock.get(present(visible[visible.length - end]).b)).position : null
-    // A place the document's list leaves out, between the two: the keys stop short of it.
-    const shown = new Set(visible.map(e => e.b))
-    for (const r of rows) {
-      if (shown.has(r.block_id) || (lo !== null && r.position <= lo)) continue
-      if (hi === null || r.position < hi) hi = r.position
-    }
-    const middle = target.slice(start, target.length - end)
-    const keep = new Set([...wanted, ...stays])
-    for (const e of visible.slice(start, visible.length - end)) {
-      if (!keep.has(e.b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(present(byBlock.get(e.b)).id)
-    }
-    let keys: string[]
-    try {
-      keys = generateNKeysBetween(lo, hi, middle.length)
-    } catch {
-      // why: neighbours the index holds out of order have no keys between them; the whole list is written again, which gives every row a fresh key.
-      return this.writeWhole(pid, target, byBlock, now, stays) ?? (waiting ? 'waiting' : 'written')
-    }
-    middle.forEach((e, i) => {
-      const had = byBlock.get(e.b)
-      const ref = e.r === 1 ? 1 : 0
-      if (had === undefined) {
-        statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, present(keys[i]), now, ref)
-      } else if (had.position !== keys[i] || had.is_reference !== ref) {
-        statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(present(keys[i]), ref, had.id)
-      }
-    })
-    this.inDateOrder(parent)
-    return waiting ? 'waiting' : 'written'
-  }
-
-  /** The Calendar's, a year's or a month's list in date order, its places the files leave out among them. */
-  private inDateOrder(parent: string): void {
-    const depth = parent === DAYS_BLOCK_ID ? 0 : this.reader.calendarDepth(parent)
-    if (depth !== null && depth < 3) sortCalendar(this.db, [{ parentId: parent, depth: depth + 1 }])
+    this.lists.end()
+    return { lists, waiting }
   }
 
   /**
@@ -888,32 +804,7 @@ export class Applier {
   private redated(id: string, was: string, to: string): void {
     if ([1, 2, 3].every(depth => calendarOrder(depth, was) === calendarOrder(depth, to))) return
     const parents = statement(this.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true }).all(id) as string[]
-    for (const parent of parents) this.inDateOrder(parent)
-  }
-
-  /** Every place of a list written again, in order, each keeping its id; the places the document's list leaves out after them. */
-  private writeWhole(
-    pid: string | null,
-    target: readonly DocumentEntry[],
-    byBlock: ReadonlyMap<string, { id: string; position: string; is_reference: number }>,
-    now: number,
-    stays: ReadonlySet<string>,
-  ): null {
-    const db = this.db
-    const keep = new Set(target.map(e => e.b))
-    const visible = new Set(this.reader.list(pid ?? DOCUMENT_ROOTS).map(e => e.b))
-    for (const [b, row] of byBlock) if (visible.has(b) && !keep.has(b) && !stays.has(b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(row.id)
-    const left = [...byBlock].filter(([b]) => (!visible.has(b) || stays.has(b)) && !keep.has(b)).sort(([, x], [, y]) => (x.position < y.position ? -1 : 1))
-    const keys = generateNKeysBetween(null, null, target.length + left.length)
-    target.forEach((e, i) => {
-      const had = byBlock.get(e.b)
-      const ref = e.r === 1 ? 1 : 0
-      if (had === undefined) statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, present(keys[i]), now, ref)
-      else statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(present(keys[i]), ref, had.id)
-    })
-    left.forEach(([, row], i) => statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(present(keys[target.length + i]), row.id))
-    this.inDateOrder(pid ?? DOCUMENT_ROOTS)
-    return null
+    for (const parent of parents) inDateOrder(this.db, this.reader, parent)
   }
 
   /** The Library's place, by the record's mark: at its place in the order pages were made. */

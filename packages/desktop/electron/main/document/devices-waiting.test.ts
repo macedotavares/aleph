@@ -11,7 +11,7 @@ import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import { listIn } from './doc-read.js'
 import { WorkspaceDocument } from './document.js'
-import { withWaiting } from './translator.js'
+import { withWaiting } from './list-set.js'
 import type { DocumentRecord } from './folder.js'
 import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 

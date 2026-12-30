@@ -97,6 +97,15 @@ export class Touched {
     return ids
   }
 
+  /** The lists of the rows `owns` names among those whose list changed since the last drain, in id order: read and cleared. The others stay. */
+  drainListsOf(owns: (id: string) => boolean): string[] {
+    if (!this.installed) return []
+    const ids = (this.db.prepare(`SELECT id FROM temp.${LISTS} ORDER BY id`).pluck().all() as string[]).filter(owns)
+    const drop = this.db.prepare(`DELETE FROM temp.${LISTS} WHERE id = ?`)
+    for (const id of ids) drop.run(id)
+    return ids
+  }
+
   /** Runs `fn`, whose writes of a shared row's text and of its rows are the document's own: the triggers record none of them. */
   passing<T>(fn: () => T): T {
     if (!this.installed) return fn()

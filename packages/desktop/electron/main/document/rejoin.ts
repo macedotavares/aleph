@@ -27,7 +27,8 @@ import { type TakeImported, type TakeImportJob, type TakingRecord } from './take
 import { deviceNameOf } from './take-line.js'
 import { awaitRejoined } from './rejoined-mark.js'
 import { mergeList, mergeRecord, mergeRows, sameRecord } from './three-way.js'
-import { listOf, setList, writeRecord, writeSettings, type Beside } from './translator.js'
+import { listOf, setList } from './list-set.js'
+import { writeRecord, writeSettings, type Beside } from './translator.js'
 import { olderLineage, type Lineage } from './lineage.js'
 import { askAway } from '../workspace-folder.js'
 

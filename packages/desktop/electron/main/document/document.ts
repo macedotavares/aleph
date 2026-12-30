@@ -56,6 +56,7 @@ import { importedSpans, unheardLogs, type TakingRecord } from './take-import.js'
 import { keepWaiting, readWaiting, type Waiting } from './waiting.js'
 import { deviceNameOf, idsLeft, idsNamed, unheardDevices, type TakeProgress } from './take-line.js'
 import { seedBuckets, seedPlan, Translator, type Beside, type SeedPlan } from './translator.js'
+import { WorkspaceReading } from './workspace-reading.js'
 import { DocumentTriggers, joinChanges, type DocumentChanges } from './triggers.js'
 import type { Held } from './role.js'
 
@@ -183,11 +184,11 @@ export class WorkspaceDocument {
   readonly identity: DeviceIdentity
   readonly store: BucketStore
   readonly folder: DocumentFolder
-  private triggers: DocumentTriggers
-  private reader: DocumentReader
-  private translator: Translator
-  private applier: Applier
-  private repairs: Repairs
+  private triggers!: DocumentTriggers
+  private reader!: DocumentReader
+  private translator!: Translator
+  private applier!: Applier
+  private repairs!: Repairs
   /** Lists left waiting for a block another import brings, read again at each take, and the blocks they wait for (#111). */
   private waiting: Waiting
   private readonly later: Later
@@ -230,12 +231,16 @@ export class WorkspaceDocument {
     this.identity = deviceIdentity(opts.dir)
     this.store = new BucketStore(join(opts.dir, DOCUMENT_DB), newPeer())
     this.folder = new DocumentFolder(opts.folder, this.identity.id)
+    this.connect(db)
+    this.waiting = readWaiting(this.store)
+  }
+
+  private connect(db: Database): void {
     this.reader = new DocumentReader(db)
-    this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
+    this.translator = new Translator(db, this.store, new WorkspaceReading(db, this.store, this.reader), this.identity.id, this.now)
     this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
     this.repairs = new Repairs(db, this.store, this.identity.id, this.now)
     this.triggers = new DocumentTriggers(db)
-    this.waiting = readWaiting(this.store)
   }
 
   /**
@@ -356,11 +361,7 @@ export class WorkspaceDocument {
     // record stays for the next open (part 8c).
     this.store.takeBack()
     this.endLanding()
-    this.reader = new DocumentReader(db)
-    this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
-    this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
-    this.repairs = new Repairs(db, this.store, this.identity.id, this.now)
-    this.triggers = new DocumentTriggers(db)
+    this.connect(db)
     try {
       this.triggers.install()
       if (intoIndex && this.seeding === null) this.intoIndex()
