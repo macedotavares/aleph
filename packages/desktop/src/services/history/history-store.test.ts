@@ -388,7 +388,7 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'parent-a', 'a0', false, false],
+        args: ['p1', 'parent-a', 'a0', false, false, {}, true],
       })
     })
 
@@ -408,12 +408,12 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'parent-a', 'a0', false, false, { unfill: 'tok-1' }],
+        args: ['p1', 'parent-a', 'a0', false, false, { unfill: 'tok-1' }, true],
       })
       await historyStore.redo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'parent-b', 'b0', false, false, { fill: 'tok-1' }],
+        args: ['p1', 'parent-b', 'b0', false, false, { fill: 'tok-1' }, true],
       })
     })
 
@@ -490,7 +490,7 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'parent-a', 'a0', true, false],
+        args: ['p1', 'parent-a', 'a0', true, false, {}, true],
       })
     })
 
@@ -507,12 +507,12 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', LIBRARY_BLOCK_ID, 'a0', false, true],
+        args: ['p1', LIBRARY_BLOCK_ID, 'a0', false, true, {}, true],
       })
       await historyStore.redo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'home', 'b0', false, false],
+        args: ['p1', 'home', 'b0', false, false, {}, true],
       })
     })
 

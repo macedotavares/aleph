@@ -807,9 +807,9 @@ export function useRowGestures(
       await historyStore.batch(
         'shift-tab',
         async () => {
+          // A wrapper the row leaves empty, the move turns back into its node's clone (`unwrapEmptied`).
           await recordMovePlacement(rowKey, parentBlockId, placement.position, grandparentBlockId, newPosition)
           await holdRowsAt(grandparentBlockId, [item.block.id], { after: parentBlockId })
-          await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
         },
         item.block.id,
       )

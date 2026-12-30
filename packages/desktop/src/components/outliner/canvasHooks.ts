@@ -34,7 +34,6 @@ import {
   recordMovePlacement,
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
-import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 import { IS_MAC, isMacContextClick, isModKey, typesCharacter } from '../../lib/keys.js'
 import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
 import { rememberCopied } from '../../lib/plain-paste.js'
@@ -770,7 +769,6 @@ export function useSelectionActions(
       // goes after it and the run keeps its order.
       const lastLanded = new Map<string, string>()
       const lastHeld = new Map<string, string>()
-      const emptied: Array<{ parentId: string; parentPlacementId: string; grandparentId: string }> = []
       const lists = listCache()
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-outdent', async () => {
@@ -799,16 +797,9 @@ export function useSelectionActions(
             lastHeld.set(parentId, own.block.id)
             lastLanded.set(parentId, position)
             touched.add(parentId).add(grandparentId)
-            emptied.push({ parentId, parentPlacementId, grandparentId })
           }
-          // A sole-link wrapper left with no children goes back to being a
-          // clone, as after a single Shift+Tab.
-          const seen = new Set<string>()
-          for (const e of emptied) {
-            if (seen.has(e.parentId)) continue
-            seen.add(e.parentId)
-            await maybeCollapseWrapper(e.parentId, e.parentPlacementId, e.grandparentId, bump)
-          }
+          // A wrapper left with no rows, its last move turned back into a
+          // clone of its node (`unwrapEmptied`), as after a single Shift+Tab.
         })
         bump()
       })

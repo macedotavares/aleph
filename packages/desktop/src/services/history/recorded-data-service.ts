@@ -280,8 +280,9 @@ export class RecordedLocalDataService implements LocalDataService {
     undoingPromotion?: boolean,
     restoringLibrary?: boolean,
     fill?: MoveFill,
+    asRecorded?: boolean,
   ) {
-    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill)
+    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill, asRecorded)
   }
   // Recorded at the key by `editAtKey` (../outline-edit.ts), which knows the step.
   applyOutlineEdit(edit: OutlineEdit) {

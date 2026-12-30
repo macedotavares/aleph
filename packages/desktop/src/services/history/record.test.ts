@@ -80,7 +80,7 @@ const kinds = () => ran.map(([command]) => command['kind'])
 
 describe('a move', () => {
   it('under a new parent carries one fill token, sent and recorded', async () => {
-    method('movePlacement')
+    method('movePlacement', { id: 'p', blockId: 'b', parentId: 'two', position: 'a1' })
     await recordMovePlacement('p', 'one', 'a0', 'two', 'a1')
     const sent: unknown[] = call('movePlacement').mock.calls[0] ?? []
     expect(sent.slice(0, 3)).toEqual(['p', 'two', 'a1'])
@@ -90,10 +90,32 @@ describe('a move', () => {
   })
 
   it('within one parent carries none', async () => {
-    method('movePlacement')
+    method('movePlacement', { id: 'p', blockId: 'b', parentId: 'one', position: 'a2' })
     await recordMovePlacement('p', 'one', 'a0', 'one', 'a2')
     expect(call('movePlacement').mock.calls[0]?.[5]).toEqual({})
     expect(ran[0]?.[0]).not.toHaveProperty('fill')
+  })
+
+  // The move left a wrapper empty, which the main process turned back into
+  // its node's clone (backlog #2286): one step, the turn after the move, so
+  // its undo makes the wrapper again before the row goes back into it.
+  it('that left a wrapper empty is recorded with the turn after it, as one step', async () => {
+    const removed = { blockId: 'w' }
+    const unwrapped = { placementId: 'pw', wrapperId: 'w', canonicalId: 'node', newPlacementId: 'pn', removed }
+    method('movePlacement', { id: 'p', blockId: 'b', parentId: 'two', position: 'a1', unwrapped })
+    const recorded = vi.spyOn(historyStore, 'record').mockImplementation(() => {})
+    await recordMovePlacement('p', 'w', 'a0', 'two', 'a1')
+    expect(ran).toEqual([])
+    expect(recorded.mock.calls[0]?.[1].map((c) => c.kind)).toEqual(['movePlacement', 'convertToClone'])
+    expect(recorded.mock.calls[0]?.[1][1]).toEqual({
+      kind: 'convertToClone',
+      containerPlacementId: 'pw',
+      containerBlockId: 'w',
+      referencedBlockId: 'node',
+      newPlacementId: 'pn',
+      newPlacementWasCreated: true,
+      removed,
+    })
   })
 })
 

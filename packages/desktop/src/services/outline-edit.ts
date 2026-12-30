@@ -8,6 +8,7 @@ import { contentKind, FORMULA_KIND, isLongWriteCancelled, restoredOwnLists, text
 import type { EditLanding } from '../contexts/DataVersion.js'
 import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit, bridgeShownList } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
+import { unwrappedCommand } from './history/record.js'
 import type { Command, ReplayExtras } from './history/types.js'
 import { rawLocalDataService } from './local-data-service.js'
 import { heldRows } from './held-rows.js'
@@ -101,6 +102,7 @@ export function editAtKey(made: AtKey): boolean {
     // What only the main process knew goes into the step: a tick's mapped
     // fields as they were (T9), a wrapper gone for good as it was, and what
     // a text's labels changed (backlog #1837), which their undo puts back.
+    const unwrapped: Array<[Command, Command]> = []
     answer.receipts.forEach((receipt, i) => {
       const command = step?.commands[i]
       if (command?.kind === 'updateBlock') command.labels = [...(command.labels ?? []), ...textOpLabels(receipt)]
@@ -108,7 +110,14 @@ export function editAtKey(made: AtKey): boolean {
       if (command?.kind === 'setTaskState' && 'fields' in receipt && receipt.fields.length > 0) command.fields = receipt.fields
       if (command?.kind === 'setFieldOnBlocks' && 'rows' in receipt) command.receipt = receipt
       if (command?.kind === 'convertToClone' && 'placement' in receipt) command.removed = receipt
+      // A wrapper a move left empty, which no op of the edit turned: the
+      // main process turned it back into its node's clone, and the step
+      // keeps that after the move, for its undo to make the wrapper again.
+      if (command?.kind !== 'movePlacement' || !('wrapperId' in receipt)) return
+      heldRows.swapped(receipt.wrapperId, receipt.canonicalId)
+      unwrapped.push([command, unwrappedCommand(receipt)])
     })
+    for (const [move, unwrap] of unwrapped) step?.commands.splice(step.commands.indexOf(move) + 1, 0, unwrap)
   }, () => {
     if (step !== null) historyStore.dropStep(step)
   })
@@ -138,7 +147,8 @@ export function replayAtKey(
   for (const [key, list] of under ?? []) lists.set(key, [...list])
   const seq = bridgeLandEdit(ops, lists, { made: rows, ...(under !== undefined ? { keep: [...under.keys()] } : {}) })
   if (seq === null) return false
-  send({ ops }, seq, primaryBlockId, answered, refused)
+  // As the step recorded it: a wrapper its moves empty stays, as the step holds its unwrap as an op of its own.
+  send({ ops, asRecorded: true }, seq, primaryBlockId, answered, refused)
   return true
 }
 

@@ -10,8 +10,10 @@ import {
   CODE_KIND,
   formatOrgLink,
   labelOf,
+  FAVORITES_BLOCK_ID,
   type ConvertedToClone,
   type BlockWithPlacement,
+  type Unwrapped,
   present,
   now as clockNow,
 } from '@aleph/shared'
@@ -19,14 +21,13 @@ import { PROPERTIES_BLOCK_ID, flattenOrgLabel } from '@aleph/org'
 import { AppError, blockOfColumns, toBlock, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { countOr, rawGet, pluckGet, requireRow } from './sql-rows.js'
-import { isInsideItself } from './placement-edits.js'
 import { otherPlaces, countBlockMentions, batchUnlistedPlacements, isClonePlacement } from './complete-rows.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { reconcileTagFields } from './typed-field-rows.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { takeAwayForGood } from './taken-rows.js'
 import { placesOutsideLibrary, livenessOf, reconcileLibraryFiling } from './library-filing.js'
-import { fieldCount } from './node-places.js'
+import { fieldCount, standsBelow } from './node-places.js'
 import { bareRow, bareRowButTrashed } from './removed-rows.js'
 
 // --- clone conversion ------------------------------------------------------
@@ -107,7 +108,7 @@ export function cloneTarget(ctx: Ctx, parentId: string | null, containerBlockId:
   // included, would place that block inside itself: cut off from every
   // root, as a move into itself would be (`movePlacement` refuses it the
   // same way). The row stays a block holding the link, as 1c's rows do.
-  if (parentId !== null && isInsideItself(ctx.db, referencedBlockId, parentId)) {
+  if (parentId !== null && standsBelow(ctx.db, parentId, referencedBlockId)) {
     throw AppError.invalidInput('a block cannot be placed inside itself')
   }
 
@@ -319,6 +320,46 @@ export function convertToClone(
     tags: [],
     ancestors: [],
     removed,
+  }
+}
+
+/**
+ * A wrapper whose last row has left, turned back into a clone of its node
+ * (docs/plans/exact-clones.md, "A wrapper folding back"): `blockId` is the
+ * parent a row just left, with its text and kind as the move read them.
+ * Every move of a row goes through `movePlacement`, which asks this, so a
+ * move of any kind (a gesture's, an outline edit's, a connection's) leaves
+ * no wrapper empty: one left empty kept two places, its heading filed in the
+ * Library and a link line where it stood, and answered no click until the
+ * caret left its row elsewhere (backlog #2286). A block that isn't one link
+ * alone, still holds a live row, or that the conversion refuses (it stands
+ * elsewhere too, holds a note, its node is in no other place) stays as it
+ * is. Null when nothing turned.
+ */
+export function unwrapEmptied(ctx: Ctx, blockId: string, content: string | null, kind: string | null): Unwrapped | null {
+  if (content === null || kind !== null) return null
+  const target = soleLinkTarget(content.trim())
+  if (target === null || target === blockId) return null
+  const left = statement(
+    ctx.db,
+    'SELECT EXISTS (SELECT 1 FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)) OR EXISTS (SELECT 1 FROM trash WHERE block_id = ?)',
+    { pluck: true },
+  ).get(blockId, blockId)
+  if (left === 1) return null
+  // Its place outside the Library and Favorites: a wrapper stands in one.
+  const places = statement(ctx.db, 'SELECT id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id NOT IN (?, ?)', { pluck: true }).all(
+    blockId,
+    LIBRARY_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
+  ) as string[]
+  const placementId = places[0]
+  if (placementId === undefined || places.length > 1) return null
+  try {
+    const made = convertToClone(ctx, placementId, target)
+    return { placementId, wrapperId: blockId, canonicalId: made.block.id, newPlacementId: made.placement.id, removed: made.removed }
+  } catch (e) {
+    if (e instanceof AppError) return null // why: refused by the conversion's guards, the row stays a link
+    throw e
   }
 }
 
