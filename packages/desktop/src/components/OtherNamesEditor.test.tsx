@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { present } from '@aleph/shared'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
+import { handOver } from '../lib/hand-over.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
 
 /** The reads not answered yet, and the lists of names saved. */
@@ -107,5 +108,42 @@ describe('a change made before the last one is read', () => {
     await answerReads()
     expect(service.held).toEqual(['Clarinha', 'Clara Nogueira'])
     expect(service.saved).toHaveLength(2)
+  })
+})
+
+// Backlog #2297: the window can go with the caret still in a line.
+describe('the window going', () => {
+  const opened = async () => {
+    render(
+      <DataVersionProvider>
+        <OtherNamesEditor blockId="clara" anchorEl={document.body} onClose={() => {}} />
+      </DataVersionProvider>,
+    )
+    await answerReads()
+  }
+  const going = async () => {
+    const gone = handOver()
+    await answerReads()
+    await act(() => gone)
+  }
+
+  it('saves a name typed and not entered, once', async () => {
+    await opened()
+    fireEvent.change(screen.getByLabelText('Add another name'), { target: { value: 'Clara Nogueira' } })
+    await going()
+    expect(service.saved).toEqual([['Clar', 'Clara Nogueira']])
+  })
+
+  it('saves a name edited in place, once', async () => {
+    await opened()
+    fireEvent.change(screen.getByLabelText('Other name'), { target: { value: 'Clarinha' } })
+    await going()
+    expect(service.saved).toEqual([['Clarinha']])
+  })
+
+  it('writes nothing with nothing typed', async () => {
+    await opened()
+    await going()
+    expect(service.saved).toEqual([])
   })
 })

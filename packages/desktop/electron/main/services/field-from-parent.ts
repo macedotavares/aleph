@@ -15,7 +15,7 @@
 // again. An undo's move back fills nothing.
 
 import { createHash } from 'node:crypto'
-import { newBlockId, picksNodes, readValuesMode, type MoveFill, type Placement, type PrimitiveType, present, now as clockNow } from '@aleph/shared'
+import { newBlockId, picksNodes, readValuesMode, type MoveFill, type MovedPlacement, type PrimitiveType, present, now as clockNow } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -99,6 +99,8 @@ export function unfillOnMove(ctx: Ctx, blockId: string, token: string): void {
  * A move made the main process's way (`move_placement`), with its fill or
  * its fill taken away, in one transaction: `fill` on a gesture's move,
  * `unfill` on an undo's move back. A move within one parent fills nothing.
+ * `asRecorded`: an undo's or a redo's, which turns no wrapper it empties
+ * back into a clone, as its step holds that as a step of its own.
  */
 export function moveFilling(
   ctx: Ctx,
@@ -108,13 +110,14 @@ export function moveFilling(
   undoingPromotion: boolean,
   restoringLibrary: boolean,
   fill: MoveFill,
-): Placement {
-  return ctx.db.transaction((): Placement => {
+  asRecorded = false,
+): MovedPlacement {
+  return ctx.db.transaction((): MovedPlacement => {
     const before = statement(ctx.db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
       | { block_id: string; parent_id: string | null }
       | undefined
     if (before !== undefined && fill.unfill !== undefined) unfillOnMove(ctx, before.block_id, fill.unfill)
-    const placed = movePlacement(ctx, placementId, parentId, position, undoingPromotion, restoringLibrary)
+    const placed = movePlacement(ctx, placementId, parentId, position, undoingPromotion, restoringLibrary, asRecorded ? 'keep' : undefined)
     if (before !== undefined && fill.fill !== undefined && placed.parentId !== before.parent_id) {
       fillOnMove(ctx, before.block_id, placed.parentId, fill.fill)
     }

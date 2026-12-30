@@ -18,6 +18,7 @@ import { SETTINGS } from '../../lib/settings-catalog.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { usePutTipsBack } from '../../hooks/usePutTipsBack.js'
+import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 
 // Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
 // own name and emoji, kept in `.aleph/settings.json` in its folder and
@@ -143,15 +144,13 @@ export function WorkspaceSettingsSection({ onClose }: { onClose: () => void }) {
     }
   }, [])
 
-  // A name typed renames the folder with it. Enter on a name whose folder another folder blocked asks again, once the other is moved away.
-  const commitName = (again = false) => {
-    const name = draft.trim()
-    if (name === (settings.name ?? '') && !(again && notice?.taken === true)) return
+  // A name typed renames the folder with it.
+  const rename = (name: string) => {
     const wanted = name === '' ? null : name
     setNotice(null)
     // The window starts over when the folder is renamed, so the name asked for is kept first (`lib/renamed-folder.ts`).
     askedForFolder(wanted === null ? null : folderNameFor(wanted))
-    void renameWorkspace(wanted).then(async (result) => {
+    return renameWorkspace(wanted).then(async (result) => {
       if (result === null) {
         askedForFolder(null)
         await update({ name: wanted })
@@ -161,6 +160,11 @@ export function WorkspaceSettingsSection({ onClose }: { onClose: () => void }) {
       const words = renameNotice(result, wanted === null ? null : folderNameFor(wanted), folder)
       setNotice(words === null ? null : { words, taken: result.why === 'taken' })
     })
+  }
+  const commit = useSaveOnLeave({ draft, stored: settings.name ?? '', save: rename })
+  // Enter on a name whose folder another folder blocked asks again, once the other is moved away.
+  const commitName = (enter = false) => {
+    void commit(enter && notice?.taken === true)
   }
   return (
     <SettingsPage>

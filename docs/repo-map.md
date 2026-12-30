@@ -9,37 +9,37 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1152, most imported first.
+Showing 50 of 1160, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 290 files
 - `now` (function) packages/shared/src/clock.ts, 135 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 98 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 47 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
-- `Block` (interface) packages/shared/src/types/block.ts, 39 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 38 files
+- `Block` (interface) packages/shared/src/types/block.ts, 40 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
+- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 29 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
-- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 28 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
-- `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
+- `BlockKind` (type) packages/shared/src/types/block.ts, 26 files
+- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 25 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
-- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
@@ -147,18 +147,18 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2290, most imported first.
+Showing 60 of 2296, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 178 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 177 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 180 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 179 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 64 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 18 files
+- `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
-- `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
@@ -194,8 +194,8 @@ Showing 60 of 2290, most imported first.
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
+- `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
-- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 8 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 8 files
@@ -216,7 +216,7 @@ Showing 60 of 2456, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 60 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 61 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files

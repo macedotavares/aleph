@@ -123,6 +123,9 @@ test('Backspace beside a file in a page title selects it first, then takes it ou
   const { page } = ws
   const pic = chip(page, 'pic.png')
   await pic.click()
+  // The image opens past the wait a double press takes: an Escape before it
+  // would be the chip's, and the next would take the caret out of the title.
+  await expect(viewer(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(viewer(page)).toHaveCount(0)
   await page.keyboard.press('Escape')

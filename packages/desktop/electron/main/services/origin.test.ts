@@ -82,6 +82,12 @@ describe('where a block came from', () => {
     expect(originOf(yours)).toEqual({ origin: null, changed_by: null })
   })
 
+  it('takes a row Claude wrote under its client’s own name for its own (#2283)', () => {
+    const id = made({ ...claude(), actor: 'local-agent-mode-aleph-dev' }, 'Written before')
+    updateBlock(claude(), id, 'Rewritten by Claude', null)
+    expect(originOf(id)).toEqual({ origin: 'mcp local-agent-mode-aleph-dev', changed_by: null })
+  })
+
   it('is written after the times and read back by a load', () => {
     const theirs = made(claude(), 'Written by Claude')
     updateBlock(you(), theirs, 'Edited by you', null)

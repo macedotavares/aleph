@@ -8,9 +8,9 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type FieldOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type SetFieldReceipt, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, now } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type FieldOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type SetFieldReceipt, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, type Unwrapped, now } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
-import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import { createBlock, setBlockNote } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
 import { statement } from '../db/statements.js'
@@ -26,7 +26,7 @@ import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { setFieldOnBlocksSteps, undoSetFieldOnBlocksSteps } from './selection-fields.js'
 import { copyRowsAt } from './paste-rows.js'
 import { makeDrawnCopy } from './drawn-template.js'
-import { setBlockKind } from './search.js'
+import { writeTextOfKind } from './typed-formula.js'
 import { deferredAsTheyStand, takeRelabelReceipt } from './labels.js'
 import { restoreTaskFields, setTaskState } from './task-state.js'
 
@@ -70,9 +70,10 @@ export function outlineEditSteps(ctx: Ctx, edit: OutlineEdit): WriteSteps<Outlin
   function* steps(): Generator<number, OutlineEditAnswer, void> {
     const receipts: OutlineEditAnswer['receipts'] = []
     const labelsWaitAgain = deferredAsTheyStand(ctx.db)
+    const kept = keptWrappers(edit)
     try {
       for (const op of edit.ops) {
-        receipts.push(applyOp(ctx, op))
+        receipts.push(applyOp(ctx, op, kept))
         yield receipts.length
       }
     } catch (err) {
@@ -114,10 +115,11 @@ export function previewOutlineEdit(ctx: Ctx, edit: OutlineEdit, parentIds: Array
   // where it will stay (docs/plans/field-from-parent.md).
   const ahead = withFillTokens(edit, () => 'read-ahead')
   const labelsWaitAgain = deferredAsTheyStand(ctx.db)
+  const kept = keptWrappers(edit)
   return keepingOwnWrappers(ctx, () => {
     ctx.db.exec('SAVEPOINT outline_preview')
     try {
-      for (const op of ahead.ops) applyOp(quiet, op)
+      for (const op of ahead.ops) applyOp(quiet, op, kept)
       return getChildrenOf(quiet, parentIds)
     } catch {
       // why: an edit that throws is one refused, which previews as null (above).
@@ -187,8 +189,20 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
   })
 }
 
+/**
+ * The wrappers a move of `edit` leaves as they are when it empties them: the
+ * ones its own unwrap ops turn, with the ids the window made, or every one
+ * when the edit is a step replayed, which holds its unwraps as ops of its
+ * own. Any other a move empties, the move turns (`unwrapEmptied`).
+ */
+type KeptWrappers = ReadonlySet<string> | 'all'
+function keptWrappers(edit: OutlineEdit): KeptWrappers {
+  if (edit.asRecorded === true) return 'all'
+  return new Set(edit.ops.flatMap((op) => (op.kind === 'unwrap' ? [op.wrapperId] : [])))
+}
+
 /** One op, written; what its undo needs that only the main process knows, or null. */
-function applyOp(ctx: Ctx, op: OutlineOp): OutlineEditAnswer['receipts'][number] {
+function applyOp(ctx: Ctx, op: OutlineOp, kept: KeptWrappers): OutlineEditAnswer['receipts'][number] {
   if (op.kind === 'task') return applyTask(ctx, op)
   if (op.kind === 'unwrap') return applyUnwrap(ctx, op)
   if (op.kind === 'text') return applyText(ctx, op)
@@ -203,6 +217,7 @@ function applyOp(ctx: Ctx, op: OutlineOp): OutlineEditAnswer['receipts'][number]
     makeDrawnCopy(ctx, op)
     return null
   }
+  if (op.kind === 'move') return applyMove(ctx, op, kept)
   applyWrite(ctx, op)
   return null
 }
@@ -225,10 +240,8 @@ function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
   return change
 }
 
-function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp | DrawnOp | TextOp | FieldOp>): void {
+function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp | DrawnOp | TextOp | FieldOp | MoveOp>): void {
   switch (op.kind) {
-    case 'move':
-      applyMove(ctx, op); return
     case 'reify':
       applyReify(ctx, op); return
     case 'create':
@@ -334,12 +347,14 @@ function applyText(ctx: Ctx, op: TextOp): RelabelReceipt | null {
   // The row's kind changes with its text, as one write (a formula made or
   // unmade, FX2): refused whole when the row's kind moved since the window read it.
   // Its labels follow once, with the text, from the name under the kind it had (#1730).
-  if (op.rowKind !== undefined) {
-    if (kind !== op.rowKind.before) throw AppError.invalidInput(`The row's kind changed since the edit was made: ${op.blockId}`)
-    setBlockKind(ctx, op.blockId, op.rowKind.after, { labels: 'keep' })
-  }
+  if (op.rowKind !== undefined && kind !== op.rowKind.before) throw AppError.invalidInput(`The row's kind changed since the edit was made: ${op.blockId}`)
   const labels = op.keepLabels === true ? 'keep' : 'now'
-  updateBlock(ctx, op.blockId, op.content, null, { at: op.at, labels, kindBefore: kind, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
+  const after = op.rowKind === undefined ? kind : op.rowKind.after
+  writeTextOfKind(
+    ctx,
+    { id: op.blockId, text: op.content, type: null, kind: { before: kind, after } },
+    { at: op.at, labels, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) },
+  )
   // Taken here, so the answer is the one way it reaches the step.
   return takeRelabelReceipt(ctx.db, op.blockId)
 }
@@ -355,7 +370,8 @@ function applyReify(ctx: Ctx, op: ReifyOp): void {
   }
 }
 
-function applyMove(ctx: Ctx, op: MoveOp): void {
+/** The move; the wrapper it left empty and turned back into its node's clone, which its undo makes again. */
+function applyMove(ctx: Ctx, op: MoveOp, kept: KeptWrappers): Unwrapped | null {
   const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
@@ -364,7 +380,8 @@ function applyMove(ctx: Ctx, op: MoveOp): void {
   }
   // An undo's move back takes away what the move filled (./field-from-parent.ts).
   if (op.unfill !== undefined) unfillOnMove(ctx, op.blockId, op.unfill)
-  const placed = movePlacement(ctx, op.placementId, op.to.parentId, op.to.position)
+  const keep = kept === 'all' || (op.from.parentId !== null && kept.has(op.from.parentId))
+  const placed = movePlacement(ctx, op.placementId, op.to.parentId, op.to.position, false, false, keep ? 'keep' : undefined)
   if (placed.parentId !== op.to.parentId || placed.position !== op.to.position) {
     throw AppError.invalidInput(`The row went somewhere else than the edit put it: ${op.placementId}`)
   }
@@ -372,4 +389,5 @@ function applyMove(ctx: Ctx, op: MoveOp): void {
   // to fill from the row above; the window's lists take them with the
   // change set (your answer of 2026-11-16).
   if (op.fill !== undefined && op.to.parentId !== op.from.parentId) fillOnMove(ctx, op.blockId, op.to.parentId, op.fill)
+  return placed.unwrapped ?? null
 }

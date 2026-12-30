@@ -9,6 +9,8 @@
 
 import { bareKeyDefinition, calendarLabel,
   DAYS_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
   dayHeading,
   monthHeading,
   newBlockId,
@@ -51,8 +53,10 @@ import { getTagExtends } from './tag-extends.js'
 import { getTagTask } from './tag-tasks.js'
 import { setTaskState } from './task-state.js'
 import { applyOp, placementOf } from './workspace-ops.js'
+import { formulaFromText, kindOfTyped } from './typed-formula.js'
 import { placedLine, placeLinkRow } from './link-row-places.js'
-import { computedForApp, formulaOf, formulaValueForApp, inlineFormulasOf, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
+import { soleLinkTarget } from './canonical.js'
+import { computedForApp, FORMULA_PLACE, formulaInList, formulaOf, formulaValueForApp, inlineFormulasOf, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
 
 /** A tool as the MCP lists it: its name, its title, what it does, its arguments' schema, and what it touches. */
 export interface ToolDef {
@@ -74,7 +78,7 @@ How a workspace is organised:
 - A node can appear in several places. Each place shows the same node, so an edit shows in all of them. references lists a node's places, the nodes whose text mentions it, and the properties holding it as a value. To mention a node in text, write its link: [[id:<id>][<its text>]]. A node whose whole text is one link shows the linked node in that place.
 - A task is a node with a checkbox, open or done. tick marks it done; untick opens it again. add_nodes makes one with "task": "open". A tag can make every node carrying it a task.
 - A search node lists every node that matches its search, and keeps the list current. add_search_node makes one; read_search_node reads what it lists.
-- A formula is a node whose text starts with =, as in Total =SUM(ABOVE). read_node gives its value; the file holds the formula alone. A formula whose value is a list gives its items in read_node: nodes by id and text, values as text, the first 200.
+- A formula is a node whose text starts with =, or with a name and =, as in Total =SUM(ABOVE). add_nodes and edit_node make one from such a text, as typing it does. ${FORMULA_PLACE} Put ; between arguments. A task’s text stays text, since a node with a checkbox can’t be a formula. To write such a text and keep it as text, put it between ~ and ~, as code: ~=SUM(ABOVE)~. read_node gives its value, its error, or that it is still being worked out; the file holds the formula alone. A formula whose value is a list gives its items in read_node: nodes by id and text, values as text, the first 200.
 - A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone.
 - A property set by a formula works out its value for each node that has it. read_node shows the value; set_property and clear_property can’t write it. A tag can build the text of each node carrying it from the node’s properties: read_node gives such a node’s text as the tag builds it, and typed, the text written in it, which is what edit_node writes.
 
@@ -92,7 +96,7 @@ const object = (properties: Record<string, unknown>, required: string[] = []) =>
 const NODE_VALUE = { anyOf: [{ type: 'string' }, { type: 'number' }, object({ node: ID }, ['node'])] }
 const NODE = object(
   {
-    text: { type: 'string', description: 'One line. A link [[id:<id>][<text>]] mentions a node.' },
+    text: { type: 'string', description: 'One line. A link [[id:<id>][<text>]] mentions a node. A text that starts with =, or with a name and =, makes a formula: =SUM(ABOVE), or Total =SUM(ABOVE).' },
     note: { type: 'string', description: 'One line, with no links.' },
     tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, without #.' },
     properties: {
@@ -215,14 +219,14 @@ export const TOOLS: ToolDef[] = [
     name: 'add_nodes',
     title: 'Add nodes',
     description:
-      "Makes new nodes under a parent, in the order given: 'today' or a date (YYYY-MM-DD) for a day in the Calendar, or a node's id. A node with no other home the person named goes on today's day. Each new node takes its text, and may take a note, tags, properties, a checkbox and child nodes. Answers each new node's id.",
+      `Makes new nodes under a parent, in the order given: 'today' or a date (YYYY-MM-DD) for a day in the Calendar, or a node's id. A node with no other home the person named goes on today's day. Each new node takes its text, and may take a note, tags, properties, a checkbox and child nodes. A node whose text starts with =, or with a name and =, is a formula: =SUM(ABOVE), or Total =SUM(ABOVE). ${FORMULA_PLACE} Answers each new node's id; a new formula is marked calculating, and read_node gives its value.`,
     inputSchema: object({ parent: ID, nodes: { type: 'array', items: NODE }, at: AT }, ['parent', 'nodes']),
     annotations: ADD,
   },
   {
     name: 'edit_node',
     title: 'Edit a node',
-    description: "Changes a node's text, its note, or both. It changes the node in every place it appears.",
+    description: "Changes a node's text, its note, or both. It changes the node in every place it appears. A text such as =SUM(ABOVE) or Total =SUM(ABOVE) makes the node a formula, and a formula given a text with no = is plain text again.",
     inputSchema: object({ id: ID, text: { type: 'string', description: 'One line.' }, note: { type: 'string', description: 'One line, with no links; empty takes the note away.' } }, ['id']),
     annotations: WRITE,
   },
@@ -244,7 +248,7 @@ export const TOOLS: ToolDef[] = [
     name: 'set_property',
     title: 'Set a property',
     description:
-      "Gives a node a property's value: text, a number, a date as YYYY-MM-DD, one of its options by name (value), or another node by its id (node). A property holding one value has it replaced; one holding several gains it. Any node can take any property, whether or not its tags give it. A name no property has makes a new Text property holding several values, as Aleph makes one; nodes holding a key that name slugs to take it too. tags_and_properties lists the properties: use one when it fits.",
+      "Gives a node a property's value: text, a number, a date as YYYY-MM-DD, one of its options by name (value), or another node by its id (node). A property holding one value has it replaced; one holding several gains it. Any node can take any property, whether or not its tags give it. A name no property has makes a new Text property holding several values, as Aleph makes one; nodes holding a key that name slugs to take it too. tags_and_properties lists the properties: use one when it fits. In a property of text or numbers, a value that starts with = is a formula, and read_node gives its value.",
     inputSchema: object({ id: ID, property: { type: 'string' }, value: { type: ['string', 'number'] }, node: ID }, ['id', 'property']),
     annotations: WRITE,
   },
@@ -379,13 +383,13 @@ function mentionsOf(content: string): Array<{ id: string; text: string }> {
 }
 
 /** A node as an app reads it: its id, its text with links as their labels, its tags, its task, the nodes it mentions. */
-function rowOf(ctx: Ctx, row: { block: { id: string; content: string; task?: string | null } }) {
+function rowOf(ctx: Ctx, row: { block: { id: string; content: string; kind?: string | null; task?: string | null } }) {
   const tags = getBlockTags(ctx, row.block.id).map((t) => t.tag)
   const mentions = mentionsOf(row.block.content)
   return {
     id: row.block.id,
     text: shownText(ctx, row.block.id, row.block.content),
-    ...formulaOf(ctx, row.block.id),
+    ...formulaInList(ctx, row.block),
     ...(tags.length > 0 ? { tags } : {}),
     ...(row.block.task ? { task: row.block.task === 'todo' ? 'open' : row.block.task } : {}),
     ...(mentions.length > 0 ? { mentions } : {}),
@@ -637,7 +641,7 @@ function nodesAsOps(ctx: Ctx, given: unknown[], where: { parent: string; at: 'fi
       at: i === 0 ? at : { after: present(ids[i - 1]) },
       ...(typeof n['note'] === 'string' ? { note: n['note'] } : {}),
       ...(tags.length > 0 ? { tags } : {}),
-      ...(Object.keys(fields).length > 0 ? { fields } : {}),
+      ...(Object.keys(fields).length > 0 ? { fields, typed: true } : {}),
     })
     const task = n['task']
     if (task !== undefined) {
@@ -678,7 +682,7 @@ async function readNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
       id,
       ...(date !== null ? { date } : {}),
       text: date !== null ? dayText(date) : stripOrgLinks(block.content),
-      ...formulaOf(ctx, id, (node) => shownText(ctx, node, contentOf(ctx, node))),
+      ...formulaOf(ctx, block, (node) => shownText(ctx, node, contentOf(ctx, node))),
       ...(formulas.length > 0 ? { formulas } : {}),
       ...(block.note ? { note: block.note } : {}),
       ...(tags.length > 0 ? { tags } : {}),
@@ -758,8 +762,10 @@ function addNodes(ctx: Ctx, app: string, x: Args): ToolAnswer {
   // In one transaction: the nodes, then each new node whose whole text is
   // one link to a node in another place, at the top or among the children
   // (#82), made a place of that node, as the blur and the load make it (the
-  // clone rule, docs/plans/exact-clones.md).
+  // clone rule, docs/plans/exact-clones.md). Every other new node whose text
+  // makes a formula when typed is one (backlog #2282).
   const as: Ctx = { ...ctx, actor: app }
+  const formulas = new Set<string>()
   const placed = ctx.db.transaction(() => {
     const named = new Map<string, string>()
     for (const op of ops) applyOp(as, op, named)
@@ -768,11 +774,12 @@ function addNodes(ctx: Ctx, app: string, x: Args): ToolAnswer {
       if (op.op !== 'add' || op.id === undefined) continue
       const placed = placeLinkRow(as, op.id)
       if (placed !== null) out.set(op.id, placed.node)
+      else if (formulaFromText(as, op.id, op.text)) formulas.add(op.id)
     }
     return out
   })()
   const { undo, redo } = addNodesStep(ctx, top, ops, placed, { parent, at })
-  const answer = made.map((m) => (placed.has(m.id) ? { id: present(placed.get(m.id)), text: stripOrgLinks(contentOf(ctx, present(placed.get(m.id)))), newPlace: true } : m))
+  const answer = made.map((m) => (placed.has(m.id) ? { id: present(placed.get(m.id)), text: stripOrgLinks(contentOf(ctx, present(placed.get(m.id)))), newPlace: true } : { ...m, ...(formulas.has(m.id) ? { calculating: true } : {}) }))
   return { text: json({ parent: parentOf(ctx, parent), made: answer }), step: { app, label: `${app}: ${label}`, undo, redo } }
 }
 
@@ -784,8 +791,11 @@ function editNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
   const text = opt(x, 'text')
   const note = opt(x, 'note')
   if (text !== undefined) {
-    redo.push({ op: 'text', id, text })
-    undo.push({ op: 'text', id, text: block.content })
+    // The kind goes with the text, there and back, where the text makes a formula or unmakes one (backlog #2282).
+    const was = block.kind ?? null
+    const kind = kindOfTyped(ctx, id, text)
+    redo.push({ op: 'text', id, text, ...(kind === was ? {} : { kind }) })
+    undo.push({ op: 'text', id, text: block.content, ...(kind === was ? {} : { kind: was }) })
   }
   if (note !== undefined) {
     redo.push({ op: 'note', id, note })
@@ -806,7 +816,7 @@ function editNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
   if (placed === null) return { text: done.join('\n'), step: { app, label, undo, redo } }
   return {
     text: [...done, placedLine(id, placed)].join('\n'),
-    step: { app, label, undo: [{ op: 'remove', id: placed.node, from: placed.parent }, { op: 'bring-back', id }, ...undo], redo: [...redo, { op: 'clone', id }] },
+    step: { app, label, undo: [...swappedBack(placed.node, placed.parent, id), ...undo], redo: [...redo, { op: 'clone', id }] },
   }
 }
 
@@ -824,7 +834,19 @@ function moveNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
   const at = x['at'] === 'first' ? 'first' : 'last'
   const redo: WorkspaceOp[] = [{ op: 'move', id, from: was.parent_id, to, at }]
   const undo: WorkspaceOp[] = [{ op: 'move', id, from: to, to: was.parent_id, at: before === undefined ? 'first' : { after: before } }]
-  return write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, { redo, undo })
+  // A wrapper the move empties turns into its node's clone (`unwrapEmptied`): the undo takes the clone away and brings the wrapper back first.
+  const stood = db.prepare('SELECT b.content, p.parent_id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.id = ? AND p.parent_id NOT IN (?, ?)').get(was.parent_id, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as { content: string; parent_id: string } | undefined
+  const answer = write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, { redo, undo })
+  const node = stood === undefined ? null : soleLinkTarget(stood.content.trim())
+  if (node !== null && stood !== undefined && db.prepare('SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(was.parent_id) === undefined) {
+    answer.step.undo = [...swappedBack(node, stood.parent_id, was.parent_id), ...undo]
+  }
+  return answer
+}
+
+/** A row swapped for a place of `node` under `parent`, made again: the place taken away, the row brought back. */
+function swappedBack(node: string, parent: string, row: string): WorkspaceOp[] {
+  return [{ op: 'remove', id: node, from: parent }, { op: 'bring-back', id: row }]
 }
 
 function deleteNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
@@ -839,7 +861,7 @@ function propertyRedo(ctx: Ctx, x: Args, id: string, def: PropertyDefinition): W
   if (node === undefined && given === undefined) throw AppError.invalidInput('value or node is needed.')
   const value = valueFor(ctx, def, node !== undefined ? { node } : given)
   const field = def.name
-  return [typeof value === 'string' ? { op: 'field', id, field, value } : { op: 'field', id, field, ref: value.ref }]
+  return [typeof value === 'string' ? { op: 'field', id, field, value, typed: true } : { op: 'field', id, field, ref: value.ref }]
 }
 
 /** The property set_property names; a name no property has is a new Text one, as the picker makes it (backlog #3). */

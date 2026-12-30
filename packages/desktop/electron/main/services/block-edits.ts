@@ -17,6 +17,8 @@ import {
   type Block,
   type NewRowOpts,
   now as clockNow,
+  connectedAppName,
+  parseOrigin,
 } from '@aleph/shared'
 import { normalizeNote, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND } from '@aleph/org'
 import { takeDeferredLabels, deferLabels, keepRelabelReceipt, relabelRename } from './labels.js'
@@ -488,7 +490,9 @@ function markTextEdit(ctx: Ctx, id: string): void {
   const row = ctx.db.prepare('SELECT origin, changed_by FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null } | undefined
   if (row === undefined) return
   if (ctx.actor !== undefined) {
-    const own = row.origin !== null && row.origin.replace(/, edited$/, '') === `mcp ${ctx.actor}`
+    // By the name a person knows: its rows written before #2283 hold the client's own.
+    const from = row.origin === null ? null : parseOrigin(row.origin)
+    const own = from?.app !== undefined && connectedAppName(from.app) === ctx.actor
     if (!own && row.changed_by !== ctx.actor) ctx.db.prepare('UPDATE blocks SET changed_by = ? WHERE id = ?').run(ctx.actor, id)
     return
   }

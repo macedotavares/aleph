@@ -6,7 +6,7 @@
 
 import type { BlockView } from './view.js'
 import type { SearchQuery } from './search.js'
-import type { RepeatReceipt } from './block.js'
+import type { BlockKind, RepeatReceipt } from './block.js'
 import type { TaskFieldSnapshot } from './task-fields.js'
 
 /** A field's value: text (an option by its name), or a node by its ref. */
@@ -30,13 +30,28 @@ export type WorkspaceOp =
       view?: Partial<BlockView>
       /** The new row's id: a redo makes the row an undo took away again. */
       id?: string
+      /**
+       * The fields' text values are read as if typed in their cells, so one
+       * that starts with `=` makes a formula (a connection's write, backlog
+       * #2282). Left out, a text is written as text.
+       */
+      typed?: true
     }
   | { op: 'move'; id: string; from?: string; to: string; at?: At }
-  | { op: 'text'; id: string; text: string }
+  /** A row's text. `kind`: the kind the row takes with it, where the text changes it (a formula made or unmade, backlog #2282); an undo's names the one it had. */
+  | { op: 'text'; id: string; text: string; kind?: BlockKind | null }
   | { op: 'note'; id: string; note: string }
   | { op: 'query'; id: string; query: SearchQuery }
   | { op: 'tag' | 'untag'; id: string; tag: string }
-  | { op: 'field'; id: string; field: string; value?: string; ref?: string }
+  | {
+      op: 'field'
+      id: string
+      field: string
+      value?: string
+      ref?: string
+      /** The value's text is read as if typed, as an `add`'s is. */
+      typed?: true
+    }
   /**
    * Every value of the field on the row goes. A node the field alone held
    * goes to the Trash when it holds something, as a value you remove does.
