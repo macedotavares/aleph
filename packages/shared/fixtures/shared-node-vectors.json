@@ -3941,5 +3941,698 @@
       "expect": "malformed",
       "opens": true
     }
+  ],
+  "invitations": [
+    {
+      "name": "invitation",
+      "says": "Ana’s desktop invites Bea to the node, as someone who edits.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "relay": "wss://relay.example/v1/relay",
+      "node": "019b4f2a-7c00-7000-8000-000000000005",
+      "role": "edit",
+      "card_name": "Ana Lima",
+      "opens": "ok",
+      "title": "Bookshops to visit",
+      "cut": false
+    },
+    {
+      "name": "invitation-view",
+      "says": "An invitation to read the node, from Ana’s laptop.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "PKIgbEZ2nCW0ogGdsViwWmHRTvKSx3RUBiOZGbRvcXDTlGYHFbvNUmQp2pFwasv75K779LOuX1hQG+iahu+q6nIA+fiZmmRyaGyQTLQlJda+g+0D9YBzZGv7Ok6PiN8fwjLEHXdx/+9SapEDWg6KPTIxMMHkSvYDOPOXvwdLd1HI7GdEUAg1NqCeVbqmQnmD/l3yEph86ichs2JbflEJS1OoYbBqNCiRhin0nGzTdBasPn/Feln8oLvSOnwsNzTd4zVlP0BfCjlH50tmh/gGlXjm1omPwfPjDj9zEEynH1pYgQVm45qwG9AsGoIYbptyVb3jB0KKuLph0OKhCOUGn6ipT5zh8kkMfxEAsNjREKV0DJ0CUyV5YFJ0MGBHJXcQqFR6q0kvp//ywNdFqTQS6H3sqtZtbZwRFRGJctmPqbcfh8nEWKF7F3aP9ywxWNOXVkpoCZu8kI16EmYKt1K4++9xHYcZEidDn7wUO6JStfZHZHBwscDVNUTc43+04Qv9rsppWksK2cGLq4uieAtADbmxpnbS059AdQNaHsifgfxES8itaWx7n+pXR/1Lu9ffa3cIr19JvMrwm9km/AZOPIOq67+mFlqMD4jfu2/1VFNojyWNtrBv/WXHQGwIJtkJLrBNZ7TlmPuAMpyWRnprWkkh3p9BQSC2/gfayRYPpZarAgWy6pKnV4LoXPv+Ib/kmf07iNeBoElp7+VFT1E1Dao6QCxXxMCv6gsQxFglFk3OhBhn3VAaKIIFwUG8pTDn2nc3qPRKjtnXmWW8IL4Aqb/WDV2QACG/bB5C0gUcTkYAOTbgvCgCjRzDqn1ywvx8bdLBe6Q8otljs8yED+jkHo4kOLLrWwdIpTcpBWaniOK3BpDPHROuJTmktkdjJMzT+XErBITLKneV+15tKIBNbeoMrtRWEgt+hvA1h6ses6YIK7LcfRxa4oXKAyc4R854xkisgfjgEmDFhcfsaYIeNnjRnckY0kbkOA60g2MzmZqTNrWLBUsTjw1wrsIdWxOGi46jFhs2zANulWBNtX6HkbjUwOH+f4azIrl3/VUPxwVN+eqfcn5ndxfQmVlVwK2mfi6ikUptg4oYJbjZjqBiq1QjCPL/rldonnHSAHRpbOwKYSooIOHvJ66PxFPHLpAgnjKq4/tuuE3SSAgYoZVZdKyaikbOXU2ZpiUHUmos04HFoOShTXCTW1hJHT8JB7pLN4RClfWUpAWhVDKrKli7DNGOeVRc2KJRvxRm",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "3fb4bf7eecd646d755fe1af28d3d36fd014f9a865079946e9dd94da3c2bf960afb9ec8ba296094692975b0349e7aa793d21720c3c47b3441642020257f00a00e",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "f55116a4b25008f969acab4e19177e0313f9830a3fa5f0e72edc7f82a4ee78a7066148e558d70d4d6f54b649beacd8bc005dcadd16042bd4b01bb0ca406ddf0b"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "relay": "wss://relay.example/v1/relay",
+      "node": "019b4f2a-7c00-7000-8000-000000000005",
+      "role": "view",
+      "card_name": "Ana Lima",
+      "opens": "ok",
+      "title": "Bookshops to visit",
+      "cut": false
+    },
+    {
+      "name": "invitation-long-title",
+      "says": "Another program sealed a title of 235 characters over two lines, with a mark that reverses the reading direction between a space and the line break. A reader cleans it to one line of 232, shows its first 200 characters and knows that it cut.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "rkuQnTmqxFHQ0YIOiQeQFWBi80d/KdwIzrIYfWnkOing9BSOITN5+z4R15qtg9Xgr0hHMUMcmSYZPJfsAp/kuKN4/776txNHx7CNSm1x6xqHRVNVm8+jYFOspFiL0ZFVAmyFFi1crXxfXg3SAPpPe43i/SoOIKKN71e6Ie5ciQnTfQx2B9UY19Tlpchiqp7UTYrrlli8SKBNUYQZSrueoQ5CZVDCvuy93rCpCQR2RVkU6UhvoWQ2vzdurzqOQl5dhoVizYP0jNup12NvD9NGgqs05otegYTEy4FoNgsqDkrnym5J8FQmceYgBIAeVeEl0XVYxJ41lkuRWwpEQQ/kkKeM0rImU0+6n+DL+S3zI84C0M43x4OlzFx+yXQy55q8cupEwuZVdS97SP3pVuM6XCjVwsO58X2a5How1riXLF3gBOkmZnaOohdQZ6dbsfG1+kLS6LwzvsnjWH8oL+JgH00U8Vmd7kEJKgN07nKEVyOLgzZZ7nA97m7baPKBVQQTGK/8ink51th2U02KynF0hE2Ge3VNTB1ACxjffmDspUS5lDl6BRdgIoJ9U1JNwO7Q8PlVKm0cSIAZ8o64rMyf4KmyUYdKkcCphZNz/K6blUf6MDPDyT0PK1T4SKkbAWk7JRlDf/e+WYBVNtGYMjToPanaQlnc+eTmT1vFD4E7f0fdFa8elQfQW5tPpjGNcMUQ84usi6bjS9RKQie50zVacOkRCGnkN3nhwR/jEYMpQ9IVs5ze2DonNsLgUKb6fczFx6yIqHJMqpfm99UGZ9uWbWvmkbPvkr0JK1KZP0XGGLfp8yez40Wk2HbFHWE/+rCoyhZ9kPYTRtHpeli4YmvFFDs1reomU6eInr7fiLLlBf7e9vKlHeTfKn2oG/59hyzR6iwfM1StJXbSM56EhYkfsTNwBntYJFapqsVztY/wlmMs7Ru5+xmI0DknnL2GIdvzCVqrhhgrjH7FCk3Y8PSrdN6n1uLvyiYm0g9+igS5nlIND9/WkxrDjVlmnxh+03iGHt9tM0hm1LCtUf0pe+cvoTMZvNMeW09ikU10Jl3uwG/AajUDXaaq3rqb1k6oQ8ZMCiwdAWQyTvYgjPvlnB7RP1gfquIlr6sBIESfUBFWENXQ0ebg6cTH3UfhCLvRkSBxG3oxrLCGv95pnVpyDbTvtUAg+LyNo3jVmOQuCv9NdnhVqS3SfA+SQTELydIJkvywRKYjSekR6IfswEQn5To1/0SvLSX3pES+UmwbDXbs+qtxGAvK8ECi8IR77CJRZNjEFJ4cZ0WUxuMzi4FYl+/KOKKpRlQUii4Izf68dXev6NdxTgDPK81ZOWHhw5ajqbUxmKpRs0r5rrDQvw9RLoTzTBf2ieFZm8d53iu347lWepxsrXNkYx2NCHLSxXI0BIWuuChcpjt8JVbGcNUFbbHYjl/aZivcb09oTDsSkKwoOpETzRvaWaVAHhQ/5PhGgDxqmfr9xvtudUGjRqXbvY5a8Z6MyKn8jWYEwz/0nY7gRDVtogj3yNqN8gHRoG4bvDZIelcirpcUCQ==",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "3c242a1d3cc175261523a09140d37ee674ce33111576ab0a60e78ff74ccaca87f4151607fc542c5c30428cdd48bdeb489cefdb88f6442cd25027078d1e511309",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "relay": "wss://relay.example/v1/relay",
+      "node": "019b4f2a-7c00-7000-8000-000000000005",
+      "role": "edit",
+      "card_name": "Ana Lima",
+      "opens": "ok",
+      "title": "Bookshops to visit in the spring and after and after and after and after and after and after and after and after and after and after and after and after and after and after and after and after and aft",
+      "cut": true
+    },
+    {
+      "name": "invitation-other-reader",
+      "says": "Cai’s seed opens nothing of Bea’s invitation.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "cai",
+      "opens": "bad-seal"
+    },
+    {
+      "name": "invitation-device-reader",
+      "says": "The box is for Bea’s own key, so the seed of her laptop opens nothing.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea-laptop",
+      "opens": "bad-seal"
+    },
+    {
+      "name": "invitation-sealed-as-wrap",
+      "says": "A box made for Bea as a wrap of a room’s key is made (aleph-wrap-v1), which doesn’t open as an invitation’s.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "CpwxMZPv9Z+2yxFyGLrTCvYizhvTSRAibwEZPKRwa07W0PJEC926xwRGIA1i324jGa+GDX/R8o3DYH+QjJqrwA+6aAK3w7Y6h4x1/RdjvqdMxdMW2JTSnBnwL0+dysUhWRWzwQVWL9G8DZfP6tKKY8Zau/mfxPujBhxR2VSnnW9GvuPGdd+Kv7pBs33ctW3H81AomGxCrN5xe0H8d5vytWRvME4GvZxZS6a+BSC+/zYEClGUR3UrAeK0A2vx5UJdUoYJozgZhuBFqNhJkOJr9mLp/30qVIIwPpCqod3FHqdz8hW0jn9iML04nUvj8PagOFv7p3Bi4w65NqFohHQpq6WhjnbcWZZjAyVz76srMgC+fpCviXDJqt5MyHMZa3PNxag9AYyevXMpZD2rxaABTLt0I9MqQ1J+Y1YJiq5y+kLXi7MR4ch7ybxGx00xZ1+5LDdUDX6vJqZjO+RaJ6xiOaB1e8wix/eeKtyfFLI1i1tLLquAnOomoY9Cq4XH6yisqXNa+ryR54nhrRyYwsXvxuCu08T+5OQMl+t9o+NjTnmZxUjRi904wWf+o8PkAzTRUzO6VRmEEFrd9FEohTXHXoisBCAwWaWYMKxJmiRmN/Fg7Q2rYJvNS1whBr0pP9Z20g8BjplIyPTOzN719R5RqcMZNLLcOP2Z2uWXIWOE13mH6IERbD+wqt1tld2lxIov3gd4dT//tsQSxUuMoyd7s5EMR4Ajz6pktA3q6lMYwQA+pQFVo26f2CEN+0H8qgi4N/kMpWY35oiRjcDv+toOeLLmzqgj+veaMW1kPW284w0VsLheFMPBdXrqKHRJoLzMPv1AVyBV+kpcx+tlKae3Yv2cNX9tTwuSCw2+BHfXSA+G0IeBuhtQaxr66taiM3b88Pv8EPzgkKFJyXc3X2uDIve+ToeXh4igsgCanficO9QMeml09HaVOtTltjgIXrw8SdaWCitL4N8meReXFxTsVza3X4ojsFAcK1yzMGWFH9SQ8AcE5Yh0lAtrFG7WLm4kyAEGsLA7uWdz2E+wTefeulskG64RioKXUP/6Ool1joELvfugrJQrkOX2tcLGSJ5OeVBRtazgvjEfq1T3YFjHJfewEM+gmZgl8rmxlOVVoq8nT+MoMD454TfC4NJTKWSuFIR8WrCV/UIuUm4WIViWP1MTxhawOvEbDkAFXM3qpu058aAibBPXcw9nHO4DW5T9+oMeeKLiDFuanf9p/GKou9Yd2PCgsyN68b+7",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "570e4c22d23e373fe5036467014ad1102754c89be78f4bceaab7dfbe23728b1a205a86e7c12b95d40f35b5d59c9389aff774eae5af9579c2304459d8fd062401",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "opens": "bad-seal"
+    },
+    {
+      "name": "invitation-largest",
+      "says": "A sealed member of 4,096 bytes, the most an inbox takes. Its bytes are no box, so the check passes and nothing opens.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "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",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "bbe96e0c028556d4762bb1508ab2eaa5850581a7e98f32cc30fb84190fdb5d4e58798e8bb0ee967b2dc214c71002373d1b349856c47b2c4300e0b8fc2f910902",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "opens": "bad-seal"
+    },
+    {
+      "name": "invitation-bad-content",
+      "says": "A box that holds a role of its own.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "pev1t88tF/iwsPrzye6wzV9An6XcXJbCy6hsx4TnB3gCVGA9f3utGMGwDqh8xx8GoTO5bAYKasj+ePZhRk4VXXTCl1sWJ93mSgdWla3dNnx21qeAIALr+dgiQwh72t0c4y+/T6zr/eO2nhrLKrtrIOFt/0XKXYGF9+m2SfxTviWBYMAHYy5QW+57IGBrB1sorSkGEY118uuCAlA852bnf8d3jSpnaOnFu9iaXMtozdRsDwhl2NPLc6VJyXxiASfLRy0O2L+0qvfoBxrO4oD3db1iBbtbcj78O03vfYWmfTkosdGUlSEKsCmEkxpUGLPF7zC1yJQpb1PopAgKlbOzm4Jy3zVPJ57GpyXFMbzuH2tLpqVJWZB3NyQp+aterSD5NHsmU4/Nif9Ow7oSP7MJ22upp0fkYIAz0oLL94mvnNc/r0gAAjqdH+nxrZV5p2AcKzHL7UXkV8NXQ3GhSBjMIKyoZ6qwWVJj72WmLA/AfONX2wKoTJkr0lma1rL7buvezZ3FvSzWKguvOwnchJC+qUFzPlqjlAGevpjygwfjv7OC/fhByb8LS3ZQydpNJGvGwS/QeR0FW355+B8XHSXvZYv/WFofe5N2u4nshq7J2W/QV3VjgjFyDehKCNyCaGMUjPLQfX0iqH64r7iEryDDgBZBRVxqxD20pyA+4ckzubhZj9SooMn6oZRawpByaep41538MqXhPqGaROup1hWY17ozRUxdsWL4jwtzgqFKkIURLAWGpi69/GiLX8oMXLpHvmnVafTSZ3I46+WLBWmh1xORKdi1DlKwotJk5VDR5zt2CMra/PizbiggKvCxIwF+0KXhpCqIGtn1tZcfJA2q1zFen3dMznh5zlrOd/H0zahZxlwZSFtlC/SywTsAhsdoStAChA68YRwTY4YaZTe0tTmkc+5dC/JS5PA55wWhvIofp3YPfVh9+ITI3ar+IPI865eA1+SqaeTQ0oUPF/UwKIG/HNWP8Gm3k/OZ8Xmjoct6GVnxK07j/rYnbJmuf77FLnF+E/Eu5UzqyzJPkjMQnciVEhpD/crXMEn1yFgikQ/lflPsWiWPsHNM+R0gy0UHjFoijnsaRpn1+fWLzBY42Xljhgj3wAiTqS1IG3zMeB2VSj+VoxXwRu9uFLlCZe9hxP/yoN5LHQdSZZiFHkDsL5OdC5fa5usFXgkQ9pqRyRwFkTAWiCHxcKo6nAs1Obzu6Xldhu2FDbSx5p4M/sbkUzvU5868MxTRuzqsvg==",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "940c495c6415a0534daa7e5e8cd28166b722486fa3fe3f81164041c3e74dd52c55a4b8612b25dbff9cef5c241bc1b2d6c782ca23afcc10211e972d4dcd84110b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "opens": "bad-content"
+    },
+    {
+      "name": "invitation-with-secret",
+      "says": "A box whose relay’s address carries a query, where a link’s secret would travel.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "BMQR1W1tHZQs3361toj3t+F81Wl2ylsJpR4X3AXplRxpwUNqcN/w6ZNU6ykdQEhAull3RutBSfYZRUOT5IReQLdj0u/ZegiB7jzdqKPna5FHDKdHU4Fu+bC2Erc1662p7w96BOJDp+6PRlBioapdK5jEF6ru24HAjf6M4BxiVOseA6a8CSA/MmKdbbxi+KwW2qvNtpdoqEvjwgW0TPXkfj5HoxiVNsg1EL/DWD9cxr57p/nnKx/pHyDoy5x6NpGZXZ2lftS8Bb09qQAc6xuQn0sPaSRwsEyxlMmrkPEAubMRaP6u/gIpPTuKidD0f5HzSS4kor1he0hYydl8ETbjJWhOW5l4kKY6UxYibMLniEEK8qC6sdv8qQWjvelLGguXowFzX+J9Nf4cokLPxNRzACB6BP8QBrRRjZgX1d5WOvBFREtC7hAviA/WP8/FTNKDqqRlzEfcVYo0W+FS5Hrc5gsRqrbyBqS2499xmOxDrdCmy9O7es/FryWRRbHhYh1378Dgk1j/bywYtIdOFyKICowCHQeeSwJpNo8iVIy5/SziEFTt/Z4Fk+WtZlQ/fg8/LoYHXeJ9gL90ZXCfVkJRm5AUd1MxxHAxgRvQvBoiI1Kc3PrYfy0sZ1XX8VgPPKB0tM3K+0zRCe+pkTRvZLn+rBA5K84ZIoCM9u7DOCwGi9JAXhzUsr/p9RRZmgRpClAcxvNXhqcyAlrwZ0S8QDTBjNXNK+ks1wmoBnnydkxb5loxLgcFmUuIMGpJhe3y161lg8igxrEn07yX/AS9m20l7PUzmXENermvSKBbFoX6pjNGUkuO+JvnBuacdub8VQmv2AY3qnQDp715lHhhC9+ikbaPhUSljXQnu4nQLnTqjQ0fKzDVDX4+OMBsdKZQgvZQpICLnzWwcPhnNqWxVPn9j2NeQPbHVIiklz3UzdDmjNfLWNaJjXpMbvZDmcUHbtk4d7C1ZN8LhFBM50Thi+xVmB0gQ0d5lQTPLtRGke6nub8NIlS99AWrsb0hF+uOO1vLH5YeLWrr7+gulh/E49+yCNY3GTXDcN8tklecgJNJS9Y8lf0MViC+iSKkzB887kSKiB6QGOBKuFyKXHHW/dbwnA4vSt8Tr+MlbxhUgA5TXF4IXi7rL5o1Jy+USfAXgY2Uh4ViLeaQhspXi56JyGfYv5wKHrUbfAl7rR5V02e03/yXJUHsP1h13fGAhr8qkmQKDzY0phXMLlY+eMw+12D4+dK1fJVlu5nPTfQuuO/f7O8xBfiZJjo=",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "8ecb9d990488ecd69b01f289fef521d0d87897dcfff802f15d1002c4563eb547fbc81ca50c1d3c3756c607214d4ca5004e62a2bd0d6739b861a5b867ac243e0e",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "opens": "bad-content"
+    },
+    {
+      "name": "invitation-card-of-another",
+      "says": "The card in the box is Bea’s own, signed by her laptop and named as Ana.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "6A2dSLEbTTZCT1AqAoOtJLY1hIB4rBN0PIpv59K1ExNU2owqeKGlGqLr+/sLqtDsQUQR3uUa+Y90pGjhgOQr6xjlIPhHF3n6A358cNn1j4VeHvQ4OmxfAvTdvNfiRF+3eaxPAuh4Hd96PD08RIVFrRD2cMLNxFpDX2cBP7Ztqu7GFiXaLEZalWZdhua02jY4fkTAdSSEMKDQyQgEGkPVe1Larhls2rqDV7VhYaJS3lpFSZLOCqIZbMZxvZoHJl6+tfDdnF34HJ7yCrEeq1sCOwkQEBWStvYYgFywDruPjCW/5o3XPVuVfgeE+TSiH1XAnsEjbYUvaWV15x9+qaVde/YLnjr7UOa/bPsErVBEaBtWkyrDxRy74WIAIuV4PUtGWxfdp5d1AgHmtqhOwVFVxvuI10R+Sic6d7xYMJ8EP7GwQBXNRdwDYlBwW0RI/NLvR4t+3W2CQQ0l6K97goa/fPRqug7GRI4hD0iWlxjlvNfm+4jZHLT1s0ldKtjYszrV7o1AgwrqoXA337KI/My1Et9uNAV61dgZwITzfnpLOtvYjnI2WQETqj7ka8MC0UcPBa5fhQwCI+F4+sR9iVrTGhHaDzM/Aeg3Rr7dPLoiPGHQxYzA6h5fFviu9fh/YHI4tb2MBEcesmpL+LJOyupaOZ+ClIM/15C8rWsYO1G0DdFNYRbCOuEQ6L9odeGk2U9IhG7TvKydocjWmzRmqH38KfVlRwjTTvN25e7eJH/t9jGPJ36ZeF8TQ/2hdr00C7sMnuv1gsmqZQEIPnpESyjsPc2G5kiTUGpZ7V8mWeHoZEZ92s8OGJVgewIgPK2W6haWd/clqn5LmBj2zls1FH1nlN5mXSjFjkKB2TsuO22949ot5bmBi4BykTNe1lOD2MUoChMv73AGGqPt7YhHnGWbCJVraZHTT/sqOzRdqmvhzRxzYzOM9NWn/qpQIHjnm1N804bAHSb29u0L0RImrC0TtcY6dZ8/PCCLlNRs6LZn7RRDBFpqo5waAJg0kP8KbsYFSt0LC14kemC+GPXCraVrtGYQ4dmiZxDHmRwu4Hf8PVs6R7PssuuqSyDHX7GxvCkRq0LTvuFM0ane2rO3hhe61HwCfAFcHwXIMDBGCq/f5w2QHJvGeZIIdBWzNvbSrTFDF4O9lBPvoMCAM3eilt8377fc0+U8v36GdNm+blP9iKkIQ8NP7kEKoxyTTfr23Ij8VuhNhETtsIkKcg9T+gu2RujCtW8MOVjKOEGL",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "8dcfe56beb634ee34fe98cb5bc736af5093a3da75421ac686fb634b316a28967f0fcc825ad1206d0cb09d79430073f6904a805ad92743836b7b11d6da2fa1d07",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "opens": "bad-card"
+    },
+    {
+      "name": "invitation-card-removed-device",
+      "says": "The card in the box was signed by Ana’s laptop, which Ana has removed. The invitation is from her desktop.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "lZyQQdpfm5APn3SUt/5AvwTvntaMfyTCiP/+PqFE/DMp/l9i1P3xE2X7HPMv91DWfDmG79GIvUgSl+xAbb9cZCopWe3ZVVTsCAQbY805dkrI8c2XUPH/BcP18DvlD4YsPafDMXDHfCJUPVf8BhQwJoxBWz86/xpSHOojhxxEqgAavp4n9xoPO9OsdupRVBzzrgwCmtfFECeUZRLdk+eYGTNUHRng9L6VAWPA0Ag14vm+F/fJBEV89SAd1qEZs3EqEVFr4WgnqKJFNsUSETTzxCLwNl+NdzHQttATXPTwt6LkFcSCvJzqkOFXbocFzzIL69KbCeMfyA61We8foM7zdNS75BGVV+sPmeXsa73n2DPihGaYYHkg6mk0N9FJQxwcnU4vBDNEwbSLNHrjuuKbWDUozTKoXBpGpqm03IhUHbXLqBvBmf4HkvSURvPgveqo8RJM+eY9tkcV6WNHET82Ce4P+jaYs4iUd9zeOTCZB53EpsMez2BsooZuZbNb1FMG1JeZ6eWDVyK1yKIgZ4y7x98MKxTxsgW9YdjLRS81/IoVgmqYMsF/sjCR95BEemqdiZ9QaACMyTqNkjPgLfyVMyaPqzkbNGkBXdzqFURqnU7TbZ2VoQu97bmnNiyONACe2E9Yv2eEX0iKR0bxieGrS/iPaUxZoVe3ZUCJjVky0QZlZQUAXqkzJiKu5JFsTsMXcD4URDJe7hTpYueRF3AYV74GFt57K/Og4S2f6nrervk4F39gLMlJB2ipzhBakyT22S3zrzfLJLPi9dRDjMYCHSWBkFHVLQ0jJoV1cSYZaGA5RvEIDT/LwKS6kfwNU9U2MoBn+j5+sfpk7UrCSr3QSeSwck71IQPkl6CZzQcsqLlDLSvL0oOPalXIKIw/NnVCD4EBZU6a6MXadIKE5irlpSNvvYssHBnYBzOJK/6pShctsq+QVLYLI0xM41d4FdFLgfDOn8PP80mg22BG2ybjUrbvMpU303+/TzaoSVBmPSxhj8ir29HGPnV8FnvUEvhUMrsUT/DFXRVNQ58h/SkRxbxxOFjf9YGvkWhFimDiriwTq3k8JH16ZCeUNiOBF8Wv9Uzh9m/PHMAkiTYjY4VpaLKflicb0CeOnJT3hvDMsWpwdXJ6QzVpr9oiYWm8KPKVL7fQoyA9FWjf5QvVQKbqzu+pri/RB5TUJQW/GY/FgYqRN5gSwzCdHmnFaha94LCwg2eIv7iZ4wRyl/1R0PzeV+9vQch9ehS26gbj",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "05a0b87f3ddde1e94be1f690f5ba8d63548097da2f11db41ea4580554a92a566f1e34c7e38abdd12ae2cccc39f4bc682d2d0c499c3a3b5082bf1b77d9456c208",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "e5fd6e83c9bf000ae02127167344fe62e0856f70717cdfd6be327b6715e9d5e420d3e89dda625e0f419bbe4f93a6be3b480c4a6f86cdae0b1cf724083c4c790c"
+        }
+      ],
+      "expect": "ok",
+      "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "handle": "ana",
+      "domain": "aleph.example",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "opener": "bea",
+      "opens": "bad-card"
+    },
+    {
+      "name": "invitation-malformed",
+      "says": "A handle written with its @.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "@ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "b460b7b2dc95f077e0676055620e61aa77e960fb2acf7531dfb932d0069aec1bdeb42aa8f4e1edf7440ff5ca0ff80d2aa471a0fef5d3702ee86f7455370b960a",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "invitation-too-large",
+      "says": "A sealed member of 4,097 bytes, one more than an inbox takes.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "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",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "6d851c7493b89ee5ec6df063f09ca425af69eec58c52556defc34500e0ff518983a3415d47f34e3e40942dc09174545fb50483ddbb73c21e2dee7b8e24a6df0d",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "too-large"
+    },
+    {
+      "name": "invitation-wrong-inbox",
+      "says": "Bea’s invitation, left in Cai’s inbox.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "cai",
+      "removals": [],
+      "expect": "wrong-inbox"
+    },
+    {
+      "name": "invitation-bad-statement",
+      "says": "One character of the statement’s signature changed.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c701"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "bad-statement"
+    },
+    {
+      "name": "invitation-wrong-device",
+      "says": "An invitation whose proof names Ana’s laptop.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "wrong-device"
+    },
+    {
+      "name": "invitation-tampered",
+      "says": "The handle changed to another after signing.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "cai",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "invitation-removed",
+      "says": "An invitation by Ana’s desktop, which Ana has removed.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9c753cef0484947c3a081540efed3c7258c9fa78ccfb18451509d0e34289001983fac06c1ce983ef0f578e843a8f1b42ac7cc53cbdbba30fb79b72e85fdcfe0b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "5669b44e1bf634cd9a4508da19d60122411e64eef0be57fa5d6d35443cc7606bf42ecf9da05354e7bf8bfbfc1f1729352d5b9f4e6f356bcb703cb5562679c702"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "invitation-for-another",
+      "says": "Ana’s desktop signs an invitation that says it is from Cai.",
+      "invitation": {
+        "invitation": {
+          "v": 1,
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "from": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+          "handle": "ana",
+          "domain": "aleph.example",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sealed": "WtLmyQ0gmEAdS6v/+ydhuTSBL/MOk8ASWfnbPFsu0xVvDS1pygPN5p2Ao+uyujC7JOHVHpCAdSDSubWkCw9rlM1HW2/sonvW/9XV12gAi8EA0W/0pm9Y462/yn+gigXOZHkLIXkDJwRynObRG7UGIQvLBWWQqifPMdYX/Sc5CEeoi0IM6+7QYB6WgF2jptFDGW6buRTOje5t4UEPDugLko9U7uOfgtN/8qQdEiRJyR176vtAi0c2PdH3ekirnChWso2MoN9RPDsVCijcGiH9Z0Z1TXV3uRTxqbM7f/nJ1MK78TvAxTu14mYEKFwsbJs6r/wQvoJryVDdXjztL1kTIangAUN4dReJ5Wz84fgrFkHL8x2qgKMxnPQopBC8MNh96y+JSECtravIhu8G6LgmKVBBbN08sntHRkU+R4suxgkj3LpdPOugSE54HL8CyMUllJsxYzr48NZLcbvOWQN7X4pIGI9pd774YSj46L25L+1vaemTQ8FBEvTU+hHxvFdtdtK3JTbWzrvHCSjSdXkO/wsGRDye2nHrnLOR936B6n+kZpxvAW/d+oRMdXuyXhJCoiWik48ZpZ2LiSRx2VDnLfHNecpC61b2+S0MyePLHQTcWUug9pitwV6IdQ2O84K+Au/7pFWkGvIiXOCJPPgwftjTFN5MHHq+KF/G/rdqZxfCHwbW668qBAdD4h9Wo+6Cja62RFt0VK2voiLqeiNgU1bF5qx7Z4GO/aWMC4MlvulIa6tiL77KM1//G0mYsL9mkh4UsqJ8dAa69hk7PUFYHNmyI9rA5Gpz2fsRnPKmjoUt4V4EUkkYlWyPGXY7iRsnmEeH9BkBOYeQtvAQ8AXUgtW6/XaLL/Q7BRwksclrmnRsFxTcl7VC7bkQDo7khCGTV0k/rvQEUXL+GbMJG4to3c3fta+odzIRJrspVf09iAHvOiKq96wpTfbfSMYadWKdPyWRT9BBciI4ddTbZyUysG5+JsTsIUiqy91TFY0F3hQ33Vp+coesQDUIkfdNDzF+yity5BFWUJZXjmkGL56zNwuwzeEGgD9nXVgs04neix+FgH1/2sL8rNypb8nSccsIOeQ2PHrwA6Ipkse4GxJ/byEF12/cz3OaVlUUFqEX3CDth9J/bMYC9HmfXdmFMjT9wz3dQMZZDGNCH7IbJ1A23sle2QstAViq6UvmpUwuB/BMFMbztAO1xInmoNAq5pXv/kQiMgdsSAXCKAupvrqHqt1OJQoBrFtFsFCV",
+          "sent_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "6734c7b8069b90771e223a77d54b54c4d805cf035b578113c2fe549345c7d8bed7097fce40f4c0bdd39e004425ee834242bada295ac0640fc277cde252ef3f05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "inbox": "bea",
+      "removals": [],
+      "expect": "wrong-person"
+    }
   ]
 }

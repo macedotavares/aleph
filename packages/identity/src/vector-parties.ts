@@ -29,6 +29,10 @@ export const VOUCHED = at('2026-12-01T09:00:00Z')
 const REMOVED = at('2026-12-20T09:00:00Z')
 
 const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text, 'utf8').digest())
+/** The first `length` bytes of a fixed text's SHA-256: a content key, a secret, and with the two below a box's nonce and one-time key. */
+export const bytesOfText = (text: string, length = 32): Uint8Array => new Uint8Array(createHash('sha256').update(text, 'utf8').digest().subarray(0, length))
+export const nonceOf = (text: string): Uint8Array => bytesOfText(`aleph test nonce ${text}`, 12)
+export const oneTimeOf = (text: string): Uint8Array => bytesOfText(`aleph test one-time ${text}`)
 export const sha256 = (bytes: string): string => createHash('sha256').update(bytes, 'utf8').digest('hex')
 export const hexOf = (text: string): string => Buffer.from(text, 'utf8').toString('hex')
 /** A copy of a signature's text with its last character changed. */

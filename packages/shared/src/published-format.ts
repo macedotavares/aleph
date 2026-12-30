@@ -22,7 +22,8 @@ import {
 } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
-import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, PRIVATE_USE, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
+import { DEFAULT_IGNORABLE, PRIVATE_USE, UNASSIGNED } from './unicode-17.js'
+import { classOf, JOINERS, NOT_SHOWN, WHITE } from './unicode-classes.js'
 
 const ROOM = /^[A-Za-z0-9-]{1,80}$/
 const TIMES = ['created_at', 'updated_at', 'published_at'] as const
@@ -54,23 +55,6 @@ export function isPublishedId(id: unknown): id is string {
   return matches(id, ID)
 }
 
-/** A table's ranges as the body of a character class, for a regular expression with the `u` flag. */
-const classOf = (ranges: string): string =>
-  ranges
-    .trim()
-    .split(/\s+/)
-    .map((range) =>
-      range
-        .split('-')
-        .map((hex) => `\\u{${hex}}`)
-        .join('-'),
-    )
-    .join('')
-
-const WHITE = classOf(WHITE_SPACE)
-/** Control and format characters, and the line and paragraph separators. */
-const NOT_SHOWN = [CONTROL, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR].map(classOf).join('')
-const JOINERS = '\\u200C\\u200D'
 const SELECTORS = '\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}'
 
 /**

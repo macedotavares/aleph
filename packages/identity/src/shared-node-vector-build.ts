@@ -17,6 +17,7 @@ import {
 import { boxKeyOf, boxSeedOf, OWNER_WRAP_INFO, wrapWith } from './box.js'
 import { signChange } from './change.js'
 import { signBytes } from './keys.js'
+import { invitationVectors, type InvitationVector } from './inbox-vector-build.js'
 import { makeProfile, signProfile } from './profile.js'
 import { sealChangeWith } from './sealed-change.js'
 import { signingBytes, stampOf } from './shapes.js'
@@ -36,7 +37,7 @@ import {
   type Invitation,
 } from './shared-node.js'
 import { signAs } from './statements.js'
-import { at, broken, keys, parties, proofOf, removalOf, seeds, type PartyName } from './vector-parties.js'
+import { at, broken, bytesOfText, keys, nonceOf, oneTimeOf, parties, proofOf, removalOf, seeds, type PartyName } from './vector-parties.js'
 import type { VectorParty } from './vector-check.js'
 
 // Makes the vectors of a shared node (docs/formats/shared-node.md), for the test that writes and
@@ -54,9 +55,6 @@ const TEXTS = {
   other: 'aleph test invitation 2',
 } as const
 
-const bytesOfText = (text: string, length = 32): Uint8Array => new Uint8Array(createHash('sha256').update(text, 'utf8').digest().subarray(0, length))
-const nonceOf = (text: string): Uint8Array => bytesOfText(`aleph test nonce ${text}`, 12)
-const oneTimeOf = (text: string): Uint8Array => bytesOfText(`aleph test one-time ${text}`)
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex')
 
 const ROOM = keys.bookshops
@@ -205,6 +203,7 @@ export interface SharedNodeVectors {
   records: RecordVector[]
   hellos: HelloVector[]
   owner_wraps: OwnerWrapVector[]
+  invitations: InvitationVector[]
 }
 
 function conversionVectors(): ConversionVector[] {
@@ -756,5 +755,6 @@ export function buildSharedNodeVectors(): SharedNodeVectors {
     records: recordVectors(),
     hellos: helloVectors(),
     owner_wraps: ownerWrapVectors(),
+    invitations: invitationVectors(),
   }
 }

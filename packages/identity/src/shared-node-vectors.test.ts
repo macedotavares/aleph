@@ -1,9 +1,20 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { ControlRefusal, HelloRefusal, JoinAnswerRefusal, JoinRefusal, OwnerWrapRefusal, RecordRefusal } from '@aleph/shared'
+import type {
+  ControlRefusal,
+  HelloRefusal,
+  InboxInvitation,
+  InvitationOpenRefusal,
+  InvitationRefusal,
+  JoinAnswerRefusal,
+  JoinRefusal,
+  OwnerWrapRefusal,
+  RecordRefusal,
+} from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { boxKeyOf, boxSeedOf } from './box.js'
+import { checkInboxInvitation, openInboxInvitation } from './inbox.js'
 import { openChange } from './sealed-change.js'
 import {
   checkControl,
@@ -47,7 +58,7 @@ describe('the committed shared-node vectors', () => {
     expect(committed).toEqual(buildSharedNodeVectors())
   })
 
-  it('hold 8 conversion, 23 document, 25 roster, 5 wrap, 9 join, 6 answer, 12 record, 5 hello and 10 owner wrap cases, each with a name of its own', () => {
+  it('hold 8 conversion, 23 document, 25 roster, 5 wrap, 9 join, 6 answer, 12 record, 5 hello, 10 owner wrap and 19 invitation cases, each with a name of its own', () => {
     const groups = [
       committed.documents,
       committed.rosters,
@@ -57,8 +68,9 @@ describe('the committed shared-node vectors', () => {
       committed.records,
       committed.hellos,
       committed.owner_wraps,
+      committed.invitations,
     ]
-    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 23, 25, 5, 9, 6, 12, 5, 10])
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 23, 25, 5, 9, 6, 12, 5, 10, 19])
     const names = groups.flat().map((vector) => vector.name)
     expect(new Set(names).size).toBe(names.length)
   })
@@ -109,6 +121,20 @@ describe('the committed shared-node vectors', () => {
     expect(reasons(committed.records)).toEqual([...Object.keys(record), 'ok'].sort())
     expect(reasons(committed.hellos)).toEqual([...Object.keys(hello), 'ok'].sort())
     expect(reasons(committed.owner_wraps)).toEqual([...Object.keys(ownerWrap), 'ok'].sort())
+    const invitation: Record<InvitationRefusal, true> = {
+      malformed: true,
+      'too-large': true,
+      'wrong-inbox': true,
+      'bad-statement': true,
+      'wrong-device': true,
+      'bad-signature': true,
+      removed: true,
+      'wrong-person': true,
+    }
+    const opening: Record<InvitationOpenRefusal, true> = { 'bad-seal': true, 'bad-content': true, 'bad-card': true }
+    expect(reasons(committed.invitations)).toEqual([...Object.keys(invitation), 'ok'].sort())
+    const opened = committed.invitations.flatMap((vector) => (vector.opens === undefined ? [] : [vector.opens]))
+    expect([...new Set(opened)].sort()).toEqual([...Object.keys(opening), 'ok'].sort())
   })
 
   it('name no member a key, a secret or a token, and hold no party’s seed and no secret a text stands for', () => {
@@ -180,5 +206,22 @@ describe('each case, against this code', () => {
     // What opens is the seed of the room's own key, which is the party `bookshops`'s, and nothing else ever is.
     const opened = openOwnerWrap(vector.wrap, seedOf(vector.opener), committed.parties['bookshops']?.public ?? '')
     expect(opened === null ? null : hexOf(opened)).toBe(vector.opens ? hexOf(seedOf('bookshops')) : null)
+  })
+
+  it.each(committed.invitations.map((vector) => [vector.name, vector] as const))('checks and opens the invitation %s', (_name, vector) => {
+    const known = { removals: vector.removals }
+    const answer = checkInboxInvitation(vector.invitation, committed.parties[vector.inbox]?.public ?? '', known)
+    const { from, handle, domain, room } = vector
+    const named = answer.ok ? { from: answer.from, handle: answer.handle, domain: answer.domain, room: answer.room } : {}
+    expect({ verdict: verdict(answer), ...named }).toEqual(vector.expect === 'ok' ? { verdict: 'ok', from, handle, domain, room } : { verdict: vector.expect })
+    // Only an invitation that passed its check is opened, so a case the check refuses names no opener and no answer.
+    const opened = answer.ok ? openInboxInvitation(vector.invitation as InboxInvitation, seedOf(vector.opener ?? ''), known) : null
+    const { relay, node, role, title, cut } = vector
+    const read = opened?.ok
+      ? { relay: opened.relay, node: opened.node, role: opened.role, title: opened.title, cut: opened.cut, card_name: opened.card.profile.name ?? null }
+      : {}
+    expect({ verdict: opened === null ? undefined : verdict(opened), ...read }).toEqual(
+      vector.opens === 'ok' ? { verdict: 'ok', relay, node, role, title, cut, card_name: vector.card_name } : { verdict: vector.opens },
+    )
   })
 })

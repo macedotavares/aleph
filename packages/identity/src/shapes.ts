@@ -49,7 +49,8 @@ export const PURPOSES = {
  * reserved, and neither are the instance's three (`unpublish`, `handle`, `handle-release`),
  * because a device is what signs those, with `signAs`, and `checkSigned` reads them. Nor are
  * the five a shared node's member devices sign (`member-leave`, `member-accept`, `wrap`,
- * `join-request` and `relay-hello`).
+ * `join-request` and `relay-hello`), or the invitation a device leaves in an inbox
+ * (`inbox-invitation`).
  */
 export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
 
