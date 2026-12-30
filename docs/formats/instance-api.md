@@ -33,8 +33,8 @@ domain is `aleph.example`, with its clock at `2026-12-24T12:00:00Z`.
 
 ## The routes
 
-There are eighteen JSON routes and two that answer a browser. The public
-description of the eighteen is [instance-api.json](instance-api.json), an OpenAPI
+There are nineteen JSON routes and two that answer a browser. The public
+description of the nineteen is [instance-api.json](instance-api.json), an OpenAPI
 3.1 document that the instance also serves at `/v1/openapi.json`. It is made
 from the schemas in the code, and a test fails when the committed copy differs.
 Some rules can't be said in JSON Schema (a name's rules, that a number is an
@@ -66,6 +66,7 @@ query member the route doesn't know is ignored. A route that takes a body needs
 | `removeDevice`     | `PUT /v1/people/{person}/removals/{device}`             | Stores a removal.                                                                        |
 | `leaveInvitation`  | `PUT /v1/people/{person}/inbox/{from}/{room}`           | Leaves an invitation to a shared node in a person's inbox.                               |
 | `readInbox`        | `POST /v1/people/{person}/inbox/read`                   | Serves a person's inbox to that person.                                                  |
+| `waitInbox`        | `POST /v1/people/{person}/inbox/wait?after=`            | Answers that person the moment their inbox changes, or after a while.                    |
 | `deleteInvitation` | `POST /v1/people/{person}/inbox/{from}/{room}/delete`   | Deletes one invitation from an inbox.                                                    |
 
 In the examples below, `<row>` stands for the id of Ana's row "Book the ferry",
@@ -285,6 +286,19 @@ inbox as it was stored, the one that arrived first at the top.
 POST /v1/people/<ana>/inbox/read
 {"read":{ … },"sig":"…","signer":{ … }}
 200 {"invitations":[{"invitation":{ … },"sig":"…","signer":{ … }}]}
+```
+
+### `waitInbox`
+
+The body is a signed request to read, the same document `readInbox` takes. The
+instance holds the request open until the inbox's mark differs from `after`, and
+answers `changed`, or answers `quiet` once its time is up (Waiting for a change,
+below). Bea's invitation arrives while Ana's computer waits:
+
+```
+POST /v1/people/<ana>/inbox/wait?after=6
+{"read":{ … },"sig":"…","signer":{ … }}
+200 {"result":"changed","mark":7}
 ```
 
 ### `deleteInvitation`
@@ -626,8 +640,8 @@ shares a node with them leaves an invitation in it
 ([shared-node.md](shared-node.md), An invitation in an inbox), and the person's
 Aleph reads the inbox to learn of the node. This is how a share reaches a person
 on another instance than the sender's, and a person whose Aleph was closed when
-the node was shared. A key with no current name here has no inbox, and all three
-routes answer `not-registered` for it.
+the node was shared. A key with no current name here has no inbox, and the four
+routes that take a document answer `not-registered` for it.
 
 An inbox keeps one invitation for each sender and room. The instance can't read
 the node's title or the sender's name, because both travel in a sealed box that
@@ -797,14 +811,112 @@ Ana's desktop asks for her inbox on `aleph.example`:
 }
 ```
 
+### Waiting for a change
+
+Without this route a person hears of a node shared with them at their Aleph's
+next read, which with Network closed and nothing else shared can be five minutes
+away (What Aleph does with an inbox, below). `waitInbox` lets their Aleph keep
+one request open at their own instance, which the instance answers the moment
+something changes in the inbox. It is a long poll over plain HTTP, so it passes
+through any proxy that passes the other routes, and it needs no connection kept
+by anything but the request itself.
+
+**The mark.** Every inbox has a mark, a whole number that starts at 0 and that
+the database raises by one in the same transaction as each change to the
+person's inbox: an invitation stored, one stored in place of another, one the
+person or its sender deleted, the inbox removed when its person leaves, and the
+invitations of a key the operator barred. A trigger on the `inbox` table does
+it, so no path that changes an inbox can leave the mark behind. The mark is
+never lowered, and it means nothing outside its own instance. A refused
+invitation leaves it as it was, because its transaction is undone.
+
+**The request.** `POST /v1/people/{person}/inbox/wait`, with the body of a
+request to read the inbox (The two requests, above). It is signed and judged
+exactly as a read is: its check, the path's person, the domain, the clock, the
+person's name here and a second sending, with the same codes. A request
+answered here is noted as answered, so it can't be sent again to wait or to
+read. The query's `after` is the mark the computer saw last, a whole number of
+at most 16 digits, and a wrong form answers `malformed`. The wait notes no
+computer as a reader: the read that follows it does.
+
+**The answer.** The instance compares the mark with `after`:
+
+| What it finds                                    | When it answers                       | Answer                             |
+| ------------------------------------------------ | ------------------------------------- | ---------------------------------- |
+| no `after`, or a mark other than `after`         | At once.                              | `{"result":"changed","mark":<m>}`  |
+| the mark is `after`, and it changes in the wait  | Within a second of the change.        | `{"result":"changed","mark":<m>}`  |
+| the mark is `after` for the whole wait           | Once the wait's time is up.           | `{"result":"quiet","mark":<m>}`    |
+| the person already holds the most waits          | At once, holding nothing.             | 403 `over-quota`                   |
+
+`<m>` is the mark as the instance read it when it answered. The answer carries
+no invitation. A computer told `changed` reads the inbox with `readInbox`, which
+stays the one route that serves an inbox and notes its reader, and then opens
+the next wait with that mark as `after`. Anything that lands between the answer
+and the next wait has already raised the mark past `after`, so the next wait
+answers at once, and nothing is missed between two waits. A computer that just
+started knows no mark: its first wait answers at once, and the read it makes
+then covers whatever arrived before it.
+
+A client that hangs up ends its wait, and the instance sends nothing. An
+instance from before this route answers `not-found` at its path, which is how a
+client knows to read at its own pace alone.
+
+**How long a wait is held.** 25 seconds, unless the operator sets
+`ALEPH_INBOX_WAIT_SECONDS` from 1 to 50. A proxy between a person and the
+instance cuts a request whose answer is silent for longer than its idle
+timeout, and a cut wait reads as a failure, which the client backs off from.
+The common timeouts are 30 seconds (HAProxy's usual `timeout server`, and
+Heroku's router before the first byte), 60 seconds (nginx's
+`proxy_read_timeout`, an AWS load balancer's idle timeout) and 100 seconds
+(Cloudflare). 25 seconds stays under all of them with room for a slow network.
+An operator who knows their proxy waits longer can set up to 50, and a client
+gives a wait 65 seconds before it gives up. A wait is held by a timer of the
+instance's own process, so a clock that jumps neither ends one early nor keeps
+one past its time.
+
+**How it notices.** Through the database, with nothing in memory shared between
+two requests (CLAUDE.md, rule 9). While it holds a wait, the instance reads the
+person's mark once a second with a lookup by its primary key, and answers when
+it differs from `after`. Two processes of one instance over one database would
+answer alike.
+
+**How many.** A person may hold 16 waits at once, unless the operator sets
+`ALEPH_INBOX_WAITS_PER_PERSON` from 1 to 1,000. Every computer of the person
+holds one, and an invitation is wrapped for at most 16 computers beside the
+person's own key, so a person's Aleph needs no more. Only a computer of the
+person can sign the request, so the count holds back that person's own
+computers, a client with a fault among them, and nobody else. It is kept in the
+database too: each wait is a row of `inbox_waits` until its end, written in the
+transaction that notes its request. A wait that ends early, at a change or when
+its client hangs up, deletes its row. One that ran its time leaves a row that
+has already expired, which the next wait's transaction deletes, and so does the
+row of an instance that stopped in the middle of a wait. An expired row counts
+for nothing.
+
+**What it costs.** For each wait opened: the check of two signatures, and one
+transaction of three small writes (the request's note, the expired notes and
+rows deleted, the wait's row). For each second a wait is held: one lookup of the
+mark, which in SQLite's WAL mode takes no lock that a write waits on. A wait
+that ends early adds one delete. A computer opens a wait about every 25 seconds,
+2.4 a minute, so a thousand computers open 40 a second between them and the
+instance reads a thousand marks a second, a few milliseconds of work each second. A
+change costs the instance nothing more than the trigger's one write in the
+transaction that makes it.
+
+The two numbers of a wait are not in the answer of `/v1/instance`, because a
+client needs neither: it learns of the route by asking it, and of the wait's
+time by its answer.
+
 ### What Aleph does with an inbox
 
-The instance sets no pace and keeps no state beyond the invitations, so the
-routine is the client's. This is the one Aleph's desktop app follows, and the
+The instance sets no pace, so the routine is the client's. This is the one Aleph's desktop app follows, and the
 one its phone app is to follow.
 
 **When it reads.** A person's Aleph reads their inbox:
 
+- when its wait at their instance answers `changed` (Waiting for a change,
+  above), which is how a node shared with them shows within a second or two,
+  with Network closed and nothing else shared;
 - when it starts, when a workspace opens, and when the person takes a handle;
 - when the computer wakes from sleep, and when a line to a relay comes up,
   which is how it learns that the network is back;
@@ -820,6 +932,22 @@ one its phone app is to follow.
 A read that reaches no instance is tried again after 15 seconds, then at twice
 that each time, up to the 5 minutes. Someone with no handle has no inbox, and
 their Aleph asks nothing.
+
+**How it waits.** The desktop keeps one wait open while the computer is awake
+and the person goes by a handle at their instance. A `changed` answer is
+followed by a read and then the next wait, with the answer's mark as `after`,
+and a `quiet` one by the next wait at once. A wait that fails (no instance
+reached, `unavailable`, an answer of the wrong shape, `over-quota`, a clock too
+far off) is tried again after 15 seconds, then at twice that each time, up to
+the 5 minutes. An instance that answers `not-found` or `method-not-allowed` at
+the route doesn't offer it: the five-minute read and the other reads above
+stand alone, and the route is asked again at the next start and wake.
+`not-registered` ends the waits until the person goes by a handle there again.
+While the computer sleeps its Aleph runs nothing, so it sends nothing. When it
+wakes, the wait it held is given up, since its line most likely died in the
+sleep, and a new one is opened after the read the wake makes. The reads above
+all go on as before, and a wait never stands in for one: the five-minute read
+stays for an instance without the route, and for anything a wait could miss.
 
 Every computer of a person reads on its own, so a thousand people with one
 computer each ask about 3.3 times a second between them. A read answers the
@@ -970,7 +1098,7 @@ with `release`, so a reader can verify why.
 | 403    | `inbox-full`             | The inbox holds the most invitations it may.                                                         |
 | 403    | `not-registered`         | The author or person has no name on this instance.                                                   |
 | 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                          |
-| 403    | `over-quota`             | A limit this instance sets for one key is reached: addresses, bytes, names, removals or invitations. |
+| 403    | `over-quota`             | A limit this instance sets for one key is reached: addresses, bytes, names, removals, invitations or waits. |
 | 403    | `name-reserved`          | This name is reserved on this instance.                                                              |
 | 403    | `too-many-names`         | The author already holds the most names an author may hold here.                                     |
 | 404    | `not-found`              | Nothing is at this address.                                                                          |
