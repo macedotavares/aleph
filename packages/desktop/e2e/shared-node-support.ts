@@ -283,11 +283,19 @@ export interface Pair {
   close: () => Promise<void>
 }
 
+export interface PairOptions {
+  delayMs?: number
+  checkChanges?: boolean
+  /** What each copy's workspace holds as it starts: Ana's needs "Trip plan", which she shares. */
+  anaTree?: string
+  beaTree?: string
+}
+
 /**
  * The relay and two copies: Ana's holds "Trip plan" and shares it, Bea's, with no handle, joins it from the link. Ana's window shows
  * her Notebook with the node unfolded, Bea's the node as its page, every shared row bound in both.
  */
-export async function sharedPair({ delayMs = 0, checkChanges = true }: { delayMs?: number; checkChanges?: boolean } = {}): Promise<Pair> {
+export async function sharedPair({ delayMs = 0, checkChanges = true, anaTree = ANA_TREE, beaTree = BEA_TREE }: PairOptions = {}): Promise<Pair> {
   const relay = await startRelay({ delayMs })
   const opened: Workspace[] = []
   const close = async () => {
@@ -303,8 +311,8 @@ export async function sharedPair({ delayMs = 0, checkChanges = true }: { delayMs
     return ws
   }
   try {
-    const wa = await launch(ANA_TREE)
-    const wb = await launch(BEA_TREE)
+    const wa = await launch(anaTree)
+    const wb = await launch(beaTree)
     await takeHandle(wa.page, relay, 'ana')
     const link = await shareTrip(wa.page)
     await closeShare(wa.page)
@@ -332,7 +340,7 @@ export async function sharedPair({ delayMs = 0, checkChanges = true }: { delayMs
 }
 
 /** Runs `body` on a fresh pair, and stops its apps and relay after. */
-export async function withPair(body: (pair: Pair) => Promise<void>, options?: Parameters<typeof sharedPair>[0]): Promise<void> {
+export async function withPair(body: (pair: Pair) => Promise<void>, options?: PairOptions): Promise<void> {
   const pair = await sharedPair(options)
   try {
     await body(pair)
