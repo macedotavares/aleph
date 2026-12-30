@@ -1,7 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   compareDateTimes,
   dateValueLabel,
+  formatDateValue,
   formatRepeater,
   formatTimeOfDay,
   maskTimeOfDay,
@@ -20,6 +21,7 @@ import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
 import { parseNaturalDate, parseNaturalRepeat } from '../lib/natural-dates.js'
+import { useHandOver } from '../hooks/useHandOver.js'
 import { TextInput } from './buttons/TextInput.js'
 import { Button } from './buttons/Button.js'
 
@@ -35,8 +37,9 @@ import { Button } from './buttons/Button.js'
 // was never seen, and the definition's "with time" setting, whose one job
 // that was, is gone). A click on the grid sets whichever end is active and
 // puts the caret in that end's time field, so a time is the next thing
-// typed. Done, Enter anywhere, and a press outside write the draft, one
-// undo step; Escape closes without writing.
+// typed. Done, Enter anywhere, a press outside, and the window going
+// (`lib/hand-over.ts`) write the draft, one undo step; Escape closes without
+// writing.
 //
 // Above the month, a field takes a date in words, in English or Portuguese
 // ("amanhã 15h", "next friday 2pm-3pm", DT2): what it reads shows under it
@@ -216,6 +219,25 @@ export function DateValuePicker({
     if (after !== before) onWrite(next, after)
     else onWrite(next)
   }, [onClose, onWrite, onLive, single, initialRepeat, show, value])
+  // The window going (backlog #2297): a time still in its field is read as on
+  // leaving it, then a changed draft is written as a press outside writes it.
+  const timesTyped = useRef(new Map<End, () => void>())
+  const handedOver = useRef(false)
+  const changed = (): boolean => {
+    const d = draftRef.current
+    const next = d === null ? null : valueToWrite(d, { show, single, held: value })
+    if (next === null) return false
+    const repeatNow = repeatRef.current === null ? '' : formatRepeater(repeatRef.current)
+    return formatDateValue(next) !== (value === null ? '' : formatDateValue(value)) || repeatNow !== (initialRepeat === null ? '' : formatRepeater(initialRepeat))
+  }
+  useHandOver(() => {
+    if (handedOver.current) return null
+    for (const apply of timesTyped.current.values()) apply()
+    if (liveTypedRef.current === null && !changed()) return null
+    handedOver.current = true
+    finish()
+    return Promise.resolve()
+  })
   const takeLive = (which: LiveDate) => {
     onClose()
     onLive?.(which)
@@ -325,6 +347,8 @@ export function DateValuePicker({
         point={draft?.start ?? null}
         active={active === 'start'}
         timeRef={startTimeRef}
+        end="start"
+        timesTyped={timesTyped}
         withTime={timeShown}
         showDay={grid}
         onActivate={() => { setActive('start') }}
@@ -337,6 +361,8 @@ export function DateValuePicker({
           point={draft.end}
           active={active === 'end'}
           timeRef={endTimeRef}
+          end="end"
+          timesTyped={timesTyped}
           withTime={timeShown}
           showDay={grid}
           onActivate={() => { setActive('end') }}
@@ -393,6 +419,8 @@ function EndRow({
   point,
   active,
   timeRef,
+  end,
+  timesTyped,
   withTime,
   showDay,
   onActivate,
@@ -404,6 +432,9 @@ function EndRow({
   point: DateTime | null
   active: boolean
   timeRef: React.RefObject<HTMLInputElement>
+  end: End
+  /** What reads each end's time as leaving its field does, for a window going with the caret in it. */
+  timesTyped: React.RefObject<Map<End, () => void>>
   withTime: boolean
   /** The day beside the label; a field that shows only a time leaves it out. */
   showDay: boolean
@@ -431,6 +462,12 @@ function EndRow({
       setText(formatTimeOfDay(t))
     }
   }
+  useEffect(() => {
+    const held = timesTyped.current
+    if (held === null || text === shown) return
+    held.set(end, apply)
+    return () => { held.delete(end) }
+  })
   return (
     <div className={`date-value-picker-row${active ? ' is-active' : ''}`}>
       <button type="button" className="date-value-picker-end" onClick={onActivate}>
