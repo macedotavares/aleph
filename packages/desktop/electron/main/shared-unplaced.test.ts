@@ -1,0 +1,602 @@
+// The trial of a node no file holds (docs/plans/network-1-people.md, section 5, approach A; docs/plans/network.md,
+// rules 13, 14 and 17): a node someone shared with a person is in their index, so its page and its rows work, and
+// in none of their files until they place it.
+//
+// Two sessions over two copies of one folder with a sync service between them, as two computers of one person are,
+// each with its own app data and its own sharing service, one relay over a real socket, and History kept by the
+// git Aleph ships. Ana is the person the node is shared with, on a desktop that writes the files and a laptop
+// beside it. Bea shares her trip plan with Ana's handle.
+//
+// Taking the node out of its last place is done here with the guard lifted: the gesture, and the guard that lets
+// the person it was shared with make it, are step 1b's.
+//
+// Every name and every row is invented.
+
+import { spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, relative } from 'node:path'
+import { SHARED_BLOCK_ID, sharedFile } from '@aleph/org'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../relay/src/test-support/parties.js'
+import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
+import type { FolderSync } from '../../test-support/folder-sync.js'
+import { GIT } from '../../test-support/session-waits.js'
+import { ctxOf, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
+import { BucketStore, DOCUMENT_DB } from './document/store.js'
+import { documentState } from './document/test-support.js'
+import { HISTORY_REPO } from './history/workspace-history.js'
+import { asWindow } from './ipc/graph-changed.js'
+import { renderFiles } from './org-sync/file-scope.js'
+import { writeFolderText } from './org-sync/test-support.js'
+import { updateBlock } from './services/block-edits.js'
+import { searchBlocks } from './services/block-search.js'
+import { liveAmong } from './services/library-filing.js'
+import { createPlacement, removePlacement } from './services/placement-edits.js'
+import { positionAfterLast } from './services/positions.js'
+import { asSharing } from './services/shared-guard.js'
+import { unplacedNodes } from './services/shared-placed.js'
+import {
+  EMPTY_WORKSPACE,
+  FERRY,
+  MAPS,
+  NOTES,
+  PACK,
+  TRIP,
+  TRIP_WORKSPACE,
+  heading,
+  member,
+  removeRoots,
+  testActor,
+  type Member,
+} from './sharing/test-support.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+/** A node of Ana's own, which a row of the shared node comes to link to. */
+const LIST = '019b5a10-0000-7000-8000-00000000c001'
+const WORKSPACE = EMPTY_WORKSPACE + heading(3, 'Notes', NOTES) + heading(3, 'Harbour list', LIST)
+/** Every text of the node Bea shares. */
+const TEXTS = ['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map']
+/** A text of Ana's own, which every store that is read for the node's texts has to show: a read that can't find it proves nothing. */
+const OWN = 'Notes for the trip'
+
+let root: string
+let relay: TestRelay
+let sync: FolderSync | null = null
+const computers: Computer[] = []
+const listeners: Array<() => void> = []
+const others: Member[] = []
+const roots: string[] = []
+let watching: ReturnType<typeof setInterval> | null = null
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-shared-unplaced-'))
+  relay = await startTestRelay()
+})
+
+afterEach(async () => {
+  if (watching !== null) clearInterval(watching)
+  watching = null
+  sync?.stop()
+  sync = null
+  for (const stop of listeners.splice(0)) stop()
+  for (const one of computers.splice(0)) {
+    await one.service.stop()
+    one.session.close()
+  }
+  for (const one of others.splice(0)) await one.close()
+  await relay.close()
+  removeRoots(roots)
+  rmSync(root, { recursive: true, force: true })
+})
+
+const all = (): Computers => ({ root, relay: relay.address, person: ana, name: 'Ana Lima', made: computers, listeners, git: GIT })
+
+const text = (one: Computer, id: string) => ctxOf(one).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+const typeOn = (one: Computer, id: string, words: string) => asWindow(1, () => updateBlock(ctxOf(one), id, words, null))
+const placesOf = (one: Computer, id: string): string[] =>
+  ctxOf(one).db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(id) as string[]
+const manifest = (id: string) => join('.aleph', 'shared', `${id}.json`)
+
+/** Every file under `dir`, by its path from it. */
+function filesUnder(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
+}
+
+/** The files under `dir` whose bytes hold one of `needles`, each with the needle found. */
+function filesHolding(dir: string, needles: readonly string[]): string[] {
+  const found: string[] = []
+  for (const path of filesUnder(dir)) {
+    let bytes: Buffer
+    try {
+      bytes = readFileSync(join(dir, path))
+    } catch {
+      // why: a file a save renamed away between the listing and the read holds nothing to find.
+      continue
+    }
+    for (const needle of needles) if (bytes.includes(needle)) found.push(`${path}: ${needle}`)
+  }
+  return found
+}
+
+/** Which of `needles` the History of `one` holds, in any object of its repository, reachable or not. */
+function historyHolds(one: Computer, needles: readonly string[]): string[] {
+  const repo = join(present(ctxOf(one).indexDir), HISTORY_REPO)
+  const objects = spawnSync(GIT, ['--git-dir', repo, 'cat-file', '--batch-all-objects', '--batch'], { maxBuffer: 256 * 1024 * 1024 }).stdout
+  return needles.filter((needle) => objects.includes(needle))
+}
+
+/** The workspace's document of `one` as its store holds it, read from a copy of the store, as text. */
+function documentOf(one: Computer): string {
+  const copy = mkdtempSync(join(tmpdir(), 'aleph-shared-unplaced-doc-'))
+  roots.push(copy)
+  const dir = present(ctxOf(one).indexDir)
+  for (const name of readdirSync(dir)) if (name.startsWith(DOCUMENT_DB)) cpSync(join(dir, name), join(copy, name))
+  const store = new BucketStore(join(copy, DOCUMENT_DB), 1n)
+  try {
+    return JSON.stringify(documentState(store))
+  } finally {
+    store.close()
+  }
+}
+
+/**
+ * Watches both copies of the folder for a text of the node, from now to the end of the test: what it found, by file.
+ * A file is read again when its size or its time changed, so the watch costs the sessions little.
+ */
+function watchFolders(dirs: readonly string[]): Set<string> {
+  const found = new Set<string>()
+  const read = new Map<string, string>()
+  watching = setInterval(() => {
+    for (const dir of dirs) {
+      if (existsSync(join(dir, sharedFile(TRIP))) || existsSync(join(dir, manifest(TRIP)))) found.add(`${dir}: a file named for the node`)
+      for (const path of filesUnder(dir)) {
+        const file = join(dir, path)
+        try {
+          const { size, mtimeMs } = statSync(file)
+          if (read.get(file) === `${size} ${mtimeMs}`) continue
+          read.set(file, `${size} ${mtimeMs}`)
+          const bytes = readFileSync(file)
+          for (const needle of TEXTS) if (bytes.includes(needle)) found.add(`${path}: ${needle}`)
+        } catch {
+          // why: a file a save renamed away between the listing and the read holds nothing to find.
+        }
+      }
+    }
+  }, 20)
+  return found
+}
+
+/** A wait a tenth as long as the one asked for: Bea's share waits 0.4 s for the relay, which two sessions at work beside it can take. */
+const patient = (ms: number, then: () => void): (() => void) => {
+  const handle = setTimeout(then, Math.ceil(ms / 10))
+  return () => {
+    clearTimeout(handle)
+  }
+}
+
+/** Bea shares her trip plan with Ana's handle. A share gives up when the relay takes too long to answer, which a busy machine can make it do, so it is asked again. */
+async function shareWithAna(b: Member): Promise<void> {
+  const share = () => b.service.network({ do: 'share', node: TRIP, person: ana.key, role: 'edit' })
+  let answer = await share()
+  for (let tries = 0; tries < 20 && !answer.ok && answer.reason === 'unreachable'; tries++) answer = await share()
+  expect(answer).toEqual({ ok: true, node: TRIP })
+}
+
+interface Scene {
+  desktop: Computer
+  laptop: Computer
+  dirs: readonly [string, string]
+  b: Member
+  /** What a watch of both copies of the folder found of the node's texts, from before the node was shared. */
+  seen: Set<string>
+}
+
+/** Ana's two computers, and Bea's trip plan shared with Ana's handle and accepted on the desktop: it stands in no place. */
+async function accepted(): Promise<Scene> {
+  const made = await twoSynced(all(), WORKSPACE, [
+    [anaDesktop, { devices: () => [anaLaptop.key] }],
+    [anaLaptop, { devices: () => [anaDesktop.key] }],
+  ])
+  const { desktop, laptop, dirs } = made
+  sync = made.sync
+  const seen = watchFolders(dirs)
+  // Ana types on the desktop, which makes it the computer that writes the files.
+  typeOn(desktop, NOTES, OWN)
+  await until('the desktop writes the files', () => desktop.session.writesFiles() && !laptop.session.writesFiles())
+  await until('the laptop holds what the desktop typed', () => text(laptop, NOTES) === OWN)
+  const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots, wait: patient })
+  others.push(b)
+  await shareWithAna(b)
+  const waits = (one: Computer): boolean => one.service.peek(TRIP)?.state.waiting === true && one.service.peek(TRIP)?.document.has(TRIP) === true
+  await until('both of Ana’s computers have the request', () => waits(desktop) && waits(laptop))
+  const room = present(desktop.service.peek(TRIP)).room
+  expect(await desktop.service.network({ do: 'accept', room })).toEqual({ ok: true, node: TRIP })
+  return { desktop, laptop, dirs, b, seen }
+}
+
+/** Whether `one` holds the node with every row, as `texts`, in the index alone: under its home, in no place, in Network. */
+function holdsUnplaced(one: Computer, texts: ReadonlyArray<string | undefined> = TEXTS): boolean {
+  const { db } = ctxOf(one)
+  const held = [TRIP, FERRY, PACK, MAPS].map((id) => text(one, id))
+  return (
+    JSON.stringify(held) === JSON.stringify(texts) && unplacedNodes(db).has(TRIP) && JSON.stringify(placesOf(one, TRIP)) === JSON.stringify([SHARED_BLOCK_ID])
+  )
+}
+
+/** Ana places the node under her Notes, as a clone into her outline does. */
+const place = (one: Computer): string => asWindow(1, () => createPlacement(ctxOf(one), TRIP, NOTES, positionAfterLast(ctxOf(one).db, NOTES)).id)
+
+/** Whether the files in `dir` hold the node whole: its own file with every row, the link line where it was placed, and its manifest. */
+function folderHoldsNode(dir: string): boolean {
+  const file = join(dir, sharedFile(TRIP))
+  if (!existsSync(file) || !existsSync(join(dir, manifest(TRIP)))) return false
+  const node = readFileSync(file, 'utf8')
+  return TEXTS.every((words) => node.includes(words)) && readFileSync(join(dir, 'home.org'), 'utf8').includes(`[[id:${TRIP}]`)
+}
+
+describe('a node shared with someone, before they place it', () => {
+  it('comes back from its document when the index is built again from the files, and was in no file at any time', async () => {
+    const { desktop, laptop, dirs, b, seen } = await accepted()
+    await until('the laptop holds the node too', () => holdsUnplaced(laptop))
+    expect(holdsUnplaced(desktop)).toBe(true)
+    // The writer leaves it out, whole and by file, and the files that stand hold nothing of it.
+    desktop.session.flush()
+    expect(renderFiles(ctxOf(desktop).db, [sharedFile(TRIP)])?.get(sharedFile(TRIP))).toBeNull()
+    for (const dir of dirs) expect(filesHolding(dir, TEXTS)).toEqual([])
+
+    // Rebuild Index on the computer that writes the files, then on the one that doesn't.
+    for (const one of [desktop, laptop]) {
+      const status = one.session.getStatus()
+      one.session.open(status, { rebuild: true })
+      await until('the index is built again', () => one.session.getStatus().status === 'ready' && one.session.getCtx() !== null)
+      await one.service.settle()
+      await until(`the node is back on ${one === desktop ? 'the desktop' : 'the laptop'}`, () => holdsUnplaced(one))
+      expect((await one.service.nodes())[0]).toMatchObject({ node: TRIP, owner: bea.key, role: 'edit', opened: true })
+    }
+    // It is the live node still: what Bea types reaches both, and what Ana types reaches Bea.
+    b.window(TRIP).type(FERRY, 0, 'Today: ')
+    await until('both hold Bea’s words', () => text(desktop, FERRY) === 'Today: Book the ferry' && text(laptop, FERRY) === 'Today: Book the ferry')
+    typeOn(desktop, PACK, 'Pack the maps and the compass')
+    await until('Bea holds Ana’s words', () => b.text(PACK) === 'Pack the maps and the compass')
+    desktop.session.flush()
+    for (const dir of dirs) expect(filesHolding(dir, [...TEXTS, 'compass', 'Today: '])).toEqual([])
+    expect([...seen]).toEqual([])
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+
+  it('shows in Network on their other computer, and a place given on one reaches the other, with its file', async () => {
+    const { desktop, laptop, dirs, seen } = await accepted()
+    await until('the laptop holds the node too', () => holdsUnplaced(laptop))
+    for (const one of [desktop, laptop]) {
+      expect((await one.service.nodes())[0]).toMatchObject({ node: TRIP, title: 'Trip plan', owner: bea.key, role: 'edit', opened: true })
+      expect((await one.service.state()).requests).toEqual([])
+      // What the outline's lists ask leaves it out: search finds nothing of it.
+      expect(liveAmong(ctxOf(one).db, [TRIP, FERRY])).toEqual(new Set())
+      expect(searchBlocks(ctxOf(one), 'ferry').map(({ block }) => block.id)).toEqual([])
+    }
+    expect([...seen]).toEqual([])
+    if (watching !== null) clearInterval(watching)
+
+    // Ana places it on the laptop: the node's file and the link line are written, and reach the desktop's copy of the folder.
+    place(laptop)
+    await until('the desktop holds the place', () => JSON.stringify(placesOf(desktop, TRIP)) === JSON.stringify([NOTES, SHARED_BLOCK_ID].sort()))
+    // The laptop writes the files now, since Ana worked on it last. The manifest is the sharing service's to write, at its next settle.
+    await until('the laptop writes the files', () => laptop.session.writesFiles())
+    await laptop.service.settle()
+    await until('the laptop’s files hold the node whole', () => folderHoldsNode(dirs[1]))
+    await until('the desktop’s copy of the folder holds it too', () => folderHoldsNode(dirs[0]))
+    for (const one of [desktop, laptop]) {
+      expect(unplacedNodes(ctxOf(one).db)).toEqual(new Set())
+      expect(renderFiles(ctxOf(one).db, [sharedFile(TRIP)])?.get(sharedFile(TRIP))).toContain('Book the ferry')
+      expect(liveAmong(ctxOf(one).db, [TRIP, FERRY])).toEqual(new Set([TRIP, FERRY]))
+      expect(searchBlocks(ctxOf(one), 'ferry').map(({ block }) => block.id)).toEqual([FERRY])
+      expect(one.notes).toEqual([])
+    }
+
+    // Its last place taken away, on the desktop: the node's file, its link line and its manifest go, and it stays in Network on both.
+    const { db } = ctxOf(desktop)
+    const placed = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, NOTES) as string
+    asWindow(1, () => {
+      asSharing(db, () => {
+        removePlacement(ctxOf(desktop), placed)
+      })
+    })
+    await until('the laptop holds the node in no place again', () => holdsUnplaced(laptop))
+    await until('the desktop writes the files', () => desktop.session.writesFiles())
+    await until(
+      'the node’s file is gone from the desktop’s files',
+      () => !existsSync(join(dirs[0], sharedFile(TRIP))) && filesHolding(dirs[0], TEXTS).length === 0,
+    )
+    await desktop.service.settle()
+    await until('its manifest is gone', () => !existsSync(join(dirs[0], manifest(TRIP))))
+    await until(
+      'nothing of the node is left in the laptop’s copy',
+      () => !existsSync(join(dirs[1], sharedFile(TRIP))) && !existsSync(join(dirs[1], manifest(TRIP))) && filesHolding(dirs[1], TEXTS).length === 0,
+    )
+    expect(holdsUnplaced(desktop)).toBe(true)
+    for (const one of [desktop, laptop]) expect((await one.service.nodes())[0]).toMatchObject({ node: TRIP, title: 'Trip plan' })
+  }, 120_000)
+
+  it('leaves no text in History, in `.aleph/` or in the workspace’s document', async () => {
+    const { desktop, laptop, dirs, b, seen } = await accepted()
+    await until('the laptop holds the node too', () => holdsUnplaced(laptop))
+    // Both write in it, so there is something newer than what arrived to find.
+    b.window(TRIP).type(FERRY, 0, 'Today: ')
+    await until('both hold Bea’s words', () => text(desktop, FERRY) === 'Today: Book the ferry' && text(laptop, FERRY) === 'Today: Book the ferry')
+    typeOn(laptop, PACK, 'Pack the maps and the compass')
+    await until('the desktop holds what Ana typed on the laptop', () => text(desktop, PACK) === 'Pack the maps and the compass')
+    // A row of Ana's own typed after it, so each store is written once more, and then the last save.
+    typeOn(desktop, LIST, 'Harbour list, by the quay')
+    await until('the laptop holds Ana’s own row', () => text(laptop, LIST) === 'Harbour list, by the quay')
+    for (const one of [desktop, laptop]) one.session.flush()
+    const history = present(ctxOf(desktop).history)
+    history.commitPending()
+    await history.settled()
+    const needles = [...TEXTS, 'compass', 'Today: ']
+
+    // The folder, `.aleph/` with it: the logs of both computers, the document's base, History's bundles, the phone's snapshot.
+    await until('the desktop’s log reached the laptop’s copy', () => filesHolding(dirs[1], [OWN]).some((hit) => hit.startsWith('.aleph')))
+    for (const dir of dirs) {
+      expect(filesHolding(dir, needles)).toEqual([])
+      // The same read finds Ana's own row in her file and in `.aleph/`, so it can see into both.
+      const own = filesHolding(dir, [OWN])
+      expect(own.some((hit) => hit.startsWith('home.org'))).toBe(true)
+      expect(own.some((hit) => hit.startsWith('.aleph'))).toBe(true)
+      expect(existsSync(join(dir, manifest(TRIP)))).toBe(false)
+    }
+    // History, on the computer that keeps it: every object of its repository.
+    expect(historyHolds(desktop, [OWN])).toEqual([OWN])
+    expect(historyHolds(desktop, needles)).toEqual([])
+    // The workspace's document, on both: no record of a block of the node, no list that names one, and no text of it.
+    for (const one of [desktop, laptop]) {
+      const document = documentOf(one)
+      expect(document).toContain(OWN)
+      for (const needle of [...needles, FERRY, PACK, MAPS]) expect(document).not.toContain(needle)
+      // The node is named once, by its room: the key, the relay's address and the time, which is how the other computer heard of it.
+      expect(document.split(TRIP).length - 1).toBe(1)
+      expect(document).toContain(present(one.service.peek(TRIP)).room)
+    }
+    expect([...seen]).toEqual([])
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+
+  it('changes none of their files by a link out of it or a link to it, until it is placed', async () => {
+    const { desktop, laptop, dirs, seen } = await accepted()
+    await until('the laptop holds the node too', () => holdsUnplaced(laptop))
+    desktop.session.flush()
+    const before = new Map(
+      filesUnder(dirs[0])
+        .filter((path) => path.endsWith('.org'))
+        .map((path) => [path, readFileSync(join(dirs[0], path), 'utf8')]),
+    )
+
+    // A row of the node links to a node of Ana's own.
+    const linked = `Book the ferry [[id:${LIST}][Harbour list]]`
+    typeOn(desktop, FERRY, linked)
+    await until('the laptop holds the link', () => text(laptop, FERRY)?.includes(LIST) === true)
+    desktop.session.flush()
+    const orgFiles = (): Map<string, string> =>
+      new Map(
+        filesUnder(dirs[0])
+          .filter((path) => path.endsWith('.org'))
+          .map((path) => [path, readFileSync(join(dirs[0], path), 'utf8')]),
+      )
+    expect(orgFiles()).toEqual(before)
+    // Ana's node is where it was: the link files it nowhere.
+    expect(placesOf(desktop, LIST)).toEqual([HOME_BLOCK_ID])
+
+    // A row of Ana's own links to the node: her row's line changes, and nothing else.
+    typeOn(desktop, NOTES, `${OWN} [[id:${TRIP}][Trip plan]]`)
+    await until('the laptop holds Ana’s row', () => text(laptop, NOTES)?.includes(TRIP) === true)
+    await until('the desktop wrote her row', () => readFileSync(join(dirs[0], 'home.org'), 'utf8').includes(`[[id:${TRIP}]`))
+    desktop.session.flush()
+    const after = orgFiles()
+    expect([...after.keys()].sort()).toEqual([...before.keys()].sort())
+    expect(new Map([...after].filter(([path]) => path !== 'home.org'))).toEqual(new Map([...before].filter(([path]) => path !== 'home.org')))
+    // Her row's own line, apart from the time it was edited and the file's last line, which a save writes.
+    const changed = present(after.get('home.org'))
+      .split('\n')
+      .filter((line) => !/^(# Written by Aleph|:UPDATED:)/u.test(line) && !present(before.get('home.org')).split('\n').includes(line))
+    expect(changed).toHaveLength(1)
+    expect(changed[0]).toContain(`[[id:${TRIP}]`)
+    for (const one of [desktop, laptop]) {
+      expect(placesOf(one, TRIP)).toEqual([SHARED_BLOCK_ID])
+      expect(placesOf(one, TRIP)).not.toContain(LIBRARY_BLOCK_ID)
+    }
+    expect(existsSync(join(dirs[0], sharedFile(TRIP)))).toBe(false)
+    expect(filesHolding(dirs[0], TEXTS.slice(1))).toEqual([])
+
+    // An index built again from those files reads Ana's link as a link to a node the folder lacks. The node takes its place back.
+    desktop.session.open(desktop.session.getStatus(), { rebuild: true })
+    await until('the index is built again', () => desktop.session.getStatus().status === 'ready' && desktop.session.getCtx() !== null)
+    await desktop.service.settle()
+    await until('the node is back', () => holdsUnplaced(desktop, [TEXTS[0], linked, TEXTS[2], TEXTS[3]]))
+    desktop.session.flush()
+    expect(existsSync(join(dirs[0], sharedFile(TRIP)))).toBe(false)
+    expect(filesHolding(dirs[0], TEXTS.slice(1))).toEqual([])
+    expect([...seen].filter((hit) => !hit.includes('home.org: Trip plan'))).toEqual([])
+
+    // Placed, it is in her files, with the row that links out of it.
+    place(desktop)
+    await desktop.service.settle()
+    await until('the desktop’s files hold the node whole', () => folderHoldsNode(dirs[0]))
+    expect(readFileSync(join(dirs[0], sharedFile(TRIP)), 'utf8')).toContain(`[[id:${LIST}]`)
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+})
+
+/** What a stop leaves on the disk at one moment: the folder and the computer's app data, each copied whole. */
+interface Stop {
+  name: string
+  folder: string
+  app: string
+}
+
+describe('a computer stopped while a node shared with its person is accepted, placed or taken out', () => {
+  /** The folder and the app data as they stand now, copied aside: what a start after a stop at this moment would find. */
+  function stopHere(one: Computer, name: string): Stop {
+    const at = { name, folder: join(root, 'stops', name, 'folder'), app: join(root, 'stops', name, 'app') }
+    cpSync(one.dir, at.folder, { recursive: true })
+    cpSync(one.app, at.app, { recursive: true })
+    return at
+  }
+
+  /** The computer started again on what `stop` left, in the same folder and the same app data, once the one that runs has stopped. */
+  async function startAfter(stop: Stop, change?: (folder: string) => void): Promise<Computer> {
+    const actor = present(computers[0]).actor
+    for (const one of computers.splice(0)) {
+      await one.service.stop()
+      one.session.close()
+    }
+    const [dir, app] = [join(root, 'folder'), join(root, 'app-desktop')]
+    for (const path of [dir, app]) rmSync(path, { recursive: true, force: true })
+    cpSync(stop.folder, dir, { recursive: true })
+    cpSync(stop.app, app, { recursive: true })
+    change?.(dir)
+    return startComputer(all(), 'desktop', dir, anaDesktop, {}, actor)
+  }
+
+  const once = (one: Computer): boolean =>
+    TEXTS.every((words) => ctxOf(one).db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get(words) === 1)
+  /** The node waits for Ana's answer: no row in the index, nothing in the folder. */
+  const waits = (one: Computer): boolean => one.service.peek(TRIP)?.state.waiting === true && text(one, TRIP) === undefined && nothingInFolder(one.dir)
+  /** The node is in the index and in no place, and the folder holds nothing of it. */
+  const unplaced = (one: Computer): boolean => holdsUnplaced(one) && once(one) && one.service.peek(TRIP)?.state.stage === 'open' && nothingInFolder(one.dir)
+  /** The node is placed under Ana's Notes, and the folder holds it whole. */
+  const placed = (one: Computer): boolean =>
+    JSON.stringify(placesOf(one, TRIP)) === JSON.stringify([NOTES, SHARED_BLOCK_ID].sort()) &&
+    once(one) &&
+    unplacedNodes(ctxOf(one).db).size === 0 &&
+    one.service.peek(TRIP)?.state.stage === 'open' &&
+    folderHoldsNode(one.dir)
+  const nothingInFolder = (dir: string): boolean =>
+    !existsSync(join(dir, sharedFile(TRIP))) && !existsSync(join(dir, manifest(TRIP))) && filesHolding(dir, [...TEXTS, `[[id:${TRIP}]`]).length === 0
+
+  /**
+   * Starts on what `stop` left and waits for the computer to come to rest in one of `states`, by name. The save and the
+   * service's settle run once more, and it is still there: the name of the state it rests in.
+   */
+  async function restsIn(stop: Stop, states: Record<string, (one: Computer) => boolean>, change?: (folder: string) => void): Promise<string> {
+    const one = await startAfter(stop, change)
+    const which = (): string[] => Object.keys(states).filter((name) => states[name]?.(one) === true)
+    const settle = async (): Promise<void> => {
+      await one.service.settle()
+      one.session.flush()
+      await one.service.settle()
+    }
+    await settle()
+    await until(`the start after “${stop.name}” comes to rest`, () => which().length === 1)
+    await settle()
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await settle()
+    expect(one.notes).toEqual([])
+    const [state, ...others] = which()
+    expect(others).toEqual([])
+    return present(state)
+  }
+
+  it('starts next in one of the two states, with no file that holds half a node', async () => {
+    const dir = join(root, 'folder')
+    mkdirSync(dir, { recursive: true })
+    writeFolderText(dir, WORKSPACE)
+    const desktop = await startComputer(all(), 'desktop', dir, anaDesktop)
+    typeOn(desktop, NOTES, OWN)
+    await until('the desktop writes the files', () => desktop.session.writesFiles())
+    desktop.session.flush()
+    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots, wait: patient })
+    others.push(b)
+    await shareWithAna(b)
+    await until('Ana has the request', () => desktop.service.peek(TRIP)?.state.waiting === true && desktop.service.peek(TRIP)?.document.has(TRIP) === true)
+    const stops: Stop[] = []
+
+    // Accepting: stopped before the write that makes the node's rows, after it, and once the answer is given.
+    const held: Array<string | undefined> = []
+    desktop.around.before = () => {
+      if (stops.length > 0) return
+      held.push(text(desktop, TRIP))
+      stops.push(stopHere(desktop, 'accepting, before the rows are made'))
+    }
+    desktop.around.after = () => {
+      if (stops.length !== 1 || ctxOf(desktop).db.inTransaction) return
+      held.push(text(desktop, TRIP))
+      stops.push(stopHere(desktop, 'accepting, the rows made'))
+    }
+    const room = present(desktop.service.peek(TRIP)).room
+    expect(await desktop.service.network({ do: 'accept', room })).toEqual({ ok: true, node: TRIP })
+    delete desktop.around.before
+    delete desktop.around.after
+    // The two stops stand on either side of the write: no row of the node before it, its rows after it.
+    expect(held).toEqual([undefined, 'Trip plan'])
+    stops.push(stopHere(desktop, 'accepted, before a save'))
+    await until('the node is in the index and in no place', () => unplaced(desktop))
+    desktop.session.flush()
+    const before = stopHere(desktop, 'accepted and saved')
+
+    // Placing: stopped once the index holds the place and no file does, and between the two files the save writes.
+    place(desktop)
+    stops.push(stopHere(desktop, 'placing, before a save'))
+    await desktop.service.settle()
+    await until('the folder holds the node whole', () => placed(desktop))
+    desktop.session.flush()
+    const whole = stopHere(desktop, 'placed and saved')
+
+    // Taking out: stopped once the index holds no place and the files still do, and between the two files the save writes.
+    const { db } = ctxOf(desktop)
+    const at = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, NOTES) as string
+    asWindow(1, () => {
+      asSharing(db, () => {
+        removePlacement(ctxOf(desktop), at)
+      })
+    })
+    const taking = stopHere(desktop, 'taking out, before a save')
+    await until('the node’s file is gone', () => !existsSync(join(dir, sharedFile(TRIP))))
+    await desktop.service.settle()
+    await until('the folder holds nothing of the node', () => unplaced(desktop))
+    desktop.session.flush()
+    const out = stopHere(desktop, 'taken out and saved')
+    expect(desktop.notes).toEqual([])
+
+    const copy = (from: Stop, path: string) => (folder: string) => {
+      mkdirSync(join(folder, 'shared'), { recursive: true })
+      cpSync(join(from.folder, path), join(folder, path))
+    }
+    const rested: Record<string, string> = {}
+    // Accepting: the node waits for an answer, or it is accepted and in no place.
+    for (const stop of stops.slice(0, 3)) rested[stop.name] = await restsIn(stop, { waits, unplaced })
+    // Placing: it is in no place and in no file, or it is placed and whole in the files.
+    const placing = present(stops[3])
+    rested[placing.name] = await restsIn(placing, { unplaced, placed })
+    rested['placing, the node’s file written and the link line not'] = await restsIn(placing, { unplaced, placed }, copy(whole, sharedFile(TRIP)))
+    rested['placing, the link line written and the node’s file not'] = await restsIn(placing, { unplaced, placed }, copy(whole, 'home.org'))
+    // Taking out: the same two.
+    rested[taking.name] = await restsIn(taking, { unplaced, placed })
+    rested['taking out, the node’s file gone and the link line not'] = await restsIn(taking, { unplaced, placed }, (folder) => {
+      rmSync(join(folder, sharedFile(TRIP)))
+    })
+    rested['taking out, the link line gone and the node’s file not'] = await restsIn(taking, { unplaced, placed }, copy(out, 'home.org'))
+    // And the stops at rest start as they stopped.
+    rested[before.name] = await restsIn(before, { unplaced, placed })
+    rested[whole.name] = await restsIn(whole, { unplaced, placed })
+    rested[out.name] = await restsIn(out, { unplaced, placed })
+    expect(rested).toEqual({
+      'accepting, before the rows are made': 'unplaced',
+      'accepting, the rows made': 'unplaced',
+      'accepted, before a save': 'unplaced',
+      'placing, before a save': 'placed',
+      'placing, the node’s file written and the link line not': 'placed',
+      'placing, the link line written and the node’s file not': 'placed',
+      'taking out, before a save': 'unplaced',
+      'taking out, the node’s file gone and the link line not': 'unplaced',
+      'taking out, the link line gone and the node’s file not': 'unplaced',
+      'accepted and saved': 'unplaced',
+      'placed and saved': 'placed',
+      'taken out and saved': 'unplaced',
+    })
+  }, 240_000)
+})
