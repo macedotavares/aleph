@@ -242,8 +242,8 @@ interface FormulasPort {
   fact(id: string): KeptFormula | undefined
   /** The same, one that waits worked out first: for a reader outside the windows (#1713). */
   factNow(id: string): KeptFormula | undefined
-  /** The formulas that wait for a pause, every one worked out now: a snapshot read with no time to wait (#1713). */
-  readonly late: { settleAll(): void }
+  /** The formulas that wait for a pause: whether one does, and every one worked out now, for a snapshot read with no time to wait (#1713). */
+  readonly late: { has(id: string): boolean; settleAll(): void }
   /** Each id's value as a link to it yields it. */
   valuesOf(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula>
   /** A page of a list formula's items, the formula worked out again past its first page (FX6). */

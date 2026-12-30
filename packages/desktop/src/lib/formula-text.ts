@@ -39,32 +39,6 @@ export function keptInlineBody(shown: string): string {
 }
 
 /**
- * Whether `=` typed alone makes the row a formula (FX2 2.5; FX4,
- * docs/plans/fx4-formulas-in-fields.md 2.5 and 2.7): a plain row of the tree
- * that code could be made of too, except one right under a definition, whose
- * formula Set by · Formula alone makes; or a plain value of a property that
- * takes formulas. Never a task.
- */
-export function equalsMakesFormula(row: {
-  /** A plain row in the tree, with no box, that ``` could make a code block. */
-  plainTreeRow: boolean
-  /** Its parent is a property definition. */
-  underDefinition: boolean
-  /** A value of a property whose values can be formulas (`Decoration.formulaValue`). */
-  formulaValue: boolean
-  kind: string | null
-  isTask: boolean
-}): boolean {
-  if (row.isTask) return false
-  return (row.plainTreeRow && !row.underDefinition) || (row.formulaValue && row.kind === null)
-}
-
-/** Whether a name typed before `=` makes the row a formula (backlog #1511): a plain row of the tree, never a task, nor one right under a definition, nor a property's value. */
-export function nameMakesFormula(row: { plainTreeRow: boolean; underDefinition: boolean; isTask: boolean }): boolean {
-  return !row.isTask && row.plainTreeRow && !row.underDefinition
-}
-
-/**
  * The text a key event made a formula of (FX2 2.5; backlog #1511), or null: a
  * typed `=` (no paste, no composition) that is the first in the text: what
  * stands before it, and it, are `=` alone or, where `names`, a name and `=`
