@@ -21,6 +21,7 @@ import {
   sharingEnv,
   showTrip,
   startRelay,
+  takeHandle,
   tripRow,
   typeAt,
 } from './shared-node-support.js'
@@ -68,6 +69,7 @@ test('a shared node offers nothing it can’t keep: its properties read, its men
   try {
     const { page } = ws
     await makeIdentity(page)
+    await takeHandle(page, relay, 'ana')
     await shareTrip(page)
     await closeShare(page)
     await showTrip(page)

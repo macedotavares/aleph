@@ -14,9 +14,7 @@
 import { useEffect } from 'react'
 import type { MemberRole, PublicKeyHex } from '@aleph/shared'
 import { useShareDialog, type ShareWindow } from '../hooks/useShareDialog.js'
-import { GET_HANDLE, NEEDS_HANDLE, NOT_SHARED_YET, dropPerson, fullHandle, personName } from '../lib/network-words.js'
-import { openHandleSetup } from '../lib/publish-open.js'
-import { closeSharingDialog } from '../lib/sharing-dialogs.js'
+import { NOT_SHARED_YET, dropPerson, fullHandle, personName } from '../lib/network-words.js'
 import { CANCEL_INVITATION, COPY_LABEL, INVITATION_LINE, NAME_LABEL, ROLE_LABELS, SHARE_SENTENCE, roleChoice, shareTitle } from '../lib/sharing-words.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -88,7 +86,7 @@ function SharePeople({ share }: { share: ShareWindow }) {
   )
 }
 
-function ShareBody({ nodeId, share }: { nodeId: string; share: ShareWindow }) {
+function ShareBody({ share }: { share: ShareWindow }) {
   return (
     <>
       <p>{SHARE_SENTENCE}</p>
@@ -98,20 +96,6 @@ function ShareBody({ nodeId, share }: { nodeId: string; share: ShareWindow }) {
         </div>
       )}
       {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} onDone={share.shareAll} />}
-      {share.needsHandle && (
-        <div className="share-no-handle">
-          <span>{NEEDS_HANDLE}</span>
-          <Button
-            onClick={() => {
-              // The set-up's end shows this window again.
-              closeSharingDialog()
-              openHandleSetup(nodeId)
-            }}
-          >
-            {GET_HANDLE}
-          </Button>
-        </div>
-      )}
       <SharePeople share={share} />
       {share.line !== null && (
         <p key={share.line} className="share-line" role="status">
@@ -144,7 +128,7 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
           {title}
         </span>
       }
-      body={<ShareBody nodeId={nodeId} share={share} />}
+      body={<ShareBody share={share} />}
       confirmLabel={share.waits ? 'Share' : share.owner ? 'Done' : 'Close'}
       confirmDisabled={share.waits && !share.canShare}
       cancelLabel={share.waits ? 'Cancel' : null}

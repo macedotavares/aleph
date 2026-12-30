@@ -33,7 +33,6 @@ export const BUTTONS = {
   claiming: 'Claiming…',
   checking: 'Checking…',
   copyKey: 'Copy key',
-  byLink: 'Share by link',
   copied: 'Copied',
   copyLink: 'Copy link',
   openInBrowser: 'Open in browser',
@@ -233,6 +232,8 @@ export interface FailureFacts {
   title?: string
   limit?: number
   handle?: string
+  /** Said in the set-up of a first Share…, which publishes nothing. */
+  sharing?: boolean
 }
 
 /**
@@ -251,13 +252,14 @@ interface Told extends FailureFacts {
   limits: InstanceLimits | undefined
 }
 
-const unreachable = ({ where }: Told): string => `Can’t reach ${where}. Check your connection, then try again. Nothing was published.`
+const nothingPublished = ({ sharing }: Told): string => (sharing === true ? '' : ' Nothing was published.')
+const unreachable = (told: Told): string => `Can’t reach ${told.where}. Check your connection, then try again.${nothingPublished(told)}`
 const notAnInstance = ({ Where }: Told): string => `${Where} didn’t answer as an Aleph instance. Check the address.`
 const newer = ({ Where }: Told): string => `${Where} runs a newer version of Aleph’s protocol. Install the newest Aleph, then try again.`
-const notNow = ({ Where }: Told): string => `${Where} can’t take this at the moment. Try again in a while. Nothing was published.`
+const notNow = (told: Told): string => `${told.Where} can’t take this at the moment. Try again in a while.${nothingPublished(told)}`
 const removedHere = (): string => 'This computer was removed from your identity, so it can’t publish. Use one of your other computers.'
 const later = (): string => 'Another of your computers published a later version. Look at the node, then publish your changes again.'
-const refused = ({ Where, reason }: Told): string => `${Where} refused this, and the fault is Aleph’s. Nothing was published. (${reason})`
+const refused = (told: Told): string => `${told.Where} refused this, and the fault is Aleph’s.${nothingPublished(told)} (${told.reason})`
 /** A refusal that opens the set-up again, with no line of its own. */
 const none = (): null => null
 

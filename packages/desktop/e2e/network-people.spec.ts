@@ -1,7 +1,7 @@
 // Sharing a node with a person (docs/plans/network-1-people.md, step 1a.5 and 1a.6), end to end in two copies of the
 // app: Ana names Bea by her handle, Bea finds the request in Network and accepts it, and both write in the same rows;
-// and Cai, with nothing set up, joins by an invitation link with a name alone. Each test starts a relay, an instance
-// that gives handles, and its copies (`network-support.ts`), and stops them after. Every name is invented.
+// and Cai, with nothing set up, joins by an invitation link with a name alone. Each test starts an instance
+// that gives handles and runs the relay, and its copies (`network-support.ts`), and stops them after. Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import { present } from '@aleph/shared'

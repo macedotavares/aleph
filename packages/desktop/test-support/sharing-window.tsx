@@ -71,8 +71,6 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     refuse: null as NetworkFailure | null,
     /** Who another window shared the node with meanwhile. */
     already: [] as string[],
-    /** Whether Ana holds a handle at an instance. */
-    hasHandle: true,
     answers: {} as { share?: SharingResult; join?: SharingResult },
     calls: [] as Array<[string, ...unknown[]]>,
     /** The questions whether the relay answers, apart from the calls that change something. */
@@ -102,7 +100,7 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
       Promise.resolve({
         on: true,
         defaultInstance: 'aleph.example',
-        accounts: fake.hasHandle ? [{ domain: 'aleph.example', handle: 'ana', author: ANA_PERSON, registration: 'open' }] : [],
+        accounts: [{ domain: 'aleph.example', handle: 'ana', author: ANA_PERSON, registration: 'open' }],
         name: fake.name,
         changed: [],
         left: 0,

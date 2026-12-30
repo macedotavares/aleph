@@ -167,19 +167,6 @@
   margin-top: var(--space-5);
 }
 
-/* In the field's place for someone with no handle. */
-.share-no-handle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.share-no-handle > .btn {
-  flex: none;
-}
-
 .share-offers {
   margin: var(--space-2) 0 0;
   padding: var(--space-1);

@@ -149,6 +149,9 @@ describe('the refusals', () => {
     expect(words.failureLine({ reason: 'unreachable', domain: 'instance.test' })).toBe(
       'Can’t reach instance.test. Check your connection, then try again. Nothing was published.',
     )
+    expect(words.failureLine({ reason: 'unreachable', domain: 'instance.test', sharing: true })).toBe(
+      'Can’t reach instance.test. Check your connection, then try again.',
+    )
     expect(words.failureLine({ reason: 'too-large', domain: 'instance.test', title: 'Reading list', limit: 1024 * 1024 })).toBe(
       '“Reading list” is too large for instance.test, which takes nodes up to 1 MB.',
     )

@@ -1,11 +1,10 @@
 // What the specs that share with a person by handle stand on (docs/plans/network-1-people.md,
-// 1a.5 to 1e): a relay, an instance that gives handles, the copies a test opens on both, and the
+// 1a.5 to 1e): an instance that gives handles and runs the relay, the copies a test opens on it, and the
 // Share window's and Network's own parts. Every name is invented.
 
 import { expect } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
-import { BEA, sharingEnv, showTrip, startRelay, tripRow, type Relay } from './shared-node-support.js'
+import { BEA, sharingEnv, showTrip, startRelay, tripRow } from './shared-node-support.js'
 import { launchWith, type Workspace } from './workspace.js'
 
 export const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
@@ -16,29 +15,23 @@ export const group = (page: Page, name: string): Locator => page.getByRole('regi
 export const countOf = (page: Page): Locator => page.locator('.network-count')
 
 export interface Stand {
-  relay: Relay
-  instance: ScratchInstance
   open: (org: string) => Promise<Workspace>
 }
 
-/** Runs `body` with a relay, an instance and the copies it opens, and stops them all after. */
+/** Runs `body` with an instance, its relay and the copies it opens, and stops them all after. */
 export async function withStand(body: (stand: Stand) => Promise<void>): Promise<void> {
   const relay = await startRelay()
-  const instance = await startScratchInstance({ registration: 'open' })
   const opened: Workspace[] = []
   try {
     await body({
-      relay,
-      instance,
       open: async (org) => {
-        const ws = await launchWith(org, { env: sharingEnv(relay, instance.domain) })
+        const ws = await launchWith(org, { env: sharingEnv(relay) })
         opened.push(ws)
         return ws
       },
     })
   } finally {
     for (const ws of opened) await ws.close().catch(() => undefined)
-    await instance.stop()
     await relay.stop()
   }
 }

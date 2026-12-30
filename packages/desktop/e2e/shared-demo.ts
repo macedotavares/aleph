@@ -1,5 +1,5 @@
 // The shared node's demo (docs/plans/shared-node.md, step 10): the relay and two copies of a Server build, each on a
-// scratch workspace of its own with an identity made and its sheet checked. Ana's holds "Trip plan", which nobody
+// scratch workspace of its own with an identity made, its sheet checked and a handle taken. Ana's holds "Trip plan", which nobody
 // shares yet; Bea's holds a node of her own. The author's steps start from here: Ana shares, Bea joins.
 // Run from `packages/desktop`, with `E2E_APP` naming the build's binary:
 //   env -u ELECTRON_RUN_AS_NODE E2E_APP=<scratch>/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node --import tsx e2e/shared-demo.ts
@@ -9,7 +9,7 @@
 // stops the two copies and the relay by pid and removes every temporary folder it made.
 import { rmSync } from 'node:fs'
 import { launchWith, quitApp, type Workspace } from './workspace.js'
-import { ANA_TREE, BEA_TREE, makeIdentity, sharingEnv, startRelay, type Relay } from './shared-node-support.js'
+import { ANA_TREE, BEA_TREE, makeIdentity, sharingEnv, startRelay, takeHandle, type Relay } from './shared-node-support.js'
 
 const hidden = process.argv.includes('--hidden')
 const opened: Workspace[] = []
@@ -77,6 +77,7 @@ try {
       BrowserWindow.getAllWindows()[0]?.setBounds({ x: area.x + at * half, y: area.y, width: half, height: area.height })
     }, index)
     await makeIdentity(ws.page, 'system')
+    await takeHandle(ws.page, relay, person.who.toLowerCase())
     console.log(`[demo] ${person.who}'s window, on the ${person.side}: pid ${pidOf(ws) ?? '?'}, workspace ${ws.dir}`)
   }
   console.log('[demo] ready: two copies with their identities made. Ctrl+C stops them and the relay.')
