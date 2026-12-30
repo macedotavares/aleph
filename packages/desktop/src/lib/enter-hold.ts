@@ -5,9 +5,13 @@
 // (docs/plans/u3a-one-commit-edits.md §3), where the cut would drop it.
 //
 // The hold keeps every edit out of the row from the key on, collects the
-// typed text, and types it into the new row once the caret is there. Edits
-// other than typing (a deletion, a paste) in that wait are dropped: they
-// would act on the row being left.
+// typed text, and types it into the new row once the caret is there. A
+// paste in that wait is held too, its clipboard's contents kept, and pasted
+// in the new row through the row's own paste, in its place among the
+// letters: it went through the editor's `paste` handler, which comes before
+// any `beforeinput`, so the hold never saw it, and its first line joined the
+// row being left (backlog #2247). Other edits (a deletion) in that wait are
+// dropped: they would act on the row being left.
 //
 // Focus can fall to the page in that wait: the row being left mounted again
 // (a long page's window, 2026-11-24) takes its editor away. A character
@@ -26,6 +30,7 @@
 // pressed in the new row after them; what follows it goes to the row that
 // Enter makes. Taken by the row being left, it made a third row and took the
 // caret there, and the text held for the first was lost (backlog #1991).
+// A paste held after it goes there too.
 
 import { getCursorOffsetWithin, setCursorAt } from './editor-dom.js'
 import { typesCharacter } from './keys.js'
@@ -40,24 +45,78 @@ export interface EnterHold {
 /** An Enter held among the typed letters, which never hold a line break. */
 const ENTER = '\n'
 
-/** The hold open now, and how it takes text held by the one before it. */
-let taking: ((text: string) => void) | null = null
+/** What the wait held, in the order it came: typed text (with its Enters), or a paste's clipboard. */
+type Held = string | DataTransfer
 
-/** Types held text where the caret is, in `into`, and presses the Enters held in it. */
-function replay(text: string, into: HTMLElement): void {
+/** The hold open now, and how it takes what the one before it held. */
+let taking: ((held: readonly Held[]) => void) | null = null
+
+/** Adds `steps` to `held`, a letter joining the text before it. */
+function push(held: Held[], ...steps: readonly Held[]): void {
+  for (const step of steps) {
+    const last = held.at(-1)
+    if (typeof step === 'string' && typeof last === 'string') held[held.length - 1] = last + step
+    else held.push(step)
+  }
+}
+
+/**
+ * The clipboard of a paste, kept past its event: the event's own empties
+ * once its handlers have run.
+ */
+function keepClipboard(from: DataTransfer): DataTransfer {
+  const kept = new DataTransfer()
+  for (const type of from.types) if (type !== 'Files') kept.setData(type, from.getData(type))
+  for (const file of Array.from(from.files)) kept.items.add(file)
+  return kept
+}
+
+/**
+ * What was held, put in where the caret is, in `into`: the text typed, the
+ * Enters pressed, and each paste pasted through the row's own paste.
+ */
+function replay(held: readonly Held[], into: HTMLElement): void {
+  for (const [i, step] of held.entries()) {
+    if (typeof step !== 'string') {
+      into.dispatchEvent(new ClipboardEvent('paste', { clipboardData: step, bubbles: true, cancelable: true }))
+      continue
+    }
+    if (typeAndPressEnter(step, into)) {
+      const after = step.slice(step.indexOf(ENTER) + 1)
+      const rest = [...(after === '' ? [] : [after]), ...held.slice(i + 1)]
+      if (rest.length === 0) return
+      // The Enter opened a hold of its own, unless it made no row (refused).
+      if (taking !== null) taking(rest)
+      else replay(rest, into)
+      return
+    }
+  }
+}
+
+/** Types `text` up to its first held Enter, and presses that Enter: whether there was one. */
+function typeAndPressEnter(text: string, into: HTMLElement): boolean {
   const at = text.indexOf(ENTER)
   const line = at === -1 ? text : text.slice(0, at)
   // `insertText` goes through the editor's own input path, so the text
   // autosaves and undoes like any typing. A character at a time, as typed:
   // `=` makes a formula only as an input of its own (backlog #1753).
   for (const char of line) document.execCommand('insertText', false, char)
-  if (at === -1) return
+  if (at === -1) return false
   into.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))
-  const rest = text.slice(at + 1)
-  if (rest === '') return
-  // The Enter opened a hold of its own, unless it made no row (refused).
-  if (taking !== null) taking(rest)
-  else replay(rest, into)
+  return true
+}
+
+/**
+ * Takes a paste in the row being left (`el`) into `held`, ahead of the
+ * editor's own paste handler, which would act on that row.
+ */
+function pasteHolder(el: HTMLElement, held: Held[]): (e: ClipboardEvent) => void {
+  return (e) => {
+    if (!inRowBeingLeft(el, e.target) || e.clipboardData === null) return
+    e.preventDefault()
+    e.stopPropagation()
+    push(held, keepClipboard(e.clipboardData))
+  }
 }
 
 /** Enter alone, which makes a row; with a modifier it does something else. */
@@ -107,11 +166,11 @@ function editorNow(el: HTMLElement): HTMLElement | null {
 export function holdEnterTyping(el: HTMLElement): EnterHold {
   // Where the key left the caret, for text going back once focus has left the row.
   const at = getCursorOffsetWithin(el)
-  let typed = ''
+  const typed: Held[] = []
   let target: string | null = null
   let done = false
-  const take = (text: string) => {
-    typed += text
+  const take = (held: readonly Held[]) => {
+    push(typed, ...held)
   }
   taking = take
 
@@ -120,8 +179,9 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
   const hold = (e: InputEvent) => {
     if (!inRowBeingLeft(el, e.target)) return
     e.preventDefault()
-    if (e.inputType === 'insertText' && e.data) typed += e.data
+    if (e.inputType === 'insertText' && e.data) push(typed, e.data)
   }
+  const holdPaste = pasteHolder(el, typed)
 
   // Ahead of the keeper's own listener on the window, which skips a key
   // already taken. Space too: on the page it would scroll. An Enter is held
@@ -130,13 +190,13 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
     if (isPlainEnter(e) && (focusOnPage() || inRowBeingLeft(el, e.target))) {
       e.preventDefault()
       e.stopPropagation()
-      typed += ENTER
+      push(typed, ENTER)
       return
     }
     if (!focusOnPage() || !typesCharacter(e)) return
     e.preventDefault()
     e.stopPropagation()
-    typed += e.key
+    push(typed, e.key)
   }
 
   /**
@@ -145,7 +205,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
    * back to where the key left it first.
    */
   const backInto = (): HTMLElement | null => {
-    if (typed === '') return el
+    if (typed.length === 0) return el
     const active = document.activeElement
     const restored = active !== null && mountedAgain(el, active)
     if (!restored && !focusOnPage()) return el
@@ -161,11 +221,12 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
     if (done) return
     done = true
     document.removeEventListener('beforeinput', hold, true)
+    document.removeEventListener('paste', holdPaste, true)
     window.removeEventListener('keydown', holdKey, true)
     document.removeEventListener('focusin', onFocusIn)
     window.clearTimeout(timer)
     if (taking === take) taking = null
-    if (typed !== '' && into !== null && document.activeElement === into) replay(typed, into)
+    if (typed.length > 0 && into !== null && document.activeElement === into) replay(typed, into)
   }
 
   const isTarget = (node: EventTarget | Element | null): node is HTMLElement =>
@@ -181,6 +242,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
   }
 
   document.addEventListener('beforeinput', hold, true)
+  document.addEventListener('paste', holdPaste, true)
   window.addEventListener('keydown', holdKey, true)
   document.addEventListener('focusin', onFocusIn)
   const timer = window.setTimeout(() => {

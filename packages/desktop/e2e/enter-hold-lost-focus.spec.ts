@@ -12,10 +12,20 @@
 // mounted again (`useFocusKeeper`). The second case builds that too: the
 // row being left's editor is swapped for a copy right after Enter, as a mount
 // of it again would, and the keeper puts the caret in the copy.
+//
+// A paste in that wait lands in the new row too (backlog #2247). The hold
+// listened for typing only, and a row's paste goes through the editor's own
+// `paste` handler, which comes before any `beforeinput`: the paste's first
+// line joined the row the Enter left, the new row stayed empty, and the other
+// lines stood after it (found by the budgets' set-up, which pressed Enter and
+// Cmd+V with no wait between them). Its cases open a long page, so the wait
+// spans a frame or more; the second makes it certain, the row being left
+// keeping focus until the new row takes it.
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
+import type { ElectronApplication } from 'playwright'
 
 const rowId = (i: number) => `e1a30000-0000-4000-a000-${String(i).padStart(12, '0')}`
 const ORG =
@@ -23,15 +33,23 @@ const ORG =
   `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
   [1, 2, 3].map((i) => `*** Row ${i}\n${drawer(rowId(i))}`).join('')
 
+// A long page for the paste: "Shop" and 300 rows after it.
+const shopId = (i: number) => `e2a47000-0000-4000-a000-${String(i).padStart(12, '0')}`
+const LONG_ORG =
+  `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+  `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+  `*** Shop\n${drawer(shopId(0))}` +
+  Array.from({ length: 300 }, (_, i) => `*** Row ${i + 1}\n${drawer(shopId(i + 1))}`).join('')
+
 const main = (page: Page) => page.locator('.app-main:not(.app-main--side)')
 const rows = (page: Page) => main(page).locator('.outline-item-row[data-placement-id] .block-editor-input')
 
 /**
  * From now on, a row editor other than `leftId`'s takes focus and its caret
  * only once `__releaseFocus()` runs; Enter takes focus from the row being
- * left, so it falls to the page.
+ * left, so it falls to the page, unless `away` is `stay`.
  */
-async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remount' = 'blur') {
+async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remount' | 'stay' = 'blur') {
   await page.evaluate(({ left, away }) => {
     const queue: Array<() => void> = []
     const held = new Set<Element>()
@@ -83,7 +101,7 @@ async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remo
         w.__putBack = () => { copy.replaceWith(el) }
       })
     }
-    window.addEventListener('keydown', onEnter)
+    if (away !== 'stay') window.addEventListener('keydown', onEnter)
   }, { left: leftId, away })
 }
 
@@ -148,6 +166,58 @@ test('Enter and a phrase typed partly after the focus keeper put the caret in th
 
     await expect(rows(page)).toHaveText(['Row 1', 'made at the end', 'Row 2', 'Row 3'])
     await expect(main(page).locator('.block-editor-input:focus')).toHaveText('made at the end')
+  } finally {
+    await ws.close()
+  }
+})
+
+const firstRows = (page: Page, n: number) =>
+  rows(page).evaluateAll((els, n) => els.slice(0, n).map((el) => el.textContent.replace(/[\u200b\ufeff]/gu, '')), n)
+
+/** Opens the long page with the caret at the end of "Shop", and the clipboard holding three numbers. */
+async function caretAtShop(page: Page, app: ElectronApplication) {
+  await gotoSection(page, 'Notebook')
+  const shop = rows(page).first()
+  await expect(shop).toHaveText('Shop')
+  const box = present(await shop.boundingBox())
+  await shop.click({ position: { x: box.width - 2, y: box.height / 2 } })
+  await expect(shop).toBeFocused()
+  await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), '12.40\n8.15\n23.00')
+}
+
+test('Enter and Cmd+V pressed at once on a long page paste into the new row, and the row the Enter left keeps its text', async () => {
+  const ws = await launchWith(LONG_ORG)
+  const { page } = ws
+  try {
+    await caretAtShop(page, ws.app)
+    await page.keyboard.type('ping')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ControlOrMeta+v')
+
+    // The row the Enter left keeps exactly its text, the paste's lines are
+    // the new row and the rows after it, and no empty row is left behind.
+    await expect.poll(() => firstRows(page, 5)).toEqual(['Shopping', '12.40', '8.15', '23.00', 'Row 1'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a paste pressed while the new row is still on its way to the caret lands in the new row, after the letters typed before it', async () => {
+  const ws = await launchWith(LONG_ORG)
+  const { page } = ws
+  try {
+    await caretAtShop(page, ws.app)
+    await page.keyboard.type('ping')
+    await holdNewRowsFocus(page, shopId(0), 'stay')
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Total ')
+    await page.keyboard.press('ControlOrMeta+v')
+    // The construction held: the caret was still in the row being left.
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.blockId ?? null)).toBe(shopId(0))
+    await page.evaluate(() => { (window as Window & { __releaseFocus?: () => void }).__releaseFocus?.() })
+
+    await expect.poll(() => firstRows(page, 5)).toEqual(['Shopping', 'Total 12.40', '8.15', '23.00', 'Row 1'])
   } finally {
     await ws.close()
   }

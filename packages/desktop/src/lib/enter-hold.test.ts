@@ -3,7 +3,8 @@
 // being left or on the page once focus has fallen there (the row being left
 // mounted again, 2026-11-24) or in that row's editor mounted again, where the
 // focus keeper put the caret, and back into the row being left when the Enter
-// is refused.
+// is refused. A paste in that wait goes the same way, in its place among the
+// letters (backlog #2247).
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { present } from '@aleph/shared'
@@ -64,7 +65,67 @@ function beginRecording() {
 
 afterEach(() => {
   document.body.innerHTML = ''
+  vi.unstubAllGlobals()
 })
+
+/** jsdom has neither: a clipboard with its text and files, and the paste event that carries it. */
+class Clipboard {
+  readonly data = new Map<string, string>()
+  readonly files: File[] = []
+  readonly items = { add: (file: File) => this.files.push(file) }
+  get types(): string[] {
+    return [...this.data.keys(), ...(this.files.length > 0 ? ['Files'] : [])]
+  }
+  setData(type: string, value: string) {
+    this.data.set(type, value)
+  }
+  getData(type: string) {
+    return this.data.get(type) ?? ''
+  }
+}
+class PasteEvent extends Event {
+  readonly clipboardData: Clipboard | null
+  constructor(type: string, init: EventInit & { clipboardData?: Clipboard }) {
+    super(type, init)
+    this.clipboardData = init.clipboardData ?? null
+  }
+}
+
+/**
+ * A paste in an editor, and whether a handler ahead of the row's own took
+ * it. The clipboard empties once the event is over, as a browser's does.
+ */
+function pasteIn(el: HTMLElement, text: string, html = ''): boolean {
+  const clipboard = new Clipboard()
+  clipboard.setData('text/plain', text)
+  if (html !== '') clipboard.setData('text/html', html)
+  clipboard.items.add(new File(['x'], 'list.txt'))
+  const e = new PasteEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true })
+  el.dispatchEvent(e)
+  clipboard.data.clear()
+  clipboard.files.length = 0
+  return e.defaultPrevented
+}
+
+/** The pastes that reach `el`'s own handler: the editor each landed in, its text, HTML and files. */
+function pastesReaching(el: HTMLElement) {
+  const seen: Array<{ text: string; html: string; files: string[]; at: Element | null }> = []
+  el.addEventListener('paste', (e) => {
+    const data = e instanceof PasteEvent ? e.clipboardData : null
+    seen.push({
+      text: data?.getData('text/plain') ?? '',
+      html: data?.getData('text/html') ?? '',
+      files: (data?.files ?? []).map((f) => f.name),
+      at: document.activeElement,
+    })
+  })
+  return seen
+}
+
+function stubClipboard() {
+  vi.stubGlobal('DataTransfer', Clipboard)
+  vi.stubGlobal('ClipboardEvent', PasteEvent)
+}
 
 describe('holdEnterTyping', () => {
   it('types what was typed on the row being left into the new row', async () => {
@@ -229,6 +290,80 @@ describe('holdEnterTyping', () => {
     const hold = holdEnterTyping(left)
     other.focus()
     expect(press('q')).toBe(false)
+    hold.release()
+  })
+
+  it('holds a paste in the row being left, and pastes it in the new row after the letters typed before it (backlog #2247)', async () => {
+    stubClipboard()
+    const { into, left, hold } = beginRecording()
+    const onLeft = pastesReaching(left)
+    typeIn(left, 'a')
+    expect(pasteIn(left, '12.40\n8.15', '<p>12.40</p>')).toBe(true)
+    typeIn(left, 'b')
+    // The row being left's own paste never sees it.
+    expect(onLeft).toEqual([])
+    const made = editor('made')
+    const onMade = pastesReaching(made)
+    // The paste lands between the letters, in the order the keys came.
+    const order: string[] = []
+    made.addEventListener('paste', () => order.push('paste'))
+    document.execCommand = (_: string, __: boolean, text: string) => {
+      order.push(text)
+      into.push({ text, at: document.activeElement })
+      return true
+    }
+    hold.landIn('made')
+    made.focus()
+    await tick()
+    expect(onMade).toEqual([{ text: '12.40\n8.15', html: '<p>12.40</p>', files: ['list.txt'], at: made }])
+    expect(order).toEqual(['a', 'paste', 'b'])
+    expect(onLeft).toEqual([])
+  })
+
+  it('pastes a held paste back in the row being left when the Enter is refused', () => {
+    stubClipboard()
+    const { left, hold } = beginRecording()
+    expect(pasteIn(left, 'ok')).toBe(true)
+    const onLeft = pastesReaching(left)
+    hold.release()
+    expect(onLeft).toEqual([{ text: 'ok', html: '', files: ['list.txt'], at: left }])
+    // The hold is over: a paste in the row is its own again.
+    expect(pasteIn(left, 'more')).toBe(false)
+  })
+
+  it('pastes a paste held after a second Enter in the row that Enter makes', async () => {
+    stubClipboard()
+    const { into, left, hold } = beginRecording()
+    typeIn(left, 'a')
+    press('Enter')
+    expect(pasteIn(left, 'b')).toBe(true)
+    const made = editor('made')
+    const onMade = pastesReaching(made)
+    let next: ReturnType<typeof holdEnterTyping> | null = null
+    made.addEventListener('keydown', () => {
+      next = holdEnterTyping(made)
+    })
+    hold.landIn('made')
+    made.focus()
+    await tick()
+    expect(into).toEqual([{ text: 'a', at: made }])
+    expect(onMade).toEqual([])
+    const third = editor('third')
+    const onThird = pastesReaching(third)
+    present(next as ReturnType<typeof holdEnterTyping> | null).landIn('third')
+    third.focus()
+    await tick()
+    expect(onThird).toEqual([{ text: 'b', html: '', files: ['list.txt'], at: third }])
+  })
+
+  it('leaves a paste in another editor to that editor', () => {
+    stubClipboard()
+    const left = editor('left')
+    const other = editor('other')
+    left.focus()
+    const hold = holdEnterTyping(left)
+    other.focus()
+    expect(pasteIn(other, 'q')).toBe(false)
     hold.release()
   })
 })
