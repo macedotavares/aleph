@@ -14,6 +14,12 @@
 // its own: its hearer arms a timer, so the merge runs after the call that
 // wrote.
 //
+// A row made, taken away or moved under a shared row is recorded the same
+// way (SN2), by its parent: the list that changed, in `temp.shared_lists`.
+// A place made, gone or moved names the shared row it stood under, and a
+// row that goes to the Trash or comes back from it names the shared rows it
+// is placed under. Those the node's translator reads (`translate.ts`).
+//
 // The triggers are installed while this computer holds an open shared node,
 // and dropped with the last: a workspace that shares nothing has none.
 
@@ -25,6 +31,14 @@ const HEARD = 'aleph_shared_touched'
 const TRIGGER = 'shared_text_touched'
 /** A reload from the file deletes a heading's block and inserts it again (`org-sync/reload-plan.ts`): the insert is the write. */
 const INSERTED = 'shared_text_inserted'
+/** The shared rows whose list of rows changed. */
+const LISTS = 'shared_lists'
+const PLACE_MADE = 'shared_place_made'
+const PLACE_GONE = 'shared_place_gone'
+const PLACE_LEFT = 'shared_place_left'
+const PLACE_CAME = 'shared_place_came'
+const ROW_TRASHED = 'shared_row_trashed'
+const ROW_RESTORED = 'shared_row_restored'
 
 export class Touched {
   private installed = false
@@ -50,10 +64,40 @@ export class Touched {
     )
     // The projection then finds the text as it was written, or merges what differs.
     this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${INSERTED} AFTER INSERT ON main.blocks WHEN ${another} ${record}`)
+    this.installLists()
     this.installed = true
   }
 
-  /** Runs `fn`, whose writes of a shared row's text are the document's own: the triggers record none of them. */
+  /** The triggers that record whose list of rows changed. */
+  private installLists(): void {
+    this.db.exec(`CREATE TEMP TABLE IF NOT EXISTS ${LISTS} (id TEXT PRIMARY KEY) WITHOUT ROWID`)
+    const unpassed = `NOT EXISTS (SELECT 1 FROM temp.${PASS})`
+    const underNew = `${unpassed} AND EXISTS (SELECT 1 FROM main.shared_blocks WHERE block_id = new.parent_id)`
+    const underOld = `${unpassed} AND EXISTS (SELECT 1 FROM main.shared_blocks WHERE block_id = old.parent_id)`
+    const nameNew = `BEGIN INSERT OR IGNORE INTO temp.${LISTS} (id) VALUES (new.parent_id); SELECT ${HEARD}(); END`
+    const nameOld = `BEGIN INSERT OR IGNORE INTO temp.${LISTS} (id) VALUES (old.parent_id); SELECT ${HEARD}(); END`
+    // The shared rows a block is placed under.
+    const above = `SELECT parent_id FROM main.placements WHERE parent_id IN (SELECT block_id FROM main.shared_blocks) AND block_id =`
+    const aboveNew = `BEGIN INSERT OR IGNORE INTO temp.${LISTS} (id) ${above} new.block_id; SELECT ${HEARD}(); END`
+    const aboveOld = `BEGIN INSERT OR IGNORE INTO temp.${LISTS} (id) ${above} old.block_id; SELECT ${HEARD}(); END`
+    const moved = 'AFTER UPDATE OF parent_id, position, block_id, is_reference ON main.placements'
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PLACE_MADE} AFTER INSERT ON main.placements WHEN ${underNew} ${nameNew}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PLACE_GONE} AFTER DELETE ON main.placements WHEN ${underOld} ${nameOld}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PLACE_LEFT} ${moved} WHEN ${underOld} ${nameOld}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PLACE_CAME} ${moved} WHEN ${underNew} ${nameNew}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${ROW_TRASHED} AFTER INSERT ON main.trash WHEN ${unpassed} ${aboveNew}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${ROW_RESTORED} AFTER DELETE ON main.trash WHEN ${unpassed} ${aboveOld}`)
+  }
+
+  /** The shared rows whose list of rows changed since the last drain, in id order: read and cleared. */
+  drainLists(): string[] {
+    if (!this.installed) return []
+    const ids = this.db.prepare(`SELECT id FROM temp.${LISTS} ORDER BY id`).pluck().all() as string[]
+    if (ids.length > 0) this.db.prepare(`DELETE FROM temp.${LISTS}`).run()
+    return ids
+  }
+
+  /** Runs `fn`, whose writes of a shared row's text and of its rows are the document's own: the triggers record none of them. */
   passing<T>(fn: () => T): T {
     if (!this.installed) return fn()
     const marked = this.db.prepare(`INSERT OR IGNORE INTO temp.${PASS} (at) VALUES (1)`).run().changes > 0
@@ -77,6 +121,13 @@ export class Touched {
     this.installed = false
     this.db.exec(`DROP TRIGGER IF EXISTS temp.${TRIGGER}`)
     this.db.exec(`DROP TRIGGER IF EXISTS temp.${INSERTED}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${PLACE_MADE}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${PLACE_GONE}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${PLACE_LEFT}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${PLACE_CAME}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${ROW_TRASHED}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${ROW_RESTORED}`)
+    this.db.exec(`DROP TABLE IF EXISTS temp.${LISTS}`)
     this.db.exec(`DROP TABLE IF EXISTS temp.${TOUCHED}`)
     this.db.exec(`DROP TABLE IF EXISTS temp.${PASS}`)
   }

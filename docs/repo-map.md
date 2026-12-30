@@ -11,8 +11,8 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1228, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 293 files
-- `now` (function) packages/shared/src/clock.ts, 137 files
+- `present` (function) packages/shared/src/present.ts, 294 files
+- `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
@@ -31,9 +31,9 @@ Showing 50 of 1228, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 29 files
+- `BlockKind` (type) packages/shared/src/types/block.ts, 29 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
-- `BlockKind` (type) packages/shared/src/types/block.ts, 28 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
@@ -55,8 +55,8 @@ Showing 50 of 1228, most imported first.
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 17 files
+- `DocumentEntry` (interface) packages/shared/src/document.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
@@ -212,12 +212,12 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2434, most imported first.
+Showing 60 of 2444, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 187 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 186 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 188 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
-- `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 21 files
+- `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 18 files
@@ -230,9 +230,9 @@ Showing 60 of 2434, most imported first.
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
+- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 13 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
-- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files

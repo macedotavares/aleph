@@ -51,7 +51,7 @@ import {
   type Row,
   type TakenRows,
 } from './taken-rows.js'
-import { assertNotInsideShared } from './shared-guard.js'
+import { assertSharedRowReturns } from './shared-guard.js'
 
 
 /**
@@ -269,7 +269,7 @@ function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
  * trash otherwise, as before.
  */
 export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
-  assertNotInsideShared(ctx, blockId)
+  assertSharedRowReturns(ctx, blockId)
   const { db } = ctx
   const own = subtree(db, blockId)
   const tag = freshTag(db, blockId, own)
@@ -309,7 +309,7 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
 
 /** A row an undo took away, back: made again from what the session holds, or restored from the trash. */
 export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
-  assertNotInsideShared(ctx, blockId)
+  assertSharedRowReturns(ctx, blockId)
   const { db } = ctx
   const taken = held.get(db)?.get(blockId)
   if (taken === undefined) return restoreBlock(ctx, blockId)

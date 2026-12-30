@@ -16,6 +16,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { dropSharedBlocks, settleSharedAt } from '../org-sync/shared-blocks.js'
 
 /**
  * What the store writes with: the part of a `Ctx` (`context.ts`) it needs,
@@ -160,6 +161,8 @@ export function insertTaken(db: Database, taken: TakenRows): void {
     for (const [table, rows] of taken.tables) {
       for (const row of rows) statement(db, insertSql(table, Object.keys(row))).run(row)
     }
+    // Made again under a shared row, they are that node's rows again (../org-sync/shared-blocks.ts).
+    settleSharedAt(db, taken.root)
   })()
 }
 
@@ -216,6 +219,7 @@ export function putEmptiedBack(db: Database, rows: Map<string, EmptiedRow>): voi
 export function deleteTaken(db: Database, ids: readonly string[]): void {
   const json = JSON.stringify(ids)
   for (const { remove } of [...OWNED_SQL].reverse()) statement(db, remove).run({ ids: json })
+  dropSharedBlocks(db, ids)
 }
 
 /**

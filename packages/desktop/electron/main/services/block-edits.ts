@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import { notSharedSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import { settleSharedAt } from '../org-sync/shared-blocks.js'
 import { touchOwnersOfOwnValue } from './field-edited.js'
 import { pluckGet, rawAll } from './sql-rows.js'
 import { resolveTagForTemplateBlock, syncTagTemplate, ensureTagContainer } from './tag-blocks.js'
@@ -32,7 +33,7 @@ import { ensureTagColors } from './tag-colors.js'
 import { syncBoxesFromValueBlock } from './tag-tasks.js'
 import { storedFormulaText, storedRowText } from './formula-text.js'
 import { isBuilding, typedAsKept } from './built-rows.js'
-import { assertNotShared, assertNotUnderShared, assertSharedTextMayChange } from './shared-guard.js'
+import { assertNotShared, assertSharedRowMade, assertSharedTextMayChange } from './shared-guard.js'
 
 /**
  * Set a block's note (O6): plain text, stored as the file will hold it
@@ -130,7 +131,7 @@ export function createBlock(
    */
   given: { id?: string; created?: number; placementId?: string; at?: number } & NewRowOpts = {},
 ): BlockWithPlacement {
-  assertNotUnderShared(ctx, requestedParentId)
+  assertSharedRowMade(ctx, requestedParentId)
   const { db } = ctx
   const content = rawContent.trimEnd()
 
@@ -178,6 +179,8 @@ export function createBlock(
       now,
     )
     placementCount = 1
+    // Under a shared row, it is that node's row from this write on (../org-sync/shared-blocks.ts).
+    settleSharedAt(db, blockId, [parentId])
   }
 
   // Template-content authoring: if this block was created inside a tag

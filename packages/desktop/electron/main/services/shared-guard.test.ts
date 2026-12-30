@@ -68,6 +68,16 @@ interface Case {
   rowOnly?: boolean
   /** A gesture D41 names: refused in the toast's words. */
   refused?: boolean
+  /**
+   * A gesture that travels to the other members from SN2 on: a row made
+   * under a shared row, a row of the node sent to the Trash. A member who can
+   * edit makes it and the node changes; one who can only view is refused.
+   * `row`: aimed at a row of the node alone, and refused at the node itself
+   * as `refused` says.
+   */
+  travels?: true | 'row'
+  /** A batch, which passes over a block the guard refuses and says nothing. */
+  skips?: boolean
 }
 
 let dir: string
@@ -168,7 +178,7 @@ const edit = (op: Args): Args => ({ edit: { ops: [op] } })
 
 const CASES: Case[] = [
   // Rows made, placed, moved and taken away.
-  { channel: 'create_block', args: (t) => ({ content: 'Call the harbour office', blockType: null, parentId: t.id, position: 'a0' }), refused: true },
+  { channel: 'create_block', args: (t) => ({ content: 'Call the harbour office', blockType: null, parentId: t.id, position: 'a0' }), travels: true },
   {
     channel: 'create_placement',
     args: (t) => ({ blockId: t.id, parentId: LIST, position: 'a0', isReference: false, placementId: 'p-made' }),
@@ -180,8 +190,9 @@ const CASES: Case[] = [
   { channel: 'move_placement', args: (t) => ({ placementId: t.placement, newParentId: LIST, newPosition: 'a0' }), rowOnly: true, refused: true },
   { channel: 'move_placement', args: (t) => ({ placementId: own.placement, newParentId: t.id, newPosition: 'a0' }), refused: true },
   { channel: 'remove_placement', args: (t) => ({ placementId: t.placement }), refused: true },
-  { channel: 'delete_rendering', args: (t) => ({ placementId: t.placement }), refused: true },
-  { channel: 'delete_renderings', args: (t) => ({ placementIds: [t.placement] }) },
+  // A delete sends a row of the node to the Trash; the node's own last place stays.
+  { channel: 'delete_rendering', args: (t) => ({ placementId: t.placement }), refused: true, travels: 'row' },
+  { channel: 'delete_renderings', args: (t) => ({ placementIds: [t.placement] }), travels: 'row', skips: true },
   { channel: 'convert_to_clone', args: (t) => ({ containerPlacementId: t.placement, referencedBlockId: own.id, asReference: false }), refused: true },
   { channel: 'reify_placement_to_wrapper', args: (t) => ({ placementId: t.placement }), refused: true },
   { channel: 'pin_block', args: (t) => ({ blockId: t.id }), rowOnly: true, refused: true },
@@ -220,9 +231,14 @@ const CASES: Case[] = [
         at: AT,
         task: null,
       }),
-    refused: true,
+    travels: true,
   },
-  { channel: 'apply_outline_edit', args: (t) => edit({ kind: 'trash', blockId: t.id, placementId: t.placement, parentId: t.parent }), refused: true },
+  {
+    channel: 'apply_outline_edit',
+    args: (t) => edit({ kind: 'trash', blockId: t.id, placementId: t.placement, parentId: t.parent }),
+    refused: true,
+    travels: 'row',
+  },
   { channel: 'apply_outline_edit', args: (t) => edit({ kind: 'task', blockId: t.id, before: null, after: 'todo', at: AT }), refused: true },
   { channel: 'apply_outline_edit', args: (t) => edit({ kind: 'note', blockId: t.id, note: 'By the east gate', before: '', at: AT }), refused: true },
   {
@@ -245,14 +261,15 @@ const CASES: Case[] = [
     rowOnly: true,
   },
   // The Trash.
-  { channel: 'trash_block', args: (t) => ({ blockId: t.id }), refused: true },
-  // A batch passes over the block the guard refuses and leaves it as it was.
-  { channel: 'trash_blocks', args: (t) => ({ blockIds: [t.id] }) },
+  { channel: 'trash_block', args: (t) => ({ blockId: t.id }), refused: true, travels: 'row' },
+  // A batch passes over the block the guard refuses and leaves it as it was: the node itself, and any row for a member who views.
+  { channel: 'trash_blocks', args: (t) => ({ blockIds: [t.id] }), travels: 'row', skips: true },
   { channel: 'restore_block', args: (t) => ({ blockId: t.id }) },
   { channel: 'restore_blocks', args: (t) => ({ blockIds: [t.id] }) },
   { channel: 'restore_from_trash', args: (t) => ({ blockId: t.id }) },
-  { channel: 'unrestore_from_trash', args: (t) => ({ blockId: t.id, relinked: null, from: null }) },
-  { channel: 'take_away_made', args: (t) => ({ blockId: t.id }), refused: true },
+  // The undo of a restore sends the row to the Trash again, and the undo of a row made takes it away: each leaves the node.
+  { channel: 'unrestore_from_trash', args: (t) => ({ blockId: t.id, relinked: null, from: null }), travels: 'row' },
+  { channel: 'take_away_made', args: (t) => ({ blockId: t.id }), refused: true, travels: 'row' },
   { channel: 'restore_template_declines', args: (t) => ({ blockId: t.id, sources: [own.id] }), refused: true },
   {
     channel: 'restore_removed_row',
@@ -263,7 +280,7 @@ const CASES: Case[] = [
         tags: [],
       },
     }),
-    refused: true,
+    travels: true,
   },
   { channel: 'delete_for_good', args: (t) => ({ ids: [t.id] }) },
   { channel: 'empty_trash', args: () => ({}) },
@@ -315,7 +332,7 @@ const CASES: Case[] = [
   // A connection's step, undone or redone as its ops.
   { channel: 'apply_connection_ops', args: (t) => ({ ops: [{ op: 'note', id: t.id, note: 'By the east gate' }], app: null }), refused: true },
   { channel: 'apply_connection_ops', args: (t) => ({ ops: [{ op: 'tag', id: t.id, tag: 'errand' }], app: 'An app' }), refused: true },
-  { channel: 'apply_connection_ops', args: (t) => ({ ops: [{ op: 'add', parent: t.id, text: 'Call the harbour office' }], app: 'An app' }), refused: true },
+  { channel: 'apply_connection_ops', args: (t) => ({ ops: [{ op: 'add', parent: t.id, text: 'Call the harbour office' }], app: 'An app' }), travels: true },
   { channel: 'apply_connection_ops', args: (t) => ({ ops: [{ op: 'field', id: t.id, field: 'Port', value: 'East quay' }], app: 'An app' }), refused: true },
   // A past version put back: the session of this file keeps no History, so the service is asked below.
   { channel: 'history_restore', args: (t) => ({ scope: 'x', blockId: t.id }) },
@@ -403,7 +420,32 @@ describe('every gesture against a shared node', () => {
   it.each([
     ['a row of the node', false],
     ['the node itself', true],
-  ])('changes nothing of the node, aimed at %s', (_name, atNode) => {
+  ])('changes nothing of the node but what travels, aimed at %s', (_name, atNode) => {
+    const leaks: string[] = []
+    const unrefused: string[] = []
+    const stopped: string[] = []
+    for (const c of CASES) {
+      if (atNode && c.rowOnly === true) continue
+      const args = c.args(atNode ? node() : row())
+      const { error, changed } = attempt(() => HANDLERS[c.channel]?.(ctx, args))
+      const label = `${c.channel} ${JSON.stringify(args)}`
+      if (c.travels === true || (c.travels === 'row' && !atNode)) {
+        if (error !== null || changed.length === 0) stopped.push(`${label}: ${error ?? 'changed nothing'}`)
+        continue
+      }
+      if (changed.length > 0) leaks.push(`${label}\n    ${changed.join('\n    ')}`)
+      if (c.refused === true && !toasted(error)) unrefused.push(`${label}: ${error ?? 'went through'}`)
+    }
+    expect(leaks, 'gestures that changed the shared node').toEqual([])
+    expect(unrefused, 'gestures refused in other words than the toast’s, or not at all').toEqual([])
+    expect(stopped, 'gestures that travel and were stopped, or changed nothing').toEqual([])
+  })
+
+  it.each([
+    ['a row of the node', false],
+    ['the node itself', true],
+  ])('changes nothing of the node for a member who can only view, aimed at %s', (_name, atNode) => {
+    db.prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, 'view', 'open') ON CONFLICT(node_id) DO UPDATE SET role = 'view'").run(TRIP)
     const leaks: string[] = []
     const unrefused: string[] = []
     for (const c of CASES) {
@@ -412,10 +454,11 @@ describe('every gesture against a shared node', () => {
       const { error, changed } = attempt(() => HANDLERS[c.channel]?.(ctx, args))
       const label = `${c.channel} ${JSON.stringify(args)}`
       if (changed.length > 0) leaks.push(`${label}\n    ${changed.join('\n    ')}`)
-      if (c.refused === true && !toasted(error)) unrefused.push(`${label}: ${error ?? 'went through'}`)
+      const said = error?.endsWith(SHARED_VIEW_ONLY) === true || toasted(error)
+      if ((c.refused === true || c.travels !== undefined) && c.skips !== true && !said) unrefused.push(`${label}: ${error ?? 'went through'}`)
     }
     expect(leaks, 'gestures that changed the shared node').toEqual([])
-    expect(unrefused, 'gestures refused in other words than the toast’s, or not at all').toEqual([])
+    expect(unrefused, 'gestures refused in other words than a toast’s, or not at all').toEqual([])
   })
 
   it('refuses a past version put back on a shared row', () => {
@@ -429,7 +472,7 @@ describe('every gesture against a shared node', () => {
     })
     expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(FERRY)).toBeDefined()
     expect(() => {
-      trashBlock(ctx, PACK)
+      trashBlock(ctx, TRIP)
     }).toThrow(SHARED_TEXT_ONLY)
   })
 })

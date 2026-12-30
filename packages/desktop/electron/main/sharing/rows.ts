@@ -97,7 +97,7 @@ export function isSharedNode(db: Database, id: string): boolean {
 }
 
 /** Makes one row from its record: the block with its id and its time, its kind, then its text. The text as the index holds it. */
-function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at: { id: string; parent: string; position: string }): string {
+export function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at: { id: string; parent: string; position: string }): string {
   const facts = document.facts(at.id)
   createBlock(ctx, '', null, at.parent, at.position, { id: at.id, ...(facts === null || facts.created === 0 ? {} : { created: facts.created }) })
   if (facts !== null && facts.kind !== null) setBlockKind(ctx, at.id, facts.kind, { labels: 'keep' })

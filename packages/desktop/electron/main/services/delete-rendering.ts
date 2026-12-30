@@ -24,21 +24,18 @@ import { runSteps } from './write-line.js'
 import { libraryNodeUsage } from './library-dissolve.js'
 import { noteCopyTakenOut } from './template-declines.js'
 import { assertFramePlaceStays } from './calendar-blocks.js'
-import { askSharedPlaces, assertSharedPlaceGoes } from './shared-guard.js'
+import { askSharedPlaces, assertSharedRenderingGoes } from './shared-guard.js'
 
 export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering {
   const place = statement(ctx.db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
     | { block_id: string; parent_id: string | null }
     | undefined
-  // A place of a shared node's row stays (`./shared-guard.ts`), and an anchor, a year or a month keeps its place (#1871): refused before any write.
-  if (place !== undefined) assertSharedPlaceGoes(ctx, place.block_id, place.parent_id)
+  // A shared node keeps its last place, and its rows go only for a member who can edit (`./shared-guard.ts`); an anchor, a year or a month keeps its place (#1871): refused before any write.
+  if (place !== undefined) assertSharedRenderingGoes(ctx, place.block_id, place.parent_id)
   if (place !== undefined) assertFramePlaceStays(ctx.db, place.parent_id, place.block_id)
   const decision = deleteDecision(ctx.db, placementId)
   if (decision.outcome === 'detach') {
-    const isReference = ctx.db
-      .prepare('SELECT is_reference FROM placements WHERE id = ?')
-      .pluck()
-      .get(placementId) === 1
+    const isReference = ctx.db.prepare('SELECT is_reference FROM placements WHERE id = ?').pluck().get(placementId) === 1
     removePlacement(ctx, placementId)
     const unpinned = decision.parentId === FAVORITES_BLOCK_ID ? null : unpinIfPlaceless(ctx, decision.blockId)
     fileIfUnplaced(ctx.db, decision.blockId)
@@ -62,9 +59,9 @@ function namedInLibraryAlone(ctx: Ctx, blockId: string): { values: number; menti
 /** Takes the node's pin off when it has no place outside the Library left. */
 function unpinIfPlaceless(ctx: Ctx, blockId: string): { placementId: string; position: string } | null {
   if (placesOutsideLibrary(ctx.db, blockId) > 0) return null
-  const pin = ctx.db
-    .prepare('SELECT id, position FROM placements WHERE block_id = ? AND parent_id = ?')
-    .get(blockId, FAVORITES_BLOCK_ID) as { id: string; position: string } | undefined
+  const pin = ctx.db.prepare('SELECT id, position FROM placements WHERE block_id = ? AND parent_id = ?').get(blockId, FAVORITES_BLOCK_ID) as
+    | { id: string; position: string }
+    | undefined
   if (pin === undefined) return null
   removePlacement(ctx, pin.id)
   return { placementId: pin.id, position: pin.position }

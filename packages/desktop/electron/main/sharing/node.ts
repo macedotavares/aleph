@@ -24,6 +24,7 @@ import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.j
 import { setSharedNode } from './manifest.js'
 import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
 import { Projection } from './projection.js'
+import { Rows } from './translate.js'
 import { CheckpointAway } from './checkpoint-away.js'
 import { KeptSeed } from './seed-cut.js'
 import { UnsentChanges } from './unsent.js'
@@ -87,6 +88,8 @@ export class LiveNode {
   readonly rosters = new Rosters()
   readonly windows = new Set<number>()
   readonly projection: Projection
+  /** The node's rows kept in step between the index and the document (`translate.ts`). */
+  readonly rows: Rows
   /** The records that wait for a content key, in the relay's order. */
   private readonly held: HeldRecord[] = []
   /** The highest record number the relay named to this computer, taken or not. */
@@ -141,6 +144,27 @@ export class LiveNode {
       },
       failed: () => {
         host.note('projection', 'failed')
+      },
+      wait: host.wait,
+    })
+    this.rows = new Rows({
+      ctx: host.ctx,
+      node: state.node,
+      document,
+      device: host.actor.device,
+      clock: host.clock,
+      writes: () => this.state.role === 'edit',
+      passing: (fn) => host.touched().passing(fn),
+      asNoWindow: host.asNoWindow,
+      announce: host.announce,
+      merged: (peers, update) => {
+        this.merged(peers, update)
+      },
+      texts: (ids) => {
+        this.projection.mark(ids)
+      },
+      line: (task) => {
+        void this.enqueue(task)
       },
       wait: host.wait,
     })
@@ -359,7 +383,11 @@ export class LiveNode {
     }
     if (!document.gainedSince(before)) return
     // A node still joining has no rows in the index: they are made from the document whole, once it holds them (`join.ts`).
-    if (state.stage !== 'joining') this.projection.mark(ids)
+    const structure = document.structureTaken()
+    if (state.stage !== 'joining') {
+      this.rows.mark(structure.lists, structure.rows)
+      this.projection.mark(ids)
+    }
     // What the document gained, which can be more than this record: operations that waited for the ones it brought
     // (a member's peers arrive as records of their own, in no order between them) land with it.
     if (this.windows.size > 0) this.show(document.updatesSince(before), null)
@@ -429,6 +457,11 @@ export class LiveNode {
   /** The last write of the rows, the document and the state, then nothing more runs. */
   async stop(index: boolean): Promise<void> {
     await this.line
+    // The lists that wait are settled while the node still takes its own changes.
+    if (index)
+      await this.rows.stop().catch(() => {
+        this.host.note('rows', 'failed')
+      })
     this.stopped = true
     this.unsent.stop()
     if (index)

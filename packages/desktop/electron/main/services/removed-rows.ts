@@ -6,10 +6,11 @@
 import type { ContentKind, RemovedRow } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { settleSharedAt } from '../org-sync/shared-blocks.js'
 import { pluckGet } from './sql-rows.js'
 import { bringBackEmptied } from './taken-rows.js'
 import { inFieldSql } from './node-places.js'
-import { assertNotShared } from './shared-guard.js'
+import { assertNotShared, assertSharedRowMade } from './shared-guard.js'
 
 /**
  * The row at a placement, when it holds nothing but its text and that one
@@ -72,7 +73,8 @@ export function bareRowButTrashed(ctx: Ctx, placementId: string): RemovedRow | n
  * keeps names it, and makes it from its own five columns only if none is held.
  */
 export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
-  assertNotShared(ctx, [row.block.id, row.placement.parentId])
+  assertNotShared(ctx, [row.block.id])
+  assertSharedRowMade(ctx, row.placement.parentId)
   const { block, placement } = row
   if (pluckGet(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?', block.id) !== undefined) {
     throw AppError.invalidInput(`The row is here already: ${block.id}`)
@@ -93,6 +95,8 @@ export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
     placement.createdAt,
     placement.isReference ? 1 : 0,
   )
+  // Under a shared row, it is that node's row again (../org-sync/shared-blocks.ts).
+  settleSharedAt(ctx.db, block.id, [placement.parentId])
   // The rows it held in the trash, back under it.
   for (const h of row.held ?? []) {
     statement(ctx.db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?').run(block.id, h.position, h.placementId)

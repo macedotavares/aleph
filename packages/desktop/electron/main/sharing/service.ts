@@ -491,6 +491,8 @@ export class SharingService {
       node.projection.trust()
       return
     }
+    // The lists first: a row the document holds that the index doesn't is made before its text is asked about.
+    void node.enqueue(() => node.rows.check())
     void node.enqueue(() => node.projection.reconcile(null))
   }
 
@@ -684,6 +686,13 @@ export class SharingService {
       if (node !== undefined) byNode.set(node, [...(byNode.get(node) ?? []), id])
     }
     for (const [node, ids] of byNode) void node.enqueue(() => node.projection.reconcile(ids))
+    // The lists a gesture changed in the index, each settled with its node's document (`translate.ts`).
+    const lists = new Map<LiveNode, string[]>()
+    for (const id of attached.touched.drainLists()) {
+      const node = attached.nodes.get(sharedNodeOf(attached.db, id) ?? '')
+      if (node !== undefined) lists.set(node, [...(lists.get(node) ?? []), id])
+    }
+    for (const [node, ids] of lists) node.rows.mark(ids)
   }
 
   // --- what a window calls ---------------------------------------------------------
@@ -948,6 +957,8 @@ export class SharingService {
       if (fresh.length > 0) node.save()
       const ids = document.take(bytes)
       document.save()
+      const structure = document.structureTaken()
+      node.rows.mark(structure.lists, structure.rows)
       node.projection.mark(ids)
       node.show(bytes, windowId)
       node.unsent.note(peers, document.counters(), state.own)

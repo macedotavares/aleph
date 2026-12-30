@@ -25,6 +25,7 @@ import { settleTrashHeld } from './trash-held.js'
 import { takeAwayEmpty } from './take-away.js'
 import { bringBackEmptied } from './taken-rows.js'
 import { statement } from '../db/statements.js'
+import { settleSharedAt } from '../org-sync/shared-blocks.js'
 import type { Statement } from 'better-sqlite3'
 import { fieldCount } from './node-places.js'
 import { runSteps } from './write-line.js'
@@ -33,10 +34,10 @@ import { isFieldNameTaken } from './property-definitions.js'
 import { isNameHeldOnHolders } from './properties-anchor.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 import { now as clockNow } from '@aleph/shared/clock'
-import { askShared, assertNotInsideShared, assertNotShared, withoutShared } from './shared-guard.js'
+import { askShared, assertSharedRowGoes, assertSharedRowReturns, withoutShared } from './shared-guard.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
-  assertNotShared(ctx, [blockId])
+  assertSharedRowGoes(ctx, blockId)
   // A block gone for good has nothing to trash: a redo reaching a tag a
   // restore joined into another (`joinRestoredTag`).
   if (statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) return
@@ -64,6 +65,8 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   reconcileSubtree(ctx, blockId)
   // And the rows that hang only under it go with it.
   settleTrashHeld(ctx.db)
+  // A row of a shared node leaves it, with the rows under it (../org-sync/shared-blocks.ts).
+  settleSharedAt(ctx.db, blockId, [blockId])
   // A tag in the Trash gives its Calendar level nothing (./calendar-tags.ts).
   if (isCalendarTag(ctx.db, blockId)) settleCalendarTags(ctx.db)
 
@@ -142,7 +145,7 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 }
 
 export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
-  assertNotInsideShared(ctx, blockId)
+  assertSharedRowReturns(ctx, blockId)
   // An empty row a delete took away for good comes back first: it is in no trash.
   if (bringBackEmptied(ctx, blockId, 'deleted')) return { joinedInto: null }
   const trashedAt = statement(ctx.db, 'SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL', { pluck: true })
@@ -153,6 +156,8 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   // live: a clone under one of them was filed as if it stood in one place
   // fewer (EA13d).
   settleTrashHeld(ctx.db)
+  // Back under a shared row, it is that node's row again, with the rows under it (../org-sync/shared-blocks.ts).
+  settleSharedAt(ctx.db, blockId)
   // A tag beside a live tag of its name joins it: a tag's name is one tag.
   const joinedInto = joinRestoredTag(ctx, blockId)
   // A tag back from the Trash gives its Calendar level its rows again; one

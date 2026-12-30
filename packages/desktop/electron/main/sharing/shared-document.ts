@@ -13,6 +13,12 @@
 //             doesn't write: its record is not here.
 //   members   each member's signed profile card, by their person key (D30).
 //
+// A row made, taken away or moved in the index is written here by
+// `translate.ts` (SN2): its record with `putRow`, its parent's list with
+// `setChildren`. Beside each list the store keeps it as this computer's index
+// last held it (`listed`), which is what tells a row someone else added from
+// one this computer took away.
+//
 // What reaches the document reaches the store at `save`, which the service
 // calls before it writes down any number it heard: the store is never behind
 // what the numbers say it holds. Every container's handle is let go as soon
@@ -39,6 +45,7 @@ import {
 import { newPeer } from '../document/device.js'
 import { loro, release, type Loro } from '../document/loro.js'
 import { BucketStore } from '../document/store.js'
+import { listOf, setList } from '../document/translator.js'
 
 /** The one bucket the store holds. */
 const BUCKET = 0
@@ -66,6 +73,21 @@ export interface SeedRow {
   content: string | null
   children: DocumentEntry[]
 }
+
+/** A row's record as the index gives it: `SeedRow` without its list. */
+export type RowRecord = Omit<SeedRow, 'children'>
+
+/** What an import changed beside the rows' text: the rows whose list it changed, and the rows whose record it made or took away. */
+export interface TakenStructure {
+  lists: string[]
+  rows: string[]
+}
+
+/** Where the store keeps a row's list as the index last held it, beside the rows' own records of what was written. */
+const listKey = (parent: string): string => `list ${parent}`
+
+/** Where the store keeps whether every list was kept once (`keepLists`). */
+const LISTS_KEPT = 'lists-kept'
 
 /** A run of one peer's operations, as a record carries it (D7): the bytes, and the counter it ends before. */
 export interface OwnSpan {
@@ -110,6 +132,25 @@ function writeText(text: Loro.LoroText, target: SharedRowText): void {
   for (const mark of clear) text.unmark({ start: mark.start, end: mark.end }, mark.key)
   for (const mark of set) text.mark({ start: mark.start, end: mark.end }, mark.key, mark.value)
 }
+
+/** Writes a row's record: its times, its kind, and its text where it has one. */
+function writeRowRecord(blocks: Loro.LoroMap, row: RowRecord): void {
+  const record = blocks.ensureMergeableMap(row.id)
+  record.set('created', row.created)
+  record.set('updated', row.updated)
+  if (row.kind !== null) record.set('kind', row.kind)
+  if (row.content !== null) {
+    const text = record.ensureMergeableText(SHARED_TEXT)
+    const target = toSharedText(row.content, row.kind as BlockKind | null)
+    if (text.length === 0) fillText(text, target)
+    else writeText(text, target)
+    text.free()
+  }
+  record.free()
+}
+
+/** The keys of a map an event says changed, when the event is the map's own. */
+const keysChanged = (diff: Loro.Diff): string[] => (diff.type === 'map' ? Object.keys(diff.updated) : [])
 
 /** Whether a path in the document leads to a row's text: the row, else null. */
 const rowOf = (path: Array<string | number> | undefined): string | null => {
@@ -195,6 +236,9 @@ export class SharedDocument {
   private unsubscribe: () => void
   /** The rows whose text an import changed, read from its events, which Loro delivers as the import runs. */
   private readonly changed = new Set<string>()
+  /** The rows whose list an import changed, and the rows whose record it made or took away, until `structureTaken` reads them. */
+  private readonly listsChanged = new Set<string>()
+  private readonly rowsChanged = new Set<string>()
   /** The version the store holds. */
   private saved: Loro.VersionVector
   /** An import since the last save left operations waiting for ones they build on. */
@@ -213,8 +257,24 @@ export class SharedDocument {
       for (const event of batch.events) {
         const id = rowOf(event.path)
         if (id !== null) this.changed.add(id)
+        if (batch.by === 'import') this.structure(event.path, event.diff)
       }
     })
+  }
+
+  /** Notes what an import's event changed of the lists and of the records. */
+  private structure(path: Array<string | number>, diff: Loro.Diff): void {
+    const [top, id] = path
+    if (top === SHARED_LISTS) for (const parent of typeof id === 'string' ? [id] : keysChanged(diff)) this.listsChanged.add(parent)
+    else if (top === SHARED_BLOCKS && id === undefined) for (const row of keysChanged(diff)) this.rowsChanged.add(row)
+  }
+
+  /** What the imports since the last call changed beside the rows' text: read and cleared. */
+  structureTaken(): TakenStructure {
+    const taken = { lists: [...this.listsChanged].sort(), rows: [...this.rowsChanged].sort() }
+    this.listsChanged.clear()
+    this.rowsChanged.clear()
+    return taken
   }
 
   /** This document's own Loro peer, as a record names one. */
@@ -292,18 +352,7 @@ export class SharedDocument {
     try {
       for (const row of rows) {
         if (++done % SEED_TELLS === 0) each?.(done)
-        const record = blocks.ensureMergeableMap(row.id)
-        record.set('created', row.created)
-        record.set('updated', row.updated)
-        if (row.kind !== null) record.set('kind', row.kind)
-        if (row.content !== null) {
-          const text = record.ensureMergeableText(SHARED_TEXT)
-          const target = toSharedText(row.content, row.kind as BlockKind | null)
-          if (text.length === 0) fillText(text, target)
-          else writeText(text, target)
-          text.free()
-        }
-        record.free()
+        writeRowRecord(blocks, row)
         if (row.children.length === 0) continue
         const list = lists.ensureMergeableMovableList(row.id)
         for (const entry of row.children) list.push(entry)
@@ -314,6 +363,63 @@ export class SharedDocument {
       lists.free()
     }
     this.setMember(owner)
+  }
+
+  /**
+   * Writes the record of a row made in the index, or moved into the node, as
+   * this computer's own operation: nothing where the document holds one.
+   * Whether it wrote.
+   */
+  putRow(row: RowRecord): boolean {
+    if (this.has(row.id)) return false
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
+    try {
+      writeRowRecord(blocks, row)
+    } finally {
+      blocks.free()
+    }
+    return true
+  }
+
+  /** Takes away the record and the list of a row that left the node, as this computer's own operation. Whether it held either. */
+  dropRow(id: string): boolean {
+    let held = false
+    for (const name of [SHARED_BLOCKS, SHARED_LISTS]) {
+      const map = this.doc.getMap(name)
+      const had: unknown = map.get(id)
+      if (had !== undefined) {
+        map.delete(id)
+        held = true
+      }
+      release(had)
+      map.free()
+    }
+    return held
+  }
+
+  /**
+   * Sets a row's child list to `target` by the fewest deletes, inserts and
+   * moves, as this computer's own operations. An entry new to the list takes
+   * what `moved` gives it: where it came from. The list as it stands after.
+   */
+  setChildren(parent: string, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null): DocumentEntry[] {
+    const list = listOf(this.doc, parent, target.length > 0)
+    if (list === undefined) return []
+    try {
+      return setList(list, target, moved)
+    } finally {
+      list.free()
+    }
+  }
+
+  /** The rows that have a list, empty or not. */
+  parents(): string[] {
+    const lists = this.doc.getMap(SHARED_LISTS)
+    try {
+      return (lists.keys() as string[]).sort()
+    } finally {
+      lists.free()
+    }
   }
 
   /** Each member's card as the document holds it, by person key. A card's signature is its reader's to check. */
@@ -609,6 +715,33 @@ export class SharedDocument {
   /** Records a row's write into the index: a hash of the text written, and the text, which a later merge of another path's edit starts from (D42). */
   setWritten(id: string, hash: string, text: string): void {
     this.store.project(id, { hash, names: JSON.stringify({ text }) })
+  }
+
+  /** A row's list as this computer's index last held it; null for a row whose list was never kept. */
+  listed(parent: string): DocumentEntry[] | null {
+    const kept = this.store.projection(listKey(parent))
+    return kept === undefined ? null : (JSON.parse(kept.names) as DocumentEntry[])
+  }
+
+  /** Records a row's list as this computer's index holds it now. */
+  setListed(parent: string, entries: readonly DocumentEntry[]): void {
+    this.store.project(listKey(parent), { hash: '', names: JSON.stringify(entries) })
+  }
+
+  /**
+   * Records every list as the index holds it, where the index holds the rows
+   * as the document does: after a build, and after a join made them.
+   */
+  keepLists(): void {
+    this.store.transaction(() => {
+      for (const parent of this.parents()) this.setListed(parent, this.children(parent))
+      this.store.setMeta(LISTS_KEPT, '1')
+    })
+  }
+
+  /** Whether every list was kept once: false for a node shared before lists travelled, whose index is then read as the document says. */
+  get listsKept(): boolean {
+    return this.store.meta(LISTS_KEPT) !== null
   }
 
   /** `fn` in one transaction of the document's store. */

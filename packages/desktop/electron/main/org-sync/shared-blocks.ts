@@ -11,15 +11,21 @@
 // cut into `shared/`, whatever wrote the index: a load, a reload, or the
 // service that shares a node.
 //
+// A row made, moved, sent to the Trash or brought back under a shared row
+// joins the table or leaves it in the same write (`settleSharedAt`, SN2), by
+// the same rule read for that row and the rows under it alone: the workspace's
+// document reads the table when the write has answered, and would keep a
+// record of a shared row it found missing here.
+//
 // The workspace's document keeps no record of a block named here
 // (`../document/reader.ts`), a text in one makes no node for a link to a block
-// gone (`./load.ts`, pass 5), and the services refuse every change to one but
-// a change to its text (`../services/shared-guard.ts`).
+// gone (`./load.ts`, pass 5), and the services refuse the changes to one that
+// don't travel yet (`../services/shared-guard.ts`).
 
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID, sharedFile } from '@aleph/org'
 import { present } from '@aleph/shared'
-import { forgetShared } from '../db/shared-rows.js'
+import { forgetShared, sharedAmong, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { runSteps } from '../services/write-line.js'
 import { IndexFiles } from './file-scope.js'
@@ -122,5 +128,72 @@ export function* fillSharedBlocksSteps(db: Database): Generator<number, { joined
   }
   // What this transaction read of the table no longer stands (`../db/shared-rows.ts`).
   forgetShared(db)
+  return { joined, left }
+}
+
+/** The blocks `ids`, deleted for good, taken out of `shared_blocks`: nothing is left to read where they stood. */
+export function dropSharedBlocks(db: Database, ids: readonly string[]): void {
+  if (ids.length === 0 || !sharesAny(db) || sharedAmong(db, ids).size === 0) return
+  statement(db, 'DELETE FROM shared_blocks WHERE block_id IN (SELECT value FROM json_each(?))').run(JSON.stringify(ids))
+  forgetShared(db)
+}
+
+/**
+ * `shared_blocks` brought in line for the row `id` and the rows under it,
+ * after a write that made it, sent it to the Trash or brought it back: each
+ * is a block of the shared node whose file writes its heading now, as the
+ * whole fill reads it. The nodes asked about are the ones `around` are
+ * blocks of: the row itself and the rows it is placed under, unless the
+ * caller names them. They are asked of what the transaction read already
+ * (`sharedAmong`), so a write of a thousand rows outside every shared node
+ * reads the table once. The walk goes under a row only where the row joined
+ * or left. The blocks that joined and the blocks that left.
+ */
+export function settleSharedAt(db: Database, id: string, around?: ReadonlyArray<string | null>): { joined: string[]; left: string[] } {
+  const joined: string[] = []
+  const left: string[] = []
+  if (!sharesAny(db)) return { joined, left }
+  const asked = around ?? [id, ...(statement(db, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(id) as Array<string | null>)]
+  const nodes = new Set(
+    sharedAmong(
+      db,
+      asked.filter((block) => block !== null),
+    ).values(),
+  )
+  if (nodes.size === 0) return { joined, left }
+  const where = new IndexFiles(db)
+  const heldBy = statement(db, 'SELECT node_id FROM shared_blocks WHERE block_id = ?', { pluck: true })
+  const rows = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position, rowid', { pluck: true })
+  const values = statement(
+    db,
+    'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL',
+    { pluck: true },
+  )
+  const drop = statement(db, 'DELETE FROM shared_blocks WHERE block_id = ?')
+  const put = statement(db, 'INSERT INTO shared_blocks (block_id, node_id) VALUES (?, ?) ON CONFLICT(block_id) DO UPDATE SET node_id = excluded.node_id')
+  /** One row read against `node`: joined, left, or as it was, when the walk stops there. */
+  const settle = (at: string, node: string, file: string): boolean => {
+    const inFile = where.headingFile(at) === file
+    if (inFile === (heldBy.get(at) === node)) return false
+    if (inFile) {
+      put.run(at, node)
+      joined.push(at)
+    } else {
+      drop.run(at)
+      left.push(at)
+    }
+    return true
+  }
+  for (const node of nodes) {
+    const file = sharedFile(node)
+    const seen = new Set<string>()
+    const walk = [id]
+    for (let at = walk.pop(); at !== undefined; at = walk.pop()) {
+      if (seen.has(at)) continue
+      seen.add(at)
+      if (settle(at, node, file)) walk.push(...(rows.all(at) as string[]), ...(values.all(at) as string[]))
+    }
+  }
+  if (joined.length > 0 || left.length > 0) forgetShared(db)
   return { joined, left }
 }

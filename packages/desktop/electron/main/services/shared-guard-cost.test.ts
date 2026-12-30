@@ -11,6 +11,12 @@
 // workspace that shares nothing may run one statement more, whatever the
 // write's size. One that shares a node runs as many more for a thousand rows
 // as for a hundred.
+//
+// A write that makes a row, sends one to the Trash or brings one back asks
+// the same question with the guard lifted too, since the row may join a
+// shared node or leave one in that write (`settleSharedAt`, SN2). Its twin
+// then runs the one statement as well, and the two run the same number. Each
+// still asks once, which is what the count of asks holds.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -205,7 +211,8 @@ describe('what the guard of a shared node costs a write', () => {
     '%s: a thousand rows in a workspace that shares nothing run one statement more at most',
     async (_name, run) => {
       const cost = await added(run, 1000, false)
-      expect(cost).toEqual({ more: 1, asks: 1 })
+      expect(cost.asks).toBe(1)
+      expect([0, 1]).toContain(cost.more)
     },
     120_000,
   )
