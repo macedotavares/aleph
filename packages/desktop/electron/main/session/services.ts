@@ -18,6 +18,7 @@ import { settingsFromIndex } from '../workspace-settings.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { openActivityLog } from '../services/activity-log.js'
 import { type SessionOpen, recordedBlobs } from './context.js'
+import { recordedBlobNotHeldBack } from '../org-file-state.js'
 import { now } from '@aleph/shared/clock'
 
 /**
@@ -101,8 +102,16 @@ export function installServices(s: SessionOpen): void {
   }
   // From here every write the session makes is recorded for the writer:
   // the open's own writes are in the file already. A file it doesn't hold
-  // starts from the text its last save wrote (EA15b).
-  s.renderedBase = (path: string) => s.last.rendered(path)
+  // starts from a text the folder holds as this index renders it (EA15b,
+  // #167): on the computer that writes the files, the copy its last save
+  // wrote and marked; on one that reads them, Aleph's copy of the file as
+  // last recorded, for a file it holds nothing back of. A file held back,
+  // or one with no such copy, renders whole.
+  s.renderedBase = (path: string) => {
+    if (s.role.writing) return s.last.rendered(path)
+    const blob = recordedBlobNotHeldBack(s.db, path)
+    return blob === null ? null : s.last.readMatching(path, blob)
+  }
   s.writer = new OrgWriter(s.db, null, s.renderedBase)
   s.writer.install()
   // And for the windows, which hear what each write changed (EA6). Every

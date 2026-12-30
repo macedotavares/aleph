@@ -322,6 +322,20 @@ export function holdsBack(db: Database): boolean {
 }
 
 /**
+ * The blob id the index records for the file at `path`, for a file it
+ * holds nothing back of: null for a file it records none of, or one in
+ * `org_files_ahead` (#167: the text a computer that reads the files
+ * starts that file's render from).
+ */
+export function recordedBlobNotHeldBack(db: Database, path: string): string | null {
+  return (
+    (statement(db, 'SELECT blob FROM org_files WHERE path = ? AND path NOT IN (SELECT path FROM org_files_ahead)', { pluck: true }).get(path) as
+      | string
+      | undefined) ?? null
+  )
+}
+
+/**
  * Files a save left unwritten since the folder couldn't read them (#1345,
  * docs/plans/unread-files.md), held back as a computer that doesn't write
  * the files holds its own: the writer renders them once they read. The paths
