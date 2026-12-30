@@ -12,5 +12,6 @@ export interface InstanceSettings {
   reservedNames: readonly string[]
   /** Keys whose invitations no inbox here takes. */
   barredKeys: readonly PublicKeyHex[]
-  limits: InstanceLimits
+  /** Every limit, the inbox's three among them: this instance has an inbox, and always tells them. */
+  limits: Required<InstanceLimits>
 }

@@ -258,9 +258,10 @@ export const instanceLimits = describes<InstanceLimits>()(
     names_per_author: count,
     items_per_write: count,
     removals_per_person: count,
-    invitation_bytes: count,
-    invitations_per_inbox: count,
-    invitations_per_sender: count,
+    // Optional, as every member added to this answer after the first instances is: a client talks to instances of many versions.
+    invitation_bytes: count.exactOptional(),
+    invitations_per_inbox: count.exactOptional(),
+    invitations_per_sender: count.exactOptional(),
   }),
 )
 export const instanceInfo = describes<InstanceInfo>()(

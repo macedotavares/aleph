@@ -5,7 +5,7 @@ import type { Server } from 'node:http'
 import { signHandleRelease } from '@aleph/identity'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { blockOf, claimOf, tombstoneOf } from './test-support/documents.js'
-import { day, DOMAIN, startTestInstance } from './test-support/instance.js'
+import { day, DOMAIN, LIMITS, startTestInstance } from './test-support/instance.js'
 import { ana, anaDesktop, anaLaptop, removalOf } from './test-support/parties.js'
 
 const servers = vi.hoisted(() => [] as Server[])
@@ -44,7 +44,10 @@ describe('a whole pass through an instance', () => {
     expect(await value(client.claimHandle({ params: { name: 'ana' }, body: claimOf('ana') }))).toEqual({ result: 'claimed', name: 'ana', author })
     expect(await value(client.wellKnown({ query: { name: 'ana' } }))).toEqual({ names: { ana: author } })
     expect(await value(client.resolveHandle({ params: { name: 'ana' } }))).toMatchObject({ author, domain: DOMAIN, current: 'ana' })
-    expect(await value(client.instance({}))).toMatchObject({ protocol: 1, domain: DOMAIN, registration: 'listed', source: 'https://example.org/source' })
+    const told = await value(client.instance({}))
+    expect(told).toMatchObject({ protocol: 1, domain: DOMAIN, registration: 'listed', source: 'https://example.org/source' })
+    // It has an inbox, so it tells the inbox's three limits with the others.
+    expect(told.limits).toEqual({ ...LIMITS, invitation_bytes: 8192, invitations_per_inbox: 200, invitations_per_sender: 100 })
 
     expect(await value(client.writeBlocks({ body: { publish: [node, rowA, rowB] } }))).toEqual({ published: ['stored', 'stored', 'stored'], unpublished: [] })
     expect(await value(client.readBlock({ params: { author, id: 'node' } }))).toEqual(node)

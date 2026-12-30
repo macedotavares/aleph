@@ -131,10 +131,13 @@ export interface InstanceLimits {
   names_per_author: number
   items_per_write: number
   removals_per_person: number
-  /** An inbox's three: the bytes of one invitation, and how many an inbox and a sender's key hold. */
-  invitation_bytes: number
-  invitations_per_inbox: number
-  invitations_per_sender: number
+  /**
+   * An inbox's three: the bytes of one invitation, and how many an inbox and a sender's key hold. An instance that has an
+   * inbox tells all three. One from before the inbox tells none, and a client reads their absence as "no inbox here".
+   */
+  invitation_bytes?: number
+  invitations_per_inbox?: number
+  invitations_per_sender?: number
 }
 /** What `/v1/instance` answers: the protocol, the instance's domain, who may take a name, its limits and where its source is. */
 export interface InstanceInfo {

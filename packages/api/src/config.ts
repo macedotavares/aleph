@@ -111,7 +111,7 @@ function registrationOf(of: Reader): Pick<InstanceSettings, 'registration' | 're
   }
 }
 
-function limitsOf(of: Reader): InstanceLimits {
+function limitsOf(of: Reader): Required<InstanceLimits> {
   const limit = (name: string, fallback: number, most = Number.MAX_SAFE_INTEGER): number => of.number(name, fallback, 1, most)
   return {
     block_bytes: limit('ALEPH_MAX_BLOCK_BYTES', 1_048_576),

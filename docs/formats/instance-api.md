@@ -859,6 +859,15 @@ A member of a shared node is charged for the statement of their own computer. An
 invitation counts toward nobody's `bytes_per_author`: the two counts and its size
 bound it.
 
+**An older instance tells fewer limits.** An Aleph talks to instances that
+different people run at different versions. So the seven limits of the first
+instances are always in the answer, and every limit added since is optional in
+it: a client takes an answer without one, and reads what its absence means. The
+three of the inbox come together. An instance that has an inbox always tells all
+three, and an instance that tells none of them has no inbox: it answers
+`not-found` on the inbox's routes, and a client leaves no invitation there and
+reads none. A limit added to this answer later is optional in the same way.
+
 A count over its limit refuses only a change that raises it. A write is judged on
 the counts it would leave, and it is accepted when no count it leaves is both
 over its limit and higher than before. Taking things away is never refused for

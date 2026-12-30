@@ -82,6 +82,30 @@ describe('what the client answers', () => {
     await expect(read(client)).resolves.toMatchObject({ ok: false, code: 'bad-answer', status: 502 })
   })
 
+  // An Aleph talks to instances that different people run at different versions, so what an older one leaves out is no fault.
+  describe('what an instance says of itself', () => {
+    const older = { block_bytes: 1_048_576, request_bytes: 8_388_608, blocks_per_author: 100_000, bytes_per_author: 536_870_912 }
+    const before = { ...older, names_per_author: 5, items_per_write: 1000, removals_per_person: 100 }
+    const inbox = { invitation_bytes: 8192, invitations_per_inbox: 200, invitations_per_sender: 100 }
+    const told = (limits: object) => ({ protocol: 1, domain: 'aleph.example', registration: 'listed', limits, source: 'https://example.org/source' })
+
+    it('is read from an instance of before the inbox, which tells none of the inbox’s three limits', async () => {
+      const answer = await answering(200, told(before)).client.instance({})
+      expect(answer).toEqual({ ok: true, value: told(before) })
+      expect(answer.ok && answer.value.limits.invitations_per_inbox).toBeUndefined()
+    })
+
+    it('is read with the three from an instance that has an inbox', async () => {
+      await expect(answering(200, told({ ...before, ...inbox })).client.instance({})).resolves.toEqual({ ok: true, value: told({ ...before, ...inbox }) })
+    })
+
+    it('is a bad answer when one of the three is no count, or a limit of the first instances is missing', async () => {
+      for (const limits of [{ ...before, ...inbox, invitation_bytes: 'many' }, { ...before, invitations_per_inbox: null }, older]) {
+        await expect(answering(200, told(limits)).client.instance({})).resolves.toMatchObject({ ok: false, code: 'bad-answer' })
+      }
+    })
+  })
+
   it('gives the code, the message and the status of a refusal', async () => {
     const { client } = answering(409, refusalOf('stale'))
     await expect(read(client)).resolves.toEqual({

@@ -26,7 +26,7 @@ export const day = (of: number): number => Date.parse(stamp(of))
 /** The same time as the wire writes it. */
 export const stamp = (of: number): string => `2026-12-${String(of).padStart(2, '0')}T10:00:00Z`
 
-export const LIMITS: InstanceLimits = {
+export const LIMITS: Required<InstanceLimits> = {
   block_bytes: 1_048_576,
   request_bytes: 8_388_608,
   blocks_per_author: 100_000,

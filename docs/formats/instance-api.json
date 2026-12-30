@@ -2815,18 +2815,7 @@
             "maximum": 9007199254740991
           }
         },
-        "required": [
-          "block_bytes",
-          "request_bytes",
-          "blocks_per_author",
-          "bytes_per_author",
-          "names_per_author",
-          "items_per_write",
-          "removals_per_person",
-          "invitation_bytes",
-          "invitations_per_inbox",
-          "invitations_per_sender"
-        ],
+        "required": ["block_bytes", "request_bytes", "blocks_per_author", "bytes_per_author", "names_per_author", "items_per_write", "removals_per_person"],
         "additionalProperties": {},
         "description": "The limits an instance holds its callers to, which its operator sets."
       },
