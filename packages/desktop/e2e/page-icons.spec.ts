@@ -393,3 +393,69 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 }
+
+// A row's icon stands on the name's baseline, as an emoji typed in the name
+// does (backlog #2284: on a 1× screen it stood 2px low, the emoji face's
+// metrics being larger under 24px there). Rows with an icon of their own, one
+// from a tag, a tag chip, a document's headings and a pin, at each text size,
+// on a 1× and a 2× screen, in both themes.
+const BOY = 'ic000000-0000-4000-a000-000000000008'
+const TAGGED = 'ic000000-0000-4000-a000-000000000009'
+const FACES_ORG = ESSAY_ORG.replace(
+  '*** Essay\n',
+  `*** Tia Torres  :camping:
+${drawer(part(8), ':ICON: 👨🏻\n')}*** Tom Tate
+${drawer(BOY, ':ICON: 👦🏻\n')}*** Tent list  :camping:
+${drawer(TAGGED)}*** Essay\n`,
+).replace(drawer(CAMPING), drawer(CAMPING, ':ICON: 🌲\n'))
+const FACE_ROWS = { face: part(8), boy: BOY, tagged: TAGGED, compass: TRIP }
+
+for (const scale of [1, 2]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`a row's icon stands on its name's capitals at each text size on a ${scale}× screen, ${theme}`, async () => {
+      const ws = await launchWith(FACES_ORG, { switches: [`--force-device-scale-factor=${scale}`] })
+      const { page } = ws
+      try {
+        expect(await page.evaluate(() => devicePixelRatio)).toBe(scale)
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t)
+        }, theme)
+        await gotoSection(page, 'Notebook')
+        const gaps: Record<string, number> = {}
+        const off: Record<string, number> = {}
+        const measure = async (at: string, row: Locator, name: Locator) => {
+          const icon = row.locator('.node-icon--row')
+          await page.mouse.move(1200, 880)
+          const gap = await gapOnCapitals(page, icon, name)
+          // On a 1× screen Chromium draws the emoji's picture a whole pixel high at 14 and 21px.
+          const size = await icon.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+          const room = scale === 1 && (size === 14 || size === 21) ? Math.max(1, ON_NAME) : ON_NAME
+          gaps[at] = gap
+          if (Math.abs(gap) > room) off[at] = gap
+        }
+        for (const size of ['small', 'default', 'large']) {
+          await page.evaluate((s) => {
+            if (s === 'default') document.documentElement.removeAttribute('data-text-size')
+            else document.documentElement.setAttribute('data-text-size', s)
+          }, size)
+          for (const [name, id] of Object.entries(FACE_ROWS)) {
+            const row = mainRow(page, id)
+            await measure(`${size} ${name}`, row, row.locator(`.block-editor-input[data-block-id="${id}"]`))
+          }
+          const pin = page.locator('.sidebar-section').locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
+          await measure(`${size} pin`, pin, pin.locator('.sidebar-row-name'))
+          await openPage(page, ESSAY, 'Essay')
+          for (const [i, n] of PARTS.slice(0, 5).entries()) {
+            const row = mainRow(page, part(n))
+            await measure(`${size} heading ${i + 1}`, row, row.locator(`.block-editor-input[data-block-id="${part(n)}"]`))
+          }
+          await main(page).locator('.breadcrumb-bar .crumb').first().click()
+          await expect(main(page).locator('.hoist-title')).toHaveCount(0)
+        }
+        expect(off, `every gap: ${JSON.stringify(gaps)}`).toEqual({})
+      } finally {
+        await ws.close()
+      }
+    })
+  }
+}

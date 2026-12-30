@@ -448,6 +448,10 @@
   /* An emoji drawn alone, as a picture: the system's colour face, whose own
      line metrics place it (the emoji panel, docs/plans/emoji-panel.md). */
   --font-emoji: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
+  /* An emoji on a line of the window's text, as a row's icon is: Geist
+     first, so the box takes the line's ascent and descent and the picture
+     stands on the text's baseline, as an emoji typed in the name does. */
+  --font-emoji-in-line: 'Geist Variable', var(--font-emoji);
   /* The titles' face (D141): a page's title, a hoisted row's, a day's page
      and the continuous Calendar's day headings, over an outline in Geist.
      Its optical size is pinned, not the browser's pick for the size: the
