@@ -2,7 +2,8 @@
 // copies are the writer's render (EA15b, docs/plans/ea15-the-budgets.md,
 // part 1): the text a save by heading starts a file from. And the files
 // found changed (`changedFiles`), each read as bytes and hashed once
-// (EA15b part 4, E49).
+// (EA15b part 4, E49). And a landing's order, with a shared node's manifest
+// beside its files (docs/plans/network-1-people.md, 1b.1, points 12 and 13).
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,6 +16,7 @@ import {
   askAway,
   changedFiles,
   fetchKeptOnline,
+  finishOrgWrite,
   holdsHome,
   listOrgFiles,
   landOrgFiles,
@@ -39,11 +41,30 @@ import { present } from '@aleph/shared'
 
 // A place or a file that won't read for any user (`unreadable-files.ts`), for the unread cases (#1345), and a file
 // whose bytes are online only (`dataless-files.ts`, #1399).
-vi.mock('node:fs', async (original) =>
-  (await import('../../test-support/dataless-files.js')).withDataless(
+// And each rename into the folder `landed.folder` names, and each removal from it, written down in order: a landing's
+// order. A stop falls before the step `landed.stopAt` counts, as a computer that stops there leaves the folder.
+const landed = vi.hoisted(() => ({ folder: null as string | null, steps: [] as string[], stopAt: -1 }))
+vi.mock('node:fs', async (original) => {
+  const fs = (await import('../../test-support/dataless-files.js')).withDataless(
     (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
-  ),
-)
+  )
+  const step = (path: unknown, mark: string): void => {
+    if (landed.folder === null || typeof path !== 'string' || !path.startsWith(`${landed.folder}/`)) return
+    if (landed.steps.length === landed.stopAt) throw new Error('the computer stopped here')
+    landed.steps.push(`${mark}${path.slice(landed.folder.length + 1)}`)
+  }
+  return {
+    ...fs,
+    renameSync: (from: Parameters<typeof fs.renameSync>[0], to: Parameters<typeof fs.renameSync>[1]) => {
+      step(to, '+')
+      fs.renameSync(from, to)
+    },
+    rmSync: (path: Parameters<typeof fs.rmSync>[0], options?: Parameters<typeof fs.rmSync>[1]) => {
+      step(path, '-')
+      fs.rmSync(path, options)
+    },
+  }
+})
 vi.mock('node:fs/promises', async (original) =>
   (await import('../../test-support/dataless-files.js')).withDatalessPromises(await original<typeof import('node:fs/promises')>()),
 )
@@ -62,6 +83,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  landed.folder = null
+  landed.stopAt = -1
   readEverything()
   forgetDataless()
   vi.mocked(askCloudForFile).mockReset()
@@ -277,7 +300,7 @@ describe("a session's save, which marks the files it lands (#1845)", () => {
     const staged = stageTextsSync(staging, mark ? 'marked' : 'plain', new Map(Object.entries(texts).map(([path, text]) => [path, Buffer.from(text)])))
     const blobs = new Map(Object.entries(texts).map(([path, text]) => [path, blobId(text)]))
     mkdirSync(join(dir, 'folder', 'calendar'), { recursive: true })
-    return landOrgFiles(join(dir, 'folder'), staging, new Map([...staged.files]), blobs, mark)
+    return landOrgFiles(join(dir, 'folder'), staging, new Map([...staged.files]), blobs, { mark })
   }
   const fileText = (path: string) => readFileSync(join(dir, 'folder', path), 'utf8')
   const every = () => true
@@ -639,5 +662,76 @@ describe('the reader of the workspace’s other files (#1421)', () => {
     expect((await readFolderFileAsync(file())).kind).toBe('away')
     expect(downloadReads(file())).toBe(0)
     expect(downloadByReading).toHaveBeenCalledExactlyOnceWith(file())
+  })
+})
+
+describe('a landing with a shared node’s manifest beside its files (docs/plans/network-1-people.md, 1b.1)', () => {
+  /** A node someone shared, invented, and its file and manifest in the folder. */
+  const NODE = '019b5a10-0000-7000-8000-0000000000aa'
+  const NODE_FILE = `shared/${NODE}.org`
+  const MANIFEST = `.aleph/shared/${NODE}.json`
+  const MANIFEST_TEXT = '{ "v": 1 }\n'
+  const folder = () => join(dir, 'folder')
+  const staging = () => join(dir, 'org-write')
+  const fileText = (path: string) => readFileSync(join(folder(), path), 'utf8')
+
+  /** `texts` staged in app data as a save stages them, and landed with `beside`, each step written down. */
+  function land(texts: Record<string, string | null>, beside: Record<string, string | null>) {
+    const written = Object.entries(texts).flatMap(([path, text]) => (text === null ? [] : [[path, text] as const]))
+    const staged = stageTextsSync(staging(), 'save', new Map(written.map(([path, text]) => [path, Buffer.from(text)])))
+    const blobs = new Map(written.map(([path, text]) => [path, blobId(text)]))
+    const changes = new Map(Object.entries(texts).map(([path, text]) => [path, text === null ? null : present(staged.files.get(path))]))
+    mkdirSync(folder(), { recursive: true })
+    landed.folder = folder()
+    landed.steps = []
+    return landOrgFiles(folder(), staging(), changes, blobs, { beside: new Map(Object.entries(beside)) })
+  }
+
+  /** The folder as a placing left it: the node's file, its manifest, and the link line in home.org. */
+  function placedFolder(): void {
+    const files: Array<[string, string]> = [
+      [NODE_FILE, '* Trip plan\n'],
+      [MANIFEST, MANIFEST_TEXT],
+      ['home.org', `* Home\n** [[id:${NODE}]]\n`],
+      ['calendar/2026-10.org', '* October\n'],
+    ]
+    for (const [path, text] of files) {
+      mkdirSync(join(folder(), path, '..'), { recursive: true })
+      writeFileSync(join(folder(), path), text)
+    }
+  }
+
+  it('places the node’s file first, then its manifest, then the file with the link line, and records only the org files', () => {
+    const { wrote, gone } = land({ 'home.org': `* Home\n** [[id:${NODE}]]\n`, [NODE_FILE]: '* Trip plan\n' }, { [MANIFEST]: MANIFEST_TEXT })
+    expect(landed.steps).toEqual([`+${NODE_FILE}`, `+${MANIFEST}`, '+home.org'])
+    expect(fileText(MANIFEST)).toBe(MANIFEST_TEXT)
+    expect([...wrote.keys()].sort()).toEqual(['home.org', NODE_FILE])
+    expect(gone).toEqual([])
+    // Nothing is left staged in app data: no text, and no list.
+    expect(existsSync(join(staging(), 'renames.json'))).toBe(false)
+  })
+
+  it('takes the link line out first, then removes the other files, the node’s file and last its manifest', () => {
+    placedFolder()
+    const { wrote, gone } = land({ [NODE_FILE]: null, 'home.org': '* Home\n', 'calendar/2026-10.org': null }, { [MANIFEST]: null })
+    expect(landed.steps).toEqual(['+home.org', '-calendar/2026-10.org', `-${NODE_FILE}`, `-${MANIFEST}`])
+    expect([...wrote.keys()]).toEqual(['home.org'])
+    expect([...gone].sort()).toEqual(['calendar/2026-10.org', NODE_FILE])
+    for (const path of [NODE_FILE, MANIFEST]) expect(existsSync(join(folder(), path))).toBe(false)
+  })
+
+  it('leaves the manifest in the list an open finishes, when the computer stops before the first rename', () => {
+    landed.stopAt = 0
+    expect(() => land({ 'home.org': `* Home\n** [[id:${NODE}]]\n`, [NODE_FILE]: '* Trip plan\n' }, { [MANIFEST]: MANIFEST_TEXT })).toThrow(
+      'the computer stopped here',
+    )
+    for (const path of [NODE_FILE, MANIFEST]) expect(existsSync(join(folder(), path))).toBe(false)
+    landed.stopAt = -1
+    landed.steps = []
+    expect(finishOrgWrite(folder(), staging())).toBe(true)
+    expect(landed.steps).toEqual([`+${NODE_FILE}`, `+${MANIFEST}`, '+home.org'])
+    expect(fileText(MANIFEST)).toBe(MANIFEST_TEXT)
+    expect(fileText(NODE_FILE)).toBe('* Trip plan\n')
+    expect(existsSync(staging())).toBe(false)
   })
 })

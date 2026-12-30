@@ -29,6 +29,7 @@ import { TextParts } from '../org-sync/text-parts.js'
 import { trashRecord, unwrittenAfter } from '../workspace-trash.js'
 import { type RenderedTrash } from '../org-sync/trash-render.js'
 import { type HistoryWriter } from '../history/workspace-history.js'
+import { manifestChanges } from '../sharing/manifest.js'
 import { type SessionOpen, DOCUMENT_BACKLOG, ORG_FLUSH_DEBOUNCE_MS, conflictNote } from './context.js'
 
 /** Or from how many files reached: the count a catch-up's landings keep ahead (`CATCH_UP_LAND_FILES`, `org-sync/step-costs.ts`). */
@@ -100,8 +101,10 @@ export function installSave(s: SessionOpen): void {
     // holds until they follow it: a stop between leaves them unmarked (EA15b).
     s.last.unmark(changes.keys())
     const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : present(of.get(path))]))
-    // Marked as Aleph's write where a document records how the computers' edits combine (#1845).
-    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs, s.document !== null)
+    // Marked as Aleph's write where a document records how the computers' edits combine (#1845). A shared node's
+    // manifest lands with its file, in the same list (docs/plans/network-1-people.md, 1b.1, point 12).
+    const beside = manifestChanges(s.db, s.folder, changes)
+    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs, { mark: s.document !== null, beside })
     recordOrgFiles(s.db, wrote, gone, unwritten, s.indexLoad, clockNow(), clean)
     // This computer's own versions, the last few hundred: a sync copy of one goes, whoever writes the files (#1845).
     for (const { blob } of wrote.values()) {
@@ -860,7 +863,7 @@ function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>): void
   // A file the folder couldn't read is never written over (#1345); History keeps the merge whole.
   const writable = new Map([...changes].filter(([path]) => !isUnread(s.unread, path)))
   s.last.unmark(writable.keys())
-  writeOrgFiles(s.folder, s.staging, writable)
+  writeOrgFiles(s.folder, s.staging, writable, manifestChanges(s.db, s.folder, writable))
   if (writable.size < changes.size) {
     const left = [...changes.keys()].filter((path) => !writable.has(path))
     console.warn(`[org] not written at the close, since it could not be read: ${left.join(', ')}; History keeps the merge`)
