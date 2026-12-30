@@ -63,6 +63,10 @@ const EXCUSED: Readonly<Record<string, string>> = {
   set_record_activity: "the activity log's switch, no node: activity-log.test.ts",
   history_close: "a version's index closed, no node: version-indexes.test.ts",
   history_cut: 'a cut at History, no node: workspace-history.test.ts',
+  history_undo_restore:
+    "an undo of a Restore, through the registry's writeRestoreReceipt, which this reading can't follow: the walk runs applyRestoreReceipt behind it (scenarios.ts), and shared-history.test.ts a shared node's",
+  history_redo_restore:
+    "a redo of a Restore, through the registry's writeRestoreReceipt, which this reading can't follow: the walk runs applyRestoreReceipt behind it (scenarios.ts), and shared-history.test.ts a shared node's",
 }
 
 describe('the write paths of the shared walk', () => {
