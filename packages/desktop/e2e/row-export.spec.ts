@@ -114,6 +114,8 @@ test('a row’s Export… writes that node as PDF, Markdown, Word or paper, and 
     await stubDialogs(ws, opened)
     await rowOf(page, TRIP).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.app-main:not(.app-main--side) .hoist-title')).toHaveText('Trip to the coast')
+    // Past the page's own arrival: a title still in its morph prints where it is passing.
+    await page.waitForTimeout(1500)
     await ws.app.evaluate(({ Menu }) => {
       Menu.getApplicationMenu()
         ?.items.find((m) => m.label === 'File')

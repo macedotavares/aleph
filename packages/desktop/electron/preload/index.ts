@@ -178,6 +178,7 @@ const api = {
     ipcRenderer.invoke('aleph:export_document', blockId, kind),
   /** The system's print dialog for the page; true once printed. */
   printPage: (): Promise<boolean> => ipcRenderer.invoke('aleph:print_page'),
+  holdWindowWidth: (width: number): void => void ipcRenderer.invoke('aleph:hold_window_width', width),
 
   /**
    * A copy or cut of selected rows, as its clipboard flavours

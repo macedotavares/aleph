@@ -191,7 +191,7 @@ test('a long name ends in an ellipsis in a 320 px pane, whole on hover', async (
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await page.evaluate(() => { document.documentElement.style.setProperty('--side-pane-width', '320px') })
+    await page.evaluate(() => { document.documentElement.style.setProperty('--side-pane-kept', '320px') })
     await openToSide(page, LONG)
     await expect(side(page).locator('.hoist-title').last()).toHaveText(LONG)
     await connectOn(page, 'Notes')

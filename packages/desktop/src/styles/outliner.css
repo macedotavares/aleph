@@ -8169,8 +8169,15 @@ button.day-heading-label:hover {
    the pane's: no band over its scroll, so the trail sticks at its top on the
    page's ground. A tab to each feature (side-pane-tabs): the page, the map's
    location and the tools, Connect… the first. */
-:root {
-  --side-pane-width: clamp(320px, 42vw, 640px);
+/* Its width is the one kept by a drag, held to what the window leaves once
+   the sidebar and the main column's least width have theirs (#2230). */
+.app-layout {
+  --sidebar-room: var(--sidebar-width);
+  --side-pane-width: clamp(320px, var(--side-pane-kept, min(42vw, 640px)), calc(100vw - var(--sidebar-room) - var(--main-min-width, 220px)));
+}
+
+.app-layout--sidebar-hidden {
+  --sidebar-room: 0px;
 }
 
 .app-layout:has(.side-pane) .app-main:not(.app-main--side) {

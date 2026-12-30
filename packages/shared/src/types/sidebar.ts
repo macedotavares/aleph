@@ -5,6 +5,15 @@
 // (TASKS.md, Sidebar, 2026-10-19). They are the workspace's, kept in its
 // settings (docs/plans/v2-self-contained-workspace.md).
 
+/**
+ * The sidebar's width until it is dragged, and the narrowest the main column
+ * gets, by the window's edge or the sidebar's (#2230).
+ */
+export const SIDEBAR_DEFAULT_WIDTH = 220
+
+/** The narrowest the side pane is. */
+export const SIDE_PANE_MIN_WIDTH = 320
+
 export type SidebarSectionId = 'pinned' | 'recent'
 
 export interface SidebarSettings {
