@@ -16,6 +16,8 @@ import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
+import { useRemoveLink } from '../hooks/useRemoveLink.js'
+import { ExportMenu } from './ExportMenu.js'
 import { useMoveTo, useBringBackOn, fromToday } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -177,10 +179,13 @@ export function BlockMenu({
   // Bring back on…'s picker, under the rendering (backlog #128).
   const [bringBackAt, setBringBackAt] = useState<DOMRect | null>(null)
   const editLinkLabel = useEditLinkLabel(editorRef, blockId)
+  const removeLink = useRemoveLink()
   const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
   // The selection the batch picker moves, kept past the menu's close.
   const [batchMove, setBatchMove] = useState<{ anchor: HTMLElement | null; batch: MenuBatch } | null>(null)
   const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
+  // Export…'s four, where the menu stood.
+  const [exportAt, setExportAt] = useState<{ x: number; y: number } | null>(null)
   // The names editor (docs/plans/other-names.md), under the rendering.
   const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
   // The emoji panel for the node's icon, at the rendering.
@@ -273,6 +278,14 @@ export function BlockMenu({
     onWrap,
     onUnwrap: batch ? undefined : onUnwrap,
     onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
+    onRemoveLink: pill ? () => void removeLink(pill) : undefined,
+    // One node's page: not offered on a multi-selection.
+    onExport: batch
+      ? undefined
+      : () => {
+          const rect = pickerAnchor()?.getBoundingClientRect()
+          setExportAt(at ?? { x: rect?.left ?? 0, y: rect?.bottom ?? 0 })
+        },
     setFieldEntries,
     offers,
   }
@@ -281,7 +294,7 @@ export function BlockMenu({
     const editor = editorRef.current
     const active = document.activeElement
     if (editor === null || active === null || !(editor === active || editor.contains(active))) return []
-    return blockMenuEntries({ ...entryProps, onShowInGraph: features.graph ? showInGraph() : undefined, onEditLinkLabel: undefined }).flatMap((e) =>
+    return blockMenuEntries({ ...entryProps, onShowInGraph: features.graph ? showInGraph() : undefined, onEditLinkLabel: undefined, onRemoveLink: undefined }).flatMap((e) =>
       e === 'divider' || e.disabled ? [] : [{ id: `row.${e.id}`, name: e.label, group: 'Row' as const, keys: e.keys, run: e.run }],
     )
   })
@@ -311,6 +324,7 @@ export function BlockMenu({
       {viewAnchor && (
         <ViewPanel blockId={blockId} anchorEl={viewAnchor} onClose={() => { setViewAnchor(null) }} />
       )}
+      {exportAt && <ExportMenu x={exportAt.x} y={exportAt.y} blockId={blockId} onClose={() => { setExportAt(null) }} />}
       {labelPill && (
         <LinkLabelEditor
           pill={labelPill}

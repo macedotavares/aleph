@@ -6,20 +6,39 @@
 // A new advisory fails the run; one the tool no longer reports is named, and
 // `--tighten` takes it off the list so the gain is kept.
 //
-//   pnpm audit:deps          pnpm audit (the registry's advisory service)
+// `pnpm audit:deps` also holds the desktop app's Electron to its line
+// (backlog #1451): it fails when the pinned Electron is in a major older than
+// the three Electron supports, or behind its line's newest release, read from
+// the registry's dist-tags. Electron's own advisories reach pnpm audit only
+// once they are filed, and a line's patch releases carry Chromium's security
+// fixes, so a version behind its line is a risk before any advisory names it.
+//
+//   pnpm audit:deps          pnpm audit (the registry's advisory service), and Electron's line
 //   pnpm audit:osv           osv-scanner (OSV.dev), a second source: `brew install osv-scanner`
 //   --init                   writes the tool's list from what it reports now (a first run)
 //   --tighten                takes the advisories the tool no longer reports off the list
 //
-// Exit 0: nothing new. Exit 1: an advisory the list does not hold. Exit 2: the
-// tool or the network could not be reached, which is no pass. The advisory
+// Exit 0: nothing new. Exit 1: an advisory the list does not hold, or an
+// Electron out of support or behind its line. Exit 2: the tool or the
+// network could not be reached, which is no pass. The advisory
 // service moves on its own, so these run on demand and at the end of a stage;
 // the commit hook does not run them. A new advisory is dealt with by upgrading
 // what carries it; the list grows only in a commit that starts with `ratchet:`.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { clearedAdvisories, newAdvisories, parseOsv, parsePnpmAudit, tightenKnown, type Found, type Known } from './supply-chain-lib'
+import {
+  clearedAdvisories,
+  electronProblems,
+  installedElectron,
+  newAdvisories,
+  parseElectronView,
+  parseOsv,
+  parsePnpmAudit,
+  tightenKnown,
+  type Found,
+  type Known,
+} from './supply-chain-lib'
 
 const KNOWN = 'docs/quality/advisories-known.json'
 const root = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout.trim()
@@ -51,6 +70,25 @@ function report(): Found {
   return parseOsv(r.stdout)
 }
 
+/** What is wrong with the desktop app's Electron; throws when the registry can't be reached. */
+function electronLine(): string[] {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'packages/desktop/package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>
+    devDependencies?: Record<string, string>
+  }
+  const installed = installedElectron(
+    pkg.devDependencies?.['electron'] ?? pkg.dependencies?.['electron'],
+    fs.readFileSync(path.join(root, 'pnpm-lock.yaml'), 'utf8'),
+  )
+  if ('problem' in installed) return [installed.problem]
+  const r = spawnSync('pnpm', ['view', 'electron', 'dist-tags', 'time', '--json'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  const view = parseElectronView(r.stdout)
+  if (view === null) throw new Error(`the registry gave no dist-tags for electron: ${(r.stderr || r.stdout).slice(0, 300)}`)
+  const problems = electronProblems(installed.version, view)
+  if (problems.length === 0) console.log(`audit electron: pass (${installed.version}, the newest of its line).`)
+  return problems
+}
+
 function main(): number {
   const live = report()
   const file = path.join(root, KNOWN)
@@ -79,6 +117,8 @@ function main(): number {
     console.log(`audit: took ${cleared.length} cleared advisories off the ${tool} list.`)
     return 0
   }
+  const electron = tool === 'pnpm' ? electronLine() : []
+  for (const problem of electron) console.error(`audit electron: ${problem} Upgrade electron in packages/desktop/package.json.`)
   for (const [id, line] of Object.entries(fresh)) console.error(`audit ${tool}: new ${id}: ${line}`)
   if (cleared.length > 0) console.log(`audit ${tool}: ${cleared.length} known advisories are no longer reported. Run with --tighten to keep the gain.`)
   if (Object.keys(fresh).length > 0) {
@@ -88,7 +128,7 @@ function main(): number {
     return 1
   }
   console.log(`audit ${tool}: pass (${Object.keys(live).length} reported, all known).`)
-  return 0
+  return electron.length > 0 ? 1 : 0
 }
 
 try {

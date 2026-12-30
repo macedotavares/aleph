@@ -4,7 +4,7 @@
 // workspace's (`document/lineage.ts`), lists none as unused and cleans none up: sync would carry a
 // wrong removal to every computer. Nor does the writer while another computer's document is apart
 // (backlog #1952): what that one names reaches nobody until it joins,
-// and its log as it was then is heard.
+// and its log as it was then is heard. The writer stops waiting 90 days after that computer was last seen (backlog #1430).
 import { now as clockNow, type AssetCleanupHold } from '@aleph/shared'
 import type { WorkspaceDocument } from '../document/document.js'
 import { othersApart, type HeardLogs, type OthersFolder } from '../document/others-apart.js'

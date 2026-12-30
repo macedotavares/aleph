@@ -33,10 +33,17 @@ async function fromRowMenu(page: Page, title: string, item: string) {
   await page.locator('.block-context-menu-item', { hasText: item }).click()
 }
 
-async function typeName(page: Page, name: string): Promise<void> {
+const folderWarning = (page: Page) => page.locator('.settings-pane .settings-item.is-warning', { hasText: 'The folder is now called' })
+const nameGroup = (page: Page) => page.getByRole('region', { name: 'Name and emoji' })
+
+async function openWorkspaceSettings(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+,')
   await expect(page.locator('.settings-pane')).toBeVisible()
   await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Workspace' }).click()
+}
+
+async function typeName(page: Page, name: string): Promise<void> {
+  await openWorkspaceSettings(page)
   const field = page.getByLabel('Workspace name')
   await field.fill(name)
   await field.press('Enter')
@@ -54,13 +61,27 @@ test('a name typed in Settings renames the folder, the same page and tabs return
     await expect(tabs(page)).toHaveText(['Notebook', 'Harbour plan'])
     await expect(side(page).locator('.hoist-title')).toHaveText(['Garden notes'])
 
+    // Before a rename the group is its one field: no subheading, no helper text, no warning.
+    await openWorkspaceSettings(page)
+    await expect(page.getByLabel('Workspace name')).toBeVisible()
+    await expect(nameGroup(page).locator('.settings-item-label, .settings-item-description, .settings-group-note')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
     await typeName(page, 'Harbour studio')
 
     // The folder has the name, in the same place, and the old one is gone.
     await expect.poll(() => readdirSync(parent)).toEqual(['Harbour studio'])
     expect(existsSync(join(parent, 'Harbour studio', 'home.org'))).toBe(true)
-    // The window starts over, Settings closed, on the same page and tabs, and the switcher says the new name.
+    // The window starts over with Settings open on the same page of it, saying what the rename changed (#2216).
+    await expect(folderWarning(page)).toContainText('The folder is now called “Harbour studio”')
+    await expect(folderWarning(page)).toContainText('A script, a backup or Emacs that points at the old path needs the new one.')
+    // Said for that visit: another page of Settings and back, and it has gone.
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Workspace' }).click()
+    await expect(folderWarning(page)).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await expect(page.locator('.settings-pane')).toHaveCount(0)
+    // On the same page and tabs, and the switcher says the new name.
     await expect(tabs(page)).toHaveText(['Notebook', 'Harbour plan'])
     await expect(front(page)).toHaveText('Harbour plan')
     await expect(row(main(page), 'A first step')).toBeVisible()
@@ -71,6 +92,7 @@ test('a name typed in Settings renames the folder, the same page and tabs return
 
     // A relaunch opens on the renamed folder, with the same tabs.
     page = await ws.relaunch()
+    await expect(page.locator('.settings-pane')).toHaveCount(0)
     await expect(tabs(page)).toHaveText(['Notebook', 'Harbour plan'])
     await expect(side(page).locator('.hoist-title')).toHaveText(['Garden notes'])
     await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText('Harbour studio')
@@ -95,6 +117,8 @@ test('a name another folder already holds is set, the folder keeps its own, and 
     await expect(notice).toContainText('The name is set.')
     await expect(notice).toContainText(`still called “${folder}”`)
     await expect(notice).toContainText('another folder called “Taken name” is already beside it')
+    // A refused rename warns about no path: the folder is where it was (#2216).
+    await expect(folderWarning(page)).toHaveCount(0)
     // The name shows, the window stays where it was, and nothing on the disk moved.
     await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText('Taken name')
     await expect(page.locator('.settings-pane')).toBeVisible()

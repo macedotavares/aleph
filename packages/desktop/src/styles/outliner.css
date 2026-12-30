@@ -8381,14 +8381,6 @@ button.day-heading-label:hover {
   width: 180px;
 }
 
-/* The line under the name's row when a rename left the folder as it was
-   (#1694): the row's own text in a block of its own. It appears in place,
-   with no motion, as the page's other notice lines do. */
-.workspace-rename-notice {
-  display: block;
-  margin-top: var(--space-2);
-}
-
 /* The emoji's remove button sits inside its box, at its right, as a search
    field holds its clear button (your Inbox, 2026-10-28): the box's 28px
    leave 4px round the button's 20px square, and the emoji keeps 8px from
@@ -8399,7 +8391,11 @@ button.day-heading-label:hover {
   display: inline-flex;
 }
 
+/* A whole width (the emoji's 16px between the paddings below): an emoji's
+   own advance has a fraction, which moved the × by a pixel of rounding once
+   the row started at the column's edge (#2216). */
 .settings-workspace-emoji.has-emoji {
+  width: calc(var(--space-4) + 16px + var(--space-2) + 20px + var(--space-2));
   font-size: var(--type-body-size);
   padding: 0 calc(var(--space-2) + 20px + var(--space-2)) 0 var(--space-4);
 }

@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest'
 import { assetHold, assetsNewSince } from './asset-hold.js'
 
 /** This computer's document beside one other, whose facts name `seed`. */
-const doc = (inStep: boolean, seed = '11') => ({
+const doc = (inStep: boolean, seed = '11', seen = Date.now()) => ({
   inStep: () => inStep,
   lineage: () => ({ seed: '11', at: 0 }),
   folder: {
     others: () => ['b'],
     readDevice: () => ({ name: 'b', kind: 'desktop' as const, seed }),
     hasFacts: () => true,
+    deviceTimes: () => ({ written: seen, changed: seen }),
     logs: () => [],
     logHead: () => ({ folded: false, seed }),
   },
@@ -38,6 +39,13 @@ describe('assetHold', () => {
     expect(assetHold({ writing: true, apart: false }, doc(true, '22'))).toBe('other-apart')
     expect(assetHold({ writing: true, apart: false }, doc(false, '22'))).toBe('not-in-step')
     expect(assetHold({ writing: false, apart: false }, doc(true, '22'))).toBe('not-writer')
+  })
+
+  it('holds it until 90 days after that computer was last seen (#1430)', () => {
+    const seen = Date.parse('2026-12-28T12:00:00Z')
+    const after = (days: number) => assetHold({ writing: true, apart: false }, doc(true, '22', seen), seen + days * 24 * 60 * 60 * 1000)
+    expect(after(89)).toBe('other-apart')
+    expect(after(91)).toBeNull()
   })
 })
 
