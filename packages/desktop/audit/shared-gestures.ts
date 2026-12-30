@@ -1,11 +1,14 @@
 // A shared node's gestures for the budgets (docs/plans/shared-node.md, step 10): the measured app joins a node a
 // second app shares, a letter is typed each way in one of its rows, and the measured app shares a node of its own.
+// Then it joins a second node of the other app's, of 1,000 rows, places it and takes it out of its outline
+// (docs/plans/network-1-people.md, 1b.1, Cost).
 // They run last, after the relaunch, on an app started again with sharing on, so no gesture before them meets it.
 // The second app is a scratch workspace of its own (`launchWith`), on the same build, and the relay a child process
 // of `packages/relay`; both stop, by pid, before the run ends.
 
+import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { generateNKeysBetween, present } from '@aleph/shared'
+import { HOME_BLOCK_ID, dayBlockId, generateNKeysBetween, nowDate, present, type ChildPlace, type SharingResult } from '@aleph/shared'
 import { keyAfterLast } from '../test-support/in-app.js'
 import { launchWith, type Workspace } from '../e2e/workspace.js'
 import {
@@ -44,9 +47,79 @@ async function makeOwnNode(s: Session, dayId: string): Promise<string> {
   return node
 }
 
+/** The rows of the node that is placed and taken out. */
+const PLACED_ROWS = 1000
+
+/** A call of the sharing service's from a window: its channels are the bridge's own, outside `invoke`. */
+function sharing<R>(page: Session['page'], method: 'sharingSetName' | 'sharingShare' | 'sharingInvite' | 'sharingJoin', arg: string): Promise<R> {
+  return page.evaluate(([name, value]) => (Reflect.get(globalThis, 'aleph') as Record<typeof name, (given: string) => Promise<unknown>>)[name](value), [
+    method,
+    arg,
+  ] as const) as Promise<R>
+}
+
+/** Ana's node of `PLACED_ROWS` rows, made on her Notebook and shared, with a link that invites to it. */
+async function shareBigNode(ana: Session['page']): Promise<{ node: string; link: string }> {
+  const position = await keyAfterLast(ana, HOME_BLOCK_ID)
+  const made = await invokeIn<{ block: { id: string } }>(ana, 'create_block', { content: 'Reading list', blockType: null, parentId: HOME_BLOCK_ID, position })
+  const node = made.block.id
+  const text = Array.from({ length: PLACED_ROWS }, (_, i) => `Book ${String(i + 1)}`).join('\n')
+  await invokeIn(ana, 'paste_rows', { request: { target: { kind: 'end', parentId: node }, payload: null, text } })
+  expect(await sharing<SharingResult>(ana, 'sharingShare', node)).toMatchObject({ ok: true })
+  let link = ''
+  // An invitation is made once the relay holds the node's room.
+  await expect
+    .poll(
+      async () => {
+        const invited = await sharing<SharingResult<{ link: string }>>(ana, 'sharingInvite', node)
+        if (invited.ok) link = invited.link
+        return invited.ok
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(true)
+  return { node, link }
+}
+
 /**
- * "join a shared node", "a letter typed in a shared row", "another member's letter lands" and "share a node".
- * `dayId` is the run's day, where the measured app's own node is made.
+ * "place a shared node of 1,000 rows" and "take a shared node of 1,000 rows out": Ana's big node, joined and taken
+ * off today's page, where a link's node lands, is placed under the run's day and taken out again, each by the channel
+ * the window's gesture calls.
+ */
+async function measurePlacing(s: Session, ana: Session['page'], step: Step, dayId: string): Promise<void> {
+  const { node, link } = await shareBigNode(ana)
+  expect(await sharing<SharingResult>(s.page, 'sharingSetName', BEA)).toMatchObject({ ok: true })
+  expect(await sharing<SharingResult>(s.page, 'sharingJoin', link)).toMatchObject({ ok: true })
+  const at = nowDate()
+  const today = dayBlockId(at.getFullYear(), at.getMonth() + 1, at.getDate())
+  let landed = ''
+  await expect
+    .poll(
+      async () => {
+        const places = await invokeIn<ChildPlace[]>(s.page, 'child_places', { parentId: today })
+        landed = places.find((p) => p.blockId === node)?.placementId ?? ''
+        return landed
+      },
+      { timeout: 180_000 },
+    )
+    .not.toBe('')
+  // The join's own later work ends before the place a link's node lands in is taken away.
+  await s.quiet()
+  await invokeIn(s.page, 'delete_rendering', { placementId: landed })
+  await s.quiet()
+
+  const placementId = randomUUID()
+  const position = await keyAfterLast(s.page, dayId)
+  await step('place a shared node of 1,000 rows', () =>
+    invokeIn(s.page, 'create_placement', { blockId: node, parentId: dayId, position, isReference: false, placementId }),
+  )
+  await step('take a shared node of 1,000 rows out', () => invokeIn(s.page, 'delete_rendering', { placementId }))
+}
+
+/**
+ * "join a shared node", "a letter typed in a shared row", "another member's letter lands", "share a node", "place a
+ * shared node of 1,000 rows" and "take a shared node of 1,000 rows out". `dayId` is the run's day, where the measured
+ * app's own node is made and the big node is placed.
  */
 export async function measureSharedGestures(s: Session, step: Step, dayId: string): Promise<void> {
   let relay: Relay | null = null
@@ -107,6 +180,8 @@ export async function measureSharedGestures(s: Session, step: Step, dayId: strin
       },
     )
     await closeShare(s.page).catch(() => undefined)
+
+    await measurePlacing(s, ana, step, dayId)
   } finally {
     await other?.close().catch(() => undefined)
     await relay?.stop()

@@ -17,24 +17,37 @@
 // shared node or leave one in that write (`settleSharedAt`, SN2). Its twin
 // then runs the one statement as well, and the two run the same number. Each
 // still asks once, which is what the count of asks holds.
+//
+// Placing added a question to a save and to a delete: whose a node is
+// (docs/plans/network-1-people.md, 1b.1, Cost). Their cases are below the
+// guard's. A save made in the main process runs in no transaction (a large
+// one, made in the jobs process, does), and neither does `delete_rendering`,
+// so each asks again every time, and the cases hold how often.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
-import { joinFolder, splitText } from '@aleph/org'
+import { joinFolder, sharedFile, splitText } from '@aleph/org'
 import { HOME_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
 import { generateNKeysBetween } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
+import { setSharedRoom } from '../db/shared-rows.js'
 import { DocumentReader } from '../document/reader.js'
 import { BucketStore } from '../document/store.js'
 import { seedBuckets, seedPlan } from '../document/translator.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { OrgWriter } from '../org-sync/org-writer.js'
+import { manifestChanges } from '../sharing/manifest.js'
+import { updateBlock } from './block-edits.js'
 import type { Ctx, WriteSteps } from './context.js'
-import { deleteRenderings } from './delete-rendering.js'
+import { deleteRendering, deleteRenderings } from './delete-rendering.js'
+import { pinBlock } from './favorites.js'
 import { applyOutlineEdit, outlineEditSteps } from './outline-edit.js'
 import { pasteRows, pasteRowsSteps } from './paste-rows.js'
+import { createPlacement } from './placement-edits.js'
+import { positionAfterLast } from './positions.js'
 import { asSharing } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
 import { addTagToBlocks, addTagToBlocksSteps, removeTagFromBlocks } from './tag-edits.js'
@@ -64,6 +77,8 @@ let runs = 0
 let asks = 0
 /** Those that ask whether the workspace shares a node at all. */
 let wholeAsks = 0
+/** Those that name any of the shared nodes' tables, the rooms' one too, which says whose a node is. */
+let named = 0
 let patched = false
 
 function countStatements(db: Database): void {
@@ -76,6 +91,7 @@ function countStatements(db: Database): void {
       if (counting) {
         runs++
         if (/\bshared_(blocks|nodes)\b/.test(this.source)) asks++
+        if (/\bshared_(blocks|nodes|rooms)\b/.test(this.source)) named++
         // One statement asks it with whether a node someone else shared is held (`../db/shared-rows.ts`, `readShared`).
         if (/\bEXISTS \(SELECT 1 FROM shared_blocks\)/.test(this.source)) wholeAsks++
       }
@@ -236,6 +252,137 @@ describe('what the guard of a shared node costs a write', () => {
     expect(thousand.asks).toBe(hundred.asks)
     expect(thousand.more - hundred.more).toBe(900)
   }, 120_000)
+})
+
+/** What `run` asked of the shared nodes' tables: the statements that name one, and those among them that are the one combined question. */
+interface Asked {
+  named: number
+  whole: number
+}
+
+async function asked(run: () => unknown): Promise<Asked> {
+  named = 0
+  wholeAsks = 0
+  await counted(run)
+  return { named, whole: wholeAsks }
+}
+
+/**
+ * The save that follows `change`: the writer renders the folder, `change`
+ * writes, and the render by file of what it wrote is counted.
+ */
+async function saving(ctx: Ctx, change: () => unknown): Promise<Asked & { files: ReadonlyMap<string, unknown> }> {
+  const writer = new OrgWriter(ctx.db)
+  writer.install()
+  try {
+    writer.render()
+    change()
+    let files: ReadonlyMap<string, unknown> = new Map()
+    const cost = await asked(() => {
+      const out = writer.render()
+      expect(out.full).toBeNull()
+      files = out.files
+    })
+    return { ...cost, files }
+  } finally {
+    writer.uninstall()
+  }
+}
+
+/** Each row's text written again, so the save renders the files that hold the rows. */
+const revise = (ctx: Ctx, n: number): void => {
+  for (const id of ids(n)) updateBlock(ctx, id, 'Revised', null)
+}
+
+describe('what placing costs a save', () => {
+  it('a save that meets no block under the Library, Favorites or the Shared node asks nothing of the shared nodes', async () => {
+    const ctx = workspace(100, false)
+    const cost = await saving(ctx, () => {
+      revise(ctx, 100)
+    })
+    expect(cost.named).toBe(0)
+  }, 120_000)
+
+  // The plan's Cost paragraph says one statement more. A walk of the index
+  // reads whose the nodes are at its first such block and keeps the answer for
+  // itself alone, and one save walks the index several times: once for each
+  // file it renders, and a few times besides. The number of rows changes
+  // nothing.
+  it.each([
+    ['the Library', (ctx: Ctx, n: number) => addTagToBlocks(ctx, 'ferry', ids(n)), 5],
+    [
+      'Favorites',
+      (ctx: Ctx, n: number) => {
+        for (const id of ids(n)) pinBlock(ctx, id)
+      },
+      5,
+    ],
+  ])(
+    'a save that meets places in %s, in a workspace that shares nothing, asks the one combined question once a walk, whatever the number of rows',
+    async (_name, place, asks) => {
+      const cost = async (n: number) => {
+        const ctx = workspace(n, false)
+        place(ctx, n)
+        const { files: _files, ...of } = await saving(ctx, () => {
+          revise(ctx, n)
+        })
+        return of
+      }
+      const hundred = await cost(100)
+      expect(hundred).toEqual({ named: asks, whole: asks })
+      expect(await cost(1000)).toEqual(hundred)
+    },
+    120_000,
+  )
+
+  it('a save that writes no shared/ file builds no manifest: no statement, and no name beside its files', async () => {
+    const ctx = workspace(100, true)
+    setSharedRoom(ctx.db, TRIP, { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: false })
+    // A folder that holds no manifest yet.
+    const folder = mkdtempSync(join(tmpdir(), 'aleph-shared-manifest-cost-'))
+    dirs.push(folder)
+    const built = async (id: string) => {
+      const { files } = await saving(ctx, () => updateBlock(ctx, id, 'Revised', null))
+      let beside: ReadonlyMap<string, string | null> = new Map()
+      const cost = await counted(() => {
+        beside = manifestChanges(ctx.db, folder, files)
+      })
+      return { shared: files.has(sharedFile(TRIP)), runs: cost.runs, manifests: [...beside.keys()] }
+    }
+    expect(await built(row(1))).toEqual({ shared: false, runs: 0, manifests: [] })
+    // A row of the shared node does write its file, and the manifest with it.
+    expect(await built(FERRY)).toEqual({ shared: true, runs: 1, manifests: [`.aleph/shared/${TRIP}.json`] })
+  }, 120_000)
+})
+
+describe('what placing costs a delete, in a workspace that shares nothing', () => {
+  // The plan's Cost paragraph says no new statement. In one transaction that
+  // holds (`a selection deleted`, above). `delete_rendering` runs in none, so
+  // every question reads again, and placing added one question to each of
+  // these two: whether someone else shared the node.
+  it.each([
+    ['a last place, which sends the node to the Trash', false, 4],
+    ['one of two places, which takes the place away', true, 7],
+  ])(
+    'delete_rendering of %s reads the shared tables by the one combined question alone',
+    async (_name, twice, asks) => {
+      const cost = async (alone: boolean) => {
+        const ctx = workspace(100, false)
+        if (twice) createPlacement(ctx, row(2), row(1), positionAfterLast(ctx.db, row(1)))
+        const place = present(placements(ctx, 2)[1])
+        let kind = ''
+        const run = () => {
+          kind = deleteRendering(ctx, place).kind
+        }
+        const of = await asked(alone ? run : ctx.db.transaction(run))
+        return { ...of, kind }
+      }
+      const kind = twice ? 'detached' : 'trashed'
+      expect(await cost(true)).toEqual({ named: asks, whole: asks, kind })
+      expect(await cost(false)).toEqual({ named: 1, whole: 1, kind })
+    },
+    120_000,
+  )
 })
 
 // What a transaction keeps of `shared_blocks` stands until the table is
