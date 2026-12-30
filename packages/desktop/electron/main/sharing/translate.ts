@@ -25,6 +25,18 @@
 //
 // A member who can only view writes nothing into the document: the index
 // follows it.
+//
+// The rules this loop shares with the workspace's document are the
+// workspace's own functions, each written once: a list set by the fewest
+// moves (`setList`), a move's stamp (`movedEntry`), the entries an index
+// can't hold kept in their list (`withWaiting`), the three-way merge
+// (`mergeList`) and which of two moves stays (`entryOutranks`). The loop
+// around them is this file's. The workspace's translator writes the index
+// into the document one way, which holds because a take lands whole before
+// the next write is read (`../document/document.ts`, `take`). A shared node's
+// document takes a member's change the moment the relay brings it, and the
+// index takes it a turn later, so each list is read three ways here
+// (macedotavares/aleph-backlog#2219).
 
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
@@ -42,6 +54,7 @@ import {
 import { sharedNodeOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { mergeList } from '../document/three-way.js'
+import { movedEntry, withWaiting } from '../document/translator.js'
 import type { Ctx } from '../services/context.js'
 import { removePlacement } from '../services/placement-edits.js'
 import { asSharing } from '../services/shared-guard.js'
@@ -103,27 +116,6 @@ const sameBlocks = (a: readonly string[], b: readonly string[]): boolean => a.le
 function once(entries: readonly DocumentEntry[]): DocumentEntry[] {
   const seen = new Set<string>()
   return entries.filter((entry) => !seen.has(entry.b) && seen.add(entry.b))
-}
-
-/**
- * `merged` with the entries of `theirs` this index can't hold put back, each
- * after the entry it followed in `theirs`: the list as the document takes it.
- */
-function withApart(merged: readonly DocumentEntry[], theirs: readonly DocumentEntry[], apart: ReadonlySet<string>): DocumentEntry[] {
-  if (apart.size === 0) return [...merged]
-  const out = [...merged]
-  theirs.forEach((entry, i) => {
-    if (!apart.has(entry.b)) return
-    let at = 0
-    for (let j = i - 1; j >= 0; j--) {
-      const k = out.findIndex((held) => held.b === theirs[j]?.b)
-      if (k === -1) continue
-      at = k + 1
-      break
-    }
-    out.splice(at, 0, entry)
-  })
-  return out
 }
 
 export class Rows {
@@ -355,17 +347,20 @@ export class Rows {
       if (record === null || !document.putRow(record)) continue
       if (record.content !== null) texts.push([id, record.content])
     }
-    const at = this.host.clock()
+    const stamp = { t: this.host.clock(), p: device }
     const moved = (b: string): Partial<DocumentEntry> | null => {
       const left = leftFrom.get(b)
-      if (left === undefined) return null
-      const origin = entryOrigin(left.entry, left.parent)
-      return { from: left.parent, ...(origin === left.parent ? {} : { o: origin }), t: at, p: device }
+      return left === undefined ? null : movedEntry({ parent: left.parent, origin: entryOrigin(left.entry, left.parent) }, stamp)
     }
     for (const plan of plans.values()) {
       const held = plan.theirs.filter((entry) => !plan.apart.has(entry.b))
       if (sameBlocks(blocksOf(plan.merged), blocksOf(held))) continue
-      document.setChildren(plan.parent, withApart(plan.merged, plan.theirs, plan.apart), moved)
+      // The entries this index can't hold stay in the document's list, each after the entry it follows there.
+      document.setChildren(
+        plan.parent,
+        withWaiting(plan.theirs, plan.merged, (b) => plan.apart.has(b)),
+        moved,
+      )
     }
     // A row this computer took out of a list, which stands in none of the node's now, left the node: its record goes, and the rows under it.
     for (const id of leftFrom.keys()) {

@@ -174,7 +174,9 @@ function writeFields(m: Loro.LoroMap, fields: ReadonlyMap<string, DocumentField>
  * document's list `cur` whose block `waits` for an import to bring it
  * (#111, `Applied.awaited`): each after the entry it follows in `cur`, or
  * first. The index writes such a list without them, so an edit to it would
- * otherwise take them out of the document on every computer.
+ * otherwise take them out of the document on every computer. A shared node
+ * keeps the entries its member's index can't hold the same way
+ * (`../sharing/translate.ts`).
  */
 export function withWaiting(cur: readonly DocumentEntry[], target: readonly DocumentEntry[], waits: (b: string) => boolean): DocumentEntry[] {
   const out = [...target]
@@ -193,6 +195,16 @@ export function withWaiting(cur: readonly DocumentEntry[], target: readonly Docu
     has.add(e.b)
   })
   return out
+}
+
+/**
+ * What a moved block's new entry says (EA7, Moves): the parent it left, the
+ * place it continues where that is another (`o`, EA13b), when, and by which
+ * device. The workspace's lists and a shared node's stamp a move alike
+ * (`../sharing/translate.ts`), so `entryOutranks` ranks both the same way.
+ */
+export function movedEntry(from: { parent: string; origin: string }, stamp: { t: number; p: string }): Partial<DocumentEntry> {
+  return from.origin === from.parent ? { from: from.parent, ...stamp } : { from: from.parent, o: from.origin, ...stamp }
 }
 
 /**
@@ -783,7 +795,7 @@ export class Translator {
             const from = left.get(b)
             if (from === undefined) return null
             moved.set(b, { to: parent, origin: from.origin })
-            return from.origin === from.parent ? { from: from.parent, ...stamp } : { from: from.parent, o: from.origin, ...stamp }
+            return movedEntry(from, stamp)
           },
           stretch.had,
           stretch.start,
