@@ -14,7 +14,9 @@ import { listIn } from './doc-read.js'
 import { loro, type Loro } from './loro.js'
 import { DocumentReader } from './reader.js'
 import { BucketStore } from './store.js'
-import { seedBuckets, setList, stretchOf, Translator } from './translator.js'
+import { setList, stretchOf } from './list-set.js'
+import { seedBuckets, Translator } from './translator.js'
+import { WorkspaceReading } from './workspace-reading.js'
 import { DocumentTriggers } from './triggers.js'
 
 /** The walk as it stood before #1955: each entry searched for from the list's start. */
@@ -243,13 +245,14 @@ describe('setList', () => {
       const reader = new DocumentReader(db)
       const b = bucketOf(page, store.n)
       seedBuckets(db, reader, store, 7n, [b], { blocks: new Map(), lists: new Map([[b, [page]]]), settings: new Map(), buckets: [b], sharing: false })
-      const translator = new Translator(db, store, reader, 'a-device', () => at)
+      const reading = new WorkspaceReading(db, store, reader)
+      const translator = new Translator(db, store, reading, 'a-device', () => at)
       const ctx = { db, requestOrgSync: () => {} }
       for (let k = 0; k < 6; k++) {
         createBlock(ctx, `A new row ${k}`, null, page, 'zz', { after: present(keys[3 + k]) })
-        const before = translator.indexListCounts()
+        const before = reading.indexListCounts()
         translator.translate(triggers.drain())
-        const after = translator.indexListCounts()
+        const after = reading.indexListCounts()
         // The first write reads the page whole and keeps it; each after it takes the one row it made.
         expect(after.whole - before.whole, `write ${k}: lists read whole`).toBe(k === 0 ? 1 : 0)
         expect(after.patched - before.patched, `write ${k}: rows patched`).toBe(k === 0 ? 0 : 1)

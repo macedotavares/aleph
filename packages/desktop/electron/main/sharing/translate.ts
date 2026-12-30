@@ -54,7 +54,7 @@ import {
 import { sharedNodeOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { mergeList } from '../document/three-way.js'
-import { movedEntry, withWaiting } from '../document/translator.js'
+import { movedEntry, withWaiting } from '../document/list-set.js'
 import type { Ctx } from '../services/context.js'
 import { removePlacement } from '../services/placement-edits.js'
 import { asSharing } from '../services/shared-guard.js'

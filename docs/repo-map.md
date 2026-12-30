@@ -11,10 +11,10 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1280, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 294 files
+- `present` (function) packages/shared/src/present.ts, 296 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 100 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
@@ -52,11 +52,11 @@ Showing 50 of 1280, most imported first.
 - `timeOf` (function) packages/shared/src/stamp.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
+- `DocumentEntry` (interface) packages/shared/src/document.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 17 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 15 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2490, most imported first.
+Showing 60 of 2496, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 187 files
@@ -221,9 +221,10 @@ Showing 60 of 2490, most imported first.
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
-- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 17 files
+- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 18 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
+- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 15 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
@@ -232,7 +233,6 @@ Showing 60 of 2490, most imported first.
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 13 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
-- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
@@ -267,13 +267,13 @@ Showing 60 of 2490, most imported first.
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
+- `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
+- `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
 - `WorkspaceJobs` (interface) packages/desktop/electron/main/workspace-jobs.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
-- `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
-- `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 
 ## packages/desktop/src
 

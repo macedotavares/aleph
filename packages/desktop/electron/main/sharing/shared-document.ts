@@ -45,7 +45,7 @@ import {
 import { newPeer } from '../document/device.js'
 import { loro, release, type Loro } from '../document/loro.js'
 import { BucketStore } from '../document/store.js'
-import { listOf, setList } from '../document/translator.js'
+import { listOf, setList } from '../document/list-set.js'
 
 /** The one bucket the store holds. */
 const BUCKET = 0

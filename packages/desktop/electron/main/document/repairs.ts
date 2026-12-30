@@ -23,7 +23,7 @@ import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, entryOutranks, 
 import { noNames, type DocumentNames } from './applier.js'
 import type { Loro } from './loro.js'
 import type { BucketStore } from './store.js'
-import { listOf } from './translator.js'
+import { listOf } from './list-set.js'
 
 /** The buckets a repair writes, each committed once and kept for the log. */
 class Writes {
