@@ -167,7 +167,7 @@ test('the owner’s delete of a shared node asks, stops sharing it and sends it 
     await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
     await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
     await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
-    await expect(question(a).getByRole('list', { name: 'People' }).locator('li')).toHaveCount(2, { timeout: 15_000 })
+    await expect(question(a).locator('.share-person', { hasText: BEA })).toContainText('Can edit', { timeout: 15_000 })
     expect((await heard(a)).failures).toEqual([])
   })
 })
