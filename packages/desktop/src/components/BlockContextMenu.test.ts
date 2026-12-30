@@ -6,7 +6,7 @@
 import { createElement } from 'react'
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { catalogAction } from '../lib/action-catalog.js'
+import { catalogAction } from '@aleph/shared'
 import { bindKeys, resetKeymap } from '../lib/keymap.js'
 import { BlockContextMenu, blockMenuEntries, blockMenuLayout } from './BlockContextMenu.js'
 

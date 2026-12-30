@@ -138,6 +138,7 @@ declare global {
       onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
+      holdMenuKeys(held: boolean): void
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
       getPlaces(): Promise<PlacesSettings | null>
       setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null>

@@ -1,12 +1,11 @@
 // What every part of the row shares: its props and the small helpers and constants beside the component.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
-import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, catalogAction } from '@aleph/shared'
 import type { BlockWithPlacement } from '@aleph/shared'
 import type { BlockKind, Placement } from '@aleph/shared'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { RowContext, RowGestures } from '../../lib/row-gestures.js'
 import type { MenuExtra } from '../BlockContextMenu.js'
-import { catalogAction } from '../../lib/action-catalog.js'
 import { eventMatches } from '../../lib/keymap.js'
 import { readActions } from '../../lib/action-registry.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'

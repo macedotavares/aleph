@@ -159,17 +159,15 @@ function MainTitlebar({
   // side pane, Close Tab closes the tab in front, a tool's included, and the
   // focus moves to the tab that comes forward, so a second one closes the next.
   useEffect(() => onNewTab(requestNewTab), [])
-  useEffect(
-    () => onCloseTab(() => {
-      if (focusInSidePane() && sidePane.activeId !== null) sidePane.closeTab()
-      else closeTab()
-    }),
-    [closeTab, sidePane],
-  )
+  const closeInFront = useCallback(() => {
+    if (focusInSidePane() && sidePane.activeId !== null) sidePane.closeTab()
+    else closeTab()
+  }, [closeTab, sidePane])
+  useEffect(() => onCloseTab(closeInFront), [closeInFront])
   // And in the palette.
   useProvideActions('tabs', () => [
     { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', run: requestNewTab },
-    { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: () => { closeTab() } },
+    { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: closeInFront },
     { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab', run: () => { cycleTab(1) } },
     { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
     ...(hasClosedTab() ? [{ id: 'app.reopen-tab', name: 'Reopen closed tab', group: 'App' as const, keys: 'Mod+Alt+T', run: reopenTab }] : []),

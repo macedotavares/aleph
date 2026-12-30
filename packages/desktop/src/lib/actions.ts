@@ -2,10 +2,10 @@
 // and the `/` menu in a row. Each part of the app that owns an action fills
 // the list (`contexts/Actions.tsx`); the palette reads it when it opens.
 
-import { isNearMatch, rankByWords, present } from '@aleph/shared'
+import { isNearMatch, rankByWords, present, type ActionGroup } from '@aleph/shared'
 import { IS_MAC } from './keys.js'
 
-export type ActionGroup = 'Row' | 'Text' | 'Go to' | 'App' | 'Settings'
+export type { ActionGroup }
 
 /**
  * The groups, in the order the palette lists them; Settings' switches,
