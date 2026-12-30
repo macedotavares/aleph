@@ -92,10 +92,27 @@ async function setTheme(page: Page, theme: string): Promise<void> {
 }
 const ENDED_TOAST = 'Trip plan is no longer shared with you. Your copy stays as it is now.'
 
-/** Bea's page of the node is a copy that stays as it is: it names Ana, says it is no longer shared, and its rows take no typing. */
+/** From now on, keeps whether the page showed the toast of a node no longer shared, however briefly: a toast holds three seconds. */
+async function watchForEnding(page: Page): Promise<void> {
+  await page.evaluate((text) => {
+    const look = (): void => {
+      if (document.body.innerText.includes(text)) Reflect.set(globalThis, '__sawEnding', true)
+    }
+    Reflect.set(globalThis, '__sawEnding', false)
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true })
+    look()
+  }, ENDED_TOAST)
+}
+
+const sawEnding = (page: Page): Promise<boolean> => page.evaluate(() => Reflect.get(globalThis, '__sawEnding') === true)
+
+/**
+ * Bea's page of the node is a copy that stays as it is: she was told, it names Ana, says it is no longer shared, and its rows
+ * take no typing. `watchForEnding` ran on her page before the sharing ended.
+ */
 async function keepsACopy(pair: Pair, ferry: string): Promise<void> {
   const { b } = pair
-  await expect(b.getByText(ENDED_TOAST)).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => sawEnding(b), { timeout: 30_000 }).toBe(true)
   await expect(b.locator(`${MAIN} .shared-page-line`)).toHaveText('Ana Lima · No longer shared')
   await expect(b.locator(`${MAIN} [data-viewed="${TRIP}"]`).first()).toBeVisible()
   await expect(b.locator(MAIN).getByText(ferry, { exact: true })).toBeVisible()
@@ -146,6 +163,7 @@ test('the owner’s delete of a shared node asks, stops sharing it and sends it 
     await bothShow(pair, FERRY, 'Book the ferry!')
 
     // The shortcut with the caret in the row asks the same, and the press deletes it.
+    await watchForEnding(b)
     await selectIn(a, TRIP, 0)
     await a.keyboard.press('ControlOrMeta+Shift+Backspace')
     await question(a).getByRole('button', { name: 'Delete and stop sharing' }).click()
@@ -210,6 +228,7 @@ test('Stop sharing… leaves the node its owner’s own, and the member a copy t
     await setTheme(a, 'light')
     await closeShare(a)
 
+    await watchForEnding(pair.b)
     await stopSharing(a)
 
     // Bea's copy stays as it was. What Ana writes from here is hers alone.
@@ -233,6 +252,7 @@ test('the member makes a copy they can edit from the one that stays, with Duplic
   test.setTimeout(300_000)
   await withPair(async (pair) => {
     const { a, b } = pair
+    await watchForEnding(b)
     await stopSharing(a)
     await keepsACopy(pair, 'Book the ferry')
 
@@ -262,6 +282,7 @@ test('the owner takes the member out by the button on their line, and the member
   await withPair(async (pair) => {
     const { a } = pair
     await listenTo(a)
+    await watchForEnding(pair.b)
     await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
     await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
     const bea = question(a).locator('.share-person', { hasText: BEA })
@@ -291,6 +312,7 @@ test('the member leaves from the Share window, keeps a copy, and is gone from th
   await withPair(async (pair) => {
     const { a, b } = pair
     await listenTo(b)
+    await watchForEnding(b)
     await b.locator(`${MAIN} .shared-page-line`).getByRole('button', { name: 'People…' }).click()
     await question(b).getByRole('button', { name: 'Leave…' }).click()
     await expect(question(b).locator('.confirm-title')).toHaveText('Leave Trip plan?')
@@ -303,7 +325,6 @@ test('the member leaves from the Share window, keeps a copy, and is gone from th
     // Her copy stays as it is, and nothing tells her what she chose herself.
     await expect(b.locator(`${MAIN} .shared-page-line`)).toHaveText('Ana Lima · No longer shared')
     await expect(rowEditor(b, FERRY)).toHaveAttribute('contenteditable', 'false')
-    await expect(b.getByText(ENDED_TOAST)).toHaveCount(0)
     expect((await heard(b)).failures).toEqual([])
 
     // Ana's Share window lists Bea no more, once the leave reached the room.
@@ -312,5 +333,6 @@ test('the member leaves from the Share window, keeps a copy, and is gone from th
     await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
     await expect(question(a).locator('.share-person', { hasText: BEA })).toHaveCount(0, { timeout: 30_000 })
     await closeShare(a)
+    expect(await sawEnding(b)).toBe(false)
   })
 })
