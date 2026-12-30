@@ -43,7 +43,7 @@ import { deferredLabelsFrom } from '../services/labels.js'
 import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
-import { homeAmong } from './home-place.js'
+import { homeAmong, writtenPlace } from './home-place.js'
 import { collectLinkedIds, collectQueryTargets } from './linked-targets.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
 import { firstLiveFieldHolder } from '../services/node-places.js'
@@ -617,17 +617,17 @@ export class SerializeModel {
   /**
    * Child lists in position order: all, or the given parents'. `position` is
    * a fractional-index TEXT key compared BYTE-wise by SQLite, which is what
-   * makes a9 sort before b00.
+   * makes a9 sort before b00. A place the writer leaves out is in no list (`writtenPlace`).
    */
   private readChildren(db: Database, parents: Set<string> | null): void {
     const lists = new Map<string, string[]>()
-    for (const r of statement(
+    for (const r of (statement(
       db,
       'SELECT p.parent_id, p.block_id FROM placements p ' +
         `WHERE ${this.withTrashed ? '1' : 'p.block_id NOT IN (SELECT block_id FROM trash)'} AND p.parent_id IS NOT NULL` +
         (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
         ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
-    ).all() as Array<{ parent_id: string; block_id: string }>) {
+    ).all() as Array<{ parent_id: string; block_id: string }>).filter(writtenPlace(db))) {
       const list = lists.get(r.parent_id)
       if (list) list.push(r.block_id)
       else lists.set(r.parent_id, [r.block_id])

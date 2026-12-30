@@ -916,9 +916,9 @@ class FileScopeWalk extends IndexWalk {
     throw new Unscoped()
   }
 
-  /** A shared node's file: the node under the Shared node whose id the path names; none takes it once the node left. */
+  /** A shared node's file: the node under the Shared node whose id the path names; none takes it once the node left, or while the writer gives it no file (`writesShared`). */
   private sharedRequest(path: string, node: string): FileRequest | null {
-    if (!this.root().includes(SHARED_BLOCK_ID) || !this.list(SHARED_BLOCK_ID).includes(node) || !this.startsShared(node)) return null
+    if (!this.root().includes(SHARED_BLOCK_ID) || !this.list(SHARED_BLOCK_ID).includes(node) || !this.writesShared(node) || !this.startsShared(node)) return null
     this.visit(node, 'row')
     return { path, kind: 'shared', nodeId: node }
   }

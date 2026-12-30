@@ -4,9 +4,12 @@
 // answers from a list. Every person and text is invented.
 
 import { existsSync } from 'node:fs'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { getOrCreateToday } from '../services/calendar-dates.js'
+import { unplacedNodes } from '../services/shared-placed.js'
 import { nodeDir } from './node-store.js'
 import { heldAs } from './test-endings.js'
 import { EMPTY_WORKSPACE, FERRY, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, testInstance, until, type Member } from './test-support.js'
@@ -71,8 +74,17 @@ describe('a node Ana shared with Bea’s handle and took back', () => {
     const [request] = await requestsOf(b)
     expect(await b.service.network({ do: 'accept', room: request?.room ?? '' })).toEqual({ ok: true, node: TRIP })
     await until('Ana reads that Bea has it', async () => (await a.service.nodes())[0]?.members.find(({ person }) => person === bea.key)?.waiting === undefined)
+    // Bea gave the node no place: her outline holds it nowhere, and no file of hers writes it.
+    await until('Bea’s index holds the node', () => b.text(FERRY) === 'Book the ferry')
+    expect(unplacedNodes(b.db)).toEqual(new Set([TRIP]))
+    expect(b.sharedFile(TRIP)).toBe('')
     expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
     await until('Bea keeps a copy', () => heldAs(b)?.state === 'ended' && b.service.peek(TRIP) === null)
+    // The copy has no document behind it now, so it is put on today's page, and its file holds it from there.
+    expect(unplacedNodes(b.db)).toEqual(new Set())
+    expect(b.sharedFile(TRIP)).toContain('Book the ferry')
+    const places = b.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id != ?').pluck().all(TRIP, SHARED_BLOCK_ID)
+    expect(places).toEqual([getOrCreateToday(b.ctx).dayId])
     a.window(TRIP).type(FERRY, 0, 'Early: ')
     await until('Ana’s words are in her index', () => a.text(FERRY)?.startsWith('Early: ') === true)
     expect(b.text(FERRY)).toBe('Book the ferry')
@@ -82,6 +94,8 @@ describe('a node Ana shared with Bea’s handle and took back', () => {
     await until('Bea reads what she missed', () => b.text(FERRY)?.startsWith('Early: ') === true)
     expect(heldAs(b)).toEqual({ state: 'open', role: 'edit' })
     expect((await b.service.state()).ended).toEqual([])
+    // Live again, it keeps the place its copy had.
+    expect(unplacedNodes(b.db)).toEqual(new Set())
     // And what Bea writes reaches Ana again.
     b.window(TRIP).type(FERRY, 0, 'Bea: ')
     await until('Ana reads Bea’s words', () => a.text(FERRY)?.startsWith('Bea: ') === true)

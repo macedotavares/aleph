@@ -16,9 +16,9 @@
 // which arrives with it: an invitation that carries a title of its own waits
 // for the instance's inbox (step 1a.3), and then nothing else need arrive first.
 //
-// Accepting lands the node as a join by a link does, last on today's page
-// (`landJoin`). Where a node nobody placed lives is the trial's to say
-// (docs/plans/network-1-people.md, section 5): `accept` is where that changes.
+// Accepting makes the node's rows in the index and gives it no place
+// (`landJoin`; docs/plans/network.md, rule 13): it shows in Network, and no
+// file holds it until this person places it (`../services/shared-placed.ts`).
 //
 // Changing what someone may do is one more statement about them, signed like
 // the first (step 1d). It takes no new content key, since they go on reading:

@@ -19,8 +19,12 @@
 
 import { checkSignedProfile, makeMemberRemoval } from '@aleph/identity'
 import type { NetworkAnswer, NetworkFailure, PublicKeyHex, SharedEnding } from '@aleph/shared'
+import { getOrCreateToday } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
+import { createPlacement } from '../services/placement-edits.js'
+import { positionAfterLast } from '../services/positions.js'
 import { moveHomeFromShared } from '../services/shared-home.js'
+import { unplacedNodes } from '../services/shared-placed.js'
 import { trashBlock } from '../services/trash.js'
 import { asSharing } from '../services/shared-guard.js'
 import { endedNames, keepEndedName } from './ended-names.js'
@@ -63,6 +67,18 @@ export interface EndingsHost {
 const refused = (reason: NetworkFailure): NetworkAnswer => ({ ok: false, reason })
 
 const inNode = (node: LiveNode, person: PublicKeyHex): boolean => membersNow(node).some((member) => member.person === person)
+
+/**
+ * The node `id` marked as a copy that stays (`markEnded`), in the caller's write. One this person gave no place is in
+ * no file (`../services/shared-placed.ts`), and its document goes with its sharing, so nothing would hold the copy:
+ * it is put last on today's page, where a node joined by a link lands (D34), and its file is written from there.
+ */
+function keepInFiles(ctx: Ctx, id: string): void {
+  markEnded(ctx.db, id)
+  if (!unplacedNodes(ctx.db).has(id)) return
+  const { dayId } = getOrCreateToday(ctx)
+  createPlacement(ctx, id, dayId, positionAfterLast(ctx.db, dayId))
+}
 
 export class Endings {
   /** The nodes being taken off this computer now, so one that ended is handled once. */
@@ -112,7 +128,10 @@ export class Endings {
     const dir = host.indexDir()
     if (kept && dir !== null) keepEndedName(dir, node.id, ownerNameOf(node))
     await node.stop(kept && ctx !== null)
-    if (kept && ctx !== null) markEnded(ctx.db, node.id)
+    if (kept && ctx !== null)
+      await this.write(ctx, () => {
+        keepInFiles(ctx, node.id)
+      })
     removeNodeFiles(node.dir)
     host.unused(node.state.relay)
     host.changed()

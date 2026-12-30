@@ -15,7 +15,8 @@
 // there the node is a live one in the stage `joining`: its wraps bring the
 // content key, its checkpoint and the records after it bring the rows, and
 // `landJoin` makes them in the index: the node as the last row of today's
-// page, then its home moved to the Shared node (D34).
+// page, then its home moved to the Shared node (D34). A node shared by name
+// is made under the Shared node alone, in no place.
 //
 // A node of `BIG_NODE_ROWS` rows or more lands as a large write (step 6 of
 // the plan, `../services/write-line.ts`): its rows are made in slices, the
@@ -43,6 +44,7 @@
 // asking stops.
 
 import { existsSync } from 'node:fs'
+import type { Database } from 'better-sqlite3'
 import { join } from 'node:path'
 import { checkJoinAnswer } from '@aleph/identity'
 import type { JoinAnswer, JoinRequest, MemberLeave, MemberRemoval, PublicKeyHex, RoomControl, RoomOpen, SharedJoin, SignedProfile } from '@aleph/shared'
@@ -55,7 +57,7 @@ import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type KeptJ
 import type { LiveNode } from './node.js'
 import { nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
-import { holdsBlock, isSharedNode, makeRows, makeRowsSteps, settleRows } from './rows.js'
+import { holdsBlock, isSharedNode, isStub, makeRows, makeRowsSteps, settleRows, type Landing } from './rows.js'
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
 
@@ -297,11 +299,11 @@ const RECORD_ROWS = 1000
 export type Landed = 'made' | 'held' | false
 
 /** The rows of a node of many made as a large write of the line. Null when it was stopped or a step refused: nothing changed. */
-async function makeInSlices(node: LiveNode, ctx: Ctx, line: WriteLinePort, wrap: <T>(fn: () => T) => T): Promise<Map<string, string> | null> {
+async function makeInSlices(node: LiveNode, ctx: Ctx, line: WriteLinePort, how: Landing, wrap: <T>(fn: () => T) => T): Promise<Map<string, string> | null> {
   const { state, document, host } = node
   const write: WriteSteps<Map<string, string>> = { kind: 'join', total: document.size(), steps: steps() }
   function* steps(): Generator<number, Map<string, string>, void> {
-    const made = yield* makeRowsSteps(ctx, document, state.node, roomOf(state))
+    const made = yield* makeRowsSteps(ctx, document, state.node, roomOf(state), how)
     // The count the line ends on is the rows made: the document may hold records of rows no list places.
     write.total = made.size
     return made
@@ -330,6 +332,19 @@ async function recordMade(node: LiveNode, made: ReadonlyMap<string, string>): Pr
 const roomOf = (state: NodeState): SharedRoom => ({ room: state.room, relay: state.relay, openedAt: state.opened_at })
 
 /**
+ * Whether the index lost the rows of a node this computer opened: someone
+ * else's node, which no file holds until it is placed (docs/plans/network.md,
+ * rule 13), in an index built again from the files. Its rows are in its
+ * document, and `landJoin` makes them again.
+ */
+export function lostRows(db: Database, state: NodeState, person: PublicKeyHex): boolean {
+  return state.stage === 'open' && state.owner !== person && !isSharedNode(db, state.node)
+}
+
+/** Whether a landing makes the node's rows: the index holds no block of its id, or, where it lost the node's rows, the stub a load made for a link to the node. */
+const makesRows = (db: Database, node: string, again: boolean): boolean => !holdsBlock(db, node) || (again && isStub(db, node))
+
+/**
  * A joined node's rows made in the index, once its document holds the node
  * (D34). Answers how the node landed: false while the document is still
  * empty, for a block this index holds already as something else, and for
@@ -339,17 +354,28 @@ const roomOf = (state: NodeState): SharedRoom => ({ room: state.room, relay: sta
  * them when the workspace's document named the node as shared) has its lists
  * brought in line with the document's (`settleRows`), which writes nothing
  * where they read alike.
+ *
+ * `today` puts a node made here on today's page, as a link's node lands
+ * (D34); without it the node is made in no place, under its home alone, and
+ * no file holds it until this person places it (docs/plans/network.md, rule
+ * 13). A node this computer opened before whose rows its index lost
+ * (`lostRows`) lands again, in no place. The stub such an index holds under
+ * the node's id, made for a link to it, is filled then; at a first landing a
+ * block of that id is refused, as a node carrying the id of a row this person
+ * has must be.
  */
-export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () => T) => T): Promise<Landed> {
+export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () => T) => T, today: boolean): Promise<Landed> {
   const { state, document, host } = node
-  if (state.stage !== 'joining' || node.landRefused || !document.has(state.node)) return false
+  const again = lostRows(ctx.db, state, host.actor.person)
+  if ((state.stage !== 'joining' && !again) || node.landRefused || !document.has(state.node)) return false
   const wrap = <T>(fn: () => T): T => asNoWindow(() => asSharing(ctx.db, fn))
   const { line } = ctx
   let landed: Landed = 'held'
-  if (!holdsBlock(ctx.db, state.node)) {
+  if (makesRows(ctx.db, state.node, again)) {
     const awaited = sharedRoomOf(ctx.db, state.node) !== null
-    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node, roomOf(state)))
-    const made = line === undefined ? make() : document.size() < host.bigFrom ? await line.turn(make) : await makeInSlices(node, ctx, line, wrap)
+    const landing: Landing = { today: today && !again, theirs: state.owner !== host.actor.person }
+    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node, roomOf(state), landing))
+    const made = line === undefined ? make() : document.size() < host.bigFrom ? await line.turn(make) : await makeInSlices(node, ctx, line, landing, wrap)
     if (made === null) return false
     await recordMade(node, made)
     landed = 'made'

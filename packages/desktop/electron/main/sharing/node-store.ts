@@ -167,6 +167,13 @@ export function readNodeState(dir: string): NodeState | null {
   return isNodeState(json) ? json : null
 }
 
+/** Whether this computer keeps the node `id` as one someone else shared with `person`. */
+export function keptAsTheirs(indexDir: string, id: string, person: PublicKeyHex): boolean {
+  if (!UUID.test(id)) return false
+  const state = readNodeState(nodeDir(indexDir, id))
+  return state !== null && state.owner !== person
+}
+
 export function writeNodeState(dir: string, state: NodeState): void {
   writeStaged(dir, 'state.json', `${JSON.stringify(state)}\n`)
 }

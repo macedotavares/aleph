@@ -1,0 +1,159 @@
+// A person's computers over copies of one folder, for the tests that cross a shared node with a session
+// (`electron/main/shared-other-computer.test.ts`, `electron/main/shared-unplaced.test.ts`): each computer is a
+// session over its copy, with its own app data, and a sharing service wired to it as the app wires them.
+//
+// The test file mocks `electron` itself (`vi.mock`), since a mock holds for the file that declares it.
+
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { present } from '@aleph/shared'
+import type { Device, Key } from '../../relay/src/test-support/parties.js'
+import type { Actor } from '../electron/main/identity/actor.js'
+import { asWindow } from '../electron/main/ipc/graph-changed.js'
+import { writeFolderText } from '../electron/main/org-sync/test-support.js'
+import type { Ctx } from '../electron/main/services/context.js'
+import { onRoomsTaken } from '../electron/main/sharing/manifest.js'
+import { webSocket } from '../electron/main/sharing/relay-client.js'
+import { SharingService } from '../electron/main/sharing/service.js'
+import { nobody, quickWait, testActor } from '../electron/main/sharing/test-support.js'
+import { createWorkspaceSession, type WorkspaceSession } from '../electron/main/workspace-session.js'
+import { FolderSync } from './folder-sync.js'
+import { waitUntil, watchArmed } from './session-waits.js'
+
+/** A computer: its session over its copy of the folder, and its sharing service. */
+export interface Computer {
+  session: WorkspaceSession
+  service: SharingService
+  /** Its copy of the workspace's folder. */
+  dir: string
+  /** Its app data. */
+  app: string
+  /** Who it signs as, with the key store that seals what it keeps. */
+  actor: Actor
+  notes: string[]
+  /** Run around each write the sharing service makes with no window, where a test sets them: the moments a stop could fall on. */
+  around: { before?: () => void; after?: () => void }
+}
+
+/** What every computer of a test shares. */
+export interface Computers {
+  /** The temporary folder that holds each computer's app data, `app-<name>`. */
+  root: string
+  /** The relay's address. */
+  relay: string
+  /** The person the computers are of, and the name on their card. */
+  person: Key
+  name: string
+  /** The computers made, and what stops their listeners, for the test to close. */
+  made: Computer[]
+  listeners: Array<() => void>
+  /** The git History runs; without it no history is kept. */
+  git?: string
+}
+
+export const ctxOf = (one: Computer): Ctx => present(one.session.getCtx())
+
+/** Waits until `check` holds, and fails with `what` when it never does. */
+export const until = (what: string, check: () => boolean, ms = 20_000): Promise<void> =>
+  waitUntil(check, ms, 25).catch(() => {
+    throw new Error(`timed out waiting until ${what}`)
+  })
+
+/**
+ * A computer over the copy of the folder in `dir`, signing as `device`, its app data in `app-<name>` under the test's
+ * root. `again` is the actor of the computer as it ran before, for one started again on the same app data: its key
+ * store opens what that run sealed, as the system's does across two runs of the app.
+ */
+export async function startComputer(
+  all: Computers,
+  name: string,
+  dir: string,
+  device: Device,
+  options: Parameters<typeof testActor>[3] = {},
+  again?: Actor,
+): Promise<Computer> {
+  const actor: Actor = again ?? testActor(all.person, device, all.name, options)
+  const app = join(all.root, `app-${name}`)
+  const notes: string[] = []
+  const around: Computer['around'] = {}
+  // The app settles its sharing service at each reload and at each change of the workspace's status (`index.ts`).
+  const settle = (): void => void service.settle()
+  const session = createWorkspaceSession(
+    app,
+    'build-1',
+    undefined,
+    settle,
+    undefined,
+    all.git ?? null,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    settle,
+  )
+  const service = new SharingService({
+    on: true,
+    actor: () => Promise.resolve(actor),
+    getCtx: () => session.getCtx(),
+    folder: () => (session.getStatus().status === 'ready' ? session.getStatus().dir : null),
+    writesFiles: () => session.writesFiles(),
+    relayUrl: () => all.relay,
+    asNoWindow: (fn) => {
+      around.before?.()
+      try {
+        return asWindow(-1, fn)
+      } finally {
+        around.after?.()
+      }
+    },
+    announce: () => undefined,
+    emit: () => undefined,
+    // The person holds a handle, so a node shared with it reaches each of their computers with nothing shared yet.
+    people: { ...nobody(app), held: () => true },
+    dial: (url) => webSocket(url),
+    wait: quickWait,
+    log: (line) => notes.push(line),
+    placed: () => {
+      session.takeSoon()
+    },
+  })
+  // And when another computer's writes name a shared node's room (`sharing-ipc.ts`).
+  all.listeners.push(
+    onRoomsTaken((folder) => {
+      if (folder === dir) settle()
+    }),
+  )
+  session.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+  const made = { session, service, dir, app, actor, notes, around }
+  all.made.push(made)
+  await watchArmed(dir)
+  await service.settle()
+  return made
+}
+
+/** One computer of a pair: the key it signs with, and what its actor is told. */
+type Seat = readonly [device: Device, options?: Parameters<typeof testActor>[3]]
+
+/**
+ * Two computers of the test's person over two copies of a folder that holds `workspace`, with a sync service between
+ * the copies: the `desktop` over the first copy, started before the service runs, and the `laptop` over the second.
+ */
+export async function twoSynced(
+  all: Computers,
+  workspace: string,
+  seats: readonly [Seat, Seat],
+): Promise<{ desktop: Computer; laptop: Computer; dirs: readonly [string, string]; sync: FolderSync }> {
+  const dirs = [join(all.root, 'copy-a'), join(all.root, 'copy-b')] as const
+  for (const dir of dirs) mkdirSync(dir, { recursive: true })
+  writeFolderText(dirs[0], workspace)
+  const sync = new FolderSync(dirs, 0, all.root)
+  sync.step()
+  const desktop = await startComputer(all, 'desktop', dirs[0], ...seats[0])
+  sync.step()
+  sync.start()
+  const laptop = await startComputer(all, 'laptop', dirs[1], ...seats[1])
+  return { desktop, laptop, dirs, sync }
+}

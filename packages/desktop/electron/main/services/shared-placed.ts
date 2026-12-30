@@ -1,0 +1,48 @@
+// Which of the nodes shared with this person their outline holds
+// (docs/plans/network.md, rules 13, 14 and 17; docs/plans/network-1-people.md,
+// section 5, approach A).
+//
+// A node someone else shared lands in the index under the Shared node, its
+// home, and in no file: its rows are there so its page, its outline and its
+// editor work as any node's do. It is placed once the outline holds it: by a
+// place of its own, or inside another node the outline holds. The rule is one
+// (`exceptTheirsHomeSql`, `../db/shared-rows.ts`): the Shared node gives such a node
+// no place, so `liveAmong` answers whether the outline holds it, and with it
+// search, the pickers, Related, the week's review and the search by meaning
+// leave an unplaced node out.
+//
+// The readers that walk nothing ask here. The writer leaves an unplaced node
+// out of the files and the phone's snapshot (`writtenPlace`,
+// `../org-sync/home-place.ts`), the next open keeps its rows though no file
+// writes them (`../org-file-state.ts`), and its manifest waits for its place
+// (`../sharing/manifest.ts`). The workspace's document keeps no record of a
+// shared node's blocks, placed or not (`../document/reader.ts`).
+
+import type { Database } from 'better-sqlite3'
+import { SHARED_BLOCK_ID } from '@aleph/org'
+import { sharedNodeOf, theirsNodes } from '../db/shared-rows.js'
+import { liveAmong } from './library-filing.js'
+
+const NONE: ReadonlySet<string> = new Set()
+
+/**
+ * The nodes shared with this person that their outline holds nowhere: none in
+ * a workspace nobody shared a node with, at the cost of one statement.
+ */
+export function unplacedNodes(db: Database): ReadonlySet<string> {
+  const theirs = theirsNodes(db)
+  if (theirs.length === 0) return NONE
+  const placed = liveAmong(db, theirs)
+  return new Set(theirs.filter((id) => !placed.has(id)))
+}
+
+/**
+ * Whether a block is kept by an unplaced node: one of its blocks, or the
+ * Shared node while it is the home of one. No file writes such a block, and
+ * the index keeps it all the same.
+ */
+export function keptUnplaced(db: Database): (id: string) => boolean {
+  const unplaced = unplacedNodes(db)
+  if (unplaced.size === 0) return () => false
+  return (id) => id === SHARED_BLOCK_ID || unplaced.has(sharedNodeOf(db, id) ?? '')
+}
