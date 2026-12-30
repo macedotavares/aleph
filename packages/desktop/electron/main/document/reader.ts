@@ -162,6 +162,21 @@ export interface SettingsRow {
   value: Record<string, string | number>
 }
 
+/** What a block's labels read: its text and kind, and the text its labels still read while its typing defers them. */
+interface Named {
+  content: string
+  kind: string | null
+  from: string | undefined
+}
+
+/** The labels of a block that follow it, read by `read` from its text now and the text its labels still read; none for a block the index doesn't hold. */
+function labelsFrom(named: Named | undefined, read: (content: string, kind: string | null) => string): string[] {
+  if (named === undefined) return []
+  const labels = [read(named.content, named.kind)]
+  if (named.from !== undefined) labels.push(read(named.from, named.kind))
+  return labels
+}
+
 /** Reads the index in the document's form. Names are read afresh at each `begin`. */
 export class DocumentReader {
   private readonly tagIds = new Map<string, string>()
@@ -281,23 +296,24 @@ export class DocumentReader {
    * The names a label that follows `id` reads: a mention's and a trail's
    * end's, then a value's, each from its text now and the text its typing
    * still defers its labels from. A block whose names change has the rows
-   * holding a label in one but not the other read again.
+   * holding a label in one but not the other read again. One read of the
+   * block's row gives both (backlog #2074).
    */
   names(id: string): string {
     const value = (content: string, kind: string | null) => labelOf(content, kind, stripOrgLinks)
-    return JSON.stringify([this.following(id, blockLabel).sort(), this.following(id, value).sort()])
+    const named = this.named(id)
+    return JSON.stringify([labelsFrom(named, blockLabel).sort(), labelsFrom(named, value).sort()])
+  }
+
+  /** What `id`'s labels read (`Named`), in one read of its row; undefined for a block the index doesn't hold. */
+  private named(id: string): Named | undefined {
+    const row = statement(this.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
+    return row === undefined ? undefined : { content: row.content, kind: row.kind, from: deferredLabelsFrom(this.db, id) }
   }
 
   /** The labels of `target` that follow it, read by `labelOf` from its text now and the text its labels still read. */
   private following(target: string, labelOf: (content: string, kind: string | null) => string): string[] {
-    const row = statement(this.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(target) as
-      | { content: string; kind: string | null }
-      | undefined
-    if (row === undefined) return []
-    const labels = [labelOf(row.content, row.kind)]
-    const from = deferredLabelsFrom(this.db, target)
-    if (from !== undefined) labels.push(labelOf(from, row.kind))
-    return labels
+    return labelsFrom(this.named(target), labelOf)
   }
 
   /** A block's fields with values, in their order on it. */

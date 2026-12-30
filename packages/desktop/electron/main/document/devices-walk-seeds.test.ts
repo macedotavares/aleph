@@ -1,10 +1,11 @@
 // The six seeds of the walk apart that failed on 2026-12-24 (backlog #55,
 // `DEVICES_SEEDS=40`, the load check at each round), each shrunk to the
-// fewest moves that still fail. Each case is `it.fails`: it passes while its
-// cause stands, and flips to failing once the cause is fixed, at which point
-// the fix's commit turns it into a plain `it`. Four of them fail on one
-// computer: the walk found them across two, but the cause is in the write
-// itself. Seed by seed, `DEVICES_SEED=<n>` walks one alone in devices.test.ts.
+// fewest moves that still fail. Each case was written as `it.fails`, which
+// passes while its cause stands, and the commit that fixed its cause turned
+// it into a plain `it`. Since #2074, seed 20's case (#2012) is the one still
+// `it.fails`. Four of them fail on one computer: the walk found them across
+// two, but the cause is in the write itself. Seed by seed,
+// `DEVICES_SEED=<n>` walks one alone in devices.test.ts.
 
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'
@@ -223,29 +224,27 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
   // its node. The shared record keeps the label as the row's own: the take
   // deleted the row's projection when it dropped it (`Applier.project`), and
   // the translator's loop over blocks whose names changed skips a block with
-  // no projection, so the linking row is never read again.
-  it.fails(
-    "reads a row's link again once its node is made again under the link's label (seed 2)",
-    async () => {
-      await withDevices(
-        (a, b) => {
-          const { receipt } = pasteRows(b.ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text: '- A pasted row' })
-          settled(b)
-          exchange([a, b])
-          const pasted = idOf(a, 'A pasted row')
-          const linking = row(a, 'A row', HOME)
-          updateBlock(a.ctx, linking, `[[id:${pasted}][x]] under`, null)
-          settled(a)
-          undoPasteRows(b.ctx, receipt)
-          settled(b)
-          exchange([a, b])
-          // The pasted row is made again on a, named by the link's label.
-          expect(a.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(pasted)).toBe('x')
-          expect(differences(documentState(a.doc.store), indexState(a.ctx.db))).toEqual([])
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // no projection, so the linking row is never read again. A block with no
+  // projection now has every row that links it read again (`linkedBy`,
+  // document/translator.ts).
+  it("reads a row's link again once its node is made again under the link's label (seed 2)", async () => {
+    await withDevices(
+      (a, b) => {
+        const { receipt } = pasteRows(b.ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text: '- A pasted row' })
+        settled(b)
+        exchange([a, b])
+        const pasted = idOf(a, 'A pasted row')
+        const linking = row(a, 'A row', HOME)
+        updateBlock(a.ctx, linking, `[[id:${pasted}][x]] under`, null)
+        settled(a)
+        undoPasteRows(b.ctx, receipt)
+        settled(b)
+        exchange([a, b])
+        // The pasted row is made again on a, named by the link's label.
+        expect(a.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(pasted)).toBe('x')
+        expect(differences(documentState(a.doc.store), indexState(a.ctx.db))).toEqual([])
+      },
+      [true, false],
+    )
+  }, 60_000)
 })

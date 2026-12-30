@@ -162,10 +162,16 @@ export function exchange(both: readonly Device[]): void {
   throw new Error('the devices still write after six passes')
 }
 
-/** Both devices read alike: their documents and their indexes. */
+/**
+ * Both devices read alike, their documents and their indexes, and each
+ * device's document reads as its own index (backlog #2074).
+ */
 export function same(a: Device, b: Device, label: string): void {
-  expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-  expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
+  const documents = { a: documentState(a.doc.store), b: documentState(b.doc.store) }
+  const indexes = { a: indexState(a.ctx.db), b: indexState(b.ctx.db) }
+  expect(differences(documents.b, documents.a), label).toEqual([])
+  expect(differences(indexes.b, indexes.a), label).toEqual([])
+  for (const d of ['a', 'b'] as const) expect(differences(documents[d], indexes[d]), `${label}, ${d}'s own`).toEqual([])
   for (const d of [a, b]) expect(listRowsApart(d.ctx.db, label)).toBe('')
 }
 

@@ -466,6 +466,8 @@ export class Translator {
   private readonly mentioning: Statement
   /** The trails with an end naming a block with a given label. */
   private readonly trailsNaming: Statement
+  /** The rows whose text links a block the index holds, and the trails with an end naming it, whatever label each holds. */
+  private readonly linkedBy: Statement
   /** The holders of the values naming a block with a label of their own: an empty one always follows. */
   private readonly ownLabelled: Statement
   /** A block's parents. */
@@ -510,6 +512,12 @@ export class Translator {
       .raw()
     this.linked = db.prepare("SELECT DISTINCT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
     this.trailsNaming = db.prepare('SELECT block_id FROM block_trails WHERE (from_id = ? AND from_label = ?) OR (to_id = ? AND to_label = ?)').pluck()
+    this.linkedBy = db
+      .prepare(
+        `SELECT 0, source_id FROM block_links WHERE target = @id AND kind = 'id' AND source_kind = 'block' AND EXISTS (SELECT 1 FROM blocks WHERE id = @id)
+          UNION ALL SELECT 1, block_id FROM block_trails WHERE (from_id = @id OR to_id = @id) AND EXISTS (SELECT 1 FROM blocks WHERE id = @id)`,
+      )
+      .raw()
     this.ownLabelled = db
       .prepare(
         "SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != ''",
@@ -584,9 +592,20 @@ export class Translator {
     // and the other doesn't read it differently now, as following or as
     // their own (a rename's relabel, a node turned into code, an edit in
     // the file).
+    // A block the document keeps no record of has no names kept to compare,
+    // so every row and trail that links it is read again, whatever label each
+    // holds (backlog #2074): it was made under an id rows here already link,
+    // as the merge's upkeep makes a block a take dropped again under a link's
+    // label (`stubLinksToGone`). The holders of its values are read again
+    // below. One the index doesn't hold is left: the writer translates a
+    // take's writes before its upkeep, and a read at the drop would write
+    // each such row twice.
     for (const id of [...blocks]) {
       const was = this.store.projection(id)?.names
-      if (was === undefined) continue
+      if (was === undefined) {
+        for (const [trail, by] of this.linkedBy.all({ id }) as Array<[number, string]>) (trail === 1 ? trails : blocks).add(by)
+        continue
+      }
       const now = reader.names(id)
       if (now === was) continue
       const [mentionsWere, valuesWere] = JSON.parse(was) as [string[], string[]]
