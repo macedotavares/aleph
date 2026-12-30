@@ -1,8 +1,9 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from 'react'
 import { PROPERTY_TYPE_LABELS, VALUES_MODE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
 import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type DateShow, type FieldSetBy, present } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
+import { useSaveOnLeave } from '../hooks/useSaveOnLeave.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { ContextMenu } from './ContextMenu.js'
@@ -249,6 +250,19 @@ function defaultLabel(type: PrimitiveType, value: string): string {
   return /^\[\[id:[^\]]+\]\[([^\]]*)\]\]$/.exec(value)?.[1] ?? value
 }
 
+/** What a setting typed in place gives its input: saved when it is left, or handed over (`useSaveOnLeave`); emptied, it is null. */
+function useTypedSetting(stored: string | null, onSet: (next: string | null) => Promise<void>) {
+  const [draft, setDraft] = useState(stored ?? '')
+  useEffect(() => { setDraft(stored ?? '') }, [stored])
+  const commit = useSaveOnLeave({ draft, stored: stored ?? '', save: (next) => onSet(next === '' ? null : next) })
+  return {
+    value: draft,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => { setDraft(e.target.value) },
+    onBlur: () => { void commit() },
+    onKeyDown: commitOnEnter(() => { void commit() }),
+  }
+}
+
 /**
  * A field's default (FD4, docs/plans/fields.md): what a block takes when a
  * tag binding the field is added and it has no value. A system variable for
@@ -269,8 +283,7 @@ function DefaultRow({
   onSet: (next: string | null) => Promise<void>
 }) {
   const { options } = useResolvedOptions(fixed ? propertyId : null, type, 'fixed')
-  const [draft, setDraft] = useState(value ?? '')
-  useEffect(() => { setDraft(value ?? '') }, [value])
+  const typed = useTypedSetting(value, onSet)
   const row = (control: ReactNode) => (
     <div className="settings-row">
       <SettingsBullet />
@@ -294,20 +307,13 @@ function DefaultRow({
     const current = choices.find((c) => c.value !== null && id !== null && c.value.startsWith(`[[id:${id}]`))?.value ?? value
     return row(<ChoiceButton label="Default" value={current} choices={choices} onPick={onSet} emptyLabel="None" searchable />)
   }
-  const commit = () => {
-    const next = draft.trim() === '' ? null : draft.trim()
-    if (next !== value) void onSet(next)
-  }
   return row(
     <TextInput
       look="word"
       className="settings-row-input"
       aria-label="Default"
       placeholder="None"
-      value={draft}
-      onChange={(e) => { setDraft(e.target.value) }}
-      onBlur={commit}
-      onKeyDown={commitOnEnter(commit)}
+      {...typed}
     />,
   )
 }
@@ -369,20 +375,7 @@ function InverseNameRow({
   partOf: boolean
   onSet: (next: string | null) => Promise<void>
 }) {
-  const [draft, setDraft] = useState(value ?? '')
-  // What was last sent: Enter commits and the blur that follows would send
-  // it again before the definition comes back, a second undo step.
-  const sent = useRef(value)
-  useEffect(() => {
-    setDraft(value ?? '')
-    sent.current = value
-  }, [value])
-  const commit = () => {
-    const next = draft.trim() === '' ? null : draft.trim()
-    if (next === sent.current) return
-    sent.current = next
-    void onSet(next)
-  }
+  const typed = useTypedSetting(value, onSet)
   return (
     <div className="settings-row">
       <SettingsBullet />
@@ -393,10 +386,7 @@ function InverseNameRow({
         className="settings-row-input"
         aria-label="Listed on the value as"
         placeholder={partOf ? PART_OF_SECTION_NAME : 'None'}
-        value={draft}
-        onChange={(e) => { setDraft(e.target.value) }}
-        onBlur={commit}
-        onKeyDown={commitOnEnter(commit)}
+        {...typed}
       />
     </div>
   )
@@ -418,20 +408,7 @@ function TagSettingRow({
   setting: TagFieldSetting
   onSet: (patch: TagFieldSettingPatch) => Promise<void>
 }) {
-  const [draft, setDraft] = useState(setting.inverseName ?? '')
-  // What was last sent: Enter commits and the blur that follows would send
-  // it again before the definition comes back, a second undo step.
-  const sent = useRef(setting.inverseName)
-  useEffect(() => {
-    setDraft(setting.inverseName ?? '')
-    sent.current = setting.inverseName
-  }, [setting.inverseName])
-  const commit = () => {
-    const next = draft.trim() === '' ? null : draft.trim()
-    if (next === sent.current) return
-    sent.current = next
-    void onSet({ inverseName: next })
-  }
+  const typed = useTypedSetting(setting.inverseName, (inverseName) => onSet({ inverseName }))
   const label = `Listed on the value as, for ${setting.tag}`
   const switchLabel = `A ${setting.tag} is part of its ${contentToPlainText(def.name)}`
   const choices: Array<Choice<boolean | null>> = [
@@ -449,10 +426,7 @@ function TagSettingRow({
         className="settings-row-input"
         aria-label={label}
         placeholder={inverseSectionName(def) ?? 'None'}
-        value={draft}
-        onChange={(e) => { setDraft(e.target.value) }}
-        onBlur={commit}
-        onKeyDown={commitOnEnter(commit)}
+        {...typed}
       />
       <span className="settings-row-separator" aria-hidden="true">·</span>
       <ChoiceButton label={switchLabel} value={setting.partOf} choices={choices} onPick={(partOf) => onSet({ partOf })} />
@@ -558,6 +532,13 @@ function RelationRows({ def, patch, onTagSetting }: {
   )
 }
 
+/** `open` once no text field has the caret: a default the window hands over leaves its field as it was. */
+function onceLeft(open: () => void): void {
+  const field = document.activeElement
+  if (field instanceof HTMLInputElement) field.addEventListener('blur', open, { once: true })
+  else open()
+}
+
 /** The offer to fill the empty fields of the nodes already tagged with a new default. */
 function FillOfferDialog({ def, offer, onDone }: { def: PropertyDefinition; offer: { count: number; value: string }; onDone: () => void }) {
   const name = contentToPlainText(def.name)
@@ -619,7 +600,7 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
     await patch({ defaultValue })
     if (defaultValue === null) return
     const count = await localDataService.countFieldDefaultFill(propertyId)
-    if (count > 0) setFillOffer({ count, value: defaultValue })
+    if (count > 0) onceLeft(() => { setFillOffer({ count, value: defaultValue }) })
   }, [patch, propertyId])
 
   if (!def) {

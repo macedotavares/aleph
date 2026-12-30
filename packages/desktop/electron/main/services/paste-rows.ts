@@ -225,7 +225,7 @@ function undoRestoredRow(ctx: Ctx, receipt: PasteReceipt, row: PasteReceipt['res
   const { db } = ctx
   if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
   if (placementExists(db, row.placementId)) {
-    movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition)
+    movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition, false, false, 'keep')
   }
   if (!isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
 }
@@ -304,7 +304,7 @@ function placeAgain(ctx: Ctx, row: PasteReceipt['placed'][number]): PasteReceipt
 /** A row a cut moved, restored and moved in again. */
 function redoRestoredRow(ctx: Ctx, row: PasteReceipt['restored'][number]): void {
   if (isTrashed(ctx.db, row.blockId)) restoreBlock(ctx, row.blockId)
-  if (placementExists(ctx.db, row.placementId)) movePlacement(ctx, row.placementId, row.toParentId, row.toPosition)
+  if (placementExists(ctx.db, row.placementId)) movePlacement(ctx, row.placementId, row.toParentId, row.toPosition, false, false, 'keep')
 }
 
 // --- the paste -----------------------------------------------------------------
@@ -535,7 +535,9 @@ function bringBack(
           | undefined)
   if (cut && trashed && placement?.block_id === source.blockId && source.placementId !== null) {
     restoreBlock(ctx, source.blockId)
-    movePlacement(ctx, source.placementId, parentId, key)
+    // A cut is a delete, which turned the wrapper the row left as it went:
+    // brought back to move, the row was no live row of it (`unwrapEmptied`).
+    movePlacement(ctx, source.placementId, parentId, key, false, false, 'keep')
     receipt.restored.push({
       blockId: source.blockId,
       placementId: source.placementId,

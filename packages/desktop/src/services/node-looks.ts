@@ -33,6 +33,13 @@ export async function setNodeIcon(id: string, icon: string | null): Promise<void
   historyStore.run({ kind: 'setNodeIcon', id, before, after: icon }, id)
 }
 
+/** The icon a tag gives its nodes, one emoji, or none with null (docs/plans/tag-icons.md): one undo step. `before`: its own now, as its settings row shows it. */
+export async function setTagIcon(tagId: string, before: string | null, icon: string | null): Promise<void> {
+  if (before === icon) return
+  await writeIcon(tagId, icon)
+  historyStore.run({ kind: 'setNodeIcon', id: tagId, before, after: icon }, tagId)
+}
+
 /** A node's cover, a picture in `assets/`, or none with null: one undo step, none when it was already so. */
 export async function setNodeCover(id: string, path: string | null): Promise<void> {
   const before = (await rawLocalDataService.getBlock(id)).cover?.path ?? null

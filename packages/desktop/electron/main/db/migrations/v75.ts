@@ -1,29 +1,36 @@
 import type { Database } from 'better-sqlite3'
 
-// A shared node's room, as a person's computers tell each other of it
-// (docs/plans/shared-node.md, D9, D11, as built). `shared_rooms` holds, for
-// each shared node, the key its room is named for, its relay's address and
-// when it was opened: what `.aleph/shared/<node>.json` holds in the folder.
-// The workspace's document keeps the table (`document/reader.ts`), so a node
-// shared or joined on one computer reaches the person's others by their logs,
-// and the computer that writes the files writes each manifest from its row.
+// The nodes shared with other people (docs/plans/shared-node.md, D5, D8,
+// D9). A shared node's home is the Shared node, and its file is
+// `shared/<its id>.org`.
 //
-// `shared_nodes` keeps what is this computer's own: the role and the owner
-// its sharing service read from the room, and whether it holds the node's
-// document (`state`). Its `relay` and `opened_at` move to the new table, so
-// each is kept once. An index made before this holds them for the nodes its
-// service opened, without their rooms: the next open reads each manifest
-// (`sharing/manifest.ts`), and a node this computer holds a document of
-// writes its row as it goes live.
+// `shared_blocks` names every block whose heading a shared node's file
+// writes, with its node: the node itself and what stands under it. A load
+// fills it from the index as the files cut it (`org-sync/shared-blocks.ts`).
+// The workspace's document keeps no record of such a block (D5), and the
+// services refuse every change to one but a change to its text (D41).
+//
+// `shared_nodes` holds a row for each shared node the folder holds. `relay`
+// and `opened_at` are the manifest's, `.aleph/shared/<node>.json` (D9),
+// read at an open. `role` (`edit` or `view`), `owner` (the owner's person
+// key) and `state` are the sharing service's to write from the room's
+// documents: a load can't rebuild them from the folder, so it leaves them
+// null and `state` at `found`, a node the files hold that no service has
+// opened yet.
 export function v75(db: Database): void {
   db.exec(`
-    CREATE TABLE shared_rooms (
+    CREATE TABLE shared_nodes (
       node_id TEXT PRIMARY KEY,
-      room TEXT NOT NULL,
-      relay TEXT NOT NULL,
-      opened_at TEXT NOT NULL
+      relay TEXT,
+      role TEXT,
+      owner TEXT,
+      opened_at TEXT,
+      state TEXT NOT NULL DEFAULT 'found'
     ) WITHOUT ROWID;
-    ALTER TABLE shared_nodes DROP COLUMN relay;
-    ALTER TABLE shared_nodes DROP COLUMN opened_at;
+    CREATE TABLE shared_blocks (
+      block_id TEXT PRIMARY KEY,
+      node_id TEXT NOT NULL
+    ) WITHOUT ROWID;
+    CREATE INDEX idx_shared_blocks_node ON shared_blocks (node_id);
   `)
 }

@@ -5,11 +5,12 @@
 //
 // An empty label already meant this: it is what a value holds before its
 // first key, and what the document keeps as `{ ref }` (EA13,
-// `document/reader.ts`, whose rule this is). A label of your own, one equal
-// to the node's other name, a Date value's date and a file link's line keep
-// their text.
+// `document/reader.ts`, which reads a label through `labelIsName`). A label of
+// your own, one equal to the node's other name and a Date value's date keep
+// their text. A file link's own line is stored empty, as any value's text
+// that is its block's (backlog #2012).
 
-import { CODE_KIND, FORMULA_KIND, escapeOrgLabel, labelOf } from '@aleph/shared'
+import { CODE_KIND, FORMULA_KIND, labelOf, wordsAsText } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
 import { stripOrgLinks } from './org-links.js'
 
@@ -23,12 +24,14 @@ export function nodeValueLabel(content: string, kind: string | null): string {
  * to the name flattened (what the file holds), or equal once both are
  * flattened. A second flattening isn't always the first's: a formula turned
  * back to a plain row is named `=` and Org's escape, which the file's label
- * drops, and read again its `=…=` is markup (#1654). A name that still holds
- * a link once its mentions are read as their labels (a file or a web link,
- * written as the value's own line) is no label.
+ * drops, and read again its `=…=` is markup (#1654). A name that holds a
+ * file or a web link follows the same rule (backlog #2012): a holder's line
+ * writes the name's words, `Paper paper.pdf` for
+ * `Paper [[file:assets/paper.pdf][paper.pdf]]`, and a node its holder writes
+ * in full is read back by its whole text, so a pick, a take and a load all
+ * store such a label empty.
  */
 export function labelIsName(label: string, name: string): boolean {
-  if (name.includes('[[')) return false
   const written = flattenOrgLabel(name)
   return label === name || label === written || flattenOrgLabel(label) === written
 }
@@ -64,11 +67,11 @@ export function writtenLabel(value: string, ref: string | null, content: string 
  * What a value naming a node showed, as the text of a row that reads as it,
  * the plain node a Delete everywhere leaves (backlog #1850): a label of the
  * value's own, a formula's name and a code block's first line are plain
- * text, written with a label's escape; the name of any other node is its
+ * text, written as a row's (`wordsAsText`); the name of any other node is its
  * text with its links as their labels, which is a row's text already.
  */
 export function shownAsText(label: string, content: string, kind: string | null): string {
-  if (label !== '') return escapeOrgLabel(label)
+  if (label !== '') return wordsAsText(label)
   const name = nodeValueLabel(content, kind)
-  return kind === FORMULA_KIND || kind === CODE_KIND ? escapeOrgLabel(name) : name
+  return kind === FORMULA_KIND || kind === CODE_KIND ? wordsAsText(name) : name
 }

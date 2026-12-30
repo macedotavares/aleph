@@ -4,18 +4,13 @@
 // sentences that hold counts. The components draw them. An instance's domain is
 // never written here: it comes from the answer.
 
-import type { InstanceLimits, PublishFailure } from '@aleph/shared'
+import { PUBLISH_MENU, type InstanceLimits, type PublishFailure } from '@aleph/shared'
 import { dayName } from './device-line.js'
 import { cutName } from './name-words.js'
 import { digits } from './status-words.js'
 import { formatBytes } from './byte-size.js'
 
-export const MENU = {
-  publish: 'Publish…',
-  publishChanges: 'Publish changes…',
-  copyLink: 'Copy public link',
-  unpublish: 'Unpublish…',
-}
+export const MENU = PUBLISH_MENU
 
 export const BUTTONS = {
   continue: 'Continue',

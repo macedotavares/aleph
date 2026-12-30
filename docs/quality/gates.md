@@ -272,7 +272,7 @@ pnpm format:fix <files>   # prettier --write on the files named
 ```
 
 `lefthook.yml` at the root. `pnpm install` runs lefthook's postinstall, which
-writes `pre-commit` and `commit-msg` into `.git/hooks`. A git worktree shares
+writes `pre-commit`, `commit-msg` and `pre-push` into `.git/hooks`. A git worktree shares
 that folder, so the hooks stand for every checkout of the repo that holds a
 `lefthook.yml` and the packages' `node_modules`.
 
@@ -341,6 +341,25 @@ message rule. Run both with `pnpm test:guarded
 `packages/desktop`. A seeded violation of each job was also staged in a working
 tree and the hook run on it (the commit message of this step lists them).
 
+## The push check
+
+```
+pnpm check:push-history   # the branch checked out: may it be pushed to the public repository?
+```
+
+The repository was rebuilt on 2026-12-18 from a cleaned history, and is public. A
+clone, a branch or a tag from before that day still holds the names and addresses
+the rebuild removed (backlog #1689). GitHub refuses one over `main` as a forced
+push, and takes it as a new branch, or merged into the new history. The check
+(`scripts/quality/push-history-lib.ts`) reads the first commits each ref reaches,
+and refuses a ref that reaches any but the clean history's own, `691c2dccc`, and
+the website's on `gh-pages`, `2c90e124a`. A push to `aleph-archive`, the private
+repository that keeps the old history, passes. A shallow clone can't show where
+its history starts, so it is refused until `git fetch --unshallow`. It takes 1.5
+seconds. The `pre-push` hook runs it on every push (`.lefthook/pre-push/push-history.sh`),
+as a script: lefthook skips a pre-push command when the branch checked out has nothing new. A clone made before the check doesn't hold it, so old clones are deleted,
+not relied on to refuse. `push-history.test.ts` holds it, over repositories it makes.
+
 ## The Claude Code hooks
 
 `.claude/settings.json` is committed, with the scripts it runs in
@@ -408,9 +427,10 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   and the supply-chain checks (`scripts/quality/ratchet.ts`, `ratchet-lib.ts`,
   `supply-chain-lib.ts`, `audit-deps.ts`, `check-dependencies.ts`), the
   ratchet's count (`scan.ts`, `scan-cache.ts`), the full lint's report
-  (`lint-full.ts`, `lint-full-lib.ts`), and the folders
+  (`lint-full.ts`, `lint-full-lib.ts`), the push check (`push-history.ts`,
+  `push-history-lib.ts`), and the folders
   `scripts/quality/eslint-rules/`, `scripts/quality/hooks/`, `.claude/hooks/`,
-  `.github/workflows/` and `.git/hooks/`, and any `settings.json` or
+  `.github/workflows/`, `.git/hooks/` and `.lefthook/` (the scripts lefthook runs), and any `settings.json` or
   `settings.local.json` of a `.claude` folder, the person's own included, since the
   override variable could be set in one. The tools that write numbers stay open:
   `pnpm quality:baseline`, `pnpm check:ratchet --tighten`, `pnpm lint:prune`,
@@ -418,7 +438,9 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   themselves and may lower them.
 - Run a shell command that skips the commit hooks (`--no-verify`, `git commit -n`,
   `LEFTHOOK=0`, `HUSKY=0`, `LEFTHOOK_EXCLUDE`, `git -c core.hooksPath=…`,
-  `git config core.hooksPath`, `lefthook uninstall`), freezes new violations
+  `git config core.hooksPath <path>` or `--unset`, the name in any case, since
+  git reads it so; a read such as `git config --get core.hooksPath` passes,
+  `lefthook uninstall`), freezes new violations
   (`eslint --suppress-all`, `--suppress-rule`), writes a protected file (a
   redirect, `tee`, `sed -i`, `perl -i`, `mv`, `cp`, `rm`, `git checkout <rev> --
   <file>`, `git restore` and the like, read by words and quotes), or makes a
@@ -519,7 +541,7 @@ findings as the reason.
 
 **Held by a test.** `scripts/quality/claude-hooks.test.ts` runs each script with
 the JSON Claude Code sends: the settings file's wiring, a denial for each protected
-file and for 26 shell commands, 19 more that must pass, the override and what it
+file and for 32 shell commands, 23 more that must pass, the override and what it
 does not open, the `PostToolUse` findings (a seeded `any`, an unformatted new
 file, a file over its ceiling, a cut-off run), and the `Stop` gate in a throwaway
 repository (a seeded violation blocks and names its check, a loosening that is
@@ -531,7 +553,7 @@ failing hook each let the session end). Run it with `pnpm test:guarded
 
 ```
 pnpm check:dependencies    # the notes on dependencies, and the lockfile's hosts and hashes (0.3 s)
-pnpm audit:deps            # pnpm audit against the list of known advisories (4.6 s, needs the network)
+pnpm audit:deps            # pnpm audit against the list of known advisories, and Electron's line (3.6 s, 0.6 s of it the line, needs the network)
 pnpm audit:osv             # osv-scanner against its list (2.2 s, needs the network and the binary)
 ```
 
@@ -578,6 +600,23 @@ advisories, osv-scanner reads OSV.dev's, which include Electron's own (four on
 the shipped 44.3.0 on 2026-12-02: a high one on certificate handling, a
 moderate one on pointer-lock permissions, and two low ones on the GPU's frame
 geometry), which `pnpm audit` does not list.
+
+**Electron's line** (backlog #1451). `pnpm audit:deps` also fails (exit 1) when
+the desktop app's Electron is in a major older than the three Electron supports,
+or behind its line's newest release. It reads the registry's dist-tags for
+`electron` (`pnpm view electron dist-tags time`): `latest` names the newest
+stable major, so the supported ones are it and the two before it, and the
+line's `<major>-x-y` tag names the line's newest release. Alpha, beta and
+nightly tags never count. The installed version is the exact pin in
+`packages/desktop/package.json`, which must match what the lockfile resolves.
+The message names both versions and the date of the newer release. A registry
+that can't be reached is exit 2, as for the advisories. The reason is that a
+line's patch releases carry Chromium's security fixes before any advisory names
+them: on 2026-12-08 the shipped 44.3.0 was 30 releases behind its line, and
+osv-scanner listed four advisories against it. The fix is the upgrade, a pin
+raised within its major (#1452 is the recipe: a build in the scratchpad, the
+packaged-app spec and a few launch and save specs, then the user's Aleph
+relaunched on it). Moving to a newer major is a decision of its own.
 Of the 95 advisories `pnpm audit` reports, 14 are in production dependencies
 (1 critical, 6 high, 5 moderate and 2 low) and none of those is in the desktop
 app, as CH0 found; 17 appeared after CH0's baseline of 2026-12-01 (all in `tar`,
@@ -756,7 +795,7 @@ under the measuring lock, on the tree of the commit that added the fourth gate.
 | Ratchet | `pnpm check:ratchet` | 11 counters, 35 file ceilings | 1.9 s (three runs, under the measuring lock) |
 | Commit hook | `lefthook run pre-commit` | the jobs above | 4.4 s for one file, 15.1 s for a hundred, 16.8 s for two hundred |
 | Dependency notes and lockfile | `pnpm check:dependencies` | 80 dependencies excused, 18 lines of notes, 1,273 packages | 0.3 s |
-| Known advisories | `pnpm audit:deps`, `pnpm audit:osv` | 95 and 86 advisories listed | 4.6 s and 2.2 s, with the network |
+| Known advisories | `pnpm audit:deps`, `pnpm audit:osv` | 95 and 86 advisories listed; Electron on its line's newest release | 3.6 s and 2.2 s, with the network |
 | Packaged app | `playwright test e2e/packaged-app.spec.ts` | 4 tests, 7 of 8 fuses at today's state | 6 s with a build in the scratchpad |
 
 The four together take about 49 s, 90% of it the full lint. The commit hook

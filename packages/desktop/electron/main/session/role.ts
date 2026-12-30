@@ -4,11 +4,14 @@
 // its shared names read from the open's context (`./context.ts`).
 import { join } from 'node:path'
 import { namedByLayout, splitWrittenMark } from '@aleph/org'
+import type { WorkspaceDocument } from '../document/document.js'
 import { DocumentFolder } from '../document/folder.js'
 import { lineageOf } from '../document/lineage.js'
 import { rejoinedMark } from '../document/rejoined-mark.js'
-import { WriterRole, type RoleHooks } from '../document/role.js'
+import { WriterRole, heardCovers, logGone, type ListedBehind, type RoleHooks } from '../document/role.js'
 import { blobId, readOrgFileRecords, takeAhead } from '../org-file-state.js'
+import { labelsBehind } from '../org-sync/org-writer.js'
+import { clearWrittenElsewhere, listedBehind } from '../services/labels-behind.js'
 import { readFolderFile, type OrgFileStamp } from '../workspace-folder.js'
 import { readTrashFile, trashRecord } from '../workspace-trash.js'
 import { type SessionOpen, ORG_FLUSH_DEBOUNCE_MS } from './context.js'
@@ -18,6 +21,10 @@ export function installRole(s: SessionOpen): void {
   s.predecessor = null
   /** The role's hand-over under way (E103): History's versions going into the folder's copy, and whether they are named. */
   let handing: { versions: Promise<void> | null; done: boolean; toLog: boolean } | null = null
+  /** The writer's word waiting for its own task (`follow`): one at a time. */
+  let following: NodeJS.Immediate | null = null
+  /** Whether the index holds what a writer had heard: each log that far, and what a whole base holds that no log brought here (#2244). */
+  const indexHolds = (heard: Parameters<WorkspaceDocument['holds']>[0]): boolean => s.document === null || (s.document.holds(heard) && !s.document.baseWaits())
   const roleHooks: RoleHooks = {
     // The role given up to a computer used later, in phases (E103,
     // docs/plans/e103-role-handover.md), the process held by none: this
@@ -133,7 +140,7 @@ export function installRole(s: SessionOpen): void {
         const version = s.history.checkVersion(tenure.history)
         if (version !== true) return version === 'reading' ? 'reading' : false
       }
-      return s.document === null || s.document.holds(tenure.heard)
+      return indexHolds(tenure.heard)
     },
     took: (from) => {
       s.predecessor = from
@@ -175,6 +182,22 @@ export function installRole(s: SessionOpen): void {
       if (s.dirty) s.armSave(ORG_FLUSH_DEBOUNCE_MS)
     },
     heard: () => s.document?.heardVersion() ?? {},
+    behind: () => {
+      // A take that has still to land: the document has heard more than the index holds, so nothing is said.
+      if (s.stopped || !s.db.open || s.taking) return null
+      const document = s.document
+      if (document === null || document.pendingTake()) return null
+      return { ids: listedBehind(s.db), heard: document.heardVersion() }
+    },
+    follow: (writer) => {
+      const said = writer.behind
+      if (said === undefined || following !== null) return
+      // In a task of its own: a rename this task took has reached the windows by then (`tellLabels`, `../change-sets.ts`).
+      following = setImmediate(() => {
+        following = null
+        followWord(s, said)
+      })
+    },
     held: () => s.document?.held() ?? null,
     lineage: () => s.document?.lineage() ?? null,
     baseLineage: () => {
@@ -209,7 +232,7 @@ export function installRole(s: SessionOpen): void {
     const by = s.role.namedBy(blob)
     if (s.ownBlobs.has(blob) || by?.own === true) return 'take'
     if (by === null) return 'tell'
-    return s.role.writing && (s.document === null || s.document.holds(by.heard)) ? 'take' : 'keep'
+    return s.role.writing && indexHolds(by.heard) ? 'take' : 'keep'
   }
   /**
    * Puts the copy at `path` in the Trash, once for the file as `known` read it:
@@ -249,4 +272,27 @@ export function installRole(s: SessionOpen): void {
     }
     return out
   }
+}
+
+/**
+ * The writer's word on what its files still owe, followed (#65): each node this computer lists as behind that the
+ * writer's list leaves out leaves this one, and what waited for the list follows (`caughtUp`). The word holds here once
+ * the writer's index had taken every device's log as far as this computer's has, with nothing of this computer's own
+ * still to reach its log: its index then holds no rename the writer had yet to hear. A log gone from the folder is left
+ * out of that comparison: a base holds it, and a writer that joined from the base never says it read it.
+ */
+function followWord(s: SessionOpen, said: ListedBehind): void {
+  if (s.stopped || !s.db.open || s.current?.ctx.db !== s.db || s.taking || s.writing) return
+  const document = s.document
+  if (document === null || !labelsBehind(s.db)) return
+  if (document.pending() || !heardCovers(said.heard, document.heardVersion(), (device, day) => logGone(document.folder, device, day))) return
+  const cleared = clearWrittenElsewhere(s.db, new Set(said.ids))
+  if (cleared.length === 0) return
+  const nodes = cleared.length === 1 ? 'a renamed node' : `${cleared.length} renamed nodes`
+  console.log(
+    `[org] the computer that writes the files has written the holders of ${nodes}: this computer's list lets go of ${cleared.length === 1 ? 'it' : 'them'}`,
+  )
+  // On a computer that took the role in the same step, the note follows its list.
+  s.syncLabelsNote()
+  s.caughtUp(false)
 }

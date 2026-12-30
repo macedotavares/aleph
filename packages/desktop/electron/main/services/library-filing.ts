@@ -219,13 +219,19 @@ export function placesOutsideLibrary(
 /**
  * One of its placements outside the Library is a row made with @, written
  * `[[ref:…]]`: a mention's place, which is no home (your answer of
- * 2026-11-19: the row's line marks it, docs/plans/exact-clones.md).
+ * 2026-11-19: the row's line marks it, docs/plans/exact-clones.md). A
+ * wrapper's (one link alone to another node, `reifyPlacementToWrapper`) is
+ * a row of its own, its mark its node's mention: filed, it kept a heading in
+ * the Library and a link line where it stood (backlog #2286).
  */
 function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness): boolean {
   const parents = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL', PLUCK).all(
     blockId,
   ) as string[]
-  return parents.some((pid) => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && pid !== SHARED_BLOCK_ID && live.has(pid))
+  return (
+    parents.some((pid) => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && pid !== SHARED_BLOCK_ID && live.has(pid)) &&
+    (standInTarget(db, blockId) ?? blockId) === blockId
+  )
 }
 
 /**

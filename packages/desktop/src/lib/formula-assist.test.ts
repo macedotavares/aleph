@@ -329,10 +329,22 @@ describe('what a pick puts in', () => {
   it('takes the list for the word under the caret when the key comes before the caret move is heard (backlog #1995)', () => {
     type('=SUM')
     expect(keys()).toEqual(['f:SUM', 'f:SUMIF'])
-    // The arrow has moved the caret, and `selectionchange` has not arrived.
+    // The arrow has moved the caret, and `selectionchange` has not arrived. The list read again has SUBSTITUTE second, where the old one had SUMIF.
     setCursorAt(el, '=SU'.length)
+    expect(assist.key('ArrowDown', false)).toBe(true)
     expect(assist.key('Enter', false)).toBe(true)
     expect(serializeEditorDOM(el)).toBe('=SUBSTITUTE(')
+  })
+
+  it('highlights the name the caret stands in, so Enter keeps it (backlog #1998)', () => {
+    type('=SUM(1)', '=SU'.length)
+    expect(keys()?.slice(0, 3)).toEqual(['f:SUM', 'f:SUBSTITUTE', 'f:SUMIF'])
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe('=SUM(1)')
+    expect(getCursorOffset(el)).toBe('=SUM('.length)
+    // A word that names nothing whole ranks by the letters before the caret, as before.
+    type('=SUMX(1)', '=SU'.length)
+    expect(keys()?.[0]).toBe('f:SUBSTITUTE')
   })
 
   it('leaves Enter to the row when the caret has left the word before the list heard of it', () => {
@@ -908,10 +920,10 @@ describe('a formula in a sentence (FX5 2.24)', () => {
     sentence('we have {=SUM} left')
     setCursorAt(el, 12)
     inline.read(false)
-    // The caret is after "SU": SUBSTITUTE comes first, then SUM.
+    // The caret is after "SU": SUM, the name it stands in, comes first (#1998), then SUBSTITUTE.
     inline.key('ArrowDown', false)
     inline.key('Enter', false)
-    expect(serializeEditorDOM(el)).toBe('we have {=SUM(} left')
+    expect(serializeEditorDOM(el)).toBe('we have {=SUBSTITUTE(} left')
   })
 
   it('lists the functions for a word at the body’s start, anchored at the row’s offset, and a pick goes in there', () => {
@@ -961,5 +973,28 @@ describe('a formula in a sentence (FX5 2.24)', () => {
     expect(serializeEditorDOM(el)).toBe(`a {=1+${formatOrgLink('n3', '23.00')}} b`)
     expect(shown().slot).toBeNull()
     await settle()
+  })
+})
+
+describe('Enter before the nodes have answered (backlog #2176)', () => {
+  it('waits for them, then puts in the match for what was typed', async () => {
+    type('=@Groceries')
+    expect(assist.key('Enter', false)).toBe(true)
+    // The pause ends with the Enter: the nodes are asked for at once.
+    expect(asked.map((a) => a.query)).toEqual(['Groceries'])
+    expect(serializeEditorDOM(el)).toBe('=@Groceries')
+    asked[0]?.answer.resolve([node(GROCERIES, 'Groceries')])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(serializeEditorDOM(el)).toBe(`=${formatOrgLink(GROCERIES, 'Groceries')}`)
+  })
+
+  it('is pressed again as the row’s own when nothing matches', async () => {
+    const pressed: string[] = []
+    el.addEventListener('keydown', (e) => pressed.push(e.key))
+    type('=@Nothing')
+    expect(assist.key('Enter', false)).toBe(true)
+    asked[0]?.answer.resolve([])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(pressed).toEqual(['Enter'])
   })
 })

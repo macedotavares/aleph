@@ -116,13 +116,15 @@ async function repeatField(action: Extract<LastAction, { kind: 'field' }>, rows:
  * changed, or null when the tag or node it names is gone since.
  */
 async function repeatOn(action: LastAction, rows: readonly KnownRow[], placed: readonly KnownRow[]): Promise<number | null> {
-  const blockIds = [...new Set(rows.flatMap((r) => (r.blockId === null ? [] : [r.blockId])))]
   // A row that stands in a list of its own, and can leave it: a value row, a day and its like stay.
   const places = placed.filter((r) => r.placementId !== null && r.parentBlockId !== null && r.blockId !== null && r.propertyValueId === null && !r.placeFixed)
   switch (action.kind) {
     case 'tag':
     case 'untag': {
       const { tag } = action
+      // A value row takes none, as with the toolbar.
+      const blockIds = nodesOf(rows)
+      if (blockIds.length === 0) return 0
       if (!(await localDataService.searchTags(displayTagName(tag))).includes(tag)) return null
       // One call either way, as Add tag and Remove tag on the rows' toolbar make it (#112).
       if (action.kind === 'tag') {

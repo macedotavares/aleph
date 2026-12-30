@@ -13,7 +13,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { ConnectionsState } from '@aleph/shared'
 import { TOOLS } from '../electron/main/services/connection-tools.js'
 import { gotoSection, launchWith } from './workspace.js'
@@ -39,6 +39,10 @@ function freePort(): Promise<number> {
     })
   })
 }
+
+/** The MCP and the API turned on, as Settings turns them on; what Settings then shows. */
+const turnOn = (page: Page): Promise<ConnectionsState> =>
+  page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))
 
 /** Runs the MCP's command with `messages`, as an app would (by default the script, run by Node), and gives back its replies by id. */
 function mcp(
@@ -77,7 +81,7 @@ test('an AI app adds a node through the MCP, as itself, and the window undoes it
     expect(off.mcp).toBe(false)
     expect(off.api).toBe(false)
 
-    const on = await page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))
+    const on = await turnOn(page)
     const env = (JSON.parse(on.mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph.env
     expect(env['ALEPH_TOKEN']).toBe(on.token)
 
@@ -100,6 +104,15 @@ test('an AI app adds a node through the MCP, as itself, and the window undoes it
     await page.keyboard.press('Escape')
     await page.keyboard.press('ControlOrMeta+z')
     await expect(row).toHaveCount(0)
+
+    // Claude Desktop's agent mode names itself by its settings' entry: the row still says Claude (#2283).
+    await mcp(env, [
+      { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'local-agent-mode-aleph-dev', version: '1' } } },
+      { method: 'notifications/initialized' },
+      { id: 2, method: 'tools/call', params: { name: 'add_nodes', arguments: { parent: HOME, nodes: [{ text: 'Written in agent mode' }] } } },
+    ])
+    const agentRow = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written in agent mode' }) })
+    await expect(agentRow.locator('[title^="Created"]').first()).toHaveAttribute('title', /\nWritten by Claude\.$/)
 
     // The API: the same tools, with the token; none without it.
     const call = async (headers: Record<string, string>) => {
@@ -137,7 +150,7 @@ test('an AI app reads the guide, makes a search node the window shows, and the w
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    const on = await page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))
+    const on = await turnOn(page)
     const env = (JSON.parse(on.mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph.env
 
     const replies = await mcp(env, [
@@ -174,6 +187,45 @@ test('an AI app reads the guide, makes a search node the window shows, and the w
     const res = await fetch(`${on.apiUrl}/guide`, { headers: { Authorization: `Bearer ${on.token}` } })
     expect(res.status).toBe(200)
     expect(((await res.json()) as { guide: string }).guide).toContain('Calendar')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a formula an AI app adds shows its value in the window and in the app’s next read, and the window undoes it', async () => {
+  const ws = await launchWith(SOURCE, { env: { ALEPH_API_PORT: String(await freePort()) } })
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const on = await turnOn(page)
+    const env = (JSON.parse(on.mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph.env
+    const call = async (name: string, args: object) => {
+      const replies = await mcp(env, [
+        { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai', version: '1' } } },
+        { method: 'notifications/initialized' },
+        { id: 2, method: 'tools/call', params: { name, arguments: args } },
+      ])
+      expect(replies.get(2)?.result?.isError).toBeUndefined()
+      return replies.get(2)?.result?.content[0]?.text ?? ''
+    }
+    const YOURS = 'cn000000-0000-4000-a000-000000000001'
+    await call('add_nodes', { parent: YOURS, nodes: [{ text: '12' }, { text: '8' }] })
+    const { made } = JSON.parse(await call('add_nodes', { parent: YOURS, nodes: [{ text: 'Total =sum(above)' }] })) as { made: Array<{ id: string }> }
+    await expect.poll(async () => (JSON.parse(await call('read_node', { id: made[0]?.id })) as { value?: string }).value).toBe('20')
+
+    // In the window: a formula at rest, under the node it sums, after its numbers.
+    const yours = page
+      .locator('.app-main .outline-item', { has: page.locator(':scope > .outline-item-row .block-editor-input', { hasText: 'A row of yours' }) })
+      .first()
+    const value = yours.locator('.outline-item-children .formula-rest .formula-value')
+    if ((await value.count()) === 0) await yours.locator('.outline-item-toggle').first().click()
+    await expect(value).toHaveText('20')
+
+    // The window's undo takes it back.
+    await page.locator('.block-editor-input', { hasText: 'A row of yours' }).click()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(value).toHaveCount(0)
   } finally {
     await ws.close()
   }

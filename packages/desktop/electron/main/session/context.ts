@@ -296,6 +296,8 @@ export interface SessionOpen {
   formulas: FormulaKeeper
   later: Set<string>
   laterTimer: NodeJS.Timeout | null
+  /** Names the search nodes waiting in `later`, once the changes pause. */
+  nameSearchesLater: () => void
   midnightTimer: NodeJS.Timeout | null
   armMidnight: () => void
   keeping: (from: ChangeSets) => { drain: () => ChangeSetBody | null }
@@ -401,6 +403,8 @@ export interface SessionOpen {
   releaseHeld: () => void
   outside: (listing?: FolderListing, blobs?: Map<string, string>, found?: Map<string, Uint8Array>, marks?: Map<string, FileMark>) => Map<string, string | null>
   outsideAmong: (paths: readonly string[]) => number
+  /** A version's text from History by its blob id, as the base of an edit made outside Aleph on it; null with History off or the version not kept (#1855). */
+  versionText: (blob: string) => string | null
   takeNamed: (
     changed: ReadonlyMap<string, Found | null>,
     named: (path: string, blob: string | null) => boolean,

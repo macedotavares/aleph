@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchBlocks } from './useSearchBlocks.js'
+import { useSearchBlocksRead } from './useSearchBlocks.js'
+import { useHeldPick, type PickKey } from './useHeldPick.js'
 import { useTagMatches } from './useTagMatches.js'
 import { isModKey } from '../lib/keys.js'
 import { firstMentionRow, mentionRows, type MentionRow } from '../lib/mention-rows.js'
@@ -94,7 +95,7 @@ export function useMentionTagPopups({
   // With nothing typed after the `@`, the nodes edited last (the other node
   // pickers' list); a typed character searches as before.
   const leftOut = useMemo(() => (alsoLeaveOut === undefined ? [blockId] : [blockId, alsoLeaveOut]), [blockId, alsoLeaveOut])
-  const found = useSearchBlocks(mentionQuery, leftOut, true)
+  const { results: found, answeredFor } = useSearchBlocksRead(mentionQuery, leftOut, true)
   const mentionResults = useMemo(() => mentionRows(found, mentionQuery), [found, mentionQuery])
 
   // A row's link: its node, or a date's day, made first when it has none yet.
@@ -146,10 +147,12 @@ export function useMentionTagPopups({
     [removeSlashQuery],
   )
 
-  const { tagResults, enterTag, selectedTagIndex, setSelectedTagIndex } = useTagMatches(tagQuery, tagWordStart)
+  const { tagResults, tagsBehind, enterTag, selectedTagIndex, setSelectedTagIndex } = useTagMatches(tagQuery, tagWordStart)
 
-  const handlePopupKeys = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>): boolean => {
+  // What a key does to the menu that is open: false when it is the row's, and
+  // a promise when the pick takes a while.
+  const popupKey = useCallback(
+    (e: PickKey | React.KeyboardEvent<HTMLDivElement>): boolean | Promise<unknown> => {
       if (tagQuery !== null) {
         if (e.key === 'ArrowDown') {
           e.preventDefault()
@@ -166,8 +169,7 @@ export function useMentionTagPopups({
           // the row's Enter, the `#` as text (`enterTakesTag`).
           if (!enterTakesTag(tagQuery, selectedTagIndex)) return false
           e.preventDefault()
-          enterTag(selectedTagIndex, applyTagAndAdd, createTagFromQuery)
-          return true
+          return Promise.resolve(enterTag(applyTagAndAdd, createTagFromQuery))
         }
         // Escape is deliberately NOT consumed: it bubbles to the editor's own
         // handler, which is what closes the tag query.
@@ -208,14 +210,10 @@ export function useMentionTagPopups({
         }
         if (e.key === 'Enter') {
           e.preventDefault()
-          if (selectedMentionIndex === -1) {
-            void createAndMentionBlock()
-          } else {
-            const row = mentionResults[selectedMentionIndex]
-            // Same label as a click on the suggestion (`MentionAutocomplete`).
-            if (row) void pickMention(row)
-          }
-          return true
+          if (selectedMentionIndex === -1) return Promise.resolve(createAndMentionBlock())
+          const row = mentionResults[selectedMentionIndex]
+          // Same label as a click on the suggestion (`MentionAutocomplete`).
+          return row ? pickMention(row) : true
         }
       }
       return false
@@ -237,6 +235,20 @@ export function useMentionTagPopups({
       selectedSlashIndex,
       pickSlash,
     ],
+  )
+
+  // An Enter or an arrow before the list answers for what is typed waits for
+  // it (`useHeldPick`). Cmd+Enter in the @ menu makes a node whatever the
+  // list holds, so it goes at once.
+  const mentionBehind = mentionQuery !== null && mentionQuery !== '' && answeredFor !== mentionQuery
+  const hold = useHeldPick({ query: tagQuery ?? mentionQuery, behind: tagsBehind || mentionBehind, onKey: popupKey })
+  const handlePopupKeys = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>): boolean => {
+      const creates = tagQuery === null && e.key === 'Enter' && isModKey(e)
+      if ((tagQuery !== null || mentionQuery !== null) && !creates && hold(e)) return true
+      return popupKey(e) !== false
+    },
+    [tagQuery, mentionQuery, hold, popupKey],
   )
 
   return {

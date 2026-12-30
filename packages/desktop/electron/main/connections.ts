@@ -7,7 +7,7 @@
 // the activity log, kept by History.
 //
 // The MCP's command passes each call to this process over a socket in app
-// data, one JSON line a call, with the token Settings shows; the API takes
+// data (a named pipe on Windows), one JSON line a call, with the token Settings shows; the API takes
 // the same token as a bearer. With no workspace open, a call says so.
 //
 // Claude Desktop is set up from here too (docs/plans/claude-desktop-setup.md):
@@ -26,7 +26,6 @@ import type { Ctx } from './services/context.js'
 import type { PreferenceStore } from './preferences.js'
 import { GUIDE, TOOLS, runTool, type ToolAnswer } from './services/connection-tools.js'
 import {
-  CLAUDE_APP,
   CONFIG_FILE,
   entryName,
   findEntry,
@@ -38,11 +37,11 @@ import {
   type McpEntry,
   type Written,
 } from './services/claude-desktop.js'
-import { present } from '@aleph/shared'
+import { connectedAppName, isClaudeDesktop, present } from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
+import { connectionsSocket, isPipe } from './platform.js'
 
-/** The socket the MCP's command speaks to, and the tools and the guide it gives while Aleph is closed. */
-export const SOCKET_FILE = 'connections.sock'
+/** The tools and the guide the MCP's command gives while Aleph is closed, in app data. */
 const TOOLS_FILE = 'connections-tools.json'
 const GUIDE_FILE = 'connections-guide.txt'
 /** The API's port on localhost. `ALEPH_API_PORT` stands in for it under test, as `ALEPH_PLACES_URL` does for the places' lookup. */
@@ -60,6 +59,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 export interface ConnectionsDeps {
   appDataDir: string
+  /** Where the MCP's command reaches this Aleph, when it isn't where the platform has it (`connectionsSocket`). */
+  socketPath?: string
   preferences: PreferenceStore
   getCtx: () => Ctx | null
   /** The open windows, each sent a write's step for its undo. */
@@ -78,20 +79,21 @@ export class Connections {
   private http: HttpServer | null = null
   /** The API is on, and another app on this Mac holds its port. */
   private apiBlocked = false
-  /** The last call from each app since Aleph opened, by the name its command gives it. */
-  private readonly heard = new Map<string, number>()
+  /** When Claude Desktop last called, since Aleph opened. */
+  private claudeHeardAt: number | null = null
   /** When Aleph last wrote its entry in Claude Desktop's settings, since it opened. */
   private claudeWrittenAt: number | null = null
 
   constructor(private readonly deps: ConnectionsDeps) {}
 
   private get socketPath(): string {
-    return join(this.deps.appDataDir, SOCKET_FILE)
+    return this.deps.socketPath ?? connectionsSocket(this.deps.appDataDir)
   }
 
   /** What an MCP app runs to reach this Aleph, with the token now. */
   private ownEntry(): McpEntry {
-    return mcpEntry(this.deps.exePath, this.deps.scriptPath, this.socketPath, this.deps.preferences.get().connections.token ?? '')
+    const { appDataDir, exePath, scriptPath, preferences } = this.deps
+    return mcpEntry(exePath, scriptPath, this.socketPath, preferences.get().connections.token ?? '', appDataDir)
   }
 
   /** What Settings › Connections shows. */
@@ -147,9 +149,9 @@ export class Connections {
     if (found.kind === 'unreadable') return { kind: 'unreadable', problem: found.problem }
     if (found.kind === 'none') return this.remembered() === null ? { kind: 'not-set-up' } : { kind: 'taken-out' }
     if (found.kind === 'stale') return { kind: 'out-of-date' }
-    const at = this.heard.get(CLAUDE_APP)
+    const at = this.claudeHeardAt
     const written = this.claudeWrittenAt
-    if (at !== undefined && (written === null || at >= written)) return { kind: 'connected', at }
+    if (at !== null && (written === null || at >= written)) return { kind: 'connected', at }
     return written === null ? { kind: 'set-up' } : { kind: 'waiting' }
   }
 
@@ -231,7 +233,7 @@ export class Connections {
   private startSocket(): void {
     const path = this.socketPath
     // A socket left by a crash refuses the listen.
-    if (existsSync(path)) rmSync(path, { force: true })
+    this.clearSocketFile()
     // The tools the command lists, and the guide it gives, while Aleph is closed.
     writeFileSync(join(this.deps.appDataDir, TOOLS_FILE), JSON.stringify(TOOLS), 'utf8')
     writeFileSync(join(this.deps.appDataDir, GUIDE_FILE), GUIDE, 'utf8')
@@ -258,19 +260,25 @@ export class Connections {
   private stopSocket(): void {
     this.socket?.close()
     this.socket = null
-    if (existsSync(this.socketPath)) rmSync(this.socketPath, { force: true })
+    this.clearSocketFile()
+  }
+
+  /** The socket's file, taken away; a pipe has none and goes with the app. */
+  private clearSocketFile(): void {
+    if (!isPipe(this.socketPath)) rmSync(this.socketPath, { force: true })
   }
 
   /** One line from the MCP's command, answered as one line. */
   private async answer(line: string): Promise<string> {
     let id: unknown = null
     try {
-      const msg = JSON.parse(line) as { id?: unknown; token?: unknown; app?: unknown; method?: unknown; tool?: unknown; args?: unknown }
+      const msg = JSON.parse(line) as { id?: unknown; token?: unknown; app?: unknown; title?: unknown; method?: unknown; tool?: unknown; args?: unknown }
       id = msg.id ?? null
       if (!this.allowed(msg.token)) return JSON.stringify({ id, error: "The token isn't Aleph's: copy it again from Settings › Connections." })
-      const app = typeof msg.app === 'string' && msg.app.trim() !== '' ? msg.app.trim() : 'An app'
+      const client = typeof msg.app === 'string' ? msg.app : ''
+      const app = connectedAppName(client, typeof msg.title === 'string' ? msg.title : '') || 'An app'
       // Claude asks for the guide and the tools as it starts: a call of any kind says it reached Aleph.
-      this.heard.set(app, now())
+      if (isClaudeDesktop(client)) this.claudeHeardAt = now()
       if (msg.method === 'list') return JSON.stringify({ id, result: TOOLS })
       if (msg.method === 'guide') return JSON.stringify({ id, result: GUIDE })
       const answer = await this.call(app, typeof msg.tool === 'string' ? msg.tool : '', (msg.args ?? {}) as Record<string, unknown>)
@@ -337,7 +345,8 @@ export class Connections {
       req.setEncoding('utf8')
       req.on('data', (chunk: string) => (body += chunk))
       req.on('end', () => {
-        const app = typeof req.headers['x-aleph-app'] === 'string' ? req.headers['x-aleph-app'] : 'A script'
+        const said = req.headers['x-aleph-app']
+        const app = (typeof said === 'string' ? connectedAppName(said) : '') || 'A script'
         let args: Record<string, unknown>
         try {
           args = body.trim() === '' ? {} : (JSON.parse(body) as Record<string, unknown>)

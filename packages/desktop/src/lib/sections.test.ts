@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ACTION_CATALOG } from './action-catalog.js'
 import { DIGIT_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, goSection, sectionKeys, shownSections } from './sections.js'
-import { ANCHOR_LABELS, FEATURES_DEFAULT, HOME_BLOCK_ID } from '@aleph/shared'
+import { ANCHOR_LABELS, FEATURES_DEFAULT, HOME_BLOCK_ID, ACTION_CATALOG } from '@aleph/shared'
 
 const ALL_ON = FEATURES_DEFAULT
 

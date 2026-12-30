@@ -10,13 +10,13 @@
 // `$name`, a row an earlier `add` in the same batch named.
 
 import { flattenOrgLabel } from '@aleph/org'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, picksNodes, type At, type FieldValue, type WorkspaceOp, present } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, picksNodes, type At, type FieldValue, type PropertyDefinition, type WorkspaceOp, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import {
   addTag,
   removeTag,
 } from './tag-edits.js'
-import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import { createBlock, setBlockNote } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { addPropertyValue, removePropertyValue } from './block-properties.js'
 import { getOptionsContainer, getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
@@ -36,6 +36,8 @@ import { bringBackRemovedNode, removeValue } from './value-removal.js'
 import { noteCopyTakenOut } from './template-declines.js'
 import { bringBackEmptied } from './taken-rows.js'
 import { placedLine, placeLinkRow } from './link-row-places.js'
+import { undoRepeat } from './task-repeat.js'
+import { formulaFromValue, writeTextOfKind } from './typed-formula.js'
 import { restoreTaskFields, setTaskState } from './task-state.js'
 
 type Db = Ctx['db']
@@ -113,8 +115,21 @@ function clearField(ctx: Ctx, blockId: string, defId: string, asUndo = false): n
   return values.length
 }
 
-/** A value of the field on the block: one more on a multi field, the one value on a single field. */
-export function addFieldValue(ctx: Ctx, blockId: string, field: string, given: FieldValue, named: Map<string, string>, aliases: Readonly<Record<string, string>> = {}): void {
+/** A text value just made: its own block, and the definition of the field it is in. */
+interface TextValue {
+  id: string | null
+  def: PropertyDefinition
+}
+
+/** A value of the field on the block: one more on a multi field, the one value on a single field. A text's own block comes back with its field, null for a pick. */
+export function addFieldValue(
+  ctx: Ctx,
+  blockId: string,
+  field: string,
+  given: FieldValue,
+  named: Map<string, string>,
+  aliases: Readonly<Record<string, string>> = {},
+): TextValue | null {
   const def = definitionNamed(ctx, field)
   let value: string
   let ref: string | null
@@ -140,11 +155,11 @@ export function addFieldValue(ctx: Ctx, blockId: string, field: string, given: F
   } else {
     // Text, or a Date's: its own block, as the field's editor makes it, so a window showing the field draws it.
     if (!def.multi) clearField(ctx, blockId, def.id)
-    addValueBlock(ctx, { id: fieldRowId(blockId, def.id), blockId, propertyId: def.id }, given, def.type)
-    return
+    return { id: addValueBlock(ctx, { id: fieldRowId(blockId, def.id), blockId, propertyId: def.id }, given, def.type).refBlockId, def }
   }
   if (!def.multi) clearField(ctx, blockId, def.id)
   addPropertyValue(ctx, { id: fieldRowId(blockId, def.id), blockId, propertyId: def.id }, value, ref)
+  return null
 }
 
 // --- the ops -------------------------------------------------------------------------
@@ -160,15 +175,21 @@ interface OpRun {
   at: (parent: string, where: At | undefined) => string
 }
 
+/** A value of the field written on `id`: its text read as typed where the op says so (backlog #2282). */
+function writeField(run: OpRun, id: string, field: string, given: FieldValue, typed: boolean): void {
+  const made = addFieldValue(run.ctx, id, field, given, run.named, run.aliases)
+  if (typed && typeof given === 'string' && typeof made?.id === 'string') formulaFromValue(run.ctx, made.id, given, made.def)
+}
+
 function applyAdd(run: OpRun, op: OpOf<'add'>): string {
-  const { ctx, named, aliases, ref, at } = run
+  const { ctx, named, ref, at } = run
   const { db } = ctx
   const parent = ref(op.parent)
   const id = createBlock(ctx, op.text, null, parent, at(parent, op.at), op.id === undefined ? {} : { id: op.id }).block.id
   for (const tag of op.tags ?? []) addTag(ctx, id, tag)
   if (op.note !== undefined) setBlockNote(ctx, id, op.note)
   for (const [field, values] of Object.entries(op.fields ?? {})) {
-    for (const v of Array.isArray(values) ? values : [values]) addFieldValue(ctx, id, field, v, named, aliases)
+    for (const v of Array.isArray(values) ? values : [values]) writeField(run, id, field, v, op.typed === true)
   }
   if (op.query !== undefined) {
     setBlockKind(ctx, id, 'search')
@@ -221,8 +242,20 @@ function applyMove(run: OpRun, op: OpOf<'move'>): string {
   return `moved ${id} under ${to}`
 }
 
+function applyText(run: OpRun, op: OpOf<'text'>): string {
+  const id = run.ref(op.id)
+  const { type, kind } = run.ctx.db.prepare('SELECT type, kind FROM blocks WHERE id = ?').get(id) as { type: string | null; kind: string | null }
+  const after = op.kind === undefined ? kind : op.kind
+  writeTextOfKind(run.ctx, { id, text: op.text, type, kind: { before: kind, after } })
+  return `text of ${id}: ${op.text.slice(0, 60)}`
+}
+
 function applyTask(run: OpRun, op: OpOf<'task'>): string {
   const id = run.ref(op.id)
+  if (op.repeat !== undefined) {
+    undoRepeat(run.ctx, op.repeat)
+    return `task of ${id}: its dates as they were`
+  }
   setTaskState(run.ctx, id, op.state)
   // The undo of a tick: its fields as it found them, and what it put in the Trash out of it.
   if (op.fields !== undefined) restoreTaskFields(run.ctx, op.fields)
@@ -230,11 +263,10 @@ function applyTask(run: OpRun, op: OpOf<'task'>): string {
 }
 
 function applyField(run: OpRun, op: OpOf<'field'>): string {
-  const { ctx, named, aliases, ref } = run
-  const id = ref(op.id)
+  const id = run.ref(op.id)
   const value: FieldValue | undefined = op.ref !== undefined ? { ref: op.ref } : op.value
   if (value === undefined) throw new Error('a field op takes a value or a ref')
-  addFieldValue(ctx, id, op.field, value, named, aliases)
+  writeField(run, id, op.field, value, op.typed === true)
   return `${op.field} of ${id}: ${String(op.value ?? op.ref)}`
 }
 
@@ -302,12 +334,8 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       return applyAdd(run, op)
     case 'move':
       return applyMove(run, op)
-    case 'text': {
-      const id = ref(op.id)
-      const type = db.prepare('SELECT type FROM blocks WHERE id = ?').pluck().get(id) as string | null
-      updateBlock(ctx, id, op.text, type)
-      return `text of ${id}: ${op.text.slice(0, 60)}`
-    }
+    case 'text':
+      return applyText(run, op)
     case 'query':
       return applyQuery(run, op)
     case 'note': {

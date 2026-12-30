@@ -52,6 +52,8 @@ export const PROTECTED_FILES = [
   'scripts/quality/check-dependencies.ts',
   'scripts/quality/scan.ts',
   'scripts/quality/scan-cache.ts',
+  'scripts/quality/push-history.ts',
+  'scripts/quality/push-history-lib.ts',
   'scripts/quality/lint-full.ts',
   'scripts/quality/lint-full-lib.ts',
   '.claude/settings.json',
@@ -59,7 +61,14 @@ export const PROTECTED_FILES = [
 ]
 
 /** Folders whose every file is protected. */
-export const PROTECTED_FOLDERS = ['scripts/quality/eslint-rules/', 'scripts/quality/hooks/', '.claude/hooks/', '.github/workflows/', '.git/hooks/']
+export const PROTECTED_FOLDERS = [
+  'scripts/quality/eslint-rules/',
+  'scripts/quality/hooks/',
+  '.claude/hooks/',
+  '.github/workflows/',
+  '.git/hooks/',
+  '.lefthook/',
+]
 
 /** True when `rel` (a path from the repo root, with `/`) is protected. */
 export function isProtected(rel) {
@@ -199,6 +208,21 @@ function git(words) {
 const MUTATORS = new Set(['mv', 'cp', 'rm', 'tee', 'truncate', 'dd', 'install', 'ln', 'patch', 'unlink', 'rsync', 'ed', 'ex'])
 const GIT_MUTATORS = new Set(['checkout', 'restore', 'apply', 'am', 'stash', 'reset', 'clean', 'rm', 'mv', 'update-index', 'cherry-pick', 'revert'])
 
+/** The setting that moves the commit hooks; git reads a setting's name in any case. */
+const HOOKS_PATH = /^core\.hooksPath$/i
+
+/**
+ * Does a `git config` that names core.hooksPath only read it? The name with no
+ * value after it, `--get` and its kin, or `git config get`; never a form that
+ * writes, unsets or edits, whatever else it holds.
+ */
+function configOnlyReads(args) {
+  if (['set', 'unset', 'edit', 'rename-section', 'remove-section'].includes(args[0] ?? '')) return false
+  if (args.some((a) => /^(-e|--(add|replace-all|unset|unset-all|edit|rename-section|remove-section))$/.test(a))) return false
+  if (args[0] === 'get' || args.some((a) => /^--(get|get-all|get-regexp)$/.test(a))) return true
+  return args.slice(args.findIndex((a) => HOOKS_PATH.test(a)) + 1).every((a) => a.startsWith('-'))
+}
+
 /** Does a word name a protected path (relative to the repo root, or ending in it)? */
 function namesProtected(word) {
   const w = word.replace(/^["']|["']$/g, '').replace(/^\.\//, '')
@@ -232,8 +256,8 @@ export function bashVerdict(command, env = process.env) {
     if (lh >= 0 && ['uninstall', 'reset'].includes(cmd[lh + 1])) return "Uninstalling the git hooks is the user's call."
     const g = git(words)
     if (g !== null) {
-      if (g.options.some((o) => /^core\.hooksPath=/.test(o))) return 'A hooks path of its own skips the commit hooks. Fix what the gate reports.'
-      if (g.sub === 'config' && g.args.some((a) => /^core\.hooksPath$/.test(a)))
+      if (g.options.some((o) => /^core\.hooksPath=/i.test(o))) return 'A hooks path of its own skips the commit hooks. Fix what the gate reports.'
+      if (g.sub === 'config' && g.args.some((a) => HOOKS_PATH.test(a)) && !configOnlyReads(g.args))
         return 'Setting core.hooksPath turns the commit hooks off. Fix what the gate reports.'
       if (['commit', 'push', 'merge', 'rebase', 'cherry-pick', 'am', 'revert', 'pull'].includes(g.sub) && g.args.includes('--no-verify'))
         return '--no-verify skips the commit hooks (lint, type check, knip, dependency-cruiser, jscpd, secrets, the ratchet). A gate in the way gets fixed; if it is wrong, tell the user.'

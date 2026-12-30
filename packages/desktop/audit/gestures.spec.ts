@@ -17,6 +17,7 @@ import { generateNKeysBetween, present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
 import { keyAfterLast } from '../test-support/in-app.js'
 import { invokeIn, openSession, openUrl, saveRun } from './harness.js'
+import { caretReads, caretUnder, clickRow } from './caret.js'
 import { pageSteps, type StepFilter } from './page-steps.js'
 import { measureSharedGestures } from './shared-gestures.js'
 import { endEdit, takeAwayMade, undoOne } from './take-back.js'
@@ -40,50 +41,6 @@ const PEER = process.env['AUDIT_PEER'] !== '0'
  */
 const ONLY_LIST = process.env['AUDIT_ONLY']
 const ONLY: StepFilter | null = ONLY_LIST === undefined ? null : { has: (name) => `,${ONLY_LIST},`.includes(`,${name},`) }
-
-/**
- * The caret at the end of a row in the main outline: the `index`th of the
- * plain rows on screen (-1 the last), plain so the click lands on text, never
- * on a link or a chip that would open something.
- */
-async function clickRow(page: Page, index: number): Promise<void> {
-  // A page opened after a heavy one can take seconds to show its rows at the larger sizes.
-  const deadline = Date.now() + 20_000
-  let box = await plainRow(page, index)
-  while (box === null && Date.now() < deadline) {
-    await page.waitForTimeout(250)
-    box = await plainRow(page, index)
-  }
-  if (box === null) throw new Error('no plain row on screen')
-  await page.mouse.click(box.x, box.y)
-  await page.evaluate(() => {
-    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
-    const el = document.activeElement as HTMLElement
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    range.collapse(false)
-    const sel = inPage(window.getSelection())
-    sel.removeAllRanges()
-    sel.addRange(range)
-  })
-}
-
-/** Where to click the `index`th plain row on screen, or null while there is none. */
-function plainRow(page: Page, index: number): Promise<{ x: number; y: number } | null> {
-  return page.evaluate((i) => {
-    const editors = [...document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id] .block-editor-input[contenteditable="true"]')].filter(e => {
-      const r = e.getBoundingClientRect()
-      const onScreen = r.width > 0 && r.height > 0 && r.left > 260 && r.top > 60 && r.bottom < window.innerHeight - 20
-      // The page's own rows: a reference below them edits its block, but Enter and Tab don't apply there.
-      const own = e.closest('.references-section, .property-table') === null
-      return onScreen && own && e.children.length === 0 && e.textContent.trim().length > 3
-    })
-    const e = i < 0 ? editors.at(i) : editors[i]
-    if (e === undefined) return null
-    const r = e.getBoundingClientRect()
-    return { x: r.left + 3, y: r.top + r.height / 2 }
-  }, index)
-}
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
 
@@ -173,7 +130,7 @@ test('the gestures', async () => {
       },
     })
 
-    // Writing, on the day.
+    const beforeWriting = s.text() // Writing, on the day; its rows go after `restore it`, as FX2's do, so the paste meets the day a probe meets (#1911).
     const onDay = async () => {
       await openUrl(s, `aleph://id/${t.day.id}`)
       await pause(s.page, 1500)
@@ -265,6 +222,7 @@ test('the gestures', async () => {
     await step('restore it', async () => {
       await s.page.locator('.trash-entry').first().getByRole('button', { name: 'Restore' }).click()
     }, { prepare: () => gotoSection(s.page, 'Trash') })
+    await takeAwayMade(s, beforeWriting, "The writing steps' rows")
     // The node the most values name (E22, E39, EA15b part 9), three
     // gestures: its page, which lists its holders in References; End, which
     // on the Mac scrolls the page to its end, through every row of its
@@ -290,12 +248,13 @@ test('the gestures', async () => {
     if (ONLY === null || ONLY.has('type a word in a node many values name')) await endEdit(s)
     // A large write of your own: its saves and the document's log after it (E25). Its rows and
     // FX2's stay on the day for FX2's steps, then go (`takeAwayMade`, backlog #1911).
-    const fx2 = ['paste a thousand rows', 'type = on an empty line', 'type a formula', 'leave a formula', 'a number a formula reads, typed', 'a formula over a thousand rows', 'a number a formula over a thousand rows reads, typed', 'type a name and = on an empty line']
+    const fx2 = ['paste a thousand rows', 'type = on an empty line', 'type a formula', 'leave a formula', 'a number a formula reads, typed', 'a formula over a thousand rows', 'a number a formula over a thousand rows reads, typed']
     const beforePaste = ONLY === null || fx2.some(name => ONLY.has(name)) ? s.text() : null
     await step('paste a thousand rows', async () => {
       const rows = Array.from({ length: 1000 }, (_, i) => `pasted row ${i + 1}`).join('\n')
       await s.app.evaluate(({ clipboard }, text) => clipboard.writeText(text), rows)
       await s.page.keyboard.press('Enter')
+      await caretReads(s.page, '') // a paste before the caret reaches its row joins the row above (#2247)
       await s.page.keyboard.press('Meta+v')
     }, { prepare: onDay, max: 300_000 })
 
@@ -334,12 +293,12 @@ test('the gestures', async () => {
       }
     }
     /** Until the caret's row reads exactly `text`: a paste lands after its key, and a key pressed before then lands first. */
-    const caretIn = (text: string) =>
-      s.page.waitForFunction(t => document.activeElement?.classList.contains('block-editor-input') === true && document.activeElement.textContent === t, text, { timeout: 60_000 })
+    const caretIn = (text: string) => caretReads(s.page, text)
     await step('type = on an empty line', () => s.page.keyboard.type('='), {
       prepare: async () => {
         await onDay()
         await s.page.keyboard.press('Enter')
+        await caretIn('')
         await paste('12\n8\n23')
         await caretIn('23')
         await s.page.keyboard.press('Enter')
@@ -371,12 +330,13 @@ test('the gestures', async () => {
       max: 300_000,
     })
     await step('a number a formula over a thousand rows reads, typed', () => s.page.keyboard.type('5'), { prepare: () => endOfRow('1000') })
-    // A name and = typed on an empty line (backlog #1511), on the day below FX2's last
-    // formula; undone after, so the steps below write the day's file as they did before.
+    if (beforePaste !== null) await takeAwayMade(s, beforePaste, "The thousand rows pasted and FX2's rows")
+    // A name and = typed on an empty line (backlog #1511), on the day once FX2's rows are
+    // gone, so its save writes the day's own file (#1495); undone after, for the steps below.
     const named = 'Audit rent'
     await step('type a name and = on an empty line', () => s.page.keyboard.type('='), {
       prepare: async () => {
-        await s.page.locator('.app-main .formula-rest').last().click()
+        await onDay()
         await s.page.keyboard.press('Meta+ArrowRight')
         await s.page.keyboard.press('Enter')
         await caretIn('')
@@ -394,7 +354,6 @@ test('the gestures', async () => {
       }
       await s.quiet()
     }
-    if (beforePaste !== null) await takeAwayMade(s, beforePaste, "The thousand rows pasted and FX2's rows")
 
     // Picking and pointing (FX3, docs/plans/fx3-picking-and-pointing.md,
     // step 9), on the day, which FX2's rows have left (a formula still on
@@ -423,8 +382,14 @@ test('the gestures', async () => {
         await s.page.keyboard.press('Enter')
         await caretIn('')
         await s.page.keyboard.type(groceries)
+        await caretIn(groceries)
+        // Each key waits for the last one's row: between an Enter and the
+        // caret reaching its new row, a Tab or a paste is dropped
+        // (lib/enter-hold.ts), and on the small copy they came in that wait.
         await s.page.keyboard.press('Enter')
+        await caretIn('')
         await s.page.keyboard.press('Tab')
+        await caretUnder(s.page, groceries)
         await paste('12.40\n8.15\n23.00')
         await caretIn('23.00')
         await s.page.keyboard.press('Enter')
@@ -942,34 +907,70 @@ test('the gestures', async () => {
       }, position)
     })
     await step('the Graph', () => gotoSection(s.page, 'Graph'), { max: 600_000 })
-    // A node near the middle of the screen, read from the scene as drawn (`__graphNow`).
+    // A node near the middle of the screen with one to three lines, read
+    // from the scene as drawn (`__graph`, which reads every node's id first).
+    // The lines keep the gesture the same from run to run: the node nearest
+    // the middle of a whole graph is often a hub, whose drag reads and moves
+    // a thousand lines (#2246).
     const nodeOnScreen = () =>
-      s.page.evaluate(() => {
-        const view = document.querySelector<HTMLElement & { __graphNow?: () => { nodes: Array<{ sx: number; sy: number; sr: number; hidden: boolean }> } }>('.graph-view')
+      s.page.evaluate(async () => {
+        interface Now {
+          nodes: Array<{ id: string; sx: number; sy: number; sr: number; hidden: boolean }>
+          edges: Array<{ source: string; target: string; hidden: boolean }>
+        }
+        const view = document.querySelector<HTMLElement & { __graph?: () => Promise<Now> }>('.graph-view')
         const r = view?.getBoundingClientRect()
-        if (view?.__graphNow === undefined || r === undefined) return null
+        if (view?.__graph === undefined || r === undefined) return null
+        const now = await view.__graph()
+        const lines = new Map<string, number>()
+        for (const e of now.edges) if (!e.hidden) for (const id of [e.source, e.target]) lines.set(id, (lines.get(id) ?? 0) + 1)
         const cx = r.left + r.width / 2
         const cy = r.top + r.height / 2
-        let best: { x: number; y: number } | null = null
+        let best: { x: number; y: number; lines: number } | null = null
         let bestD = Infinity
-        for (const n of view.__graphNow().nodes) {
-          if (n.hidden || n.sr < 2 || n.sx < r.left + 40 || n.sx > r.right - 40 || n.sy < r.top + 40 || n.sy > r.bottom - 40) continue
+        for (const n of now.nodes) {
+          const few = (lines.get(n.id) ?? 0) >= 1 && (lines.get(n.id) ?? 0) <= 3
+          if (n.hidden || !few || n.sr < 2 || n.sx < r.left + 40 || n.sx > r.right - 40 || n.sy < r.top + 40 || n.sy > r.bottom - 40) continue
           const d = Math.hypot(n.sx - cx, n.sy - cy)
           if (d < bestD) {
             bestD = d
-            best = { x: n.sx, y: n.sy }
+            best = { x: n.sx, y: n.sy, lines: lines.get(n.id) ?? 0 }
           }
         }
         return best
       })
-    let node: { x: number; y: number } | null = null
+    // The view rests on the whole graph since #2115, where a node of a few
+    // lines is too small to take: the set-up zooms in, as a person would, to
+    // 0.2, near where the Graph opened before it.
+    const zoomIn = async () => {
+      const box = await s.page.locator('.graph-view').boundingBox()
+      if (box === null) throw new Error('no Graph on screen')
+      const zoom = () => s.page.evaluate(() => document.querySelector<HTMLElement & { __graphNow?: () => { camera: { k: number } } }>('.graph-view')?.__graphNow?.().camera.k ?? 0)
+      await s.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      for (let i = 0; i < 12 && (await zoom()) < 0.2; i++) {
+        await s.page.mouse.wheel(0, -50)
+        await pause(s.page, 100)
+      }
+    }
+    let node: { x: number; y: number; lines: number } | null = null
     await step('drag a node in the Graph', async () => {
       if (node === null) throw new Error('no node on screen')
       await s.page.mouse.move(node.x, node.y)
       await s.page.mouse.down()
       for (let i = 1; i <= 12; i++) await s.page.mouse.move(node.x + i * 15, node.y + i * 6)
       await s.page.mouse.up()
-    }, { prepare: async () => { node = await nodeOnScreen() } })
+    }, {
+      prepare: async () => {
+        // Zoom to fit first, so a view kept from an earlier session can't
+        // change the node: every run frames the same kept places alike.
+        await s.page.getByText('Zoom to fit', { exact: true }).click()
+        await pause(s.page, 3000)
+        await zoomIn()
+        await pause(s.page, 1000)
+        node = await nodeOnScreen()
+        console.log(`[probe] the node dragged has ${String(node?.lines ?? 'no')} lines`)
+      },
+    })
     await step('the local graph, depth 2', async () => {
       if (node === null) throw new Error('no node on screen')
       await s.page.mouse.click(node.x, node.y)

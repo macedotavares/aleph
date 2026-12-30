@@ -22,13 +22,16 @@ const readline = require('node:readline')
 
 const SOCKET = process.env.ALEPH_SOCKET || ''
 const TOKEN = process.env.ALEPH_TOKEN || ''
+// Where Aleph leaves its tools and its guide: beside the socket, unless the entry names the folder (a pipe on Windows has none).
+const FILES = process.env.ALEPH_FILES || path.dirname(SOCKET)
 const PROTOCOL = '2025-06-18'
 const LOG = process.env.ALEPH_MCP_LOG || ''
 const FALLBACK = 'Aleph is an outliner. Every node has an id; read_node shows a node with its child nodes, search finds nodes by their words. Writes reach the workspace at once, each a step its owner can undo in Aleph.'
 
-// The app's name as a row it writes will say it ("Written by Claude").
-const NAMES = { 'claude-ai': 'Claude', 'claude-code': 'Claude Code', cursor: 'Cursor', 'cursor-vscode': 'Cursor', windsurf: 'Windsurf', zed: 'Zed' }
-let app = 'An app'
+// The app's own name and title, as its client gives them. Aleph turns them into the name a row it writes shows
+// ("Written by Claude"): `connectedAppName`, packages/shared/src/origin.ts.
+let app = ''
+let title = ''
 
 function send(message) {
   process.stdout.write(`${JSON.stringify(message)}\n`)
@@ -41,7 +44,7 @@ function ask(request) {
     const conn = net.createConnection(SOCKET)
     let buffer = ''
     conn.setEncoding('utf8')
-    conn.on('connect', () => conn.write(`${JSON.stringify({ id: 1, token: TOKEN, app, ...request })}\n`))
+    conn.on('connect', () => conn.write(`${JSON.stringify({ id: 1, token: TOKEN, app, title, ...request })}\n`))
     conn.on('data', (chunk) => {
       buffer += chunk
       const at = buffer.indexOf('\n')
@@ -69,26 +72,26 @@ function log(entry) {
   }
 }
 
-/** The guide: Aleph's own, the one it left beside its socket when Aleph is closed, or one sentence. */
+/** The guide: Aleph's own, the one it left in its folder when Aleph is closed, or one sentence. */
 async function guide() {
   try {
     return String(await ask({ method: 'guide' }))
   } catch {
     try {
-      return fs.readFileSync(path.join(path.dirname(SOCKET), 'connections-guide.txt'), 'utf8')
+      return fs.readFileSync(path.join(FILES, 'connections-guide.txt'), 'utf8')
     } catch {
       return FALLBACK
     }
   }
 }
 
-/** The tools: Aleph's own list, or the one it left beside its socket when Aleph is closed. */
+/** The tools: Aleph's own list, or the one it left in its folder when Aleph is closed. */
 async function tools() {
   try {
     return await ask({ method: 'list' })
   } catch {
     try {
-      return JSON.parse(fs.readFileSync(path.join(path.dirname(SOCKET), 'connections-tools.json'), 'utf8'))
+      return JSON.parse(fs.readFileSync(path.join(FILES, 'connections-tools.json'), 'utf8'))
     } catch {
       return []
     }
@@ -110,7 +113,8 @@ async function handle(message) {
   switch (method) {
     case 'initialize': {
       const client = (params && params.clientInfo) || {}
-      app = NAMES[client.name] || client.title || client.name || app
+      app = String(client.name || '')
+      title = String(client.title || '')
       entry.client = app
       return reply({
         protocolVersion: (params && params.protocolVersion) || PROTOCOL,

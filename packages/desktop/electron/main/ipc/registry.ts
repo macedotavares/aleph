@@ -445,6 +445,7 @@ const UNCHECKED: Record<string, Handler> = {
         ...(typeof x['fill'] === 'string' ? { fill: x['fill'] } : {}),
         ...(typeof x['unfill'] === 'string' ? { unfill: x['unfill'] } : {}),
       },
+      x['asRecorded'] === true,
     ),
   remove_placement: (c, x) => {
     placementEdits.removePlacement(c, a(x, 'placementId'))

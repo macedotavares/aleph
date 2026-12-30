@@ -239,9 +239,11 @@ export type Unwritten = { all: readonly string[] } | { asked: readonly string[];
 /**
  * The files a reload took from the folder as it found them, recorded as
  * what the folder holds, the index's own record left as it is: the save
- * after the reload records that.
+ * after the reload records that. `owed`: that save has yet to write back what
+ * the reload made, such as a new row's id, so the index is marked with the
+ * record, and an open after a crash between the two writes it (#2155).
  */
-export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileRecord>, gone: Iterable<string>): void {
+export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileRecord>, gone: Iterable<string>, owed = false): void {
   db.transaction(() => {
     const record = statement(
       db,
@@ -251,6 +253,34 @@ export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileReco
     for (const [path, r] of found) record.run(path, r.blob, r.size, r.mtimeMs)
     const forget = statement(db, 'DELETE FROM org_files WHERE path = ?')
     for (const path of gone) forget.run(path)
+    if (owed) markIndexDirty(db)
+  })()
+}
+
+/**
+ * The mark a file last came in with from outside Aleph, and the blob of that
+ * file's text (#1855, docs/plans/outside-edit-merge.md): the base of the next
+ * outside edit that carries the same mark, an editor saving again from its buffer.
+ */
+export interface OutsideMark {
+  mark: string
+  blob: string
+}
+
+/** The mark the file at `path` last came in with from outside Aleph, or undefined for none. */
+export function outsideMarkOf(db: Database, path: string): OutsideMark | undefined {
+  return statement(db, 'SELECT mark, blob FROM org_files_outside WHERE path = ?').get(path) as OutsideMark | undefined
+}
+
+/** Record the marks files came in with from outside Aleph, each over the one its path held. */
+export function recordOutsideMarks(db: Database, marks: ReadonlyMap<string, OutsideMark>): void {
+  if (marks.size === 0) return
+  db.transaction(() => {
+    const upsert = statement(
+      db,
+      'INSERT INTO org_files_outside (path, mark, blob) VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET mark = excluded.mark, blob = excluded.blob',
+    )
+    for (const [path, m] of marks) upsert.run(path, m.mark, m.blob)
   })()
 }
 
@@ -340,10 +370,14 @@ export function takeAhead(db: Database, only?: readonly string[]): string[] {
   })()
 }
 
-/** Forget every file's record: the next open reads the folder. */
-export function forgetOrgFiles(db: Database): void {
+/**
+ * The index is no longer what the files hold, which `wrote` and `gone` say:
+ * the next open builds it again. Every file keeps a record, so that open can
+ * take Aleph's copy of one kept online only by then (#2116).
+ */
+export function rebuildAtNextOpen(db: Database, wrote: ReadonlyMap<string, OrgFileRecord>, gone: Iterable<string>): void {
   db.transaction(() => {
-    db.prepare('DELETE FROM org_files').run()
+    recordFound(db, wrote, gone)
     db.prepare('DELETE FROM org_file_state').run()
   })()
 }

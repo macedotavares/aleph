@@ -72,6 +72,8 @@ import { getCursorOffset, setCursorAt, splitAtCursor } from './editor-dom.js'
 import { formulaCandidates, formulaFields, formulaPreview } from './formula-ipc.js'
 import { workspaceFormulaOptions } from './formula-text.js'
 import { insertInto } from './insert-link.js'
+import { startPickHold, type PickHold } from './pick-hold.js'
+import { afterPause } from './typing-pause.js'
 import { contentToVisibleText } from './render-links.js'
 import { formulaAtQuery, type FormulaAtQuery } from './trigger-query.js'
 
@@ -177,8 +179,11 @@ export class FormulaAssist {
   private sequence = 0
   private highlight = 0
   private previews = new Map<string, FormulaPreview>()
-  private nodeTimer: ReturnType<typeof setTimeout> | null = null
+  private stopNodes: () => void = () => {}
   private previewTimer: ReturnType<typeof setTimeout> | null = null
+  /** An Enter or Tab waiting for the list to answer for what is typed; null with none. */
+  private waiting: PickHold | null = null
+  private heldKey = 'Enter'
   /** Where a `]` typed before the list answered goes, a visible offset; null with none held. */
   private held: number | null = null
   private reading = false
@@ -267,6 +272,8 @@ export class FormulaAssist {
     this.releaseBracket(false)
     if (this.snapshot.picker !== null && ROW_KEYS.has(key)) this.followCaret()
     const picker = this.snapshot.picker
+    const picks = key === 'Enter' || (key === 'Tab' && !shift)
+    if (picks && this.holdPick(key)) return true
     if (picker === null) return false
     if (key === 'ArrowDown' || key === 'ArrowUp') {
       this.move(key === 'ArrowDown' ? 1 : -1)
@@ -276,16 +283,58 @@ export class FormulaAssist {
       this.dismiss()
       return true
     }
-    if ((key === 'Enter' || (key === 'Tab' && !shift)) && picker.rows.length > 0) return this.pick(picker.highlight)
-    if (key === ']' && picker.field) {
-      if (!picker.answered && picker.query !== '') {
-        this.held = this.caretShown
-        return true
-      }
-      const exact = exactField(picker.rows, picker.query)
-      return exact >= 0 && this.pick(exact)
+    if (picks && picker.rows.length > 0) return this.pick(picker.highlight)
+    return key === ']' && picker.field && this.closeBrackets(picker)
+  }
+
+  /** A `]` typed in a field's brackets: picks the property named exactly, held until the list answers. */
+  private closeBrackets(picker: FormulaAssistPicker): boolean {
+    if (!picker.answered && picker.query !== '') {
+      this.held = this.caretShown
+      return true
     }
-    return false
+    const exact = exactField(picker.rows, picker.query)
+    return exact >= 0 && this.pick(exact)
+  }
+
+  /**
+   * Whether the row Enter would take is from a list that hasn't answered for
+   * what is typed (backlog #2176). The functions and words are the window's
+   * own, so one of those highlighted is up to date.
+   */
+  private listBehind(): boolean {
+    // With no list drawn, the key is the row's.
+    const picker = this.snapshot.picker
+    if (this.open === null || picker === null || this.answeredFor === this.askedFor) return false
+    return picker.words === 0 || picker.highlight >= picker.words
+  }
+
+  /**
+   * Keep the key until the list answers (`lib/pick-hold.ts`), then pick from
+   * it: true when it is kept. With nothing to pick then, the key is pressed
+   * again as the row's own.
+   */
+  private holdPick(key: string): boolean {
+    if (!this.listBehind()) return false
+    this.heldKey = key
+    this.waiting ??= startPickHold(() => (this.waiting = null))
+    return true
+  }
+
+  private releaseHeldPick(): void {
+    const waiting = this.waiting
+    if (waiting === null) return
+    this.waiting = null
+    const key = this.heldKey
+    waiting.run(() => {
+      const picker = this.snapshot.picker
+      if (picker !== null && picker.rows.length > 0) {
+        this.pick(picker.highlight)
+        return
+      }
+      this.dismiss()
+      this.host.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }))
+    })
   }
 
   /**
@@ -404,6 +453,7 @@ export class FormulaAssist {
     if (open === null) this.releaseBracket(false, false)
     this.open = open
     if (open === null) {
+      this.waiting?.cancel()
       this.stopCalls()
       this.nodes = []
       this.fields = []
@@ -428,8 +478,7 @@ export class FormulaAssist {
 
   private ask(open: Open, asked: string): void {
     this.askedFor = asked
-    if (this.nodeTimer !== null) clearTimeout(this.nodeTimer)
-    this.nodeTimer = null
+    this.stopNodes()
     const sequence = ++this.sequence
     const answer = (fill: () => void) => {
       // An answer to an older query is dropped.
@@ -438,9 +487,9 @@ export class FormulaAssist {
       this.answeredFor = asked
       this.publish({})
       this.releaseBracket(true)
+      this.releaseHeldPick()
     }
     const send = () => {
-      this.nodeTimer = null
       const call =
         open.field === null
           ? this.calls.candidates({ self: this.self, query: open.query, slot: open.slot, ...(open.tags === true ? { tags: true } : {}) }).then((found) => {
@@ -454,19 +503,20 @@ export class FormulaAssist {
             })
       call.catch(() => {
         // why: the picker keeps the rows it shows; the next key asks again. A held `]` goes in as typed.
-        if (sequence === this.sequence) this.releaseBracket(false)
+        if (sequence !== this.sequence) return
+        this.releaseBracket(false)
+        this.waiting?.cancel()
       })
     }
     // A node's properties are a few reads: asked at once, so a `]` typed on a name finds it.
     if ((open.at && open.query === '') || open.field !== null) send()
-    else this.nodeTimer = setTimeout(send, FORMULA_ASSIST_PAUSE_MS)
+    else this.stopNodes = afterPause(send, FORMULA_ASSIST_PAUSE_MS)
   }
 
   private stopCalls(): void {
     this.sequence++
-    if (this.nodeTimer !== null) clearTimeout(this.nodeTimer)
+    this.stopNodes()
     if (this.previewTimer !== null) clearTimeout(this.previewTimer)
-    this.nodeTimer = null
     this.previewTimer = null
   }
 
@@ -517,7 +567,9 @@ export class FormulaAssist {
   private pickerNow(was: FormulaAssistPicker | null): FormulaAssistPicker | null {
     const open = this.open
     if (open === null) return null
-    const words = open.at || open.slot === null ? [] : wordRows(open.query, open.slot, this.options().separator, this.title)
+    // The name the caret stands in comes first, its letters past the caret too (backlog #1998).
+    const whole = open.field === null ? this.text.slice(open.from, open.end) : open.query
+    const words = open.at || open.slot === null ? [] : wordRows(open.query, whole, open.slot, this.options().separator, this.title)
     const nodes = open.field === null ? inGroups(this.nodes).map(nodeRow) : this.fields.map(fieldRow)
     const rows = [...words, ...nodes]
     const field = open.field !== null
@@ -640,8 +692,8 @@ function askKey(open: Open): string {
   return `${open.at ? '@' : ''}${open.field === null && open.tags === true ? '#' : ''}${placeKey(open)}:${open.query}`
 }
 
-function wordRows(word: string, slot: FormulaSlotShape, separator: ';' | ',', title: boolean): FormulaAssistRow[] {
-  return wordCandidates(word, slot, title).map((c): FormulaAssistRow => {
+function wordRows(word: string, whole: string, slot: FormulaSlotShape, separator: ';' | ',', title: boolean): FormulaAssistRow[] {
+  return wordCandidates(word, slot, title, whole).map((c): FormulaAssistRow => {
     if (c.kind === 'word') {
       const description = title && c.name === 'THIS' ? FORMULA_TITLE_THIS_WORDS : FORMULA_WORD_WORDS[c.name as keyof typeof FORMULA_WORD_WORDS]
       return { kind: 'word', key: `w:${c.name}`, name: c.name, description }

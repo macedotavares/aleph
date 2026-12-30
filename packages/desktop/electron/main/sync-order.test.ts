@@ -2,7 +2,9 @@
 // from each other each add rows, and when the network is back a month's file can arrive before or after the
 // `device.json` that names its version. Both computers end with every row, in their index and in the files,
 // whatever the order, and a later write on either changes none of it. A row trashed on one computer while they were
-// cut off comes back, since a version Aleph wrote that holds it reaches the computer that trashed it (#2019).
+// cut off comes back, since a version Aleph wrote that holds it reaches the computer that trashed it (#2019). An edit
+// made on the other computer to an older copy of a file, which the sync keeps, merges on the writer with what it wrote
+// since (#1855).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,7 +19,8 @@ import { splitWrittenMark } from '@aleph/org'
 import { blobId } from './org-file-state.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { FolderSync } from '../../test-support/folder-sync.js'
-import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { GIT, sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { savedFromOlder } from '../../test-support/older-edit.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -426,4 +429,79 @@ describe('a file held back on the computer that reads it, across a relaunch (#20
       for (const i of [0, 1] as const) expect(timesIn(homeIn(i), row), `${row} once in copy ${String(i)}'s home.org`).toBe(1)
     }
   }, 90_000)
+})
+
+describe('an edit made on the other computer to an older copy of a file (#1855)', () => {
+  let sync: FolderSync | null = null
+  afterEach(() => sync?.stop())
+
+  const RETYPED = 'Typed on the first, retyped in an editor'
+  const SINCE = ['Added on the first since', 'Added again on the first since'] as const
+
+  // The writer saves a row and History cuts a version. The second computer's copy is that version when the writer
+  // adds two rows, which the sync holds back; an editor on the second saves its copy with the row retyped, and the
+  // sync keeps that file over the writer's. With History, the writer merges against the version the edit started
+  // from; with none, it merges against no row and removes nothing.
+  for (const git of [GIT, null] as const) {
+    it(
+      git === null
+        ? 'removes nothing on either computer when the writer keeps no History'
+        : 'keeps the rows the writer added since and the retyped row, on both computers',
+      async () => {
+        const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+        for (const d of dirs) mkdirSync(d, { recursive: true })
+        writeFolderText(dirs[0], ORG)
+        sync = new FolderSync(dirs, 1, root)
+        sync.step()
+        const at = async (name: string, dir: string, withGit: string | null) => {
+          const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1', undefined, undefined, undefined, withGit)
+          s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+          open.push(s)
+          await watchArmed(dir)
+          return s
+        }
+        const homeIn = (i: 0 | 1) => readFileSync(join(dirs[i], 'home.org'), 'utf8')
+        const written = (i: 0 | 1, words: string) => {
+          const { body, mark } = splitWrittenMark(homeIn(i))
+          return body.includes(words) && mark === blobId(body)
+        }
+        const a = await at('a', dirs[0], git)
+        sync.step()
+        sync.start()
+        const b = await at('b', dirs[1], null)
+        typeOn(a, NOTE, 'Typed on the first')
+        await until(() => a.writesFiles() && !b.writesFiles())
+        await until(() => written(0, 'Typed on the first') && homeIn(1) === homeIn(0) && has(b, 'Typed on the first'))
+        await until(() => ctxOf(a).db.prepare("SELECT blob FROM org_files WHERE path = 'home.org'").pluck().get() === splitWrittenMark(homeIn(0)).mark)
+        if (git !== null) {
+          present(ctxOf(a).cutVersion)()
+          await present(ctxOf(a).history).settled()
+        }
+        const older = homeIn(1)
+
+        // The writer adds two rows, and the sync holds its home.org back.
+        sync.held = (path) => path === 'home.org'
+        addOn(a, SINCE[0], 'a1')
+        addOn(a, SINCE[1], 'a2')
+        await until(() => written(0, SINCE[1]) && written(0, SINCE[0]))
+
+        // An editor on the second saves its older copy with the row retyped; the sync keeps it over the writer's.
+        writeFileSync(
+          join(dirs[1], 'home.org'),
+          savedFromOlder(older, (body) => body.replace('* Typed on the first\n', `* ${RETYPED}\n`)),
+        )
+        sync.held = () => false
+        const rows = git === null ? SINCE : [...SINCE, RETYPED]
+        const agreed = () => rows.every((row) => has(a, row) && has(b, row) && homeIn(0).includes(row) && homeIn(1).includes(row))
+        await until(agreed, 30_000).catch(() => undefined)
+        await sleep(2000)
+        for (const s of [a, b]) for (const row of rows) expect(count(s, row), `${row} once in an index`).toBe(1)
+        for (const i of [0, 1] as const) for (const row of rows) expect(timesIn(homeIn(i), row), `${row} once in copy ${String(i)}'s home.org`).toBe(1)
+        // With History the row holds the editor's text alone; with none, it stays in one text or the other.
+        const first = (s: WorkspaceSession) => (git === null ? has(s, 'Typed on the first') || has(s, RETYPED) : !has(s, 'Typed on the first'))
+        for (const s of [a, b]) expect(first(s), 'the first row').toBe(true)
+      },
+      90_000,
+    )
+  }
 })

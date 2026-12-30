@@ -2,7 +2,7 @@
 // the rest of Aleph uses of it.
 
 export { parseFormula, splitFormula, FORMULA_WORDS, LIST_WORDS as FORMULA_LIST_WORDS } from './parse.js'
-export { typedFormula } from './typed.js'
+export { equalsMakesFormula, nameMakesFormula, typedFormula, typedWhole } from './typed.js'
 export { ancestorReadsOf, graphReadsOf, titleReadProblem } from './tree.js'
 export { evaluateFormula, evaluateText, oneValue } from './evaluate.js'
 export { canonicalFormula, displayFormula, formulaOptionsFor, formulaOptionsOfNumbers, FILE_FORMULA_OPTIONS } from './canonical.js'

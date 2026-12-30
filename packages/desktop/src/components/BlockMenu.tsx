@@ -17,6 +17,8 @@ import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
 import { menuKeeps, refreshShareState, takesDelete } from '../hooks/useShareState.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
+import { useRemoveLink } from '../hooks/useRemoveLink.js'
+import { ExportMenu } from './ExportMenu.js'
 import { useMoveTo, useBringBackOn, fromToday } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -180,10 +182,13 @@ export function BlockMenu({
   // Bring back on…'s picker, under the rendering (backlog #128).
   const [bringBackAt, setBringBackAt] = useState<DOMRect | null>(null)
   const editLinkLabel = useEditLinkLabel(editorRef, blockId)
+  const removeLink = useRemoveLink()
   const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
   // The selection the batch picker moves, kept past the menu's close.
   const [batchMove, setBatchMove] = useState<{ anchor: HTMLElement | null; batch: MenuBatch } | null>(null)
   const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
+  // Export…'s four, where the menu stood.
+  const [exportAt, setExportAt] = useState<{ x: number; y: number } | null>(null)
   // The names editor (docs/plans/other-names.md), under the rendering.
   const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
   // The emoji panel for the node's icon, at the rendering.
@@ -259,7 +264,7 @@ export function BlockMenu({
     canDelete: canDelete && takesDelete(blockId),
     // On a row of a multi-selection, Delete takes the whole selection.
     onDelete: batch ? batch.delete : onDelete,
-    deleteAs: batch ? { icon: 'delete' as const, label: `Delete ${batch.blockIds.length} blocks` } : deleteAs,
+    deleteAs: batch ? { icon: 'delete' as const, label: `Delete ${batch.blockIds.length.toLocaleString('en')} nodes` } : deleteAs,
     ...menuActions,
     // None while the Graph is off on this computer (Settings › Features).
     onShowInGraph: features.graph ? showInGraph() : undefined,
@@ -280,6 +285,14 @@ export function BlockMenu({
     onWrap,
     onUnwrap: batch ? undefined : onUnwrap,
     onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
+    onRemoveLink: pill ? () => void removeLink(pill) : undefined,
+    // One node's page: not offered on a multi-selection.
+    onExport: batch
+      ? undefined
+      : () => {
+          const rect = pickerAnchor()?.getBoundingClientRect()
+          setExportAt(at ?? { x: rect?.left ?? 0, y: rect?.bottom ?? 0 })
+        },
     setFieldEntries,
     // Read as the menu opens, and as the palette reads it, as `share` is.
     offers: (id: string) => offers?.(id) !== false && menuKeeps(blockId, id),
@@ -290,7 +303,7 @@ export function BlockMenu({
     const active = document.activeElement
     if (editor === null || active === null || !(editor === active || editor.contains(active))) return []
     const now = { onShowInGraph: features.graph ? showInGraph() : undefined, onShare: batch ? undefined : share() }
-    return blockMenuEntries({ ...entryProps, ...now, onEditLinkLabel: undefined }).flatMap((e) =>
+    return blockMenuEntries({ ...entryProps, ...now, onEditLinkLabel: undefined, onRemoveLink: undefined }).flatMap((e) =>
       e === 'divider' || e.disabled ? [] : [{ id: `row.${e.id}`, name: e.label, group: 'Row' as const, keys: e.keys, run: e.run }],
     )
   })
@@ -320,10 +333,11 @@ export function BlockMenu({
       {viewAnchor && (
         <ViewPanel blockId={blockId} anchorEl={viewAnchor} onClose={() => { setViewAnchor(null) }} />
       )}
+      {exportAt && <ExportMenu x={exportAt.x} y={exportAt.y} blockId={blockId} onClose={() => { setExportAt(null) }} />}
       {labelPill && (
         <LinkLabelEditor
           pill={labelPill}
-          onSave={(label, opts) => { void editLinkLabel(labelPill, label, opts) }}
+          onSave={(label, opts) => editLinkLabel(labelPill, label, opts)}
           onClose={() => { setLabelPill(null) }}
         />
       )}

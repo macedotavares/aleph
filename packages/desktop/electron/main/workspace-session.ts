@@ -57,9 +57,11 @@ import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
 import type { PreferenceStore } from './preferences.js'
 import { HISTORY_REPO, historyBundleDir, WorkspaceHistory } from './history/workspace-history.js'
+import { historyBlobText } from './history/blob-text.js'
+import { reloadAtOpen } from './outside-base.js'
 import { VersionIndexes } from './history/version-indexes.js'
-import { type SessionOpen, ORG_FLUSH_DEBOUNCE_MS, type StartSemanticIndex, type StartSearchRuns, type StartSnapshots, type StartPlaces, type ReloadListener, type OpenWorkspace } from './session/context.js'
-import { assetHold } from './session/asset-hold.js'
+import { type SessionOpen, conflictNote, ORG_FLUSH_DEBOUNCE_MS, type StartSemanticIndex, type StartSearchRuns, type StartSnapshots, type StartPlaces, type ReloadListener, type OpenWorkspace } from './session/context.js'
+import { assetHold, assetsNewSince } from './session/asset-hold.js'
 import { installRole } from './session/role.js'
 import { installServices } from './session/services.js'
 import { installDocument } from './session/document.js'
@@ -164,6 +166,8 @@ export interface WorkspaceSession {
   takeSoon(): void
   /** Why this computer may not tell which attachments nothing names, or null when it may (backlog #1353, `./session/asset-hold.ts`). */
   assetHold(): AssetCleanupHold | null
+  /** After when a file in assets/ is too new to call unused, while other computers share the folder (backlog #1957). */
+  assetsNewSince(): number | null
   /** The person's skip of the wait for the workspace's base: the open goes on now (#1378, `./base-wait.ts`). */
   skipBaseWait(): void
 }
@@ -639,6 +643,12 @@ export function createWorkspaceSession(
       named: s.role.openNamed(s.anotherWrites),
       // A rebuild never runs here (#1420), but on what a job left: no open is handed over twice.
       handOver: jobs !== undefined && builtByJob === null,
+      // A file edited outside Aleph on an older version while it was closed merges with what Aleph wrote since (#1855).
+      older: (kept, marks, last, found, take) =>
+        reloadAtOpen(kept, { marks, last, found }, take, {
+          versionText: (blob) => (gitPath === null ? null : historyBlobText(gitPath, join(dir, HISTORY_REPO), blob)),
+          conflictNote: () => conflictNote(nowDate()),
+        }),
     })
     if (!opened.ok) {
       // What the open put into History is committed, and its repository left to the job.
@@ -680,7 +690,7 @@ export function createWorkspaceSession(
       // why: last-open.json is a diagnostic of the launch's path; without it the workspace opens the same and no user data is lost.
     }
     installServices(s)
-    installDocument(s)
+    const broughtBack = installDocument(s)
     installKept(s)
     installCopies(s)
     installState(s)
@@ -798,11 +808,15 @@ export function createWorkspaceSession(
       history: s.history,
       windowMisses: s.verifying ? join(dir, 'window-change-misses.log') : null,
     }
+    // The rows the rebuild's files missed, back from the record (#2050): the next save writes them.
+    if (broughtBack > 0) s.requestOrgSync()
     // What the other devices wrote since this one last ran, then the role,
     // before the first save (EA13b).
     s.takeFromDevices()
     s.role.tick()
     s.roleDecided = true
+    // A crash leaves this computer holding the role, so the tick takes nothing: a row a take brought without its place is filed here (#2121).
+    if (s.role.writing && s.document?.settleOwed() === true) s.requestOrgSync()
     // The note of a rename's catch-up, as the index lists it, once the role is known (EA15b part 2d).
     s.syncLabelsNote()
     s.startWatching()
@@ -959,6 +973,7 @@ export function createWorkspaceSession(
       current?.takeSoon()
     },
     assetHold: () => (current === null ? 'not-writer' : assetHold(current.role, current.document)),
+    assetsNewSince: () => assetsNewSince(current?.document ?? null),
     skipBaseWait: () => {
       baseWait?.skip()
     },

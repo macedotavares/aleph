@@ -16,8 +16,6 @@ import { insertMember, memberIndex, memberOf, objectAt, removeMember, replaceVal
 export const CONFIG_FILE = 'claude_desktop_config.json'
 /** The file as it was before Aleph's last write, beside it. */
 export const BACKUP_SUFFIX = '.before-aleph'
-/** The name `aleph-mcp.cjs` gives Claude Desktop's calls, whose `clientInfo` says `claude-ai`. */
-export const CLAUDE_APP = 'Claude'
 /** The command's script, by which an entry is told for Aleph's, whatever its name. */
 const SCRIPT = /(^|[\\/])aleph-mcp\.cjs$/
 /** A first try and two starts over, when Claude changes the file meanwhile. */
@@ -28,12 +26,18 @@ const NEW_FILE_MODE = 0o600
 export interface McpEntry {
   command: string
   args: string[]
-  env: { ELECTRON_RUN_AS_NODE: string; ALEPH_SOCKET: string; ALEPH_TOKEN: string }
+  env: { ELECTRON_RUN_AS_NODE: string; ALEPH_SOCKET: string; ALEPH_TOKEN: string; ALEPH_FILES?: string }
 }
 
-/** What an MCP app runs to reach this Aleph: the lines Settings shows to copy, and Claude Desktop's entry, both. */
-export function mcpEntry(exePath: string, scriptPath: string, socketPath: string, token: string): McpEntry {
-  return { command: exePath, args: [scriptPath], env: { ELECTRON_RUN_AS_NODE: '1', ALEPH_SOCKET: socketPath, ALEPH_TOKEN: token } }
+/**
+ * What an MCP app runs to reach this Aleph: the lines Settings shows to copy,
+ * and Claude Desktop's entry, both. The command finds its tools and its guide
+ * in `files`, which the entry names only where the socket's own folder isn't
+ * it (a pipe on Windows has none), so an entry written before stays right.
+ */
+export function mcpEntry(exePath: string, scriptPath: string, socketPath: string, token: string, files: string = dirname(socketPath)): McpEntry {
+  const env = { ELECTRON_RUN_AS_NODE: '1', ALEPH_SOCKET: socketPath, ALEPH_TOKEN: token }
+  return { command: exePath, args: [scriptPath], env: dirname(socketPath) === files ? env : { ...env, ALEPH_FILES: files } }
 }
 
 /** A new entry's name, by the channel: `aleph` for Aleph, `aleph-dev` for Aleph Dev, `aleph-server` for Aleph Server, so no two overwrite each other. */
@@ -108,7 +112,8 @@ function isRight(entry: Plain, own: McpEntry): boolean {
     args[0] === own.args[0] &&
     env['ELECTRON_RUN_AS_NODE'] === '1' &&
     env['ALEPH_SOCKET'] === own.env.ALEPH_SOCKET &&
-    env['ALEPH_TOKEN'] === own.env.ALEPH_TOKEN
+    env['ALEPH_TOKEN'] === own.env.ALEPH_TOKEN &&
+    (own.env.ALEPH_FILES === undefined || env['ALEPH_FILES'] === own.env.ALEPH_FILES)
   )
 }
 

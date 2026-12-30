@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { afterPause } from '../lib/typing-pause.js'
 
 /**
  * `exclude`: a block left out of the results. A row's own link menus pass
@@ -52,7 +53,7 @@ export function useSearchBlocksRead(
         cancelled = true
       }
     }
-    const timer = setTimeout(() => {
+    const off = afterPause(() => {
       void localDataService.searchBlocks(query).then((found) => {
         if (cancelled) return
         setState({ results: keep(found), answeredFor: query })
@@ -60,7 +61,7 @@ export function useSearchBlocksRead(
     }, 150)
     return () => {
       cancelled = true
-      clearTimeout(timer)
+      off()
     }
   }, [query, excluded, recentWhenEmpty])
 

@@ -18,6 +18,7 @@ import { followSharing } from './services/shared-nodes.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
 import { guardDrops } from './lib/drop-guard.js'
+import { answerHandOver } from './lib/hand-over.js'
 import { WINDOW_CONTROLS } from './lib/platform.js'
 // The faces, then the design system's tokens (packages/look).
 import '@aleph/look/faces.css'
@@ -52,6 +53,9 @@ listenForGraphChanges()
 // What the main process says of sharing, heard from the start: it sends the
 // state it holds as the page loads, and asks for nothing (services/shared-nodes.ts).
 followSharing()
+
+// Before the window goes, what its editors have yet to save (lib/hand-over.ts).
+answerHandOver()
 
 // A drag let go where nothing takes it does nothing, in both windows (lib/drop-guard.ts).
 guardDrops(window)

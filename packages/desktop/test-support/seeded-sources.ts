@@ -9,7 +9,10 @@
 // a failing seed fails the same way at every run, so it can be traced.
 //
 // Each device draws from a stream of its own (`actAs`), so what one device
-// draws doesn't depend on how often the other drew before it. The clock is
+// draws doesn't depend on how often the other drew before it. What Loro draws
+// (a peer for each document it makes) comes from a second stream of that
+// device's, so code that opens more or fewer documents moves no draw the walk's
+// moves or a block's id depend on (backlog #2270). The clock is
 // pinned and still, as the join's walk pins it: a UUIDv7 holds its
 // millisecond, so ids repeat only when the clock does.
 
@@ -49,14 +52,15 @@ interface Active {
 
 let active: Active | null = null
 
-/** The next byte of the stream the acting device draws from. */
-function nextBytes(view: Uint8Array): void {
+/** The next bytes of `of`'s stream for the acting device: the app's own, or Loro's beside it. */
+function nextBytes(view: Uint8Array, of: 'app' | 'loro' = 'app'): void {
   const a = active
   if (a === null) throw new Error('no seeded walk is running')
-  let draw = a.streams.get(a.current)
+  const name = of === 'loro' ? `${a.current}/loro` : a.current
+  let draw = a.streams.get(name)
   if (draw === undefined) {
-    draw = words(startOf(a.seed, a.current))
-    a.streams.set(a.current, draw)
+    draw = words(startOf(a.seed, name))
+    a.streams.set(name, draw)
   }
   for (let i = 0; i < view.length; i += 4) {
     const w = draw()
@@ -64,8 +68,14 @@ function nextBytes(view: Uint8Array): void {
   }
 }
 
+/**
+ * Whether Loro asks. Its wasm draws from the same `crypto.getRandomValues` as
+ * the app, so only the caller tells them apart: the glue's import of it.
+ */
+const askedByLoro = (): boolean => /__wbg_getRandomValues\w* \(.*loro_wasm\.js/.test(new Error('who draws').stack ?? '')
+
 function getRandomValues<T extends ArrayBufferView | null>(array: T): T {
-  if (array !== null) nextBytes(new Uint8Array(array.buffer, array.byteOffset, array.byteLength))
+  if (array !== null) nextBytes(new Uint8Array(array.buffer, array.byteOffset, array.byteLength), askedByLoro() ? 'loro' : 'app')
   return array
 }
 

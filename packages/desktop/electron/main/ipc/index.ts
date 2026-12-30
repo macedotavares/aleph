@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { addWorldPlace, nameWhereYouStand } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
-import type { AssetCleanupHold, NameChoice, UnreadFile, WorldPlace } from '@aleph/shared'
+import type { NameChoice, UnreadFile, WorldPlace } from '@aleph/shared'
 import { keepGraph } from '../services/graph-kept.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
@@ -46,7 +46,7 @@ import { DEFAULT_WORKSPACE_SETTINGS,
   type WorkspaceSettings, type WorkspaceRenameResult, IMAGE_EXTENSIONS, present } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { forgetKeptLinkPreview, keepLinkPictureBytes, keepLinkPreview, linkPictureWanted } from '../link-previews-kept.js'
-import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
+import { asWindow, changeSeq, currentWindow, sendChangeSet, sendLongWrite } from './graph-changed.js'
 import { LONG_ROWS, inLine } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
 import { deleteRenderingsSteps } from '../services/delete-rendering.js'
@@ -61,15 +61,18 @@ import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
 import { assetArrived } from '../services/asset-arrival.js'
-import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
+import { assetStorageStats, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets, type AssetJudge } from '../services/assets.js'
+import { attachFiles } from '../services/attach-files.js'
 import { CARD_THUMBS_DIR, keepCardThumb } from '../services/card-thumbs.js'
 import { isProgram } from '../services/asset-program.js'
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import { exportDocument, isExportKind, printPage } from '../export-files.js'
+import { holdLeastWidth } from '../window-floor.js'
 import type { PreferenceStore } from '../preferences.js'
 import { onSettingsTaken, readWorkspaceSettings, updateWorkspaceSettings, workspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
+import { followMenuKeys } from '../menu-keys.js'
 import {
   createWorkspace,
   forgetRecentWorkspace,
@@ -92,10 +95,12 @@ export interface IpcDeps {
   /** Whether this run's sidebar shows Network, which moves the keys the first workspace's tips name. */
   network: boolean
   getWorkspaceStatus: () => WorkspaceStatus
+  /** Every window sends what is typed in it and not yet saved, before the workspace closes under it (../hand-over.ts). */
+  handOver: () => Promise<void>
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
   skipBaseWait: () => void
   /** Why this computer may not tell which attachments nothing names; null when it may (backlog #1353). */
-  assetHold: () => AssetCleanupHold | null
+  assetJudge: () => AssetJudge
   /** The files the load left out that no window has heard of yet (EA12a). */
   takeLeftOut?: () => string[]
   /** The files the session couldn't read that no window has heard of yet (#1362). */
@@ -161,7 +166,9 @@ export function registerIpc(deps: IpcDeps): void {
     return status.status === 'ready' ? status.dir : null
   }
   /** Every window keeps the workspace's settings, quick capture's included: all of them take a change. */
+  const followMenu = (): void => { followMenuKeys(openDir(), deps.preferences?.get().keymap ?? {}) }
   const tellWindows = (settings: WorkspaceSettings): void => {
+    followMenu()
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-settings-changed', settings)
   }
   // Settings another device changed reach every window as they land (EA13c).
@@ -417,12 +424,14 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:take_left_out_files', () => deps.takeLeftOut?.() ?? [])
   handleFromApp('aleph:take_unread_files', () => deps.takeUnread?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
-  handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>
-    { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.refusedData) },
-  )
-  handleFromApp('aleph:create_workspace', (_e, dir: string) =>
-    { createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.network) },
-  )
+  handleFromApp('aleph:open_workspace_dir', async (_e, dir: string) => {
+    await deps.handOver()
+    openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.refusedData)
+  })
+  handleFromApp('aleph:create_workspace', async (_e, dir: string) => {
+    await deps.handOver()
+    createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.network)
+  })
   handleFromApp('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   // The workspace's own settings, in its folder (docs/plans/workspace-settings.md,
   // docs/plans/v2-self-contained-workspace.md). A window reads them as it
@@ -434,6 +443,9 @@ export function registerIpc(deps: IpcDeps): void {
     try {
       const dir = openDir()
       event.returnValue = dir === null ? DEFAULT_WORKSPACE_SETTINGS : readWorkspaceSettings(dir)
+      // A window that boots is on the workspace open now: so is the menu, whose keys it may have held as it reloaded.
+      followMenu()
+      event.sender.setIgnoreMenuShortcuts(false)
     } catch (err) {
       console.error('[ipc] workspace-settings-sync failed:', err)
       event.returnValue = DEFAULT_WORKSPACE_SETTINGS
@@ -462,14 +474,15 @@ export function registerIpc(deps: IpcDeps): void {
     }),
   )
   // Renaming the workspace renames its folder (#1694): in the session's line, after a large write ends.
-  handleFromApp('aleph:rename_workspace', (_e, name: string | null) =>
-    inTurn(() => {
+  handleFromApp('aleph:rename_workspace', async (_e, name: string | null) => {
+    await deps.handOver()
+    return inTurn(() => {
       const result = deps.renameWorkspace(typeof name === 'string' ? name : null)
       const dir = openDir()
       if (dir !== null) tellWindows(readWorkspaceSettings(dir))
       return result
-    }),
-  )
+    })
+  })
   handleFromApp('aleph:forget_recent_workspace', (_e, path: string) =>
     { forgetRecentWorkspace(deps.appDataDir, path) },
   )
@@ -509,7 +522,7 @@ export function registerIpc(deps: IpcDeps): void {
       properties: ['openFile', 'multiSelections'],
     }))
     if (result.canceled) return []
-    return result.filePaths.map(p => copyAssetIntoWorkspace(dir, p))
+    return attachFiles(dir, result.filePaths, sendLongWrite)
   })
   // A page's cover (docs/plans/page-icons-and-covers.md): one picture,
   // copied into assets/ as an attachment is; the renderer sets it.
@@ -524,7 +537,8 @@ export function registerIpc(deps: IpcDeps): void {
     }))
     const path = result.filePaths[0]
     if (result.canceled || path === undefined) return null
-    return copyAssetIntoWorkspace(dir, path)
+    const [saved] = await attachFiles(dir, [path], sendLongWrite)
+    return saved ?? null
   })
   // The Storage section (A3): what assets/ holds, and the one deleter —
   // unused files recomputed at action time and moved to the OS trash.
@@ -533,7 +547,7 @@ export function registerIpc(deps: IpcDeps): void {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
       if (dir === null || ctx === null) return { files: 0, bytes: 0, unused: [], held: null }
-      return assetStorageStats(dir, ctx.db, deps.assetHold())
+      return assetStorageStats(dir, ctx.db, deps.assetJudge())
     }),
   )
   handleFromApp('aleph:trash_unused_assets', (_e, names: string[]) =>
@@ -541,7 +555,7 @@ export function registerIpc(deps: IpcDeps): void {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
       if (dir === null || ctx === null) throw noWorkspace()
-      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), names, deps.assetHold())
+      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), names, deps.assetJudge())
     }),
   )
   handleFromApp('aleph:rename_asset', (_e, relPath: string, newName: string) =>
@@ -584,6 +598,9 @@ export function registerIpc(deps: IpcDeps): void {
     return exportDocument(event.sender, ctx, blockId, kind)
   })
   handleFromApp('aleph:print_page', (event) => printPage(event.sender))
+  handleFromApp('aleph:hold_window_width', (event, width: unknown) => {
+    if (typeof width === 'number' && Number.isFinite(width)) holdLeastWidth(event.sender, width)
+  })
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium and the system draw natively (the sidebar's
@@ -826,6 +843,7 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:set_keymap', (event, keymap: unknown) => {
     const clean = splitKeymap(readKeymap(keymap)).global
     deps.preferences?.set({ keymap: clean })
+    followMenu()
     // Every other window keeps its own copy, read as it loaded: quick
     // capture and a second window take the new keys at once (2026-10-11).
     for (const win of BrowserWindow.getAllWindows()) {
@@ -834,6 +852,7 @@ export function registerIpc(deps: IpcDeps): void {
     // Quick capture's key is a global one, which the main process holds (W2).
     refreshCaptureKey()
   })
+  handleFromApp('aleph:hold_menu_keys', (event, held: unknown) => { event.sender.setIgnoreMenuShortcuts(held === true) })
 
   // Web embeds (MD3, docs/plans/media-figures.md): each site's switch, and a
   // link's preview, read for a card a window shows. They are the workspace's

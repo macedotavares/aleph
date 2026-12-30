@@ -1,10 +1,11 @@
 // The six seeds of the walk apart that failed on 2026-12-24 (backlog #55,
 // `DEVICES_SEEDS=40`, the load check at each round), each shrunk to the
-// fewest moves that still fail. Each case is `it.fails`: it passes while its
-// cause stands, and flips to failing once the cause is fixed, at which point
-// the fix's commit turns it into a plain `it`. Four of them fail on one
-// computer: the walk found them across two, but the cause is in the write
-// itself. Seed by seed, `DEVICES_SEED=<n>` walks one alone in devices.test.ts.
+// fewest moves that still fail. Each case was written as `it.fails`, which
+// passes while its cause stands, and the commit that fixed its cause turned
+// it into a plain `it`. Since #2012 every case is a plain `it`: seed 20's
+// was the last to turn. Four of them fail on one computer: the walk found
+// them across two, but the cause is in the write itself. Seed by seed,
+// `DEVICES_SEED=<n>` walks one alone in devices.test.ts.
 
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'
@@ -148,39 +149,65 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
     )
   }, 60_000)
 
-  // Seed 20. The other computer gives a value node a file link and a
+  // Seed 20 (#2012). The other computer gives a value node a file link and a
   // clipping, and adds a second value to the holder's field, so the holder's
   // values are written again here. `Applier.indexValue` (document/applier.ts)
-  // stores a value the record holds with no label as the node's text,
-  // "Paper [[file:...][paper.pdf]]" (`stripOrgLinks` keeps a file link), where
-  // the computer that wrote it stores '' (a value following its node). Once
-  // the node is renamed there, the label stored here no longer follows the
-  // node: this computer's index reads a label of its own, which its document
-  // doesn't hold.
-  it.fails(
-    "keeps a value's label following its node after the other computer renames the node (seed 20)",
-    async () => {
-      await withDevices(
-        (a, b) => {
-          const holder = row(a, 'A film', HOME)
-          const node = valueNode(a, holder, 'A director')
-          settled(a)
-          exchange([a, b])
-          updateBlock(b.ctx, node, 'Paper [[file:assets/paper-0.pdf][paper.pdf]]', null)
-          clipPassage(b.ctx, node, 'A passage', '(1 . 0.5)', 'assets/paper-0.pdf')
-          valueNode(b, holder, 'Another director')
-          settled(b)
-          exchange([a, b])
-          updateBlock(b.ctx, node, 'A renamed director', null)
-          settled(b)
-          exchange([a, b])
-          expect(differences(documentState(a.doc.store), indexState(a.ctx.db))).toEqual([])
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // writes a value the record holds with no label as the node's text,
+  // "Paper [[file:...][paper.pdf]]", and the rule that stores a following
+  // label empty (`labelIsName`, services/value-labels.ts) left out every name
+  // that holds a link, so the text stayed here where the computer that wrote
+  // it held ''. Once the node was renamed there, the label stored here no
+  // longer followed it. The rule now reads such a name as any other.
+  it("keeps a value's label following its node after the other computer renames the node (seed 20)", async () => {
+    await withDevices(
+      (a, b) => {
+        const holder = row(a, 'A film', HOME)
+        const node = valueNode(a, holder, 'A director')
+        settled(a)
+        exchange([a, b])
+        updateBlock(b.ctx, node, 'Paper [[file:assets/paper-0.pdf][paper.pdf]]', null)
+        clipPassage(b.ctx, node, 'A passage', '(1 . 0.5)', 'assets/paper-0.pdf')
+        valueNode(b, holder, 'Another director')
+        settled(b)
+        exchange([a, b])
+        updateBlock(b.ctx, node, 'A renamed director', null)
+        settled(b)
+        exchange([a, b])
+        expect(differences(documentState(a.doc.store), indexState(a.ctx.db))).toEqual([])
+      },
+      [true, false],
+    )
+  }, 60_000)
+
+  // #2012, the same cause from the picking side. A value picked by the text
+  // of a node named with a file link was stored with that text, on the
+  // computer that picked it and on the one that took it, where a pick of any
+  // other node stores '' (a value following its node). A rename on either
+  // computer then left the old name as a label of the value's own, on both.
+  it('stores a value picked for a node named with a file link as following it on both computers, and a rename leaves no label behind (#2012)', async () => {
+    await withDevices(
+      (a, b) => {
+        const holder = row(a, 'A film', HOME)
+        const paper = row(a, 'Paper [[file:assets/paper-0.pdf][paper.pdf]]', HOME)
+        addPropertyValue(
+          a.ctx,
+          { id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR },
+          'Paper [[file:assets/paper-0.pdf][paper.pdf]]',
+          paper,
+        )
+        settled(a)
+        exchange([a, b])
+        const stored = (d: Device) => d.ctx.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(paper)
+        expect({ a: stored(a), b: stored(b) }).toEqual({ a: [''], b: [''] })
+        updateBlock(b.ctx, paper, 'A renamed paper', null)
+        settled(b)
+        exchange([a, b])
+        expect({ a: stored(a), b: stored(b) }).toEqual({ a: [''], b: [''] })
+        for (const d of [a, b]) expect(differences(documentState(d.doc.store), indexState(d.ctx.db))).toEqual([])
+      },
+      [true, false],
+    )
+  }, 60_000)
 
   // Seed 37. A code block's text links a node deleted for good: a code
   // block's links are no links, so nothing stands in for the node. Turned
@@ -223,29 +250,27 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
   // its node. The shared record keeps the label as the row's own: the take
   // deleted the row's projection when it dropped it (`Applier.project`), and
   // the translator's loop over blocks whose names changed skips a block with
-  // no projection, so the linking row is never read again.
-  it.fails(
-    "reads a row's link again once its node is made again under the link's label (seed 2)",
-    async () => {
-      await withDevices(
-        (a, b) => {
-          const { receipt } = pasteRows(b.ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text: '- A pasted row' })
-          settled(b)
-          exchange([a, b])
-          const pasted = idOf(a, 'A pasted row')
-          const linking = row(a, 'A row', HOME)
-          updateBlock(a.ctx, linking, `[[id:${pasted}][x]] under`, null)
-          settled(a)
-          undoPasteRows(b.ctx, receipt)
-          settled(b)
-          exchange([a, b])
-          // The pasted row is made again on a, named by the link's label.
-          expect(a.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(pasted)).toBe('x')
-          expect(differences(documentState(a.doc.store), indexState(a.ctx.db))).toEqual([])
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // no projection, so the linking row is never read again. A block with no
+  // projection now has every row that links it read again (`linkedBy`,
+  // document/translator.ts).
+  it("reads a row's link again once its node is made again under the link's label (seed 2)", async () => {
+    await withDevices(
+      (a, b) => {
+        const { receipt } = pasteRows(b.ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text: '- A pasted row' })
+        settled(b)
+        exchange([a, b])
+        const pasted = idOf(a, 'A pasted row')
+        const linking = row(a, 'A row', HOME)
+        updateBlock(a.ctx, linking, `[[id:${pasted}][x]] under`, null)
+        settled(a)
+        undoPasteRows(b.ctx, receipt)
+        settled(b)
+        exchange([a, b])
+        // The pasted row is made again on a, named by the link's label.
+        expect(a.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(pasted)).toBe('x')
+        expect(differences(documentState(a.doc.store), indexState(a.ctx.db))).toEqual([])
+      },
+      [true, false],
+    )
+  }, 60_000)
 })

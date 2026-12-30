@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { useDismiss } from '../hooks/useDismiss.js'
+import { useHandOver } from '../hooks/useHandOver.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
-import { useOtherNames, type NameRename } from '../hooks/useOtherNames.js'
+import { useOtherNames, type NamesChange } from '../hooks/useOtherNames.js'
 import { TextInput } from './buttons/TextInput.js'
 import { Button } from './buttons/Button.js'
 
 // "Other names…" (docs/plans/other-names.md): the node's main name, read
 // only, then a line per other name, edited in place, with Make main and ×,
 // and a last line that adds one. Enter saves; Escape or a click elsewhere
-// closes, keeping what was typed. Each change is one undo step.
+// closes, keeping what was typed, and so does the window going. Each change is one undo step.
 export function OtherNamesEditor({
   blockId,
   anchorEl,
@@ -23,7 +24,7 @@ export function OtherNamesEditor({
   trigger?: HTMLElement | null
   onClose: () => void
 }) {
-  const { block, main, names, setNames, addName, makeMain } = useOtherNames(blockId)
+  const { block, main, names, changeNames, makeMain } = useOtherNames(blockId)
   // The lines as typed, one per name; read again whenever the names change.
   const [drafts, setDrafts] = useState<string[]>(names)
   const namesKey = JSON.stringify(names)
@@ -33,49 +34,46 @@ export function OtherNamesEditor({
   const surfaceRef = useRef<HTMLDivElement>(null)
   const focusAdd = useFocusWhenPlaced(addRef)
 
-  /**
-   * What the lines say, against the names: the list to save and the names
-   * renamed in place. `without` leaves one line out.
-   */
-  const typed = (without = -1): { next: string[]; renamed: NameRename[]; changed: boolean } => {
-    const next: string[] = []
-    const renamed: NameRename[] = []
+  /** What the lines say, against the names they were read from. `without` takes one line's name away. */
+  const typed = (without = -1): NamesChange => {
+    const change: NamesChange = { renamed: [], removed: [], added: [] }
     names.forEach((was, i) => {
-      if (i === without) return
-      const now = (drafts[i] ?? was).trim()
-      if (now === '') return
-      next.push(now)
-      if (now !== was) renamed.push({ from: was, to: now })
+      const now = i === without ? '' : (drafts[i] ?? was).trim()
+      if (now === '') change.removed.push(was)
+      else if (now !== was) change.renamed.push({ from: was, to: now })
     })
-    if (adding.trim() !== '') next.push(adding.trim())
-    return { next, renamed, changed: JSON.stringify(next) !== namesKey }
+    if (adding.trim() !== '') change.added.push(adding.trim())
+    return change
   }
 
-  const save = async () => {
-    const { next, renamed, changed } = typed()
-    const added = adding.trim()
+  /** Saves what is typed; null where nothing is. */
+  const send = (without?: number): Promise<void> | null => {
+    const change = typed(without)
     setAdding('')
-    if (!changed) return
-    // Not read yet: there are no lines, so the added name is the only change.
-    if (block === null) await addName(added)
-    else await setNames(next, renamed)
+    return change.renamed.length + change.removed.length + change.added.length > 0 ? changeNames(change) : null
   }
+  const save = async (without?: number) => { await send(without) }
+  // The window going with the caret in a line (backlog #2297). It asks again
+  // until nothing waits, and the names are read back later, so what one state
+  // of the lines says is handed over once.
+  const handed = useRef<string | null>(null)
+  useEffect(() => { handed.current = null }, [drafts])
+  useHandOver(() => {
+    const lines = JSON.stringify([drafts, adding])
+    if (handed.current === lines || (handed.current !== null && adding === '')) return null
+    handed.current = lines
+    return send()
+  })
   const close = () => {
     void save()
     onClose()
   }
   useDismiss(surfaceRef, close, { trigger })
 
-  const removeAt = (i: number) => {
-    const { next, renamed } = typed(i)
-    setAdding('')
-    void setNames(next, renamed)
-  }
   const makeMainAt = async (i: number) => {
-    const { next, renamed, changed } = typed()
     const name = (drafts[i] ?? names[i] ?? '').trim()
     if (name === '') return
-    if (changed) await setNames(next, renamed)
+    await save()
     await makeMain(name)
   }
 
@@ -112,7 +110,7 @@ export function OtherNamesEditor({
               >
                 Make main
               </Button>
-              <RemoveButton title="Remove this name" onClick={() => { removeAt(i) }} />
+              <RemoveButton title="Remove this name" onClick={() => void save(i)} />
             </span>
           </div>
         ))}

@@ -14,6 +14,7 @@ import {
 } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
+import { hurryPauses } from '../lib/typing-pause.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useSearchBlocks, useSearchBlocksRead } from '../hooks/useSearchBlocks.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -866,6 +867,7 @@ function PropertyValueRow({
       ) {
         e.preventDefault()
         setEnterWaits(true)
+        hurryPauses()
         return true
       }
       if (!suggestOpen(row)) return false
@@ -1106,19 +1108,14 @@ function siblingValueFocusable(valueId: string, siblingId: string): HTMLDivEleme
 // text to type. Everything else falls through to the ordinary editable.
 function BooleanValueEditor({ blockId, initialValue }: { blockId: string; initialValue: string }) {
   const [value, setValue] = useState(initialValue)
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // A tick is whole at the click, so it is saved then: a pause before the save lost it to a quit or the pane closing (#2248).
   const handleChange = useCallback((v: string) => {
     setValue(v)
-    if (saveTimer.current) clearTimeout(saveTimer.current)
     // Global once saved: a Boolean a tag maps the box onto ticks or unticks
     // it (T9), on a holder this cell cannot name.
-    saveTimer.current = setTimeout(() => {
-      void localDataService.updateBlock(blockId, v, null).then(() => { bridgeBump() })
-    }, 300)
+    void localDataService.updateBlock(blockId, v, null).then(() => { bridgeBump() })
   }, [blockId])
-
-  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
 
   return (
     <label className="typed-editor typed-editor-boolean">

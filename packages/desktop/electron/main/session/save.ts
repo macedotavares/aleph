@@ -11,19 +11,32 @@ import { type LabelsWritten, type RenderedOrg } from '../org-sync/org-writer.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { graphOwed } from '../services/graph-kept.js'
 import { inWindow, notifyGraphChanged } from '../ipc/graph-changed.js'
+import { mergeBases, staleBases } from '../outside-base.js'
 import {
   EncodedText,
   blobId,
-  forgetOrgFiles,
   holdBack,
   markIndexDirty,
+  outsideMarkOf,
   readIndexZone,
   readOrgFileRecords,
+  rebuildAtNextOpen,
   recordAhead,
   recordOrgFiles,
   type Unwritten,
 } from '../org-file-state.js'
-import { isUnread, landOrgFiles, stageTextsSync, unstage, withChanges, writeOrgFiles, type FolderChanges, type StagedTexts } from '../workspace-folder.js'
+import {
+  isUnread,
+  landOrgFiles,
+  recordOf,
+  stageTextsSync,
+  unstage,
+  withChanges,
+  writeOrgFiles,
+  type FileMark,
+  type FolderChanges,
+  type StagedTexts,
+} from '../workspace-folder.js'
 import { SaveFlight, onThread, type Landing, type SavedText } from '../save-flight.js'
 import { TextParts } from '../org-sync/text-parts.js'
 import { trashRecord, unwrittenAfter } from '../workspace-trash.js'
@@ -817,9 +830,10 @@ export function installSave(s: SessionOpen): void {
       if (s.dirty || s.writer.changed() || s.writer.ahead()) s.save()
       return
     }
-    const changed = s.dirty ? s.outside() : new Map<string, string | null>()
+    const marks = new Map<string, FileMark>()
+    const changed = s.dirty ? s.outside(undefined, undefined, undefined, marks) : new Map<string, string | null>()
     if (changed.size > 0) {
-      mergeAtClose(s, changed)
+      mergeAtClose(s, changed, marks)
       return
     }
     // A write path that forgot to signal still left its rows in the
@@ -832,9 +846,10 @@ export function installSave(s: SessionOpen): void {
     // nothing (#90): the merge takes its edit, as one met before it does.
     if (s.dirty) {
       s.cancel()
-      const met = s.outside()
+      const metMarks = new Map<string, FileMark>()
+      const met = s.outside(undefined, undefined, undefined, metMarks)
       if (met.size > 0) {
-        mergeAtClose(s, met)
+        mergeAtClose(s, met, metMarks)
         return
       }
     }
@@ -851,13 +866,16 @@ export function installSave(s: SessionOpen): void {
 /**
  * At quit and at a switch, with an edit pending and files changed outside
  * Aleph (`changed`): the two merge by heading, the merge is written, and the
- * next open rebuilds from it.
+ * next open rebuilds from it. A file whose mark (`marks`) names an older
+ * version merges with that version as its base (#1855).
  */
-function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>): void {
-  const base = s.last.readAll(readOrgFileRecords(s.db).keys())
+function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>, marks: ReadonlyMap<string, FileMark>): void {
+  const records = readOrgFileRecords(s.db)
+  const base = s.last.readAll(records.keys())
   const theirs = withChanges(base, changed)
   const full = renderFolder(s.db)
-  const merged = mergeOrg(joinFolder(base).text, joinFolder(full.files).text, joinFolder(theirs).text, {
+  const stale = staleBases(marks, records, (path) => outsideMarkOf(s.db, path))
+  const merged = mergeOrg(joinFolder(mergeBases(base, full.files, stale, s.versionText).texts).text, joinFolder(full.files).text, joinFolder(theirs).text, {
     newId: () => newBlockId(),
     conflictNote: conflictNote(nowDate()),
   })
@@ -877,13 +895,16 @@ function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>): void
   // A file the folder couldn't read is never written over (#1345); History keeps the merge whole.
   const writable = new Map([...changes].filter(([path]) => !isUnread(s.unread, path)))
   s.last.unmark(writable.keys())
-  writeOrgFiles(s.folder, s.staging, writable, manifestChanges(s.db, s.folder, writable))
+  const { wrote, gone } = writeOrgFiles(s.folder, s.staging, writable, manifestChanges(s.db, s.folder, writable))
   if (writable.size < changes.size) {
     const left = [...changes.keys()].filter((path) => !writable.has(path))
     console.warn(`[org] not written at the close, since it could not be read: ${left.join(', ')}; History keeps the merge`)
   }
   s.history?.recordSync(changes, 'aleph')
-  // The record goes, so the next open rebuilds from the files.
-  forgetOrgFiles(s.db)
+  // The folder's files as they now stand: the merge's, and those changed outside that it left as they were.
+  const outside = new Map([...changed].filter(([path]) => !writable.has(path)))
+  for (const [path, text] of outside) if (text !== null) wrote.set(path, recordOf(s.folder, path, text))
+  s.last.write(new Map([...outside, ...writable]))
+  rebuildAtNextOpen(s.db, wrote, [...gone, ...[...outside].filter(([, text]) => text === null).map(([path]) => path)])
   s.dirty = false
 }

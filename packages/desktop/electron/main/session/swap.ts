@@ -22,7 +22,7 @@ import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { holdsBack, readIndexZone, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 import { installBesideIndex } from './copies.js'
-import { nameRebuilt } from './document.js'
+import { settleRebuilt } from './document.js'
 
 /** How long the swap of an index built behind the window waits before it asks again whether a large write has ended (EA15b part 3). */
 const SWAP_RETRY_MS = 100
@@ -36,6 +36,8 @@ export function installSwap(s: SessionOpen): void {
       console.error('[org] a save could not land before the index was let go:', err)
     }
     s.cancel()
+    // Every window reads everything again on the next index.
+    s.later = new Set()
     // The document takes what the old index's writes left it.
     s.document?.flush()
     s.writer.uninstall()
@@ -152,8 +154,16 @@ export function installSwap(s: SessionOpen): void {
     } else if (s.dirty) {
       s.saveOrMerge()
     }
-    if (s.stopped) {
+    // Or that save met files the reload refused, and built the index again from them by this load: it stays (#2081).
+    if (s.stopped || s.indexLoad === LOAD_STAMP) {
       removeIndex(s.dir, name)
+      return
+    }
+    // A node renamed meanwhile, its holders' files behind: the swap would read a name they still hold as a label of
+    // your own. The built index goes, and another is built once they are caught up (#2082).
+    if (s.writer.labelsBehind()) {
+      removeIndex(s.dir, name)
+      s.rebuildOwed = true
       return
     }
     const swapStart = performance.now()
@@ -232,7 +242,9 @@ function heldTexts(s: SessionOpen): WorkspaceTexts {
  * what the folder's files hold, it lacks, without the role or with files held
  * back, edits the document holds (`intoIndex`, EA13b). What the kept index
  * held that the built one lacks goes from the record too, unless the document
- * is read into it (#2016, #2031). False when the built index would not open.
+ * is read into it (#2016, #2031). Nothing is missed here: the catch-up read
+ * the kept index's own render, so the built index holds what it held (#2076,
+ * #2050). False when the built index would not open.
  */
 function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropped): boolean {
   s.releaseIndex()
@@ -244,7 +256,7 @@ function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropp
     s.stopped = true
     return false
   }
-  nameRebuilt(s, dropped, !intoIndex)
+  settleRebuilt(s, dropped, !intoIndex)
   return true
 }
 

@@ -223,7 +223,7 @@ test('the menu moves and deletes the whole selection', async () => {
     await text(page, 'Echo').click({ modifiers: ['ControlOrMeta'] })
 
     await rowWithText(page, 'Alpha').click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Move 2 blocks to…' }).click()
+    await page.locator('.block-context-menu-item', { hasText: 'Move 2 nodes to…' }).click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('Charlie')
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Charlie'])
@@ -237,7 +237,7 @@ test('the menu moves and deletes the whole selection', async () => {
     await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
     await text(page, 'Delta').click({ modifiers: ['ControlOrMeta'] })
     await rowWithText(page, 'Delta').click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Delete 2 blocks' }).click()
+    await page.locator('.block-context-menu-item', { hasText: 'Delete 2 nodes' }).click()
     await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
     expect(org(ws.dir)).not.toContain('*** Delta')
 
@@ -270,7 +270,7 @@ test('Delete on a selection takes its empty rows away for good, and one Cmd+Z br
     await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(3)
 
     await rowWithText(page, 'Delta').click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Delete 3 blocks' }).click()
+    await page.locator('.block-context-menu-item', { hasText: 'Delete 3 nodes' }).click()
     await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
     // The row with text goes to the Trash; the blank one goes for good (the answer of 2026-12-01).
     await expect.poll(() => trashText(ws.dir)).toContain('Delta')

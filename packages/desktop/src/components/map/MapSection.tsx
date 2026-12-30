@@ -165,7 +165,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
   const [selected, setSelected] = useState<string | null>(null)
   // Places that share one point, listed by a click on their group (part 3).
   const [listed, setListed] = useState<{ members: readonly MapPin[]; x: number; y: number } | null>(null)
-  // A place of the world the search picked, marked until it's added or another is picked (part 4).
+  // A place of the world the search picked, marked until it's added, let go, or another place is picked (part 4).
   const [marked, setMarked] = useState<WorldPlace | null>(null)
   const [adding, setAdding] = useState(false)
   // The web out of reach while the map draws from it (part 5).
@@ -226,9 +226,10 @@ export default function MapSection({ shown }: { shown: boolean }) {
       ensureReach(instance)
       setLoading(false)
     })
-    // A click on the map, off every pin, lets the selected one go, and a list close.
+    // A click on the map, off every pin, lets the selected one go, and the world's mark, and a list close.
     instance.on('click', () => {
       setSelected(null)
+      setMarked(null)
       setListed(null)
     })
     instance.on('movestart', () => { setListed(null) })
@@ -323,6 +324,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
 
   const select = useCallback(
     (id: string) => {
+      setMarked(null)
       setSelected(id)
       void openFromMap(id)
     },
@@ -350,7 +352,6 @@ export default function MapSection({ shown }: { shown: boolean }) {
     (pick: Picked) => {
       if (map === null) return
       if (pick.kind === 'yours') {
-        setMarked(null)
         flyTo(pick.pin.lat, pick.pin.lon, Math.max(map.getZoom(), 13))
         select(pick.pin.id)
         return
@@ -385,7 +386,6 @@ export default function MapSection({ shown }: { shown: boolean }) {
           null,
         )
       }
-      setMarked(null)
       select(added.id)
     } catch (err) {
       // why: the toast below tells the person.
@@ -413,9 +413,9 @@ export default function MapSection({ shown }: { shown: boolean }) {
           onClose={() => { setListed(null) }}
         />
       )}
-      {map !== null && !loading && marked !== null && <WorldMark map={map} place={marked} adding={adding} onAdd={() => void add()} />}
+      {map !== null && !loading && marked !== null && <WorldMark map={map} place={marked} shown={shown} adding={adding} onAdd={() => void add()} onClose={() => { setMarked(null) }} />}
       {map !== null && !loading && pins !== null && settings !== null && (
-        <MapSearch pins={pins} world={settings.world} near={near} onAnswerWorld={(world) => void setSettings({ world })} onPick={picked} />
+        <MapSearch shown={shown} pins={pins} world={settings.world} near={near} onAnswerWorld={(world) => void setSettings({ world })} onPick={picked} onClear={() => { setMarked(null) }} />
       )}
       {detail === 'unasked' && !loading && <MapAsk onAnswer={(next) => void setSettings({ detail: next })} />}
       {detail !== null && detail !== 'unasked' && !loading && pins !== null && pins.length === 0 && (

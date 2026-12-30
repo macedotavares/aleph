@@ -53,12 +53,13 @@ const documentDir = () => join(root, '.aleph', 'document')
 const packPath = (version: string, pack: number) => join(documentDir(), version, `pack-${String(pack).padStart(2, '0')}.loro`)
 
 /** A base of 64 packs written as the writer writes one, each pack holding a bucket of its own, of the lineage `seed` seeded at `seededAt`. */
-function writeBase(version: string, seed = '11', seededAt = 1000): BaseManifest {
+function writeBase(version: string, seed = '11', seededAt = 1000, taken: ReadonlySet<string> | null = null): BaseManifest {
   folder.beginBase(version)
   const sizes: number[] = []
   for (let p = 0; p < PACKS; p++) sizes.push(folder.writePack(version, p, [[p * PACKS, new Uint8Array([1, 2, 3, p])]]))
   const manifest: BaseManifest = { version, buckets: PACKS * PACKS, packs: PACKS, made: 0, by: 'device-a', logs: {}, sizes, seed, seededAt }
-  folder.finishBase(manifest)
+  if (taken !== null) manifest.made = Date.UTC(Number(version.slice(0, 4)), Number(version.slice(4, 6)) - 1, Number(version.slice(6, 8)))
+  folder.finishBase(manifest, taken)
   return manifest
 }
 
@@ -154,6 +155,55 @@ describe('finishBase', () => {
     expect(existsSync(join(documentDir(), newer.version))).toBe(false)
     expect(readdirSync(documentDir())).toEqual([older.version])
   })
+
+  it('keeps a base of its lineage this computer has not taken from, whole or kept online only, until it has (#2244)', () => {
+    const theirs = writeBase('20261101T000000Z-bbbbbbbb')
+    evict(packPath(theirs.version, 3), 'Nextcloud')
+    const first = writeBase('20261201T000000Z-aaaaaaaa', '11', 1000, new Set())
+    expect(readdirSync(documentDir()).sort()).toEqual([theirs.version, first.version])
+    const second = writeBase('20270101T000000Z-aaaaaaaa', '11', 1000, new Set([first.version]))
+    expect(readdirSync(documentDir()).sort()).toEqual([theirs.version, second.version])
+    download(packPath(theirs.version, 3))
+    const third = writeBase('20270201T000000Z-aaaaaaaa', '11', 1000, new Set([theirs.version, second.version]))
+    expect(readdirSync(documentDir())).toEqual([third.version])
+  })
+
+  it('keeps one still arriving for as long as a log is kept, and removes one from before the sizes at once (#2244)', () => {
+    const arriving = (version: string, manifest: object | null) => {
+      mkdirSync(join(documentDir(), version), { recursive: true })
+      writeFileSync(packPath(version, 0), 'a pack')
+      if (manifest !== null)
+        writeFileSync(join(documentDir(), version, 'manifest.json'), JSON.stringify({ version, packs: PACKS, seed: '11', seededAt: 1000, ...manifest }))
+    }
+    arriving('20261101T000000Z-bbbbbbbb', null)
+    arriving('20261102T000000Z-bbbbbbbb', { sizes: Array<number>(PACKS).fill(9) })
+    arriving('20261103T000000Z-bbbbbbbb', {})
+    const first = writeBase('20261201T000000Z-aaaaaaaa', '11', 1000, new Set())
+    expect(readdirSync(documentDir()).sort()).toEqual(['20261101T000000Z-bbbbbbbb', '20261102T000000Z-bbbbbbbb', first.version])
+    const second = writeBase('20270215T000000Z-aaaaaaaa', '11', 1000, new Set([first.version]))
+    expect(readdirSync(documentDir())).toEqual([second.version])
+  })
+})
+
+describe('nextBase (#2244)', () => {
+  it('names the newest whole base of the lineage that is not known, and asks for one kept online only', async () => {
+    const older = writeBase('20261101T000000Z-bbbbbbbb')
+    const newer = writeBase('20261201T000000Z-aaaaaaaa', '11', 1000, new Set())
+    const known = new Set<string>()
+    expect(folder.nextBase('11', known)).toEqual(newer)
+    expect(folder.nextBase('22', known), 'another lineage').toBeNull()
+    known.add(newer.version)
+    expect(folder.nextBase('11', known)).toEqual(older)
+    const pack = packPath(older.version, 5)
+    evict(pack)
+    expect(folder.nextBase('11', known)).toBeNull()
+    expect(folder.wholeBase(older.version)).toBeNull()
+    await aTurn()
+    expect(vi.mocked(askCloudForFile).mock.calls.flat()).toContain(pack)
+    download(pack)
+    known.add(older.version)
+    expect(folder.nextBase('11', known)).toBeNull()
+  })
 })
 
 describe('a base a sync service keeps online only (#1392)', () => {
@@ -230,7 +280,7 @@ describe('device files and logs a sync service keeps online only (#1392)', () =>
       folder.append([[3, new Uint8Array([1])]], today, zone, '7')
       const { path, day } = folder.logFile(today, zone)
       evict(path, service)
-      expect(folder.logs()).toEqual([{ day, path, size: 0, mtime: 0, away: code }])
+      expect(folder.logs()).toEqual([{ day, path, size: 0, mtime: 0, changedHere: 0, away: code }])
       folder.removeLog(path)
       expect(existsSync(placeholderOf(path, service))).toBe(false)
       expect(folder.logs()).toEqual([])
@@ -241,9 +291,9 @@ describe('device files and logs a sync service keeps online only (#1392)', () =>
     folder.append([[3, new Uint8Array([1])]], today, zone, '7')
     const { path, day } = folder.logFile(today, zone)
     makeDataless(path)
-    const { size, mtime } = folder.logFile(today, zone)
+    const { size, mtime, changedHere } = folder.logFile(today, zone)
     expect(size).toBeGreaterThan(0)
-    expect(folder.logs()).toEqual([{ day, path, size, mtime, away: ONLINE_ONLY_CODE }])
+    expect(folder.logs()).toEqual([{ day, path, size, mtime, changedHere, away: ONLINE_ONLY_CODE }])
     expect(downloadReads(path)).toBe(0)
   })
 })

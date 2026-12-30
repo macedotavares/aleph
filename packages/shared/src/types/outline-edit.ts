@@ -6,7 +6,7 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
-import type { BlockKind, BlockWithPlacement, RemovedRow, TaskState, TaskStateChange } from './block.js'
+import type { BlockKind, BlockWithPlacement, Placement, RemovedRow, TaskState, TaskStateChange } from './block.js'
 import type { RowFacts } from './row-facts.js'
 import type { SearchQuery } from './search.js'
 import type { SetFieldReceipt, SetFieldRequest } from './selection-writes.js'
@@ -290,6 +290,27 @@ export interface UnwrapOp {
 }
 
 /**
+ * A wrapper a move left with no rows of its own, turned back into a clone of
+ * its node by the move itself (`unwrapEmptied`, clones.ts): the wrapper's
+ * placement, the node's placement made in its slot, and the wrapper as it
+ * was when it went for good (`removed`, null when it went to the trash).
+ * What its undo needs, as an `UnwrapOp`'s undo has it: the step keeps it as
+ * a `convertToClone` command after the move's.
+ */
+export interface Unwrapped {
+  placementId: string
+  wrapperId: string
+  canonicalId: string
+  newPlacementId: string
+  removed: RemovedRow | null
+}
+
+/** A placement moved (`move_placement`), with the wrapper the move left empty and turned back into its node's clone. */
+export interface MovedPlacement extends Placement {
+  unwrapped?: Unwrapped
+}
+
+/**
  * A Template row a calendar node draws from no block, made its copy
  * (docs/plans/calendar-tags.md, part 3): the row `sourceId` of the Template
  * of the tag `nodeId`'s level gives it, written under `parentId` (the node,
@@ -365,7 +386,8 @@ export interface FieldOp {
  * backlog #1837), or null.
  */
 export interface OutlineEditAnswer {
-  receipts: Array<TaskStateChange | RemovedRow | RelabelReceipt | SetFieldReceipt | null>
+  /** A move's is the wrapper it left empty and turned back into its node's clone (`Unwrapped`), when no unwrap op of the edit names that wrapper. */
+  receipts: Array<TaskStateChange | RemovedRow | RelabelReceipt | SetFieldReceipt | Unwrapped | null>
 }
 
 /**
@@ -380,4 +402,10 @@ export function textOpLabels(receipt: OutlineEditAnswer['receipts'][number] | un
 /** One gesture's ops, applied in order and as one. */
 export interface OutlineEdit {
   ops: OutlineOp[]
+  /**
+   * An undo or a redo of a step, replayed: it does what the step recorded and
+   * no more, so a move turns no wrapper it empties back into a clone (the
+   * step holds that as an op of its own when the gesture did it).
+   */
+  asRecorded?: true
 }

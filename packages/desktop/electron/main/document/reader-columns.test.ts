@@ -85,6 +85,7 @@ const DERIVED: Record<string, string> = {
   org_file_state: "the load's record of each file",
   org_files: "the writer's copy of each file",
   org_files_ahead: 'a queue of files to write',
+  org_files_outside: 'the mark each file last came in with from outside Aleph',
   org_unwritten: 'a queue of rows to write',
   pin_changes: 'a queue of Map pin changes',
   place_notes: 'the Map, derived from the rows made in a place',

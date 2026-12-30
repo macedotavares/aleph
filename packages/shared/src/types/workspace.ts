@@ -138,6 +138,8 @@ export interface WorkspaceReload {
   at: number
   /** The reload is a version of History's: this computer writes the files (EA13c). */
   versioned: boolean
+  /** A file's edit began from a version History doesn't hold, so the merge removed nothing (#1855). */
+  baseMissing: boolean
 }
 
 /** A file or folder the session couldn't read (#1362): `path` as `s.unread` holds it ('' is the workspace folder), and the system's error code. */

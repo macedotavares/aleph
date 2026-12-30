@@ -62,7 +62,17 @@ export async function restoreSharedVersion(ctx: Ctx, version: string, pageId: st
   const { node, port } = keeperOf(ctx, pageId)
   const texts = await port.restore(node, version, subtreeIds(ctx.db, pageId))
   if (texts === null) throw AppError.notFound(NOT_HERE)
-  return { blocks: texts.map(({ id }) => id), parents: [], before: {}, after: {}, restored: texts.length, copied: 0, shared: { node, texts } }
+  return {
+    blocks: texts.map(({ id }) => id),
+    parents: [],
+    before: {},
+    after: {},
+    restored: texts.length,
+    copied: 0,
+    unfiled: [],
+    left: [],
+    shared: { node, texts },
+  }
 }
 
 /** Undo or redo of a shared node's Restore: this person's texts, with what others typed since left where it is. */

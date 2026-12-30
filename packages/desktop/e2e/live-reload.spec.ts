@@ -13,6 +13,9 @@ import { editorOf } from './rows.js'
 import { writtenValues } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
+import { savedFromOlder } from '../test-support/older-edit.js'
+import { splitWrittenMark, writtenMarkLine } from '@aleph/org'
+import { blobId } from '../electron/main/org-file-state.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const { drawer, heading } = madeAt(STAMP)
@@ -545,6 +548,78 @@ ${drawer(SECOND)}`)
     // The save after the reload writes the name in as the line's label.
     await expect.poll(() => readFileSync(org, 'utf8')).toContain(`** [[id:${FIRST}][First row]]\n`)
     expect(readFileSync(org, 'utf8')).not.toContain(`[[id:${FIRST}]]\n`)
+  } finally {
+    await ws.close()
+  }
+})
+
+// An edit made outside Aleph on an older version of the file (#1855, docs/plans/outside-edit-merge.md): an editor
+// saves a copy it read before Aleph wrote the rows typed since, its written mark naming that older version. The reload
+// merges with that version from History as its base, so the rows typed since stay; with a version History doesn't
+// keep, nothing is removed and the toast says why.
+/** Whether home.org holds `words`, written by Aleph: its mark names its text. */
+const writtenWith = (org: string, words: string) => {
+  const { body, mark } = splitWrittenMark(readFileSync(org, 'utf8'))
+  return body.includes(words) && mark === blobId(body)
+}
+
+/** The file as Aleph wrote it with "First row, typed", History's version cut by leaving the row, and two rows typed in Aleph since. */
+async function olderAndTwoRows(ws: Workspace, org: string): Promise<string> {
+  const { page } = ws
+  await gotoSection(page, 'Notebook')
+  await editorOf(page, FIRST).click()
+  await page.keyboard.press(lineEndKey)
+  await page.keyboard.type(', typed')
+  // Leaving the row cuts History's version of the file.
+  await editorOf(page, SECOND).click()
+  await expect.poll(() => writtenWith(org, 'First row, typed'), { timeout: 10_000 }).toBe(true)
+  const older = readFileSync(org, 'utf8')
+  await page.keyboard.press(lineEndKey)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Oat milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Bread')
+  await editorOf(page, FIRST).click()
+  await expect.poll(() => writtenWith(org, '* Bread\n') && writtenWith(org, '* Oat milk\n'), { timeout: 10_000 }).toBe(true)
+  return older
+}
+
+const rowWith = (page: Page, text: string) => page.locator('.app-main .block-editor-input', { hasText: new RegExp(`^${text}$`, 'u') })
+
+test('an edit saved from an older version of the file keeps the rows typed in Aleph since, and takes the edit', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  // Home's file, where its rows are level-1 headings (EA12a).
+  const org = join(ws.dir, 'home.org')
+  try {
+    const older = await olderAndTwoRows(ws, org)
+    writeFileSync(org, savedFromOlder(older, (body) => body.replace('* Second row\n', '* Second row, retyped in an editor\n')))
+    await expect(editorOf(page, SECOND)).toHaveText('Second row, retyped in an editor')
+    await expect(rowWith(page, 'Oat milk')).toHaveCount(1)
+    await expect(rowWith(page, 'Bread')).toHaveCount(1)
+    await expect(page.locator('.toast .toast-text')).toHaveText(/^Updated from the file/u)
+    await expect(page.locator('.toast .toast-text')).not.toContainText('History')
+    await expect.poll(() => writtenWith(org, '* Second row, retyped in an editor\n') && writtenWith(org, '* Bread\n')).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('an edit saved from a version History doesn’t keep removes nothing, and the toast says why', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  try {
+    const older = await olderAndTwoRows(ws, org)
+    // A mark naming a version History never kept, and a heading the editor added at the end.
+    const { body } = splitWrittenMark(older)
+    writeFileSync(org, `${body}* Written in an editor\n${writtenMarkLine('0'.repeat(40))}`)
+    await expect(rowWith(page, 'Written in an editor')).toHaveCount(1)
+    await expect(page.locator('.toast .toast-text')).toHaveText(
+      /^Updated from the file.*\. The file was edited from an older version that History doesn’t keep, so no node was removed\.$/u,
+    )
+    for (const text of ['First row, typed', 'Second row', 'Oat milk', 'Bread']) await expect(rowWith(page, text)).toHaveCount(1)
+    await expect.poll(() => writtenWith(org, '* Written in an editor\n') && writtenWith(org, '* Bread\n')).toBe(true)
   } finally {
     await ws.close()
   }

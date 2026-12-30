@@ -68,7 +68,9 @@ import { workspaceIndexDir } from './workspace-index.js'
 import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
 import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 import { installAudit } from './audit.js'
-import { setAppPage } from './app-page.js'
+import { isAppPage, setAppPage } from './app-page.js'
+import { createHandOver, handOverBeforeClose } from './hand-over.js'
+import { onFromApp } from './ipc/guard.js'
 import { guardWindows } from './window-guard.js'
 import { watchPageEnds } from './page-ends.js'
 import { appName, readBundleMeta, refusedChannelsData } from './channel.js'
@@ -103,6 +105,18 @@ setAppPage(RENDERER_DEV_URL ?? pathToFileURL(RENDERER_FILE).href)
 guardWindows()
 
 let session: WorkspaceSession | null = null
+
+// What is typed and not yet sent, asked of the windows before they go (backlog #2248, ./hand-over.ts).
+const handOver = createHandOver()
+onFromApp('aleph:handed-over', (_event, id: number) => {
+  handOver.answered(id)
+})
+
+/** Every window on Aleph's page hands over; one showing another page (a page being kept, the stopped page) holds nothing typed. */
+function windowsHandOver(): Promise<void> {
+  const pages = BrowserWindow.getAllWindows().map((w) => w.webContents)
+  return handOver.ask(pages.filter((page) => isAppPage(page.getURL())))
+}
 
 // A window whose page process ends loads its page again, and stops on a plain
 // page when it ends three times in a minute (backlog #1822, ./page-ends.ts).
@@ -166,7 +180,7 @@ function reopenWorkspace(open: (s: WorkspaceSession) => void): void {
   startWindowsOver()
 }
 
-/** Every window starts over on the workspace open now, after the call that asked returns, so its answer still arrives. */
+/** Every window starts over on the workspace open now, after the call that asked returns, so its answer still arrives. What they hold was handed over first. */
 function startWindowsOver(): void {
   setImmediate(() => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()
@@ -318,6 +332,9 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
       }, delay)
     })
   }
+
+  // What was typed goes before the window does; at a quit it has gone already.
+  handOverBeforeClose(win, handOver, () => quitReady)
 
   // Another window loads at `#window`: it opens on Today and keeps no tabs,
   // as it keeps no size (`lib/kept-tabs.ts`, backlog #141).
@@ -509,7 +526,9 @@ function bootstrap(): void {
     () => startSaveBytes(path.join(__dirname, 'save-bytes-worker.js')),
     tellWindowsUnread,
     // The workspace followed its folder, renamed or moved beside itself (#1694): the windows start over on it, as after a switch.
-    startWindowsOver,
+    () => {
+      void windowsHandOver().then(startWindowsOver)
+    },
   )
   session = current
   startUpdates(preferences)
@@ -588,10 +607,11 @@ function bootstrap(): void {
     network: sharingOn(app.getName(), process.env),
     preferences,
     getWorkspaceStatus: () => current.getStatus(),
+    handOver: windowsHandOver,
     skipBaseWait: () => {
       current.skipBaseWait()
     },
-    assetHold: () => current.assetHold(),
+    assetJudge: () => ({ held: current.assetHold(), newSince: current.assetsNewSince() }),
     takeLeftOut: () => current.takeLeftOut(),
     takeUnread: () => current.takeUnread(),
     getWorkspaceDir: () => current.getFolder(),
@@ -706,8 +726,10 @@ void app.whenReady().then(async () => {
   })
   buildAppMenu({
     rebuildIndex: () => {
-      reopenWorkspace((s) => {
-        s.open(s.getStatus(), { rebuild: true })
+      void windowsHandOver().then(() => {
+        reopenWorkspace((s) => {
+          s.open(s.getStatus(), { rebuild: true })
+        })
       })
     },
     openSettings: () => {
@@ -786,7 +808,8 @@ void app.whenReady().then(async () => {
   })
 })
 
-// One last synchronous write before exit, so the final second of edits is not
+// The windows hand over what was just typed (./hand-over.ts). Then
+// one last synchronous write before exit, so the final second of edits is not
 // lost to the debounce; then the phone's snapshot runs its searches again for
 // it, the app hidden and the quit held for them at most 2 s (M2); then the
 // index closes and the file is let go. A second Cmd+Q waits for the first.
@@ -809,8 +832,10 @@ app.on('before-quit', (event) => {
   // The Mac hides the app; elsewhere each window goes.
   if (IS_MAC) app.hide()
   else for (const win of BrowserWindow.getAllWindows()) win.hide()
-  // The shared nodes first: what they hold for the index is written while the workspace is still open.
-  void stopSharing()
+  // What the windows hold typed first, then the shared nodes: what they hold for the index is written while the
+  // workspace is still open.
+  void windowsHandOver()
+    .then(() => stopSharing())
     .then(() => session?.quit(SNAPSHOT_QUIT_WAIT_MS))
     .catch((err: unknown) => {
       console.error('[org] the quit could not close the workspace:', err)

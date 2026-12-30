@@ -7,7 +7,7 @@ import { useShownText } from '../hooks/useShownText.js'
 import { ContextMenu } from './ContextMenu.js'
 import { Icon } from './Icon.js'
 import { nodeIconMark } from './NodeIcon.js'
-import { useNodeIcon } from '../contexts/NodeIconsContext.js'
+import { useNameId, useNodeIcon } from '../contexts/NodeIconsContext.js'
 import { SECTION_ICON_BEARING, SectionIcon } from './SectionIcon.js'
 import { anchorSection } from '../lib/sections.js'
 import type { Section } from '../contexts/NavigationContext.js'
@@ -131,7 +131,9 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
  * draws its node's icon before its name (`node`).
  */
 export function CrumbItem({ label, onClick, section, node, absent = false, named = false }: { label: string; onClick?: () => void; section?: Section | null; node?: string; absent?: boolean; named?: boolean }) {
-  const icon = useNodeIcon(section ? undefined : node)
+  const own = section ? undefined : node
+  const icon = useNodeIcon(own)
+  const nameId = useNameId(own)
   const shown = section
     ? named
       ? <><SectionIcon section={section} /><span className="crumb-name">{label}</span></>
@@ -142,7 +144,7 @@ export function CrumbItem({ label, onClick, section, node, absent = false, named
   // up with its row's first letter (outliner.css).
   const style = section ? ({ '--icon-bearing': SECTION_ICON_BEARING[section] } as CSSProperties) : undefined
   return (
-    <span className="crumb-segment">
+    <span className="crumb-segment" data-name-id={nameId}>
       {onClick ? (
         <button className={`crumb${modifiers}`} style={style} onClick={onClick} title={label}>{shown}</button>
       ) : (

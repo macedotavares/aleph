@@ -12,6 +12,7 @@ import { keptTaking, markTaking, refusedTaking } from '../services/take-away.js'
 import { EncodedText, markIndexDirty, readOrgFileRecords } from '../org-file-state.js'
 import { trashRecord } from '../workspace-trash.js'
 import { readAheadIfAny } from '../open-workspace.js'
+import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { PhoneCaptures } from '../phone-captures.js'
 import { fetchKeptOnline, keptOnline } from '../workspace-folder.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen, UNREAD_FIRST_MS } from './context.js'
@@ -297,7 +298,7 @@ export function installState(s: SessionOpen): void {
     s.captures.stop()
     if (s.laterTimer !== null) clearTimeout(s.laterTimer)
     s.laterTimer = null
-    s.later = new Set()
+    s.formulas.late.cancel()
     if (s.midnightTimer !== null) clearTimeout(s.midnightTimer)
     s.midnightTimer = null
     // A build behind the window, made moot by a rebuild, a switch or a quit.
@@ -316,6 +317,9 @@ export function installState(s: SessionOpen): void {
    * session read nothing from the folder until the next launch: no other
    * device's log, no edit made in another app, no step of the role. A write
    * the flush couldn't land, or that the log still lacks, is asked for again.
+   * So are the index being built again behind the window, from the start, and
+   * the search nodes waiting to be named (#2113) and the formulas waiting to
+   * be worked out (#1713).
    */
   s.goOn = () => {
     if (s.stopped) return
@@ -325,5 +329,8 @@ export function installState(s: SessionOpen): void {
     s.armBuilds(ORG_FLUSH_DEBOUNCE_MS)
     s.scheduleIdleCheck()
     s.requestOrgSync()
+    s.nameSearchesLater()
+    s.formulas.late.goOn()
+    if (s.indexLoad !== LOAD_STAMP && s.behind === null) s.rebuildBehind()
   }
 }

@@ -25,7 +25,7 @@ import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { DOCUMENT_BUCKETS } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { loro, type Loro } from './loro.js'
+import { loro, reaches, versionIn, type Loro } from './loro.js'
 import type { Lineage } from './lineage.js'
 
 export const DOCUMENT_DB = 'document.db'
@@ -251,6 +251,21 @@ export class BucketStore {
     const pending = doc.exportPendingUpdates()
     if (cached === undefined) doc.free()
     return pending === undefined ? { snapshot } : { snapshot, pending }
+  }
+
+  /** Whether a bucket holds every operation up to `version`: its stored snapshot answers where it does alone, with no load (#2244). */
+  reaches(b: number, version: ReadonlyMap<Loro.PeerID, number>): boolean {
+    const cached = this.cache.get(b)
+    if (cached === undefined) {
+      const stored = statement(this.db, 'SELECT snapshot FROM buckets WHERE bucket = ?', { pluck: true }).get(b) as Buffer | undefined
+      if (stored !== undefined && reaches(versionIn(stored), version)) return true
+    }
+    const doc = cached ?? this.load(b)
+    const own = doc.oplogVersion()
+    const holds = reaches(own.toJSON(), version)
+    own.free()
+    if (cached === undefined) doc.free()
+    return holds
   }
 
   /** A bucket's snapshot written whole, as a seed makes it, with nothing past it. */

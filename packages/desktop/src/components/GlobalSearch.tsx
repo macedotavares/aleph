@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { TAGS_BLOCK_ID, present } from '@aleph/shared'
 import { useSearchAll } from '../hooks/useSearchAll.js'
+import { useHeldPick, type PickKey } from '../hooks/useHeldPick.js'
 import { TextInput } from './buttons/TextInput.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { gettingReadyLine } from '../lib/meaning-status.js'
@@ -166,8 +167,8 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
     [insertTarget, onClose, remember],
   )
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const searchKey = useCallback(
+    (e: PickKey | React.KeyboardEvent) => {
       // In an empty field, or on a search ↑ brought back, the arrows step
       // through the recent searches: ↑ an older one, ↓ a newer one, and
       // past the newest the field empties. Once you type, they move
@@ -199,13 +200,21 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         const r = results[selectedIndex]
         if (!r) return
         // Cmd+Enter links; with Shift it opens a new tab.
-        if (isModKey(e.nativeEvent) && !e.shiftKey) insertResult(r)
+        if (isModKey(e) && !e.shiftKey) insertResult(r)
         else void openResult(r, e)
         return
       }
     },
     [results, selectedIndex, openResult, insertResult, recalled, query],
   )
+
+  // Enter and the arrows wait for the results of what is typed
+  // (`useHeldPick`); the arrows that step through recent searches don't.
+  const hold = useHeldPick({ query, behind: pending, onKey: searchKey })
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const recalls = (e.key === 'ArrowUp' || e.key === 'ArrowDown') && (recalled !== null || query === '')
+    if (recalls || !hold(e)) searchKey(e)
+  }
 
   const row = (r: BlockWithPlacement, i: number) => {
     const text = formatBlockLabel(r.block.content || '', r.ancestors).trim()

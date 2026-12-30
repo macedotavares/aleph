@@ -24,7 +24,7 @@ afterEach(() => {
 
 const v = (writer: NodeVersion['writer'], at: number, changed: number): NodeVersion => ({ commit: `${writer}${at}`, at, writer, changed, self: false, first: false })
 const place = (blockId: string, rows: number): ReloadPlace => ({ blockId, label: blockId, ancestors: [], rows })
-const reload = (places: ReloadPlace[], versioned = true): WorkspaceReload => ({ changed: [], headings: 1, conflicts: 0, places, at: 100_000, versioned })
+const reload = (places: ReloadPlace[], versioned = true): WorkspaceReload => ({ changed: [], headings: 1, conflicts: 0, places, at: 100_000, versioned, baseMissing: false })
 
 describe('the version Show what changed opens', () => {
   it('is the reload’s own when it marks rows, as a script’s rows with ids do', () => {
@@ -69,6 +69,13 @@ describe('the reload toast’s words', () => {
   it('adds how many were kept beside yours when there are conflicts', () => {
     expect(reloadToastText(counts(4, 2))).toBe('Updated from the file: 4 headings, 2 kept beside yours')
     expect(reloadToastText(counts(0, 1))).toBe('Updated from the file, 1 kept beside yours')
+  })
+
+  it('says why nothing was removed when a file’s edit began from a version History doesn’t keep', () => {
+    expect(reloadToastText({ ...counts(3, 1), baseMissing: true })).toBe(
+      'Updated from the file: 3 headings, 1 kept beside yours. The file was edited from an older version that History doesn’t keep, so no node was removed.',
+    )
+    expect(reloadToastText({ ...counts(2, 0), baseMissing: false })).toBe('Updated from the file: 2 headings')
   })
 
   it('names up to three files left out, and two with a count past that', () => {

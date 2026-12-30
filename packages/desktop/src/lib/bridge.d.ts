@@ -94,6 +94,7 @@ declare global {
       onCloseTab(callback: () => void): () => void
       windowId(): Promise<number>
       closeWindow(): Promise<void>
+      answerHandOver?(callback: () => Promise<void>): void
       newWindow?(): Promise<void>
       openCapture(): Promise<void>
       captureReady(): Promise<boolean>
@@ -108,6 +109,8 @@ declare global {
       onExportPage(callback: (kind: string) => void): () => void
       exportDocument(blockId: string, kind: string): Promise<{ file: string } | null>
       printPage(): Promise<boolean>
+      /** The window's least width, from its sidebar and side pane (`window-floor.ts`). */
+      holdWindowWidth(width: number): void
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
       onPasteAsClones(callback: () => void): () => void
@@ -147,6 +150,7 @@ declare global {
       onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
+      holdMenuKeys(held: boolean): void
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
       getPlaces(): Promise<PlacesSettings | null>
       setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null>

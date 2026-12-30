@@ -244,6 +244,8 @@ export interface SemanticPort {
 /** The search results kept (`search-kept.ts`). */
 export interface SearchesPort {
   ids(ctx: Ctx, nodeId: string, query: SearchQuery): Promise<string[] | null>
+  /** A search's results as if it stood under `under`, run on the search thread and kept nowhere; null for the caller's own run. */
+  unkept(ctx: Ctx, under: string, query: SearchQuery): Promise<string[] | null>
   /** Local midnight: a query that reads the clock runs whole at its next ask; the nodes it names. */
   midnight(): string[]
   /** How many results the node's query holds now, read in memory; null when they aren't held (FX3, the formula picker's count). */
@@ -252,8 +254,12 @@ export interface SearchesPort {
 
 /** The formulas' values kept (`formula-kept.ts`, FX2). */
 interface FormulasPort {
-  /** A formula row's value or pending; undefined for a block that is no formula. */
+  /** A formula row's value or pending; undefined for a block that is no formula. One that waits for a pause gives the value it keeps (#1713). */
   fact(id: string): KeptFormula | undefined
+  /** The same, one that waits worked out first: for a reader outside the windows (#1713). */
+  factNow(id: string): KeptFormula | undefined
+  /** The formulas that wait for a pause: whether one does, and every one worked out now, for a snapshot read with no time to wait (#1713). */
+  readonly late: { has(id: string): boolean; settleAll(): void }
   /** Each id's value as a link to it yields it. */
   valuesOf(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula>
   /** A page of a list formula's items, the formula worked out again past its first page (FX6). */
@@ -277,8 +283,8 @@ interface FormulasPort {
   decimalMark(): '.' | ','
   /** A node's property as a formula reads it, worked out without keeping where no cell is kept (FX4). */
   fieldNow(ctx: Ctx, holder: string, def: string): KeptFormula
-  /** Nodes' properties worked out now, a row a node, their slots read together, nothing kept (FX4: the picker's values, a snapshot's nodes no column holds). */
-  fieldsNow(ctx: Ctx, holders: readonly string[], defs: readonly string[]): KeptFormula[][]
+  /** Nodes' properties worked out now, a row a node, their slots read together, nothing kept (FX4: the picker's values, `kept` as the windows hold those that wait for a pause; a snapshot's nodes no column holds). */
+  fieldsNow(ctx: Ctx, holders: readonly string[], defs: readonly string[], kept?: boolean): KeptFormula[][]
   /** Properties set by a formula as the columns across their tags' carriers hold them, read and worked out first where they are not yet, and kept until the next call names others (FX4, the snapshot). Null when `stop` ends the run. */
   fieldsAcross(ctx: Ctx, defs: readonly string[], stop: () => boolean): Promise<FieldsAcross | null>
 }

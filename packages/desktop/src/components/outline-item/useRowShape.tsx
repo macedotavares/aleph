@@ -290,7 +290,7 @@ export function useRowShape(props: OutlineItemProps) {
   const [tagInputInline, setTagInputInline] = useState(false)
   // When the user opens the context menu on a row that is part of an active
   // marquee selection of >1 placement rows, capture those block IDs at
-  // menu-open time so the "Add tag to N blocks" submit applies to the
+  // menu-open time so the "Add tag to N nodes" submit applies to the
   // selection even if it shifts before they hit Enter.
   const [tagInputTargetIds, setTagInputTargetIds] = useState<string[] | null>(null)
   const { selectedIds, actionsRef: selectionActionsRef } = useSelectionContext()

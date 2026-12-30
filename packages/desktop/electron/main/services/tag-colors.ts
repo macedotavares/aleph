@@ -12,6 +12,7 @@ import { TAGS_BLOCK_ID } from '@aleph/org'
 import { TAG_COLOR_NAMES, isTagColorName, isTagColorValue, normalTagColor, type TagColor, type TagColorName, type TagColorValue, present } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { lineageOf } from './tag-lineage.js'
 
 /**
  * The live tag blocks in placement order under Tags, each with its colour
@@ -20,7 +21,7 @@ import { statement } from '../db/statements.js'
  * trashed one keeps its row for undo and counts for nothing meanwhile.
  */
 const LIVE_TAGS_SQL =
-  'SELECT b.id AS id, b.content AS name, c.color AS color, EXISTS (SELECT 1 FROM tag_text_formulas WHERE tag_id = b.id) AS text_formula FROM placements p ' +
+  'SELECT b.id AS id, b.content AS name, b.icon AS icon, c.color AS color, EXISTS (SELECT 1 FROM tag_text_formulas WHERE tag_id = b.id) AS text_formula FROM placements p ' +
   'JOIN blocks b ON b.id = p.block_id ' +
   'LEFT JOIN tag_colors c ON c.tag_id = b.id ' +
   "WHERE p.parent_id = ? AND b.content != '' " +
@@ -30,13 +31,15 @@ interface LiveTag {
   id: string
   name: string
   color: TagColorValue | null
+  /** Its own `:ICON:`, for the nodes that carry it (docs/plans/tag-icons.md). */
+  icon: string | null
   textFormula: boolean
 }
 
 function liveTags(db: Database): LiveTag[] {
   return (
-    statement(db, LIVE_TAGS_SQL).all(TAGS_BLOCK_ID) as Array<{ id: string; name: string; color: string | null; text_formula: number }>
-  ).map(r => ({ id: r.id, name: r.name, color: isTagColorValue(r.color) ? r.color : null, textFormula: r.text_formula === 1 }))
+    statement(db, LIVE_TAGS_SQL).all(TAGS_BLOCK_ID) as Array<{ id: string; name: string; icon: string | null; color: string | null; text_formula: number }>
+  ).map(r => ({ id: r.id, name: r.name, color: isTagColorValue(r.color) ? r.color : null, icon: r.icon, textFormula: r.text_formula === 1 }))
 }
 
 /**
@@ -93,11 +96,45 @@ export function ensureTagColors(db: Database): number {
   return assigned
 }
 
-/** Every live tag's colour, by name and id, in placement order, and whether a formula builds its rows' text. A pure read. */
+/**
+ * The icon each live tag gives its nodes, by the tag's name: its own, or that
+ * of the nearest tag it extends, `from` naming it (docs/plans/tag-icons.md).
+ * With no icon on any tag, most workspaces, the lineage isn't read.
+ */
+function tagIcons(db: Database, tags: readonly LiveTag[]): Map<string, { icon: string; from: string | null }> {
+  const own = new Map(tags.flatMap((t) => (t.icon === null ? [] : [[t.name, t.icon] as const])))
+  const out = new Map<string, { icon: string; from: string | null }>()
+  if (own.size === 0) return out
+  for (const t of tags) {
+    let nearest: { tag: string; depth: number } | null = null
+    for (const up of lineageOf(db, t.name)) {
+      if (own.has(up.tag) && (nearest === null || up.depth < nearest.depth)) nearest = up
+    }
+    if (nearest !== null) out.set(t.name, { icon: present(own.get(nearest.tag)), from: nearest.depth === 0 ? null : nearest.tag })
+  }
+  return out
+}
+
+/** The icon each live tag gives its nodes, by the tag's name, for the phone's snapshot (`iconOfTags`). */
+export function listTagIcons(db: Database): Map<string, string> {
+  return new Map([...tagIcons(db, liveTags(db))].map(([tag, { icon }]) => [tag, icon]))
+}
+
+/** Every live tag's colour, by name and id, in placement order, whether a formula builds its rows' text, and the icon it gives its nodes. A pure read. */
 export function listTagColors(ctx: Ctx): TagColor[] {
+  const tags = liveTags(ctx.db)
+  const icons = tagIcons(ctx.db, tags)
   const out: TagColor[] = []
-  for (const t of liveTags(ctx.db)) {
-    if (t.color !== null) out.push({ tagId: t.id, tag: t.name, color: t.color, ...(t.textFormula ? { textFormula: true as const } : {}) })
+  for (const t of tags) {
+    if (t.color === null) continue
+    const given = icons.get(t.name)
+    out.push({
+      tagId: t.id,
+      tag: t.name,
+      color: t.color,
+      ...(t.textFormula ? { textFormula: true as const } : {}),
+      ...(given === undefined ? {} : { icon: given.icon, ...(given.from === null ? {} : { iconFrom: given.from }) }),
+    })
   }
   return out
 }

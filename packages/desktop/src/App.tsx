@@ -19,6 +19,7 @@ import { WritingModeActions } from './components/WritingModeActions.js'
 import { useChromeInert, useWritingModeState, WritingModeProvider } from './contexts/WritingModeContext.js'
 import { StartupScreens } from './components/StartupScreens.js'
 import { SettingsPane, type SettingsAt } from './components/settings/SettingsPane.js'
+import { useSettingsOpenedElsewhere } from './hooks/useSettingsOpenedElsewhere.js'
 import { warmAccentStrip } from './components/settings/AppearanceSection.js'
 import type { SettingsSectionId } from './lib/settings-catalog.js'
 import { useSettingsActions } from './hooks/useSettingsActions.js'
@@ -44,7 +45,7 @@ import { LinkIcons } from './components/LinkIcons.js'
 import { SiteIcons } from './components/SiteIcons.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl, present, type SidebarSectionId, type WorkspaceStatus } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl, present, type SidebarSectionId, type WorkspaceStatus, SIDEBAR_DEFAULT_WIDTH, SIDE_PANE_MIN_WIDTH } from '@aleph/shared'
 import { readCalendarContinuous, useCalendarContinuous } from './hooks/useCalendarView.js'
 import { isCalendarDayView } from './contexts/NavigationContext.js'
 import { CALENDAR_TODAY_EVENT } from './components/DayStream.js'
@@ -87,6 +88,9 @@ import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './
 import { useReadAhead } from './hooks/useReadAhead.js'
 import { useExportPage } from './hooks/useExportPage.js'
 import { useUnseenRequest } from './hooks/useUnseenRequest.js'
+import { PrintSheet } from './components/PrintSheet.js'
+import { WindowFloor } from './components/WindowFloor.js'
+import { widestSidebar } from './lib/window-floor.js'
 import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -101,8 +105,7 @@ import './styles/print.css'
 import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
 import { useKeptTabs } from './hooks/useKeptTabs.js'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, keepSidebarWidth, readSidebarWidth } from './lib/sidebar-width.js'
-import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from './lib/open-settings.js'
+import { SIDEBAR_MIN_WIDTH, keepSidebarWidth, readSidebarWidth } from './lib/sidebar-width.js'
 import { Button } from './components/buttons/Button.js'
 import { EmptyState } from './components/EmptyState.js'
 
@@ -161,17 +164,15 @@ function MainTitlebar({
   // side pane, Close Tab closes the tab in front, a tool's included, and the
   // focus moves to the tab that comes forward, so a second one closes the next.
   useEffect(() => onNewTab(requestNewTab), [])
-  useEffect(
-    () => onCloseTab(() => {
-      if (focusInSidePane() && sidePane.activeId !== null) sidePane.closeTab()
-      else closeTab()
-    }),
-    [closeTab, sidePane],
-  )
+  const closeInFront = useCallback(() => {
+    if (focusInSidePane() && sidePane.activeId !== null) sidePane.closeTab()
+    else closeTab()
+  }, [closeTab, sidePane])
+  useEffect(() => onCloseTab(closeInFront), [closeInFront])
   // And in the palette.
   useProvideActions('tabs', () => [
     { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', run: requestNewTab },
-    { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: () => { closeTab() } },
+    { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: closeInFront },
     { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab', run: () => { cycleTab(1) } },
     { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
     ...(hasClosedTab() ? [{ id: 'app.reopen-tab', name: 'Reopen closed tab', group: 'App' as const, keys: 'Mod+Alt+T', run: reopenTab }] : []),
@@ -958,14 +959,13 @@ function SidePaneSlot() {
 
 /** The side pane's width, this Mac's (your Inbox of 2026-11-17), as the sidebar's is kept. */
 const SIDE_PANE_WIDTH_KEY = 'aleph.sidePaneWidth'
-const SIDE_PANE_MIN_WIDTH = 320
 /** The page beside it keeps 480px at least. */
 const sidePaneMaxWidth = () => Math.max(SIDE_PANE_MIN_WIDTH, Math.min(960, window.innerWidth - 480))
 const clampSidePane = (px: number) => Math.min(sidePaneMaxWidth(), Math.max(SIDE_PANE_MIN_WIDTH, px))
 
-/** Sets `--side-pane-width` on the root, which the pane, the page column and the titlebar read. */
+/** Sets the kept width on the root; `--side-pane-width` is it, held to what the window leaves (outliner.css). */
 function setSidePaneWidth(px: number): void {
-  document.documentElement.style.setProperty('--side-pane-width', `${px}px`)
+  document.documentElement.style.setProperty('--side-pane-kept', `${px}px`)
 }
 
 function SidePane() {
@@ -1212,15 +1212,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
     setSettingsAt((was) => ({ section, row, seq: (was?.seq ?? 0) + 1 }))
     setSettingsOpen(true)
   }, [])
-  // And from anywhere in the window (lib/open-settings.ts): the Map's card with no places.
-  useEffect(() => {
-    const open = (e: Event) => {
-      const { section, row } = (e as CustomEvent<OpenSettingsDetail>).detail
-      openSettingsAt(section, row)
-    }
-    window.addEventListener(OPEN_SETTINGS_EVENT, open)
-    return () => { window.removeEventListener(OPEN_SETTINGS_EVENT, open) }
-  }, [openSettingsAt])
+  useSettingsOpenedElsewhere(openSettingsAt)
 
   // Cmd+K, the command palette (K1, docs/plans/command-palette.md): the
   // actions on offer when it opens, and what had the focus, to give back.
@@ -1328,7 +1320,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
 
     const onMove = (ev: MouseEvent) => {
       const next = Math.min(
-        SIDEBAR_MAX_WIDTH,
+        widestSidebar(),
         Math.max(SIDEBAR_MIN_WIDTH, startWidth + (ev.clientX - startX)),
       )
       if (next === latest) return
@@ -1384,7 +1376,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
           `app-layout${sidebarOpen && !writing.on ? '' : ' app-layout--sidebar-hidden'}`
           + (resizing ? ' app-layout--resizing' : '')
         }
-        style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
+        style={{ ['--sidebar-width' as string]: `${sidebarWidth}px`, ['--main-min-width' as string]: `${SIDEBAR_DEFAULT_WIDTH}px` }}
       >
         {/* Thin drag strip across the very top of the window, above the
             window-edge inset where neither titlebar reaches. */}
@@ -1420,6 +1412,8 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
           </div>
         </main>
         <SidePaneSlot />
+        <PrintSheet />
+        <WindowFloor sidebar={sidebarOpen && !writing.on ? sidebarWidth : 0} />
       </div>
       <ToastLayer />{/* above MainContent's `key`: a switch of version keeps a toast as it is */}
       </FileNodesProvider>

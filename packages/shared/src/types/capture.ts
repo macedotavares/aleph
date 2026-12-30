@@ -170,7 +170,7 @@ const SYMBOLS = new Set([
  * types, and a character the layout makes with Option has no key of its
  * own to register.
  */
-export function acceleratorOf(keys: string): string | null {
+export function acceleratorOf(keys: string, { bare = false }: { bare?: boolean } = {}): string | null {
   const parts = keys.split('+')
   const key = keys.endsWith('++') ? '+' : present(parts.pop())
   if (keys.endsWith('++')) parts.splice(parts.length - 2, 2)
@@ -180,7 +180,7 @@ export function acceleratorOf(keys: string): string | null {
   if (parts.includes('Alt')) mods.push('Alt')
   if (parts.includes('Shift')) mods.push('Shift')
   const isF = /^F([1-9]|1\d|2[0-4])$/.test(key)
-  if (!isF && !mods.some((m) => m !== 'Shift')) return null
+  if (!bare && !isF && !mods.some((m) => m !== 'Shift')) return null
   let name: string
   if (/^[a-z]$/i.test(key)) name = key.toUpperCase()
   else if (/^\d$/.test(key) || isF) name = key

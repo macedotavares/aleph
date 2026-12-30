@@ -14,6 +14,7 @@ import { RelatedFrames } from '../services/related-frame.js'
 import { DaysKeeper } from '../services/days-kept.js'
 import { ListFilters } from '../services/list-filter.js'
 import { FormulaKeeper } from '../services/formula-kept.js'
+import { SLICE_MS } from '../services/formula-slices.js'
 import { getSearchQuery } from '../services/search-queries.js'
 import { searchResultIds } from '../services/search.js'
 import { type SessionOpen } from './context.js'
@@ -22,6 +23,14 @@ import { editedIds } from '@aleph/shared'
 
 /** After the last change set, how long before the search nodes no re-test keeps are named (EA8). */
 const SEARCHES_SETTLE_MS = 1000
+
+/** The formulas' clock (`formula-late.ts`): the process's own timers. */
+const laterClock = (work: () => void, ms: number) => {
+  const timer = setTimeout(work, ms)
+  return () => {
+    clearTimeout(timer)
+  }
+}
 
 export function installKept(s: SessionOpen): void {
   const { searchRuns } = s
@@ -59,12 +68,24 @@ export function installKept(s: SessionOpen): void {
     heard: (ids) => {
       if (s.current !== null) sendFormulas(ids)
     },
+    // One slow to work out waits until writing pauses (backlog #1713); a spec lowers what counts as slow.
+    late: { clock: laterClock, slow: Number(process.env['ALEPH_FORMULA_SLOW_MS'] ?? SLICE_MS) },
   })
   // Each change set names the search nodes whose results changed, and
   // the phone's snapshot hears them; a node whose query no re-test keeps
   // is named once writing pauses, in a change set of its own.
   s.later = new Set<string>()
   s.laterTimer = null
+  s.nameSearchesLater = () => {
+    if (s.later.size === 0) return
+    if (s.laterTimer !== null) clearTimeout(s.laterTimer)
+    s.laterTimer = setTimeout(() => {
+      s.laterTimer = null
+      const nodes = [...s.later]
+      s.later = new Set()
+      if (s.current !== null) sendSearchResults(nodes)
+    }, SEARCHES_SETTLE_MS)
+  }
   // And a query that reads the clock changes at local midnight with
   // nothing written: its nodes are named then.
   s.midnightTimer = null
@@ -143,15 +164,7 @@ export function installKept(s: SessionOpen): void {
       if (formulas.length > 0) body.formulas = formulas
       s.snapshots.searchesChanged([...named.now, ...named.later])
       for (const id of named.later) s.later.add(id)
-      if (s.later.size > 0) {
-        if (s.laterTimer !== null) clearTimeout(s.laterTimer)
-        s.laterTimer = setTimeout(() => {
-          s.laterTimer = null
-          const nodes = [...s.later]
-          s.later = new Set()
-          if (s.current !== null) sendSearchResults(nodes)
-        }, SEARCHES_SETTLE_MS)
-      }
+      s.nameSearchesLater()
       return body
     },
   })

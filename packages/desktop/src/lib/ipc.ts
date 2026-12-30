@@ -2,9 +2,9 @@ import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceRenameResult, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
 import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
-import { answered, noteAnswer } from './calls-out.js'
+import { answered, noteAnswer } from './calls-in-flight.js'
 import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, MovedPlacement, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -907,8 +907,9 @@ export async function movePlacement(
   undoingPromotion = false,
   restoringLibrary = false,
   fill: MoveFill = {},
-): Promise<Placement> {
-  return invoke<Placement>('move_placement', { placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, ...fill })
+  asRecorded = false,
+): Promise<MovedPlacement> {
+  return invoke<MovedPlacement>('move_placement', { placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, ...fill, asRecorded })
 }
 
 /** The lists under `parentIds` as they would read after `edit`, which the main process rolls back (P4, read ahead); null when refused. */

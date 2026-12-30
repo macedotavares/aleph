@@ -2280,6 +2280,11 @@
   gap: var(--space-2);
 }
 
+/* A control with no label of its own starts where the labels do. */
+.settings-item.is-bare .settings-item-control {
+  margin-left: 0;
+}
+
 .settings-item.is-stacked {
   flex-direction: column;
   align-items: stretch;
@@ -2750,9 +2755,15 @@
   color: var(--ink-muted);
 }
 
-/* Which action lost its keys, in the page's lead, read as news. */
-.shortcut-notice {
+/* Which action lost its keys, in the page's lead, read as news; and a row's
+   question before keys move, focused for a screen reader with no ring. */
+.shortcut-notice,
+.shortcut-ask {
   color: var(--ink);
+}
+
+.shortcut-ask {
+  outline: none;
 }
 
 /* Quick capture's keys, when macOS or another app holds them (W2). */

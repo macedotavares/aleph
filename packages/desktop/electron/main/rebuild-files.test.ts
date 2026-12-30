@@ -9,16 +9,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Database } from 'better-sqlite3'
+import Sqlite, { type Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID, hostTimeZone } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { DB_FILENAME } from './db/index.js'
-import { markIndexDirty, recordIndexZone } from './org-file-state.js'
+import { markIndexDirty, readOrgFileRecords, recordIndexZone } from './org-file-state.js'
 import { openWorkspaceIndex, type OpenOptions } from './open-workspace.js'
 import type { Ctx } from './services/context.js'
 import { trashBlock } from './services/trash.js'
 import { openWhenHere } from './when-here.js'
+import { trashRecord } from './workspace-trash.js'
 import { lastWrittenDir } from './workspace-folder.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
 import { downloadReads, evictBytes, forgetDataless, isMadeDataless, makeDataless, materialize, wholeTimes } from '../../test-support/dataless-files.js'
@@ -96,6 +97,13 @@ function openedOnce(last: (db: Database) => void = () => {}): void {
 }
 
 const contentOf = (db: Database, id: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+/** A service context whose writes mark the index, as the session's does. */
+const marking = (db: Database): Ctx => ({
+  db,
+  requestOrgSync: () => {
+    markIndexDirty(db)
+  },
+})
 const copyOf = (path: string) => join(lastWrittenDir(dir), path)
 
 describe('a rebuild with files whose bytes are online only (#1420)', () => {
@@ -257,13 +265,6 @@ describe('the kept open’s missing copy (#1420)', () => {
 describe('the trash a rebuild loads while it is away (#1420)', () => {
   const trash = () => join(folder, '.aleph', 'trash.org')
   const trashed = (db: Database) => db.prepare('SELECT block_id FROM trash').pluck().all() as string[]
-  const marking = (db: Database): Ctx => ({
-    db,
-    requestOrgSync: () => {
-      markIndexDirty(db)
-    },
-  })
-
   /** The row in the Trash, and in its file, which the open after the write writes. */
   function withTrashedRow(): void {
     openedOnce((db) => {
@@ -328,5 +329,82 @@ describe('an index of another zone, away from the files (#1420)', () => {
     expect(contentOf(db, ROW)).toBe('Buy oat milk')
     db.close()
     expect(downloadReads(home) + downloadReads(month)).toBe(0)
+  })
+})
+
+/** An open of a computer that doesn't write the files, another one doing so. */
+const HOLDS: Partial<OpenOptions> = { named: { file: () => false, trash: () => false, copy: () => false, leave: true } }
+
+describe('a rebuild after a rebuild, with a file still away (#2116)', () => {
+  for (const [who, opts] of [
+    ['a computer that writes the files', {}],
+    ['a computer that doesn’t write them', HOLDS],
+  ] as const) {
+    it(`${who} keeps its copy and its record of a month under a placeholder, and rebuilds from it again`, () => {
+      openedOnce()
+      const text = readFileSync(month, 'utf8')
+      const { db: before } = served(opts)
+      const recorded = readOrgFileRecords(before)
+      before.close()
+      expect(recorded.has('library/2026-10.org')).toBe(true)
+      evict(month, 'Nextcloud')
+      for (const time of ['first', 'second']) {
+        const { db, path } = served({ rebuild: true, ...opts })
+        expect([time, path, contentOf(db, ROW)]).toEqual([time, 'rebuilt', 'Buy oat milk'])
+        expect(readOrgFileRecords(db)).toEqual(recorded)
+        expect(readFileSync(copyOf('library/2026-10.org'), 'utf8')).toBe(text)
+        db.close()
+      }
+      download(month)
+      const { db, path } = served(opts)
+      expect(path).toBe('kept')
+      expect(contentOf(db, ROW)).toBe('Buy oat milk')
+      db.close()
+    })
+
+    it(`${who} keeps the trash’s record while its file is away: back as it was, it stands, and an entry emptied elsewhere stays gone`, () => {
+      openedOnce((db) => {
+        trashBlock(marking(db), ROW)
+      })
+      openedOnce()
+      const trash = join(folder, '.aleph', 'trash.org')
+      const { db: before } = served(opts)
+      const recorded = trashRecord(before)
+      before.close()
+      expect(recorded).not.toBeNull()
+      makeDataless(trash)
+      const first = served({ rebuild: true, ...opts })
+      expect(trashRecord(first.db)).toEqual(recorded)
+      first.db.close()
+      materialize(trash)
+      const back = served(opts)
+      expect(back.path).toBe('kept')
+      back.db.close()
+      // Another computer has emptied the Trash since.
+      writeFileSync(trash, '')
+      const { db } = served()
+      expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([])
+      db.close()
+    })
+  }
+
+  it('a trash loaded as none for want of an index keeps no record, so its file is loaded once it is back', () => {
+    openedOnce((db) => {
+      trashBlock(marking(db), ROW)
+    })
+    openedOnce()
+    // An index another era made: its records are read, and its rows aren't.
+    const old = new Sqlite(join(dir, DB_FILENAME))
+    old.pragma('user_version = 1')
+    old.close()
+    const trash = join(folder, '.aleph', 'trash.org')
+    evict(trash, 'Nextcloud')
+    const first = served()
+    expect(trashRecord(first.db)).toBeNull()
+    first.db.close()
+    download(trash)
+    const { db } = served()
+    expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([ROW])
+    db.close()
   })
 })

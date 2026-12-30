@@ -84,6 +84,16 @@ function toTheTrash(db: Database, id: string): string[] {
   return [id]
 }
 
+/**
+ * The nodes among `ids` with no place left, into the Trash and filed in the
+ * Library, as the repair puts them: a rebuild's rows whose every place the
+ * files took away for good (#2050). The ids written down for a take stay as
+ * they are. Gives the blocks written.
+ */
+export function trashUnplaced(db: Database, ids: readonly string[]): string[] {
+  return db.transaction(() => ids.flatMap((id) => toTheTrash(db, id)))()
+}
+
 /** Whether a take has nodes to look at: `waiting` are the lists it left waiting (`Applied.waiting`). */
 export function strandedAfter(db: Database, store: BucketStore, waiting: readonly string[]): string[] {
   return [...new Set([...strandedIds(store), ...listedUnderGone(db, store, waiting)])]

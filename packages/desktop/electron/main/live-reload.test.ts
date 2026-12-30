@@ -21,6 +21,7 @@ import { blobId, readOrgFileState } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
+import { movePlacement } from './services/placement-edits.js'
 import { restoreBlock, trashBlock } from './services/trash.js'
 import { openDatabase } from './db/index.js'
 import { loadFiles } from './org-sync/load-files.js'
@@ -544,10 +545,12 @@ describe('the written mark', () => {
     const body = await saved(s)
     await until(() => named() === blobId(body), 5000)
     // The other computer's write of the same edit arrives before this one's save: the file holds what the index
-    // renders, so the save after the take writes nothing, and the take alone names it (#1845).
-    const again = body.replace('Typed in Aleph', 'Typed again')
-    expect(again).not.toBe(body)
+    // renders, so the save after the take writes nothing, and the take alone names it (#1845). Rendered after the
+    // edit, since a row carries its edit's minute, and a new minute may have begun since the first save (#2254).
     updateBlock(ctxOf(s), NOTE, 'Typed again', null)
+    const again = present(renderFolder(ctxOf(s).db).files.get('home.org'))
+    expect(again).toContain('Typed again')
+    expect(again).not.toBe(body)
     writeFileSync(org, again + writtenMarkLine(blobId(again)))
     await until(() => named() === blobId(again), 5000).catch(() => undefined)
     expect(named()).toBe(blobId(again))
@@ -639,6 +642,25 @@ describe('a row typed outside and typed on before Aleph’s save writes its id (
     expect(readFileSync(org, 'utf8')).toContain(`* Buy mil\n:PROPERTIES:\n:ID: ${given}\n`)
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
   })
+})
+
+// Backlog #2109. Two rows, each moved under the other in the same second. Before, both were written after everything
+// else, outside the outline, where the load gave them no place and the next save left them out.
+it('keeps two rows each moved under the other in the same second, Aleph’s move standing (backlog #2109)', async () => {
+  const s = await started()
+  const ctx = ctxOf(s)
+  const place = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(NOTE) as string
+  movePlacement(ctx, place, OTHER, 'a0')
+  // The other app's file: the second note under the first.
+  const text = readFileSync(org, 'utf8')
+  writeFileSync(org, text.replace('* Another note', '** Another note'))
+  await until(() => heard.length > 0)
+  await until(() => serializeWorkspace(ctx.db) === readFolderText(folder))
+  const under = (id: string) => ctxOf(s).db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(id)
+  const headings = () => readFileSync(org, 'utf8').match(/^\*+ .*$/gm)
+  expect(headings()).toEqual(['* Another note', '** A note worth keeping'])
+  expect(under(NOTE)).toEqual([OTHER])
+  expect(under(OTHER)).toEqual(['00000000-0000-0000-0000-000000000008'])
 })
 
 // Backlog #2080. A heading one side takes away while the other writes under it, in the same second: the merge by

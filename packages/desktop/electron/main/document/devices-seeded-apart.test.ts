@@ -154,16 +154,16 @@ function rejoinThroughRecord(c: Apart['c'], version: string, between?: () => voi
 }
 
 /** What Settings › Storage lists as unused on `d`, writing the files, and what Clean up moves there. */
-async function cleanUp(d: Device): Promise<{ held: string | null; unused: string[]; moved: string[] }> {
+async function cleanUp(d: Device, now = d.clock.now): Promise<{ held: string | null; unused: string[]; moved: string[] }> {
   const folder = d.doc.folder.folder
-  const held = assetHold({ writing: true, apart: false }, d.doc, d.clock.now)
-  const unused = assetStorageStats(folder, d.ctx.db, held).unused.map((u) => u.name)
+  const held = assetHold({ writing: true, apart: false }, d.doc, now)
+  const unused = assetStorageStats(folder, d.ctx.db, { held, newSince: null }).unused.map((u) => u.name)
   const moved: string[] = []
   const trash = (file: string) => {
     moved.push(file)
     return Promise.resolve()
   }
-  await trashUnusedAssets(folder, d.ctx.db, trash, ['plan.png'], held)
+  await trashUnusedAssets(folder, d.ctx.db, trash, ['plan.png'], { held, newSince: null })
   return { held, unused, moved }
 }
 
@@ -205,6 +205,24 @@ describe('Clean up beside a computer that is apart (#1952)', () => {
     },
     120_000,
   )
+})
+
+describe('Clean up beside a computer that is apart and not seen for long (#1430)', () => {
+  it('moves nothing 89 days after it was last seen, lists its file after 91, and waits again once it is back', async () => {
+    await seededApart(async ({ a, c }) => {
+      addPicture(c)
+      exchange([a])
+      const day = 24 * 60 * 60 * 1000
+      // Its files came here as the test wrote them, whatever its clock says.
+      const seen = Date.now()
+      expect(await cleanUp(a, seen + 89 * day)).toEqual({ held: 'other-apart', unused: [], moved: [] })
+      expect(await cleanUp(a, seen + 91 * day)).toEqual({ held: null, unused: ['plan.png'], moved: [join(a.doc.folder.folder, 'assets', 'plan.png')] })
+      c.clock.now = seen + 100 * day
+      updateBlock(c.ctx, STEP, 'Written once it was back', null, { at: c.clock.now })
+      settled(c)
+      expect(await cleanUp(a, seen + 101 * day)).toEqual({ held: 'other-apart', unused: [], moved: [] })
+    })
+  }, 120_000)
 })
 
 describe('Clean up once a computer that was apart has joined (#1952)', () => {

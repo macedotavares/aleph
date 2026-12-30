@@ -1,7 +1,8 @@
-import type { BlockWithPlacement, DeletedRendering, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TagTaskSetting, TaskState } from '@aleph/shared'
+import type { BlockWithPlacement, DeletedRendering, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TagTaskSetting, TaskState, Unwrapped } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID, LAST_POSITION, present } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
+import type { Command } from './types.js'
 import { mirrorBlockTexts } from './dom-writes.js'
 import { flushTextEdit, rebaseTextEdit } from './text-edit-coalesce.js'
 import { bridgeBump } from '../data-version-bridge.js'
@@ -44,7 +45,7 @@ export async function recordMovePlacement(
   // names that fill, which the undo takes away.
   const fill = newParentId !== oldParentId ? crypto.randomUUID() : undefined
   const placed = await svc().movePlacement(placementId, newParentId, newPos, false, false, fill === undefined ? {} : { fill })
-  historyStore.run({
+  const move: Command = {
     kind: 'movePlacement',
     placementId,
     oldParentId,
@@ -53,7 +54,30 @@ export async function recordMovePlacement(
     // Asked for the end, the redo takes the key the main process chose.
     newPos: newPos === LAST_POSITION ? placed.position : newPos,
     ...(fill !== undefined ? { fill } : {}),
-  })
+  }
+  const { unwrapped } = placed
+  if (unwrapped === undefined) {
+    historyStore.run(move)
+    return
+  }
+  // The wrapper the row was the last row of went back to a clone of its node
+  // (`unwrapEmptied`): one step with the move, its undo bringing the wrapper
+  // back before the row goes into it again.
+  heldRows.swapped(unwrapped.wrapperId, unwrapped.canonicalId)
+  historyStore.record('movePlacement', [move, unwrappedCommand(unwrapped)])
+}
+
+/** A wrapper a move turned back into its node's clone, as the step's command its undo makes again. */
+export function unwrappedCommand(u: Unwrapped): Command {
+  return {
+    kind: 'convertToClone',
+    containerPlacementId: u.placementId,
+    containerBlockId: u.wrapperId,
+    referencedBlockId: u.canonicalId,
+    newPlacementId: u.newPlacementId,
+    newPlacementWasCreated: true,
+    removed: u.removed,
+  }
 }
 
 /**

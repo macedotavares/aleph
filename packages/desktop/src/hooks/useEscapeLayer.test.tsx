@@ -7,8 +7,8 @@ import { useRef } from 'react'
 import { useEscapeLayer } from './useEscapeLayer.js'
 import { useDismiss } from './useDismiss.js'
 
-function Layer({ onEscape }: { onEscape: () => void }) {
-  useEscapeLayer(onEscape)
+function Layer({ onEscape, on }: { onEscape: () => void; on?: boolean }) {
+  useEscapeLayer(onEscape, on)
   return null
 }
 
@@ -45,6 +45,20 @@ describe('Escape through the overlay stack', () => {
     over.unmount()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(pane).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes by one whose section is hidden, until it shows again', () => {
+    const below = vi.fn()
+    const hidden = vi.fn()
+    render(<Layer onEscape={below} />)
+    const top = render(<Layer onEscape={hidden} on={false} />)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(below).toHaveBeenCalledTimes(1)
+    expect(hidden).not.toHaveBeenCalled()
+    top.rerender(<Layer onEscape={hidden} on />)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(hidden).toHaveBeenCalledTimes(1)
+    expect(below).toHaveBeenCalledTimes(1)
   })
 
   it('keeps its place when its handler changes between renders', () => {

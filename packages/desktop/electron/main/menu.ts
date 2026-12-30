@@ -1,4 +1,6 @@
-// The application menu.
+// The application menu. Its items that are actions of Settings › Shortcuts
+// show and fire the keys those actions have now (`menu-keys.ts`); the rest keep
+// the system's (`systemKeys`, shared), which no action can take.
 //
 // Electron installs a default menu when none is set. That default is wrong for
 // a shipped app in two ways, and the second one is a real bug rather than
@@ -18,7 +20,8 @@
 // only do that if nothing above it claims them.
 
 import { IS_MAC } from './platform.js'
-import { app, Menu, shell, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from 'electron'
+import { acceleratorOf, MENU_COMMANDS, menuKeys, type MenuCommand } from '@aleph/shared'
 
 const isMac = IS_MAC
 
@@ -44,7 +47,28 @@ export interface MenuActions {
   writingMode: () => void
 }
 
+/** What the menu was built with: its actions, and the keys its items show and fire. */
+let built: { actions: MenuActions; keys: Record<MenuCommand, string | null> } | null = null
+
 export function buildAppMenu(actions: MenuActions): void {
+  build(actions, built?.keys ?? menuKeys({}, {}, isMac))
+}
+
+/** Show and fire `keys` from now on: the menu is built again when one differs. Before the menu exists, nothing. */
+export function setMenuKeys(keys: Record<MenuCommand, string | null>): void {
+  if (built !== null && MENU_COMMANDS.some((id) => built?.keys[id] !== keys[id])) build(built.actions, keys)
+}
+
+function build(actions: MenuActions, keys: Record<MenuCommand, string | null>): void {
+  built = { actions, keys }
+  // An action left with no keys, or with keys the menu can't name, has none here.
+  const key = (id: MenuCommand) => {
+    const own = keys[id]
+    const accelerator = own === null ? null : acceleratorOf(own, { bare: true })
+    return accelerator === null ? {} : { accelerator }
+  }
+  // Writing Mode's tick and grey are the window's word: a rebuild keeps them.
+  const writing = Menu.getApplicationMenu()?.getMenuItemById(WRITING_MODE_ITEM)
   const template: MenuItemConstructorOptions[] = []
 
   if (isMac) {
@@ -57,7 +81,7 @@ export function buildAppMenu(actions: MenuActions): void {
         // also listens for Cmd+, itself, but on macOS a menu accelerator is
         // handled before the web contents sees the key (see the note above),
         // so the menu owns the shortcut here and tells the window.
-        { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => { actions.openSettings() } },
+        { label: 'Settings…', ...key('app.settings'), click: () => { actions.openSettings() } },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -79,9 +103,9 @@ export function buildAppMenu(actions: MenuActions): void {
       // one when something looks wrong.
       // Tabs and windows (W1, docs/plans/tabs-and-windows.md). Close Tab
       // closes the window with its last tab.
-      { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => { actions.newTab() } },
-      { label: 'New Window', accelerator: 'Shift+CmdOrCtrl+N', click: () => { actions.newWindow() } },
-      { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => { actions.closeTab() } },
+      { label: 'New Tab', ...key('app.new-tab'), click: () => { actions.newTab() } },
+      { label: 'New Window', ...key('app.new-window'), click: () => { actions.newWindow() } },
+      { label: 'Close Tab', ...key('app.close-tab'), click: () => { actions.closeTab() } },
       { type: 'separator' },
       { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => { actions.exportPage('print') } },
       { label: 'Export as PDF…', click: () => { actions.exportPage('pdf') } },
@@ -103,11 +127,11 @@ export function buildAppMenu(actions: MenuActions): void {
       // Aleph pastes plain text only, so Paste and Match Style did what
       // Paste does; its shortcut places copied rows as clones
       // (docs/plans/rows-on-the-clipboard.md).
-      { label: 'Paste as Clones', accelerator: 'Shift+CmdOrCtrl+V', click: () => { actions.pasteAsClones() } },
+      { label: 'Paste as Clones', ...key('app.paste-as-clones'), click: () => { actions.pasteAsClones() } },
       { role: 'delete' },
       // The renderer decides what Select All takes: a row's text first, then
       // every row. Its Cmd+A never reaches the window (the note above).
-      { label: 'Select All', accelerator: 'CmdOrCtrl+A', click: () => { actions.selectAll() } },
+      { label: 'Select All', ...key('app.select-all'), click: () => { actions.selectAll() } },
     ],
   })
 
@@ -122,9 +146,9 @@ export function buildAppMenu(actions: MenuActions): void {
       { role: 'zoomIn' },
       { role: 'zoomOut' },
       { type: 'separator' },
-      // No key here: the person gives it one in Settings › Shortcuts, which the
-      // window reads. The tick and the grey follow the window in front (`writing-mode.ts`).
-      { id: WRITING_MODE_ITEM, label: 'Writing Mode', type: 'checkbox', checked: false, click: () => { actions.writingMode() } },
+      // No key until the person gives it one in Settings › Shortcuts. The tick
+      // and the grey follow the window in front (`writing-mode.ts`).
+      { id: WRITING_MODE_ITEM, label: 'Writing Mode', ...key('app.writing-mode'), type: 'checkbox', checked: writing?.checked ?? false, enabled: writing?.enabled ?? true, click: () => { actions.writingMode() } },
       { role: 'togglefullscreen' },
     ],
   })
@@ -138,7 +162,9 @@ export function buildAppMenu(actions: MenuActions): void {
           { type: 'separator' },
           { role: 'front' },
         ]
-      : [{ role: 'minimize' }, { role: 'zoom' }, { role: 'close' }],
+      // No `close` role: its Ctrl+W would close the window whatever Close Tab's
+      // keys were given to.
+      : [{ role: 'minimize' }, { role: 'zoom' }, { label: 'Close', click: (_item, win) => { if (win instanceof BrowserWindow) win.close() } }],
   })
 
   template.push({

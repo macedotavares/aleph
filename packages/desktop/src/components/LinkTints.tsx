@@ -14,8 +14,8 @@ import {
 import { linkTintCss, tagMarkCss } from '../lib/link-tints.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
-/** A link on screen, by the node it points at. */
-const LINK = '.inline-link[data-link-id]'
+/** A link on screen, by the node it points at, and a name that draws its node's icon with no tags at hand (`useNameId`). */
+const LINK = '.inline-link[data-link-id], [data-name-id]'
 
 /**
  * The stylesheet that gives each link to a tagged node its tag's colour
@@ -78,7 +78,7 @@ function useUnheldLinks(tagBlocks: ReadonlyMap<string, string>): void {
       if (cancelled) return
       const shown = new Set<string>()
       for (const el of document.querySelectorAll<HTMLElement>(LINK)) {
-        const id = el.dataset['linkId']
+        const id = el.dataset['linkId'] ?? el.dataset['nameId']
         if (id !== undefined && id !== '') shown.add(id)
       }
       forgetLinkTags(shown)
@@ -92,11 +92,12 @@ function useUnheldLinks(tagBlocks: ReadonlyMap<string, string>): void {
     }
     const observer = new MutationObserver((records) => {
       if (queued) return
-      if (!records.some((r) => touchesLinks(r.addedNodes) || touchesLinks(r.removedNodes))) return
+      if (!records.some((r) => r.type === 'attributes' || touchesLinks(r.addedNodes) || touchesLinks(r.removedNodes))) return
       queued = true
       queueMicrotask(pass)
     })
-    observer.observe(document.body, { childList: true, subtree: true })
+    // A tab that goes to another page keeps its element, and a name asks once a tag has an icon.
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-name-id'] })
     pass()
 
     // Read again what a change set says changed: a node retagged, or one

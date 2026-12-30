@@ -6,6 +6,7 @@ import { YOUR_COMPUTER } from '../../lib/platform.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { getWorkspaceStatus, renameWorkspace } from '../../lib/ipc.js'
 import { renameNotice } from '../../lib/rename-words.js'
+import { askedForFolder, forgetRenamedFolder, renamedFolder } from '../../lib/renamed-folder.js'
 import { heldEmojiSet, loadEmojiSet } from '../../lib/emoji-source.js'
 import { rememberEmoji, untoned, type EmojiSet } from '../../lib/emoji-panel.js'
 import { EmojiPanel } from './EmojiPanel.js'
@@ -17,13 +18,15 @@ import { SETTINGS } from '../../lib/settings-catalog.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { usePutTipsBack } from '../../hooks/usePutTipsBack.js'
+import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 
 // Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
 // own name and emoji, kept in `.aleph/settings.json` in its folder and
 // carried with it. The name shows in the switcher, the recent workspaces and
 // the window's title, and a name typed here renames the workspace's folder to
 // match (#1694, docs/plans/rename-the-folder.md): the window starts over on
-// the same page, or a line under the row says why the folder kept its name.
+// the same page with Settings open here, saying the folder was renamed
+// (#2216), or a line under the row says why the folder kept its name.
 // The emoji comes from Aleph's own panel (docs/plans/emoji-panel.md).
 
 /**
@@ -113,6 +116,9 @@ export function WorkspaceSettingsSection({ onClose }: { onClose: () => void }) {
   const [folder, setFolder] = useState('')
   const [draft, setDraft] = useState(settings.name ?? '')
   const emojiButton = useRef<HTMLButtonElement>(null)
+  // Read once: said for this visit to the page, after a rename of the folder (#2216).
+  const [renamedTo] = useState(renamedFolder)
+  useEffect(() => forgetRenamedFolder, [])
   // The panel's emoji, read as the page opens so a click finds them.
   const [emoji, setEmoji] = useState<EmojiSet | null>(heldEmojiSet)
   const [picking, setPicking] = useState(false)
@@ -138,42 +144,44 @@ export function WorkspaceSettingsSection({ onClose }: { onClose: () => void }) {
     }
   }, [])
 
-  // A name typed renames the folder with it. Enter on a name whose folder another folder blocked asks again, once the other is moved away.
-  const commitName = (again = false) => {
-    const name = draft.trim()
-    if (name === (settings.name ?? '') && !(again && notice?.taken === true)) return
+  // A name typed renames the folder with it.
+  const rename = (name: string) => {
     const wanted = name === '' ? null : name
     setNotice(null)
-    void renameWorkspace(wanted).then(async (result) => {
+    // The window starts over when the folder is renamed, so the name asked for is kept first (`lib/renamed-folder.ts`).
+    askedForFolder(wanted === null ? null : folderNameFor(wanted))
+    return renameWorkspace(wanted).then(async (result) => {
       if (result === null) {
+        askedForFolder(null)
         await update({ name: wanted })
         return
       }
+      if (result.folder !== 'renamed') askedForFolder(null)
       const words = renameNotice(result, wanted === null ? null : folderNameFor(wanted), folder)
       setNotice(words === null ? null : { words, taken: result.why === 'taken' })
     })
   }
+  const commit = useSaveOnLeave({ draft, stored: settings.name ?? '', save: rename })
+  // Enter on a name whose folder another folder blocked asks again, once the other is moved away.
+  const commitName = (enter = false) => {
+    void commit(enter && notice?.taken === true)
+  }
   return (
     <SettingsPage>
-      <SettingsGroup title="Name and emoji">
+      <SettingsGroup
+        title="Name and emoji"
+        note={
+          notice === null ? undefined : (
+            <span className="workspace-rename-notice" role="status">
+              {notice.words}
+            </span>
+          )
+        }
+      >
         {/* One row, the emoji first, as the switcher shows them (your Inbox,
             2026-10-20); its remove button inside its box, as a search
             field holds its clear button (your Inbox, 2026-10-28). */}
-        <SettingsRow
-          label={SETTINGS.workspaceName.label}
-          setting={SETTINGS.workspaceName.id}
-          description={
-            <>
-              The emoji and the name show in the workspace menu and the list of recent workspaces, and the name in the window’s title. A new name renames the
-              workspace’s folder to match, so a script, a backup or Emacs that points at the old path needs the new one.
-              {notice !== null && (
-                <span className="workspace-rename-notice" role="status">
-                  {notice.words}
-                </span>
-              )}
-            </>
-          }
-        >
+        <SettingsRow setting={SETTINGS.workspaceName.id}>
           <span className="settings-workspace-emoji-box">
             <Button
               ref={emojiButton}
@@ -230,6 +238,13 @@ export function WorkspaceSettingsSection({ onClose }: { onClose: () => void }) {
             }}
           />
         </SettingsRow>
+        {renamedTo !== null && (
+          <SettingsRow
+            warning
+            label={`The folder is now called “${renamedTo}”`}
+            description="A script, a backup or Emacs that points at the old path needs the new one."
+          />
+        )}
       </SettingsGroup>
       {/* The zone every time in the files is written in
           (docs/plans/home-time-zone.md), read only: the open records it, and

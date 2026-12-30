@@ -4,18 +4,20 @@
 // back whole are rarely refused. Three cases hold what the rebuild does: from the files alone, merged
 // with an edit Aleph holds unsaved, and the old index reopened when the files will not load. A fourth holds a version
 // Aleph wrote that comes back with a row deleted since (#2019, docs/plans/returning-files.md): the rebuild brings it back.
+// A fifth holds an edit made outside Aleph on an older version (#1855): the rebuild keeps the rows Aleph added since.
 //
 // The harness is live-reload.test.ts's: a session over a temp folder, an edit made to a file, a wait for the windows to
 // hear of it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
-import type { WorkspaceReload } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, type WorkspaceReload } from '@aleph/shared'
 import { splitWrittenMark } from '@aleph/org'
 import { openDatabase } from './db/index.js'
+import { BucketStore, DOCUMENT_DB } from './document/store.js'
 import { blobId } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -27,7 +29,8 @@ import { trashBlock } from './services/trash.js'
 import { deleteForGood } from './services/trash-view.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { GIT, sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { savedFromOlder } from '../../test-support/older-edit.js'
 import { downloadReads, evictBytes, forgetDataless, isMadeDataless, makeDataless, materialize, wholeTimes } from '../../test-support/dataless-files.js'
 import { LastWritten, lastWrittenDir } from './workspace-folder.js'
 import { downloadByReading, isOnlineOnly } from './platform.js'
@@ -106,10 +109,17 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-async function started(): Promise<WorkspaceSession> {
-  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, (r) => {
-    heard.push(r)
-  })
+async function started(git: string | null = null): Promise<WorkspaceSession> {
+  const s = createWorkspaceSession(
+    join(root, 'app'),
+    'build-1',
+    undefined,
+    (r) => {
+      heard.push(r)
+    },
+    undefined,
+    git,
+  )
   s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   // The watch starts: macOS can drop an event that close to it.
@@ -126,6 +136,14 @@ const ctxOf = (s: WorkspaceSession) => {
 }
 const contentsOf = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT content FROM blocks').pluck().all() as string[]
 const contentOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+
+/** Saved: home.org holds what `check` asks of it and Aleph's mark, and the save's one second has passed. */
+async function saved(check: (text: string) => boolean): Promise<string> {
+  const marked = (text: string) => splitWrittenMark(text).mark === blobId(splitWrittenMark(text).body)
+  await until(() => check(readFileSync(org, 'utf8')) && marked(readFileSync(org, 'utf8')))
+  await sleep(1500)
+  return readFileSync(org, 'utf8')
+}
 
 /** An edit made in another editor: a row typed at the end of home.org, which the mocked reload refuses. */
 function dropHomeOutside(): void {
@@ -176,13 +194,6 @@ describe('a reload by heading that refuses the files builds the index again', ()
   it('a returning file whose reload by heading is refused brings its rows back through the rebuild and keeps the edits', async () => {
     const log = vi.spyOn(console, 'error')
     const s = await started()
-    /** Saved: home.org holds what `check` asks of it and Aleph's mark, and the save's one second has passed. */
-    const saved = async (check: (text: string) => boolean) => {
-      const marked = (text: string) => splitWrittenMark(text).mark === blobId(splitWrittenMark(text).body)
-      await until(() => check(readFileSync(org, 'utf8')) && marked(readFileSync(org, 'utf8')))
-      await sleep(1500)
-      return readFileSync(org, 'utf8')
-    }
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph first', null)
     const before = await saved((text) => text.includes('Typed in Aleph first'))
     trashBlock(ctxOf(s), OTHER)
@@ -198,6 +209,72 @@ describe('a reload by heading that refuses the files builds the index again', ()
     expect(contentOf(s, OTHER)).toBe('Another note')
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph since')
     await until(() => readFileSync(org, 'utf8').includes('Another note') && readFileSync(org, 'utf8').includes('Typed in Aleph since'))
+  }, 30_000)
+
+  // An edit made outside Aleph on an older version (#1855, docs/plans/outside-edit-merge.md): the rebuild merges it
+  // with that version from History as its base, so the row Aleph added since stays.
+  it('a file edited outside Aleph on an older version, whose reload by heading is refused, keeps the rows Aleph added since', async () => {
+    const log = vi.spyOn(console, 'error')
+    const s = await started(GIT)
+    updateBlock(ctxOf(s), NOTE, 'Typed in Aleph first', null)
+    const older = await saved((text) => text.includes('Typed in Aleph first'))
+    present(ctxOf(s).cutVersion)()
+    await present(ctxOf(s).history).settled()
+    createBlock(ctxOf(s), 'Bread from the corner shop', null, HOME, positionAfterLast(ctxOf(s).db, HOME))
+    await saved((text) => text.includes('Bread from the corner shop'))
+    heard = []
+
+    writeFileSync(
+      org,
+      savedFromOlder(older, (body) => body.replace('* Another note\n', '* Another note, retyped in an editor\n')),
+    )
+    await until(() => heard.length > 0)
+    expect(log.mock.calls.some((call) => String(call[0]).startsWith('[org] the reload by heading refused the files'))).toBe(true)
+    expect(contentOf(s, OTHER)).toBe('Another note, retyped in an editor')
+    expect(contentsOf(s)).toContain('Bread from the corner shop')
+    expect(heard[0]).toMatchObject({ conflicts: 0, baseMissing: false })
+    await until(() => readFileSync(org, 'utf8').includes('Bread from the corner shop') && readFileSync(org, 'utf8').includes('retyped in an editor'))
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  }, 30_000)
+})
+
+describe('a row a take brought without its place, after a crash and a reload that builds the index again (#2121)', () => {
+  const ROW = 'Buy oat milk'
+  const indexDir = () => workspaceIndexDir(join(root, 'app'), folder)
+  /** Each computer's own file in the folder, with its text. */
+  const deviceFiles = () => {
+    const devices = join(folder, '.aleph', 'devices')
+    return readdirSync(devices, { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.json'))
+      .map((name): [string, string] => [join(devices, name), readFileSync(join(devices, name), 'utf8')])
+  }
+  const parentsOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(id) as string[]
+
+  /**
+   * A session that opens on a row with no place, named in the store as waiting for it: the one before took it from a
+   * log and crashed before its upkeep, still holding the role in its file (a quit gives the role up).
+   */
+  async function startedWithWaitingRow(): Promise<{ s: WorkspaceSession; id: string }> {
+    const before = await started()
+    const id = createBlock(ctxOf(before), ROW, null, null, 'a0').block.id
+    await sleep(1000)
+    const held = deviceFiles()
+    before.close()
+    for (const [path, text] of held) writeFileSync(path, text)
+    const store = new BucketStore(join(indexDir(), DOCUMENT_DB), 5n)
+    store.setMeta('unplaced', JSON.stringify([id]))
+    store.close()
+    return { s: await started(), id }
+  }
+
+  it('is filed in the Library at the launch, and stays beside the edit made outside Aleph', async () => {
+    const { s, id } = await startedWithWaitingRow()
+    dropHomeOutside()
+    await until(() => heard.length > 0)
+    expect(contentsOf(s)).toContain('A row typed in another editor')
+    expect([contentOf(s, id), parentsOf(s, id)]).toEqual([ROW, [LIBRARY_BLOCK_ID]])
+    await until(() => readFolderText(folder).includes(ROW))
+    expect(readFolderText(folder)).toContain('A row typed in another editor')
   }, 30_000)
 })
 
@@ -228,6 +305,22 @@ describe('a reload’s rebuild with a file kept online only (#1420)', () => {
     await until(() => heard.length > 0)
     expect(contentsOf(s)).toContain('A row typed in another editor')
     expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(downloadReads(month())).toBe(0)
+    expect(isMadeDataless(month())).toBe(true)
+  })
+
+  it('after a quit that merged an edit with one made outside Aleph, takes Aleph’s copy of a month that went online only since (#2116)', async () => {
+    const s = await startedWithMonth(false)
+    updateBlock(ctxOf(s), OTHER, 'Typed just before the quit', null)
+    dropHomeOutside()
+    s.close()
+    session = null
+    // The quit wrote the merge, and the month has nothing new to say.
+    expect(readFileSync(org, 'utf8')).toContain('A row typed in another editor')
+    expect(readFileSync(org, 'utf8')).toContain('Typed just before the quit')
+    evictBytes(month())
+    const again = await started()
+    expect(contentsOf(again)).toEqual(expect.arrayContaining(['A row typed in another editor', 'Typed just before the quit', 'A page of October']))
     expect(downloadReads(month())).toBe(0)
     expect(isMadeDataless(month())).toBe(true)
   })
@@ -345,3 +438,45 @@ describe('the save after a swap, whose reload of a new file is refused (#2083)',
     expect(contentsOf(s)).toEqual(expect.arrayContaining(['First row of the month', 'Water the ferns', 'Typed after the swap']))
   })
 })
+
+// The index built behind the window waits for the save that holds a pending edit. That save meets a file changed outside
+// and can build the index again on the spot, by this version's load: the one built behind then has nothing to stand in
+// for, and it was swapped in over it (#2081).
+it('the index a reload builds inside the swap’s own save stays, and the one built behind the window goes', async () => {
+  createdByAnotherLoad()
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const start = (job: RebuildJob): RebuildBehind => {
+    const run = rebuildHere(job)
+    return {
+      // Both edits land as the build ends, so the swap's own save is the first to meet them.
+      done: run.done.then((result) => {
+        updateBlock(ctxOf(s), OTHER, 'Typed in Aleph', null)
+        dropHomeOutside()
+        return result
+      }),
+      stop: run.stop,
+    }
+  }
+  const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, (r) => heard.push(r), undefined, null, undefined, start)
+  session = s
+  s.open({ path: org, dir: folder, status: 'ready' })
+  await until(() => heard.length > 0)
+  const rebuilt = ctxOf(s).db
+  await sleep(300)
+  expect(ctxOf(s).db).toBe(rebuilt)
+  expect(log.mock.calls.filter((call) => String(call[0]).includes('took over'))).toEqual([])
+  expect(contentsOf(s)).toContain('A row typed in another editor')
+  expect(contentOf(s, OTHER)).toBe('Typed in Aleph')
+  expect(existsSync(join(workspaceIndexDir(join(root, 'app'), folder), 'index.db.behind'))).toBe(false)
+})
+
+/** A workspace whose index another version of the load built. */
+function createdByAnotherLoad(): void {
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+  s.open({ path: org, dir: folder, status: 'ready' })
+  s.close()
+  const db = new Sqlite(join(workspaceIndexDir(join(root, 'app'), folder), 'index.db'))
+  db.prepare("UPDATE org_file_state SET build = 'load:0'").run()
+  db.close()
+}

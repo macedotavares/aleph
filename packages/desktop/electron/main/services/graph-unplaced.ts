@@ -7,7 +7,7 @@
 // person's, or that row sent to the Trash, can place or unplace a node no
 // write logged. So the settle compares the unplaced nodes it finds now with
 // the ones the last settle left out, which `graph_unplaced` keeps (migration
-// v78), and reads every block of each node that came in or went out. It asks
+// v79), and reads every block of each node that came in or went out. It asks
 // only when its log holds a block. The nodes someone else shared and the ones
 // left out before are read in the settle's one read of its log, so a
 // workspace that holds no such node runs no statement more.

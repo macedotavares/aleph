@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Emphasis } from '@aleph/shared'
 import { readActions } from '../lib/action-registry.js'
-import { catalogAction } from '../lib/action-catalog.js'
+import { catalogAction } from '@aleph/shared'
 import { formatKeys } from '../lib/actions.js'
 import { effectiveKeys } from '../lib/keymap.js'
 import { takesLinks } from '../lib/text-commands.js'
@@ -26,7 +26,8 @@ const STYLES: readonly Button[] = [
   { id: 'text.code', icon: 'code', on: 'code' },
   { id: 'text.highlight', icon: 'highlight', on: 'highlight' },
 ]
-const LINK: Button = { id: 'text.link', icon: 'link', leaves: true }
+// An @ for the link to a node, as one is typed: a chain reads as a web address (#2218).
+const LINK: Button = { id: 'text.link', icon: 'mention', leaves: true }
 const TOOLS: readonly Button[] = [
   { id: 'text.clear', icon: 'text_clear_formatting' },
   { id: 'text.search', icon: 'search', leaves: true },

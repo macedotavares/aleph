@@ -139,20 +139,24 @@ function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
 
 /**
  * The functions and words that fit `slot` and start with `word`, case aside:
- * an exact name first, then the functions in alphabetical order, then the
- * words. `THIS` is given where a node is taken alone (FX6, D10). ANCESTOR
- * comes with the functions. `title`: for a tag's text formula, without what it
- * refuses (`titleRefuses`), THIS its row's typed text.
+ * the name the caret stands in first (`whole`, the word with its letters past
+ * the caret, backlog #1998), then an exact name, then the functions in
+ * alphabetical order, then the words. `THIS` is given where a node is taken
+ * alone (FX6, D10). ANCESTOR comes with the functions. `title`: for a tag's
+ * text formula, without what it refuses (`titleRefuses`), THIS its row's typed
+ * text.
  */
-export function wordCandidates(word: string, slot: FormulaSlotShape | null, title = false): FormulaWordCandidate[] {
+export function wordCandidates(word: string, slot: FormulaSlotShape | null, title = false, whole = word): FormulaWordCandidate[] {
   if (slot === null) return []
   const typed = word.toUpperCase()
+  const standing = whole.toUpperCase()
   const functions = FORMULA_SIGNATURES.filter((f) => f.name.startsWith(typed) && functionFits(f, slot) && (!title || !titleRefuses(f.name))).map((f) => f.name)
   const words = (title ? TITLE_WORDS : WORDS).filter((w) => w.name.startsWith(typed) && w.fits(slot)).map((w) => w.name)
   const all: FormulaWordCandidate[] = [
     ...functions.sort().map((name) => ({ kind: 'function' as const, name })),
     ...words.map((name) => ({ kind: 'word' as const, name })),
   ]
-  // A stable sort: the exact name moves first, the rest keep their order.
-  return all.sort((a, b) => Number(b.name === typed) - Number(a.name === typed))
+  // A stable sort: the name the caret stands in moves first, then the exact name, the rest keep their order.
+  const rank = (c: FormulaWordCandidate) => (c.name === standing ? 2 : c.name === typed ? 1 : 0)
+  return all.sort((a, b) => rank(b) - rank(a))
 }

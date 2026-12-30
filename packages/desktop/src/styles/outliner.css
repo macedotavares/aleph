@@ -5567,7 +5567,15 @@ span.file-chip-thumb {
   /* The room above a page's first line, named so a page's cover can pull up
      over it to the title bar's edge (`.page-cover-place`). */
   --main-inner-top: 16px;
-  padding: var(--main-inner-top) 24px 48px 24px;
+  /* The sides narrow with the column, whatever takes its width (#2242): a
+     percentage in a padding is of the column. Full from a column 300 px
+     wide, so from any usual width, the side pane's least among them. The
+     left goes lower than the right, the gap beside the sidebar already
+     holding the text off it. */
+  --page-side: calc((100% - 180px) * 0.2);
+  --page-side-least-left: var(--space-2);
+  padding: var(--main-inner-top) clamp(var(--space-4), var(--page-side), var(--space-7)) 48px
+    clamp(var(--page-side-least-left), var(--page-side), var(--space-7));
   /* The page's width, a text setting (E2). */
   max-width: var(--page-width);
   min-width: 0;
@@ -5577,6 +5585,12 @@ span.file-chip-thumb {
 
 .app-layout--sidebar-hidden .app-main {
   padding-left: 0;
+}
+
+/* With no gap beside a sidebar, a bullet's reach past the text keeps its room. */
+.app-layout--sidebar-hidden .app-main:not(.app-main--side) > .app-main-inner,
+.app-main--side > .app-main-inner {
+  --page-side-least-left: var(--space-5);
 }
 
 /* Thin invisible drag strip on the right edge of the sidebar. The
@@ -8172,8 +8186,15 @@ button.day-heading-label:hover {
    the pane's: no band over its scroll, so the trail sticks at its top on the
    page's ground. A tab to each feature (side-pane-tabs): the page, the map's
    location and the tools, Connect… the first. */
-:root {
-  --side-pane-width: clamp(320px, 42vw, 640px);
+/* Its width is the one kept by a drag, held to what the window leaves once
+   the sidebar and the main column's least width have theirs (#2230). */
+.app-layout {
+  --sidebar-room: var(--sidebar-width);
+  --side-pane-width: clamp(320px, var(--side-pane-kept, min(42vw, 640px)), calc(100vw - var(--sidebar-room) - var(--main-min-width, 220px)));
+}
+
+.app-layout--sidebar-hidden {
+  --sidebar-room: 0px;
 }
 
 .app-layout:has(.side-pane) .app-main:not(.app-main--side) {
@@ -8384,14 +8405,6 @@ button.day-heading-label:hover {
   width: 180px;
 }
 
-/* The line under the name's row when a rename left the folder as it was
-   (#1694): the row's own text in a block of its own. It appears in place,
-   with no motion, as the page's other notice lines do. */
-.workspace-rename-notice {
-  display: block;
-  margin-top: var(--space-2);
-}
-
 /* The emoji's remove button sits inside its box, at its right, as a search
    field holds its clear button (your Inbox, 2026-10-28): the box's 28px
    leave 4px round the button's 20px square, and the emoji keeps 8px from
@@ -8402,7 +8415,11 @@ button.day-heading-label:hover {
   display: inline-flex;
 }
 
+/* A whole width (the emoji's 16px between the paddings below): an emoji's
+   own advance has a fraction, which moved the × by a pixel of rounding once
+   the row started at the column's edge (#2216). */
 .settings-workspace-emoji.has-emoji {
+  width: calc(var(--space-4) + 16px + var(--space-2) + 20px + var(--space-2));
   font-size: var(--type-body-size);
   padding: 0 calc(var(--space-2) + 20px + var(--space-2)) 0 var(--space-4);
 }
@@ -9036,8 +9053,8 @@ button.day-heading-label:hover {
    draws its picture above its line's centre by 0.055 of its size when the
    line is the font's own (`.emoji-panel`): the icon drops by that to sit on
    the name's capitals in the title, a crumb and a tab, each held within
-   0.75px from the pixels (e2e/page-icons.spec.ts). A box on the text's own
-   line takes its own drop, below. */
+   0.75px from the pixels (e2e/page-icons.spec.ts). A row's and a
+   suggestion's are set apart, below. */
 .node-icon {
   display: inline-block;
   margin-right: 0.25em;
@@ -9053,22 +9070,32 @@ button.day-heading-label:hover {
    task's box is, so what stands under the text starts at one inset. */
 .node-icon--row {
   --node-icon-size: var(--doc-heading-size, var(--type-body-size));
+  /* The name's line: a heading's, an open tab's, or the body's. */
+  --node-icon-line: var(--doc-heading-line, var(--tab-heading-line, calc(var(--type-body-size) * var(--type-body-leading))));
   flex: none;
   align-self: flex-start;
   width: calc(var(--node-icon-size) * 1.25);
-  margin: calc(var(--row-first-line-center) - var(--node-icon-size) * 0.5) 4px 0 0;
+  margin: calc(var(--row-first-line-center) - var(--node-icon-line) / 2) 4px 0 0;
+  font-family: var(--font-emoji-in-line);
   font-size: var(--node-icon-size);
+  line-height: var(--node-icon-line);
   text-align: center;
+  translate: none;
 }
 
-/* A row's icon and a suggestion's stand in a box of line-height 1 centred on
-   the name's line, so the drop is the gap between two ink centres, measured
-   from the pixels at 12 to 30px: Apple Color Emoji's picture centres 0.031em
-   above its box's centre, Geist's capitals 0.015em above their line's, so
-   the picture drops 0.017em. The 0.055em above is the emoji's own line's.
-   At the body's 15px and each heading's 23, 21, 19 and 17px
-   it leaves the icon within 0.5px of the capitals, in both themes. */
-.node-icon--row,
+/* A row's icon takes no drop: its box is the name's line, the same top and
+   height, set in Geist first, so the picture stands on the name's baseline
+   and both snap to the screen's pixels alike. Apple Color Emoji centres its
+   picture 0.375em above the baseline at every size, and Geist's capitals
+   centre 0.355em above it (half of 0.71em). A box of line-height 1 in the
+   emoji's own face hung from that face's ascent, which is larger under
+   24px, so a row's icon stood 2px low on a 1x screen (backlog #2284). At
+   1x the picture itself is drawn a whole pixel high at 14 and 21px. */
+
+/* A suggestion's icon stands in a box of line-height 1 centred on the name's
+   line: Apple Color Emoji's picture centres 0.031em above its box's centre
+   at 2x, Geist's capitals 0.015em above their line's, so it drops 0.017em.
+   The 0.055em above is the emoji's own line's. */
 .suggestion-row .node-icon {
   translate: 0 0.017em;
 }

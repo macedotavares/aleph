@@ -20,7 +20,7 @@
 // which is how the person's other computers hear that the node is shared.
 
 import type { Database } from 'better-sqlite3'
-import { ROOT_BLOCK_ID, SHARED_BLOCK_ID, flattenOrgLabel, parsePropertyValues } from '@aleph/org'
+import { ROOT_BLOCK_ID, SHARED_BLOCK_ID, parsePropertyValues } from '@aleph/org'
 import { CODE_KIND,
   DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
@@ -29,7 +29,6 @@ import { CODE_KIND,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   formatOrgLink,
-  labelOf,
   parseOrgDate,
   type DocumentEntry,
   type DocumentField,
@@ -40,7 +39,7 @@ import { statement } from '../db/statements.js'
 import { builtLineOfColumn, builtLineSql } from '../services/built-rows.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { deferredLabelsFrom } from '../services/labels.js'
-import { stripOrgLinks } from '../services/org-links.js'
+import { labelIsName, nodeValueLabel } from '../services/value-labels.js'
 import { EmptyDates } from '../org-sync/empty-dates.js'
 
 /** A record's own key: a fact of its row, or a list of ids. */
@@ -172,6 +171,21 @@ interface BlockRow {
 export interface SettingsRow {
   key: string
   value: Record<string, string | number>
+}
+
+/** What a block's labels read: its text and kind, and the text its labels still read while its typing defers them. */
+interface Named {
+  content: string
+  kind: string | null
+  from: string | undefined
+}
+
+/** The labels of a block that follow it, read by `read` from its text now and the text its labels still read; none for a block the index doesn't hold. */
+function labelsFrom(named: Named | undefined, read: (content: string, kind: string | null) => string): string[] {
+  if (named === undefined) return []
+  const labels = [read(named.content, named.kind)]
+  if (named.from !== undefined) labels.push(read(named.from, named.kind))
+  return labels
 }
 
 /** Reads the index in the document's form. Names are read afresh at each `begin`. */
@@ -323,23 +337,23 @@ export class DocumentReader {
    * The names a label that follows `id` reads: a mention's and a trail's
    * end's, then a value's, each from its text now and the text its typing
    * still defers its labels from. A block whose names change has the rows
-   * holding a label in one but not the other read again.
+   * holding a label in one but not the other read again. One read of the
+   * block's row gives both (backlog #2074).
    */
   names(id: string): string {
-    const value = (content: string, kind: string | null) => labelOf(content, kind, stripOrgLinks)
-    return JSON.stringify([this.following(id, blockLabel).sort(), this.following(id, value).sort()])
+    const named = this.named(id)
+    return JSON.stringify([labelsFrom(named, blockLabel).sort(), labelsFrom(named, nodeValueLabel).sort()])
+  }
+
+  /** What `id`'s labels read (`Named`), in one read of its row; undefined for a block the index doesn't hold. */
+  private named(id: string): Named | undefined {
+    const row = statement(this.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
+    return row === undefined ? undefined : { content: row.content, kind: row.kind, from: deferredLabelsFrom(this.db, id) }
   }
 
   /** The labels of `target` that follow it, read by `labelOf` from its text now and the text its labels still read. */
   private following(target: string, labelOf: (content: string, kind: string | null) => string): string[] {
-    const row = statement(this.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(target) as
-      | { content: string; kind: string | null }
-      | undefined
-    if (row === undefined) return []
-    const labels = [labelOf(row.content, row.kind)]
-    const from = deferredLabelsFrom(this.db, target)
-    if (from !== undefined) labels.push(labelOf(from, row.kind))
-    return labels
+    return labelsFrom(this.named(target), labelOf)
   }
 
   /** A block's fields with values, in their order on it. */
@@ -369,19 +383,15 @@ export class DocumentReader {
    * follow the node. A value's label is the node's plain text (a code
    * block's title), and an empty one is the label a value is made with.
    * The file writes a label flattened, a file link its words (EA13d): a
-   * label follows its node as the index holds it or as a load reads it.
+   * label follows its node by the rule the index stores it empty by
+   * (`labelIsName`, backlog #2012), read against the node's name now and the
+   * name its typing still defers its labels from.
    */
   private value(value: string, ref: string | null): DocumentValue {
     if (ref === null) return value
     const line = this.ownLine(ref)
     if (line !== null) return this.text(line, null)
-    const flat = flattenOrgLabel(value)
-    const follows =
-      value === '' ||
-      this.following(ref, (content, kind) => labelOf(content, kind, stripOrgLinks)).some(l => {
-        const written = flattenOrgLabel(l)
-        return l === value || written === value || written === flat
-      })
+    const follows = value === '' || this.following(ref, nodeValueLabel).some(name => labelIsName(value, name))
     return follows ? { ref } : { ref, label: value }
   }
 

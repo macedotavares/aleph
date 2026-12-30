@@ -8,6 +8,7 @@
 // window or app objects until called, so a worker can import it.
 
 import { execFile, execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
@@ -269,4 +270,18 @@ export function claudeDesktopFolder(platform: NodeJS.Platform = process.platform
   if (!CLAUDE_DESKTOP_CHECKED.has(platform)) return null
   if (platform === 'win32') return windowsClaudeFolder(env)
   return join(home, 'Library', 'Application Support', 'Claude')
+}
+
+/** A named pipe of Windows, which is no file: nothing is left behind at its name, and it has no folder. */
+const PIPES = '\\\\.\\pipe\\'
+export const isPipe = (socket: string): boolean => socket.startsWith(PIPES)
+
+/**
+ * Where the MCP's command reaches the Aleph whose app data is `appDataDir`: a
+ * socket in that folder. Windows takes a named pipe alone there (backlog
+ * #1922), named by a hash of the folder, so Aleph Dev has one of its own.
+ */
+export function connectionsSocket(appDataDir: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'win32') return join(appDataDir, 'connections.sock')
+  return `${PIPES}aleph-${createHash('sha256').update(appDataDir.toLowerCase()).digest('hex').slice(0, 16)}`
 }

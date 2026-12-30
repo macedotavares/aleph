@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { menuPropertyTargets, rangeKeys, selectedNodes, widenedSelection } from './selection-rows.js'
+import { menuPropertyTargets, menuTagTargets, rangeKeys, selectedNodes, widenedSelection } from './selection-rows.js'
 import type { KnownRow, VisibleRow } from './visible-rows.js'
 import { present } from '@aleph/shared'
 
@@ -193,5 +193,16 @@ describe('selectedNodes', () => {
     const value = known('value:v1', 'grandmother', { placementId: null, propertyValueId: 'v1' })
     const rows = model(known('a', 'soup', { el: null }), value)
     expect(selectedNodes(rows, new Set(['a', 'value:v1']))).toEqual(['soup'])
+  })
+
+  it('gives the menu’s Add tag the nodes the toolbar’s takes, value rows left out', () => {
+    const value = known('value:v1', 'grandmother', { placementId: null, propertyValueId: 'v1' })
+    const rows = model(known('a', 'soup'), known('b', 'rinse'), value)
+    expect(menuTagTargets(rows, new Set(['a', 'b', 'value:v1']), 'value:v1')).toEqual(['soup', 'rinse'])
+    // One node among them is tagged alone; values alone leave nothing to tag.
+    expect(menuTagTargets(rows, new Set(['a', 'value:v1']), 'a')).toEqual(['soup'])
+    const values = model(value, known('value:v2', 'aunt', { placementId: null, propertyValueId: 'v2' }))
+    expect(menuTagTargets(values, new Set(['value:v1', 'value:v2']), 'value:v1')).toEqual([])
+    expect(menuTagTargets(rows, new Set(['a', 'b']), 'value:v1')).toBeNull()
   })
 })

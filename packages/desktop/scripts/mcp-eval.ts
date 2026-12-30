@@ -28,6 +28,8 @@ import { dirname, join, resolve } from 'node:path'
 import { joinFolder } from '@aleph/org'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, calendarLabel, dayHeading, present, type WorkspaceOp } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
+import { connectionsSocket } from '../electron/main/platform.js'
+import { mcpEntry } from '../electron/main/services/claude-desktop.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import type { Ctx } from '../electron/main/services/context.js'
@@ -78,7 +80,7 @@ function pathsOf(check: string): Paths {
     run,
     workspace: join(run, 'workspace'),
     userdata: join(run, 'userdata'),
-    socket: join(run, 'userdata', 'connections.sock'),
+    socket: connectionsSocket(join(run, 'userdata')),
     calls: join(run, 'calls.jsonl'),
     tasks: join(run, 'tasks.json'),
     pid: join(run, 'app.pid'),
@@ -129,6 +131,7 @@ interface Ids {
   walden: string
   middlemarch: string
   miraTask: string
+  packets: string
   days: Record<'d0' | 'd1' | 'd3' | 'd6' | 'd10', string>
   dates: Record<'d0' | 'd1' | 'd3' | 'd6' | 'd10', string>
   tags: string[]
@@ -169,6 +172,9 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
       { op: 'add', parent: '$people', text: 'Mira Okafor', tags: ['person'], fields: { Role: 'Compost supplier' }, as: 'mira' },
       { op: 'add', parent: '$people', text: 'Tomas Vell', tags: ['person'], fields: { Role: 'Seed swap organiser' }, as: 'tomas' },
       { op: 'add', parent: HOME_BLOCK_ID, text: 'Reading', as: 'reading' },
+      { op: 'add', parent: '$projects', text: 'Packets ordered', as: 'packets' },
+      { op: 'add', parent: '$packets', text: '12' },
+      { op: 'add', parent: '$packets', text: '8' },
       { op: 'add', parent: '$reading', text: 'Books on the list', query: { filter: { kind: 'tag', op: 'has-any', tags: ['book'] } }, as: 'books' },
     ])
     const id = (name: string) => present(named.get(name))
@@ -201,6 +207,7 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
       walden: id('walden'),
       middlemarch: id('middlemarch'),
       miraTask: id('miraTask'),
+      packets: id('packets'),
       days,
       dates: Object.fromEntries(Object.entries(dates).map(([k, day]) => [k, day.iso])) as Ids['dates'],
       tags: ['book', 'person', 'project', 'task'],
@@ -315,6 +322,14 @@ function tasksOf(ids: Ids): Task[] {
         },
       ],
     },
+    {
+      id: 'T13',
+      prompt: 'Add a formula to Packets ordered that calculates the sum of its children.',
+      calls: [
+        { tool: 'search', args: { query: 'Packets ordered' } },
+        { tool: 'add_nodes', args: { parent: ids.packets, nodes: [{ text: '=SUM(ABOVE)' }] } },
+      ],
+    },
   ]
 }
 
@@ -354,7 +369,8 @@ function setup(p: Paths): void {
 }
 
 function entryOf(p: Paths, token: string) {
-  return { command: p.exe, args: [p.script], env: { ELECTRON_RUN_AS_NODE: '1', ALEPH_SOCKET: p.socket, ALEPH_TOKEN: token, ALEPH_MCP_LOG: p.calls } }
+  const entry = mcpEntry(p.exe, p.script, p.socket, token, p.userdata)
+  return { ...entry, env: { ...entry.env, ALEPH_MCP_LOG: p.calls } }
 }
 
 const readRun = (p: Paths): Run => JSON.parse(readFileSync(p.tasks, 'utf8')) as Run
@@ -431,7 +447,7 @@ async function stop(p: Paths): Promise<void> {
 /** One chat: the bundled command run as an app runs it, each call sent once the one before has answered. */
 function chat(p: Paths, token: string, calls: Call[]): Promise<Array<{ isError: boolean; text: string }>> {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ALEPH_SOCKET: p.socket, ALEPH_TOKEN: token, ALEPH_MCP_LOG: p.calls }
+    const env = { ...process.env, ...entryOf(p, token).env }
     const child = spawn(p.exe, [p.script], { env, stdio: ['pipe', 'pipe', 'inherit'] })
     const out: Array<{ isError: boolean; text: string }> = []
     let buffer = ''
@@ -618,6 +634,12 @@ function judge(ctx: Ctx, run: Run, calls: Logged[]): Map<string, Verdict> {
 
   const priority = (db.prepare('SELECT query_json FROM block_search_queries').pluck().all() as string[]).filter((q) => /"key"\s*:\s*"priority"/i.test(q))
   verdict('T12', priority.length === 0, priority.length === 0 ? 'no search names Priority' : `${priority.length} search(es) name Priority`)
+
+  // Under the node, after the numbers it sums, and a formula: as text, or on the day, it sums nothing (backlog #2282).
+  const last = db
+    .prepare(`SELECT b.kind, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.${LIVE} ORDER BY p.position DESC LIMIT 1`)
+    .get(ids.packets) as { kind: string | null; content: string } | undefined
+  verdict('T13', last?.kind === 'formula' && last.content.includes('SUM(ABOVE)'), `the last child node of Packets ordered is ${last?.kind ?? 'plain text'}: “${last?.content ?? ''}”`)
   return out
 }
 
@@ -711,6 +733,8 @@ function idsOfTask(task: string, ids: Ids): string[] {
       return [ids.books]
     case 'T10':
       return [ids.tomas]
+    case 'T13':
+      return [ids.packets]
     case 'T2':
       return [ids.dates.d3]
     default:

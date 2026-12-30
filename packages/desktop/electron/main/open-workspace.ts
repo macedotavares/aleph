@@ -52,6 +52,7 @@ import { returningRows } from './org-sync/returning.js'
 import { labelsBehind } from './org-sync/org-writer.js'
 import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
+import { ownTrash } from './own-trash.js'
 import { settleOwedFields } from './services/tag-fields.js'
 import { settleTrashHeld } from './services/trash-held.js'
 import { NO_LOCAL_STATE, buildIndex, droppedBy, lastWriteIds, readAheadIfAny, readLocalState, readStaleLocalState, replaceIndex, type LocalState } from './local-state.js'
@@ -71,7 +72,7 @@ import {
   type OrgFileState,
 } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
-import { readRebuildFiles, type AwayFiles, type AwayWait } from './rebuild-files.js'
+import { carryRecords, readRebuildFiles, type AwayFiles, type AwayWait } from './rebuild-files.js'
 import {
   forgetFile,
   readCopies,
@@ -149,7 +150,9 @@ export type OpenedWorkspace =
       heldBack?: boolean
       /**
        * What a rebuild built the index without that the index before it left
-       * out of the files (#2016): the session names it for the shared record.
+       * out of the files (#2016), with the lists it emptied and the trash
+       * rows it left out of blocks it holds (#2126): the session names it for
+       * the shared record.
        */
       dropped?: Dropped
       /**
@@ -255,6 +258,8 @@ export interface OpenOptions {
     leave: boolean
   }
   now?: () => number
+  /** An edit made outside Aleph on an older version (#1855, `outside-base.ts`): merged with that version before `take`; absent, it reads as any other. */
+  older?: (kept: Database, marks: ReadonlyMap<string, FileMark>, last: FolderTexts, found: FolderTexts, take: (text: string) => boolean) => boolean
 }
 
 /**
@@ -416,7 +421,7 @@ function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, { 
     ...(builtBy === undefined ? {} : { builtBy }),
     leftOut: run.left,
     ...(heldBack === true ? { heldBack } : {}),
-    ...(dropped === undefined || dropped.blocks.length === 0 ? {} : { dropped }),
+    ...(dropped === undefined || (dropped.blocks.length === 0 && dropped.lists.length === 0 && dropped.untrashed === undefined && dropped.missed === undefined) ? {} : { dropped }),
     unread: run.unread,
   }
 }
@@ -657,12 +662,12 @@ function recordOutside(run: OpenRun, k: KeptRun): void {
 }
 
 function reloadByHeading(run: OpenRun, k: KeptRun, reload: NonNullable<OpenOptions['reload']>): void {
-  const { kept, records, changed } = k
-  const last = run.copies.readAll(records.keys())
-  const found = withChanges(last, changed)
+  const { kept } = k
+  const last = run.copies.readAll(k.records.keys())
+  const found = withChanges(last, k.changed)
   const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
-  const trash = trashToLoad(run.trashFile, trashRecord(kept), () => ownTrash(kept))
-  if (reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
+  const take = (text: string) => reload(kept, before, { text, trash: trashToLoad(run.trashFile, trashRecord(kept), () => ownTrash(kept)) }).ok
+  if (run.opts.older?.(kept, k.marks, last, found, take) ?? take(joinFolder(found).text)) {
     writeWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), found, true, run.trashFile, false, run.unread)
     lookAtTrash(run)
     k.state = readOrgFileState(kept)
@@ -767,7 +772,7 @@ function givenUp(run: OpenRun, result: Extract<OpenedWorkspace, { ok: false }>):
 }
 
 /** What the repair passes changed reaches the files, and the record starts. */
-function writeRebuilt(run: OpenRun, db: Database, found: Map<string, string>): void {
+function writeRebuilt(run: OpenRun, db: Database, found: Map<string, string | { blob: string }>): void {
   // A write that fails leaves no record, so the next open rebuilds again.
   // Another computer writing the files, nothing is written: held back.
   try {
@@ -803,7 +808,8 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   const local = (kept === null ? run.stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   // Every file is read: a rebuild loads them all.
   // One kept online only is read from Aleph's copy, or named for whoever waits for it (#1420).
-  const read = readRebuildFiles({ folder, listing: run.listing, copies: run.copies, local, away: opts.away, trash: run.trashFile, ownTrash: kept !== null || opts.trash !== undefined })
+  const from = { folder, listing: run.listing, copies: run.copies, local, away: opts.away, trash: run.trashFile, ownTrash: kept !== null || opts.trash !== undefined }
+  const read = readRebuildFiles(from)
   if (!read.ok) return givenUp(run, read)
   const { found, behind } = read
   // One the kept open could not read is read now.
@@ -833,7 +839,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
     // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }
   }
-  writeRebuilt(run, db, found)
+  writeRebuilt(run, db, new Map<string, string | { blob: string }>([...found, ...carryRecords(db, from, read.covered)]))
   settleCopies(db, folder, settled(run, local.records), run.now(), run.copyRules)
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
@@ -864,16 +870,6 @@ function withAway(run: OpenRun, found: ReadonlyMap<string, string>, recorded: re
 /** The records as the blobs the folder holds, for `writeWorkspaceFiles` to compare. */
 function blobs(records: ReturnType<typeof readOrgFileRecords>): Map<string, { blob: string }> {
   return new Map([...records].map(([path, r]) => [path, { blob: r.blob }]))
-}
-
-/** The trash of an index about to be rebuilt; an index that can't render it gives none. */
-function ownTrash(db: Database): ReturnType<typeof renderTrash> {
-  try {
-    return renderTrash(db, renderFolder(db).written)
-  } catch (err) {
-    console.error('[startup] the old index’s trash could not be read; the folder’s stands:', err)
-    return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), dates: new Map(), places: [], entries: [] }
-  }
 }
 
 /**
@@ -975,7 +971,8 @@ export function holdWorkspaceFiles(
   recordOrgFiles(db, records, [], unwritten, loadVersion, now)
   recordAhead(db, ahead, unwritten)
   const copies = new LastWritten(lastWrittenDir(indexDir))
-  if (texts.size > 0) copies.replaceAll(texts)
+  // A file the open went without keeps its copy (#2116).
+  if (texts.size > 0) copies.replaceAll(new Map([...copies.readAll([...onDisk.keys()].filter(path => !texts.has(path))), ...texts]))
   // What the index renders otherwise, held back, starts from no copy (EA15b).
   else copies.unmark(ahead)
 }

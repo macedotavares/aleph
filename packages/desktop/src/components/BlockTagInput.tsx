@@ -4,6 +4,7 @@ import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
 import { TextInput } from './buttons/TextInput.js'
 import { stepSelection } from '../lib/keys.js'
+import { useHeldPick, type PickKey } from '../hooks/useHeldPick.js'
 
 interface BlockTagInputProps {
   /**
@@ -41,7 +42,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
   // The input has its own autocomplete state: the editor's `#`-driven
   // autocomplete keys off the editor's text, and this field is a separate
   // widget with its own results and selection.
-  const { tags: results, enter } = useSearchTags(value)
+  const { tags: results, answeredFor } = useSearchTags(value)
   const [selectedIndex, setSelectedIndex] = useState(-1)
   useEffect(() => {
     setSelectedIndex(results.length > 0 ? 0 : -1)
@@ -81,6 +82,16 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
     onApply(tag)
   }
 
+  // Enter and the arrows, once the list answers for what is typed.
+  const listKey = (e: PickKey | React.KeyboardEvent) => {
+    if (stepSelection(e, setSelectedIndex, results.length) || e.key !== 'Enter') return
+    e.preventDefault()
+    const tag = results[selectedIndex]
+    if (tag === undefined) createFromValue()
+    else onApply(tag)
+  }
+  const hold = useHeldPick({ query: value, behind: answeredFor !== value, onKey: listKey })
+
   return (
     <span
       ref={wrapperRef}
@@ -96,12 +107,8 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
         placeholder={inline ? '' : targetCount !== undefined && targetCount > 1 ? `Tag ${targetCount.toLocaleString('en')} nodes…` : 'Add a tag…'}
         onChange={(e) => { setValue(e.target.value) }}
         onKeyDown={(e) => {
-          if (stepSelection(e, setSelectedIndex, results.length)) return
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            enter(selectedIndex, onApply, createFromValue)
-            return
-          }
+          if (hold(e)) return
+          listKey(e)
           // Backspace on an empty inline query deletes the `#` it stands for.
           if (e.key === 'Escape' || (e.key === 'Backspace' && inline && value === '')) {
             e.preventDefault()

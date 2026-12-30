@@ -1,6 +1,6 @@
 {
   "name": "aleph",
-  "version": "0.1.82",
+  "version": "0.1.83",
   "private": true,
   "license": "GPL-3.0-or-later",
   "scripts": {
@@ -25,6 +25,7 @@
     "repo-map": "tsx scripts/quality/repo-map.ts",
     "check:readmes": "tsx scripts/quality/check-readmes.ts",
     "check:start": "tsx scripts/quality/start-budget.ts",
+    "check:push-history": "tsx scripts/quality/push-history.ts",
     "test:inventory": "tsx scripts/quality/test-inventory.ts"
   },
   "devDependencies": {
@@ -72,13 +73,13 @@
       "vite@>=7 <8": "^7.3.7",
       "@babel/core@<7.29.6": "^7.29.6",
       "zod@>=4 <4.6.6": "^4.6.6",
-      "tar@<8.0.2": "^8.0.2",
+      "tar@<8.2.1": "^8.2.1",
       "node-gyp@>=12 <13": "^13.2.0",
       "semver@<5.7.3": "^5.7.3",
       "semver@>=6 <6.3.2": "^6.3.2",
       "semver@>=7 <7.8.6": "^7.8.6",
       "css-what@<8.1.0": "^8.1.0",
-      "minimatch@>=7 <11.0.10": "^11.0.10",
+      "minimatch@>=7 <11.0.25": "^11.0.25",
       "esbuild@>=0.27 <0.28.1": "^0.28.1",
       "@electron/asar@<4": "^4.3.4",
       "rimraf@<3>glob": "^14.0.6"

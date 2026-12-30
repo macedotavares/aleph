@@ -23,7 +23,7 @@ import { join } from 'node:path'
 import { ONLINE_ONLY_CODE, placeholderOfEntry, wallTime } from '@aleph/shared'
 import { readText } from '../workspace-files.js'
 import { askAway, mustHoldHome, onlineOnlyFile, placeholderAt, placeholderPaths } from '../workspace-folder.js'
-import { lineageOf, olderLineage, type Lineage } from './lineage.js'
+import { lineageOf, olderLineage, sameSeed, type Lineage } from './lineage.js'
 import type { Tenure } from './role.js'
 
 const ALEPH_DIR = '.aleph'
@@ -174,7 +174,7 @@ export interface BaseManifest {
   packs: number
   made: number
   by: string
-  /** Each device's last day of log the base holds, `YYYY-MM/DD`. */
+  /** Each device's last day of log the base holds, `YYYY-MM/DD`, as far as its writer could tell: a day before it whose log never came is claimed too, so no log goes by this alone (#2244, `base-look.ts`). */
   logs: Record<string, string>
   /** Each pack's size in bytes, by its number: a base is whole once every pack is there at its size. */
   sizes: number[]
@@ -200,7 +200,7 @@ type AwayFiles = Array<[file: string, code: string]>
 type Found = (
   | { kind: 'whole'; manifest: BaseManifest }
   | { kind: 'kept'; manifest: BaseManifest; here: number; total: number }
-  | { kind: 'arriving'; here: number; total: number | null }
+  | { kind: 'arriving'; here: number; total: number | null; manifest: BaseManifest | null }
 ) & { away: AwayFiles }
 
 /** A device's log file, by its day. */
@@ -210,6 +210,8 @@ export interface LogFile {
   path: string
   size: number
   mtime: number
+  /** When it last changed on this computer's disk, by this computer's clock: a sync service sets `mtime` to the other computer's time and can't set this one (#1430). 0 for a placeholder. */
+  changedHere: number
   /**
    * Set when a sync service keeps the log online only (#1392): the service's code for its placeholder (iCloud's on macOS 13, Nextcloud's, ownCloud's, #1942), listed
    * at size 0 and time 0; `ONLINE_ONLY_CODE` for a dataless log, listed at its own size and time.
@@ -292,8 +294,14 @@ export class DocumentFolder {
 
   /** When a device last wrote its file, in ms; null where it wrote none. */
   deviceWrittenAt(device: string): number | null {
+    return this.deviceTimes(device)?.written ?? null
+  }
+
+  /** When a device last wrote its file, and when that file last changed on this computer's disk (`LogFile.changedHere`), in ms; null where it wrote none, or for a placeholder. */
+  deviceTimes(device: string): { written: number; changed: number } | null {
     try {
-      return Math.floor(statSync(join(this.dirOf(device), 'device.json')).mtimeMs)
+      const { mtimeMs, ctimeMs } = statSync(join(this.dirOf(device), 'device.json'))
+      return { written: Math.floor(mtimeMs), changed: Math.floor(ctimeMs) }
     } catch (err) {
       // why: a device that wrote no file yet has no time; any other failure is printed, since the device then reads as never heard from.
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the time of device ${device}'s file could not be read:`, err)
@@ -335,7 +343,7 @@ export class DocumentFolder {
     const day = `${t.y}-${String(t.m).padStart(2, '0')}/${String(t.d).padStart(2, '0')}`
     const path = join(this.deviceDir, 'log', `${day}.loro`)
     const st = existsSync(path) ? statSync(path) : null
-    return { day, path, size: st?.size ?? 0, mtime: Math.floor(st?.mtimeMs ?? 0) }
+    return { day, path, size: st?.size ?? 0, mtime: Math.floor(st?.mtimeMs ?? 0), changedHere: Math.floor(st?.ctimeMs ?? 0) }
   }
 
   /**
@@ -563,8 +571,26 @@ export class DocumentFolder {
     }
   }
 
+  /** The newest whole base of the lineage `seed` names that `known` lacks (#2244); null with none. One a sync service keeps online only is asked for. */
+  nextBase(seed: string | null, known: ReadonlySet<string>): BaseManifest | null {
+    for (const v of this.versions()) {
+      if (known.has(v)) continue
+      const found = this.baseFound(v)
+      if (found.kind === 'arriving' || !sameSeed(found.manifest.seed, seed)) continue
+      if (found.kind === 'whole') return found.manifest
+      for (const [file, code] of found.away) askAway(file, code)
+    }
+    return null
+  }
+
+  /** The base `version`, where it is whole; null for one gone, arriving or kept online only. */
+  wholeBase(version: string): BaseManifest | null {
+    const found = this.baseFound(version)
+    return found.kind === 'whole' ? found.manifest : null
+  }
+
   /** The bases' versions, newest first, partials left out. */
-  private versions(): string[] {
+  versions(): string[] {
     try {
       return readdirSync(this.documentDir).filter(v => !v.endsWith('.partial') && !v.startsWith('.')).sort().reverse()
     } catch (err) {
@@ -590,7 +616,7 @@ export class DocumentFolder {
       if (here === manifest.packs) return { kind: 'whole', manifest, away }
       if (here + away.length === manifest.packs) return { kind: 'kept', manifest, here, total: manifest.packs, away }
     }
-    return { kind: 'arriving', here, total: manifest?.packs ?? null, away }
+    return { kind: 'arriving', here, total: manifest?.packs ?? null, manifest, away }
   }
 
   /** A base's manifest, through `readText` (#1392): one kept online only joins `away`, and `readText` has asked for it. */
@@ -637,9 +663,12 @@ export class DocumentFolder {
    * The base complete: its manifest written, it takes its name, and the
    * others go, partials too, but for a whole base of an older lineage
    * (#1378): the workspace's, which a computer seeded apart joins; one a
-   * sync service keeps online only is kept too (#1392).
+   * sync service keeps online only is kept too (#1392). And but for a base
+   * of its own lineage that `taken` lacks (#2244): this one may lack edits
+   * it holds, whose logs went on its account. One still arriving counts for
+   * as long as a log does, since it may never come whole.
    */
-  finishBase(manifest: BaseManifest): void {
+  finishBase(manifest: BaseManifest, taken: ReadonlySet<string> | null = null): void {
     mustHoldHome(this.folder)
     const partial = join(this.documentDir, `${manifest.version}.partial`)
     writeFileSync(join(partial, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
@@ -648,7 +677,8 @@ export class DocumentFolder {
       if (v === manifest.version) continue
       if (!v.endsWith('.partial') && !v.startsWith('.')) {
         const found = this.baseFound(v)
-        if ((found.kind === 'whole' || found.kind === 'kept') && olderBase(found.manifest, manifest)) continue
+        if (found.kind !== 'arriving' && olderBase(found.manifest, manifest)) continue
+        if (taken !== null && !taken.has(v) && mayHoldMore(v, found, manifest)) continue
       }
       rmSync(join(this.documentDir, v), { recursive: true, force: true })
     }
@@ -685,12 +715,12 @@ function monthLogs(dir: string, month: string): LogFile[] {
   for (const file of names) {
     const held = placeholderOfEntry(file)
     if (held !== null && /^\d{2}\.loro$/u.test(held.name) && !names.includes(held.name)) {
-      out.push({ day: `${month}/${held.name.slice(0, 2)}`, path: join(dir, held.name), size: 0, mtime: 0, away: held.code })
+      out.push({ day: `${month}/${held.name.slice(0, 2)}`, path: join(dir, held.name), size: 0, mtime: 0, changedHere: 0, away: held.code })
     }
     if (!/^\d{2}\.loro$/u.test(file)) continue
     const path = join(dir, file)
     const st = statSync(path)
-    const log: LogFile = { day: `${month}/${file.slice(0, 2)}`, path, size: st.size, mtime: Math.floor(st.mtimeMs) }
+    const log: LogFile = { day: `${month}/${file.slice(0, 2)}`, path, size: st.size, mtime: Math.floor(st.mtimeMs), changedHere: Math.floor(st.ctimeMs) }
     out.push(st.size > 0 && st.blocks === 0 && onlineOnlyFile(path) ? { ...log, away: ONLINE_ONLY_CODE } : log)
   }
   return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
@@ -719,9 +749,30 @@ function namesLineage(m: BaseManifest): boolean {
   return typeof m.seed === 'string' && typeof m.seededAt === 'number'
 }
 
+/** Whether a base another computer may have written holds what the one just written lacks (#2244): one of its lineage, one whose manifest is kept online only, or one still arriving that was made in the last LOGS_KEPT_MS and names no other lineage. */
+function mayHoldMore(version: string, found: Found, mine: BaseManifest): boolean {
+  if (found.kind !== 'arriving') return found.manifest.seed === mine.seed
+  if (found.manifest === null && found.away.length > 0) return true
+  if (version < baseStamp(mine.made - LOGS_KEPT_MS)) return false
+  return found.manifest === null || (Array.isArray(found.manifest.sizes) && found.manifest.seed === mine.seed)
+}
+
+/** The start of a base's version, from when it was begun: versions sort by it. */
+export function baseStamp(at: number): string {
+  return new Date(at).toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, 'Z')
+}
+
 /** Whether base `a`'s lineage was seeded before base `b`'s. */
 function olderBase(a: BaseManifest, b: BaseManifest): boolean {
   return olderLineage({ seed: a.seed, at: a.seededAt }, { seed: b.seed, at: b.seededAt })
+}
+
+/** A tenure's word on what its files still owe, as a device's file holds it, checked (#65); a tenure may hold none. */
+function saysBehindOrNothing(v: unknown): boolean {
+  if (v === undefined) return true
+  if (typeof v !== 'object' || v === null) return false
+  const said = v as { ids?: unknown; heard?: unknown }
+  return Array.isArray(said.ids) && said.ids.every((id: unknown) => typeof id === 'string') && typeof said.heard === 'object' && said.heard !== null
 }
 
 /** A tenure as a device's file holds it, checked: a file another build wrote may hold anything. */
@@ -738,6 +789,7 @@ function isTenure(v: unknown): v is Tenure {
     t.heard !== null &&
     (t.copies === undefined || (typeof t.copies === 'object' && t.copies !== null)) &&
     (t.history === undefined || typeof t.history === 'string') &&
-    (t.held === undefined || (typeof t.held === 'object' && t.held !== null && typeof t.held.files === 'string' && typeof t.held.base === 'string'))
+    (t.held === undefined || (typeof t.held === 'object' && t.held !== null && typeof t.held.files === 'string' && typeof t.held.base === 'string')) &&
+    saysBehindOrNothing(t.behind)
   )
 }

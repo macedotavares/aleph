@@ -19,8 +19,10 @@
  * you joined, made in your workspace once its owner let you in (step 6 too);
  * it blocks as a write of your own does, and has no Cancel, since nobody
  * asked for it at that moment and a join rolled back would start again.
+ * `attach`: files you picked, copied into `assets/`, which a sync service may
+ * have to download first; it counts files, and blocks nothing.
  */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build' | 'share' | 'join'
+export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build' | 'share' | 'join' | 'attach'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {
@@ -48,8 +50,8 @@ export interface LongWriteProgress {
   outcome?: LongWriteOutcome
   /**
    * Whether the window shuts while it runs (EA15d part 5, §4.3): true for
-   * every kind but `device`, whose line is quiet and leaves the window
-   * editable.
+   * every kind but `device`, `build` and `attach`, whose lines are quiet and
+   * leave the window editable.
    */
   blocking: boolean
   /**

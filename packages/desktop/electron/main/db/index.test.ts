@@ -15,6 +15,8 @@ import { v75 } from './migrations/v75.js'
 import { v76 } from './migrations/v76.js'
 import { v77 } from './migrations/v77.js'
 import { v78 } from './migrations/v78.js'
+import { v79 } from './migrations/v79.js'
+import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-index-'))
@@ -127,14 +129,14 @@ describe('v68, a held-back file’s render kept with its mark', () => {
   })
 })
 
-// The nodes shared with other people (docs/plans/shared-node.md, step 5): v74 makes the two tables a load fills.
-describe('v74, the shared nodes and their blocks', () => {
+// The nodes shared with other people (docs/plans/shared-node.md, step 5): v75 makes the two tables a load fills.
+describe('v75, the shared nodes and their blocks', () => {
   it('makes both tables empty, a node found by its file until the sharing service says more', () => {
     withDir((dir) => {
       const db = openDatabase(dir)
       db.exec('DROP TABLE shared_blocks; DROP TABLE shared_nodes;')
       db.transaction(() => {
-        v74(db)
+        v75(db)
       })()
       expect(db.prepare('SELECT COUNT(*) FROM shared_blocks').pluck().get()).toBe(0)
       db.prepare("INSERT INTO shared_nodes (node_id) VALUES ('n1')").run()
@@ -145,21 +147,21 @@ describe('v74, the shared nodes and their blocks', () => {
     })
   })
 })
-// A shared node's room, which a person's computers tell each other of (docs/plans/shared-node.md, D9, D11): v75 moves the
+// A shared node's room, which a person's computers tell each other of (docs/plans/shared-node.md, D9, D11): v76 moves the
 // relay and the opening time out of `shared_nodes` into `shared_rooms`, beside the room's key.
-describe('v75, the shared nodes’ rooms', () => {
+describe('v76, the shared nodes’ rooms', () => {
   it('makes the rooms’ table and leaves each shared node its role, its owner and its state', () => {
     withDir((dir) => {
       const db = openDatabase(dir)
       db.exec('DROP TABLE shared_blocks; DROP TABLE shared_nodes; DROP TABLE shared_rooms;')
       db.transaction(() => {
-        v74(db)
+        v75(db)
       })()
       db.prepare(
         "INSERT INTO shared_nodes (node_id, relay, role, owner, opened_at, state) VALUES ('n1', 'wss://relay.example', 'edit', 'o1', '2026-12-23T10:15:00Z', 'open')",
       ).run()
       db.transaction(() => {
-        v75(db)
+        v76(db)
       })()
       expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: 'n1', role: 'edit', owner: 'o1', state: 'open' }])
       // The room's key was never in the index: the next open reads it from the manifest, and a live node writes it.
@@ -174,16 +176,16 @@ describe('v75, the shared nodes’ rooms', () => {
 })
 
 // Whose a shared node is, kept with its room so every computer of the person reads it (docs/plans/network-1-people.md,
-// 1b.1): v77 moves `owner` and `theirs` out of `shared_nodes` into `shared_rooms`.
-describe('v77, whose a shared node is', () => {
+// 1b.1): v78 moves `owner` and `theirs` out of `shared_nodes` into `shared_rooms`.
+describe('v78, whose a shared node is', () => {
   it('copies the owner and whether the node is someone else’s into its room, and drops both from the node’s row', () => {
     withDir((dir) => {
       const db = openDatabase(dir)
       db.exec('DROP TABLE shared_blocks; DROP TABLE shared_nodes; DROP TABLE shared_rooms;')
       db.transaction(() => {
-        v74(db)
         v75(db)
         v76(db)
+        v77(db)
       })()
       db.exec(`
         INSERT INTO shared_nodes (node_id, role, owner, state, theirs) VALUES
@@ -194,7 +196,7 @@ describe('v77, whose a shared node is', () => {
           ('n4', 'k4', 'wss://relay.example', '2026-12-25T10:15:00Z');
       `)
       db.transaction(() => {
-        v77(db)
+        v78(db)
       })()
       expect(db.prepare('SELECT * FROM shared_nodes ORDER BY node_id').all()).toEqual([
         { node_id: 'n1', role: 'edit', state: 'open' },
@@ -212,9 +214,9 @@ describe('v77, whose a shared node is', () => {
   })
 })
 
-// The nodes the Graph leaves out (docs/plans/network-1-people.md, 1b.3): v78 makes the table the Graph keeps them in, and
+// The nodes the Graph leaves out (docs/plans/network-1-people.md, 1b.3): v79 makes the table the Graph keeps them in, and
 // logs a node whose room alone changes whose it is, which no write to the node's places says.
-describe('v78, the nodes the Graph leaves out', () => {
+describe('v79, the nodes the Graph leaves out', () => {
   const room: SharedRoom = { room: 'k1', relay: 'wss://relay.example', openedAt: '2026-12-30T10:15:00Z', owner: 'o1', theirs: true }
 
   it('makes the table, and logs a node each time its room says, or stops saying, that someone else shared it', () => {
@@ -257,9 +259,30 @@ describe('v78, the nodes the Graph leaves out', () => {
         DELETE FROM graph_pending;
       `)
       db.transaction(() => {
-        v78(db)
+        v79(db)
       })()
       expect(db.prepare('SELECT kind, id FROM graph_pending').all()).toEqual([{ kind: 'all', id: '' }])
+      db.close()
+    })
+  })
+})
+
+// The mark each file last came in with from outside Aleph (backlog #1855): v74 makes its table, empty, and a mark
+// recorded again for a path takes the place of the one it held.
+describe('v74, the mark a file last came in with from outside Aleph', () => {
+  it('starts empty, and keeps one mark a path', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE org_files_outside')
+      db.transaction(() => {
+        v74(db)
+      })()
+      expect(db.prepare('SELECT COUNT(*) FROM org_files_outside').pluck().get()).toBe(0)
+      expect(outsideMarkOf(db, 'home.org')).toBeUndefined()
+      recordOutsideMarks(db, new Map([['home.org', { mark: 'a'.repeat(40), blob: 'b'.repeat(40) }]]))
+      recordOutsideMarks(db, new Map([['home.org', { mark: 'c'.repeat(40), blob: 'd'.repeat(40) }]]))
+      expect(outsideMarkOf(db, 'home.org')).toEqual({ mark: 'c'.repeat(40), blob: 'd'.repeat(40) })
+      expect(db.prepare('SELECT COUNT(*) FROM org_files_outside').pluck().get()).toBe(1)
       db.close()
     })
   })

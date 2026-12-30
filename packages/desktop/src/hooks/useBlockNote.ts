@@ -2,6 +2,7 @@ import { makeDrawn } from '../services/drawn-edits.js'
 import { drawnEntry } from '../lib/drawn-rows.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDataVersion } from '../contexts/DataVersion.js'
+import { useHandOver } from './useHandOver.js'
 import { rawLocalDataService } from '../services/local-data-service.js'
 import { beginNoteEdit, flushTextEdit, updateNoteEdit } from '../services/history/index.js'
 
@@ -37,6 +38,7 @@ export function useBlockNote(blockId: string) {
 
   // A note left mid-edit by an unmount still gets saved.
   useEffect(() => () => { void flush() }, [flush])
+  useHandOver(() => (timer.current === null ? null : flush()))
 
   /** The note took focus: open its run from the note as it stands. */
   const begin = useCallback((stored: string) => { beginNoteEdit(blockId, stored) }, [blockId])

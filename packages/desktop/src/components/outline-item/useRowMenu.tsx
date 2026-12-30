@@ -7,8 +7,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import { chipPageId } from '../../lib/file-nodes.js'
 import { soleWebLink } from '../WebEmbed.js'
 import { forgetLinkPreview } from '../../lib/ipc.js'
-import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
-import { menuPropertyTargets } from '../../lib/selection-rows.js'
+import { menuPropertyTargets, menuTagTargets } from '../../lib/selection-rows.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
 import { atSharedHome, moveToCount } from '../../hooks/place-shared.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
@@ -19,7 +18,7 @@ import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 import type { useRowGestures } from './useRowGestures'
 import type { useRowContent } from './useRowContent'
-import { PROTECTED_IDS, offersOnAPin } from './row-shared'
+import { PROTECTED_IDS, offersOnAPin, offersReadOnly } from './row-shared'
 import type { SelectionActions } from '../../contexts/SelectionContext.js'
 
 /** What a batch from the menu acts on: the selection's top-most blocks, and how many nodes its Move to… takes (`moveToCount`). */
@@ -155,7 +154,7 @@ export function useRowMenu(
       readLink(e.target, () => {
         setMenuPos(at)
       })
-      setMenuMultiTagIds(selectedTagTargets(ctx.rows, rowKey, selectedIds))
+      setMenuMultiTagIds(menuTagTargets(ctx.rows, selectedIds, rowKey))
       setMenuBatch(menuRowsOf(selectionActionsRef.current, selectedIds.size > 1 && selectedIds.has(rowKey)))
       setPropertyTargets(menuPropertyTargets(ctx.rows, selectedIds, rowKey, readOnly))
     },
@@ -249,7 +248,7 @@ export function useRowMenu(
     onWrap,
     onUnwrap,
     deleteAs: rowGestures?.deleteAs,
-    offers: isPinRow ? offersOnAPin : rowGestures?.menuOffers,
+    offers: readOnly ? offersReadOnly : isPinRow ? offersOnAPin : rowGestures?.menuOffers,
     editorRef: divRef,
     extraItems: menuChipRef.current
       ? [
@@ -266,14 +265,18 @@ export function useRowMenu(
                 },
               ]
             : []),
-          {
-            icon: 'rename_a' as const,
-            label: 'Rename file…',
-            onSelect: () => {
-              const chip = menuChipRef.current
-              if (chip) renameChip(chip)
-            },
-          },
+          ...(readOnly
+            ? []
+            : [
+                {
+                  icon: 'rename_a' as const,
+                  label: 'Rename file…',
+                  onSelect: () => {
+                    const chip = menuChipRef.current
+                    if (chip) renameChip(chip)
+                  },
+                },
+              ]),
         ]
       : menuExtras,
     linkItems,
@@ -295,7 +298,8 @@ export function useRowMenu(
     hoistFromBullet,
     menuBase,
     menuBatch,
-    menuMultiTagIds,
+    // The open menu's: Cmd+K, read with it closed, keeps to the caret's row.
+    menuMultiTagIds: menuPos === null ? null : menuMultiTagIds,
     movablePlacement,
     previewSwitchOf,
     switchPreviewOf,

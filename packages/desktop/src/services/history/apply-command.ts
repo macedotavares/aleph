@@ -179,9 +179,11 @@ const HANDLERS: Handlers = {
     // A row moved out of the Library (an orphan to Home) goes back: the
     // one move into the Library the main process allows.
     const restoringLibrary = dir === 'undo' && cmd.oldParentId === LIBRARY_BLOCK_ID && cmd.newParentId !== LIBRARY_BLOCK_ID
-    // Undo takes the move's fill away; redo fills again, the same ids.
-    if (cmd.fill === undefined) await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary)
-    else await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary, dir === 'undo' ? { unfill: cmd.fill } : { fill: cmd.fill })
+    // Undo takes the move's fill away; redo fills again, the same ids. A
+    // wrapper the move turned back into its node's clone is a command of
+    // the step's own, so the replay turns none (`asRecorded`).
+    const fill = cmd.fill === undefined ? {} : dir === 'undo' ? { unfill: cmd.fill } : { fill: cmd.fill }
+    await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary, fill, true)
   },
   addTag: async (svc, cmd, dir) => {
     if (dir === 'undo') {

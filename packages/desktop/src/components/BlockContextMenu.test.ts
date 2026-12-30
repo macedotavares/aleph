@@ -6,7 +6,7 @@
 import { createElement } from 'react'
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { catalogAction } from '../lib/action-catalog.js'
+import { catalogAction } from '@aleph/shared'
 import { bindKeys, resetKeymap } from '../lib/keymap.js'
 import { BlockContextMenu, blockMenuEntries, blockMenuLayout } from './BlockContextMenu.js'
 
@@ -69,15 +69,15 @@ describe('the row menu on a surface that offers some of it', () => {
     const labels = (batchCount?: number) =>
       blockMenuEntries({ ...every, batchCount }).flatMap((e) => (e === 'divider' || !['bring-back', 'wrap', 'unwrap'].includes(e.id) ? [] : [e.label]))
     expect(labels()).toEqual(['Bring back on…', 'Put under a new row', 'Unwrap'])
-    expect(labels(3)).toEqual(['Bring back on…', 'Put 3 blocks under a new row', 'Unwrap'])
+    expect(labels(3)).toEqual(['Bring back on…', 'Put 3 nodes under a new row', 'Unwrap'])
   })
 
   // A selection holding a shared node's home row moves that node alone (1b.2), so Move to… counts what it takes.
   it('names a selection’s Move to… by the nodes it takes', () => {
     const moveLabel = (batchCount: number, moveCount?: number) =>
       blockMenuEntries({ ...every, batchCount, moveCount }).flatMap((e) => (e !== 'divider' && e.id === 'move-to' ? [e.label] : []))
-    expect(moveLabel(3)).toEqual(['Move 3 blocks to…'])
-    expect(moveLabel(3, 2)).toEqual(['Move 2 blocks to…'])
+    expect(moveLabel(3)).toEqual(['Move 3 nodes to…'])
+    expect(moveLabel(3, 2)).toEqual(['Move 2 nodes to…'])
     expect(moveLabel(3, 1)).toEqual(['Move to…'])
   })
 
@@ -260,7 +260,7 @@ describe('the icons the row menu draws', () => {
     },
     'a search node in the side pane': { ...both, onTurnIntoSearch: undefined, onTurnIntoCode: undefined, onTurnIntoPlain: run, onOpenInMainView: run },
     'a code block': { ...both, onTurnIntoSearch: undefined, onTurnIntoCode: undefined, onTurnIntoText: run, onPickLanguage: run },
-    'a selection': { ...every, batchCount: 3, addTagMultiCount: 3, deleteAs: { icon: 'delete', label: 'Delete 3 blocks' } },
+    'a selection': { ...every, batchCount: 3, addTagMultiCount: 3, deleteAs: { icon: 'delete', label: 'Delete 3 nodes' } },
     'a pill': { ...both, onEditLinkLabel: run, setFieldEntries: [{ label: 'Set as Author', run }] },
     'a web link': { ...both, linkItems: link(false, false) },
     'a kept web link with its preview open': { ...both, linkItems: link(true, true) },
@@ -301,5 +301,30 @@ describe('the icons the row menu draws', () => {
     expect(icon({ ...every, hasNote: true }, 'note')).toMatchObject({ label: 'Edit note', icon: 'note' })
     expect(icon(every, 'pin')).toMatchObject({ icon: 'pin' })
     expect(icon({ ...every, onUnpin: run }, 'unpin')).toMatchObject({ icon: 'pin_off' })
+  })
+})
+
+describe('a selection’s counts', () => {
+  const run = () => {}
+  const labels = (n: number) =>
+    blockMenuEntries({
+      canDelete: true,
+      onDelete: run,
+      onAddTag: run,
+      addTagMultiCount: n,
+      batchCount: n,
+      onMoveTo: run,
+      onDuplicate: run,
+      onWrap: run,
+    }).flatMap((e) => (e === 'divider' ? [] : [e.label]))
+
+  it('say nodes, with thousands separated', () => {
+    expect(labels(1200)).toEqual(
+      expect.arrayContaining(['Add tag to 1,200 nodes…', 'Move 1,200 nodes to…', 'Duplicate 1,200 nodes', 'Put 1,200 nodes under a new row']),
+    )
+  })
+
+  it('offers no Add tag to a selection with no node to tag', () => {
+    expect(labels(0)).not.toContain('Add tag')
   })
 })

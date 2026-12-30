@@ -24,3 +24,8 @@ export function ringRowBell(from: Element | null | undefined): void {
 export const bellOf = (ref: { readonly current: Element | null }) => (): void => {
   ringRowBell(ref.current)
 }
+
+/** Whether the row holding `from` is ringing now: a key just pressed there was refused. */
+export function isRinging(from: Element): boolean {
+  return from.closest('.outline-item-row, .hoist-title-wrapper')?.hasAttribute('data-bell') === true
+}

@@ -11,6 +11,7 @@ import { madeAt } from '../test-support/org-headings.js'
 import { rowWithText } from './rows.js'
 import { textInk } from './ink.js'
 import { present } from '@aleph/shared'
+import { lineEndKey } from './line-keys.js'
 
 const STAMP = '[2026-10-08 Thu 09:00]'
 const { drawer } = madeAt(STAMP, STAMP)
@@ -377,3 +378,68 @@ test(
   'a past version reaches only its own days, names what it lacks by today’s name, and Close lands on a live page, on the 15th',
   pastDays('2026-03-15T10:00:00'),
 )
+
+// Backlog #96 (docs/plans/restore-through-properties.md): Restore reaches through a property to a value that lives
+// there, as it reaches a row: the value's text and the row under it come back, and one undo step takes them away.
+const FILM = 'h2000000-0000-4000-a000-000000000011'
+const SUMMARY = 'h2000000-0000-4000-a000-000000000012'
+const TYPED = 'h2000000-0000-4000-a000-000000000013'
+const FILMED = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** A film
+${drawer(FILM)}**** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+***** [[id:${SUMMARY}][summary]]
+****** A slow first act
+${drawer(TYPED)}******* the kitchen scene
+${drawer('h2000000-0000-4000-a000-000000000014')}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** summary
+${drawer(SUMMARY, ':TYPE: free\n')}`
+
+test('Restore brings back a value’s text and the row under it', async () => {
+  const ws = await launchWith(FILMED)
+  try {
+    let page = ws.page
+    await gotoSection(page, 'Notebook')
+    await rowWithText(page, 'A film').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toContainText('A film')
+    // The value's text changed, and the row under it deleted.
+    const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${TYPED}"]`).first()
+    await value.locator('.block-editor-input').first().click()
+    await page.keyboard.press(lineEndKey)
+    await page.keyboard.type(', cut')
+    await expect.poll(() => org(ws), { timeout: 10_000 }).toContain('A slow first act, cut')
+    await value.locator('.outline-item-bullet').first().click()
+    const scene = page.locator('.property-field-values .block-editor-input', { hasText: /^the kitchen scene$/ })
+    await scene.click()
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
+    await expect(scene).toHaveCount(0)
+    await expect.poll(() => org(ws), { timeout: 10_000 }).not.toContain('the kitchen scene')
+    // The quit commits the version.
+    await page.waitForTimeout(1_500)
+    page = await ws.relaunch()
+
+    // History from the title's menu, back to the first version: each row left is a version of its own.
+    await expect(page.locator('.hoist-title')).toContainText('A film')
+    await page.locator('.hoist-title').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
+    await expect(page.locator('.history-bar')).toBeVisible()
+    const older = page.locator('.history-bar .btn', { hasText: 'Older' })
+    for (let i = 0; i < 5 && (await older.isEnabled()); i++) await step(page, 'Older')
+    await expect(older).toBeDisabled()
+    await page.locator('.history-bar .btn', { hasText: 'Restore' }).click()
+    await expect(page.locator('.history-bar')).toHaveCount(0)
+    await expect.poll(() => org(ws), { timeout: 10_000 }).toContain('A slow first act\n:PROPERTIES:')
+    expect(org(ws)).toContain('the kitchen scene')
+    expect(org(ws)).not.toContain('A slow first act, cut')
+
+    // One undo step takes it away.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => org(ws), { timeout: 10_000 }).toContain('A slow first act, cut')
+    expect(org(ws)).not.toContain('the kitchen scene')
+  } finally {
+    await ws.close()
+  }
+})

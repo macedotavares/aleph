@@ -215,20 +215,35 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // It moves again without a raise with migration v73 (backlog #2139): a field's options are kept as block nodes, where
 // they had a kind of their own, and v25's triggers for them go. The migration builds every kept graph again at its first
 // settle, so a kept index holds what a load builds.
-// It moves again without a raise with migration v74 (docs/plans/shared-node.md, SN1 step 5): `shared_nodes` and
-// `shared_blocks`, which a load fills from the files in `shared/`. The corpus holds none, so both are empty, and no
+// Version 67 (backlog #1860): a node made for a link or a value whose node has no heading takes the label as a row's
+// text that reads as it (`linkedNames`, `escapeOrgLabel`), where 66 took its characters as they stood, so one that only
+// looked like markup read as markup. The corpus holds no such label, so the digest stays.
+// Version 68 (backlog #2253): a node named by a label ending in ] takes its words without the label's own closing
+// space. The corpus holds no such label, so the digest stays.
+// Version 69 (backlog #2012): a value's label that is its node's name is stored empty when the name holds a file or a
+// web link too, read from a holder's line as the name's words or from a node written in full; before, such a label was
+// kept as the value's own. The corpus holds no such value, so the digest stays.
+// It moves again without a raise with migration v74 (backlog #1855): `org_files_outside`, the mark each file last came
+// in with from outside Aleph. No file holds those marks, so a load leaves the table empty, which is the state an index
+// built again starts in.
+// And again with migration v75 (docs/plans/shared-node.md, SN1 step 5): `shared_nodes` and `shared_blocks`, which a
+// load fills from the files in `shared/`. The corpus holds none, so both are empty, and no
 // index kept from before holds a shared node.
-// And again with migration v75 (backlog #2038): `shared_rooms`, each shared node's room, with the relay's address and
+// And again with migration v76 (backlog #2038): `shared_rooms`, each shared node's room, with the relay's address and
 // the opening time moved into it out of `shared_nodes`. No load of the files fills it: a share, a join, a take of the
 // workspace's document and an open's read of a manifest do. The corpus holds no shared node, so it is empty, and a
 // kept index holds what a load builds.
-// And again with migrations v76 and v77 (docs/plans/network-1-people.md, 1a.1 and 1b.1): whose a shared node is, first
-// as `theirs` on `shared_nodes`, then as `owner` and `theirs` on `shared_rooms`, which v77 fills from the rows v76
+// And again with migrations v77 and v78 (docs/plans/network-1-people.md, 1a.1 and 1b.1): whose a shared node is, first
+// as `theirs` on `shared_nodes`, then as `owner` and `theirs` on `shared_rooms`, which v78 fills from the rows v77
 // wrote. No load of the files fills either, and the corpus holds no shared node, so a kept index holds what a load
-// builds. And with migration v78 (1b.3): `graph_unplaced`, the nodes the Graph leaves out, with v78's triggers on
+// builds. And with migration v79 (1b.3): `graph_unplaced`, the nodes the Graph leaves out, with v79's triggers on
 // `shared_rooms`. Its row in `graph_pending` builds every kept graph again at its first settle, as v73's does, so a
 // kept index holds what a load builds.
-const RECORDED = { version: 66, digest: 'd0fed42faadc653b' }
+// The shared nodes' migrations were built as v74 to v78 on the network's branch, and main had taken v74 by the time
+// it merged, so they run as v75 to v79 after it, in the order they were built. A load still writes what 69 writes:
+// with `shared_nodes`, `shared_blocks`, `shared_rooms` and `graph_unplaced` left out, the corpus reads main's digest
+// for 69, 6de125b713fec402, so the digest moves for those four empty tables alone.
+const RECORDED = { version: 69, digest: '0c4fc69d2f161524' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

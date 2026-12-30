@@ -3,6 +3,7 @@ import type { PublishAccount, PublishedEntry, PublishedList } from '@aleph/share
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { publishedCalls, usePublishedView } from '../../hooks/usePublished.js'
 import { usePublishedList } from '../../hooks/usePublishedList.js'
+import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 import { failureLine as identityFailureLine } from '../../lib/identity-words.js'
 import { openPublish } from '../../lib/publish-open.js'
 import { BUTTONS, NAME_RULE, SETTINGS_WORDS, failureLine, handleLine } from '../../lib/published-words.js'
@@ -23,27 +24,29 @@ import { SettingsEmpty, SettingsGroup, SettingsRow } from './SettingsLayout.js'
 function NameRow({ name }: { name: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // What a leave without a blur (Settings closed by Escape) still has to save.
-  const unsaved = useRef<string | null>(null)
-  const save = async (typed: string | null) => {
-    unsaved.current = null
-    const next = typed?.trim()
-    if (next === undefined || next === name) {
-      setDraft(null)
-      setError(null)
-      return
-    }
+  const save = async (next: string) => {
     const saved = await publishedCalls.setName(next === '' ? null : next)
     if (saved.ok) {
       setDraft(null)
       setError(null)
     } else setError(saved.reason === 'bad-name' ? NAME_RULE : identityFailureLine(saved.reason))
+    return saved.ok
   }
-  const leave = useRef(save)
-  leave.current = save
+  const commit = useSaveOnLeave({ draft: draft ?? name, stored: name, save })
+  const leave = () => {
+    // A refused name is asked again; one typed back to the card's drops the draft.
+    const back = (draft ?? name).trim() === name
+    if (commit(error !== null && !back) === null && back) {
+      setDraft(null)
+      setError(null)
+    }
+  }
+  // Settings closed by Escape leaves the field with no blur.
+  const gone = useRef(commit)
+  gone.current = commit
   useEffect(
     () => () => {
-      if (unsaved.current !== null) void leave.current(unsaved.current)
+      void gone.current()
     },
     [],
   )
@@ -56,10 +59,9 @@ function NameRow({ name }: { name: string }) {
           spellCheck={false}
           value={draft ?? name}
           onChange={(e) => {
-            unsaved.current = e.target.value
             setDraft(e.target.value)
           }}
-          onBlur={() => void save(draft)}
+          onBlur={leave}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur()
           }}

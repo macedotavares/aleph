@@ -14,7 +14,7 @@
 // them.
 
 import { useEffect, useRef } from 'react'
-import { callsInFlight } from './calls-out.js'
+import { callsInFlight } from './calls-in-flight.js'
 import { reportChangeMiss, verifiesChanges } from './ipc.js'
 import { historyScope } from './history-scope.js'
 

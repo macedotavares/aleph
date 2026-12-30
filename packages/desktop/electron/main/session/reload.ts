@@ -7,7 +7,7 @@ import { newBlockId, present, now as clockNow, nowDate } from '@aleph/shared'
 import { appendFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, type PartRead } from '@aleph/org'
-import type { ReloadPlace } from '@aleph/shared'
+import type { ReloadPlace, WorkspaceReload } from '@aleph/shared'
 import { buildAncestorPaths } from '../services/ancestor-paths.js'
 import { openDatabase } from '../db/index.js'
 import { loadBroadcast, loadFiles } from '../org-sync/load-files.js'
@@ -27,7 +27,8 @@ import { settingsFromIndex } from '../workspace-settings.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { type FoundFile } from '../found-job.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
-import { readIndexZone, readOrgFileRecords, recordFound, type OrgFileRecord } from '../org-file-state.js'
+import { outsideMarkOf, readIndexZone, readOrgFileRecords, recordFound, recordOutsideMarks, type OrgFileRecord } from '../org-file-state.js'
+import { mergeBases, outsideMarksOf, staleBases } from '../outside-base.js'
 import { awayFromRebuild } from '../rebuild-files.js'
 import { askAway, listWholeFolder, readOrgTexts, stampsOf, withChanges, type FolderListing } from '../workspace-folder.js'
 import { recordFile, type FoundText } from '../workspace-files.js'
@@ -36,7 +37,7 @@ import { renderTrash, type Carried } from '../org-sync/trash-render.js'
 import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs, type Found } from './context.js'
 import { statement } from '../db/statements.js'
 import { rowsBackNote, withBack } from './returning.js'
-import { nameRebuilt } from './document.js'
+import { settleRebuilt } from './document.js'
 
 /**
  * A reload's places for the toast (your answer of 2026-11-13): each the row
@@ -73,6 +74,13 @@ export function installReload(s: SessionOpen): void {
    * joined into one text, and the merge loads; a heading changed on both
    * sides keeps Aleph's text, the files' beside it as a copy. The history
    * keeps the files' version, then the one Aleph writes back.
+   *
+   * A file whose written mark names another version than the one the index
+   * records was edited outside Aleph on an older version (#1855,
+   * docs/plans/outside-edit-merge.md): it merges by heading too, its base
+   * that version read from History (`staleBases`, `mergeBases`), so the rows
+   * Aleph added since stay. With no version History holds, its base is the
+   * file's lines before its first heading, and the merge removes nothing.
    *
    * The index takes them by heading (EA11,
    * docs/plans/ea11-a-reload-that-takes-what-changed.md): what differs
@@ -199,11 +207,47 @@ export function installReload(s: SessionOpen): void {
     // A rename's holders not all written: the files keep its old name there (EA15b part 2c).
     const holdersBehind = s.writer.labelsBehind()
     const records = readOrgFileRecords(s.db)
-    // A mark that no longer names its file's text: an edit made outside Aleph, read by heading against Aleph's
-    // copy, which is the version it started from only where the index records the mark's (#1845).
-    for (const [path, file] of changed) {
-      if (file === null || file.mark.valid || file.mark.base === null || file.mark.base === records.get(path)?.blob) continue
-      console.log(`[org] ${path} was edited outside Aleph from a version this computer doesn't hold; read against its own copy`)
+    // A mark that names another version than the one the index records: an edit made outside Aleph on an older
+    // version, merged with that version as its base, read from History once a reload (#1855). `unbased`: those
+    // History doesn't hold, merged with nothing removed.
+    const stale = staleBases(new Map([...changed].flatMap(([path, file]) => (file === null ? [] : [[path, file.mark] as const]))), records, (path) =>
+      outsideMarkOf(s.db, path),
+    )
+    const versions = new Map<string, string | null>()
+    const versionText = (blob: string): string | null => {
+      if (!versions.has(blob)) versions.set(blob, s.versionText(blob))
+      return versions.get(blob) ?? null
+    }
+    const unbased = new Set<string>()
+    /** The text a merge starts from: Aleph's last write, with the version each stale file of `only` started from (`mergeBases`). */
+    const baseText = (held: ReadonlyMap<string, string>, own: ReadonlyMap<string, string>, only: ReadonlyMap<string, string>): string => {
+      const bases = mergeBases(held, own, only, versionText)
+      for (const path of bases.missing) unbased.add(path)
+      return joinFolder(bases.texts).text
+    }
+    /** Whether a read is whole, through the merge, with no unsaved edit: a file brings rows back (#2019), or was edited on an older version. */
+    const throughMerge = back.size > 0 || stale.size > 0
+    /** The reload's log of what it merged with. */
+    const mergedNote = (unsavedEdit: boolean, conflicts: number): string =>
+      `${unsavedEdit ? ', merged with an unsaved edit' : ''}${stale.size > 0 ? ', merged with an edit made on an older version' : ''}` +
+      `${unsavedEdit || stale.size > 0 ? `, ${conflicts} conflicts` : ''}`
+    /** The windows hear the reload. */
+    const heardReload = (r: Pick<WorkspaceReload, 'changed' | 'headings' | 'conflicts' | 'places'>): void => {
+      s.onReload({ ...r, at: clockNow(), versioned: s.history !== null, baseMissing: unbased.size > 0 })
+    }
+    /** What a reload landing logs of the files edited on an older version, and records of the marks the changed files came in with. */
+    const settleStale = () => {
+      for (const path of stale.keys()) {
+        console.log(
+          unbased.has(path)
+            ? `[org] ${path} was edited outside Aleph on a version History doesn't hold; merged with nothing removed`
+            : `[org] ${path} was edited outside Aleph on an older version; merged with what Aleph wrote since`,
+        )
+      }
+      recordOutsideMarks(
+        s.db,
+        outsideMarksOf([...changed].map(([path, file]) => [path, file === null ? null : { mark: file.mark, blob: file.record.blob }] as const)),
+      )
     }
     // What Aleph holds unsaved, the merge's `ours`: each file the reload
     // reads, rendered alone from the index (EA12b), which the reload rolls
@@ -254,8 +298,10 @@ export function installReload(s: SessionOpen): void {
       texts: (paths, whole, keep, open) => {
         if (!live()) throw new Abandoned()
         unsaved = mine(paths)
-        // A file that brings rows back is read whole, through the merge, with those rows grafted into the files' side (#2019).
-        merged = unsaved || [...paths].some((path) => back.has(path))
+        // A file that brings rows back is read whole, through the merge, with those rows grafted into the files' side (#2019);
+        // so is one edited outside Aleph on an older version, with that version as the merge's base (#1855).
+        const staleRead = new Map([...stale].filter(([path]) => paths.has(path)))
+        merged = unsaved || [...paths].some((path) => back.has(path)) || staleRead.size > 0
         // The parts the jobs process cut stand for both texts of their
         // files, which stay unread. One the read asks for whole is
         // read, and so is every one when an unsaved edit reaches the
@@ -290,7 +336,7 @@ export function installReload(s: SessionOpen): void {
         }
         const own = ours(paths)
         const held = joinFolder(own).text
-        const both = mergeOrg(joinFolder(base).text, held, joinFolder(withBack(s.db, theirs, own, back)).text, {
+        const both = mergeOrg(baseText(base, own, staleRead), held, joinFolder(withBack(s.db, theirs, own, back)).text, {
           newId: () => newBlockId(),
           conflictNote: conflictNote(nowDate()),
         })
@@ -321,7 +367,9 @@ export function installReload(s: SessionOpen): void {
         s.db,
         found,
         [...changed].filter(([, file]) => file === null).map(([path]) => path),
+        true,
       )
+      settleStale()
       // The trash file the reload took in is the one this Mac knows now, so
       // the next save writes the index's trash over it. Left on Aleph's last
       // write, the record called every later write another writer's and
@@ -335,6 +383,9 @@ export function installReload(s: SessionOpen): void {
       for (const path of kept) s.foundOutside.add(path)
       const above = aboveTheMonths(kept)
       if (above.length > 0) s.writer.touch(above, false)
+      // A file edited on an older version is written again from the index, which holds the rows the merge kept of
+      // Aleph's: the file as found lacks them, and the headings the reload wrote may not reach them (#1855).
+      if (stale.size > 0) s.writer.touch(stale.keys(), false)
       s.keepFound(changed)
       // Named as taken in, for the computers that don't write the files to record (EA13b).
       s.role.wrote(new Map([...changed].map(([path, file]) => [path, file === null ? null : file.record.blob])))
@@ -370,19 +421,12 @@ export function installReload(s: SessionOpen): void {
       console.log(
         `[org] reloaded ${changed.size} ${changed.size === 1 ? 'file' : 'files'} by heading in ${Math.round(performance.now() - start)} ms` +
           ` (${byHeading.read} of ${records.size} files read, ${byHeading.whole} whole, in ${byHeading.tries} ${byHeading.tries === 1 ? 'try' : 'tries'}, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
-          `${unsaved ? `, merged with an unsaved edit, ${byHeading.conflicts} conflicts` : ''}` +
+          mergedNote(unsaved, byHeading.conflicts) +
           rowsBackNote(back) +
           `${away === undefined ? '' : `, read in the jobs process in ${Math.round(away.ms)} ms`}` +
           `${sliced ? ', in slices' : ''})`,
       )
-      s.onReload({
-        changed: byHeading.changed,
-        headings: byHeading.outside,
-        conflicts: byHeading.conflicts,
-        places: reloadPlaces(s.db, byHeading.places),
-        at: clockNow(),
-        versioned: s.history !== null,
-      })
+      heardReload({ changed: byHeading.changed, headings: byHeading.outside, conflicts: byHeading.conflicts, places: reloadPlaces(s.db, byHeading.places) })
       // The windows hear what the writes changed, as for any write.
       notifyGraphChanged()
       return 'reloaded'
@@ -411,20 +455,20 @@ export function installReload(s: SessionOpen): void {
       }
       // A rename's holders still behind take the index's name through the
       // merge, as an unsaved edit does: the files keep the old one (EA15b part
-      // 2c); so does a file that brings rows back, with them grafted (#2019).
-      const own = pending || holdersBehind || back.size > 0 ? renderFolder(s.db).files : null
+      // 2c); so does a file that brings rows back, with them grafted (#2019), and one edited on an older version (#1855).
+      const own = pending || holdersBehind || throughMerge ? renderFolder(s.db).files : null
       const theirs = own === null ? withChanges(base, whole) : withBack(s.db, withChanges(base, whole), own, back)
-      const baseText = joinFolder(base).text
+      const lastText = joinFolder(base).text
       let content = joinFolder(theirs).text
       if (own !== null) {
-        const merged = mergeOrg(baseText, joinFolder(own).text, content, {
+        const merged = mergeOrg(baseText(base, own, stale), joinFolder(own).text, content, {
           newId: () => newBlockId(),
           conflictNote: conflictNote(nowDate()),
         })
         content = merged.text
         conflicts = merged.conflicts.length
       }
-      const sections = changedSections(scanSections(baseText), scanSections(joinFolder(theirs).text))
+      const sections = changedSections(scanSections(lastText), scanSections(joinFolder(theirs).text))
 
       // The index is built again from the files, beside the old one, which
       // must be closed first; files that won't load leave it as it was.
@@ -435,7 +479,7 @@ export function installReload(s: SessionOpen): void {
         zone: s.zone,
         rebuild: true,
         trash,
-        ...(pending || back.size > 0 ? { content } : {}),
+        ...(pending || throughMerge ? { content } : {}),
       })
       if (!opened.ok) {
         console.error('[org] the files changed outside Aleph and would not load; the index stays as it was:', opened.error)
@@ -453,8 +497,9 @@ export function installReload(s: SessionOpen): void {
         return 'failed'
       }
       s.takeIndex(opened.db)
-      // What the rebuild dropped of what the old index held goes from the record too (#2016, #2031).
-      nameRebuilt(s, opened.dropped, true)
+      settleStale()
+      // What the rebuild dropped of what the old index held goes from the record too (#2016, #2031), and what the files missed comes back (none here: the rebuild loads the index's own render, #2050).
+      settleRebuilt(s, opened.dropped, true)
       applyLibraryView(opened.db, settingsFromIndex(opened.db).library, clockNow())
       // What the load wrote back, as the files now hold it, named for the others (EA13b).
       const rebuilt = readOrgFileRecords(s.db)
@@ -475,9 +520,9 @@ export function installReload(s: SessionOpen): void {
       s.scheduleIdleCheck()
       console.log(
         `[org] reloaded from the files in ${Math.round(performance.now() - start)} ms` +
-          ` (${sections.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+          ` (${sections.blocks.size} headings changed outside${mergedNote(pending, conflicts)})`,
       )
-      s.onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts, places: [], at: clockNow(), versioned: s.history !== null })
+      heardReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts, places: [] })
       // The index was built whole: its change set names everything.
       sendEverything()
       // The phone's snapshot follows the files, as it follows a save (M2).

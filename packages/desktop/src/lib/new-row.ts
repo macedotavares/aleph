@@ -16,6 +16,7 @@ import {
   type NewRowPlace,
   type Placement,
 } from '@aleph/shared'
+import { drawnBeyond } from './drawn-rows.js'
 import { dropBefore, inFile as fileList, madeBeside, type Beside } from './file-order.js'
 import { bridgeShownList } from '../services/data-version-bridge.js'
 import { heldRows } from '../services/held-rows.js'
@@ -62,7 +63,12 @@ export async function holdRowsAt(parentId: string | null, blockIds: readonly str
 
 /** Keys for `count` rows moved into `parentId`: right after or right before the row at a placement, or first or last; last when that row is gone. */
 export async function keysAt(parentId: string, place: NewRowPlace, count: number): Promise<string[]> {
-  const all = await localDataService.childPlaces(parentId)
+  const stored = await localDataService.childPlaces(parentId)
+  const drawn = drawnBeyond(
+    parentId,
+    stored.map((c) => c.placementId),
+  ).map((r) => ({ placementId: r.placement.id, position: r.placement.position }))
+  const all = drawn.length === 0 ? stored : [...stored, ...drawn].sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
   const beside = 'after' in place ? place.after : 'before' in place ? place.before : null
   const found = all.findIndex((c) => c.placementId === beside)
   let at = all.length
@@ -102,7 +108,17 @@ export function dropInFile(
   dragged: readonly string[],
 ) {
   if (shown === undefined) return { list: null, before: at.insertBeforePlacementId }
-  const list = fileList(shown, hidden, at.newParentId)
+  const list = fileList(
+    [
+      ...shown,
+      ...drawnBeyond(
+        at.newParentId,
+        shown.map((r) => r.placement.id),
+      ),
+    ],
+    hidden,
+    at.newParentId,
+  )
   return { list, before: dropBefore(list, placeOfDrop(at, shown, dragged)) }
 }
 

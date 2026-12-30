@@ -164,6 +164,18 @@ describe('where the entry stands', () => {
     expect(findEntry(folder, own({ socket: '/Users/ana/elsewhere/connections.sock' }), null)).toEqual({ kind: 'none' })
   })
 
+  it('is out of date without the folder of the tools, where this Aleph’s socket is a pipe (#1922)', () => {
+    const PIPE = '\\\\.\\pipe\\aleph-0123456789abcdef'
+    const FILES = '/Users/ana/AppData/Roaming/Aleph'
+    const piped = mcpEntry(EXE, SCRIPT, PIPE, TOKEN, FILES)
+    const { ALEPH_FILES: folderOfTools, ...before } = piped.env
+    expect(folderOfTools).toBe(FILES)
+    writeFileSync(file(), JSON.stringify({ mcpServers: { aleph: { ...piped, env: before } } }))
+    expect(findEntry(folder, piped, null)).toEqual({ kind: 'stale', key: 'aleph' })
+    expect(mendEntry(folder, piped, null)).toEqual({ ok: true, key: 'aleph' })
+    expect(servers()).toEqual({ aleph: piped })
+  })
+
   it('is mended when out of date, and a missing entry stays missing', () => {
     setUpEntry(folder, own(), 'aleph', null)
     expect(mendEntry(folder, own({ token: 'a-new-token' }), 'aleph')).toEqual({ ok: true, key: 'aleph' })

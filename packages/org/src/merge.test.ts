@@ -289,13 +289,27 @@ describe('mergeOrg, the paths the cases above leave', () => {
     expect(text).not.toContain('** First')
   })
 
-  it('writes two blocks each moved under the other once, at the end of the file', () => {
-    const base = small(block(2, 'Alpha', 'alpha'), block(2, 'Beta', 'beta'))
-    const ours = base.replace(block(2, 'Beta', 'beta'), '').replace(block(2, 'Alpha', 'alpha'), block(2, 'Alpha', 'alpha') + block(3, 'Beta', 'beta'))
-    const theirs = base.replace(block(2, 'Alpha', 'alpha'), '').replace(block(2, 'Beta', 'beta'), block(2, 'Beta', 'beta') + block(3, 'Alpha', 'alpha'))
-    const { text } = merge(base, ours, theirs)
-    expect(text.match(/Alpha/g)).toHaveLength(1)
-    expect(text.match(/Beta/g)).toHaveLength(1)
+  // Before #2109 both went to the end of the file, outside the outline, where a load gives them no place.
+  describe('two moves that would leave rows under one another and none under the root', () => {
+    const [garden, seeds, tools] = [block(2, 'Garden', 'garden'), block(2, 'Seeds', 'seeds'), block(2, 'Tools', 'tools')]
+    const under = (stars: number, title: string) => block(stars, title, title.toLowerCase())
+
+    it('keeps both, Aleph’s move standing, whichever row each side moved', () => {
+      const base = small(garden, seeds, tools)
+      const gardenUnder = small(seeds, under(3, 'Garden'), tools)
+      const seedsUnder = small(garden, under(3, 'Seeds'), tools)
+      expect(merge(base, gardenUnder, seedsUnder).text).toBe(gardenUnder)
+      expect(merge(base, seedsUnder, gardenUnder).text).toBe(seedsUnder)
+    })
+
+    it('keeps all three of a longer loop, with a row the file added between them', () => {
+      const base = small(garden, seeds, tools)
+      // Aleph: Garden under Seeds. The file: Seeds under Tools, and Tools under a new row under Garden.
+      const ours = small(seeds, under(3, 'Garden'), tools)
+      const theirs = small(garden, under(3, 'New'), under(4, 'Tools'), under(5, 'Seeds'))
+      const { text } = merge(base, ours, theirs)
+      expect(text).toBe(small(seeds, under(3, 'Garden'), under(4, 'New'), under(5, 'Tools')))
+    })
   })
 
   it('ends the merged text with a newline when either side’s text does, and with none when neither does', () => {
@@ -475,5 +489,42 @@ describe('mergeOrg, a heading one side took away while the other wrote under it 
     expect(merge(base, without(base, at(2, 'After')), theirs).text).toBe(
       small(at(2, 'Before'), at(2, 'Garden'), SOUTH, at(3, 'North'), at(4, 'Kale', 'Sow in May.\n'), at(4, 'Leeks')),
     )
+  })
+})
+
+describe('mergeOrg against the version an edit outside Aleph started from, or a base that holds no row (backlog #1855)', () => {
+  const at = (level: number, title: string) => `${'*'.repeat(level)} ${title}\n${drawer(title.toLowerCase().replace(/ /gu, '-'))}`
+  const GARDEN = at(2, 'Garden') + at(3, 'Beds') + at(4, 'Prune the roses')
+  const base = `#+title: Aleph\n* Root\n${drawer('root')}${at(2, 'Before')}${GARDEN}${at(2, 'After')}`
+  /** What a base holds when History lacks the version: the text's lines before its first heading. */
+  const NO_ROW = '#+title: Aleph\n'
+  // Aleph added "Order seeds" two levels under Garden; the editor deleted Garden on its older copy.
+  const ours = base.replace(at(4, 'Prune the roses'), at(4, 'Prune the roses') + at(4, 'Order seeds'))
+  const theirs = base.replace(GARDEN, '')
+
+  it('brings back a heading the editor deleted two levels above a row Aleph added, whole, with the version as base', () => {
+    expect(merge(base, ours, theirs).text).toBe(ours)
+  })
+
+  it('keeps the heading and both its rows with a base that holds no row', () => {
+    expect(merge(NO_ROW, ours, theirs).text).toBe(ours)
+  })
+
+  it('removes no row of either side with a base that holds no row', () => {
+    const aleph = BASE.replace(`**** second entry\n${drawer('e2')}`, '').replace(drawer('e1'), `${drawer('e1')}**** typed in Aleph\n${drawer('mine')}`)
+    const file = BASE.replace(`**** what we said\n${drawer('said')}A note under it.\n`, '').replace('** Library', '*** written in Emacs\n** Library')
+    const out = merge(NO_ROW, aleph, file)
+    for (const row of ['**** first entry\n', '**** typed in Aleph\n', '**** second entry\n', '**** what we said\n', '*** written in Emacs\n'])
+      expect(out.text).toContain(row)
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps Aleph’s lines on a row whose text differs, with a base that holds no row, and the file’s beside them as one copy', () => {
+    const file = BASE.replace('**** first entry\n', '**** first entry, retyped in Emacs\n')
+    const out = merge(NO_ROW, BASE, file)
+    expect(out.conflicts).toEqual(['e1'])
+    expect(out.text.match(/^\*+ first entry$/gmu)).toHaveLength(1)
+    expect(out.text.match(/^\*+ first entry, retyped in Emacs$/gmu)).toHaveLength(1)
+    expect(out.text).toContain(`**** first entry\n${drawer('e1')}**** first entry, retyped in Emacs\n`)
   })
 })

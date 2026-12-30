@@ -22,6 +22,8 @@ import {
   type FolderListing,
 } from '../workspace-folder.js'
 import { recordFile } from '../workspace-files.js'
+import { historyBlobText } from '../history/blob-text.js'
+import { HISTORY_REPO } from '../history/workspace-history.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord } from '../workspace-trash.js'
 import { type SessionOpen, type Found, CLOUD_NOTICE_MS, ORG_FLUSH_DEBOUNCE_MS, Stale, UNREAD_FIRST_MS, UNREAD_MAX_MS } from './context.js'
 import { present, now as clockNow } from '@aleph/shared'
@@ -108,6 +110,9 @@ export function installOutside(s: SessionOpen): void {
     s.markDirty()
     s.armSave(ORG_FLUSH_DEBOUNCE_MS)
   }
+
+  s.versionText = (blob: string): string | null =>
+    s.history === null || s.gitPath === null ? null : historyBlobText(s.gitPath, join(s.dir, HISTORY_REPO), blob)
 
   /**
    * The files changed outside Aleph since it last wrote them, read: a text

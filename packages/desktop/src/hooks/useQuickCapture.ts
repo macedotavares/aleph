@@ -3,6 +3,7 @@ import { isBlankDraft, newBlockId, newCaptureDraft, type BlockWithPlacement, pre
 import { localDataService } from '../services/local-data-service.js'
 import { captureDraft, draftRow } from '../services/capture-draft.js'
 import { historyStore } from '../services/history/history-store.js'
+import { useHandOver } from './useHandOver.js'
 import {
   captureDone,
   captureDraft as savedDraft,
@@ -51,6 +52,7 @@ export function useQuickCapture(): {
     saveTimer.current = null
     await saveCaptureDraft(captureDraft.get())
   }, [])
+  useHandOver(() => (saveTimer.current === null ? null : saveNow()))
 
   useEffect(
     () =>

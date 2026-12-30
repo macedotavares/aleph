@@ -1,5 +1,5 @@
 import type { FieldOffer, RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
-import type { ChildPlace, ChildrenWindowRead, MadeUnder, NewRowOpts, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, NewRowOpts, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, MovedPlacement, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -185,7 +185,9 @@ export interface LocalDataService {
     restoringLibrary?: boolean,
     /** A gesture's move fills a field from the row above; an undo's takes the fill away. */
     fill?: MoveFill,
-  ): Promise<Placement>
+    /** Only history replay sets this: a wrapper the move empties stays, as the step holds its unwrap apart. */
+    asRecorded?: boolean,
+  ): Promise<MovedPlacement>
   /** A row's gesture as the window made it at the key (P4): one transaction, refused whole. */
   applyOutlineEdit(edit: OutlineEdit): Promise<OutlineEditAnswer>
   /** What a row made under each block takes from its tags (P4, read ahead): null where it takes nothing. */
@@ -606,8 +608,9 @@ class ElectronLocalDataService implements LocalDataService {
     undoingPromotion?: boolean,
     restoringLibrary?: boolean,
     fill?: MoveFill,
+    asRecorded?: boolean,
   ) {
-    return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill)
+    return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill, asRecorded)
   }
   applyOutlineEdit(edit: OutlineEdit) { return ipc.applyOutlineEdit(edit) }
   madeUnder(ids: string[]) { return ipc.madeUnder(ids) }

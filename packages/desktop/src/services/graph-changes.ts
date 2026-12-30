@@ -32,6 +32,13 @@ export interface NamedSince {
   all: boolean
 }
 
+let heard = 0
+
+/** How many change sets of a write this window has heard: a read asked at the same count has every write heard so far. */
+export function writesHeard(): number {
+  return heard
+}
+
 const trackers = new Set<{ ids: Set<string>; all: boolean }>()
 
 /**
@@ -114,6 +121,7 @@ export function listenForGraphChanges(): void {
   const repaint = editorRepaint()
   ipc.onGraphChanged((changes) => {
     const others = own !== null && changes.from.some((id) => id !== own)
+    heard++
     bridgeHear(changes, !others)
     tellListeners(changes)
     // A semantic pass's end names what it changed and writes nothing: no

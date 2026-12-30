@@ -27,7 +27,9 @@
   /* Everything beside the page's column: the sidebar, the title bar, the
      settings, the palette and dialogs, the side pane, the backdrops, and what
      the body holds besides the app (a toast, a menu). */
-  .app-layout > :not(.app-main:not(.app-main--side)),
+  .app-layout > :not(.app-main:not(.app-main--side), .print-sheet),
+  /* A node printed from its row's menu takes the page in front's place (#2215). */
+  .app-layout:has(> .print-sheet) > .app-main,
   body > :not(#root) {
     display: none !important;
   }
@@ -47,6 +49,18 @@
     overflow: visible;
     padding: 0;
     transition: none;
+  }
+
+  /* Off the window's edge, the sheet's title reads as scrolled past. */
+  .print-sheet .sticky-trail {
+    display: none !important;
+  }
+
+  .app-layout > .print-sheet {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
   }
 
   .app-main-inner {
@@ -146,5 +160,19 @@
 
   .recovery-sheet-word {
     color: var(--ink);
+  }
+}
+
+/* The sheet a node's print or PDF is made from (`components/PrintSheet.tsx`):
+   laid out off the window's left edge, so its rows draw and nothing shows. */
+@media screen {
+  .print-sheet {
+    position: fixed;
+    top: 0;
+    left: -200vw;
+    width: 720px;
+    height: 100vh;
+    overflow: auto;
+    pointer-events: none;
   }
 }

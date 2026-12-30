@@ -12,7 +12,7 @@
 // (`compactUnwritten`) make it so.
 
 import type { Database } from 'better-sqlite3'
-import { extractInlineLinks } from '@aleph/org'
+import { linkedNames } from '@aleph/org'
 import { CODE_KIND } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { makeStub } from './load.js'
@@ -29,7 +29,7 @@ function firstLinkLabel(db: Database, target: string): string | undefined {
   ).all(target, CODE_KIND) as Array<{ id: string; content: string }>
   const labels = new Map<string, string>()
   for (const { id, content } of texts) {
-    const label = extractInlineLinks(content).find(([to]) => to === target)?.[1]
+    const label = linkedNames(content).find(([to]) => to === target)?.[1]
     if (label !== undefined) labels.set(id, label)
   }
   if (labels.size <= 1) return labels.values().next().value

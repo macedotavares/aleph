@@ -1,6 +1,8 @@
 // A node's history (H2, docs/plans/history.md): its versions, a page as it
 // was at one of them, and a Restore that stays inside the page.
 
+import type { TrashValueFrom } from './trash.js'
+
 /** The id a row a version removed is put back under, in the view of that version: `ghost-<id>`. */
 export const GHOST_PREFIX = 'ghost-'
 
@@ -53,6 +55,10 @@ export interface RestoreReceipt {
   /** Rows the restore put back, made, and copied: for undo's wash. */
   restored: number
   copied: number
+  /** Values taken out of the Trash into their property, whose Library entry undo files again (backlog #96). */
+  unfiled: string[]
+  /** Values the restore put in the Trash, each with the row and the property it left: undo brings them back. */
+  left: Array<{ id: string; from: TrashValueFrom | null }>
   /** In a shared node, the texts Restore wrote, in place of the rows: undo takes them back and leaves what others typed since. */
   shared?: { node: string; texts: RestoredText[] }
 }

@@ -1,9 +1,11 @@
 # electron-builder configuration.
 #
 # Three channels come from this file (docs/plans/test-releases.md, The channels).
-# This file is the dev channel: "Aleph Dev", com.aleph.desktop.dev, ad-hoc
-# signed (`pnpm package`, the e2e runs, a scratch build), no certificate, no
-# Apple, no hardened runtime, no aleph:// scheme. The release channel is
+# This file is the dev channel: "Aleph Dev", com.aleph.desktop.dev, with no
+# Apple trip and no aleph:// scheme. As written here it is signed ad hoc, with
+# no certificate and no hardened runtime (the e2e runs, a scratch build);
+# `pnpm package` signs it with the Developer ID where this Mac holds one (the
+# `mac` block below says how). The release channel is
 # electron-builder.release.yml, which extends this file and renames the app
 # "Aleph", com.aleph.desktop (`pnpm release`, scripts/release.ts). It takes
 # the Developer ID, the hardened runtime, the entitlements and notarization
@@ -129,14 +131,26 @@ mac:
   # What a release overrides (scripts/release.ts): `identity` becomes the
   # Developer ID, `hardenedRuntime` true, `entitlements` and
   # `entitlementsInherit` resources/entitlements.mac.plist, `notarize` true.
-  # What follows is the everyday build. Ad-hoc signed, the whole bundle. With no signature at all only the
-  # linker's covers the main executable, `syspolicy_check distribution` fails
-  # it as a broken signature, and a downloaded copy reports as "damaged".
-  # Ad-hoc signed, macOS says it
+  #
+  # The everyday build, Aleph Dev. The keychain item that seals the identity
+  # keys ("Aleph Dev Safe Storage", Electron's safeStorage) belongs to the
+  # signature of the app that made it. An ad-hoc signature is a fingerprint of
+  # one build, so macOS would ask for the keychain's password again at every new
+  # one. `pnpm package` therefore passes the Developer ID over what follows
+  # (scripts/developer-id.ts), with the hardened runtime and the release's
+  # entitlements, as a release has them, and no notarization or timestamp, so no
+  # everyday build waits on Apple. Its designated requirement then names the
+  # bundle id and the team, the same from build to build
+  # (scripts/check-signature.ts checks two builds).
+  #
+  # What follows is the build with no Developer ID: another Mac's, CI's, and a
+  # scratch build that runs electron-builder itself. Ad-hoc signed, the whole
+  # bundle. With no signature at all only the linker's covers the main
+  # executable, `syspolicy_check distribution` fails it as a broken signature,
+  # and a downloaded copy reports as "damaged". Ad-hoc signed, macOS says it
   # "could not verify" the app, and System Settings › Privacy & Security ›
   # Open Anyway lets it run. An ad-hoc signature can't take the hardened
-  # runtime without library-validation entitlements, so it stays off until a
-  # Developer ID (D6).
+  # runtime without library-validation entitlements, so it stays off here.
   identity: '-'
   # Where a node was made (docs/plans/where-made.md): macOS asks before
   # Aleph reads where the Mac is, in these words.

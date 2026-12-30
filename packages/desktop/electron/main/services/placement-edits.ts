@@ -3,7 +3,7 @@
 // (docs/plans/split-placements.md, seam 10).
 
 import { randomUUID } from 'node:crypto'
-import { FAVORITES_BLOCK_ID, LAST_POSITION, LIBRARY_BLOCK_ID, type Placement, now as clockNow } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LAST_POSITION, LIBRARY_BLOCK_ID, type MovedPlacement, type Placement, now as clockNow } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { AppError, toPlacement, type Ctx } from './context.js'
 import { requireRow, rawGet } from './sql-rows.js'
@@ -19,6 +19,8 @@ import { isHeldInTrash, settleHeldNode } from './trash-held.js'
 import { standsBelow } from './node-places.js'
 import { assertSharedPlaceGoes, assertSharedPlaceMade, assertSharedPlaceMoves } from './shared-guard.js'
 import { settleSharedAt } from '../org-sync/shared-blocks.js'
+import { unwrapEmptied } from './clones.js'
+import { statement } from '../db/statements.js'
 
 // --- placement CRUD --------------------------------------------------------
 
@@ -257,16 +259,23 @@ export function movePlacement(
    * moved to Home): putting it back is the one move into the Library.
    */
   restoringLibrary = false,
-): Placement {
+  /**
+   * `keep`: a wrapper the row leaves empty stays as it is, for a replay that
+   * does what its step recorded, or an outline edit whose own op turns it.
+   */
+  wrapper?: 'keep',
+): MovedPlacement {
   // Both ends matter: dragging a definition OUT of a Fields container
   // unbinds it, dragging one IN binds it, and reordering inside one changes
   // the schema's column order.
   const fromFields = fieldsParentOfPlacement(ctx, placementId)
   // Entering or leaving the Properties anchor changes what the block IS
   // (./properties-anchor.ts). Both checks run before the move is written.
-  const before = ctx.db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
-    | { block_id: string; parent_id: string | null }
-    | undefined
+  // The parent's text and kind with it: the parent the row leaves may be a wrapper it empties.
+  const before = statement(
+    ctx.db,
+    'SELECT p.block_id, p.parent_id, b.content AS parent_content, b.kind AS parent_kind FROM placements p LEFT JOIN blocks b ON b.id = p.parent_id WHERE p.id = ?',
+  ).get(placementId) as { block_id: string; parent_id: string | null; parent_content: string | null; parent_kind: string | null } | undefined
   if (before === undefined) throw AppError.notFound(placementId)
   assertAnchorStays(before.block_id) // an anchor stays where it is (#1871)
   assertCalendarStays(ctx.db, before.parent_id, before.block_id) // a year, a month or a day stays at its date (#1308), before any write
@@ -305,7 +314,22 @@ export function movePlacement(
 
   if (newParentId !== null) syncTemplateAbove(ctx, newParentId)
 
+  const moved = unwrappingLeft(ctx, placement, before, newParentId, wrapper)
+
   ctx.requestOrgSync()
 
-  return placement
+  return moved
+}
+
+/** The move, with the wrapper it left, when the row was its last row, turned back into a clone of its node (unless asked to `keep` it). */
+function unwrappingLeft(
+  ctx: Ctx,
+  placement: Placement,
+  before: { parent_id: string | null; parent_content: string | null; parent_kind: string | null },
+  newParentId: string | null,
+  wrapper: 'keep' | undefined,
+): MovedPlacement {
+  if (wrapper === 'keep' || before.parent_id === null || before.parent_id === newParentId) return placement
+  const unwrapped = unwrapEmptied(ctx, before.parent_id, before.parent_content, before.parent_kind)
+  return unwrapped === null ? placement : { ...placement, unwrapped }
 }

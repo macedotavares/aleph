@@ -61,7 +61,7 @@ async function openSetProperty(page: Page): Promise<void> {
   await expect(search(page)).toBeFocused()
 }
 
-/** Types a name and picks it once the list has narrowed to it: Enter takes the list as drawn. */
+/** Types a name and picks it once the list has narrowed to it. */
 async function choose(page: Page, typed: string, entry = typed): Promise<void> {
   await page.keyboard.type(typed)
   await expect(items(page).first()).toHaveText(entry)
@@ -304,6 +304,46 @@ test('the menu’s Set property works on a parent selected with its child', asyn
     await choose(page, 'Season')
     await give(page, 'Season', 'Winter')
     await expect.poll(values(ws, 'Season')).toEqual(['Winter', 'Winter'])
+  } finally {
+    await ws.close()
+  }
+})
+
+// Backlog #2177: the menu treats a selection as the toolbar does.
+test('the menu’s Add tag on a selection leaves a value row out', async () => {
+  const ws = await launchWith(STEPS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await property(page, 'Source', [[1, 'Grandmother']])
+    await text(page, 'Lentil soup').click()
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
+    await expect(page.locator('.app-main .block-editor-input', { hasText: 'Grandmother' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await select(page, 'Lentil soup', 'Rinse the lentils')
+    await rowWithText(page, 'Rinse the lentils').click({ button: 'right' })
+    await menuItem(page, 'Add tag to 2 nodes…').click()
+    await expect(page.locator('.block-tag-input')).toHaveAttribute('placeholder', 'Tag 2 nodes…')
+    await page.keyboard.type('winter')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/^\*\*\* Lentil soup\s+:winter:$/m)
+    expect(workspaceText(ws.dir)).toMatch(/Rinse the lentils\s+:winter:$/m)
+    // Longer than a save takes to leave.
+    await page.waitForTimeout(1500)
+    expect(workspaceText(ws.dir).match(/:winter:/g)).toHaveLength(2)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('with no properties, Set property says to type a name', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await select(page, 'Lentil soup', 'Flatbread')
+    await openSetProperty(page)
+    await expect(page.locator('.picker-empty')).toHaveText('No properties to set yet. Type a name to create one.')
   } finally {
     await ws.close()
   }
