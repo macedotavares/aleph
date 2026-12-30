@@ -72,7 +72,7 @@ Showing 3 of 3, most imported first.
 
 ## packages/org
 
-Showing 40 of 141, most imported first.
+Showing 40 of 142, most imported first.
 
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 20 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
@@ -147,7 +147,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2296, most imported first.
+Showing 60 of 2298, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 180 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 179 files

@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
+import { v74 } from './migrations/v74.js'
+import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-index-'))
@@ -116,6 +118,27 @@ describe('v68, a held-back file’s render kept with its mark', () => {
       expect(db.prepare('SELECT path, rendered, rendered_blob AS blob FROM org_files_ahead').all()).toEqual([{ path: 'home.org', rendered: 0, blob: null }])
       db.prepare("INSERT INTO org_files_ahead (path, rendered, rendered_blob) VALUES ('notes.org', 1, 'abc')").run()
       expect(db.prepare("SELECT rendered_blob FROM org_files_ahead WHERE path = 'notes.org'").pluck().get()).toBe('abc')
+      db.close()
+    })
+  })
+})
+
+// The mark each file last came in with from outside Aleph (backlog #1855): v74 makes its table, empty, and a mark
+// recorded again for a path takes the place of the one it held.
+describe('v74, the mark a file last came in with from outside Aleph', () => {
+  it('starts empty, and keeps one mark a path', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE org_files_outside')
+      db.transaction(() => {
+        v74(db)
+      })()
+      expect(db.prepare('SELECT COUNT(*) FROM org_files_outside').pluck().get()).toBe(0)
+      expect(outsideMarkOf(db, 'home.org')).toBeUndefined()
+      recordOutsideMarks(db, new Map([['home.org', { mark: 'a'.repeat(40), blob: 'b'.repeat(40) }]]))
+      recordOutsideMarks(db, new Map([['home.org', { mark: 'c'.repeat(40), blob: 'd'.repeat(40) }]]))
+      expect(outsideMarkOf(db, 'home.org')).toEqual({ mark: 'c'.repeat(40), blob: 'd'.repeat(40) })
+      expect(db.prepare('SELECT COUNT(*) FROM org_files_outside').pluck().get()).toBe(1)
       db.close()
     })
   })

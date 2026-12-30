@@ -257,6 +257,33 @@ export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileReco
 }
 
 /**
+ * The mark a file last came in with from outside Aleph, and the blob of that
+ * file's text (#1855, docs/plans/outside-edit-merge.md): the base of the next
+ * outside edit that carries the same mark, an editor saving again from its buffer.
+ */
+export interface OutsideMark {
+  mark: string
+  blob: string
+}
+
+/** The mark the file at `path` last came in with from outside Aleph, or undefined for none. */
+export function outsideMarkOf(db: Database, path: string): OutsideMark | undefined {
+  return statement(db, 'SELECT mark, blob FROM org_files_outside WHERE path = ?').get(path) as OutsideMark | undefined
+}
+
+/** Record the marks files came in with from outside Aleph, each over the one its path held. */
+export function recordOutsideMarks(db: Database, marks: ReadonlyMap<string, OutsideMark>): void {
+  if (marks.size === 0) return
+  db.transaction(() => {
+    const upsert = statement(
+      db,
+      'INSERT INTO org_files_outside (path, mark, blob) VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET mark = excluded.mark, blob = excluded.blob',
+    )
+    for (const [path, m] of marks) upsert.run(path, m.mark, m.blob)
+  })()
+}
+
+/**
  * A save on a computer that doesn't write the files (EA13b,
  * docs/plans/ea13-devices-in-sync.md, §6): the files its render reads
  * otherwise than their records kept to write once it holds the role, what
