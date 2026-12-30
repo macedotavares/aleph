@@ -545,10 +545,12 @@ describe('the written mark', () => {
     const body = await saved(s)
     await until(() => named() === blobId(body), 5000)
     // The other computer's write of the same edit arrives before this one's save: the file holds what the index
-    // renders, so the save after the take writes nothing, and the take alone names it (#1845).
-    const again = body.replace('Typed in Aleph', 'Typed again')
-    expect(again).not.toBe(body)
+    // renders, so the save after the take writes nothing, and the take alone names it (#1845). Rendered after the
+    // edit, since a row carries its edit's minute, and a new minute may have begun since the first save (#2254).
     updateBlock(ctxOf(s), NOTE, 'Typed again', null)
+    const again = present(renderFolder(ctxOf(s).db).files.get('home.org'))
+    expect(again).toContain('Typed again')
+    expect(again).not.toBe(body)
     writeFileSync(org, again + writtenMarkLine(blobId(again)))
     await until(() => named() === blobId(again), 5000).catch(() => undefined)
     expect(named()).toBe(blobId(again))
