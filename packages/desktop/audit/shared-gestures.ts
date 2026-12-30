@@ -26,6 +26,7 @@ import {
   shareTrip,
   startRelay,
   showTrip,
+  takeHandle,
   type Relay,
 } from '../e2e/shared-node-support.js'
 import { invokeIn, openUrl, type Session } from './harness.js'
@@ -128,10 +129,13 @@ export async function measureSharedGestures(s: Session, step: Step, dayId: strin
     relay = await startRelay()
     await s.restart(sharingEnv(relay))
     await makeIdentity(s.page)
+    // Since 1a.4 a first share asks where the person's handle lives, so each app claims one first, as the e2e specs do.
+    await takeHandle(s.page, relay, 'bea')
     // Ana's app, on the run's build, shares "Trip plan".
     other = await launchWith(ANA_TREE, { env: sharingEnv(relay), checkChanges: false, ...(AUDIT_APP === undefined ? {} : { app: AUDIT_APP }) })
     const ana = other.page
     await makeIdentity(ana)
+    await takeHandle(ana, relay, 'ana')
     const link = await shareTrip(ana)
     await closeShare(ana)
     await s.quiet()
