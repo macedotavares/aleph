@@ -69,6 +69,7 @@ import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import { exportDocument, isExportKind, printPage } from '../export-files.js'
+import { holdLeastWidth } from '../window-floor.js'
 import type { PreferenceStore } from '../preferences.js'
 import { onSettingsTaken, readWorkspaceSettings, updateWorkspaceSettings, workspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
 import {
@@ -584,6 +585,9 @@ export function registerIpc(deps: IpcDeps): void {
     return exportDocument(event.sender, ctx, blockId, kind)
   })
   handleFromApp('aleph:print_page', (event) => printPage(event.sender))
+  handleFromApp('aleph:hold_window_width', (event, width: unknown) => {
+    if (typeof width === 'number' && Number.isFinite(width)) holdLeastWidth(event.sender, width)
+  })
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium and the system draw natively (the sidebar's

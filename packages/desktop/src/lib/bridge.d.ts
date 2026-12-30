@@ -97,6 +97,8 @@ declare global {
       onExportPage(callback: (kind: string) => void): () => void
       exportDocument(blockId: string, kind: string): Promise<{ file: string } | null>
       printPage(): Promise<boolean>
+      /** The window's least width, from its sidebar and side pane (`window-floor.ts`). */
+      holdWindowWidth(width: number): void
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
       onPasteAsClones(callback: () => void): () => void

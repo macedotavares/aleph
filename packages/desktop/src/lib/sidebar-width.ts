@@ -1,10 +1,11 @@
 // The sidebar's width, kept on this computer across launches: dragged
 // between its least and its most, the default when nothing is kept.
 
+import { SIDEBAR_DEFAULT_WIDTH } from '@aleph/shared'
+
 const SIDEBAR_WIDTH_KEY = 'aleph.sidebarWidth'
 export const SIDEBAR_MIN_WIDTH = 180
 export const SIDEBAR_MAX_WIDTH = 420
-const SIDEBAR_DEFAULT_WIDTH = 220
 
 /** The kept width, held between the least and the most. */
 export function readSidebarWidth(): number {

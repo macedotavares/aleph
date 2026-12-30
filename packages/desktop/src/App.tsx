@@ -45,7 +45,7 @@ import { LinkIcons } from './components/LinkIcons.js'
 import { SiteIcons } from './components/SiteIcons.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl, present, type SidebarSectionId, type WorkspaceStatus } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl, present, type SidebarSectionId, type WorkspaceStatus, SIDEBAR_DEFAULT_WIDTH, SIDE_PANE_MIN_WIDTH } from '@aleph/shared'
 import { readCalendarContinuous, useCalendarContinuous } from './hooks/useCalendarView.js'
 import { isCalendarDayView } from './contexts/NavigationContext.js'
 import { CALENDAR_TODAY_EVENT } from './components/DayStream.js'
@@ -85,6 +85,8 @@ import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './
 import { useReadAhead } from './hooks/useReadAhead.js'
 import { useExportPage } from './hooks/useExportPage.js'
 import { PrintSheet } from './components/PrintSheet.js'
+import { WindowFloor } from './components/WindowFloor.js'
+import { widestSidebar } from './lib/window-floor.js'
 import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -99,7 +101,7 @@ import './styles/print.css'
 import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
 import { useKeptTabs } from './hooks/useKeptTabs.js'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, keepSidebarWidth, readSidebarWidth } from './lib/sidebar-width.js'
+import { SIDEBAR_MIN_WIDTH, keepSidebarWidth, readSidebarWidth } from './lib/sidebar-width.js'
 import { Button } from './components/buttons/Button.js'
 import { EmptyState } from './components/EmptyState.js'
 
@@ -968,14 +970,13 @@ function SidePaneSlot() {
 
 /** The side pane's width, this Mac's (your Inbox of 2026-11-17), as the sidebar's is kept. */
 const SIDE_PANE_WIDTH_KEY = 'aleph.sidePaneWidth'
-const SIDE_PANE_MIN_WIDTH = 320
 /** The page beside it keeps 480px at least. */
 const sidePaneMaxWidth = () => Math.max(SIDE_PANE_MIN_WIDTH, Math.min(960, window.innerWidth - 480))
 const clampSidePane = (px: number) => Math.min(sidePaneMaxWidth(), Math.max(SIDE_PANE_MIN_WIDTH, px))
 
-/** Sets `--side-pane-width` on the root, which the pane, the page column and the titlebar read. */
+/** Sets the kept width on the root; `--side-pane-width` is it, held to what the window leaves (outliner.css). */
 function setSidePaneWidth(px: number): void {
-  document.documentElement.style.setProperty('--side-pane-width', `${px}px`)
+  document.documentElement.style.setProperty('--side-pane-kept', `${px}px`)
 }
 
 function SidePane() {
@@ -1330,7 +1331,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
 
     const onMove = (ev: MouseEvent) => {
       const next = Math.min(
-        SIDEBAR_MAX_WIDTH,
+        widestSidebar(),
         Math.max(SIDEBAR_MIN_WIDTH, startWidth + (ev.clientX - startX)),
       )
       if (next === latest) return
@@ -1387,7 +1388,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
           `app-layout${sidebarOpen && !writing.on ? '' : ' app-layout--sidebar-hidden'}`
           + (resizing ? ' app-layout--resizing' : '')
         }
-        style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
+        style={{ ['--sidebar-width' as string]: `${sidebarWidth}px`, ['--main-min-width' as string]: `${SIDEBAR_DEFAULT_WIDTH}px` }}
       >
         {/* Thin drag strip across the very top of the window, above the
             window-edge inset where neither titlebar reaches. */}
@@ -1425,6 +1426,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
         </main>
         <SidePaneSlot />
         <PrintSheet />
+        <WindowFloor sidebar={sidebarOpen && !writing.on ? sidebarWidth : 0} />
       </div>
       <ToastLayer />{/* above MainContent's `key`: a switch of version keeps a toast as it is */}
       </FileNodesProvider>
