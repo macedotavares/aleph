@@ -2,7 +2,7 @@
 // reload touched, in the order a load makes its rows, as steps that yield between passes and between the chunks of a long one (EA15b part 4b).
 import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, linkedNames } from '@aleph/org'
-import { CODE_KIND, addToSet, escapeOrgLabel, present } from '@aleph/shared'
+import { CODE_KIND, addToSet, present, wordsAsText } from '@aleph/shared'
 import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
@@ -457,7 +457,7 @@ function stubLabels(db: Database, a: Read, scope: ReadScope | undefined, names: 
      */
     firstValue(id: string): string | null | undefined {
       const rows = valuesNaming.all(id) as Array<{ holder: string; value: string }>
-      const label = (value: string) => (value !== '' ? escapeOrgLabel(value) : (names.get(id) ?? value))
+      const label = (value: string) => (value !== '' ? wordsAsText(value) : (names.get(id) ?? value))
       const [first] = rows
       if (first === undefined) return undefined
       if (rows.every((r) => label(r.value) === label(first.value))) return label(first.value)

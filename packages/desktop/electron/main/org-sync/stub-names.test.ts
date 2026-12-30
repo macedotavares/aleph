@@ -7,9 +7,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { escapeOrgLabel, hostTimeZone } from '@aleph/shared'
+import { escapeOrgLabel, hostTimeZone, wordsAsText } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
+import { serializeWorkspace } from './sync.js'
 import { reloadByHeading } from './reload-plan.js'
 
 const HOLDER = 'aa000000-0000-4000-a000-000000000001'
@@ -25,7 +26,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}*** seen
 ${drawer(FIELD, ':TYPE: free\n')}`
 
 /** Labels as a person reads them. */
-const LABELS = ['Plain words', 'a *starred* word', '=IF(x="203";1;0)', 'snake_case and _this_', 'a [[bracketed]] pair]']
+const LABELS = ['Plain words', 'a *starred* word', '=IF(x="203";1;0)', 'snake_case and _this_', 'a [[bracketed]] pair]', 'Q1 [draft]']
 
 let root: string
 let dbs: Database[]
@@ -60,12 +61,26 @@ function named(text: string): string {
 describe('the node made for an id with no heading', () => {
   it.each(LABELS)('named by a link, reads as its label: %s', (label) => {
     const name = named(file(`See [[id:${GONE}][${escapeOrgLabel(label)}]] today`))
-    expect(name).toBe(escapeOrgLabel(label))
+    expect(name).toBe(wordsAsText(label))
   })
 
   it.each(LABELS)('named by a value, reads as its label: %s', (label) => {
     const name = named(file('A row', `:seen: [[id:${GONE}][${escapeOrgLabel(label)}]]\n`))
-    expect(name).toBe(escapeOrgLabel(label))
+    expect(name).toBe(wordsAsText(label))
+  })
+
+  // A label's last `]` is kept from the link's `]]` by a space nobody sees, which is the label's alone (backlog #2253).
+  it.each([
+    ['a link', file(`See [[id:${GONE}][${escapeOrgLabel('Q1 [draft]')}]] today`)],
+    ['a value', file('A row', `:seen: [[id:${GONE}][${escapeOrgLabel('Q1 [draft]')}]]\n`)],
+  ])('named by %s ending in ], keeps no invisible character in the index or the file, over three rebuilds', (_by, text) => {
+    let files = text
+    for (let rebuild = 0; rebuild < 3; rebuild += 1) {
+      const db = load(files)
+      expect(nameOf(db)).toBe('Q1 [draft]')
+      files = serializeWorkspace(db)
+      expect(files.split('\n').filter((line) => /^\*+ Q1 /u.test(line) && line.includes('\u200b'))).toEqual([])
+    }
   })
 
   it('named by a label typed with markup, takes its words', () => {

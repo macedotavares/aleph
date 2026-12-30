@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closingOfLabel, escapeOrgLabel, formatOrgLink, unescapeOrgLabel } from './org-label.js'
+import { closingOfLabel, escapeOrgLabel, formatOrgLink, unescapeOrgLabel, wordsAsText } from './org-label.js'
 
 const Z = '\u200B'
 
@@ -62,5 +62,17 @@ describe('closingOfLabel', () => {
   })
   it('is -1 when the label never closes', () => {
     expect(closingOfLabel('[[id:a][open [[id:b][x]]', '[[id:a]['.length)).toBe(-1)
+  })
+})
+
+describe('words as the whole text of a row', () => {
+  it('take a label’s escape, but for the space after a last ]', () => {
+    expect(wordsAsText('Q1 [draft]')).toBe('Q1 [draft]')
+    expect(wordsAsText('a *starred* word')).toBe(escapeOrgLabel('a *starred* word'))
+    expect(wordsAsText('a [[b]] c]')).toBe(`a [${Z}[b]${Z}] c]`)
+  })
+
+  it('read back as they were', () => {
+    for (const words of ['Q1 [draft]', 'a]]', '*b* [c]', `a${Z}]`]) expect(unescapeOrgLabel(wordsAsText(words))).toBe(words)
   })
 })
