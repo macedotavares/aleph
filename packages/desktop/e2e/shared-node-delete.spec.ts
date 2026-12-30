@@ -79,7 +79,7 @@ async function keepsACopy(pair: Pair, ferry: string): Promise<void> {
   await expect(b.locator(`${MAIN} .shared-page-line`)).toHaveText('Ana Lima · No longer shared')
   await expect(b.locator(`${MAIN} [data-viewed="${TRIP}"]`).first()).toBeVisible()
   await expect(b.locator(MAIN).getByText(ferry, { exact: true })).toBeVisible()
-  await expect(b.locator(`${MAIN} .block-editor-input[data-block-id="${FERRY}"][contenteditable="true"]`)).toHaveCount(0)
+  await expect(rowEditor(b, FERRY)).toHaveAttribute('contenteditable', 'false')
 }
 
 test('the owner’s delete of a shared node asks, stops sharing it and sends it to the Trash, the member keeps a copy, and Undo brings it back shared', async () => {
