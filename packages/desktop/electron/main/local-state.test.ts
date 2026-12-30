@@ -87,6 +87,8 @@ describe('the shared nodes’ rooms through a rebuild', () => {
   })
 
   it('know nobody from an index made before whose a node is joined its room (v78)', () => {
+    // An index from before these columns had none of the Graph's triggers on the rooms either (v79), and one of them reads `theirs`.
+    db.exec('DROP TRIGGER graph_pending_room_insert; DROP TRIGGER graph_pending_room_delete; DROP TRIGGER graph_pending_room_theirs')
     db.exec('ALTER TABLE shared_rooms DROP COLUMN owner; ALTER TABLE shared_rooms DROP COLUMN theirs')
     db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (?, ?, ?, ?)').run(ROOM.node_id, ROOM.room, ROOM.relay, ROOM.opened_at)
     expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, owner: null, theirs: 0 }])
