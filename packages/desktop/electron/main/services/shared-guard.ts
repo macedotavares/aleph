@@ -337,7 +337,7 @@ export function assertSharedRenderingGoes(ctx: Db, blockId: string, parentId: st
 }
 
 /** The parents under which a shared node's place is none of its own in the outline: a pin is none either. */
-const NOT_ITS_OWN = [...NO_PLACE, FAVORITES_BLOCK_ID] as const
+const NOT_ITS_OWN = NO_PLACE
 
 /**
  * Refuse taking away the place `blockId` has under `parentId` when it is the

@@ -1,0 +1,135 @@
+// A pin is a shortcut (docs/plans/network-1-people.md, 1b.1, points 5, 6 and 9; backlog #2245, answer 1): a node someone
+// else shared that the person pinned and never placed stays out of their outline and out of their files. Its pin stays,
+// written as a line that carries the node's title, and so does a link to it from a row of theirs (answer 2).
+//
+// Every name and every row is invented.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { SHARED_BLOCK_ID, joinFolder, sharedFile, splitText } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
+import { renderFiles } from '../org-sync/file-scope.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { renderFolder } from '../org-sync/sync.js'
+import { updateBlock } from './block-edits.js'
+import { searchBlocks } from './block-search.js'
+import type { Ctx } from './context.js'
+import { getPinnedBlocks, pinBlock, unpinBlock } from './favorites.js'
+import { liveAmong } from './library-filing.js'
+import { createPlacement } from './placement-edits.js'
+import { positionAfterLast } from './positions.js'
+import { trashBlock } from './trash.js'
+import { renderTrash } from '../org-sync/trash-render.js'
+import { asSharing } from './shared-guard.js'
+import { moveHomeToShared } from './shared-home.js'
+import { unplacedNodes } from './shared-placed.js'
+
+const ZONE = hostTimeZone()
+const STAMP = '[2026-12-30 Wed 09:00]'
+const TRIP = '019b5a10-0000-7000-8000-00000000b001'
+const FERRY = '019b5a10-0000-7000-8000-00000000b002'
+const MAPS = '019b5a10-0000-7000-8000-00000000b003'
+const NOTES = '019b5a10-0000-7000-8000-00000000b004'
+/** A node a row of the person's links to, whose heading the folder lacks: a load files it in the Library as a stub. */
+const GARDEN = '019b5a10-0000-7000-8000-00000000b005'
+
+const h = (lvl: number, title: string, id: string) => `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
+
+/** A trip plan under Home with a row and a row under it, and the person's Notes beside it, which link to a garden plan the folder lacks. */
+const SOURCE =
+  h(1, 'Root', ROOT_BLOCK_ID) +
+  h(2, 'Home', HOME_BLOCK_ID) +
+  h(3, 'Trip plan', TRIP) +
+  h(4, 'Book the ferry', FERRY) +
+  h(5, 'The harbour map', MAPS) +
+  h(3, `Notes, with [[id:${GARDEN}][Garden plan]]`, NOTES)
+
+/** The room of a node someone else shared with the person. */
+const THEIRS: SharedRoom = { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'cd'.repeat(32), theirs: true }
+
+let dir: string
+let db: Database
+let ctx: Ctx
+
+const placesOf = (id: string): string[] => db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(id) as string[]
+/** The files of `files` whose text holds `needle`, by path. */
+const holding = (files: ReadonlyMap<string, string>, needle: string): string[] => [...files].filter(([, text]) => text.includes(needle)).map(([path]) => path)
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-shared-placed-'))
+  db = openDatabase(dir)
+  ctx = { db, requestOrgSync: () => {} }
+  loadWorkspace(db, joinFolder(splitText(SOURCE, ZONE)).text, { zone: ZONE })
+})
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('a node someone else shared, pinned and never placed', () => {
+  beforeEach(() => {
+    moveHomeToShared(ctx, TRIP, THEIRS)
+    // Its place under Home goes, which leaves the Shared node as its home and no place: the node as it arrives from Network.
+    db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(TRIP, HOME_BLOCK_ID)
+    pinBlock(ctx, TRIP)
+  })
+
+  it('stays out of the outline’s lists and of search, and Favorites still lists it', () => {
+    expect(placesOf(TRIP)).toEqual([FAVORITES_BLOCK_ID, SHARED_BLOCK_ID].sort())
+    expect(unplacedNodes(db)).toEqual(new Set([TRIP]))
+    expect(liveAmong(db, [TRIP, FERRY, MAPS])).toEqual(new Set())
+    expect(searchBlocks(ctx, 'ferry').map(({ block }) => block.id)).toEqual([])
+    expect(getPinnedBlocks(ctx).map(({ block }) => block.id)).toEqual([TRIP])
+  })
+
+  it('is written as its pin’s line with its title, a link to it keeps its title too, and no file holds its heading or its rows', () => {
+    updateBlock(ctx, NOTES, `Notes on [[id:${TRIP}][Trip plan]]`, null)
+    const { files } = renderFolder(db)
+    expect(files.get('favorites.org')).toContain(`[[id:${TRIP}][Trip plan]]`)
+    expect(files.get('home.org')).toContain(`Notes on [[id:${TRIP}][Trip plan]]`)
+    expect(files.has(sharedFile(TRIP))).toBe(false)
+    for (const needle of [`:ID: ${TRIP}`, `:ID: ${FERRY}`, 'Book the ferry', 'The harbour map']) expect(holding(files, needle), needle).toEqual([])
+    // Each file rendered alone, as a save by file renders it, writes what the whole render writes.
+    for (const [path, text] of files) expect(renderFiles(db, [path])?.get(path) ?? null, path).toBe(text)
+  })
+
+  it('writes a pinned row of it as a link line with its text, and nothing of the row or what stands under it, once the node itself is unpinned', () => {
+    // The window offers no pin of a row of a shared node, and the guard refuses one. A pin can still come from the files,
+    // which a load reads as they stand, so the guard is lifted to make it.
+    // The node's own pin goes first, so nothing but the row's pin reaches it.
+    unpinBlock(ctx, TRIP)
+    asSharing(db, () => pinBlock(ctx, FERRY))
+    const { files } = renderFolder(db)
+    expect(files.get('favorites.org')).toContain(`[[id:${FERRY}][Book the ferry]]`)
+    for (const needle of [`:ID: ${FERRY}`, `:ID: ${MAPS}`, 'The harbour map']) expect(holding(files, needle), needle).toEqual([])
+    for (const [path, text] of files) expect(renderFiles(db, [path])?.get(path) ?? null, path).toBe(text)
+  })
+
+  it('is a link line with its title in the trash file, under a row of the person’s sent to the Trash', () => {
+    unpinBlock(ctx, TRIP)
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    trashBlock(ctx, NOTES)
+    const { text } = renderTrash(db, renderFolder(db).written)
+    expect(text).toContain(`[[id:${TRIP}][Trip plan]]`)
+    for (const needle of [`:ID: ${TRIP}`, 'Book the ferry', 'The harbour map']) expect(text).not.toContain(needle)
+  })
+})
+
+describe('a node someone else shared, adopted from a stub a load filed in the Library', () => {
+  it('leaves the Library, which is no place of such a node, and no file holds its heading', () => {
+    expect(placesOf(GARDEN)).toEqual([LIBRARY_BLOCK_ID])
+    // The take brings its room first, then its home moves to the Shared node, as the document's applier and the sharing service do.
+    setSharedRoom(db, GARDEN, THEIRS)
+    moveHomeToShared(ctx, GARDEN)
+    expect(placesOf(GARDEN)).toEqual([SHARED_BLOCK_ID])
+    expect(unplacedNodes(db)).toEqual(new Set([GARDEN]))
+    const { files } = renderFolder(db)
+    expect(holding(files, `:ID: ${GARDEN}`)).toEqual([])
+    expect(files.get('home.org')).toContain(`[[id:${GARDEN}][Garden plan]]`)
+  })
+})

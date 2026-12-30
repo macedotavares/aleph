@@ -33,6 +33,7 @@ import { SerializeModel } from './serialize-data.js'
 import { CANONICAL_ORDER, fieldAboveArm, rowsAboveArm } from '../services/node-places.js'
 import { readIndexZone } from '../org-file-state.js'
 import { statement } from '../db/statements.js'
+import { theirsBlocks } from '../db/shared-rows.js'
 
 /** A trashed block the Trash shows, and when it went. */
 export interface ShownTrash {
@@ -207,6 +208,9 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   // a link line there, and its heading goes to its own place, as the org file
   // writes it (#1815). One held only by reference is written in full there.
   const hasOwnPlace = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND COALESCE(is_reference, 0) = 0 LIMIT 1', { pluck: true })
+  // A node someone else shared, and each row of it, is written in full in its own file alone, while the person places
+  // it (docs/plans/network-1-people.md, 1b.1, point 7): under a row in the Trash it is a link line, whatever its places.
+  const theirs = theirsBlocks(db)
   const full = new Set<string>()
   const links = new Set<string>()
   /** Each block written in full, with what it sits under in the file. */
@@ -223,7 +227,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     }
     for (const c of childrenOf.all(blockId) as Array<{ block_id: string; is_reference: number | null }>) {
       const byReference = c.is_reference === 1 && hasOwnPlace.get(c.block_id) !== undefined
-      if (carried(c.block_id) || full.has(c.block_id) || path.has(c.block_id) || isSchema(c.block_id) || byReference) {
+      if (carried(c.block_id) || full.has(c.block_id) || path.has(c.block_id) || isSchema(c.block_id) || byReference || theirs.has(c.block_id)) {
         links.add(c.block_id)
         node.children.push({ blockId: c.block_id, parentId: blockId, asLink: true, as: 'block', marks: [], children: [] })
       } else {

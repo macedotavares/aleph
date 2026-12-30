@@ -20,7 +20,7 @@
 // says whose its node is.
 
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from './statements.js'
 import { unitOf } from './transaction-units.js'
 
@@ -133,13 +133,17 @@ export function sharedAmong(db: Database, ids: readonly string[]): Map<string, s
  */
 export const notSharedSql = (column: string): string => `${column} NOT IN (SELECT block_id FROM shared_blocks)`
 
-/** The parents that give a node someone else shared no place in the person's outline (`theirsHomeSql`), and no owner's node one either (`../services/shared-guard.ts`). */
-export const NO_PLACE = [SHARED_BLOCK_ID, LIBRARY_BLOCK_ID] as const
+/**
+ * The parents that give a node someone else shared no place in the person's outline (`theirsHomeSql`), and no owner's
+ * node one either (`../services/shared-guard.ts`): its home, the Library, and Favorites, since a pin is a shortcut and
+ * no place (docs/plans/network-1-people.md, 1b.1, point 5; backlog #2245, answer 1).
+ */
+export const NO_PLACE = [SHARED_BLOCK_ID, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID] as const
 
 /**
  * The one rule of a node someone else shared with this person (docs/plans/network.md, rules 13, 14 and 17;
  * docs/plans/network-1-people.md, section 5): the Shared node is its home in the index, and gives it no place in
- * their outline. Nor does the Library, the register Aleph keeps, where nobody places anything. This is the condition
+ * their outline. Nor does the Library, the register Aleph keeps, where nobody places anything, nor a pin. This is the condition
  * that the step from the block `block` up to its parent `parent`, two SQL expressions, is such a step. A walk that
  * asks what the outline holds leaves it out (`../services/library-filing.ts`, `liveBlocks` and `liveAmong`), so the
  * node counts as theirs only through a place they gave it, and `../services/shared-placed.ts` names the nodes with
@@ -165,6 +169,23 @@ function holdsTheirs(db: Database): boolean {
 export function theirsNodes(db: Database): string[] {
   if (!holdsTheirs(db)) return []
   return statement(db, 'SELECT node_id FROM shared_rooms WHERE theirs = 1 ORDER BY node_id', { pluck: true }).all() as string[]
+}
+
+/**
+ * Each block of the nodes someone else shared with this person, with its node: the node itself from its room, which an
+ * index built again from the files holds before its rows, and its rows from `shared_blocks`. One statement, and none
+ * more in a workspace that holds no such node.
+ */
+export function theirsBlocks(db: Database): Map<string, string> {
+  if (!holdsTheirs(db)) return new Map()
+  const rows = statement(
+    db,
+    `SELECT node_id, node_id FROM shared_rooms WHERE theirs = 1
+     UNION SELECT s.block_id, s.node_id FROM shared_blocks s JOIN shared_rooms r ON r.node_id = s.node_id AND r.theirs = 1`,
+  )
+    .raw()
+    .all() as Array<[string, string]>
+  return new Map(rows)
 }
 
 /** Whether someone else shared the node `nodeId` with this person. A workspace that holds no such node reads nothing more. */

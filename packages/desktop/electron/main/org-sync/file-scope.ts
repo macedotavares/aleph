@@ -780,7 +780,7 @@ class FileScopeWalk extends IndexWalk {
   ): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
     for (const set of [this.blocks, this.parents, this.visited, this.ahead, this.aheadValues]) set.clear()
     this.valueHeadings.clear()
-    this.homes.clear()
+    this.startWalk()
     const requests: FileRequest[] = []
     const empty: string[] = []
     this.held = held
@@ -907,6 +907,7 @@ class FileScopeWalk extends IndexWalk {
         this.pages.set(path, month)
         pages = month
       }
+      pages = pages.filter(id => this.written({ parent_id: LIBRARY_BLOCK_ID, block_id: id })) // a node someone else shared has no place in the Library (`writtenPlace`)
       const open = pages.filter(id => !this.held(id, LIBRARY_BLOCK_ID))
       this.readPlaces(open)
       for (const id of open) if (!this.elsewhere(id, LIBRARY_BLOCK_ID)) this.ahead.add(id)

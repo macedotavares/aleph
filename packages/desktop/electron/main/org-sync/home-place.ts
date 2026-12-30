@@ -4,18 +4,74 @@
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { present } from '@aleph/shared'
+import { NO_PLACE, theirsBlocks } from '../db/shared-rows.js'
 import { unplacedNodes } from '../services/shared-placed.js'
 
 /**
- * The home among `parents`, the parents a node is reached under (one at
- * least), in the order its places were made. The Shared node's wins over every other: a
- * node shared with other people has its home there, in a file of its own,
- * and each place it has in the outline is a link line
- * (docs/plans/shared-node.md, D8). Then the Library's, where a clone or
- * a tagged node is filed. Then the first place that is no pin; a node placed
- * in Favorites alone has its home there.
+ * The blocks of the nodes someone else shared with this person, for one render: where each such block's heading goes,
+ * and whether a block is one. They are read at the first ask (`theirsBlocks`), once a render.
  */
-export function homeAmong(parents: readonly string[]): string {
+export interface Theirs {
+  /**
+   * The home of `id` among `places`, every parent it stands under in the order its places were made, when it is a
+   * block of a node someone else shared; null for any other block. Such a node's home is the Shared node, and a row
+   * of it has its home at its first place inside the node, or the Shared node when it has none there: either way its
+   * heading is written in `shared/<id>.org` alone, and every other place is a link line (docs/plans/network-1-people.md,
+   * 1b.1, point 7). Asked only of a block in two places or more, or under a parent that gives such a node no place
+   * (`NO_PLACE`): one with its single place elsewhere is written where it sits, so a render that meets none reads nothing.
+   */
+  home(id: string, places: readonly string[]): string | null
+  /** Whether `id` is a node someone else shared, or a row of one. */
+  holds(id: string): boolean
+}
+
+const NO_PLACE_IDS: ReadonlySet<string> = new Set(NO_PLACE)
+
+/** `Theirs` for one render of the index `db`: the blocks of the nodes someone else shared are read on its first ask, and kept. */
+export function theirsOf(db: Database): Theirs {
+  let blocks: ReadonlyMap<string, string> | null = null
+  const nodeOf = (id: string): string | undefined => (blocks ??= theirsBlocks(db)).get(id)
+  return {
+    home: (id, places) => {
+      if (places.length < 2 && !places.some((parent) => NO_PLACE_IDS.has(parent))) return null
+      const node = nodeOf(id)
+      if (node === undefined) return null
+      if (node === id) return SHARED_BLOCK_ID
+      return places.find((parent) => nodeOf(parent) === node) ?? SHARED_BLOCK_ID
+    },
+    holds: (id) => nodeOf(id) !== undefined,
+  }
+}
+
+/**
+ * The home among `parents`, the parents a node is reached under, in the order
+ * its places were made. Both renderers ask it (`IndexWalk.canonical` and
+ * `SerializeModel.setCanonical`), so they agree.
+ *
+ * A block of a node someone else shared has the home `theirs` names
+ * (`Theirs.home`) whatever its places, even where the walk reaches none of
+ * them: the writer writes the node's heading and its rows in `shared/<id>.org`
+ * once the person places it, and nowhere before, and each other place is a
+ * link line (docs/plans/network-1-people.md, 1b.1, point 7). So a stub a load
+ * made of the person's link or pin, before the sharing service lands the node,
+ * writes no heading either, nor does a pin of one of its rows.
+ *
+ * Otherwise the Shared node's place wins over every other: a node shared with
+ * other people has its home there, in a file of its own, and each place it has
+ * in the outline is a link line (docs/plans/shared-node.md, D8). Then a node's
+ * Library entry: the Library is its home, and every other placement is a clone
+ * (docs/plans/library-home-clones.md, D1, 2026-09-27; this reverses O7's
+ * "keeps its full heading where the user put it"). With no Library entry, the
+ * earliest-made place wins, which is the one that came first in the file, and
+ * a pin only when nothing else is reached: a pin is a bare link line (EA13d; a
+ * pin made before a clone, with the row's first place gone, wrote the heading
+ * in Favorites, and a load put the clone first, so the save after it moved the
+ * heading). The Library rule also keeps a save stable: the earliest-made rule
+ * alone moved a heading on the next load when filing added the Library entry
+ * after the node's own placement, since the Library comes earlier in the file.
+ */
+export function homeAmong(parents: readonly string[], theirs: string | null): string {
+  if (theirs !== null) return theirs
   if (parents.includes(SHARED_BLOCK_ID)) return SHARED_BLOCK_ID
   if (parents.includes(LIBRARY_BLOCK_ID)) return LIBRARY_BLOCK_ID
   return parents.find((parent) => parent !== FAVORITES_BLOCK_ID) ?? present(parents[0])
@@ -29,14 +85,20 @@ interface PlaceRow {
 
 /**
  * Whether the writer takes a place, asked of each place the index holds. It
- * takes every place but one: the Shared node's place of a node someone else
- * shared that the outline holds nowhere, which has no home in the files until
- * this person places it (`../services/shared-placed.ts`). The Shared node's
- * list without it reaches none of the node's rows, so no file holds them. The
- * unplaced nodes are read at the first place under the Shared node: a
- * workspace that shares nothing reads none.
+ * takes every place but two kinds, both of a node someone else shared
+ * (`theirs`): the place in the Library of the node or a row of it, which is no
+ * place of theirs (point 7), and its place under the Shared node while the outline holds it
+ * nowhere, which has no home in the files until this person places it
+ * (`../services/shared-placed.ts`). The Shared node's list without it reaches
+ * none of the node's rows, so no file holds them. The unplaced nodes are read
+ * at the first place under the Shared node of a node someone else shared: a
+ * workspace that holds none reads none.
  */
-export function writtenPlace(db: Database): (place: PlaceRow) => boolean {
+export function writtenPlace(db: Database, theirs: Theirs): (place: PlaceRow) => boolean {
   let unplaced: ReadonlySet<string> | null = null
-  return (place) => place.parent_id !== SHARED_BLOCK_ID || !(unplaced ??= unplacedNodes(db)).has(place.block_id)
+  return (place) => {
+    if (place.parent_id !== SHARED_BLOCK_ID && place.parent_id !== LIBRARY_BLOCK_ID) return true
+    if (!theirs.holds(place.block_id)) return true
+    return place.parent_id === SHARED_BLOCK_ID && !(unplaced ??= unplacedNodes(db)).has(place.block_id)
+  }
 }
