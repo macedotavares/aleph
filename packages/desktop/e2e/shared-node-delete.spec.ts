@@ -2,13 +2,14 @@
 // SN4 step 3; backlog #2229). Filed of the owner's delete: the menu and the shortcut did nothing and said nothing. The owner's
 // delete now asks who loses the node, stops sharing it and sends it to the Trash, and Undo brings it back, shared. Stop sharing…
 // in the Share window leaves the node the owner's own. Either way the member keeps a copy that stays as it is and says so. A
-// member's own delete of the node, and a selection that holds it among other rows, still ring and say why. Duplicate on the
+// member's delete of the node takes only their place away, and it stays in Network with their pin (rule 20; backlog #2251).
+// A selection of the owner's that holds it among other rows still rings and says why. Duplicate on the
 // copy that stays gives the member a node of their own (rule 19). The owner takes the member out by their line's button, and the
 // member leaves from the Share window. Two copies on a relay: Ana's shares "Trip plan" and Bea's joins it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { SHARED_NODE_STAYS } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, SHARED_NODE_STAYS } from '@aleph/shared'
 import { elementInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import {
@@ -29,6 +30,7 @@ import {
   withPair,
   type Pair,
 } from './shared-node-support.js'
+import { group } from './network-support.js'
 import { gotoSection } from './workspace.js'
 
 /** What a page heard since `listenTo`: each row or title that rang, and each error thrown past its handlers. */
@@ -138,12 +140,6 @@ test('the owner’s delete of a shared node asks, stops sharing it and sends it 
     await expect(tripRow(a)).toHaveCount(1)
     await expect(rowEditor(a, CAMPING)).toHaveCount(1)
     await a.keyboard.press('Escape')
-
-    // Bea, who joined it: her delete of the node rings and says why, and the node stays.
-    await listenTo(b)
-    await deleteByMenu(b, b.locator(`${MAIN} .hoist-title`))
-    await refused(b, (bells) => bells[0]?.includes('hoist-title-wrapper') === true)
-    await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
 
     // A row of the node is deleted by the menu, and goes for both.
     await deleteByMenu(a, rowEditor(a, CALL))
@@ -273,6 +269,38 @@ test('the member makes a copy they can edit from the one that stays, with Duplic
     // The copy that stays is as it was.
     await expect(rowEditor(b, TRIP)).toHaveText('Trip plan')
     await expect(rowEditor(b, TRIP)).toHaveAttribute('contenteditable', 'false')
+    expect((await heard(b)).failures).toEqual([])
+  })
+})
+
+test('the member’s delete of the node takes only her place away: it stays in Network with her pin, and Undo places it again', async () => {
+  test.setTimeout(300_000)
+  await withPair(async (pair) => {
+    const { b } = pair
+    // Bea pins the node from its page's title.
+    await b.locator(`${MAIN} .hoist-title`).click({ button: 'right' })
+    await b.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()
+    const pinned = b.locator(`.sidebar-outline .outline-item-row[data-parent-block-id="${FAVORITES_BLOCK_ID}"][data-row-block-id="${TRIP}"]`)
+    await expect(pinned).toBeVisible()
+
+    // Her delete from the title takes away her one place, on today's page where the node landed when she joined it. Nothing
+    // rings, nothing says why, and nothing is thrown.
+    await listenTo(b)
+    await deleteByMenu(b, b.locator(`${MAIN} .hoist-title`))
+    await gotoSection(b, 'Calendar')
+    await expect(tripRow(b)).toHaveCount(0, { timeout: 15_000 })
+    await expect(toast(b)).toHaveCount(0)
+    expect(await heard(b)).toEqual({ bells: [], failures: [] })
+
+    // The node stays hers to reach: pinned in the sidebar, and in Network.
+    await expect(pinned).toBeVisible()
+    await gotoSection(b, 'Network')
+    await expect(group(b, 'With me')).toContainText('Trip plan')
+
+    // Undo places it again on today's page.
+    await gotoSection(b, 'Calendar')
+    await b.keyboard.press('ControlOrMeta+z')
+    await expect(tripRow(b)).toHaveCount(1, { timeout: 15_000 })
     expect((await heard(b)).failures).toEqual([])
   })
 })
