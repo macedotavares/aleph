@@ -18,6 +18,7 @@ import { noteCopyMoved } from './template-declines.js'
 import { isHeldInTrash, settleHeldNode } from './trash-held.js'
 import { standsBelow } from './node-places.js'
 import { assertSharedPlaceGoes, assertSharedPlaceMade, assertSharedPlaceMoves } from './shared-guard.js'
+import { settleSharedAt } from '../org-sync/shared-blocks.js'
 
 // --- placement CRUD --------------------------------------------------------
 
@@ -218,6 +219,11 @@ function readPlacement(ctx: Ctx, placementId: string): Placement {
   })
 }
 
+/** Across a shared node's edge a moved row joins the node or leaves it, with the rows under it (../org-sync/shared-blocks.ts). */
+function settleMoved(ctx: Ctx, blockId: string, from: string | null, to: string | null): void {
+  if (from !== to) settleSharedAt(ctx.db, blockId)
+}
+
 /** A move into a tag block's subtree pushes the template out to every tagged block. */
 function syncTemplateAbove(ctx: Ctx, newParentId: string): void {
   // Template broadcast: if the move puts the block inside a tag block's
@@ -283,6 +289,7 @@ export function movePlacement(
   if (rows === 0) {
     throw AppError.notFound(placementId)
   }
+  settleMoved(ctx, before.block_id, before.parent_id, newParentId)
   if (entering) ensureDefinitionRow(ctx.db, before.block_id, clockNow())
   if (!restoringLibrary) refileMoved(ctx, before, newParentId)
   const toFields = fieldsParentOfPlacement(ctx, placementId)

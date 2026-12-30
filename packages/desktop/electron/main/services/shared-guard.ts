@@ -234,20 +234,59 @@ function ownPlaceOf(db: Database, blockId: string, parentId: string | null): str
 }
 
 /**
- * Refuse a move of the place `blockId` has under `fromParentId` when one end
- * is inside a shared node and the other isn't, or is inside another. A place
- * inside a shared node moves inside it for a member who can edit: a row of
- * the node, or a line that links to a block from outside it. The shared
- * node's own place moves as any row's does.
+ * Whether the move of the place `blockId` has under `fromParentId` to
+ * `toParentId` is one a member who can edit makes (SN2): a place inside a
+ * shared node moved inside it (a row of the node, or a line that links to a
+ * block from outside it), a row of the node moved out of it, which leaves the
+ * node for everyone, and a row of the member's own moved into it, which joins
+ * it. Never a shared node's own place, never a row with a second place, and
+ * never into a node a row that carries a tag or a field, or holds one that does.
+ */
+function movesAsRow(db: Database, blockId: string, fromParentId: string | null, toParentId: string | null): boolean {
+  if (fromParentId === null || toParentId === null || [blockId, fromParentId, toParentId].includes(SHARED_BLOCK_ID)) return false
+  const from = sharedNodeOf(db, fromParentId)
+  const to = sharedNodeOf(db, toParentId)
+  if (from === null && to === null) return false
+  // The place is a row of the node it stands in, or of no node: never a shared node's own, never a row of another node.
+  const row = sharedNodeOf(db, blockId)
+  if (row !== null && (row === blockId || row !== from)) return false
+  if ([fromParentId, toParentId].some((parent) => sharedLockOf(db, parent) === 'none')) return false
+  if (from === to) return true
+  // A line that links to a block from outside the node leaves it as any place does, and goes into no other node.
+  if (row === null && from !== null) return to === null
+  // Into a node, the row and the rows under it are plain: a tag or a field would stay on this computer alone.
+  if (to !== null && !plainUnder(db, blockId)) return false
+  // Out of the node or into it, the row has this one place: a second would be a link no other member holds.
+  return (statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', { pluck: true }).get(blockId) as number) === 1
+}
+
+/**
+ * Whether `blockId` and every row under it carry no tag and no field: those
+ * don't travel yet (SN3), and a row that joined a shared node with one would
+ * keep it on this computer alone.
+ */
+function plainUnder(db: Database, blockId: string): boolean {
+  const carries = statement(
+    db,
+    `WITH RECURSIVE below(id) AS (SELECT ? UNION SELECT p.block_id FROM below JOIN placements p ON p.parent_id = below.id)
+     SELECT 1 FROM below
+     WHERE EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = below.id) OR EXISTS (SELECT 1 FROM block_properties f WHERE f.block_id = below.id)
+     LIMIT 1`,
+  ).get(blockId)
+  return carries === undefined
+}
+
+/**
+ * Refuse a move of the place `blockId` has under `fromParentId` that a member
+ * who can edit doesn't make as a row's (`movesAsRow`): one end inside a
+ * shared node this person can only view, a row with a second place moved
+ * across a node's edge, a shared node moved into another. The shared node's
+ * own place moves as any row's does.
  */
 export function assertSharedPlaceMoves(ctx: Db, blockId: string, fromParentId: string | null, toParentId: string | null): void {
   const { db } = ctx
   if (lifted(db) || !sharesAny(db)) return
-  const from = fromParentId === null ? null : sharedNodeOf(db, fromParentId)
-  if (from !== null && toParentId !== null && sharedNodeOf(db, toParentId) === from && blockId !== from) {
-    const row = sharedNodeOf(db, blockId)
-    if ((row === null || row === from) && sharedLockOf(db, fromParentId ?? '') !== 'none') return
-  }
+  if (movesAsRow(db, blockId, fromParentId, toParentId)) return
   if (fromParentId !== null && isShared(db, fromParentId)) refuse(db, fromParentId)
   assertSharedPlaceMade(ctx, blockId, toParentId)
 }

@@ -10,6 +10,7 @@ import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-supp
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { createBlock } from '../services/block-edits.js'
+import { getOrCreateToday } from '../services/calendar-dates.js'
 import { movePlacement } from '../services/placement-edits.js'
 import { positionAfterLast, positionBeforeFirst } from '../services/positions.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
@@ -196,6 +197,30 @@ describe('rows made, moved and taken away in a shared node', () => {
       expect(under(one, PACK)).toEqual([])
       expect(one.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(MAPS)).toBe(1)
     }
+  }, 60_000)
+
+  it('a row moved into the node joins it for everyone, with the rows under it, and a row moved out leaves it', async () => {
+    const { a, b } = await pair()
+    // Ana gives her Notes a row, then moves the Notes into the trip plan.
+    createBlock(a.ctx, 'Ask about the tide', null, NOTES, positionAfterLast(a.db, NOTES), { id: TIDE })
+    movePlacement(a.ctx, placeOf(a, NOTES), TRIP, positionAfterLast(a.db, TRIP))
+    await until('Bea’s index holds the Notes and the row under them', () => b.text(NOTES) === 'Notes' && b.text(TIDE) === 'Ask about the tide')
+    expect(under(b, TRIP)).toEqual(['Book the ferry', 'Pack the maps', 'Notes'])
+    expect(under(b, NOTES)).toEqual(['Ask about the tide'])
+    await agree(a, b)
+    expect(sharedRows(a)).toEqual([TRIP, FERRY, PACK, MAPS, NOTES, TIDE].sort())
+
+    // Bea moves the maps out, to her own page for today: she keeps the row and the row under it, and Ana finds both in her Trash.
+    const own = getOrCreateToday(b.ctx).dayId
+    movePlacement(b.ctx, placeOf(b, PACK), own, positionAfterLast(b.db, own))
+    await until('Ana’s index holds the maps in her Trash', () => inTrash(a, PACK))
+    expect(under(a, TRIP)).toEqual(['Book the ferry', 'Notes'])
+    expect(under(b, TRIP)).toEqual(['Book the ferry', 'Notes'])
+    expect(under(b, PACK)).toEqual(['The harbour map'])
+    expect(inTrash(b, PACK)).toBe(false)
+    await agree(a, b)
+    expect(sharedRows(b)).toEqual([TRIP, FERRY, NOTES, TIDE].sort())
+    expect((JSON.parse(documentOf(a, TRIP)) as { rows: unknown[] }).rows).toHaveLength(4)
   }, 60_000)
 
   it('leaves a row of the member’s own out of the node, and a node of rows no one changed as it was', async () => {

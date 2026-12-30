@@ -19,8 +19,10 @@ import { HANDLERS } from '../ipc/registry.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { CHANNELS, READ, UPKEEP } from './activity-channels.js'
+import { createBlock } from './block-edits.js'
 import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
+import { createPlacement, movePlacement } from './placement-edits.js'
 import { createPropertyDefinition } from './property-definitions.js'
 import { SHARED_TEXT_ONLY, asSharing, sharedLockOf, sharedNodeOf } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
@@ -187,8 +189,9 @@ const CASES: Case[] = [
   },
   { channel: 'create_placement', args: (t) => ({ blockId: own.id, parentId: t.id, position: 'a0', isReference: false, placementId: 'p-made' }), refused: true },
   { channel: 'place_on_day', args: (t) => ({ blockId: t.id, year: 2026, month: 12, day: 1 }), rowOnly: true, refused: true },
-  { channel: 'move_placement', args: (t) => ({ placementId: t.placement, newParentId: LIST, newPosition: 'a0' }), rowOnly: true, refused: true },
-  { channel: 'move_placement', args: (t) => ({ placementId: own.placement, newParentId: t.id, newPosition: 'a0' }), refused: true },
+  // A row moved out of the node leaves it for everyone, and a row of the member's own moved in joins it.
+  { channel: 'move_placement', args: (t) => ({ placementId: t.placement, newParentId: LIST, newPosition: 'a0' }), rowOnly: true, travels: true },
+  { channel: 'move_placement', args: (t) => ({ placementId: own.placement, newParentId: t.id, newPosition: 'a0' }), travels: true },
   { channel: 'remove_placement', args: (t) => ({ placementId: t.placement }), refused: true },
   // A delete sends a row of the node to the Trash; the node's own last place stays.
   { channel: 'delete_rendering', args: (t) => ({ placementId: t.placement }), refused: true, travels: 'row' },
@@ -216,7 +219,7 @@ const CASES: Case[] = [
     args: (t) =>
       edit({ kind: 'move', placementId: t.placement, blockId: t.id, from: { parentId: t.parent, position: 'a0' }, to: { parentId: LIST, position: 'a0' } }),
     rowOnly: true,
-    refused: true,
+    travels: true,
   },
   {
     channel: 'apply_outline_edit',
@@ -459,6 +462,31 @@ describe('every gesture against a shared node', () => {
     }
     expect(leaks, 'gestures that changed the shared node').toEqual([])
     expect(unrefused, 'gestures refused in other words than a toast’s, or not at all').toEqual([])
+  })
+
+  it('refuses a row moved in that carries a field or has a second place, and a move for a member who can only view', () => {
+    const into = (placement: string): void => {
+      movePlacement(ctx, placement, TRIP, 'a0')
+    }
+    // The camping list has a second place: moved in, the other would be a link no other member holds.
+    createPlacement(ctx, LIST, NOTES, 'a0')
+    expect(() => {
+      into(placementOf(LIST, HOME_BLOCK_ID))
+    }).toThrow(SHARED_TEXT_ONLY)
+    // The Notes hold a row with a field, which wouldn't travel.
+    const tide = createBlock(ctx, 'Ask about the tide', null, NOTES, 'a1').block.id
+    addPropertyValue(ctx, { id: fieldRowId(tide, def), blockId: tide, propertyId: def }, 'Harbour', null)
+    expect(() => {
+      into(own.placement)
+    }).toThrow(SHARED_TEXT_ONLY)
+    expect(db.prepare('SELECT COUNT(*) FROM shared_blocks').pluck().get()).toBe(SHARED.length + 2)
+    // A row of the node moves inside it for a member who can edit, and not at all for one who can only view.
+    movePlacement(ctx, placementOf(MAPS, PACK), FERRY, 'a0')
+    expect(sharedNodeOf(db, MAPS)).toBe(TRIP)
+    db.prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, 'view', 'open') ON CONFLICT(node_id) DO UPDATE SET role = 'view'").run(TRIP)
+    expect(() => {
+      movePlacement(ctx, placementOf(MAPS, FERRY), PACK, 'a0')
+    }).toThrow(SHARED_VIEW_ONLY)
   })
 
   it('refuses a past version put back on a shared row', () => {
