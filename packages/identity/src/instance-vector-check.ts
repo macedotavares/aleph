@@ -1,34 +1,65 @@
-import { HANDLE_PURPOSE, RELEASE_PURPOSE, UNPUBLISH_PURPOSE, type DeviceRemoval, type DocumentCheck, type DocumentRefusal } from '@aleph/shared'
+import {
+  HANDLE_PURPOSE,
+  INBOX_DELETE_PURPOSE,
+  INBOX_READ_PURPOSE,
+  RELEASE_PURPOSE,
+  UNPUBLISH_PURPOSE,
+  type DeviceRemoval,
+  type DocumentCheck,
+  type DocumentRefusal,
+  type InboxRequestCheck,
+  type InboxRequestRefusal,
+} from '@aleph/shared'
+import { checkInboxDelete, checkInboxRead } from './inbox-requests.js'
 import { checkSignedHandleClaim, checkSignedHandleRelease, checkSignedTombstone } from './instance-documents.js'
 import { isRecord, signingBytes } from './shapes.js'
 import { differs, groupProblems, headProblems, signedProblem, type SignedVector, type VectorParty } from './vector-check.js'
 
-// The vectors of the instance's three signed documents
+// The vectors of the instance's three signed documents and of the two requests about an inbox
 // (packages/shared/fixtures/instance-vectors.json): their shape, and the runner that holds an
 // implementation to them, built on `vector-check.ts`'s. Every name and text is invented.
 
 /** One case of an instance's document. One that passes also holds the exact bytes its signature covers. */
 export type InstanceVector = SignedVector<DocumentRefusal> & { signing_hex?: string }
 
-/** The whole file (the N3 plan's section 4.13). */
+/** One case of a request about an inbox. In one that passes, `author` is whose inbox it is and `signer` the person whose device signed. */
+export type InboxRequestVector = SignedVector<InboxRequestRefusal> & { signing_hex?: string }
+
+/** The whole file (the N3 plan's section 4.13, and the requests of docs/formats/instance-api.md, The two requests). */
 export interface InstanceVectors {
   v: 1
   parties: Record<string, VectorParty>
   tombstones: InstanceVector[]
   claims: InstanceVector[]
   releases: InstanceVector[]
+  inbox_reads: InboxRequestVector[]
+  inbox_deletes: InboxRequestVector[]
+}
+
+interface Known {
+  removals: readonly DeviceRemoval[]
 }
 
 /** A group of the file: the member that holds a case's body, the purpose its signature was made for, and its check. */
 interface Kind {
   member: string
   purpose: string
-  check: (value: unknown, known: { removals: readonly DeviceRemoval[] }) => DocumentCheck
+  check: (value: unknown, known: Known) => DocumentCheck | { ok: false; reason: InboxRequestRefusal }
 }
+
+/** A request's check, answered as a document's is: the inbox's person where a document names its author. */
+const asDocument =
+  (check: (value: unknown, known: Known) => InboxRequestCheck): Kind['check'] =>
+  (value, known) => {
+    const answer = check(value, known)
+    return answer.ok ? { ok: true, author: answer.person, signer: answer.signer, device: answer.device, fingerprint: answer.fingerprint } : answer
+  }
 
 const TOMBSTONES: Kind = { member: 'tombstone', purpose: UNPUBLISH_PURPOSE, check: checkSignedTombstone }
 const CLAIMS: Kind = { member: 'claim', purpose: HANDLE_PURPOSE, check: checkSignedHandleClaim }
 const RELEASES: Kind = { member: 'release', purpose: RELEASE_PURPOSE, check: checkSignedHandleRelease }
+const INBOX_READS: Kind = { member: 'read', purpose: INBOX_READ_PURPOSE, check: asDocument(checkInboxRead) }
+const INBOX_DELETES: Kind = { member: 'delete', purpose: INBOX_DELETE_PURPOSE, check: asDocument(checkInboxDelete) }
 
 /** One case: N2's check of a signed case, then, when it passes, the bytes its signature covers. */
 function caseProblem(vector: Record<string, unknown>, { member, purpose, check }: Kind): string | null {
@@ -51,11 +82,13 @@ function caseProblem(vector: Record<string, unknown>, { member, purpose, check }
  */
 export function instanceVectorProblems(vectors: unknown): string[] {
   if (!isRecord(vectors)) return ['the vectors are not an object']
-  const { v, parties, tombstones, claims, releases } = vectors
+  const { v, parties, tombstones, claims, releases, inbox_reads: reads, inbox_deletes: deletes } = vectors
   return [
     ...headProblems(v, parties),
     ...groupProblems('tombstones', tombstones, (vector) => caseProblem(vector, TOMBSTONES)),
     ...groupProblems('claims', claims, (vector) => caseProblem(vector, CLAIMS)),
     ...groupProblems('releases', releases, (vector) => caseProblem(vector, RELEASES)),
+    ...groupProblems('inbox_reads', reads, (vector) => caseProblem(vector, INBOX_READS)),
+    ...groupProblems('inbox_deletes', deletes, (vector) => caseProblem(vector, INBOX_DELETES)),
   ]
 }

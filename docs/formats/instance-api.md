@@ -730,9 +730,9 @@ Ana's desktop asks for her inbox on `aleph.example`:
     "domain": "aleph.example",
     "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
     "asked_at": "2026-12-24T11:59:30Z",
-    "nonce": "…"
+    "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
   },
-  "sig": "…",
+  "sig": "93356f5e30cdbc0b943441eac08efb5b86919a8e00920a9a62bfc3d1b7029a944c5f1dcb05200df778327e8250377eec72b4b3abaa5a4110277f364f21ef1a09",
   "signer": { "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051", "statement": { … } }
 }
 ```

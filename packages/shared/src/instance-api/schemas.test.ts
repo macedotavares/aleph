@@ -3,11 +3,23 @@ import path from 'node:path'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 import type { DeviceRemoval, DeviceStatement, SignerProof, Statement } from '../types/identity.js'
+import type { InboxInvitation, InboxInvitationBody } from '../types/inbox.js'
+import type * as inbox from '../types/inbox-requests.js'
 import type * as instance from '../types/instance.js'
 import type { ProfileBody, PublishedBlock, PublishedProperty, PublishedValue, PublishGrant, SignedBlock, SignedProfile } from '../types/published.js'
 import { openApiDocument } from './openapi.js'
 import * as schemas from './schemas.js'
-import { signedBlock, signedHandleClaim, signedHandleRelease, signedProfile, signedTombstone, type Reads } from './schemas.js'
+import {
+  inboxDeleteRequest,
+  inboxInvitation,
+  inboxReadRequest,
+  signedBlock,
+  signedHandleClaim,
+  signedHandleRelease,
+  signedProfile,
+  signedTombstone,
+  type Reads,
+} from './schemas.js'
 
 // The schema of each signed document is held to `@aleph/identity`'s judge over the vectors:
 // what the judge accepts fits the schema, and what it calls malformed or of an unknown version
@@ -24,15 +36,17 @@ interface Case {
 
 const here = import.meta.dirname
 
+/** The groups `names` of a vectors file. A case of `invitations` holds its document under `invitation`, and the others under `signed`. */
 function groupsOf(file: string, names: readonly string[]): Record<string, Case[]> {
-  const read = JSON.parse(readFileSync(path.resolve(here, '../../fixtures', file), 'utf8')) as Record<string, Case[]>
-  return Object.fromEntries(names.map((name) => [name, read[name] ?? []]))
+  const read = JSON.parse(readFileSync(path.resolve(here, '../../fixtures', file), 'utf8')) as Record<string, Array<Case & { invitation?: unknown }>>
+  return Object.fromEntries(names.map((name) => [name, (read[name] ?? []).map((held) => ({ ...held, signed: held.signed ?? held.invitation }))]))
 }
 
 // N2's `changes` are left out, because no route carries a change.
 const GROUPS: Record<string, Case[]> = {
   ...groupsOf('signed-block-vectors.json', ['blocks', 'profiles']),
-  ...groupsOf('instance-vectors.json', ['tombstones', 'claims', 'releases']),
+  ...groupsOf('instance-vectors.json', ['tombstones', 'claims', 'releases', 'inbox_reads', 'inbox_deletes']),
+  ...groupsOf('shared-node-vectors.json', ['invitations']),
 }
 
 const SCHEMAS: ReadonlyArray<[string, z.ZodType]> = [
@@ -41,6 +55,9 @@ const SCHEMAS: ReadonlyArray<[string, z.ZodType]> = [
   ['tombstones', signedTombstone],
   ['claims', signedHandleClaim],
   ['releases', signedHandleRelease],
+  ['inbox_reads', inboxReadRequest],
+  ['inbox_deletes', inboxDeleteRequest],
+  ['invitations', inboxInvitation],
 ]
 
 /** The documents a case holds: its one, parsed from text when held so, and the second card of the case that has two. */
@@ -168,13 +185,27 @@ function answers(): void {
   expectTypeOf<Read<S['wellKnownAnswer']>>().toEqualTypeOf<Known<instance.WellKnownAnswer>>()
 }
 
+/** The type lines of an inbox: the invitation, the two requests and the three answers. */
+function inboxTypes(): void {
+  expectTypeOf<Read<S['invitationBody']>>().toEqualTypeOf<Known<InboxInvitationBody>>()
+  expectTypeOf<Read<S['inboxInvitation']>>().toEqualTypeOf<Known<InboxInvitation>>()
+  expectTypeOf<Read<S['inboxReadBody']>>().toEqualTypeOf<Known<inbox.InboxReadBody>>()
+  expectTypeOf<Read<S['inboxReadRequest']>>().toEqualTypeOf<Known<inbox.InboxReadRequest>>()
+  expectTypeOf<Read<S['inboxDeleteBody']>>().toEqualTypeOf<Known<inbox.InboxDeleteBody>>()
+  expectTypeOf<Read<S['inboxDeleteRequest']>>().toEqualTypeOf<Known<inbox.InboxDeleteRequest>>()
+  expectTypeOf<Read<S['invitationAnswer']>>().toEqualTypeOf<Known<inbox.InvitationAnswer>>()
+  expectTypeOf<Read<S['inboxAnswer']>>().toEqualTypeOf<Known<inbox.InboxAnswer>>()
+  expectTypeOf<Read<S['inboxDeleteAnswer']>>().toEqualTypeOf<Known<inbox.InboxDeleteAnswer>>()
+}
+
 describe('the types of the schemas', () => {
   it('are held for every component, optional members included', () => {
     wireTypes()
     instanceDocuments()
     answers()
-    // 33 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    inboxTypes()
+    // 42 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
     const { components } = openApiDocument() as { components: { schemas: object } }
-    expect(Object.keys(components.schemas)).toHaveLength(35)
+    expect(Object.keys(components.schemas)).toHaveLength(44)
   })
 })

@@ -14,6 +14,9 @@ const LIMITS: InstanceLimits = {
   names_per_author: 5,
   items_per_write: 1000,
   removals_per_person: 100,
+  invitation_bytes: 8192,
+  invitations_per_inbox: 200,
+  invitations_per_sender: 100,
 }
 
 const REASONS: Record<PublishFailure, true> = {
@@ -63,6 +66,11 @@ const REASONS: Record<PublishFailure, true> = {
   'too-large': true,
   internal: true,
   unavailable: true,
+  'wrong-person': true,
+  barred: true,
+  'inbox-full': true,
+  replayed: true,
+  expired: true,
 }
 
 describe('the sentences with counts', () => {

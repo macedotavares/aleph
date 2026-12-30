@@ -51,6 +51,10 @@ A variable set to nothing counts as not set. With Compose, `docker-compose.yml` 
 | `ALEPH_MAX_NAMES_PER_AUTHOR`       | `5`                                                                                                                                        | How many names one author may hold, counting former ones.                                                                                                                                                                                                            |
 | `ALEPH_MAX_ITEMS_PER_WRITE`        | `1000`                                                                                                                                     | How many blocks one request may publish or unpublish. The instance refuses to start above 1,000.                                                                                                                                                                     |
 | `ALEPH_MAX_REMOVALS_PER_PERSON`    | `100`                                                                                                                                      | How many removed devices one person may report to the instance.                                                                                                                                                                                                      |
+| `ALEPH_MAX_INVITATION_BYTES`       | `8192` (8 KiB)                                                                                                                             | The largest invitation to a shared node that someone may leave in a person's inbox. See The inbox below.                                                                                                                                                             |
+| `ALEPH_MAX_INVITATIONS_PER_INBOX`  | `200`                                                                                                                                      | How many invitations one person's inbox may hold. The instance refuses to start above 1,000, because an inbox is read in one answer.                                                                                                                                 |
+| `ALEPH_MAX_INVITATIONS_PER_SENDER` | `100`                                                                                                                                      | How many invitations one sender may have waiting on the instance, across every inbox.                                                                                                                                                                                |
+| `ALEPH_BARRED_KEYS`                | empty                                                                                                                                      | Person keys that may leave no invitation here, separated by commas. At the next start the instance also deletes the invitations those keys left before.                                                                                                              |
 | `ALEPH_RELAY`                      | `off`                                                                                                                                      | With `on`, the instance also runs the relay that carries shared nodes between the people they're shared with, at `/v1/relay` on the same port. See The relay below.                                                                                                  |
 | `ALEPH_RELAY_OPEN`                 | `listed`                                                                                                                                   | Who may open a room on the relay, which is what sharing a node takes. With `listed`, the keys in `ALEPH_RELAY_KEYS` and every key that holds a name on this instance may. With `open`, anyone may.                                                                   |
 | `ALEPH_RELAY_KEYS`                 | empty                                                                                                                                      | Person keys that may open rooms under `listed`, separated by commas.                                                                                                                                                                                                 |
@@ -64,6 +68,21 @@ A variable set to nothing counts as not set. With Compose, `docker-compose.yml` 
 | `ALEPH_RELAY_DELAY_MS`             | `0`                                                                                                                                        | A wait before each delivery, for measuring on a developer's machine. The instance refuses to start with it unless `ALEPH_PUBLIC_ORIGIN`'s host is `localhost` or `127.0.0.1`.                                                                                        |
 
 If you lower a limit below what an author already holds, that author can still unpublish and leave.
+
+## The inbox
+
+Everyone who holds a name on your instance has an inbox there. When someone shares a node with one of them, the sender's Aleph leaves an invitation in that inbox, and the person's Aleph reads it and shows the request. The sender can be on any instance or on none, so anyone on the internet can leave an invitation. The instance can read who sent it and for which shared node. The title and the rest are sealed for the person it's for.
+
+Three limits hold what this costs you: the size of one invitation, how many an inbox holds, and how many one sender may have waiting across all inboxes. A sender who reaches their limit is refused until an invitation of theirs is deleted, by them or by the person it was for.
+
+To stop one sender, add their key to `ALEPH_BARRED_KEYS` and restart the instance. You find the key in the `inbox` table of `instance.db`, with the handle and the domain the sender stated, which the instance hasn't checked:
+
+```sh
+sudo sqlite3 "$(docker volume inspect -f '{{ .Mountpoint }}' aleph_instance_data)/instance.db" \
+  "SELECT sender, handle, domain, count(*) FROM inbox GROUP BY sender ORDER BY count(*) DESC LIMIT 20"
+```
+
+A key costs nothing to make, so someone who makes a new key for every invitation passes both counts and the bar. Limit the rate of `PUT` requests under `/v1/people/` at your proxy if that happens.
 
 ## The relay
 

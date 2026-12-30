@@ -120,21 +120,38 @@ type AuthoredCheck<R extends string = ActsForRefusal> =
  * Never throws.
  */
 export function checkAuthored<R extends string>(value: unknown, kind: AuthoredKind<R>, removals: readonly DeviceRemoval[]): AuthoredCheck<R> {
+  const read = signedBodyOf(value, kind)
+  if (!read.ok) return read
+  const { document, body, canonical } = read
+  // The shape check has held `sig`, `signer` and `author` to their forms; the rule reads them as unknown again.
+  const author = body.author as PublicKeyHex
+  const { sig, signer, grant } = document
+  const acts = kind.maySign({ purpose: kind.purpose, body, sig: sig as SignatureHex, signer: signer as SignerProof, grant, author }, removals)
+  if (!acts.ok) return { ok: false, reason: acts.reason }
+  return { ok: true, author, signer: acts.signer, device: acts.device, fingerprint: digestOf(canonical) }
+}
+
+type Json = Record<string, unknown>
+
+/**
+ * The first three steps of the check of anything a device signs for an instance, which are the
+ * same whoever may sign it: `malformed` when the value isn't an object whose body, under
+ * `kind.member`, is an object with an integer `v`, `unknown-version` when `v` isn't 1, and
+ * `malformed` when the shape check finds a problem or the body has no canonical form. A value
+ * that passes comes back with its body and the body's canonical JSON. Never throws.
+ */
+export function signedBodyOf(
+  value: unknown,
+  kind: Pick<AuthoredKind, 'member' | 'problems'>,
+): { ok: true; document: Json; body: Json; canonical: string } | { ok: false; reason: 'malformed' | 'unknown-version' } {
   const body = isRecord(value) ? value[kind.member] : undefined
   if (!isRecord(value) || !isRecord(body) || !Number.isInteger(body.v)) return { ok: false, reason: 'malformed' }
   if (body.v !== BLOCK_VERSION) return { ok: false, reason: 'unknown-version' }
   if (kind.problems(value).length > 0) return { ok: false, reason: 'malformed' }
-  let canonical: string
   try {
-    canonical = canonicalJson(body)
+    return { ok: true, document: value, body, canonical: canonicalJson(body) }
   } catch {
     // why: a body with no canonical form (a lone surrogate, an undefined member, a hole) has no bytes to sign.
     return { ok: false, reason: 'malformed' }
   }
-  // The shape check has held `sig`, `signer` and `author` to their forms; the rule reads them as unknown again.
-  const author = body.author as PublicKeyHex
-  const { sig, signer, grant } = value
-  const acts = kind.maySign({ purpose: kind.purpose, body, sig: sig as SignatureHex, signer: signer as SignerProof, grant, author }, removals)
-  if (!acts.ok) return { ok: false, reason: acts.reason }
-  return { ok: true, author, signer: acts.signer, device: acts.device, fingerprint: digestOf(canonical) }
 }

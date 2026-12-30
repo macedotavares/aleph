@@ -209,6 +209,63 @@ function profileStatements(db: DatabaseSync) {
   }
 }
 
+/** An invitation in an inbox, with what the instance reads of it: who sent it, for which room, when, and the handle and domain the sender stated. */
+interface InvitationRow {
+  person: PublicKeyHex
+  sender: PublicKeyHex
+  room: PublicKeyHex
+  sentAt: string
+  fingerprint: DigestHex
+  handle: string
+  domain: string
+  document: Uint8Array
+  receivedAt: string
+}
+
+function inboxStatements(db: DatabaseSync) {
+  const read = db.prepare('SELECT sent_at AS sentAt, fingerprint FROM inbox WHERE person = ? AND sender = ? AND room = ?')
+  const put = db.prepare(
+    `INSERT INTO inbox (person, sender, room, sent_at, fingerprint, handle, domain, document, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (person, sender, room) DO UPDATE SET sent_at = excluded.sent_at, fingerprint = excluded.fingerprint, handle = excluded.handle,
+       domain = excluded.domain, document = excluded.document, received_at = excluded.received_at`,
+  )
+  const readAll = db.prepare('SELECT document FROM inbox WHERE person = ? ORDER BY received_at, rowid')
+  const countIn = db.prepare('SELECT count(*) AS held FROM inbox WHERE person = ?')
+  const countFrom = db.prepare('SELECT count(*) AS held FROM inbox WHERE sender = ?')
+  const remove = db.prepare('DELETE FROM inbox WHERE person = ? AND sender = ? AND room = ? AND sent_at = ?')
+  const removeOf = db.prepare('DELETE FROM inbox WHERE person = ?')
+  const removeFrom = db.prepare('DELETE FROM inbox WHERE sender = ?')
+  const note = db.prepare('INSERT INTO requests_seen (fingerprint, until) VALUES (?, ?) ON CONFLICT (fingerprint) DO NOTHING')
+  const forget = db.prepare('DELETE FROM requests_seen WHERE until < ?')
+  const held = (statement: StatementSync, key: string) => (statement.get(key) as { held: number }).held
+  return {
+    /** When the invitation an inbox holds from a sender for a room was signed, and its fingerprint. */
+    invitationAt: (person: string, sender: string, room: string) => read.get(person, sender, room) as Pick<InvitationRow, 'sentAt' | 'fingerprint'> | undefined,
+    /** Stores an invitation over the one its inbox held from that sender for that room. */
+    putInvitation(row: InvitationRow): void {
+      put.run(row.person, row.sender, row.room, row.sentAt, row.fingerprint, row.handle, row.domain, row.document, row.receivedAt)
+    },
+    /** A person's invitations as their bytes, in the order they arrived. */
+    inboxOf: (person: string) => (rowsOf(readAll, person) as Array<{ document: Uint8Array }>).map((row) => row.document),
+    invitationsIn: (person: string) => held(countIn, person),
+    /** How many invitations one sender's key holds, across every inbox. */
+    invitationsFrom: (sender: string) => held(countFrom, sender),
+    /** Deletes the invitation from a sender for a room that was signed at `sentAt`, and answers whether the inbox held it. */
+    deleteInvitation: (person: string, sender: string, room: string, sentAt: string) => Number(remove.run(person, sender, room, sentAt).changes) > 0,
+    deleteInboxOf(person: string): void {
+      removeOf.run(person)
+    },
+    /** Deletes every invitation a sender left, in whichever inbox, and answers how many there were. */
+    deleteInvitationsFrom: (sender: string) => Number(removeFrom.run(sender).changes),
+    /** Notes a request the instance answers, until the time after which it is refused for its age. Answers false for one it had noted. */
+    noteRequest: (fingerprint: string, until: string) => Number(note.run(fingerprint, until).changes) > 0,
+    /** Drops the notes of requests whose time passed before `at`. */
+    forgetRequests(at: string): void {
+      forget.run(at)
+    },
+  }
+}
+
 /** The store over an open database (`open.ts`). */
 export function makeStore(db: DatabaseSync) {
   return {
@@ -217,6 +274,7 @@ export function makeStore(db: DatabaseSync) {
     ...blockStatements(db),
     ...deviceStatements(db),
     ...profileStatements(db),
+    ...inboxStatements(db),
     /** Runs `run` as one write: kept when its answer's `ok` is true, undone when it is false or `run` throws. */
     transaction<T>(run: () => { ok: boolean } & T): T {
       return inTransaction(db, run, (result) => result.ok)

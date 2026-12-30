@@ -18,6 +18,9 @@ const DEFAULT_LIMITS = {
   names_per_author: 5,
   items_per_write: 1000,
   removals_per_person: 100,
+  invitation_bytes: 8192,
+  invitations_per_inbox: 200,
+  invitations_per_sender: 100,
 }
 
 describe('the configuration', () => {
@@ -33,6 +36,7 @@ describe('the configuration', () => {
         registration: 'listed',
         registrationKeys: [],
         reservedNames: read().settings.reservedNames,
+        barredKeys: [],
         limits: DEFAULT_LIMITS,
       },
       relay: null,
@@ -92,6 +96,9 @@ describe('the configuration', () => {
     ['ALEPH_MAX_NAMES_PER_AUTHOR', 'names_per_author'],
     ['ALEPH_MAX_ITEMS_PER_WRITE', 'items_per_write'],
     ['ALEPH_MAX_REMOVALS_PER_PERSON', 'removals_per_person'],
+    ['ALEPH_MAX_INVITATION_BYTES', 'invitation_bytes'],
+    ['ALEPH_MAX_INVITATIONS_PER_INBOX', 'invitations_per_inbox'],
+    ['ALEPH_MAX_INVITATIONS_PER_SENDER', 'invitations_per_sender'],
   ])('reads %s as a positive whole number', (name, limit) => {
     expect(read({ [name]: '7' }).settings.limits).toEqual({ ...DEFAULT_LIMITS, [limit]: 7 })
     for (const value of ['0', '-1', '1.5', '1e3', 'many', '9007199254740993']) {
@@ -102,6 +109,17 @@ describe('the configuration', () => {
   it('takes 1,000 items for a write and refuses more', () => {
     expect(read({ ALEPH_MAX_ITEMS_PER_WRITE: '1000' }).settings.limits.items_per_write).toBe(1000)
     expect(() => read({ ALEPH_MAX_ITEMS_PER_WRITE: '1001' })).toThrow('ALEPH_MAX_ITEMS_PER_WRITE must be a whole number from 1 to 1000.')
+  })
+
+  it('takes 1,000 invitations for an inbox and refuses more, since a read answers the whole inbox', () => {
+    expect(read({ ALEPH_MAX_INVITATIONS_PER_INBOX: '1000' }).settings.limits.invitations_per_inbox).toBe(1000)
+    expect(() => read({ ALEPH_MAX_INVITATIONS_PER_INBOX: '1001' })).toThrow('ALEPH_MAX_INVITATIONS_PER_INBOX must be a whole number from 1 to 1000.')
+  })
+
+  it('reads the keys the operator barred, and refuses one that is not 64 hex characters', () => {
+    expect(read().settings.barredKeys).toEqual([])
+    expect(read({ ALEPH_BARRED_KEYS: ` ${ana.key}, ${'b'.repeat(64)} ,` }).settings.barredKeys).toEqual([ana.key, 'b'.repeat(64)])
+    expect(() => read({ ALEPH_BARRED_KEYS: 'someone' })).toThrow('ALEPH_BARRED_KEYS must hold keys of 64 lowercase hex characters, separated by commas.')
   })
 
   it('runs the relay of shared nodes only when ALEPH_RELAY is on, with the relay’s own variables', () => {
@@ -130,10 +148,14 @@ describe('the configuration', () => {
     )
     expect(Object.keys(env).sort()).toEqual(
       [
+        'ALEPH_BARRED_KEYS',
         'ALEPH_DATA_DIR',
         'ALEPH_MAX_BLOCKS_PER_AUTHOR',
         'ALEPH_MAX_BLOCK_BYTES',
         'ALEPH_MAX_BYTES_PER_AUTHOR',
+        'ALEPH_MAX_INVITATIONS_PER_INBOX',
+        'ALEPH_MAX_INVITATIONS_PER_SENDER',
+        'ALEPH_MAX_INVITATION_BYTES',
         'ALEPH_MAX_ITEMS_PER_WRITE',
         'ALEPH_MAX_NAMES_PER_AUTHOR',
         'ALEPH_MAX_REMOVALS_PER_PERSON',

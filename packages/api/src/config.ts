@@ -3,7 +3,17 @@
 // nothing counts as not set. `index.ts` passes `process.env` to it.
 
 import { relayConfigOf, type RelayConfig } from '@aleph/relay'
-import { DOMAIN, MAX_ITEMS_PER_WRITE, MAX_NAMES_PER_AUTHOR, MAX_REMOVALS_PER_PERSON, type InstanceLimits } from '@aleph/shared'
+import {
+  DOMAIN,
+  MAX_INVITATION_BYTES,
+  MAX_INVITATIONS_PER_INBOX,
+  MAX_INVITATIONS_PER_SENDER,
+  MAX_ITEMS_PER_WRITE,
+  MAX_NAMES_PER_AUTHOR,
+  MAX_REMOVALS_PER_PERSON,
+  MOST_INVITATIONS_PER_INBOX,
+  type InstanceLimits,
+} from '@aleph/shared'
 import { publicKey } from '@aleph/shared/instance-api'
 import type { InstanceSettings } from './services/settings.js'
 
@@ -81,17 +91,23 @@ function originOf(of: Reader): { publicOrigin: string; domain: string } {
   return { publicOrigin: url.origin, domain: url.host }
 }
 
-function registrationOf(of: Reader): Pick<InstanceSettings, 'registration' | 'registrationKeys' | 'reservedNames'> {
+/** The keys a variable lists, separated by commas, with a problem when one isn't a key. */
+function keysOf(of: Reader, name: string): string[] {
+  const keys = listOf(of.read(name) ?? '')
+  if (!keys.every((key) => publicKey.safeParse(key).success)) {
+    of.problems.push(`${name} must hold keys of 64 lowercase hex characters, separated by commas.`)
+  }
+  return keys
+}
+
+function registrationOf(of: Reader): Pick<InstanceSettings, 'registration' | 'registrationKeys' | 'reservedNames' | 'barredKeys'> {
   const registration = of.read('ALEPH_REGISTRATION') ?? 'listed'
   if (registration !== 'listed' && registration !== 'open') of.problems.push('ALEPH_REGISTRATION must be listed or open.')
-  const registrationKeys = listOf(of.read('ALEPH_REGISTRATION_KEYS') ?? '')
-  if (!registrationKeys.every((key) => publicKey.safeParse(key).success)) {
-    of.problems.push('ALEPH_REGISTRATION_KEYS must hold keys of 64 lowercase hex characters, separated by commas.')
-  }
   return {
     registration: registration === 'open' ? 'open' : 'listed',
-    registrationKeys,
+    registrationKeys: keysOf(of, 'ALEPH_REGISTRATION_KEYS'),
     reservedNames: listOf(of.read('ALEPH_RESERVED_NAMES') ?? RESERVED_NAMES),
+    barredKeys: keysOf(of, 'ALEPH_BARRED_KEYS'),
   }
 }
 
@@ -106,6 +122,10 @@ function limitsOf(of: Reader): InstanceLimits {
     // The schema of a write holds each of its lists to this many, so a higher setting would promise more than a write can carry.
     items_per_write: limit('ALEPH_MAX_ITEMS_PER_WRITE', MAX_ITEMS_PER_WRITE, MAX_ITEMS_PER_WRITE),
     removals_per_person: limit('ALEPH_MAX_REMOVALS_PER_PERSON', MAX_REMOVALS_PER_PERSON),
+    invitation_bytes: limit('ALEPH_MAX_INVITATION_BYTES', MAX_INVITATION_BYTES),
+    // A read answers the whole inbox, so a higher setting would promise an answer too large to send.
+    invitations_per_inbox: limit('ALEPH_MAX_INVITATIONS_PER_INBOX', MAX_INVITATIONS_PER_INBOX, MOST_INVITATIONS_PER_INBOX),
+    invitations_per_sender: limit('ALEPH_MAX_INVITATIONS_PER_SENDER', MAX_INVITATIONS_PER_SENDER),
   }
 }
 

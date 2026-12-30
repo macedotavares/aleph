@@ -397,7 +397,7 @@ left at their own instance, in their inbox. It reaches someone on another instan
 someone whose Aleph is closed when the node is shared. This section is the document
 alone: the inbox that holds it, with its routes, its counts for each inbox and each
 sender and the keys an operator bars, is the instance's
-([instance-api.md](instance-api.md), from step 1a.3).
+([instance-api.md](instance-api.md), The inbox).
 
 The invitation is `{ invitation, sig, signer }`, signed by a device of the person who
 shares, under `inbox-invitation`. Its body is in clear, so that the instance can check
@@ -737,9 +737,10 @@ after it is a roster, which `rosters` holds.
 
 ## Not yet
 
-- **The inbox itself.** The instance's routes to leave an invitation, read one's own and
-  delete one, with the counts for each inbox and each sender and the keys an operator
-  bars, are step 1a.3. Until then the relay's `granted` tells a person's devices of a
+- **The app's use of the inbox.** The instance has the inbox, with its routes to leave
+  an invitation, read one's own and delete one
+  ([instance-api.md](instance-api.md), The inbox). The desktop leaves no invitation there
+  and reads none yet. Until it does, the relay's `granted` tells a person's devices of a
   room on the relay they are connected to.
 - **Taking a decline back.** A decline is kept on the computer that said it and writes
   nothing (`docs/plans/network-1-people.md`, What it taught, item 12).

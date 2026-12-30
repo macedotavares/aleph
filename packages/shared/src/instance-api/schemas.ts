@@ -8,12 +8,25 @@
 // A signed document is accepted by `@aleph/identity` alone; these describe it.
 
 import { z } from 'zod'
+import { inboxInvitationProblems } from '../inbox-format.js'
+import { inboxDeleteProblems, inboxReadProblems } from '../inbox-request-format.js'
 import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, statementProblems, tombstoneProblems } from '../instance-format.js'
 import { BLOCK_PART_CHARS, profileNameProblems, signedBlockProblems, signedProfileProblems } from '../published-format.js'
 import { HEX_64, ID, SIGNATURE, WORD } from '../signed-shape.js'
 import { STAMP } from '../stamp.js'
 import type { PrimitiveType } from '../types/block.js'
 import type { DeviceRemoval, DeviceStatement, SignerProof, Statement } from '../types/identity.js'
+import type { InboxInvitation, InboxInvitationBody } from '../types/inbox.js'
+import {
+  MOST_INVITATIONS_PER_INBOX,
+  type InboxAnswer,
+  type InboxDeleteAnswer,
+  type InboxDeleteBody,
+  type InboxDeleteRequest,
+  type InboxReadBody,
+  type InboxReadRequest,
+  type InvitationAnswer,
+} from '../types/inbox-requests.js'
 import {
   INSTANCE_PROTOCOL,
   MAX_ITEMS_PER_WRITE,
@@ -195,6 +208,25 @@ export const signedHandleRelease = describes<SignedHandleRelease>()(
   asArrived(handleReleaseProblems, z.looseObject({ release: handleReleaseBody, sig: signature, signer: signerProof })),
 )
 
+// An inbox: the invitation left in one, and the two requests about one.
+
+export const invitationBody = describes<InboxInvitationBody>()(
+  z.looseObject({ v: version, to: publicKey, from: publicKey, handle: handleName, domain, room: publicKey, sealed: z.string(), sent_at: time }),
+)
+export const inboxInvitation = describes<InboxInvitation>()(
+  asArrived(inboxInvitationProblems, z.looseObject({ invitation: invitationBody, sig: signature, signer: signerProof })),
+)
+/** What both requests name: the instance, the inbox, when the request was signed and its nonce. */
+const asked = { v: version, domain, person: publicKey, asked_at: time, nonce: publicKey }
+export const inboxReadBody = describes<InboxReadBody>()(z.looseObject(asked))
+export const inboxReadRequest = describes<InboxReadRequest>()(
+  asArrived(inboxReadProblems, z.looseObject({ read: inboxReadBody, sig: signature, signer: signerProof })),
+)
+export const inboxDeleteBody = describes<InboxDeleteBody>()(z.looseObject({ ...asked, from: publicKey, room: publicKey, sent_at: time }))
+export const inboxDeleteRequest = describes<InboxDeleteRequest>()(
+  asArrived(inboxDeleteProblems, z.looseObject({ delete: inboxDeleteBody, sig: signature, signer: signerProof })),
+)
+
 // What the instance answers, and what it is sent.
 
 /** `ERROR_STATUS` holds every code, which the compiler holds, so its names are the codes. */
@@ -226,6 +258,9 @@ export const instanceLimits = describes<InstanceLimits>()(
     names_per_author: count,
     items_per_write: count,
     removals_per_person: count,
+    invitation_bytes: count,
+    invitations_per_inbox: count,
+    invitations_per_sender: count,
   }),
 )
 export const instanceInfo = describes<InstanceInfo>()(
@@ -306,6 +341,9 @@ export const devicesAnswer = describes<DevicesAnswer>()(
 )
 export const removalAnswer = describes<RemovalAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
 export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ names: z.record(handleName, publicKey) }))
+export const invitationAnswer = describes<InvitationAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
+export const inboxAnswer = describes<InboxAnswer>()(z.looseObject({ invitations: z.array(inboxInvitation).max(MOST_INVITATIONS_PER_INBOX) }))
+export const inboxDeleteAnswer = describes<InboxDeleteAnswer>()(z.looseObject({ result: z.enum(['deleted', 'unchanged']) }))
 
 /** The schemas the public document names, each with its component's id and description. */
 export const apiSchemas = z.registry<{ id?: string; description: string }>()
@@ -375,5 +413,30 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [devicesAnswer, 'DevicesAnswer', 'The device statements an instance has seen for a person, and the removals it holds.'],
   [removalAnswer, 'RemovalAnswer', 'The answer of an uploaded removal.'],
   [wellKnownAnswer, 'WellKnownAnswer', 'The key of the name asked for, or no name.'],
+  [
+    invitationBody,
+    'InboxInvitationBody',
+    'What the sender of an invitation signs, in clear: who it is for, who shares, the handle and the domain the sender states, the room of the node and a box sealed for the person.',
+  ],
+  [
+    inboxInvitation,
+    'InboxInvitation',
+    `An invitation to a shared node as it is left in an inbox. See docs/formats/shared-node.md, An invitation in an inbox. Its sealed box holds at most 4,096 bytes. ${BEYOND}`,
+  ],
+  [inboxReadBody, 'InboxReadBody', 'The body of a request to read an inbox: person asks the instance at domain for their inbox, at asked_at.'],
+  [inboxReadRequest, 'InboxReadRequest', `A request to read an inbox as it travels. Only a device of its person may sign it. ${BEYOND}`],
+  [
+    inboxDeleteBody,
+    'InboxDeleteBody',
+    "The body of a request to delete an invitation: the one in person's inbox from the sender from, for room, that was signed at sent_at.",
+  ],
+  [
+    inboxDeleteRequest,
+    'InboxDeleteRequest',
+    `A request to delete an invitation as it travels. A device of the inbox's person may sign it, and so may one of the sender. ${BEYOND}`,
+  ],
+  [invitationAnswer, 'InvitationAnswer', 'The answer of an invitation left in an inbox.'],
+  [inboxAnswer, 'InboxAnswer', 'Every invitation in an inbox, as each was stored, the one that arrived first at the top.'],
+  [inboxDeleteAnswer, 'InboxDeleteAnswer', 'The answer of a request to delete an invitation.'],
 ]
 for (const [schema, id, description] of COMPONENTS) apiSchemas.add(schema, { id, description })

@@ -58,6 +58,7 @@ export {
   type WrapInput,
 } from './shared-node.js'
 export { checkInboxInvitation, makeInboxInvitation, openInboxInvitation, type InvitationInput } from './inbox.js'
+export { checkInboxDelete, checkInboxRead, signInboxDelete, signInboxRead } from './inbox-requests.js'
 export { checkSignedBlock, fingerprintOf, fingerprintOfCanonical, publishedBlock, signBlock } from './signed-block.js'
 export { checkSigned, makeDeviceStatement, makeHolder, makePublishGrant, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
 export { vectorProblems, type SignedBlockVectors } from './vector-check.js'

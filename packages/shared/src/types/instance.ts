@@ -96,6 +96,12 @@ export type InstanceErrorCode =
   | 'too-large'
   | 'internal'
   | 'unavailable'
+  // An inbox's own (`inbox-requests.ts`).
+  | 'wrong-person'
+  | 'barred'
+  | 'inbox-full'
+  | 'replayed'
+  | 'expired'
 
 /** What an instance says when it refuses, with the document that lets a reader verify why. */
 export interface InstanceError {
@@ -125,6 +131,10 @@ export interface InstanceLimits {
   names_per_author: number
   items_per_write: number
   removals_per_person: number
+  /** An inbox's three: the bytes of one invitation, and how many an inbox and a sender's key hold. */
+  invitation_bytes: number
+  invitations_per_inbox: number
+  invitations_per_sender: number
 }
 /** What `/v1/instance` answers: the protocol, the instance's domain, who may take a name, its limits and where its source is. */
 export interface InstanceInfo {

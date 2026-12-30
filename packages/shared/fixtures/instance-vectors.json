@@ -816,5 +816,525 @@
       "removals": [],
       "expect": "unknown-version"
     }
+  ],
+  "inbox_reads": [
+    {
+      "name": "read",
+      "says": "Ana’s desktop asks for her inbox.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "93356f5e30cdbc0b943441eac08efb5b86919a8e00920a9a62bfc3d1b7029a944c5f1dcb05200df778327e8250377eec72b4b3abaa5a4110277f364f21ef1a09",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "b258a93bf6789c5102b75666688496e4612db295d0ccf23c2c0107eb773b6bf2",
+      "canonical_hex": "7b2261736b65645f6174223a22323032362d31322d32345431313a35393a33305a222c22646f6d61696e223a22616c6570682e6578616d706c65222c226e6f6e6365223a2266376264373732323965663139366666666663653562326637646264326537333831363334353063383766366634373938323431653934636166383866346537222c22706572736f6e223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c2276223a317d",
+      "signing_hex": "616c6570682d7369672d76310a696e626f782d726561640a7b2261736b65645f6174223a22323032362d31322d32345431313a35393a33305a222c22646f6d61696e223a22616c6570682e6578616d706c65222c226e6f6e6365223a2266376264373732323965663139366666666663653562326637646264326537333831363334353063383766366634373938323431653934636166383866346537222c22706572736f6e223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c2276223a317d"
+    },
+    {
+      "name": "read-tampered",
+      "says": "The inbox changed after signing.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "93356f5e30cdbc0b943441eac08efb5b86919a8e00920a9a62bfc3d1b7029a944c5f1dcb05200df778327e8250377eec72b4b3abaa5a4110277f364f21ef1a09",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "read-as-delete",
+      "says": "The same body signed with the purpose of a delete.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "0ddd7672e3025df047911b43effb8da9644cfd6a110f5cfe79c7766d27ae3e49d0bdcfe9bbbc41bf65b3f704e9d9d70597e2494b1b044d4b64b32b9410c1eb08",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "read-by-stranger",
+      "says": "Ana’s inbox, asked for by a stranger’s device.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "c58fdcecbf8bcb83967c46382c4688fb49cbb2d8bc232f1e13351128e31f7510a828a397493443d9b9cf4f4bf6f515c10854ddcfd90fadd81054643c8a7a2a0e",
+        "signer": {
+          "device": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+            "subject": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "53824c84d40dbadd009085c07cb528d72300c8b3932cddfa66cee41d662450f992fd688a0c0aba888df6fe583e3e767b04082fad98bd408d9ccea4595947b10a"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "wrong-person"
+    },
+    {
+      "name": "read-removed-device",
+      "says": "Signed by a laptop whose removal is known.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "c58ae20562d5cad9e57cd637e56dccc1a466f4071734b04d007b509a0532f79e722fc24bba33059a61e87f1e29873a7153785d467a85cd55337e4bd48ac5c806",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "f55116a4b25008f969acab4e19177e0313f9830a3fa5f0e72edc7f82a4ee78a7066148e558d70d4d6f54b649beacd8bc005dcadd16042bd4b01bb0ca406ddf0b"
+          }
+        }
+      },
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "e5fd6e83c9bf000ae02127167344fe62e0856f70717cdfd6be327b6715e9d5e420d3e89dda625e0f419bbe4f93a6be3b480c4a6f86cdae0b1cf724083c4c790c"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "read-malformed",
+      "says": "A nonce of 32 characters.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e73"
+        },
+        "sig": "61b5311d1d759bc9855875c71618045b54a2c6f152739dd717d7747605db86311aac80810657131b1bd9c86821e36d2e7e0dabd5e5eec941d7728d26bb297002",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "read-unknown-version",
+      "says": "A body of version 2.",
+      "signed": {
+        "read": {
+          "v": 2,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "75dc87f884b0f8b7fe34dfdb694938231e64a8496aa9a42930d17e2af3c9996e7ae6a9163097424f32cb6eb9b266dd37fbafcc55e30a47984fbca32ce2f63c0d",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "unknown-version"
+    },
+    {
+      "name": "read-bad-statement",
+      "says": "One character of the statement’s signature changed.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "93356f5e30cdbc0b943441eac08efb5b86919a8e00920a9a62bfc3d1b7029a944c5f1dcb05200df778327e8250377eec72b4b3abaa5a4110277f364f21ef1a09",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c701"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-statement"
+    },
+    {
+      "name": "read-wrong-device",
+      "says": "The proof names another device than its statement does.",
+      "signed": {
+        "read": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "f7bd77229ef196ffffce5b2f7dbd2e738163450c87f6f4798241e94caf88f4e7"
+        },
+        "sig": "93356f5e30cdbc0b943441eac08efb5b86919a8e00920a9a62bfc3d1b7029a944c5f1dcb05200df778327e8250377eec72b4b3abaa5a4110277f364f21ef1a09",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "wrong-device"
+    }
+  ],
+  "inbox_deletes": [
+    {
+      "name": "delete",
+      "says": "Ana’s desktop deletes an invitation from her inbox.",
+      "signed": {
+        "delete": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sent_at": "2026-12-23T10:15:00Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "08a3b41bdfe94ee20b3c0ebc6f0b25ade2f7f82e92eda267334fa9d1fb038d42"
+        },
+        "sig": "3f034077ab60897734da1b6aa05877aa3b2954aafe74e2f94d1675e0cafbaa785f43020c53ca775db0ea1bee96e019d8e0b05610a0687c439d5f8f67ae8e0d01",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "9604191ccaaad974b934d6a17b724c3335f6ea9cd0cc8ff3c3593f1e192dcc4e",
+      "canonical_hex": "7b2261736b65645f6174223a22323032362d31322d32345431313a35393a33305a222c22646f6d61696e223a22616c6570682e6578616d706c65222c2266726f6d223a2231616665613635623232643733383465383630343338393030373239313435623335313234313365613631306639623361643231333939373936326263626634222c226e6f6e6365223a2230386133623431626466653934656532306233633065626336663062323561646532663766383265393265646132363733333466613964316662303338643432222c22706572736f6e223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22726f6f6d223a2234376631396336613434376462326232316632313662356130346536653963373932663233643830373537656235623264313766366437623031323263303831222c2273656e745f6174223a22323032362d31322d32335431303a31353a30305a222c2276223a317d",
+      "signing_hex": "616c6570682d7369672d76310a696e626f782d64656c6574650a7b2261736b65645f6174223a22323032362d31322d32345431313a35393a33305a222c22646f6d61696e223a22616c6570682e6578616d706c65222c2266726f6d223a2231616665613635623232643733383465383630343338393030373239313435623335313234313365613631306639623361643231333939373936326263626634222c226e6f6e6365223a2230386133623431626466653934656532306233633065626336663062323561646532663766383265393265646132363733333466613964316662303338643432222c22706572736f6e223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22726f6f6d223a2234376631396336613434376462326232316632313662356130346536653963373932663233643830373537656235623264313766366437623031323263303831222c2273656e745f6174223a22323032362d31322d32335431303a31353a30305a222c2276223a317d"
+    },
+    {
+      "name": "delete-by-sender",
+      "says": "Bea’s laptop takes back the invitation she left.",
+      "signed": {
+        "delete": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sent_at": "2026-12-23T10:15:00Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "88ca0f0c6f1c98049e7421f9cd31fad1b27d000b36a43776535ff91c46bdb658"
+        },
+        "sig": "b48b28c42201f96b745729bacc303dc6bc882ccaafe4991396d72e4f90b4bc16022292375ad15013f30190fb1e69fa63d5e1e8c86c1709dc02aa8de02b4d440a",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+      "fingerprint": "5059f543f0c6d5a385dbb783b2da6e11947920d0b1a655a03898f9b2375b0b8e",
+      "canonical_hex": "7b2261736b65645f6174223a22323032362d31322d32345431313a35393a33305a222c22646f6d61696e223a22616c6570682e6578616d706c65222c2266726f6d223a2231616665613635623232643733383465383630343338393030373239313435623335313234313365613631306639623361643231333939373936326263626634222c226e6f6e6365223a2238386361306630633666316339383034396537343231663963643331666164316232376430303062333661343337373635333566663931633436626462363538222c22706572736f6e223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22726f6f6d223a2234376631396336613434376462326232316632313662356130346536653963373932663233643830373537656235623264313766366437623031323263303831222c2273656e745f6174223a22323032362d31322d32335431303a31353a30305a222c2276223a317d",
+      "signing_hex": "616c6570682d7369672d76310a696e626f782d64656c6574650a7b2261736b65645f6174223a22323032362d31322d32345431313a35393a33305a222c22646f6d61696e223a22616c6570682e6578616d706c65222c2266726f6d223a2231616665613635623232643733383465383630343338393030373239313435623335313234313365613631306639623361643231333939373936326263626634222c226e6f6e6365223a2238386361306630633666316339383034396537343231663963643331666164316232376430303062333661343337373635333566663931633436626462363538222c22706572736f6e223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22726f6f6d223a2234376631396336613434376462326232316632313662356130346536653963373932663233643830373537656235623264313766366437623031323263303831222c2273656e745f6174223a22323032362d31322d32335431303a31353a30305a222c2276223a317d"
+    },
+    {
+      "name": "delete-by-stranger",
+      "says": "Signed by a device of neither the inbox’s person nor the sender.",
+      "signed": {
+        "delete": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sent_at": "2026-12-23T10:15:00Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "08a3b41bdfe94ee20b3c0ebc6f0b25ade2f7f82e92eda267334fa9d1fb038d42"
+        },
+        "sig": "d3580161ab8c67e54f421f232bc2f87e48dbf2a34fd9353a8314a1b45bbb5deab5e3277c07515ee59aa34bfbd7b15190b57bb47fcba0d456b5fe4a08b9fec80a",
+        "signer": {
+          "device": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+            "subject": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "53824c84d40dbadd009085c07cb528d72300c8b3932cddfa66cee41d662450f992fd688a0c0aba888df6fe583e3e767b04082fad98bd408d9ccea4595947b10a"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "wrong-person"
+    },
+    {
+      "name": "delete-tampered",
+      "says": "The room changed after signing.",
+      "signed": {
+        "delete": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+          "sent_at": "2026-12-23T10:15:00Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "08a3b41bdfe94ee20b3c0ebc6f0b25ade2f7f82e92eda267334fa9d1fb038d42"
+        },
+        "sig": "3f034077ab60897734da1b6aa05877aa3b2954aafe74e2f94d1675e0cafbaa785f43020c53ca775db0ea1bee96e019d8e0b05610a0687c439d5f8f67ae8e0d01",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "delete-as-read",
+      "says": "The same body signed with the purpose of a read.",
+      "signed": {
+        "delete": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sent_at": "2026-12-23T10:15:00Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "08a3b41bdfe94ee20b3c0ebc6f0b25ade2f7f82e92eda267334fa9d1fb038d42"
+        },
+        "sig": "0f40d089f934b58926574bd0d10fce86ea1da75805d2b73b59c7e9f174f5a393cad48175c7ecd4b24b35b5cd4526f69effe3ca176716f61bfdd0526c9859aa03",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "delete-removed-device",
+      "says": "Signed by a laptop whose removal is known.",
+      "signed": {
+        "delete": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sent_at": "2026-12-23T10:15:00Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "08a3b41bdfe94ee20b3c0ebc6f0b25ade2f7f82e92eda267334fa9d1fb038d42"
+        },
+        "sig": "d46ff35baab1924f5099ac32459becf0f27d4ce0a72917f423a488e63edc9d15c2e9b75ba1296f6b377cacbacc87ac9bbef4633fcfd1d90ff4f553940d60d40d",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "f55116a4b25008f969acab4e19177e0313f9830a3fa5f0e72edc7f82a4ee78a7066148e558d70d4d6f54b649beacd8bc005dcadd16042bd4b01bb0ca406ddf0b"
+          }
+        }
+      },
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "e5fd6e83c9bf000ae02127167344fe62e0856f70717cdfd6be327b6715e9d5e420d3e89dda625e0f419bbe4f93a6be3b480c4a6f86cdae0b1cf724083c4c790c"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "delete-malformed",
+      "says": "An invitation’s time with milliseconds.",
+      "signed": {
+        "delete": {
+          "v": 1,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sent_at": "2026-12-23T10:15:00.000Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "08a3b41bdfe94ee20b3c0ebc6f0b25ade2f7f82e92eda267334fa9d1fb038d42"
+        },
+        "sig": "745c9fddf94d90b6bc99afb2553dea0bb76f9f2185a3fe91e5594c4abc90ab099cdaa4613a36bd06e3c1e640a5a818e4ab90875e4b0385d607b899efe988fb05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "delete-unknown-version",
+      "says": "A body of version 2.",
+      "signed": {
+        "delete": {
+          "v": 2,
+          "domain": "aleph.example",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "from": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "sent_at": "2026-12-23T10:15:00Z",
+          "asked_at": "2026-12-24T11:59:30Z",
+          "nonce": "08a3b41bdfe94ee20b3c0ebc6f0b25ade2f7f82e92eda267334fa9d1fb038d42"
+        },
+        "sig": "8a5089aeb3a42466189a69052ea4eeeb9c182b0e1bfdeeba12c4466e6b74bb31e83653486bd8efa2664df9d1222cdf687115677b9447b33971b8baedb15ba601",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "unknown-version"
+    }
   ]
 }

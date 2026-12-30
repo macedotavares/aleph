@@ -10,5 +10,7 @@ export interface InstanceSettings {
   registrationKeys: readonly PublicKeyHex[]
   /** Names nobody may claim. */
   reservedNames: readonly string[]
+  /** Keys whose invitations no inbox here takes. */
+  barredKeys: readonly PublicKeyHex[]
   limits: InstanceLimits
 }

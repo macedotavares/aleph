@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1252, most imported first.
+Showing 50 of 1275, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 294 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 80 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
@@ -24,8 +24,8 @@ Showing 50 of 1252, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 39 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 31 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 30 files
@@ -36,10 +36,10 @@ Showing 50 of 1252, most imported first.
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 26 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 24 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 23 files
@@ -49,18 +49,18 @@ Showing 50 of 1252, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
+- `timeOf` (function) packages/shared/src/stamp.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
-- `timeOf` (function) packages/shared/src/stamp.ts, 17 files
+- `stampOf` (function) packages/shared/src/stamp.ts, 17 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
-- `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 
 ## packages/look
 
@@ -117,19 +117,19 @@ Showing 40 of 146, most imported first.
 
 ## packages/identity
 
-Showing 25 of 144, most imported first.
+Showing 25 of 151, most imported first.
 
-- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 16 files
+- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 11 files
-- `signAs` (function) packages/identity/src/statements.ts, 10 files
+- `signAs` (function) packages/identity/src/statements.ts, 11 files
 - `checkSignedProfile` (function) packages/identity/src/profile.ts, 8 files
 - `isRecord` (function) packages/identity/src/shapes.ts, 8 files
 - `signingBytes` (function) packages/identity/src/shapes.ts, 8 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
+- `checkSigned` (function) packages/identity/src/statements.ts, 6 files
+- `digestOf` (function) packages/identity/src/shapes.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
-- `checkSigned` (function) packages/identity/src/statements.ts, 5 files
-- `digestOf` (function) packages/identity/src/shapes.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
 - `signProfile` (function) packages/identity/src/profile.ts, 5 files
@@ -147,23 +147,23 @@ Showing 25 of 144, most imported first.
 
 ## packages/api
 
-Showing 15 of 64, most imported first.
+Showing 15 of 66, most imported first.
 
-- `accept` (const) packages/api/src/services/result.ts, 9 files
-- `ServiceResult` (type) packages/api/src/services/result.ts, 8 files
-- `Store` (type) packages/api/src/db/store.ts, 6 files
+- `accept` (const) packages/api/src/services/result.ts, 10 files
+- `ServiceResult` (type) packages/api/src/services/result.ts, 9 files
+- `Store` (type) packages/api/src/db/store.ts, 7 files
+- `RouteRequest` (interface) packages/api/src/routers/types.ts, 6 files
+- `Services` (interface) packages/api/src/routers/types.ts, 6 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 6 files
-- `RouteRequest` (interface) packages/api/src/routers/types.ts, 5 files
-- `Services` (interface) packages/api/src/routers/types.ts, 5 files
-- `refuse` (const) packages/api/src/services/result.ts, 5 files
-- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 4 files
-- `Signers` (type) packages/api/src/services/signers.ts, 4 files
+- `refuse` (const) packages/api/src/services/result.ts, 6 files
+- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 5 files
+- `Signers` (type) packages/api/src/services/signers.ts, 5 files
+- `aheadOfClock` (const) packages/api/src/services/documents.ts, 4 files
+- `storable` (function) packages/api/src/services/documents.ts, 4 files
 - `Html` (class) packages/api/src/pages/html.ts, 3 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 3 files
-- `aheadOfClock` (const) packages/api/src/services/documents.ts, 3 files
 - `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
-- `html` (function) packages/api/src/pages/html.ts, 3 files
-- `makeBlockTree` (function) packages/api/src/services/block-tree.ts, 3 files
+- `currentOf` (const) packages/api/src/services/handles.ts, 3 files
 
 ## packages/relay
 
