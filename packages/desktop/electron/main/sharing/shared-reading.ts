@@ -4,9 +4,10 @@
 // places stand, each row once, a line to a row the node holds elsewhere marked as one.
 // A row this computer made in the node gets its record before the list that names it,
 // and its own list is read too. A row that left the node, standing in none of its lists
-// now, has its record taken out, and the rows under it with it. The entries the index
-// can't hold (a line to a block of another member's, a row whose record hasn't come)
-// stay in the document's lists, each after the entry it follows (`withWaiting`).
+// now, has its record taken out, and the rows under it with it, and so does a row the
+// index took away outright (an empty row's Backspace, the undo of an Enter). The entries
+// the index can't hold (a line to a block of another member's, a row whose record hasn't
+// come) stay in the document's lists, each after the entry it follows (`withWaiting`).
 //
 // The translator writes what this reads into the node's one bucket, as it writes the
 // workspace's: the list set by the fewest moves, a moved row's entry stamped with where
@@ -72,13 +73,15 @@ export function* rowsUnder(children: (id: string) => readonly DocumentEntry[], h
   }
 }
 
-/** One read's state: the node's document, the index's labels, and the lists still to read. */
+/** One read's state: the node's document, the index's labels, the lists still to read, and the entries that wait. */
 interface Pass {
   doc: Loro.LoroDoc
   labelOf: LabelOf
   holds: (b: string) => boolean
   out: Reading<RowRecord>
   queue: string[]
+  /** The entries of the lists read that the index can't hold yet, decided before the translator writes a record. */
+  waiting: Set<string>
 }
 
 export class SharedReading implements TranslatorPart<RowRecord> {
@@ -89,13 +92,23 @@ export class SharedReading implements TranslatorPart<RowRecord> {
     private readonly db: Database,
     private readonly node: string,
     private readonly document: SharedDocument,
+    /** Rows the index lost and the document holds, which a start's check gives back to the index (`translate.ts`). */
+    private readonly keeps: (b: string) => boolean = () => false,
   ) {}
 
   read(changes: DocumentChanges, slots: Slots, _beside: Beside | undefined): Reading<RowRecord> {
     const held = statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     const holds = (b: string): boolean => held.get(b) !== undefined
-    const out: Reading<RowRecord> = { records: new Map(), projections: new Map(), lists: new Map(), settings: [], waits: (b) => !holds(b), basis: () => false }
-    const pass: Pass = { doc: slots.docFor(this.node, 'list'), labelOf: labelsOf(this.db), holds, out, queue: [...(changes.get('list') ?? [])] }
+    const waiting = new Set<string>()
+    const out: Reading<RowRecord> = {
+      records: new Map(),
+      projections: new Map(),
+      lists: new Map(),
+      settings: [],
+      waits: (b) => waiting.has(b),
+      basis: () => false,
+    }
+    const pass: Pass = { doc: slots.docFor(this.node, 'list'), labelOf: labelsOf(this.db), holds, out, queue: [...(changes.get('list') ?? [])], waiting }
     for (let parent = pass.queue.shift(); parent !== undefined; parent = pass.queue.shift()) {
       if (!out.lists.has(parent) && ofNode(this.db, this.node, parent)) this.readList(parent, pass)
     }
@@ -117,19 +130,13 @@ export class SharedReading implements TranslatorPart<RowRecord> {
         return r === 1 ? { b: place.block, r: 1 } : { b: place.block }
       }),
     )
-    // A row this computer made in the node: its record, and its own list.
-    for (const place of places) {
-      if (!place.own || document.has(place.block) || out.records.has(place.block)) continue
-      const record = recordOf(db, place.block, pass.labelOf)
-      if (record === null) continue
-      out.records.set(place.block, record)
-      if (record.content !== null) this.texts.push([place.block, record.content])
-      pass.queue.push(place.block)
-    }
+    this.readMade(places, pass)
+    // An entry the index can't hold waits: a line to a block of another member's, a row whose record hasn't come.
+    for (const entry of theirs) if (!pass.holds(entry.b) && (!document.has(entry.b) || this.keeps(entry.b))) pass.waiting.add(entry.b)
     // A row that left the node: its record goes, and the rows under it with theirs.
     const here = new Set(places.map((place) => place.block))
     for (const entry of theirs) {
-      if (here.has(entry.b) || entry.r === 1 || !pass.holds(entry.b) || sharedNodeOf(db, entry.b) === node) continue
+      if (here.has(entry.b) || entry.r === 1 || !this.left(entry.b, pass)) continue
       for (const at of rowsUnder(
         (id) => listIn(doc, id),
         (id) => document.has(id),
@@ -137,6 +144,29 @@ export class SharedReading implements TranslatorPart<RowRecord> {
       ))
         out.records.set(at, null)
     }
+  }
+
+  /** The rows this computer made in the node among `places`: their records, and their own lists to read next. */
+  private readMade(places: readonly Place[], pass: Pass): void {
+    const { out } = pass
+    for (const place of places) {
+      if (!place.own || this.document.has(place.block) || out.records.has(place.block)) continue
+      const record = recordOf(this.db, place.block, pass.labelOf)
+      if (record === null) continue
+      out.records.set(place.block, record)
+      if (record.content !== null) this.texts.push([place.block, record.content])
+      pass.queue.push(place.block)
+    }
+  }
+
+  /**
+   * Whether a row the document lists left the node: the index holds it
+   * outside the node now, or in the Trash, or took it away outright while its
+   * record is here. A row whose record hasn't come is waited for.
+   */
+  private left(b: string, pass: Pass): boolean {
+    if (!pass.holds(b)) return this.document.has(b) && !this.keeps(b)
+    return sharedNodeOf(this.db, b) !== this.node
   }
 
   writeRecord(doc: Loro.LoroDoc, id: string, rec: RowRecord | null): boolean {

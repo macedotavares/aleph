@@ -14,6 +14,7 @@ import { createBlock } from '../services/block-edits.js'
 import { getOrCreateToday } from '../services/calendar-dates.js'
 import { movePlacement } from '../services/placement-edits.js'
 import { positionAfterLast, positionBeforeFirst } from '../services/positions.js'
+import { takeAwayMade } from '../services/take-away.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import {
   EMPTY_WORKSPACE,
@@ -118,6 +119,20 @@ describe('rows made, moved and taken away in a shared node', () => {
     const wb = b.window(TRIP)
     wb.type(TIDE, 0, 'Bea: ')
     await until('Ana’s index holds Bea’s words in Ana’s row', () => a.text(TIDE) === 'Bea: Check the tide')
+    await agree(a, b)
+  }, 60_000)
+
+  // The undo of an Enter, and an empty row's Backspace, take a row away outright: no Trash holds it after.
+  it('a row Ana made and took away outright leaves the node for both, and its record goes', async () => {
+    const { a, b } = await pair()
+    const wa = a.window(TRIP)
+    wa.make(TIDE, '', AT)
+    createBlock(a.ctx, '', null, TRIP, positionAfterLast(a.db, TRIP), { id: TIDE })
+    await until('Bea’s index holds Ana’s row', () => b.text(TIDE) === '')
+    expect(takeAwayMade(a.ctx, TIDE)).toBe('taken')
+    await until('Bea’s index holds the plan without it', () => under(b, TRIP).length === 2)
+    expect(under(b, TRIP)).toEqual(['Book the ferry', 'Pack the maps'])
+    for (const one of [a, b]) expect(one.service.peek(TRIP)?.document.has(TIDE)).toBe(false)
     await agree(a, b)
   }, 60_000)
 

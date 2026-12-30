@@ -75,24 +75,24 @@ interface Engine {
 }
 
 /**
- * How a list of the node's rows reads in the index against the document: alike; with a row the document holds a
- * record of that the index doesn't hold (`missing`), which the document writes into the index; or otherwise
- * (`differs`), which the index writes into the document. A line to a block of another member's is left out.
+ * How a list of the node's rows reads in the index against the document: alike, or otherwise (`differs`), which the
+ * index writes into the document; and the rows the document holds a record of that the index doesn't hold (`lost`, a
+ * Rebuild Index from files that lacked them), which the document writes into the index. A line to a block of another
+ * member's is left out.
  */
-function compared(db: Database, node: string, parent: string, document: SharedDocument): 'alike' | 'missing' | 'differs' {
+function compared(db: Database, node: string, parent: string, document: SharedDocument): { differs: boolean; lost: string[] } {
   const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
   const here = placesOf(db, node, parent).map((place) => place.block)
   const seen = new Set<string>()
   const there: string[] = []
-  let missing = false
+  const lost: string[] = []
   for (const entry of document.children(parent)) {
     if (seen.has(entry.b)) continue
     seen.add(entry.b)
     if (held.get(entry.b) !== undefined) there.push(entry.b)
-    else if (entry.r !== 1 && document.has(entry.b)) missing = true
+    else if (entry.r !== 1 && document.has(entry.b)) lost.push(entry.b)
   }
-  if (here.length !== there.length || here.some((b, i) => b !== there[i])) return 'differs'
-  return missing ? 'missing' : 'alike'
+  return { differs: here.length !== there.length || here.some((b, i) => b !== there[i]), lost }
 }
 
 /** The record of a take the index hasn't taken, as the node's store keeps it. */
@@ -112,6 +112,8 @@ export class Rows {
   /** The lists waiting for a row whose record hasn't come: written again at every take. */
   private waits: Set<string>
   private engine: Engine | null = null
+  /** The rows a start's check found the index lost, kept in the document while it writes the index's lists there. */
+  private lost: ReadonlySet<string> = new Set()
   private cancel: (() => void) | null = null
   private stopped = false
 
@@ -175,7 +177,7 @@ export class Rows {
   private engineOf(db: Database): Engine {
     if (this.engine?.db === db) return this.engine
     const { node, document, device, clock } = this.host
-    const reading = new SharedReading(db, node, document)
+    const reading = new SharedReading(db, node, document, (b) => this.lost.has(b))
     const lists = new SharedLists(this.host.ctx, node, document, this.host.writes)
     this.engine = {
       db,
@@ -285,9 +287,9 @@ export class Rows {
    * A list that reads otherwise in the index than in the document is then
    * the index's change, written into the document, and a row the document
    * holds that the index lost (a Rebuild Index from files that lacked it)
-   * is the document's, written into the index; for a member who views,
-   * every list that differs is the document's. It reads in slices of
-   * `CHECK_MS`, on the node's own line.
+   * is the document's, kept there meanwhile and written into the index
+   * after; for a member who views, every list that differs is the
+   * document's. It reads in slices of `CHECK_MS`, on the node's own line.
    */
   async check(): Promise<void> {
     const { document, node } = this.host
@@ -301,32 +303,44 @@ export class Rows {
     for (const id of held) parents.add(id)
     const read = await this.compareAll(parents)
     if (read === null) return
-    const { differing, missing } = read
+    const { differing, missing, lost } = read
     const writes = this.host.writes()
-    if (writes && differing.size > 0) {
-      this.mark(differing)
-      await this.settle()
+    this.lost = lost
+    try {
+      if (writes && differing.size > 0) {
+        this.mark(differing)
+        await this.settle()
+      }
+      if (!writes || lost.size > 0) await this.inTurn(() => this.land(missing))
+    } finally {
+      this.lost = new Set()
     }
-    if (!writes || [...missing.lists].some((parent) => !differing.has(parent))) await this.inTurn(() => this.land(missing))
   }
 
-  /** Each list read against the document in slices of `CHECK_MS`: the ones that differ, and the ones the index takes rows into. Null once the node stopped. */
-  private async compareAll(parents: Iterable<string>): Promise<{ differing: Set<string>; missing: DocumentNames } | null> {
+  /**
+   * Each list read against the document in slices of `CHECK_MS`: the ones
+   * that differ, the ones the document writes into the index (for a member
+   * who views, every one that differs), and the rows the index lost. Null
+   * once the node stopped.
+   */
+  private async compareAll(parents: Iterable<string>): Promise<{ differing: Set<string>; missing: DocumentNames; lost: Set<string> } | null> {
     const { document, node } = this.host
     const differing = new Set<string>()
     const missing = noNames()
+    const lost = new Set<string>()
     let began = performance.now()
     for (const parent of parents) {
       const db = this.host.ctx().db
-      const how = ofNode(db, node, parent) ? compared(db, node, parent, document) : 'alike'
-      if (how === 'differs') differing.add(parent)
-      if (how !== 'alike') missing.lists.add(parent)
+      const how = ofNode(db, node, parent) ? compared(db, node, parent, document) : { differs: false, lost: [] }
+      if (how.differs) differing.add(parent)
+      for (const b of how.lost) lost.add(b)
+      if (how.differs || how.lost.length > 0) missing.lists.add(parent)
       if (performance.now() - began < CHECK_MS) continue
       await nextTask()
       if (this.stopped) return null
       began = performance.now()
     }
-    return { differing, missing }
+    return { differing, missing, lost }
   }
 
   /** The last translate, then no more. */
