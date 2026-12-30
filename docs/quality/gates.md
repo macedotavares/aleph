@@ -341,6 +341,24 @@ message rule. Run both with `pnpm test:guarded
 `packages/desktop`. A seeded violation of each job was also staged in a working
 tree and the hook run on it (the commit message of this step lists them).
 
+## The push check
+
+```
+pnpm check:push-history   # the branch checked out: may it be pushed to the public repository?
+```
+
+The repository was rebuilt on 2026-12-18 from a cleaned history, and is public. A
+clone, a branch or a tag from before that day still holds the names and addresses
+the rebuild removed (backlog #1689). GitHub refuses one over `main` as a forced
+push, and takes it as a new branch, or merged into the new history. The check
+(`scripts/quality/push-history-lib.ts`) reads the first commits each ref reaches,
+and refuses a ref that reaches any but the clean history's own, `691c2dccc`, and
+the website's on `gh-pages`, `2c90e124a`. A push to `aleph-archive`, the private
+repository that keeps the old history, passes. A shallow clone can't show where
+its history starts, so it is refused until `git fetch --unshallow`. It takes 1.5
+seconds. A clone made before the check doesn't hold it, so old clones are deleted,
+not relied on to refuse. `push-history.test.ts` holds it, over repositories it makes.
+
 ## The Claude Code hooks
 
 `.claude/settings.json` is committed, with the scripts it runs in
