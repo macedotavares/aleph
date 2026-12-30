@@ -250,12 +250,13 @@ test('the gestures', async () => {
     if (ONLY === null || ONLY.has('type a word in a node many values name')) await endEdit(s)
     // A large write of your own: its saves and the document's log after it (E25). Its rows and
     // FX2's stay on the day for FX2's steps, then go (`takeAwayMade`, backlog #1911).
-    const fx2 = ['paste a thousand rows', 'type = on an empty line', 'type a formula', 'leave a formula', 'a number a formula reads, typed', 'a formula over a thousand rows', 'a number a formula over a thousand rows reads, typed', 'type a name and = on an empty line']
+    const fx2 = ['paste a thousand rows', 'type = on an empty line', 'type a formula', 'leave a formula', 'a number a formula reads, typed', 'a formula over a thousand rows', 'a number a formula over a thousand rows reads, typed']
     const beforePaste = ONLY === null || fx2.some(name => ONLY.has(name)) ? s.text() : null
     await step('paste a thousand rows', async () => {
       const rows = Array.from({ length: 1000 }, (_, i) => `pasted row ${i + 1}`).join('\n')
       await s.app.evaluate(({ clipboard }, text) => clipboard.writeText(text), rows)
       await s.page.keyboard.press('Enter')
+      await caretReads(s.page, '') // a paste before the caret reaches its row joins the row above (#2247)
       await s.page.keyboard.press('Meta+v')
     }, { prepare: onDay, max: 300_000 })
 
@@ -331,12 +332,13 @@ test('the gestures', async () => {
       max: 300_000,
     })
     await step('a number a formula over a thousand rows reads, typed', () => s.page.keyboard.type('5'), { prepare: () => endOfRow('1000') })
-    // A name and = typed on an empty line (backlog #1511), on the day below FX2's last
-    // formula; undone after, so the steps below write the day's file as they did before.
+    if (beforePaste !== null) await takeAwayMade(s, beforePaste, "The thousand rows pasted and FX2's rows")
+    // A name and = typed on an empty line (backlog #1511), on the day once FX2's rows are
+    // gone, so its save writes the day's own file (#1495); undone after, for the steps below.
     const named = 'Audit rent'
     await step('type a name and = on an empty line', () => s.page.keyboard.type('='), {
       prepare: async () => {
-        await s.page.locator('.app-main .formula-rest').last().click()
+        await onDay()
         await s.page.keyboard.press('Meta+ArrowRight')
         await s.page.keyboard.press('Enter')
         await caretIn('')
@@ -354,7 +356,6 @@ test('the gestures', async () => {
       }
       await s.quiet()
     }
-    if (beforePaste !== null) await takeAwayMade(s, beforePaste, "The thousand rows pasted and FX2's rows")
 
     // Picking and pointing (FX3, docs/plans/fx3-picking-and-pointing.md,
     // step 9), on the day, which FX2's rows have left (a formula still on
