@@ -320,6 +320,7 @@ export class SharingService {
       }),
     }
     this.attached = attached
+    await this.endings.finish(ctx, indexDir)
     offerVersions(attached)
     // A node whose share runs now is no leftover of a stop: its share makes it live.
     for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)

@@ -26,7 +26,7 @@ import { asSharing } from '../services/shared-guard.js'
 import { endedNames, keepEndedName } from './ended-names.js'
 import { endedNodes, markEnded, removeManifest } from './manifest.js'
 import { membersNow, timeOver, type EndingAction } from './network.js'
-import { removeNodeFiles } from './node-store.js'
+import { nodeDir, removeNodeFiles } from './node-store.js'
 import type { LiveNode } from './node.js'
 import { Outbox } from './outbox.js'
 import type { RelayClient } from './relay-client.js'
@@ -157,20 +157,35 @@ export class Endings {
     })
     // Nothing is kept for the relay of a node that went from this computer meanwhile.
     if (owed === null || !host.release(node)) return refused('failed')
-    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed })
+    // Kept with the removals: a computer that stops before the lines below ran finishes them at its next start (`finish`).
+    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed, stop: { node: id, trash } })
     // What the windows typed last reaches the index before the rows are the owner's own.
     await node.stop(true)
-    await this.write(ctx, () => {
-      moveHomeFromShared(ctx, id)
-      if (trash) trashBlock(ctx, id)
-    })
-    removeNodeFiles(node.dir)
-    // Its manifest leaves the folder, where this computer writes the folder's files.
-    const folder = host.deps().folder()
-    if (folder !== null) removeManifest(folder, id, host.deps().writesFiles())
+    await this.makeOwn(ctx, id, trash, node.dir)
     host.unused(node.state.relay)
     host.changed()
     return { ok: true, node: id }
+  }
+
+  /** The node `id` made its owner's own on this computer, in one write of the index, and what the computer kept of its sharing removed. */
+  private async makeOwn(ctx: Ctx, id: string, trash: boolean, dir: string): Promise<void> {
+    await this.write(ctx, () => {
+      // Done already where a stop was cut after this write: the node is no shared node, and stays where it is.
+      if (moveHomeFromShared(ctx, id) !== false && trash) trashBlock(ctx, id)
+    })
+    removeNodeFiles(dir)
+    // Its manifest leaves the folder, where this computer writes the folder's files.
+    const folder = this.host.deps().folder()
+    if (folder !== null) removeManifest(folder, id, this.host.deps().writesFiles())
+    this.outbox.finished(id)
+  }
+
+  /**
+   * The stops a stop of this computer cut short, finished: at a start, before the nodes it keeps files for are
+   * opened, so one whose sharing was being stopped is never made live again.
+   */
+  async finish(ctx: Ctx, indexDir: string): Promise<void> {
+    for (const { node, trash } of this.outbox.stops()) await this.makeOwn(ctx, node, trash, nodeDir(indexDir, node))
   }
 
   /**

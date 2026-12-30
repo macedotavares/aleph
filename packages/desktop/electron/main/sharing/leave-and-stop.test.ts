@@ -196,6 +196,29 @@ describe('Ana deletes the trip plan she shares', () => {
     await until('Bea reads Ana’s words', () => b2.text(FERRY)?.startsWith('Early: ') === true)
   }, 30_000)
 
+  it('cut short by a stop of the computer, after the removals were kept and before her index changed, is finished at the next start', async () => {
+    const { a, b, c } = await trio(scene)
+    // The next write of the index fails, as on a computer that stops there.
+    const cut = vi.spyOn(a.db, 'transaction').mockImplementationOnce(() => {
+      throw new Error('the computer stopped')
+    })
+    await a.service.network({ do: 'stop', node: TRIP, trash: true }).catch(() => null)
+    cut.mockRestore()
+    expect(heldAs(a)).not.toBeNull()
+    expect(inTrash(a, TRIP)).toBe(false)
+    const a2 = await startedAgain(a)
+    expect(heldAs(a2)).toBeNull()
+    expect(inTrash(a2, TRIP)).toBe(true)
+    expect(a2.service.peek(TRIP)).toBeNull()
+    expect(existsSync(nodeDir(a2.indexDir, TRIP))).toBe(false)
+    await until('Bea and Cai each keep a copy', () => isFrozen(b) && isFrozen(c))
+    await until('Ana’s computer has nothing left to send or to finish', async () => (await a2.service.owed()) === 0)
+    // And the start after that finds nothing to do.
+    const a3 = await startedAgain(a2)
+    expect(inTrash(a3, TRIP)).toBe(true)
+    expect(a3.service.peek(TRIP)).toBeNull()
+  }, 30_000)
+
   it('by a member is refused: only their own place of it could go, which waits for a later stage', async () => {
     const { a, b } = await trio(scene)
     expect(await b.service.network({ do: 'stop', node: TRIP, trash: true })).toEqual({ ok: false, reason: 'not-owner' })

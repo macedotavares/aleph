@@ -5,6 +5,10 @@
 //
 // A document the relay answers, with yes or with a refusal it would repeat, leaves the file. One with no answer
 // (the line dropped, the service stopped) stays for the next try.
+//
+// A stop of a node's sharing also says here what this computer still has to do to the node (`stop`), written with the
+// removals and taken out once the index and the node's files changed. A computer that stopped in between finds it at
+// its next start and finishes (`endings.ts`).
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,6 +21,14 @@ export interface Owed {
   relay: string
   room: PublicKeyHex
   controls: RoomControl[]
+  /** The node whose sharing this computer is stopping, and whether it goes to the Trash; absent once that is done, and for a leave. */
+  stop?: { node: string; trash: boolean }
+}
+
+/** What the file keeps of `kept`: the rooms still owed a document, or a stop to finish. */
+function write(dir: string, kept: readonly Owed[]): void {
+  const lasting = kept.filter((owed) => owed.controls.length > 0 || owed.stop !== undefined)
+  writeStaged(join(dir, 'shared'), 'outbox.json', `${JSON.stringify(lasting)}\n`)
 }
 
 const fileOf = (indexDir: string): string => join(indexDir, 'shared', 'outbox.json')
@@ -50,22 +62,43 @@ export class Outbox {
 
   constructor(private readonly host: OutboxHost) {}
 
-  /** Keeps `owed` and sends it. Nothing is kept for a room owed nothing. */
+  /** Keeps `owed` and sends it. Nothing is kept for a room owed nothing, with no stop to finish. */
   add(owed: Owed): void {
     const dir = this.host.indexDir()
-    if (dir === null || owed.controls.length === 0) return
+    if (dir === null || (owed.controls.length === 0 && owed.stop === undefined)) return
     const kept = readOwed(dir)
     const had = kept.find((entry) => entry.room === owed.room && entry.relay === owed.relay)
     if (had === undefined) kept.push(owed)
-    else had.controls.push(...owed.controls)
-    writeStaged(join(dir, 'shared'), 'outbox.json', `${JSON.stringify(kept)}\n`)
+    else {
+      had.controls.push(...owed.controls)
+      if (owed.stop !== undefined) had.stop = owed.stop
+    }
+    write(dir, kept)
     this.start()
   }
 
-  /** How many documents wait for a relay. */
+  /** The stops this computer began and hasn't finished, each with its node. */
+  stops(): Array<{ node: string; trash: boolean }> {
+    const dir = this.host.indexDir()
+    return dir === null ? [] : readOwed(dir).flatMap((entry) => (entry.stop === undefined ? [] : [entry.stop]))
+  }
+
+  /** The stop of `node` is done on this computer: what its relay is owed stays until sent. */
+  finished(node: string): void {
+    const dir = this.host.indexDir()
+    if (dir === null) return
+    const kept = readOwed(dir)
+    if (!kept.some((entry) => entry.stop?.node === node)) return
+    write(
+      dir,
+      kept.map(({ stop, ...rest }) => (stop?.node === node ? rest : { ...rest, ...(stop === undefined ? {} : { stop }) })),
+    )
+  }
+
+  /** How many documents wait for a relay, and stops to be finished. */
   count(): number {
     const dir = this.host.indexDir()
-    return dir === null ? 0 : readOwed(dir).reduce((sum, entry) => sum + entry.controls.length, 0)
+    return dir === null ? 0 : readOwed(dir).reduce((sum, entry) => sum + entry.controls.length + (entry.stop === undefined ? 0 : 1), 0)
   }
 
   /** Whether something waits for `relay`, so its line stays up. */
@@ -84,8 +117,8 @@ export class Outbox {
   start(): void {
     const dir = this.host.indexDir()
     if (dir === null) return
-    for (const { relay, room } of readOwed(dir)) {
-      if (this.sending.has(room)) continue
+    for (const { relay, room, controls } of readOwed(dir)) {
+      if (controls.length === 0 || this.sending.has(room)) continue
       this.sending.add(room)
       void this.send(dir, relay, room)
         .catch((error: unknown) => {
@@ -112,7 +145,7 @@ export class Outbox {
       const held = kept.find((owed) => owed.room === room && owed.relay === relay)
       if (held === undefined) return
       held.controls.shift()
-      writeStaged(join(dir, 'shared'), 'outbox.json', `${JSON.stringify(kept.filter((owed) => owed.controls.length > 0))}\n`)
+      write(dir, kept)
     }
   }
 }
