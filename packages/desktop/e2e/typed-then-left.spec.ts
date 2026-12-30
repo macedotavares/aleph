@@ -1,6 +1,7 @@
 // The fields that save when they are left keep their text when the window goes
 // first (backlog #2266): the workspace's name, a property's settings, a file
-// node's name, the publishing name and a link's label. Each case types and goes
+// node's name, the publishing name, a link's label, a date's picker and a
+// node's other names (#2297). Each case types and goes
 // with the caret still in the field, then reads what was saved with the app
 // gone and the app opened again. Beside them: a value the field refuses is
 // dropped, an untouched field writes nothing, and a hand-over that no switch
@@ -411,5 +412,80 @@ test.describe('the publishing name', () => {
         await ws.close()
       }
     })
+  }
+})
+
+// --- A date's picker and Other names (backlog #2297).
+
+const WHEN = 'f2297000-0000-4000-a000-000000000001'
+const MEETING = 'f2297000-0000-4000-a000-000000000002'
+const DATED =
+  `* Root\n${HOME_ROWS}` +
+  heading(3, 'Meeting', MEETING, ':when: <2026-10-01 Thu>\n') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'when', WHEN, ':TYPE: date\n:MULTI: false\n')
+
+async function openMeetingsDate(page: Page) {
+  await gotoSection(page, 'Notebook')
+  const meeting = page.locator('.outline-item', { has: editorOf(page, MEETING) }).first()
+  await meeting.locator('.outline-item-bullet').first().click()
+  return meeting.locator('.outline-item-row[data-property-value-id]').first()
+}
+
+test('a time typed in a date’s picker and quit at once is kept', async () => {
+  const ws = await launchWith(DATED)
+  try {
+    const value = await openMeetingsDate(ws.page)
+    await value.locator('.date-property-trigger').click()
+    await ws.page.getByLabel('Start time').fill('14:30')
+    await quitThenOpen(
+      ws,
+      () => {
+        expect(workspaceText(ws.dir)).toContain('<2026-10-01 Thu 14:30>')
+      },
+      async (page) => {
+        await expect((await openMeetingsDate(page)).locator('.pill-widget .clone-pill')).toContainText('14:30')
+      },
+    )
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a date’s picker left untouched writes nothing at a quit', async () => {
+  const ws = await launchWith(DATED)
+  try {
+    const value = await openMeetingsDate(ws.page)
+    await value.locator('.date-property-trigger').click()
+    await ws.page.getByLabel('Start time').click()
+    const before = workspaceHash(ws.dir)
+    await quitThenOpen(
+      ws,
+      () => {
+        expect(workspaceHash(ws.dir)).toBe(before)
+      },
+      () => Promise.resolve(),
+    )
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a name typed under Other names and quit at once is kept', async () => {
+  const ws = await launchWith(DATED)
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    await editorOf(ws.page, MEETING).click({ button: 'right' })
+    await ws.page.locator('.block-context-menu-item', { hasText: 'Other names…' }).click()
+    await ws.page.getByLabel('Add another name').fill('Standup')
+    await quitThenOpen(
+      ws,
+      () => {
+        expect(workspaceText(ws.dir)).toMatch(/:ALIASES: Standup\n/)
+      },
+      () => Promise.resolve(),
+    )
+  } finally {
+    await ws.close()
   }
 })
