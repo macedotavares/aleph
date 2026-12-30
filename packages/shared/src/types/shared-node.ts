@@ -394,6 +394,8 @@ export type SharingFailure =
   | 'already-shared'
   | 'not-shared'
   | 'not-owner'
+  // The owner asked to leave their own node: an owner stops sharing it.
+  | 'is-owner'
   | 'bad-link'
   | 'already-member'
   // A share of many nodes stopped before it ended, by its status line's Cancel or a quit: nothing changed.

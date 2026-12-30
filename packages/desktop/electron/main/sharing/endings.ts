@@ -2,7 +2,14 @@
 // rules 18 to 20): what the Share window asks of the service to take someone out of a node, and what this computer
 // does when a node is no longer shared with its person.
 //
-// Only the computer that holds the node's key takes someone out, since its key signs the removal (D23).
+// Only the computer that holds the node's key takes someone out, or stops sharing the node, since its key signs the
+// removals (D23). Stopping removes everyone else, with no new key: nothing is written in the room after. The node is
+// the owner's own again at once, where it stood in their outline (`../services/shared-home.ts`), and with `trash` it
+// goes to the Trash in the same write, which is the owner's delete of a node they share (rule 20). A member leaves
+// with a leave their own computer signs, and keeps a copy as someone taken out does.
+//
+// A leave and a stop take effect on this computer at once, whatever the relay does. What the relay is owed is kept
+// in the outbox first (`outbox.ts`), so a line that is down, or a stop of Aleph in between, loses none of it.
 //
 // Someone taken out keeps the node where they opened it, as a copy that stays as it is (rule 19): its rows stay in
 // the index and in its file, the index marks the node `ended`, every change to it is refused
@@ -10,12 +17,19 @@
 // their answer was never in their workspace, and goes whole. The room stays in the index, so each start asks the
 // relay once, and a node shared with them again goes live as one found in the files does (`manifest.ts`).
 
+import { makeMemberRemoval } from '@aleph/identity'
 import type { NetworkAnswer, NetworkFailure, PublicKeyHex } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
-import { markEnded } from './manifest.js'
-import { membersNow, type EndingAction } from './network.js'
+import { moveHomeFromShared } from '../services/shared-home.js'
+import { trashBlock } from '../services/trash.js'
+import { asSharing } from '../services/shared-guard.js'
+import { markEnded, removeManifest } from './manifest.js'
+import { membersNow, timeOver, type EndingAction } from './network.js'
 import { removeNodeFiles } from './node-store.js'
 import type { LiveNode } from './node.js'
+import { Outbox } from './outbox.js'
+import type { RelayClient } from './relay-client.js'
+import type { SharingDeps } from './service-deps.js'
 import { removeMembers } from './removal.js'
 
 /** What the endings need of the service that holds the nodes. */
@@ -30,6 +44,11 @@ export interface EndingsHost {
   /** Tells the windows the index changed, and that what the service shows did. */
   changed: () => void
   note: (what: string, code: string) => void
+  /** What the service was given of the app: the write as no window, the folder and whether this computer writes its files. */
+  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles'>
+  /** The open workspace's folder in app data, and the line to a relay, for what the relay is still owed (`outbox.ts`). */
+  indexDir: () => string | null
+  client: (relay: string) => RelayClient
 }
 
 const refused = (reason: NetworkFailure): NetworkAnswer => ({ ok: false, reason })
@@ -40,7 +59,11 @@ export class Endings {
   /** The nodes being taken off this computer now, so one that ended is handled once. */
   private readonly ending = new Set<string>()
 
-  constructor(private readonly host: EndingsHost) {}
+  private readonly outbox: Outbox
+
+  constructor(private readonly host: EndingsHost) {
+    this.outbox = new Outbox(host)
+  }
 
   /**
    * `node` is no longer shared with this person (`standing.ts`). Called on the node's own line, which the node's
@@ -75,7 +98,90 @@ export class Endings {
 
   /** One thing a window asks, run after the network's other changes (`Network.act`). */
   act(action: EndingAction): Promise<NetworkAnswer> {
-    return this.remove(action)
+    if (action.do === 'remove') return this.remove(action)
+    return action.do === 'leave' ? this.leave(action.node) : this.stop(action.node, action.trash === true)
+  }
+
+  /** This person leaves the node: the leave is signed and kept for the relay, and their copy stays as it is. */
+  private async leave(id: string): Promise<NetworkAnswer> {
+    const node = this.host.nodes().get(id)
+    if (node?.state.stage !== 'open') return refused('not-found')
+    const { actor } = node.host
+    if (node.keys.node !== null || node.state.owner === actor.person) return refused('is-owner')
+    const leave = await actor.leave({ room: node.room, at: timeOver(node, actor.person) })
+    this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
+    await this.keepCopy(node)
+    return { ok: true, node: id }
+  }
+
+  /**
+   * The owner stops sharing the node: a removal for everyone else is signed and kept for the relay, behind whatever
+   * the node still had to send, and the node is the owner's own again. With `trash` it goes to the Trash in that write.
+   */
+  private async stop(id: string, trash: boolean): Promise<NetworkAnswer> {
+    const { host } = this
+    const node = host.nodes().get(id)
+    if (node === undefined) return refused('not-found')
+    const seed = node.keys.node
+    const ctx = host.ctx()
+    if (seed === null || node.state.owner !== node.host.actor.person) return refused('not-owner')
+    if (ctx === null || node.state.stage !== 'open') return refused('failed')
+    const owed = await node.run(() => {
+      const removals = membersNow(node)
+        .filter(({ person }) => person !== node.state.owner)
+        .map(({ person }) => makeMemberRemoval(seed, { person, at: timeOver(node, person) }))
+      // A room the relay never took has nobody in it: there is nothing to tell.
+      return Promise.resolve(node.state.opened ? [...node.state.pending, ...removals] : [])
+    })
+    if (owed === null) return refused('failed')
+    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed })
+    if (!host.release(node)) return refused('failed')
+    // What the windows typed last reaches the index before the rows are the owner's own.
+    await node.stop(true)
+    await this.write(ctx, () => {
+      moveHomeFromShared(ctx, id)
+      if (trash) trashBlock(ctx, id)
+    })
+    removeNodeFiles(node.dir)
+    // Its manifest leaves the folder, where this computer writes the folder's files.
+    const folder = host.deps().folder()
+    if (folder !== null) removeManifest(folder, id, host.deps().writesFiles())
+    host.unused(node.state.relay)
+    host.changed()
+    return { ok: true, node: id }
+  }
+
+  /** `change` as one write of the index, as no window and with the shared node's guard lifted, in its turn of the workspace's write line. */
+  private async write(ctx: Ctx, change: () => void): Promise<void> {
+    const go = (): void => {
+      this.host.deps().asNoWindow(() => {
+        asSharing(ctx.db, () => {
+          ctx.db.transaction(change)()
+        })
+      })
+    }
+    if (ctx.line === undefined) go()
+    else await ctx.line.turn(go)
+  }
+
+  /** How many documents this computer signed still wait for a relay. */
+  owed(): number {
+    return this.outbox.count()
+  }
+
+  /** Sends what a stop of Aleph left waiting, once a workspace is open. */
+  start(): void {
+    this.outbox.start()
+  }
+
+  /** Whether something waits for `relay`. */
+  uses(relay: string): boolean {
+    return this.outbox.uses(relay)
+  }
+
+  /** Whether something waits to be sent to `room`: a leave the relay doesn't hold yet. */
+  owes(room: string): boolean {
+    return this.outbox.owes(room)
   }
 
   /** Takes `person` out of the node: they keep what they hold, and nothing written after reaches them. */

@@ -13,6 +13,7 @@ import {
   joinAnswerCard,
   makeJoinRequest,
   makeProfile,
+  makeMemberLeave,
   makeRelayHello,
   makeWrap,
   openKeyWrap,
@@ -121,6 +122,7 @@ export function testActor(
       return bytes
     },
     wrap: (input) => Promise.resolve(makeWrap(input, device.seed, device.proof)),
+    leave: (input) => Promise.resolve(makeMemberLeave(input, device.seed, device.proof)),
     hello: (input) => Promise.resolve(makeRelayHello(input, device.seed, device.proof)),
     joinRequest: (input) => Promise.resolve(makeJoinRequest(input, device.seed, device.proof)),
     answerCard: (answer) => Promise.resolve(joinAnswerCard(answer, device.seed)),

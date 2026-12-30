@@ -111,7 +111,8 @@ interface Attached {
 const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
 
 /** Whether the windows are shown anything of `attached`: a node, a request to join, or someone this person knows. A workspace with neither tells them nothing as it opens or closes. */
-const shows = (attached: Attached): boolean => attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0
+const shows = (attached: Attached): boolean =>
+  attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0 || endedNodes(attached.db).length > 0
 
 export class SharingService {
   private attached: Attached | null = null
@@ -142,6 +143,9 @@ export class SharingService {
     note: (what, code) => {
       this.note(what, code)
     },
+    deps: () => this.deps,
+    indexDir: () => this.attached?.indexDir ?? null,
+    client: (relay) => this.client(relay),
   })
 
   constructor(private readonly deps: SharingDeps) {
@@ -249,7 +253,8 @@ export class SharingService {
     const kept = new Set(keptNodes(attached.indexDir))
     for (const { node, room, relay } of found) {
       // A node this computer keeps files for is opened from them, or noted when they don't open: it is never joined a second time.
-      if (kept.has(node)) continue
+      // One this person left, whose leave the relay doesn't hold yet, is not asked for again.
+      if (kept.has(node) || this.endings.owes(room)) continue
       attached.found.add(node)
       attached.joins.find(node, room, relay)
     }
@@ -316,6 +321,7 @@ export class SharingService {
     // A node whose share runs now is no leftover of a stop: its share makes it live.
     for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)
     attached.joins.start()
+    this.endings.start()
     return attached
   }
 
@@ -625,6 +631,7 @@ export class SharingService {
       [...(attached?.nodes.values() ?? [])].some((node) => node.state.relay === relay) ||
       attached?.joins.uses(relay) === true ||
       this.sharing.size > 0 ||
+      this.endings.uses(relay) ||
       this.listensTo(relay)
     if (used) return
     this.clients.get(relay)?.client.stop()
@@ -893,6 +900,11 @@ export class SharingService {
     const ctx = this.deps.getCtx()
     if (!ready.ok || ctx?.indexDir !== ready.attached.indexDir) return []
     return awaitedNodes(ctx.db)
+  }
+
+  /** How many documents this computer signed to leave a node, or to stop sharing one, still wait for a relay. */
+  async owed(): Promise<number> {
+    return (await this.ready()).ok ? this.endings.owed() : 0
   }
 
   private liveNode(nodeId: string): LiveNode | null {

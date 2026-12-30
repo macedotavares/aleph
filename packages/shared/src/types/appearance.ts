@@ -40,17 +40,10 @@ function isHue(value: unknown): value is number {
 export function isAppearanceSettings(value: unknown): value is AppearanceSettings {
   if (typeof value !== 'object' || value === null) return false
   const v = value as Record<string, unknown>
-  return (
-    isHue(v.chromeHue) &&
-    isUnitRange(v.chromeSat) &&
-    isUnitRange(v.chromeDepth) &&
-    isHue(v.accentHue) &&
-    isUnitRange(v.accentSat)
-  )
+  return isHue(v.chromeHue) && isUnitRange(v.chromeSat) && isUnitRange(v.chromeDepth) && isHue(v.accentHue) && isUnitRange(v.accentSat)
 }
 
-const isRecord = (raw: unknown): raw is Record<string, unknown> =>
-  raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+const isRecord = (raw: unknown): raw is Record<string, unknown> => raw !== null && typeof raw === 'object' && !Array.isArray(raw)
 
 /**
  * The colours as stored, read safely. A knob the record was saved without
@@ -85,8 +78,7 @@ export function isTextSettings(v: unknown): v is TextSettings {
   if (v === null || typeof v !== 'object') return false
   const s = v as Record<string, unknown>
   return (
-    (s['size'] === 'small' || s['size'] === 'default' || s['size'] === 'large') &&
-    (s['width'] === 'standard' || s['width'] === 'wide' || s['width'] === 'full')
+    (s['size'] === 'small' || s['size'] === 'default' || s['size'] === 'large') && (s['width'] === 'standard' || s['width'] === 'wide' || s['width'] === 'full')
   )
 }
 

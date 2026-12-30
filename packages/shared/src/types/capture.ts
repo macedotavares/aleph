@@ -102,13 +102,7 @@ export function captureDay(day: string): CalendarDate | null {
 export function isPhoneCapture(v: unknown): v is PhoneCapture {
   if (typeof v !== 'object' || v === null) return false
   const c = v as Record<string, unknown>
-  return (
-    c['version'] === 1 &&
-    typeof c['day'] === 'string' &&
-    captureDay(c['day']) !== null &&
-    isCaptureDraft(c['draft']) &&
-    UUID.test(c['draft'].id)
-  )
+  return c['version'] === 1 && typeof c['day'] === 'string' && captureDay(c['day']) !== null && isCaptureDraft(c['draft']) && UUID.test(c['draft'].id)
 }
 
 /** Whether the main process holds the global key: `keys` null when there are none. */
@@ -135,7 +129,39 @@ const NAMED: Record<string, string> = {
   '+': 'Plus',
 }
 
-const SYMBOLS = new Set([')', '!', '@', '#', '$', '%', '^', '&', '*', '(', ':', ';', '<', '=', '>', '?', '_', '-', '.', ',', '/', '~', '`', '{', ']', '[', '|', '\\', '}', '"', "'"])
+const SYMBOLS = new Set([
+  ')',
+  '!',
+  '@',
+  '#',
+  '$',
+  '%',
+  '^',
+  '&',
+  '*',
+  '(',
+  ':',
+  ';',
+  '<',
+  '=',
+  '>',
+  '?',
+  '_',
+  '-',
+  '.',
+  ',',
+  '/',
+  '~',
+  '`',
+  '{',
+  ']',
+  '[',
+  '|',
+  '\\',
+  '}',
+  '"',
+  "'",
+])
 
 /**
  * The Electron accelerator for keys written as the keymap writes them

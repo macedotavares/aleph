@@ -29,12 +29,15 @@
 // Only the computer that writes the folder's files writes a manifest (D11):
 // `writeManifest` asks first, and answers false where another computer writes.
 
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { isRelayUrl, plainInline, type MemberRole, type PublicKeyHex, type SharedEnding, type SharedNodeManifest } from '@aleph/shared'
 import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { readText, writeCopyText } from '../workspace-files.js'
+import { SETTINGS_DIR } from '../workspace-settings.js'
 
 /** A shared node's manifest, by its path under `.aleph/`. */
 const manifestName = (nodeId: string): string => `shared/${nodeId}.json`
@@ -78,6 +81,11 @@ function writeManifest(folder: string, nodeId: string, manifest: SharedNodeManif
     `${JSON.stringify({ v: 1, node: manifest.node, relay: manifest.relay, opened_at: manifest.opened_at }, null, 2)}\n`,
   )
   return true
+}
+
+/** The manifest of a node its owner stopped sharing, removed from `folder` where this computer writes the folder's files. */
+export function removeManifest(folder: string, nodeId: string, writes: boolean): void {
+  if (writes) rmSync(join(folder, SETTINGS_DIR, manifestName(nodeId)), { force: true })
 }
 
 /**

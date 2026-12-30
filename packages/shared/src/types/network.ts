@@ -45,6 +45,14 @@ export type NetworkAction =
   | { do: 'role'; node: string; person: PublicKeyHex; role: MemberRole }
   /** Takes someone out of `node`, for its owner. They keep a copy as it is now, and later changes stop reaching them. */
   | { do: 'remove'; node: string; person: PublicKeyHex }
+  /** Leaves `node`, for a member who isn't its owner. Their copy stays as it is now. */
+  | { do: 'leave'; node: string }
+  /**
+   * Stops sharing `node`, for its owner: everyone else keeps a copy as it is now, and the node is the owner's alone
+   * again. With `trash`, the node goes to the Trash in the same write: the owner's delete of a node they share
+   * (docs/plans/network.md, rule 20).
+   */
+  | { do: 'stop'; node: string; trash?: true }
   /** The word on a node that waits, by its room. The sender hears nothing of a no. */
   | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
   | { do: 'unblock'; person: PublicKeyHex }

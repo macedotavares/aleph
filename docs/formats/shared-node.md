@@ -414,7 +414,9 @@ record when it was stored), `record` (with `n`, `envelope`, `bytes` and `covers`
 checkpoint), `caught-up`, `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A device reads whether its
 person is still a member only after `caught-up`: before it, the log it is replaying may hold a removal that a later
 grant took back. A former member acts on the removal or the leave it is handed, which it checks as any control
-document, and never on `not-allowed` alone. It sends `granted`, with the
+document, and never on `not-allowed` alone. An owner who stops sharing a node puts a removal for every other member
+and no epoch after them: nothing is written in the room again. A device that left a room, or stopped sharing one,
+keeps the documents it signed until the relay answers each, and puts them with no follow. The relay sends `granted`, with the
 `room`, its `node` and its `owner`, to a person's devices for each room whose owner named
 that person a member: after their welcome, and at the wrap for the person's own key to those
 that don't follow the room yet. It is how a node shared with a handle reaches someone who

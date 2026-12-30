@@ -16,11 +16,7 @@ import type { TaskFieldSnapshot } from './task-fields.js'
  * the renderer's. A field whose values are nodes is Free with
  * `:VALUES: nodes` (docs/plans/one-field-type-for-writing.md).
  */
-export type PrimitiveType =
-  | 'free'
-  | 'number'
-  | 'date'
-  | 'boolean'
+export type PrimitiveType = 'free' | 'number' | 'date' | 'boolean'
 
 /**
  * A field's default (FD4): written as its value when a tag that binds it is
@@ -66,11 +62,7 @@ export const FIELDS_KIND = 'fields' satisfies BlockKind
 export const TEMPLATE_KIND = 'template' satisfies BlockKind
 
 /** Kinds that are system containers, never user content. */
-export const CONTAINER_KINDS: readonly BlockKind[] = [
-  OPTIONS_KIND,
-  FIELDS_KIND,
-  TEMPLATE_KIND,
-]
+export const CONTAINER_KINDS: readonly BlockKind[] = [OPTIONS_KIND, FIELDS_KIND, TEMPLATE_KIND]
 
 // View-layer role assigned to a block by `getBlockRole(block, placement,
 // ancestors)`. This is *not* the same as `BlockKind` on the data layer
@@ -116,11 +108,11 @@ export type TaskState = 'todo' | 'done'
 export type ContentKind = 'date' | 'link' | 'number'
 
 export interface Block {
-  id: string           // UUID v4
+  id: string // UUID v4
   content: string
   type: ContentKind | null
   kind: BlockKind | null
-  createdAt: number    // Unix ms
+  createdAt: number // Unix ms
   updatedAt: number
   // Set when this block was created via tag-template seeding. Stores
   // the source tag name. Drives the colored-bullet UI affordance and
@@ -202,7 +194,7 @@ export interface Placement {
   id: string
   blockId: string
   parentId: string | null
-  position: string     // fractional index key (lexicographic string)
+  position: string // fractional index key (lexicographic string)
   createdAt: number
   // True when this placement was created as a *reference* — the user
   // @-mentioned the canonical block here, or drag-cloned it. The writer
@@ -221,7 +213,7 @@ export interface Placement {
 export interface BlockWithPlacement extends HeadingPlace {
   block: Block
   placement: Placement
-  placementCount: number  // outline placements only
+  placementCount: number // outline placements only
   // How many `block_property_values` rows reference this block via
   // `ref_block_id` — i.e. the number of property fields rendering this
   // block as their value. Combined with `placementCount`, gives the total
@@ -349,10 +341,10 @@ export function inverseSectionName(def: { inverseName: string | null; partOf: bo
 }
 
 export interface PropertyDefinition {
-  id: string           // block ID (it's a real block under * Properties)
-  name: string         // block content = human-readable name
-  type: PrimitiveType  // from :TYPE: drawer property
-  multi: boolean       // from :MULTI: drawer property (default true)
+  id: string // block ID (it's a real block under * Properties)
+  name: string // block content = human-readable name
+  type: PrimitiveType // from :TYPE: drawer property
+  multi: boolean // from :MULTI: drawer property (default true)
   /** From `:VALUES:`. Absent in the org file means `freeform`. */
   valuesMode: ValuesMode
   /**
@@ -469,8 +461,8 @@ export interface PropertyDefinitionPatch {
 
 export interface TagSchemaProperty {
   tag: string
-  propertyId: string   // references a PropertyDefinition block ID
-  position: number     // ordering within the tag
+  propertyId: string // references a PropertyDefinition block ID
+  position: number // ordering within the tag
   // Per-tag required flag (Stage 6). When true, applying this tag to a
   // block surfaces the inline required-fields prompt for any of the
   // tag's required properties that don't yet have a value. The same
@@ -1009,9 +1001,9 @@ export interface BlockProperty {
    * gives it a definition.
    */
   propertyId: string | null
-  key: string          // resolved from property definition's name (for display)
-  propertyType: PrimitiveType  // resolved from property definition
-  propertyMulti: boolean       // resolved from property definition
+  key: string // resolved from property definition's name (for display)
+  propertyType: PrimitiveType // resolved from property definition
+  propertyMulti: boolean // resolved from property definition
   // Also resolved from the definition, and carried here for the same reason
   // as the two above: the value editor needs them on every value row, and
   // fetching every definition per row would be one IPC call per value.

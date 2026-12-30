@@ -47,9 +47,7 @@ export interface PropertyTypeCapabilities {
  * agree for every type today; they stay two because the settings they gate
  * are two.
  */
-export const PROPERTY_TYPE_CAPABILITIES: Readonly<
-  Record<PrimitiveType, PropertyTypeCapabilities>
-> = {
+export const PROPERTY_TYPE_CAPABILITIES: Readonly<Record<PrimitiveType, PropertyTypeCapabilities>> = {
   free: { options: true, suggestions: true, nodes: true },
   number: { options: true, suggestions: true, nodes: false },
   // Its value set is part of the type, and it is two.
