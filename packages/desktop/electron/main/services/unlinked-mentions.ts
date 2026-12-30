@@ -6,7 +6,8 @@ import { blankLinkSpans, holdsInOrder, searchWords, type UnlinkedMentions, type 
 import { Buffer } from 'node:buffer'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { requireRow, pluckGet, rawAll } from './sql-rows.js'
+import { requireRow, pluckAll, rawAll, rawGet } from './sql-rows.js'
+import { UNDER_SHARED_SQL, leftOutOfReferences } from './shared-placed.js'
 import { referenceEntries, entryRows, LISTED_MENTION_SQL, placesWindows, type WindowAsked } from './references.js'
 import { searchText } from '../db/search-words.js'
 import { ftsQuote } from './search-match.js'
@@ -80,11 +81,23 @@ function unlinkedPlaces(ctx: Ctx, blockId: string): readonly string[] {
   // page has "Tagged with this" for what carries it, and a field's page
   // "Used by tags" for the tags that bind it.
   if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return []
-  requireRow(pluckGet<string>(ctx.db, 'SELECT content FROM blocks WHERE id = ?', blockId))
+  const [, underShared] = requireRow(rawGet(ctx.db, `SELECT content, ${UNDER_SHARED_SQL} FROM blocks WHERE id = ?`, blockId)) as [string, number]
   const kept = ctx.unlinked?.placesOf(blockId) ?? null
-  if (kept !== null) return kept
+  if (kept !== null) return withoutLeftOut(ctx, kept, leftOutOfReferences(ctx.db, underShared, blockId))
   const rule = mentionMatch(ctx, blockId)
-  return rule === null ? [] : readUnlinked(ctx, blockId, rule).map((e) => e.place)
+  if (rule === null) return []
+  return withoutLeftOut(
+    ctx,
+    readUnlinked(ctx, blockId, rule).map((e) => e.place),
+    leftOutOfReferences(ctx.db, underShared, blockId),
+  )
+}
+
+/** `places` without those of the blocks `leftOut` names, in their order. A kept list holds them, so each read leaves them out. */
+function withoutLeftOut(ctx: Ctx, places: readonly string[], leftOut: ReadonlySet<string>): readonly string[] {
+  if (leftOut.size === 0) return places
+  const gone = new Set(pluckAll<string>(ctx.db, 'SELECT id FROM placements WHERE block_id IN (SELECT value FROM json_each(?))', JSON.stringify([...leftOut])))
+  return places.filter((place) => !gone.has(place))
 }
 
 /**

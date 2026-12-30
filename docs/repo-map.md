@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2504, most imported first.
+Showing 60 of 2508, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 189 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 188 files
@@ -223,7 +223,7 @@ Showing 60 of 2504, most imported first.
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 17 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
-- `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
+- `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files

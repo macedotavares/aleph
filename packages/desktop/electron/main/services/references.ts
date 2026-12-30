@@ -1,6 +1,8 @@
 // References: where a node is cloned, mentioned and named as a value, its
 // inverse relations, and each list's windows of entries
-// (docs/plans/split-placements.md, seam 7).
+// (docs/plans/split-placements.md, seam 7). No list here holds or counts a row
+// of a node someone else shared that the person hasn't placed
+// (`leftOutOfReferences`, `./shared-placed.ts`).
 
 import {
   MADE_HERE,
@@ -24,7 +26,8 @@ import {
   present,
 } from '@aleph/shared'
 import { canonicalPlaces, namedSections, holdersOf, fieldGroups } from './holders.js'
-import { toBlock, toPlacement, type Ctx, type BlockRow } from './context.js'
+import { UNDER_SHARED_SQL, leftOutOfReferences } from './shared-placed.js'
+import { toBlock, toPlacement, type Ctx, type BlockRow, type HolderEntry } from './context.js'
 import { rawAll, pluckGet, pluckAll, countOr, rawGet } from './sql-rows.js'
 import { completeRows, PROPERTY_HOMES_SQL } from './complete-rows.js'
 import { buildAncestorPaths, pathParentId, pickCanonicalPlacement } from './ancestor-paths.js'
@@ -191,13 +194,37 @@ export function placesWindows(ctx: Ctx, places: readonly string[], windows: read
   })
 }
 
-/** Windows of a list held as its entries' holders, in order: each window's holders placed (`canonicalPlaces`) and their rows built for it alone. */
-function holderWindows(ctx: Ctx, holders: readonly string[], windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
-  return windows.map(([start, count]) => {
-    const from = Math.max(0, Math.min(Math.floor(start), holders.length))
-    const page = holders.slice(from, from + Math.max(0, Math.floor(count)))
-    return { length: holders.length, start: from, rows: referenceEntries(ctx, entryRows(ctx, canonicalPlaces(ctx, page))) }
-  })
+/**
+ * A node's holders as References lists them, placed by `read`: read as they
+ * stand and, where a place read says something stands under the Shared node,
+ * again without the rows left out.
+ */
+function listedHolders<T extends { underShared: boolean }>(ctx: Ctx, nodeId: string, read: (holders: readonly HolderEntry[]) => T[]): T[] {
+  const holders = holdersOf(ctx, nodeId)
+  const placed = read(holders)
+  if (!placed.some((p) => p.underShared)) return placed
+  const leftOut = leftOutOfReferences(ctx.db, true, nodeId)
+  return leftOut.size === 0 ? placed : read(holders.filter((e) => !leftOut.has(e.holder)))
+}
+
+/**
+ * Windows of a list of holders, the one `of` picks from a node's holders, in
+ * order: each window's holders placed (`canonicalPlaces`) and their rows built
+ * for it alone.
+ */
+function holderWindows(
+  ctx: Ctx,
+  nodeId: string,
+  of: (holders: readonly HolderEntry[]) => readonly string[],
+  windows: readonly WindowAsked[],
+): Array<ListWindow<ReferenceEntry>> {
+  return listedHolders(ctx, nodeId, (entries) => {
+    const holders = of(entries)
+    return windows.map(([start, count]) => {
+      const from = Math.max(0, Math.min(Math.floor(start), holders.length))
+      return { length: holders.length, start: from, ...canonicalPlaces(ctx, holders.slice(from, from + Math.max(0, Math.floor(count)))) }
+    })
+  }).map(({ length, start, places }) => ({ length, start, rows: referenceEntries(ctx, entryRows(ctx, places)) }))
 }
 
 /**
@@ -209,10 +236,12 @@ function holderWindows(ctx: Ctx, holders: readonly string[], windows: readonly W
  * EA10).
  */
 export function getInverseRelations(ctx: Ctx, blockId: string, limit: number = LIST_FIRST_WINDOW, withMade = false): InverseRelation[] {
-  const sections: InverseRelation[] = namedSections(holdersOf(ctx, blockId)).map(({ name, propertyIds, holders }) => ({
+  const sections: InverseRelation[] = listedHolders(ctx, blockId, (entries) =>
+    namedSections(entries).map((section) => ({ section, ...canonicalPlaces(ctx, section.holders.slice(0, limit)) })),
+  ).map(({ section: { name, propertyIds, holders }, places }) => ({
     name,
     propertyIds,
-    entries: referenceEntries(ctx, entryRows(ctx, canonicalPlaces(ctx, holders.slice(0, limit)))),
+    entries: referenceEntries(ctx, entryRows(ctx, places)),
     total: holders.length,
   }))
   // On a place's own page, the notes made there come first (docs/plans/map-section.md, part 2).
@@ -225,8 +254,12 @@ export function getInverseRelations(ctx: Ctx, blockId: string, limit: number = L
   ]
 }
 
-/** "Mentioned in": each place of a block whose text links to the block, as its count reads them (EA5). */
-function mentionsSql(): string {
+/**
+ * "Mentioned in": each place of a block whose text links to the block, as its
+ * count reads them (EA5). `without` adds the condition that the block is none
+ * of those bound as a JSON list, the rows References leave out.
+ */
+function mentionsSql(without = false): string {
   // The links come first (CROSS JOIN keeps that order): ordered by when each
   // changed, SQLite would rather walk every block in that order and look
   // each up. Different blocks only: clones (which share block_id and
@@ -241,22 +274,38 @@ function mentionsSql(): string {
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND ${notCode('b')}
-         AND ${LISTED_MENTION_SQL}`
+         AND ${LISTED_MENTION_SQL}${without ? ' AND b.id NOT IN (SELECT value FROM json_each(?))' : ''}`
 }
 
-/** "Mentioned in" from `offset`, newest edit first, `limit` of them, and how many it lists: a window in SQL (EA10). */
-function mentionsPage(ctx: Ctx, blockId: string, offset: number, limit: number, counted?: number): { rows: MentionRow[]; total: number } {
-  const total = counted ?? pluckGet<number>(ctx.db, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
+/** "Mentioned in" of a block: its statements' clause and what it binds, how many it lists and the rows left out of it. */
+interface Mentions {
+  sql: string
+  binds: string[]
+  total: number
+  leftOut: ReadonlySet<string>
+}
+
+/** `blockId`'s mentions, counted: one statement, and two more where the person holds a node they haven't placed. */
+function mentionsOf(ctx: Ctx, blockId: string): Mentions {
+  const [all, underShared] = rawGet(ctx.db, `SELECT (SELECT COUNT(*) ${mentionsSql()}), ${UNDER_SHARED_SQL}`, blockId, blockId) as [number, number]
+  const leftOut = leftOutOfReferences(ctx.db, underShared, blockId)
+  if (leftOut.size === 0) return { sql: mentionsSql(), binds: [blockId, blockId], total: all, leftOut }
+  const sql = mentionsSql(true)
+  const binds = [blockId, blockId, JSON.stringify([...leftOut])]
+  return { sql, binds, total: pluckGet<number>(ctx.db, `SELECT COUNT(*) ${sql}`, ...binds) ?? 0, leftOut }
+}
+
+/** "Mentioned in" from `offset`, newest edit first, `limit` of them: a window in SQL (EA10). */
+function mentionsPage(ctx: Ctx, { sql, binds, total }: Mentions, offset: number, limit: number): MentionRow[] {
   const from = Math.max(0, Math.min(Math.floor(offset), total))
   const places = pluckAll<string>(
     ctx.db,
-    `SELECT p.id ${mentionsSql()} ORDER BY b.updated_at DESC, b.id DESC, p.id LIMIT ? OFFSET ?`,
-    blockId,
-    blockId,
+    `SELECT p.id ${sql} ORDER BY b.updated_at DESC, b.id DESC, p.id LIMIT ? OFFSET ?`,
+    ...binds,
     Math.max(0, Math.floor(limit)),
     from,
   )
-  return { rows: entryRows(ctx, places), total }
+  return entryRows(ctx, places)
 }
 
 export function getBlockReferences(
@@ -271,8 +320,11 @@ export function getBlockReferences(
   currentParentId: string | null,
 ): BlockReferences {
   // --- 1. Mentions: every place of a block whose text links to it, the
-  // page asked for read in SQL (EA10). ---
-  const mentions = mentionsPage(ctx, blockId, mentionsOffset, mentionsLimit)
+  // page asked for read in SQL (EA10). Its count says which rows every list
+  // below leaves out. ---
+  const mentions = mentionsOf(ctx, blockId)
+  const { leftOut } = mentions
+  const mentionRows = mentionsPage(ctx, mentions, mentionsOffset, mentionsLimit)
 
   // --- 2. Clones: every other placement of this same block, surfaced
   // as the *parent* it lives under (not the clone itself, which the
@@ -312,6 +364,8 @@ export function getBlockReferences(
           // Nor, for a property, the Properties anchor or a tag's Fields, Options
           // or Template: "Used by tags" lists those.
           .filter((pid) => pid === null || !fieldsParents.has(pid))
+          // Nor a row of a node someone else shared that isn't placed.
+          .filter((pid) => pid === null || !leftOut.has(pid))
 
   // Dedup parent ids while preserving order.
   const seenParents = new Set<string>()
@@ -376,8 +430,9 @@ export function getBlockReferences(
   // (docs/plans/datetime.md, DT1). The holders of a field with an inverse
   // name are listed in its section under the block's Properties
   // (`getInverseRelations`), not here.
-  const propGroups = fieldGroups(holdersOf(ctx, blockId))
-  const propPages = propGroups.map(({ holders }) => entryRows(ctx, canonicalPlaces(ctx, paginate(holders, propertyOffset, propertyLimit))))
+  const holders = holdersOf(ctx, blockId)
+  const propGroups = fieldGroups(leftOut.size === 0 ? holders : holders.filter((e) => !leftOut.has(e.holder)))
+  const propPages = propGroups.map(({ holders }) => entryRows(ctx, canonicalPlaces(ctx, paginate(holders, propertyOffset, propertyLimit)).places))
 
   // --- 5. Build ancestor paths for all paginated results.
   // Mentions and property entries breadcrumb to their placement.parentId.
@@ -386,7 +441,7 @@ export function getBlockReferences(
   // an OutlineItem below the breadcrumb. A Library entry or a pin there
   // starts the path where the node lives instead (`pathParentId`).
   const allParentIds: Array<string | null> = [
-    ...mentions.rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
+    ...mentionRows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
     ...parentsPage.map((p) => pathParentId(ctx, p.parent.block.id, p.grandparentId)),
     ...propPages.flatMap((rows) => rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId))),
   ]
@@ -406,7 +461,7 @@ export function getBlockReferences(
     }
   }
 
-  const mentionedIn: ReferenceEntry[] = mentions.rows.map((r) => toRefEntry(r, ancestorMap))
+  const mentionedIn: ReferenceEntry[] = mentionRows.map((r) => toRefEntry(r, ancestorMap))
 
   const clonedIn: ClonedInEntry[] = parentsPage.map((p) => {
     const gid = pathParentId(ctx, p.parent.block.id, p.grandparentId)
@@ -450,20 +505,25 @@ export function getBlockReferences(
     blockId,
   ).map(tagEntry)
 
+  /** `rows`, each led by its block's id, without the rows left out. */
+  const listed = (rows: unknown[][]): unknown[][] => (leftOut.size === 0 ? rows : rows.filter((r) => !leftOut.has(r[0] as string)))
+
   // --- 7b. The nodes holding this property ad hoc, each at its first place outside the Library ---
   const heldBy = referenceEntries(
     ctx,
-    rawAll(
-      ctx.db,
-      'SELECT b.id, b.content, b.type, b.kind, b.created_at, b.updated_at, ' +
-        '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference ' +
-        'FROM block_properties bp JOIN blocks b ON b.id = bp.block_id ' +
-        'JOIN placements pl ON pl.id = (SELECT p.id FROM placements p WHERE p.block_id = b.id ORDER BY p.parent_id = ?, p.created_at LIMIT 1) ' +
-        "WHERE bp.property_id = ? AND bp.source = 'adhoc' AND b.id NOT IN (SELECT block_id FROM trash) " +
-        'AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id) ' +
-        'ORDER BY b.content COLLATE NOCASE',
-      LIBRARY_BLOCK_ID,
-      blockId,
+    listed(
+      rawAll(
+        ctx.db,
+        'SELECT b.id, b.content, b.type, b.kind, b.created_at, b.updated_at, ' +
+          '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference ' +
+          'FROM block_properties bp JOIN blocks b ON b.id = bp.block_id ' +
+          'JOIN placements pl ON pl.id = (SELECT p.id FROM placements p WHERE p.block_id = b.id ORDER BY p.parent_id = ?, p.created_at LIMIT 1) ' +
+          "WHERE bp.property_id = ? AND bp.source = 'adhoc' AND b.id NOT IN (SELECT block_id FROM trash) " +
+          'AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id) ' +
+          'ORDER BY b.content COLLATE NOCASE',
+        LIBRARY_BLOCK_ID,
+        blockId,
+      ),
     ).map((r) => ({ ...blockAndPlaceOf(r), placementCount: 1, referenceCount: 0 })),
   )
 
@@ -499,7 +559,8 @@ export function getBlockReferences(
       const pb = placeOf(b)
       return pa.page - pb.page || (pa.top ?? 0) - (pb.top ?? 0)
     })
-  const entriesOf = (rows: unknown[][]): ReferenceEntry[] => {
+  const entriesOf = (all: unknown[][]): ReferenceEntry[] => {
+    const rows = listed(all)
     const ancestorsOf = buildAncestorPaths(
       ctx,
       rows.map((r) => r[8] as string | null),
@@ -606,19 +667,21 @@ export function getBlockReferences(
 
 /** "Mentioned in"'s windows, each its entries from its start, with the list's length. */
 export function readMentionsWindows(ctx: Ctx, blockId: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
-  const total = pluckGet<number>(ctx.db, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
-  return windows.map(([start, count]) => {
-    const { rows } = mentionsPage(ctx, blockId, start, count, total)
-    return { length: total, start: Math.max(0, Math.min(Math.floor(start), total)), rows: referenceEntries(ctx, rows) }
-  })
+  const mentions = mentionsOf(ctx, blockId)
+  const { total } = mentions
+  return windows.map(([start, count]) => ({
+    length: total,
+    start: Math.max(0, Math.min(Math.floor(start), total)),
+    rows: referenceEntries(ctx, mentionsPage(ctx, mentions, start, count)),
+  }))
 }
 
 /** "Appears as" the field named `name`, by window. */
 export function readFieldWindows(ctx: Ctx, blockId: string, name: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
-  return holderWindows(ctx, fieldGroups(holdersOf(ctx, blockId)).find((group) => group.name === name)?.holders ?? [], windows)
+  return holderWindows(ctx, blockId, (holders) => fieldGroups(holders).find((group) => group.name === name)?.holders ?? [], windows)
 }
 
 /** A named section of `blockId`, by window: none when it has no such section. */
 export function readNamedWindows(ctx: Ctx, blockId: string, name: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
-  return holderWindows(ctx, namedSections(holdersOf(ctx, blockId)).find((section) => section.name === name)?.holders ?? [], windows)
+  return holderWindows(ctx, blockId, (holders) => namedSections(holders).find((section) => section.name === name)?.holders ?? [], windows)
 }

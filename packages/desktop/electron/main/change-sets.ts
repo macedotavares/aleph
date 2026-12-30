@@ -447,14 +447,21 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
   )
 
   // A mention counts once for each place of the block that makes it, and
-  // none from a code block's text.
+  // none from a code block's text. A place made, moved or taken may place or
+  // unplace a node someone else shared, whose rows References lists only while
+  // it is placed (`services/shared-placed.ts`): what they link to and hold as
+  // rows is named too, in a workspace that has such a node.
   add(
     refs,
-    lookup(db, `SELECT target FROM block_links WHERE source_kind = 'block' AND kind = 'id' AND source_id ${IN}`, [
-      ...get('place'),
-      ...get('kind'),
-      ...trashed,
-    ]),
+    lookup(
+      db,
+      `SELECT target FROM block_links WHERE source_kind = 'block' AND kind = 'id' AND source_id ${IN}
+       UNION SELECT l.target FROM shared_rooms r CROSS JOIN shared_blocks s ON s.node_id = r.node_id
+         CROSS JOIN block_links l ON l.source_id = s.block_id AND l.source_kind = 'block' WHERE r.theirs = 1
+       UNION SELECT p.block_id FROM shared_rooms r CROSS JOIN shared_blocks s ON s.node_id = r.node_id
+         CROSS JOIN placements p ON p.parent_id = s.block_id WHERE r.theirs = 1`,
+      [...get('place'), ...get('kind'), ...trashed],
+    ),
   )
 
   // A stand-in's places are its target's places (`batchPlaceCounts`).

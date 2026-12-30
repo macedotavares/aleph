@@ -44,12 +44,15 @@ import { renderFolder } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { manifestChanges } from '../sharing/manifest.js'
 import { createBlock, updateBlock } from './block-edits.js'
+import { getReferenceCount } from './block-reads.js'
+import { referenceParts } from './complete-rows.js'
 import type { Ctx, WriteSteps } from './context.js'
 import { getChildren } from './child-rows.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { getPinnedBlocks, pinBlock } from './favorites.js'
 import { settleGraph } from './graph-kept.js'
 import { applyOutlineEdit, outlineEditSteps } from './outline-edit.js'
+import { getBlockReferences, getInverseRelations } from './references.js'
 import { pasteRows, pasteRowsSteps } from './paste-rows.js'
 import { createPlacement, removePlacement } from './placement-edits.js'
 import { positionAfterLast } from './positions.js'
@@ -57,6 +60,7 @@ import { asSharing } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
 import { addTagToBlocks, addTagToBlocksSteps, removeTagFromBlocks } from './tag-edits.js'
 import { restoreBlocks, trashBlocks } from './trash.js'
+import { getUnlinkedMentions } from './unlinked-mentions.js'
 import { WriteLine, type WriteLineHooks } from './write-line.js'
 
 const ZONE = hostTimeZone()
@@ -479,6 +483,20 @@ describe('what placing costs a read, and a member’s delete', () => {
     expect(await asked(() => getPinnedBlocks(ctx))).toEqual({ named: 1, whole: 1, theirs: 0 })
     expect(await asked(() => getChildren(ctx, SHARED_BLOCK_ID))).toEqual({ named: 1, whole: 1, theirs: 0 })
     expect(await asked(() => getChildren(ctx, HOME_BLOCK_ID))).toEqual({ named: 0, whole: 0, theirs: 0 })
+  }, 120_000)
+
+  it('in a workspace that shares nothing, a node’s References and its counts ask the shared tables nothing', async () => {
+    const ctx = workspace(100, false)
+    updateBlock(ctx, row(2), `Row 2, see [[id:${row(1)}][Row 1]]`, null)
+    for (const read of [
+      () => getBlockReferences(ctx, row(1), 50, 0, 50, 0, 50, 0, HOME_BLOCK_ID),
+      () => getInverseRelations(ctx, row(1)),
+      () => getUnlinkedMentions(ctx, row(1), 50, 0),
+      () => getReferenceCount(ctx, row(1)),
+      () => referenceParts(ctx, row(1)),
+    ]) {
+      expect(await asked(read)).toEqual({ named: 0, whole: 0, theirs: 0 })
+    }
   }, 120_000)
 
   it('delete_rendering of a member’s last place reads as many statements for a node of 100 rows as for one of 1,000', async () => {

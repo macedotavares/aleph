@@ -43,6 +43,7 @@ import { ColumnsBuilder, rowHash, type KeptList, type ListColumns, type RowHash 
 import { ANCESTOR_LEVELS, listLength, liveCell, nodeKind, readAncestor } from './formula-world.js'
 import { READ_FIELD, VALUE_BLOCKS_MENTIONING_SQL } from './node-places.js'
 import { LISTED_MENTION_SQL } from './references.js'
+import { UNDER_SHARED_SQL, leftOutOfReferences } from './shared-placed.js'
 
 /** A node of a list as its read gives it: its block, its block's rowid, its text and kind. */
 type Row = [id: string, rowid: number, content: string, kind: string | null]
@@ -80,8 +81,15 @@ const holding = (only: string): string =>
   `UNION ALL ${HOLDER} (SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})) held ` +
   `CROSS JOIN block_property_values v ON v.id = held.id ${HELD}${only}`
 
-const REFS = `${MENTIONING} UNION ALL ${holding('')} ORDER BY 2`
-const REFS_BY_FIELD = `${holding(' AND bp.property_id = ?')} ORDER BY 2`
+/**
+ * The last arm of `refs:`: one row, sorted first by its block order of -1,
+ * where something stands under the Shared node, so that rows of a node someone
+ * else shared may have to be left out, as References leaves them out.
+ */
+const UNDER_SHARED = `UNION ALL SELECT '', -1, '', NULL, 0 WHERE ${UNDER_SHARED_SQL}`
+
+const REFS = `${MENTIONING} UNION ALL ${holding('')} ${UNDER_SHARED} ORDER BY 2`
+const REFS_BY_FIELD = `${holding(' AND bp.property_id = ?')} ${UNDER_SHARED} ORDER BY 2`
 
 /** A node's values, each with its field read. */
 const VALUES_OF = `FROM block_properties bp CROSS JOIN block_property_values v ON v.property_id = bp.id`
@@ -226,9 +234,12 @@ function rowsAbove(db: Database, node: string): Row[] {
 
 /** The nodes that name a node, or the nodes it links to, read by one statement: those in the list as rows, and those waiting. */
 function reachedBy(db: Database, x: string, field: string | undefined, links: boolean): { rows: Row[]; waits: string[] } {
-  const all = (sql: string, ...binds: string[]) => parted(statement(db, sql, { raw: true }).all(...binds) as Reached[])
-  if (links) return all(LINKS, x, x, x, x, x, x)
-  return field === undefined ? all(REFS, x, x, x, x, x) : all(REFS_BY_FIELD, x, field, x, x, field)
+  const all = (sql: string, ...binds: string[]) => statement(db, sql, { raw: true }).all(...binds) as Reached[]
+  if (links) return parted(all(LINKS, x, x, x, x, x, x))
+  const read = field === undefined ? all(REFS, x, x, x, x, x) : all(REFS_BY_FIELD, x, field, x, x, field)
+  if (read[0]?.[1] !== -1) return parted(read)
+  const leftOut = leftOutOfReferences(db, true, x)
+  return parted(read.slice(1).filter(([id]) => !leftOut.has(id)))
 }
 
 /** A node's places, the nodes under it or those above it: by one statement, or one a level; null under a node that holds more than `upTo` nodes. */

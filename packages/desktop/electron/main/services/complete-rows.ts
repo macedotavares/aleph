@@ -1,6 +1,8 @@
 // A row's facts in a batch: its mentions, its unlisted places, its tags'
 // carriers, whether it is a clone, and the rows a list gets back whole
-// (docs/plans/split-placements.md, seam 5).
+// (docs/plans/split-placements.md, seam 5). No count here takes a row of a
+// node someone else shared that the person hasn't placed
+// (`./shared-placed.ts`).
 
 import {
   LIBRARY_BLOCK_ID,
@@ -15,7 +17,8 @@ import {
 import { FIELDS_KIND, OPTIONS_KIND, SHARED_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { builtSql, toBlock, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { countOr, rawAll } from './sql-rows.js'
+import { countOr, rawAll, rawGet } from './sql-rows.js'
+import { UNDER_SHARED_SQL, leavesOut, leftOutOfReferences, unplacedRows } from './shared-placed.js'
 import { notCode } from './code-blocks.js'
 import { batchPlaceCounts, cloneRule, linkOnlyRow, type PlaceCount } from './clone-rule.js'
 import { tagCarrierCounts } from './kept-counts.js'
@@ -51,10 +54,23 @@ export function splitTags(csv: string | null): string[] {
  * text counts one for its (non-trashed) holder, matching "Appears as".
  */
 export function countBlockMentions(ctx: Ctx, blockId: string): number {
-  return countOr(
-    ctx.db,
-    0,
-    `SELECT (SELECT COALESCE(SUM(MAX(1, n)), 0) FROM (
+  const binds = [LIBRARY_BLOCK_ID, blockId, blockId, blockId, blockId]
+  const [all, underShared] = rawGet(ctx.db, `SELECT ${mentionCountSql(false)}, ${UNDER_SHARED_SQL}`, ...binds) as [number, number]
+  const leftOut = leftOutOfReferences(ctx.db, underShared, blockId)
+  if (leftOut.size === 0) return all
+  const without = JSON.stringify([...leftOut])
+  return countOr(ctx.db, 0, `SELECT ${mentionCountSql(true)}`, LIBRARY_BLOCK_ID, blockId, blockId, without, blockId, blockId, without)
+}
+
+/**
+ * `countBlockMentions`' two counts as one expression: of the linking blocks'
+ * places, and of the values holding a pill. `without` adds to each the
+ * condition that the row is none of those bound as a JSON list, the rows
+ * References leave out.
+ */
+function mentionCountSql(without: boolean): string {
+  const none = (row: string): string => (without ? ` AND ${row} NOT IN (SELECT value FROM json_each(?))` : '')
+  return `(SELECT COALESCE(SUM(MAX(1, n)), 0) FROM (
          SELECT SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END) AS n
          FROM block_links l
          JOIN blocks b ON b.id = l.source_id
@@ -62,18 +78,12 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
          WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
-         AND ${notCode('b')}
+         AND ${notCode('b')}${none('b.id')}
          GROUP BY b.id))
        + (SELECT COUNT(*) FROM (${VALUE_BLOCKS_MENTIONING_SQL}) vm
          CROSS JOIN block_property_values bpv ON bpv.ref_block_id = vm.source_id
          JOIN block_properties bp ON bp.id = bpv.property_id
-         WHERE bp.block_id NOT IN (SELECT block_id FROM trash))`,
-    LIBRARY_BLOCK_ID,
-    blockId,
-    blockId,
-    blockId,
-    blockId,
-  )
+         WHERE bp.block_id NOT IN (SELECT block_id FROM trash)${none('bp.block_id')})`
 }
 
 /**
@@ -89,30 +99,64 @@ export const PROPERTY_HOMES_SQL = `(block_id IN (SELECT id FROM property_definit
     OR parent_id IN (SELECT id FROM blocks WHERE kind IN ('${FIELDS_KIND}', '${OPTIONS_KIND}', '${TEMPLATE_KIND}'))))`
 
 /**
- * How many of each block's placements References never lists: its Library
- * entry, which filing makes and the user never placed
+ * How many of each block's places References never lists: its Library entry,
+ * which filing makes and the user never placed
  * (docs/plans/library-home-clones.md, D3), its pin under Favorites, a
- * bookmark the sidebar draws, and a shared node's home under Shared, which
- * sharing or joining makes (docs/plans/shared-node.md, D8). A reference count
- * takes them out, so it counts what the list shows (`cloneParentIds`,
+ * bookmark the sidebar draws, a shared node's home under Shared, which
+ * sharing or joining makes (docs/plans/shared-node.md, D8), and a row or a
+ * field of an unplaced node someone else shared. A reference count takes
+ * them out, so it counts what the list shows (`cloneParentIds`,
  * ./references.ts): a pinned search node on Home read "1" over an empty
  * References panel, and so did every shared node (backlog #2194).
  */
 export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<string, number> {
-  const out = new Map<string, number>()
+  return new Map([...unlistedPlaces(ctx, blockIds)].map(([id, { places, fields }]) => [id, places + fields]))
+}
+
+/** `batchUnlistedPlacements`, its rows apart from its fields. */
+function unlistedPlaces(ctx: Ctx, blockIds: string[]): Map<string, { places: number; fields: number }> {
+  const out = new Map<string, { places: number; fields: number }>()
   if (blockIds.length === 0) return out
+  const of = (id: string): { places: number; fields: number } => {
+    const held = out.get(id) ?? { places: 0, fields: 0 }
+    out.set(id, held)
+    return held
+  }
   // The ids as one parameter: SQLite takes 32,766, and a list can hold
-  // more rows (E18, docs/efficiency-audit.md).
+  // more rows (E18, docs/efficiency-audit.md). A last row with no block says
+  // something stands under the Shared node.
+  let underShared = false
   for (const [id, n] of rawAll(
     ctx.db,
     `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
-       WHERE parent_id IN (?, ?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
+       WHERE parent_id IN (?, ?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id
+     UNION ALL SELECT NULL, 0 WHERE ${UNDER_SHARED_SQL}`,
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
     SHARED_BLOCK_ID,
     JSON.stringify(blockIds),
   )) {
-    out.set(id as string, Number(n))
+    if (id === null) underShared = true
+    else of(id as string).places += Number(n)
+  }
+  if (!underShared) return out
+  const rows = unplacedRows(ctx.db)
+  if (rows.size === 0) return out
+  const theirs = JSON.stringify([...rows.keys()])
+  const asked = JSON.stringify([...new Set(blockIds)])
+  for (const [target, row, field] of rawAll(
+    ctx.db,
+    `SELECT block_id, parent_id, 0 FROM placements
+       WHERE parent_id IN (SELECT value FROM json_each(?)) AND block_id IN (SELECT value FROM json_each(?))
+     UNION ALL SELECT v.ref_block_id, bp.block_id, 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
+       WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IN (SELECT value FROM json_each(?))`,
+    theirs,
+    asked,
+    theirs,
+    asked,
+  ) as Array<[string, string, number]>) {
+    if (!leavesOut(rows, row, target)) continue
+    of(target)[field === 1 ? 'fields' : 'places'] += 1
   }
   return out
 }
@@ -392,9 +436,12 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
   const targets = JSON.stringify(blockIds)
   // Each block that links to a target, by its places outside the Library
   // (one at least), and a value's block by the values that hold it.
+  // Each row names the row of the outline that links, a block or the holder
+  // of a value, and a last one with no target says something stands under
+  // the Shared node.
   const rows = rawAll(
     ctx.db,
-    `SELECT l.target, MAX(1, SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END)) AS placement_count
+    `SELECT l.target, MAX(1, SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END)) AS placement_count, b.id
        FROM block_links l
        JOIN blocks b ON b.id = l.source_id
        JOIN placements p ON p.block_id = b.id
@@ -404,7 +451,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
        AND ${notCode('b')}
        GROUP BY l.target, b.id
      UNION ALL
-     SELECT l.target, COUNT(bpv.id)
+     SELECT l.target, COUNT(bpv.id), bp.block_id
        FROM block_links l
        JOIN blocks b ON b.id = l.source_id
        JOIN block_property_values bpv ON bpv.ref_block_id = b.id
@@ -414,13 +461,15 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
        AND b.id NOT IN (SELECT block_id FROM trash)
        AND bp.block_id NOT IN (SELECT block_id FROM trash)
        AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = b.id)
-       GROUP BY l.target, b.id`,
+       GROUP BY l.target, b.id, bp.block_id
+     UNION ALL SELECT NULL, 0, NULL WHERE ${UNDER_SHARED_SQL}`,
     LIBRARY_BLOCK_ID,
     targets,
     targets,
-  )
-  for (const raw of rows) {
-    const [target, placementCount] = raw as [string, number]
+  ) as Array<[string | null, number, string]>
+  const theirs = rows.some(([target]) => target === null) ? unplacedRows(ctx.db) : null
+  for (const [target, placementCount, row] of rows) {
+    if (target === null || (theirs !== null && leavesOut(theirs, row, target))) continue
     counts.set(target, (counts.get(target) ?? 0) + placementCount)
   }
   return counts
@@ -434,10 +483,11 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
  */
 export function referenceParts(ctx: Ctx, blockId: string): ReferenceParts {
   const placements = countOr(ctx.db, 0, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', blockId)
+  const unlisted = unlistedPlaces(ctx, [blockId]).get(blockId)
   return {
-    places: placements - (batchUnlistedPlacements(ctx, [blockId]).get(blockId) ?? 0),
+    places: placements - (unlisted?.places ?? 0),
     links: batchCountBlockMentions(ctx, [blockId]).get(blockId) ?? 0,
-    fields: fieldCount(ctx.db, blockId),
+    fields: fieldCount(ctx.db, blockId) - (unlisted?.fields ?? 0),
     tagged: batchTaggedCounts(ctx, [blockId]).get(blockId) ?? 0,
   }
 }

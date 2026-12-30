@@ -186,7 +186,7 @@ function byTag(listed: readonly Listed[]): Array<{ tag: string | null; ids: stri
 
 /** The rows of `ids`, each as a list's entry at its own place, in their order. */
 function entriesOf(ctx: Ctx, ids: readonly string[]): ReferenceEntry[] {
-  return placementEntries(ctx, canonicalPlaces(ctx, ids))
+  return placementEntries(ctx, canonicalPlaces(ctx, ids).places)
 }
 
 /** Each tag's group with its first rows, all the groups' rows read together. */

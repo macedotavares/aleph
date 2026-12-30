@@ -18,6 +18,7 @@ import { calendarDayDate } from './calendar-blocks.js'
 import type { Ctx, HolderEntry } from './context.js'
 import { DATE_VALUES_COVERING_DAY_SQL } from './date-values.js'
 import { CANONICAL_ORDER, HOLDER_VALUES_SQL, holderOtherValuesSql, holderValuesAmongSql } from './node-places.js'
+import { UNDER_SHARED_SQL } from './shared-placed.js'
 import { sectionsByField } from './tag-field-settings.js'
 import { present } from '@aleph/shared'
 
@@ -171,23 +172,24 @@ export function namedSections(entries: readonly HolderEntry[]): Array<{ name: st
  * Each holder's canonical place (`CANONICAL_ORDER`), in the order given, a
  * holder given twice placed twice: the rows of a window, picked for it alone
  * in one statement, a lookup a holder (decision 5: 2.5 to 2.9 ms per 100
- * rows at any size). A holder with no place left since is left out.
+ * rows at any size). A holder with no place left since is left out. The same
+ * statement says whether anything stands under the Shared node
+ * (`UNDER_SHARED_SQL`), false where no holder was asked about.
  */
-export function canonicalPlaces(ctx: Ctx, holderIds: readonly string[]): string[] {
-  if (holderIds.length === 0) return []
-  const placed = new Map(
-    statement(
-      ctx.db,
-      `SELECT j.value, (SELECT id FROM placements WHERE block_id = j.value ORDER BY ${CANONICAL_ORDER} LIMIT 1) FROM json_each(?) j`,
-      { raw: true },
-    ).all(JSON.stringify([...new Set(holderIds)])) as Array<[string, string | null]>,
-  )
-  const out: string[] = []
+export function canonicalPlaces(ctx: Ctx, holderIds: readonly string[]): { places: string[]; underShared: boolean } {
+  if (holderIds.length === 0) return { places: [], underShared: false }
+  const rows = statement(
+    ctx.db,
+    `SELECT j.value, (SELECT id FROM placements WHERE block_id = j.value ORDER BY ${CANONICAL_ORDER} LIMIT 1), ${UNDER_SHARED_SQL} FROM json_each(?) j`,
+    { raw: true },
+  ).all(JSON.stringify([...new Set(holderIds)])) as Array<[string, string | null, number]>
+  const placed = new Map(rows.map(([id, place]) => [id, place]))
+  const places: string[] = []
   for (const id of holderIds) {
     const place = placed.get(id)
-    if (place !== undefined && place !== null) out.push(place)
+    if (place !== undefined && place !== null) places.push(place)
   }
-  return out
+  return { places, underShared: rows[0]?.[2] === 1 }
 }
 
 /** A node's holders: kept, for a node many values name a window has asked for (`holders-kept.ts`), or read whole. */
