@@ -159,7 +159,12 @@ export class KeptLists {
     return got === undefined || got === null ? [] : found.filter((i) => isRow(list, i, got)).sort((a, b) => a - b)
   }
 
-  /** The lists whose rows a change set changed, read or placed again, their columns' rows named stale: the lists whose readers are stale. */
+  /**
+   * The lists whose rows a change set changed, read or placed again, their
+   * columns' rows named stale: the lists whose readers are stale. A list whose
+   * change waits on a read that is out is left out: its readers keep their
+   * values until the read lands, and are worked out then (`readLate`, #1712).
+   */
   take(ctx: Ctx, { changes, named, again, cells }: ListChanges): Set<string> {
     const stale = new Set<string>()
     const blocks = new Set(changes.blocks)
@@ -199,8 +204,8 @@ export class KeptLists {
       return false
     }
     const { whole: wholeUpTo, moved } = this.from.limits
-    if (change.trashed || list.state !== 'ready' || list.length <= wholeUpTo || change.named.length > moved) this.readWhole(ctx, list)
-    else placeNamed(ctx.db, list, change.named, this.host.mark(), this.from.hash)
+    if (change.trashed || list.state !== 'ready' || list.length <= wholeUpTo || change.named.length > moved) return !this.readWhole(ctx, list)
+    placeNamed(ctx.db, list, change.named, this.host.mark(), this.from.hash)
     return true
   }
 
@@ -210,9 +215,12 @@ export class KeptLists {
       const change = tagListChange(list, changes)
       if (change === 'none') continue
       if (list.out) list.touched = true
-      else if (change === 'whole' || list.state !== 'ready' || change.length > this.from.limits.moved) this.readTag(ctx, list)
-      else placeTagged(ctx.db, list, change, this.host.mark(), this.from.hash)
-      stale.add(list.node)
+      else if (change === 'whole' || list.state !== 'ready' || change.length > this.from.limits.moved) {
+        if (!this.readTag(ctx, list)) stale.add(list.node)
+      } else {
+        placeTagged(ctx.db, list, change, this.host.mark(), this.from.hash)
+        stale.add(list.node)
+      }
     }
   }
 
@@ -221,8 +229,7 @@ export class KeptLists {
     for (const list of this.all.values()) {
       if (!graphListChange(list, changes, this.from.hash)) continue
       if (list.out) list.touched = true
-      else this.readGraph(ctx, list)
-      stale.add(list.node)
+      else if (!this.readGraph(ctx, list)) stale.add(list.node)
     }
   }
 
