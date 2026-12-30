@@ -4,7 +4,7 @@
 // workspace, where each node in a field has a twin in a row; a group of
 // cases a reader.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,7 +17,7 @@ import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { getRenderingCount } from './block-reads.js'
 import { addPropertyValue } from './block-properties.js'
-import { subtreeIds } from '../history/restore.js'
+import { restoreVersion, subtreeIds } from '../history/restore.js'
 import { fileUnplacedRows, liveAmong } from './library-filing.js'
 import { getBlockReferences } from './references.js'
 import { getBlockAncestors, getBlockBreadcrumbs } from './breadcrumbs.js'
@@ -31,6 +31,8 @@ import { settleTrashHeld, TrashHeldWatch } from './trash-held.js'
 import { deleteForGood, emptyTrash } from './trash-view.js'
 import { removeValue } from './value-removal.js'
 import { executeSearchQuery } from './search.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
 const STAMP = '[2026-11-25 Wed 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -648,6 +650,48 @@ describe('History and Related', () => {
       expect([F, G].map(block => tied.has(block))).toEqual([true, true])
       expect(tiedTo(ctx, P).has(F)).toBe(true)
     }) })
+
+  // Backlog #96 (docs/plans/restore-through-properties.md): a restore of the page answers for the value as for its twin row.
+  /** A restore of the film from the version `SOURCE` into the live `source`, read by `check`. */
+  const restored = (source: string, check: (db: Database) => void) => {
+    const version = opened(SOURCE)
+    const live = opened(source)
+    try {
+      restoreVersion(live.ctx, version.db, F)
+      check(live.db)
+    } finally {
+      live.close()
+      version.close()
+    }
+  }
+  const textOf = (db: Database, block: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(block) as string | undefined
+  const motto = (db: Database, holder: string) =>
+    db.prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?').pluck().all(holder, T) as string[]
+
+  it.fails('a restore brings back the value’s text and the row under it, as it brings back its twin row’s and the row under that', () =>
+    { restored(
+      SOURCE.replace(h(6, 'A slow first act', V), h(6, 'A slow first act, cut', V))
+        .replace(h(4, 'A row of notes', R), h(4, 'A row of notes, cut', R))
+        .replace(h(7, `the kitchen scene with [[id:${M}][Mona Reis]]`, VR), '')
+        .replace(h(5, `the garden scene with [[id:${M}][Mona Reis]]`, RR), ''),
+      db => {
+        expect([textOf(db, V), textOf(db, R)]).toEqual(['A slow first act', 'A row of notes'])
+        expect([parentsOf(db, VR), parentsOf(db, RR)]).toEqual([[V], [R]])
+      },
+    ) })
+
+  it.fails('a value another page’s field holds too is never written, and a copy of the version’s takes its place here', () =>
+    { restored(
+      SOURCE.replace(h(6, 'Keep it short', W), h(6, 'Keep it short, or not', W)).replace(h(3, 'Lena Varga', P), h(3, 'Lena Varga, director', P)),
+      db => {
+        expect(textOf(db, W)).toBe('Keep it short, or not')
+        expect(motto(db, G)).toEqual([W])
+        const copy = present(motto(db, F)[0])
+        expect(copy).not.toBe(W)
+        expect(textOf(db, copy)).toBe('Keep it short')
+        expect(textOf(db, P)).toBe('Lena Varga, director')
+      },
+    ) })
 })
 
 // Backlog #97 (docs/plans/descendant-through-fields.md): Search's walks pass

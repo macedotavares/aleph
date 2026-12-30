@@ -41,6 +41,7 @@ import { stubLinksToGone } from '../org-sync/links-to-gone.js'
 import { settleStoredSources } from '../services/tag-fields.js'
 import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
+import { valuesSignature } from './restore-values.js'
 
 /**
  * Live blocks under `rootId`, itself included: through every row, and
@@ -150,14 +151,20 @@ function ownSignature(db: Database, id: string): string | null {
     .get(id)
   if (block === undefined) return null
   const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? AND implied = 0 ORDER BY tag').pluck().all(id)
-  const props = db
-    .prepare(
-      `SELECT bp.key, bp.value, bp.source, bp.property_id,
-              (SELECT json_group_array(json_array(v.value, v.ref_block_id, v.position))
-                 FROM (SELECT * FROM block_property_values WHERE property_id = bp.id ORDER BY position) v) AS vals
-       FROM block_properties bp WHERE bp.block_id = ? ORDER BY bp.key`,
-    )
-    .all(id)
+  // A value as the file writes it, and the row's own text only where it holds no value: a load and a
+  // session fill that column differently (backlog #96).
+  const props = (
+    statement(db, 'SELECT id, key, value, source, property_id FROM block_properties WHERE block_id = ? ORDER BY key').all(id) as Array<{
+      id: string
+      key: string
+      value: string
+      source: string
+      property_id: string | null
+    }>
+  ).map(p => {
+    const values = valuesSignature(db, p.id)
+    return [p.key, values.length === 0 ? p.value : null, p.source, p.property_id, values]
+  })
   const query = db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(id) ?? null
   const trail = db.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').raw().get(id) ?? null
   const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
@@ -202,6 +209,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const page = subtreeIds(live, pageId)
 
   const exists = (id: string) => live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+  /** A definition live in the index, or none: a property whose definition is gone since has nothing to bind to. */
+  const definition = (id: unknown) => id === null || statement(live, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
+  /** The node `to`'s value names in place of the version's `ref`: the version's while the index holds it. */
+  const bind = (_to: string, ref: string): string | null => (exists(ref) ? ref : null)
   const trashed = (id: string) => live.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
   /** Has a place outside the page, the Library and `parent` aside. */
   const placedOutside = (id: string, parent: string | null = null) =>
@@ -347,10 +358,14 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   // row files it (docs/plans/exact-clones.md, revised 2026-11-19).
   const namedBefore = valueTargets(live, written)
 
+  const copying: CopyContext = { version, live, now, definition, bind }
   const stubs = live.transaction(() => {
     for (const id of untrash) statement(live, 'DELETE FROM trash WHERE block_id = ?').run(id)
-    for (const id of writeOwn) copyOwnRows(version, live, id, id, now)
-    for (const [fresh, from] of copies) copyOwnRows(version, live, from, fresh, now)
+    // Every node's own row first, then what each holds: a value can't name a node before its row is there (backlog #96).
+    for (const id of writeOwn) copyBlockRow(copying, id, id)
+    for (const [fresh, from] of copies) copyBlockRow(copying, from, fresh)
+    for (const id of writeOwn) copyOwnTables(copying, id, id)
+    for (const [fresh, from] of copies) copyOwnTables(copying, from, fresh)
     for (const [parent, list] of finalLists) {
       const existing = new Map(
         (statement(live, 'SELECT block_id, id FROM placements WHERE parent_id = ?').all(parent) as Array<{ block_id: string; id: string }>).map(
@@ -388,6 +403,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     after,
     restored: writeOwn.size,
     copied,
+    unfiled: [],
+    left: [],
   }
 }
 
@@ -402,8 +419,17 @@ export function applyRestoreReceipt(ctx: Ctx, receipt: RestoreReceipt, side: 'be
   notifyGraphChanged()
 }
 
-/** `from`'s own rows in the version, written onto `to` in the live index. */
-function copyOwnRows(version: Database, live: Database, from: string, to: string, now: number): void {
+/** What writing a node's rows from the version needs: both indexes, the time, which definitions are live, and the node a value names. */
+interface CopyContext {
+  version: Database
+  live: Database
+  now: number
+  definition: (id: unknown) => boolean
+  bind: (to: string, ref: string) => string | null
+}
+
+/** `from`'s row of `blocks` in the version, written onto `to` in the live index. */
+function copyBlockRow({ version, live, now }: CopyContext, from: string, to: string): void {
   const block = version.prepare('SELECT * FROM blocks WHERE id = ?').get(from) as Record<string, unknown> | undefined
   if (block === undefined) return
   const isNew = live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(to) === undefined
@@ -418,7 +444,11 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
        ON CONFLICT(id) DO UPDATE SET ${cols.filter(c => c !== 'id' && c !== 'created_at').map(c => `${quoteIdent(c)} = excluded.${quoteIdent(c)}`).join(', ')}`,
     )
     .run(...cols.map(c => (row as Record<string, unknown>)[c] as never))
+}
 
+/** `from`'s own rows in the version but its row of `blocks`, written onto `to` in the live index. */
+function copyOwnTables({ version, live, now, definition, bind }: CopyContext, from: string, to: string): void {
+  if (version.prepare('SELECT 1 FROM blocks WHERE id = ?').get(from) === undefined) return
   // Its own tags, as the version's file wrote them. One its Calendar level
   // gives stands by the setting, whatever the version held (`services/calendar-tags.ts`).
   live.prepare('DELETE FROM block_tags WHERE block_id = ? AND implied = 0').run(to)
@@ -428,8 +458,6 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   }
   settleCalendarTagsOf(live, [to])
 
-  const definition = (id: unknown) =>
-    id === null || live.prepare('SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
   live.prepare('DELETE FROM block_properties WHERE block_id = ?').run(to)
   for (const p of statement(version, 'SELECT * FROM block_properties WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
     // A field whose definition is gone since has nothing to bind to.
@@ -441,7 +469,7 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
     for (const v of statement(version, 'SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position')
       .all(p['id']) as Array<Record<string, unknown>>) {
       const ref = v['ref_block_id'] as string | null
-      const refLive = ref !== null && statement(live, 'SELECT 1 FROM blocks WHERE id = ?').get(ref) !== undefined ? ref : null
+      const refLive = ref === null ? null : bind(to, ref)
       statement(live, `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)`)
         .run(from === to ? (v['id']) : randomUUID(), propId, v['value'], refLive, v['position'], v['created_at'], now)
