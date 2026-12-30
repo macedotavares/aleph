@@ -30,6 +30,7 @@
 //
 // The first build after an open runs as tasks, yielding every 8 ms; each formula is pending until its value lands, and the
 // windows hear the global `formulas` at its end, or after a rebuild only what differs (`formula-rebuild.ts`).
+// A formula slow to work out waits until writing pauses, its value standing meanwhile (`formula-late.ts`, backlog #1713).
 // `formula-kept.test.ts` holds every kept value to a keeper built from scratch after each write of a walk.
 
 import {
@@ -61,16 +62,17 @@ import { CELL_STALE, rowHash, type ColumnCell, type FieldColumn, type KeptList, 
 import { Cycles } from './formula-cycles.js'
 import { readCells, readFormulas, readFormulasAmong, readRowBlock, type FormulaRead } from './formula-world.js'
 import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient } from './formula-evaluating.js'
-import { KeptFields, sameValue, todayIn, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
+import { KeptFields, todayIn, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
 import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, type BuiltReads, type StoredReads } from './formula-field-columns.js'
 import { KeptInline, type InlineRow } from './formula-inline.js'
 import { ListResults, previewed } from './formula-list-results.js'
 import { KeptLists, type FieldRows, type GraphRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
 import { nodeFits, type NodeFit } from './formula-node-fits.js'
-import { Pass } from './formula-pass.js'
+import { FormulaLate, ownText, type LateOptions } from './formula-late.js'
+import { Pass, addChanged } from './formula-pass.js'
 import { Rebuilding } from './formula-rebuild.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
-import { Readers } from './formula-readers.js'
+import { Readers, dependentsOf, everyReader, type WhoReads } from './formula-readers.js'
 import { KeptAncestors } from './formula-ancestors.js'
 import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
 import { SLICE_MS, Slice, type Fits } from './formula-slices.js'
@@ -103,18 +105,27 @@ export class FormulaKeeper implements KeeperReads {
   private readonly byValue = new Readers()
   private readonly byList = new Readers()
   private readonly byClock = new Set<string>()
+  private readonly readers: WhoReads
   /** Who reads the nodes above them (#1576). */
   private readonly ancestors = new KeptAncestors()
   /** The properties read, and the cells of the properties set by a formula (FX4). */
   readonly fields = new KeptFields()
   /** The lists' computed property columns (FX4 2.13). */
-  private readonly columns = new ColumnWork()
+  private readonly columns = new ColumnWork(() => {
+    this.late.firstRead()
+  })
   /** A formula by its id, a cell by its key, or a list's computed column by its. */
   private readonly entry = (id: string): KeptF | undefined => this.formulas.get(id) ?? this.fields.cell(id) ?? this.columns.entry(id) ?? this.inline.cell(id)
   /** The cells of the nodes read by link, by id; null for one gone. */
   private readonly direct = new Map<string, Cell | null>()
   /** The cells of the formulas in sentences (FX5, `formula-inline.ts`). */
-  private readonly inline = new KeptInline({ keeper: this, direct: this.direct, byValue: this.byValue, opened: () => this.opened })
+  private readonly inline = new KeptInline({
+    keeper: this,
+    direct: this.direct,
+    byValue: this.byValue,
+    opened: () => this.opened,
+    waits: (key) => this.late.has(key),
+  })
   /** The formulas being evaluated, and those found in a cycle among them. */
   private readonly cycles = new Cycles()
   /** What is kept of a list result, its items for a formula that links it, and a window's pages (FX6, `formula-list-results.ts`). */
@@ -128,6 +139,8 @@ export class FormulaKeeper implements KeeperReads {
   /** The first build's tasks, and the reads out on the thread, settled together. */
   private readonly out = new Set<Promise<void>>()
   private readonly gate = new WriteHold()
+  /** The slow formulas, which wait until writing pauses (`formula-late.ts`, #1713). */
+  readonly late: FormulaLate
   private readonly searchRows: SearchRows | null
   private readonly heard: ValuesHeard
   private readonly limits: Limits
@@ -138,7 +151,7 @@ export class FormulaKeeper implements KeeperReads {
    * `heard`: the formulas whose values changed outside a change set. `limits`: the lengths a test lowers, so its lists take
    * the long path. `hash`: how a row's id is hashed, `rowHash`; a test gives a weaker one, so ids share hashes. `wholeRows`
    * hashes by the same (the search thread by `rowHash`), as do `tagRows`, `graphRows` and `fieldRows`, which read a tag's carriers, a
-   * graph list (FX6) and a property's rows there.
+   * graph list (FX6) and a property's rows there. `late`: when a slow formula waits (`formula-late.ts`); without it, none does.
    */
   constructor({
     wholeRows = null,
@@ -149,6 +162,7 @@ export class FormulaKeeper implements KeeperReads {
     heard = () => {},
     limits = {},
     hash = rowHash,
+    late = null,
   }: {
     wholeRows?: WholeRows | null
     tagRows?: TagRows | null
@@ -158,6 +172,7 @@ export class FormulaKeeper implements KeeperReads {
     heard?: ValuesHeard
     limits?: Partial<Limits>
     hash?: RowHash
+    late?: LateOptions | null
   } = {}) {
     this.searchRows = searchRows
     this.heard = heard
@@ -176,7 +191,10 @@ export class FormulaKeeper implements KeeperReads {
       },
     }
     this.kept = new KeptLists(host, { wholeRows, tagRows, graphRows, fieldRows, searchRows, limits: this.limits, hash })
+    this.readers = { byValue: this.byValue, byList: this.byList, lists: this.kept.all, readsOf: (id) => this.formulas.get(id)?.reads }
     this.builtIns = { ...host, kept: (node) => this.kept.all.get(node), thread: this.limits.thread, hash }
+    const { entry, readers, evaluate, together, letGo, gate } = this
+    this.late = new FormulaLate({ entry, readers, evaluate, together, letGo, gate, heard }, late)
   }
 
   /** No read starts on the search thread until a large write of your own ends (`WriteHold`). */
@@ -208,7 +226,7 @@ export class FormulaKeeper implements KeeperReads {
 
   /** Every value worked out again: the index built again, a rollback, a take landed; the windows hear what differs (`formula-rebuild.ts`). Opened again in a task, on the context `ctx` gives then. */
   rebuild(ctx: () => Ctx | null): void {
-    this.rebuilding.begin(this.formulas)
+    this.rebuilding.begin(this.formulas, this.late.untold())
     this.reset()
     const generation = this.generation
     const opening = new Promise<void>((resolve) => {
@@ -286,7 +304,7 @@ export class FormulaKeeper implements KeeperReads {
     for (const node of this.kept.take(ctx, { changes, named, again, cells })) this.listStale(node, pass)
     for (const node of builtInsMoved(this.kept.all.values(), changes, this.hash)) this.listStale(node, pass)
     for (const node of this.columns.graphStale(ctx.db, this.kept.all, changes, this.hash)) this.listStale(node, pass)
-    return this.settle(ctx, pass)
+    return this.settle(ctx, pass, { own: ownText(rows, defs) })
   }
 
   /**
@@ -354,8 +372,7 @@ export class FormulaKeeper implements KeeperReads {
 
   /** Who reads `id`'s value, and every list holding it as a formula row, stale. */
   private readersStale(id: string, pass: Pass): void {
-    for (const r of this.byValue.of(id)) pass.mark(r)
-    for (const list of this.kept.all.values()) if (list.formulaRows.has(id)) this.listStale(list.node, pass)
+    for (const r of everyReader(this.readers, id)) pass.mark(r)
   }
 
   private listStale(node: string, pass: Pass): void {
@@ -371,7 +388,13 @@ export class FormulaKeeper implements KeeperReads {
     return this.settle(ctx, pass)
   }
 
-  /** A formula row's fact, as a row a list read brings carries it; undefined for a block that is no formula. */
+  /** `fact`, a formula that waits worked out first: for a reader outside the windows (#1713). */
+  factNow(id: string): KeptFormula | undefined {
+    this.late.settle(id)
+    return this.fact(id)
+  }
+
+  /** A formula row's fact, as a row a list read brings carries it, the value of one that waits as the windows hold it; undefined for a block that is no formula. */
   fact(id: string): KeptFormula | undefined {
     const f = this.entry(id)
     if (f === undefined) return undefined
@@ -394,6 +417,7 @@ export class FormulaKeeper implements KeeperReads {
         const parts = cellKeyParts(id)
         // A key reads the node's property, as `[@…]` would (FX4 2.14): a cell is kept from then on.
         const world = new Evaluating(this, ctx, parts?.holder ?? id, this.todayIs)
+        world.kept = true
         if (parts !== null) world.slots = this.fields.batchOf(parts.holder)
         const value = parts === null ? world.value(id) : this.fields.asked(ctx.db, parts, world.field(parts.holder, parts.def))
         out[id] = world.pending ? { pending: true } : { value }
@@ -418,47 +442,9 @@ export class FormulaKeeper implements KeeperReads {
     return nodeFits(host, ctx, ids, options)
   }
 
-  /**
-   * Every formula that reads `id`'s value, directly or through others (FX3
-   * 2.4): by a link, or through a list it reads holding a formula that
-   * reads it. A list read up to the reader's place (ABOVE) holds only the
-   * formulas above the reader. The reverse maps walked, in memory: nothing
-   * is evaluated or changed.
-   */
+  /** Every formula that reads `id`'s value, directly or through others (FX3 2.4, `formula-readers.ts`). */
   dependentsOf(id: string): Set<string> {
-    const out = new Set<string>()
-    // An array's iterator walks what is pushed onto it as it goes.
-    const queue = [id]
-    for (const read of queue) {
-      for (const r of this.readersOf(read)) {
-        if (out.has(r)) continue
-        out.add(r)
-        queue.push(r)
-      }
-    }
-    return out
-  }
-
-  /** The formulas that read `id`'s value: by a link, or through a list holding it as a row they read. */
-  private readersOf(id: string): string[] {
-    const readers = [...this.byValue.of(id)]
-    for (const list of this.kept.all.values()) {
-      if (list.formulaRows.has(id)) for (const r of this.byList.of(list.node)) if (this.readsRow(r, list, id)) readers.push(r)
-    }
-    return readers
-  }
-
-  /** Whether `reader`, reading `list`, reads its formula row `row`: whole, or `row` above the reader's first row in it. */
-  private readsRow(reader: string, list: KeptList, row: string): boolean {
-    const reads = this.formulas.get(reader)?.reads
-    if (reads === null || reads === undefined || reads.whole.has(list.node)) return true
-    let rowAt = Infinity
-    let readerAt = Infinity
-    for (const [i, id] of list.formulaAt) {
-      if (id === row) rowAt = Math.min(rowAt, i)
-      if (id === reader) readerAt = Math.min(readerAt, i)
-    }
-    return rowAt < readerAt
+    return dependentsOf(this.readers, id)
   }
 
   /**
@@ -487,7 +473,7 @@ export class FormulaKeeper implements KeeperReads {
 
   /** What a preview reads, for it alone; `loops` read by it, a cycle. */
   private transient(loops: ReadonlySet<string>): Transient {
-    return { options: this.options, hash: this.hash, nodes: new Map(), lists: new Map(), searched: new Map(), loops, cells: new Set() }
+    return { options: this.options, hash: this.hash, nodes: new Map(), lists: new Map(), searched: new Map(), loops, cells: new Set(), kept: false }
   }
 
   /** The workspace's decimal mark, as the keeper reads numbers. */
@@ -519,6 +505,7 @@ export class FormulaKeeper implements KeeperReads {
   snapshotOf(ids: readonly string[]): Map<string, SnapshotFormula> {
     const out = new Map<string, SnapshotFormula>()
     for (const id of ids) {
+      this.late.settle(id)
       const f = this.formulas.get(id)
       if (f?.value === undefined || f.value === null) continue
       out.set(id, snapshotFormula(f.content, f.value, this.options))
@@ -539,12 +526,12 @@ export class FormulaKeeper implements KeeperReads {
     return cell
   }
 
-  /** A formula's result for a world reading it, a list's summary for a list (FX6, D20): evaluated first when stale; a cycle when it is on the way; pending travels. */
-  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaResult {
+  /** A formula's result for a world reading it, a list's summary for a list (FX6, D20): evaluated first when stale, but for one that waits, read for a window (`kept`); a cycle when it is on the way; pending travels. */
+  resultFor(ctx: Ctx, id: string, world: { pending: boolean; kept?: boolean }): FormulaResult {
     const f = this.entry(id)
     if (f === undefined) return EMPTY
     if (this.cycles.has(id)) return this.cycleThrough(id)
-    if (f.stale) this.evaluate(ctx, f)
+    if (f.stale && !(world.kept === true && this.late.has(id))) this.evaluate(ctx, f)
     this.cycles.join(id)
     if (f.value === null) {
       world.pending = true
@@ -569,6 +556,7 @@ export class FormulaKeeper implements KeeperReads {
 
   /** The list of `node`'s rows, kept, read now when no formula read it yet. */
   listFor(ctx: Ctx, node: string): KeptList {
+    if (!this.kept.all.has(node)) this.late.firstRead()
     return this.kept.listFor(ctx, node)
   }
 
@@ -603,10 +591,10 @@ export class FormulaKeeper implements KeeperReads {
     return world.pending || world.tooLong || world.wanted.size > 0 ? { pending: true } : { value }
   }
 
-  /** Nodes' properties `defs` worked out now as `fieldNow` does, a row a node, their slots read in one statement and kept nowhere (FX4 step 11: the picker's values, a snapshot's nodes no column holds). */
-  fieldsNow(ctx: Ctx, holders: readonly string[], defs: readonly string[]): KeptFormula[][] {
+  /** Nodes' properties `defs` worked out now as `fieldNow` does, a row a node, their slots read in one statement and kept nowhere (FX4 step 11: the picker's values, `kept` as the windows hold those that wait; a snapshot's nodes no column holds). */
+  fieldsNow(ctx: Ctx, holders: readonly string[], defs: readonly string[], kept = false): KeptFormula[][] {
     if (this.opened) this.fields.prefetchSlots(ctx.db, holders, defs, this.options.decimalMark)
-    const t = this.transient(new Set())
+    const t = { ...this.transient(new Set()), kept }
     try {
       return holders.map((h) => defs.map((def) => this.fieldNow(ctx, h, def, t)))
     } finally {
@@ -614,9 +602,10 @@ export class FormulaKeeper implements KeeperReads {
     }
   }
 
-  /** Properties set by a formula across the nodes that have them, from their tags' columns, which stay kept until the next call names others (the snapshot, `formula-snapshot-reads.ts`). */
+  /** Properties set by a formula across the nodes that have them, from their tags' columns, which stay kept until the next call names others (the snapshot, `formula-snapshot-reads.ts`). The snapshot's first read of the formulas, so those that wait are worked out before it, a slice a turn. */
   fieldsAcross(ctx: Ctx, defs: readonly string[], stop: () => boolean): Promise<FieldsAcross | null> {
-    return readAcross(this, ctx, this.opened ? defs : [], stop)
+    const read = () => readAcross(this, ctx, this.opened ? defs : [], stop)
+    return this.late.size === 0 ? read() : this.late.settleInTurns(stop).then(read)
   }
 
   /** `def`'s column across the carriers of `tag` worked out as far as it goes now; `out` while a read of the list or of a column of it, or the column's slices, are out. */
@@ -696,6 +685,7 @@ export class FormulaKeeper implements KeeperReads {
 
   /** A built-in column across a kept list (FX6, D23, `formula-built-ins.ts`), its stale rows filled here or in slices; its readers worked out when a long one lands. */
   builtIn(ctx: Ctx, list: KeptList, def: string): FieldColumn {
+    if (!list.columns.has(def)) this.late.firstRead()
     return builtInColumn(this.builtIns, ctx, list, def)
   }
 
@@ -797,7 +787,7 @@ export class FormulaKeeper implements KeeperReads {
   private waitingOn(key: string): string[] {
     const pass = new Pass(this.entry)
     for (const r of this.byValue.of(key)) pass.mark(r)
-    this.close(pass)
+    pass.close(this.readers)
     pass.stale.delete(key)
     return [...pass.stale]
   }
@@ -810,7 +800,7 @@ export class FormulaKeeper implements KeeperReads {
   private landed(ctx: Ctx, readers: Iterable<string>, own?: string): void {
     const pass = new Pass(this.entry)
     for (const r of readers) pass.mark(r)
-    const changed = this.settle(ctx, pass, own)
+    const changed = this.settle(ctx, pass, { landed: own })
     if (changed.length > 0) this.heard(changed)
   }
 
@@ -830,6 +820,7 @@ export class FormulaKeeper implements KeeperReads {
     this.columns.reset()
     this.inline.reset()
     this.cycles.clear()
+    this.late.clear()
   }
 
   private register(id: string, content: string, placed: boolean): void {
@@ -841,55 +832,46 @@ export class FormulaKeeper implements KeeperReads {
     this.formulas.delete(f.id)
   }
 
-  /** The stale set closed over who reads what, each evaluated once (a column landing, `own`, left as it landed); the formulas whose values changed. */
-  private settle(ctx: Ctx, pass: Pass, own?: string): string[] {
-    this.close(pass)
+  /**
+   * The stale set closed over who reads what, each evaluated once (a column's landing left as it landed), but for those that
+   * wait for a pause: slow ones a change set names, its `own` text aside, and their readers. The formulas whose values changed.
+   */
+  private settle(ctx: Ctx, pass: Pass, { landed, own = null }: { landed?: string | undefined; own?: ((id: string) => boolean) | null } = {}): string[] {
+    pass.close(this.readers)
     for (const id of pass.stale) {
       const f = this.entry(id)
-      if (f !== undefined && id !== own) f.stale = true
+      if (f !== undefined && id !== landed) f.stale = true
     }
-    // The cells' nodes' slots read together, a statement for each definition (FX4 step 7).
-    this.fields.prefetch(ctx.db, pass.stale, this.options.decimalMark)
-    try {
-      for (const id of pass.stale) {
+    this.late.leave(ctx, pass, own)
+    const now = this.late.size === 0 ? pass.stale : [...pass.stale].filter((id) => !this.late.has(id))
+    this.together(ctx, now, () => {
+      for (const id of now) {
         const f = this.entry(id)
         if (f?.stale === true) this.evaluate(ctx, f)
       }
-    } finally {
-      this.fields.endBatch()
-    }
-    this.dropUnread()
-    const changed = new Set<string>()
-    for (const id of pass.stale) {
-      const f = this.entry(id)
-      if (f === undefined || sameValue(pass.before.get(id) ?? null, f.value)) continue
-      changed.add(id)
-      // A formula value's holders show it too (FX4 2.14).
-      for (const key of f.holders ?? []) changed.add(key)
-    }
-    this.fields.dropOrphans((f) => {
-      this.setReads(f, null)
     })
+    const changed = this.late.told(addChanged(new Set(), pass.before, this.entry))
+    this.letGo()
     return [...changed]
   }
 
-  /** Everything that reads a stale formula's value, or a list holding it, marked stale too, and so on. */
-  private close(pass: Pass): void {
-    // An array's iterator walks what is pushed onto it as it goes.
-    const queue = [...pass.stale]
-    for (const id of queue) {
-      const readers = [...this.byValue.of(id)]
-      for (const list of this.kept.all.values()) if (list.formulaRows.has(id)) readers.push(...this.byList.of(list.node))
-      for (const r of readers) if (pass.mark(r)) queue.push(r)
+  /** The nodes' slots of the cells among `ids` read together for `work`, a statement for each definition (FX4 step 7). */
+  private readonly together = (ctx: Ctx, ids: Iterable<string>, work: () => void): void => {
+    this.fields.prefetch(ctx.db, ids, this.options.decimalMark)
+    try {
+      work()
+    } finally {
+      this.fields.endBatch()
     }
   }
 
-  private evaluate(ctx: Ctx, f: KeptF): void {
+  private readonly evaluate = (ctx: Ctx, f: KeptF): void => {
     if (isColumnKey(f.id)) {
       this.columnStale(f)
       return
     }
     this.cycles.push(f.id)
+    this.late.begin()
     const world = new Evaluating(this, ctx, this.fields.selfOf(ctx.db, f), this.todayIs)
     world.slots = this.fields.slotsOf(ctx.db, f, this.options.decimalMark)
     world.ownRows = world.slots !== null
@@ -909,6 +891,7 @@ export class FormulaKeeper implements KeeperReads {
       }
     } finally {
       cycle = this.cycles.pop()
+      this.late.end(f, world.pending)
     }
     f.value = world.pending ? null : cycle ? CYCLE : value
     f.stale = false
@@ -919,6 +902,7 @@ export class FormulaKeeper implements KeeperReads {
     if (f.reads !== null) this.index(f.id, f.reads, false)
     f.reads = reads
     if (reads !== null) this.index(f.id, reads, true)
+    else this.late.forget(f.id)
   }
 
   /** `id`'s reads indexed in the reverse maps, or let go with `add` false: a column's batch of rows adds its own alone. */
@@ -937,6 +921,14 @@ export class FormulaKeeper implements KeeperReads {
     if (parts !== null) this.kept.all.get(parts.list)?.columns.get(parts.def)?.allStale()
     f.stale = false
     this.columns.renew(f.id)
+  }
+
+  /** What a pass leaves read by nothing, let go once it has named what changed: lists, columns, and the cells whose nodes no longer have the property. */
+  private readonly letGo = (): void => {
+    this.dropUnread()
+    this.fields.dropOrphans((f) => {
+      this.setReads(f, null)
+    })
   }
 
   /** The lists no formula reads any more, let go, and the columns' entries no list holds. */

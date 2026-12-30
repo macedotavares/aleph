@@ -156,14 +156,14 @@ export async function readAcross(host: AcrossHost, ctx: Ctx, defs: readonly stri
 }
 
 /** What a list's read asks of the keeper (`FormulaKeeper`). */
-type ListHost = Pick<NonNullable<Ctx['formulas']>, 'fact' | 'readItems' | 'decimalMark'>
+type ListHost = Pick<NonNullable<Ctx['formulas']>, 'factNow' | 'readItems' | 'decimalMark'>
 
 /** How long a write with no time to wait works long lists out (`snapshotListsNow`). */
 const LISTS_NOW_MS = 250
 
-/** The list the keeper keeps as the formula `id`'s result; undefined for a formula of one value, one still being worked out, and a node that is no formula. */
+/** The list the keeper keeps as the formula `id`'s result, one that waits for a pause worked out first (#1713); undefined for a formula of one value, one still being worked out, and a node that is no formula. */
 function keptList(host: ListHost, id: string): FormulaListValue | undefined {
-  const kept = host.fact(id)
+  const kept = host.factNow(id)
   return kept !== undefined && 'value' in kept && kept.value.kind === 'list' ? kept.value : undefined
 }
 

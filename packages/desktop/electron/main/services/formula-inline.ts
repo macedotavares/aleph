@@ -129,6 +129,8 @@ export interface InlineHost {
   readonly byValue: Pick<Readers, 'has'>
   /** False between a rebuild and its open: every value is pending then, and no cell is made. */
   opened(): boolean
+  /** Whether a cell waits for a pause: a window gets the value it keeps (#1713). */
+  waits(key: string): boolean
 }
 
 /** The bodies of the formulas a text holds, in order, without Org's escapes (2.6): parsed and keyed only so. */
@@ -335,9 +337,9 @@ export class KeptInline {
     const now = this.ensure(ctx.db, rows)
     this.holding(
       ctx,
-      now.flatMap(([, cells]) => cells),
+      now.flatMap(([, cells]) => cells.filter((c) => !this.host.waits(c.id))),
       () => {
-        for (const [row, cells] of now) out.set(row.id, Object.fromEntries(cells.map((c) => [c.id, this.valueOf(ctx, c)])))
+        for (const [row, cells] of now) out.set(row.id, Object.fromEntries(cells.map((c) => [c.id, this.shown(ctx, c)])))
       },
     )
     return out
@@ -403,8 +405,9 @@ export class KeptInline {
         this.wait(block, key)
       }
     }
-    this.holding(ctx, cells, () => {
-      for (const cell of cells) out[cell.id] = this.valueOf(ctx, cell)
+    const worked = cells.filter((c) => !this.host.waits(c.id))
+    this.holding(ctx, worked, () => {
+      for (const cell of cells) out[cell.id] = this.shown(ctx, cell)
     })
     return { out, rest }
   }
@@ -413,6 +416,12 @@ export class KeptInline {
     const waiting = this.waiting.get(block)
     if (waiting === undefined) this.waiting.set(block, new Set([key]))
     else waiting.add(key)
+  }
+
+  /** A cell's value as a window shows it: the one it keeps while it waits for a pause (#1713). */
+  private shown(ctx: Ctx, cell: KeptF): KeptFormula {
+    if (!this.host.waits(cell.id)) return this.valueOf(ctx, cell)
+    return cell.value === null ? PENDING : { value: cell.value }
   }
 
   /** A cell's value, worked out first when it is stale. */

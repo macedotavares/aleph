@@ -15,11 +15,11 @@ export class Rebuilding {
   private before: Map<string, FormulaResult | null> | null = null
   private readonly asked = new Set<string>()
 
-  /** A rebuild begins, `values` the formulas as the windows hold them. One begun while another is out keeps the first's. */
-  begin(values: Values): void {
+  /** A rebuild begins, `values` the formulas as the windows hold them, but for those in `untold`, by the values they do hold (#1713). One begun while another is out keeps the first's. */
+  begin(values: Values, untold: ReadonlyMap<string, FormulaResult | null> = new Map()): void {
     if (this.before !== null) return
     this.before = new Map()
-    for (const [id, f] of values) this.before.set(id, f.value)
+    for (const [id, f] of values) this.before.set(id, untold.has(id) ? (untold.get(id) ?? null) : f.value)
   }
 
   /** No rebuild out: the session closed, or every value goes to the windows. */

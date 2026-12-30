@@ -34,6 +34,9 @@
 //   50 ms;
 // - a keystroke in one of those items: under 16 ms in `take`; the same for
 //   a digit typed in one item's Hours, with the filter on the property;
+// - the same keystroke with `SORT` over the 100,000 items, whose evaluation
+//   takes more than 8 ms, so it waits until writing pauses (backlog #1713):
+//   under 1 ms in `take`; its evaluation, once a pause, is printed;
 // - the keeper's memory for a list result: the summary alone, 50 values and
 //   50 ids at most;
 // - the snapshot's read of 21 such lists (step 10): the run a quit makes,
@@ -80,6 +83,7 @@ import {
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { counted, countedAsync } from '../../../test-support/counted.js'
 import { dataHeap } from '../../../test-support/data-heap.js'
+import { lateClock } from '../../../test-support/late-clock.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { heading } from '../../../test-support/org-headings.js'
 import { storedFormula } from '../../../test-support/writer-workspace.js'
@@ -93,6 +97,7 @@ import { rowHash } from './formula-columns.js'
 import { readFieldRows } from './formula-field-columns.js'
 import { readGraphColumns, readGraphUpTo } from './formula-graph-lists.js'
 import { FormulaKeeper } from './formula-kept.js'
+import { SLICE_MS } from './formula-slices.js'
 import { snapshotLists, snapshotListsNow } from './formula-snapshot-reads.js'
 import { restGraphTriggers } from './graph-kept.js'
 import { getBlockRow, getBlockRows } from './result-rows.js'
@@ -532,6 +537,9 @@ interface Valued {
   /** The same two with the filter on the property: one evaluation, and a digit typed in one item's Hours. */
   byProperty: Took
   digit: Spread
+  /** A keystroke in one item of the list a SORT reads, the SORT waiting; and its evaluation at the pause. */
+  sorted: Spread
+  pause: number
   more: { runs: number; ms: number }
   head: number
   nodes: number
@@ -552,8 +560,10 @@ async function valued(blocks: number): Promise<Valued> {
   const filter = (over: number) => `=LET(r; ${under}; FILTER(r; r > ${String(over)}))`
   const onHours = (over: number) => `=LET(r; ${under}; FILTER(r; r[${formatOrgLink(HOURS, 'Hours')}] > ${String(over)}))`
   const f = formulaRow(plain, COUNTER, filter(48), 'a0')
-  // The list and its Hours are read whole on the search thread: read here, a turn later.
+  // The list and its Hours are read whole on the search thread: read here, a turn later. No formula waits but where the SORT is measured.
+  const time = lateClock(Infinity)
   const keeper = new FormulaKeeper({
+    late: time.late,
     graphRows: async (key, mark) => {
       await turn()
       return readGraphColumns(db, key, mark)
@@ -576,6 +586,17 @@ async function valued(blocks: number): Promise<Valued> {
   const evaluation = best((k) => updateBlock(ctx, f, storedFormula(filter(40 + k)), null))
   take(() => updateBlock(ctx, f, storedFormula(filter(48)), null))
   const keystroke = spread((k) => updateBlock(ctx, rowId('l1', ITEMS / 2), String(50 + k), null))
+
+  // The same formula row, sorting the items: slow, so it waits for a pause.
+  time.late.slow = SLICE_MS
+  take(() => updateBlock(ctx, f, storedFormula(`=LET(r; ${under}; SORT(r; 1; -1))`), null))
+  const sorted = spread((k) => updateBlock(ctx, rowId('l1', ITEMS / 2), String(50 + k), null))
+  expect(keeper.late.has(f)).toBe(true)
+  const paused = performance.now()
+  time.pause()
+  const pause = performance.now() - paused
+  expect(listOf(keeper, f)?.length).toBe(ITEMS + 1)
+  time.late.slow = Infinity
 
   // The same formula row, its filter on the property.
   await settled(() => updateBlock(ctx, f, storedFormula(onHours(48)), null))
@@ -617,6 +638,8 @@ async function valued(blocks: number): Promise<Valued> {
     keystroke,
     byProperty,
     digit,
+    sorted,
+    pause,
     more,
     head: summary.head.length,
     nodes: summary.nodes?.length ?? 0,
@@ -771,6 +794,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lis
       line(blocks, `a keystroke in one of those ${items} items`, `${took(m.keystroke)}, median ${m.keystroke.median.toFixed(3)} ms`, '16 ms in take')
       line(blocks, 'the same FILTER comparing a property of each item, one evaluation', took(m.byProperty), '50 ms')
       line(blocks, 'a digit typed in that property of one item', `${took(m.digit)}, median ${m.digit.median.toFixed(3)} ms`, '16 ms in take')
+      line(blocks, `a keystroke in one of ${items} items a SORT reads`, `${took(m.sorted)}, median ${m.sorted.median.toFixed(3)} ms`, '1 ms in take')
+      line(blocks, 'the SORT worked out, once writing pauses', `${m.pause.toFixed(1)} ms`, 'no line: once a pause')
       line(blocks, 'the 200 items after the first page, read by a window', took(m.more), 'no line')
       line(
         blocks,
@@ -792,6 +817,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lis
       )
       expect.soft(m.evaluation.ms, 'FILTER over 100,000 items, one evaluation').toBeLessThan(50)
       expect.soft(m.byProperty.ms, 'FILTER on a property over 100,000 items, one evaluation').toBeLessThan(50)
+      expect.soft(m.sorted.median, 'a keystroke in one of the 100,000 items a SORT reads').toBeLessThan(1)
       expect.soft(m.head, 'the values a list result keeps').toBeLessThanOrEqual(PAGE)
       expect.soft(m.nodes, 'the ids a list result keeps').toBeLessThanOrEqual(PAGE)
       // A list kept whole would hold eight bytes an item or more.
@@ -863,6 +889,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lis
         keystroke: value?.keystroke.runs,
         byProperty: value?.byProperty.runs,
         digit: value?.digit.runs,
+        sorted: value?.sorted.runs,
         more: value?.more.runs,
         columnKeystroke: column?.keystrokeRuns,
         columnQuiet: column?.quiet.runs,
