@@ -19,6 +19,7 @@ import { WritingModeActions } from './components/WritingModeActions.js'
 import { useChromeInert, useWritingModeState, WritingModeProvider } from './contexts/WritingModeContext.js'
 import { StartupScreens } from './components/StartupScreens.js'
 import { SettingsPane, type SettingsAt } from './components/settings/SettingsPane.js'
+import { useSettingsOpenedElsewhere } from './hooks/useSettingsOpenedElsewhere.js'
 import { warmAccentStrip } from './components/settings/AppearanceSection.js'
 import type { SettingsSectionId } from './lib/settings-catalog.js'
 import { useSettingsActions } from './hooks/useSettingsActions.js'
@@ -98,7 +99,6 @@ import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
 import { useKeptTabs } from './hooks/useKeptTabs.js'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, keepSidebarWidth, readSidebarWidth } from './lib/sidebar-width.js'
-import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from './lib/open-settings.js'
 import { Button } from './components/buttons/Button.js'
 import { EmptyState } from './components/EmptyState.js'
 
@@ -1221,15 +1221,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
     setSettingsAt((was) => ({ section, row, seq: (was?.seq ?? 0) + 1 }))
     setSettingsOpen(true)
   }, [])
-  // And from anywhere in the window (lib/open-settings.ts): the Map's card with no places.
-  useEffect(() => {
-    const open = (e: Event) => {
-      const { section, row } = (e as CustomEvent<OpenSettingsDetail>).detail
-      openSettingsAt(section, row)
-    }
-    window.addEventListener(OPEN_SETTINGS_EVENT, open)
-    return () => { window.removeEventListener(OPEN_SETTINGS_EVENT, open) }
-  }, [openSettingsAt])
+  useSettingsOpenedElsewhere(openSettingsAt)
 
   // Cmd+K, the command palette (K1, docs/plans/command-palette.md): the
   // actions on offer when it opens, and what had the focus, to give back.

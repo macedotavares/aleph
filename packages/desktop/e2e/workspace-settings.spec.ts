@@ -23,8 +23,10 @@ function renamableParent(): string {
   return mkdtempSync(join(tmpdir(), 'aleph-e2e-parent-'))
 }
 
-/** The window after a rename of the folder (#1694): Settings closed by the reload, and the app painted again. */
+/** The window after a rename of the folder (#1694): it starts over with Settings open, saying so (#2216), which this closes. */
 async function windowStartedOver(page: Page): Promise<void> {
+  await expect(page.locator('.settings-item.is-warning', { hasText: 'The folder is now called' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.settings-pane')).toHaveCount(0)
   await page.waitForSelector('.sidebar-item-label')
 }
