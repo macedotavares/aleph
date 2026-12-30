@@ -11,8 +11,8 @@
 // stay self-consistent. `walkLink` cannot, because it hands offsets across a
 // recursive boundary into a byte slice.
 
-import { labelAsText, unescapeOrgLabel } from './links.js'
-import { present } from '@aleph/shared'
+import { flattenOrgLabel, unescapeOrgLabel } from './links.js'
+import { present, wordsAsText } from '@aleph/shared'
 
 /** Every `[[id:uuid][label]]` in `s`, as (uuid, label) pairs. */
 export function extractInlineLinks(s: string): Array<[string, string]> {
@@ -21,12 +21,12 @@ export function extractInlineLinks(s: string): Array<[string, string]> {
 
 /**
  * The same, each label as the text of a node named after it: its words,
- * written so that they read as the label reads (`labelAsText`). A label whose
+ * written so that they read as the label reads (`wordsAsText`). A label whose
  * characters only look like markup keeps them, and one typed `a *bold* word`
  * gives its words (backlog #1860).
  */
 export function linkedNames(s: string): Array<[string, string]> {
-  return linksAsWritten(s).map(([uuid, label]) => [uuid, labelAsText(label)])
+  return linksAsWritten(s).map(([uuid, label]) => [uuid, wordsAsText(flattenOrgLabel(label))])
 }
 
 /** Every link's uuid and its label as it stands between `][` and `]]`. */

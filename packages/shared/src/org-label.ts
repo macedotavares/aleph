@@ -31,10 +31,20 @@ const MARKERS = new Set(['*', '/', '_', '+', '=', '~'])
 
 /** A label as it goes between `][` and `]]`. */
 export function escapeOrgLabel(label: string): string {
-  return breakMarkup(label.replaceAll(ZWSP, ZWSP + ZWSP))
+  return wordsAsText(label).replace(/\]$/u, `]${ZWSP}`)
+}
+
+/**
+ * Words as the whole text of a row that reads as them, such as a node named
+ * by a label: a label's escape without the space after a last `]`, which
+ * keeps it apart from the link's own `]]`. A row's text has none to be kept
+ * from, and took the space into its name and its file (backlog #2253). Words
+ * put into other text keep a label's escape, since a `]` can follow them.
+ */
+export function wordsAsText(words: string): string {
+  return breakMarkup(words.replaceAll(ZWSP, ZWSP + ZWSP))
     .replace(/\[(?=\[)/gu, `[${ZWSP}`)
     .replace(/\](?=\])/gu, `]${ZWSP}`)
-    .replace(/\]$/u, `]${ZWSP}`)
 }
 
 /** The label `escapeOrgLabel` was given. */

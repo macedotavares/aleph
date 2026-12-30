@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1132, most imported first.
+Showing 50 of 1133, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 289 files
 - `now` (function) packages/shared/src/clock.ts, 136 files
@@ -74,7 +74,7 @@ Showing 3 of 3, most imported first.
 
 Showing 40 of 141, most imported first.
 
-- `flattenOrgLabel` (const) packages/org/src/links.ts, 20 files
+- `flattenOrgLabel` (const) packages/org/src/links.ts, 21 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
@@ -106,7 +106,6 @@ Showing 40 of 141, most imported first.
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
-- `labelAsText` (const) packages/org/src/links.ts, 3 files
 - `libraryFile` (function) packages/org/src/folder.ts, 3 files
 - `linkedNames` (function) packages/org/src/property-values.ts, 3 files
 - `monthFile` (function) packages/org/src/folder.ts, 3 files
@@ -114,6 +113,7 @@ Showing 40 of 141, most imported first.
 - `parseOrgLink` (function) packages/org/src/links.ts, 3 files
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
+- `placementKey` (function) packages/org/src/serialize-types.ts, 3 files
 
 ## packages/api
 
