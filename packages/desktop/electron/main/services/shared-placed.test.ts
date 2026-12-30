@@ -25,7 +25,8 @@ import { liveAmong } from './library-filing.js'
 import { readChildrenWindow } from './list-window.js'
 import { createPlacement } from './placement-edits.js'
 import { positionAfterLast } from './positions.js'
-import { trashBlock } from './trash.js'
+import { restoreBlock, trashBlock } from './trash.js'
+import { emptyTrash } from './trash-view.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { asSharing } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
@@ -153,6 +154,26 @@ describe('a node someone else shared, pinned and never placed', () => {
     const { text } = renderTrash(db, renderFolder(db).written)
     expect(text).toContain(`[[id:${TRIP}][Trip plan]]`)
     for (const needle of [`:ID: ${TRIP}`, 'Book the ferry', 'The harbour map']) expect(text).not.toContain(needle)
+  })
+
+  it('is no row of the Trash when a row of the person’s that held its one place in the outline goes there, and outlives Empty trash', () => {
+    // A node someone else shared never goes to the Trash (`settleTrashHeld`): the person's row takes its place there, the
+    // node stays in Network with its rows, and deleting for good takes the person's row alone (docs/plans/network.md,
+    // rule 20). Until 1b.3 the Trash held the node under the row, and Empty trash took the node and its rows.
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    trashBlock(ctx, NOTES)
+    // The Trash holds the person's row alone: the node and its rows are no rows of it.
+    expect(db.prepare('SELECT block_id FROM trash ORDER BY block_id').pluck().all()).toEqual([NOTES])
+    expect(unplacedNodes(db)).toEqual(new Set([TRIP]))
+    // Brought back, the row places the node again.
+    restoreBlock(ctx, NOTES)
+    expect(unplacedNodes(db)).toEqual(new Set())
+    trashBlock(ctx, NOTES)
+    emptyTrash(ctx)
+    const kept = db.prepare('SELECT id FROM blocks WHERE id IN (?, ?, ?, ?) ORDER BY id').pluck().all(TRIP, FERRY, MAPS, NOTES)
+    expect(kept).toEqual([TRIP, FERRY, MAPS].sort())
+    expect(placesOf(TRIP)).toContain(SHARED_BLOCK_ID)
+    expect(unplacedNodes(db)).toEqual(new Set([TRIP]))
   })
 })
 

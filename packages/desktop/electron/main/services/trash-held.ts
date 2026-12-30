@@ -20,6 +20,7 @@
 // that touch the trash, an open, a load). A held row's time is its entry's.
 
 import type { Database } from 'better-sqlite3'
+import { theirsNodes } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { liveAmong, reconcileSubtree } from './library-filing.js'
 import type { Ctx } from './context.js'
@@ -54,6 +55,16 @@ export function recordsDiffer(a: TrashRecords, b: TrashRecords, id: string): boo
 const watches = new WeakMap<Database, TrashHeldWatch>()
 
 /**
+ * The nodes the walk passes over: those someone else shared, which never go to the Trash (./shared-guard.ts). A row of
+ * the person's that held the one place in the outline of such a node takes that place with it, and the node stays in
+ * Network, not placed, with its rows, which are its own (docs/plans/network.md, rule 20). Held, it went for good at
+ * Empty trash. Nothing is read while the Trash has no entry, and nothing more in a workspace that holds no such node.
+ */
+function neverHeld(db: Database, entries: number): ReadonlySet<string> {
+  return new Set(entries > 0 ? theirsNodes(db) : [])
+}
+
+/**
  * Bring the held rows to what the entries hold: walked down from each entry
  * through its rows and its fields' values, a block no live block reaches,
  * and what is under it. A block two entries hold goes with the one the walk
@@ -83,12 +94,13 @@ export function settleTrashHeld(db: Database): void {
     ...(rowsOf.all(parents) as Array<{ parent: string; id: string }>),
     ...(valuesOf.all(parents) as Array<{ parent: string; id: string }>),
   ]
+  const theirs = neverHeld(db, entries.size)
   // Each level: the frontier's children, then which of them live on.
   let frontier = new Map([...entries.keys()].map((id) => [id, id]))
   while (frontier.size > 0) {
     const candidates = new Map<string, string>()
     for (const { parent, id } of childrenOf(JSON.stringify([...frontier.keys()]))) {
-      if (entries.has(id) || held.has(id) || candidates.has(id)) continue
+      if (entries.has(id) || held.has(id) || candidates.has(id) || theirs.has(id)) continue
       candidates.set(id, present(frontier.get(parent)))
     }
     if (candidates.size === 0) break
