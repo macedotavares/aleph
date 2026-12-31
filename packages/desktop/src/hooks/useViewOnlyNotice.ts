@@ -9,6 +9,7 @@ import type { SharedEnding } from '@aleph/shared'
 import { OPEN, endedToast, viewOnlyNow } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { currentToast, dismissToast, showToast, subscribeToast } from '../lib/toast.js'
+import { nodeLeaving } from '../services/ended-nodes.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
 import { windowSharedNodes, type SharedNodesStore } from '../services/shared-nodes.js'
 
@@ -38,6 +39,8 @@ const leftByChoice = new Map<string, boolean>()
 
 /** This person leaves `node` by their own choice: its ending isn't news to them. With `leaving` false, the leave didn't happen. */
 export function leavingByChoice(node: string, leaving = true): void {
+  // The window's places on it wait for the leave's answer, which carries the copy they keep.
+  nodeLeaving(node, leaving)
   if (leaving) leftByChoice.set(node, false)
   else leftByChoice.delete(node)
 }
@@ -54,7 +57,7 @@ function forgetJoinedAgain(store: SharedNodesStore): void {
 export interface EndedPage {
   /** Shows the copy they keep, for the toast's Open. */
   open: (copy: string) => void
-  /** The notice reached this window: a page on the node, or on a row in it, goes on from there. */
+  /** The notice reached this window: every place the window keeps on the node, or on a row in it, goes on from there. */
   follow: (ending: SharedEnding) => void
 }
 

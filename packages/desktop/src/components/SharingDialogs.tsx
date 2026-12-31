@@ -26,20 +26,17 @@ import { ShareDialog } from './ShareDialog.js'
 export function SharingDialogs() {
   const on = identityAvailable()
   const dialog = useSharingDialog()
-  const { view, jumpToBlock, navigateToSection } = useNavigationContext()
+  const { jumpToBlock, nodeBecame } = useNavigationContext()
   useShareStateUpkeep(on)
   useViewOnlyNotice()
-  // A page on a node that ended, or on a row in it, goes to the copy, or to Network where none was kept.
-  const follow = ({ node, copy }: { node: string; copy: string | null }) => {
-    if (view.type !== 'block' || (view.blockId !== node && !view.hoistStack.includes(node))) return
-    if (copy === null) navigateToSection('network')
-    else void jumpToBlock(copy, 'link')
-  }
   useEndedNotice({
     open: (copy) => {
       void jumpToBlock(copy, 'link')
     },
-    follow,
+    // Every place on a node that ended, or on a row in it, goes to the copy, or where none was kept to Network or its section's page.
+    follow: ({ node, copy }) => {
+      nodeBecame(node, copy)
+    },
   })
   useJoinLanding(on, (node) => {
     closeSharingDialog()
@@ -70,7 +67,7 @@ export function SharingDialogs() {
         onClose={closeSharingDialog}
         // A leave the person chose has no notice, so the window that asked goes on from here as a notice would have it.
         onLeft={(copy) => {
-          follow({ node: dialog.node, copy })
+          nodeBecame(dialog.node, copy)
         }}
       />
     )

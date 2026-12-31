@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { HOME_BLOCK_ID, SHARED_NODE_STAYS, present, type NodeMember, type SharedEnding } from '@aleph/shared'
+import { SHARED_NODE_STAYS, present, type NodeMember, type SharedEnding } from '@aleph/shared'
 import { ANA_PERSON } from '../../test-support/identity-bridge.js'
 import { BEA_PERSON, NODE, button, dialog, fakeSharing, node, resetSharingWindow, settle, shareTrip, show, wait } from '../../test-support/sharing-window.js'
 import { leavingByChoice } from '../hooks/useViewOnlyNotice.js'
@@ -17,10 +17,9 @@ import { ToastLayer } from './ToastLayer.js'
 
 const restoreBlock = vi.fn((_id: string) => Promise.resolve({ joinedInto: null }))
 const jumpToBlock = vi.hoisted(() => vi.fn((_id: string, _how?: string) => Promise.resolve()))
-const navigateToSection = vi.hoisted(() => vi.fn((_section: string) => {}))
-/** The page the window shows. */
-const page = vi.hoisted((): { view: unknown } => ({ view: { type: 'section', section: 'home' } }))
-vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ view: page.view, jumpToBlock, navigateToSection }) }))
+/** What the dialogs tell the navigation became of a node: where its places go is the navigation's (`NavigationContext.ended.test.tsx`). */
+const nodeBecame = vi.hoisted(() => vi.fn((_node: string, _copy: string | null) => {}))
+vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock, nodeBecame }) }))
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
     getBlock: (id: string) => Promise.resolve({ id, content: 'Trip plan', kind: null }),
@@ -187,6 +186,7 @@ describe('someone a node is shared with', () => {
     // A notice of it that the main process held is no news: the toast stays the one the leave gave, and it is told no more.
     end(fake, ending())
     expect(currentToast()?.text).toBe('Left Trip plan')
+    expect(nodeBecame).toHaveBeenCalledTimes(1)
     await act(() => historyStore.undo())
     expect(asked(fake)).toEqual([
       { do: 'leave', node: NODE },
@@ -195,26 +195,14 @@ describe('someone a node is shared with', () => {
   })
 
   it.each([
-    ['the node’s page goes to the copy the leave kept', [NODE], 'ab000000-0000-4000-a000-000000000002', [['ab000000-0000-4000-a000-000000000002', 'link']], []],
-    [
-      'a row’s page in it goes to that copy',
-      [NODE, 'ab000000-0000-4000-a000-000000000003'],
-      'ab000000-0000-4000-a000-000000000002',
-      [['ab000000-0000-4000-a000-000000000002', 'link']],
-      [],
-    ],
-    ['the node’s page goes to Network where nothing was kept', [NODE], null, [], [['network']]],
-    ['another page stays', ['ab000000-0000-4000-a000-000000000004'], 'ab000000-0000-4000-a000-000000000002', [], []],
-  ])('as they leave, %s', async (_name, hoistStack, copy, jumps, sections) => {
-    page.view = { type: 'block', rootId: hoistStack[0], blockId: hoistStack.at(-1), hoistStack, pathFrom: 0 }
+    ['with the copy the leave kept', 'ab000000-0000-4000-a000-000000000002'],
+    ['with nothing where nothing was kept', null],
+  ])('as they leave, the window hears what became of the node, %s', async (_name, copy) => {
     const fake = await shared(BEA_PERSON, shareTrip)
     fake.copy = copy
     await press('Leave…')
     await press('Leave')
-    expect(jumpToBlock.mock.calls).toEqual(jumps)
-    expect(navigateToSection.mock.calls).toEqual(sections)
-    page.view = { type: 'section', section: 'home' }
-    leavingByChoice(NODE, false)
+    expect(nodeBecame.mock.calls).toEqual([[NODE, copy]])
   })
 
   it('is not asked when they delete it: the refusal stays theirs to read', async () => {
@@ -226,7 +214,6 @@ describe('someone a node is shared with', () => {
 })
 
 const COPY = 'ab000000-0000-4000-a000-000000000002'
-const ROW = 'ab000000-0000-4000-a000-000000000003'
 const LIST = 'ab000000-0000-4000-a000-000000000004'
 const WITH_COPY = 'Trip plan is no longer shared with you. Your copy is now your own node.'
 const WITH_NONE = 'Trip plan is no longer shared with you.'
@@ -256,7 +243,6 @@ const gone = () => wait(700)
 describe('the notice that a node is no longer shared with this person', () => {
   beforeEach(() => {
     leavingByChoice(NODE, false)
-    page.view = { type: 'section', section: 'home' }
   })
 
   /** The window over Bea's trip plan shared with Ana, with the toast drawn. */
@@ -354,18 +340,12 @@ describe('the notice that a node is no longer shared with this person', () => {
     expect(currentToast()?.text).toBe(WITH_COPY)
   })
 
-  const onPage = (blockId: string, hoistStack: string[]) => ({ type: 'block', rootId: hoistStack[0], blockId, hoistStack, pathFrom: 0 })
-
   it.each([
-    ['the node’s page goes to the copy', onPage(NODE, [NODE]), COPY, [[COPY, 'link']], []],
-    ['a row’s page in it goes to the copy', onPage(ROW, [HOME_BLOCK_ID, NODE]), COPY, [[COPY, 'link']], []],
-    ['the node’s page goes to Network where no copy was kept', onPage(NODE, [NODE]), null, [], [['network']]],
-    ['another page stays', onPage(LIST, [LIST]), COPY, [], []],
-  ])('as it arrives, %s', async (_name, view, copy, jumps, sections) => {
-    page.view = view
+    ['with the copy', COPY],
+    ['with nothing where no copy was kept', null],
+  ])('as it arrives, the window hears what became of the node, %s', async (_name, copy) => {
     const fake = await sharedWithMe()
     end(fake, ending({ copy }))
-    expect(jumpToBlock.mock.calls).toEqual(jumps)
-    expect(navigateToSection.mock.calls).toEqual(sections)
+    expect(nodeBecame.mock.calls).toEqual([[NODE, copy]])
   })
 })

@@ -50,6 +50,21 @@ export function dropTab(s: SideTabs, id: SideTabId): SideTabs {
   return { tabs, activeId, recent }
 }
 
+/**
+ * Each tool's question asked of the block `to` names for its own, under a new
+ * `key`; a tool whose block went with nothing in its place closes.
+ */
+export function retool(s: SideTabs, to: (id: string) => string | null, key: () => number): SideTabs {
+  return s.tabs.reduce((next, tab) => {
+    if (tab.kind !== 'tool') return next
+    const from = to(tab.tool.from)
+    if (from === null) return dropTab(next, tab.id)
+    if (from === tab.tool.from) return next
+    const asked: SideTab = { ...tab, key: key(), tool: { ...tab.tool, from } }
+    return { ...next, tabs: next.tabs.map((t) => (t.id === tab.id ? asked : t)) }
+  }, s)
+}
+
 /** A new order for the same tabs; `s` itself unless `ids` holds exactly its ids. */
 export function orderTabs(s: SideTabs, ids: readonly SideTabId[]): SideTabs {
   if (ids.length !== s.tabs.length || new Set(ids).size !== ids.length) return s
