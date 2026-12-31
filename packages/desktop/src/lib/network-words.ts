@@ -63,11 +63,11 @@ const nodeFirst = (title: string): string => (title === '' ? 'This node' : cutNa
 /** The toast when a delete took a node someone shares with this person out of the last place their outline held it. */
 export const takenOutWords = (title: string): string => `Took ${nodeInWords(title)} out of your outline. It stays in Network.`
 
-/** Under the title of a copy this person keeps of a node no longer shared with them (docs/plans/network.md, rule 19). */
-const NO_LONGER_SHARED = 'No longer shared'
-export const endedLine = (ended: SharedEnding): string => (ended.ownerName === undefined ? NO_LONGER_SHARED : `${ended.ownerName} · ${NO_LONGER_SHARED}`)
-/** The toast when a node stops being shared with this person while their Aleph runs. */
-export const endedToast = (title: string): string => `${nodeFirst(title)} is no longer shared with you. Your copy stays as it is now.`
+/** The toast when a node is no longer shared with this person, which says so of their copy where they kept one. */
+export const endedToast = ({ title, copy }: Pick<SharedEnding, 'title' | 'copy'>): string => {
+  const ended = `${nodeFirst(title)} is no longer shared with you.`
+  return copy === null ? ended : `${ended} Your copy is now your own node.`
+}
 
 export const STOP_SHARING_BUTTON = 'Stop sharing…'
 export const LEAVE_BUTTON = 'Leave…'
@@ -81,10 +81,10 @@ interface EndingWords {
   done: string
 }
 
-/** What the people who lose the node keep, in the plan's words: "Bea keeps a copy as it is now. Later changes stop reaching them." */
+/** What the people who lose the node keep: a copy that is theirs, for those who placed it or wrote in it. */
 function whatTheyKeep(names: readonly string[]): string {
-  const keep = names.length === 1 ? `${namesInWords(names)} keeps a copy` : `${namesInWords(names)} each keep a copy`
-  return `${keep} as it is now. Later changes stop reaching them.`
+  const keep = names.length === 1 ? `${namesInWords(names)} keeps` : `${namesInWords(names)} each keep`
+  return `${keep} a copy of their own if they placed it or wrote in it. Later changes stop reaching them.`
 }
 
 /** `others` are the people in the node beside its owner, by name. */
@@ -101,7 +101,7 @@ export function endingWords(how: 'remove' | 'stop' | 'delete' | 'leave', title: 
     return {
       title: `Leave ${node}?`,
       body: [
-        'You keep a copy as it is now, to read and to copy from. Later changes stop reaching you.',
+        'If you placed it or wrote in it, you keep a copy of your own, as the node is now.',
         `Undo can’t take you back. ${owner} can share the node with you again.`,
       ],
       confirm: 'Leave',

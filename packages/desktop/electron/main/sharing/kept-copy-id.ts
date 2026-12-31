@@ -12,16 +12,18 @@ import type { HeardControl } from './node-store.js'
 interface Turn {
   seq: number
   ends: boolean
+  /** An ending that is a leave of their own. */
+  left: boolean
   changes: number | null
 }
 
 function turnOf(control: RoomControl, me: PublicKeyHex): Turn | null {
-  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true, changes: null } : null
+  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true, left: true, changes: null } : null
   if (!('purpose' in control) || (control.purpose !== 'member-grant' && control.purpose !== 'member-removal')) return null
   if (control.subject !== me) return null
   return control.purpose === 'member-grant'
-    ? { seq: control.seq, ends: false, changes: control.changes ?? null }
-    : { seq: control.seq, ends: true, changes: null }
+    ? { seq: control.seq, ends: false, left: false, changes: control.changes ?? null }
+    : { seq: control.seq, ends: true, left: false, changes: null }
 }
 
 /**
@@ -49,8 +51,21 @@ export function endsLast(controls: readonly HeardControl[], me: PublicKeyHex, ho
   return walk(controls, me, holds).ended
 }
 
-/** `me`'s turns in `controls` read in order: the number that began the last stay, and whether that stay ended. */
-function walk(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): { start: number | null; ended: boolean } {
+/**
+ * Whether the last stay of `me` in `controls` holds a leave of their own: they chose to go, so none of their computers
+ * tells them of the ending. A removal the owner signed before hearing of the leave, or a change of role that crossed
+ * it, changes nothing of that.
+ */
+export function choseToLeave(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): boolean {
+  return walk(controls, me, holds).left
+}
+
+/** `me`'s turns in `controls` read in order: the number that began the last stay, whether that stay ended, and whether by a leave of theirs. */
+function walk(
+  controls: readonly HeardControl[],
+  me: PublicKeyHex,
+  holds: (control: RoomControl) => boolean,
+): { start: number | null; ended: boolean; left: boolean } {
   const turns: Turn[] = []
   for (const { control } of controls) {
     const turn = turnOf(control, me)
@@ -59,18 +74,22 @@ function walk(controls: readonly HeardControl[], me: PublicKeyHex, holds: (contr
   turns.sort((a, b) => a.seq - b.seq || Number(a.ends) - Number(b.ends))
   let start: number | null = null
   let ended = false
+  let left = false
   // The grants of the stay that runs, by number, which a grant that changes one of them continues.
   let stay = new Set<number>()
   for (const turn of turns) {
-    if (turn.ends) ended = true
-    else if (turn.changes !== null && stay.has(turn.changes)) stay.add(turn.seq)
+    if (turn.ends) {
+      ended = true
+      left ||= turn.left
+    } else if (turn.changes !== null && stay.has(turn.changes)) stay.add(turn.seq)
     else if (start === null || ended) {
       start = turn.seq
       ended = false
+      left = false
       stay = new Set([turn.seq])
     } else stay.add(turn.seq)
   }
-  return { start, ended }
+  return { start, ended, left }
 }
 
 const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/iu

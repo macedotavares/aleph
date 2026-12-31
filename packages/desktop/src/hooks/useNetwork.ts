@@ -10,7 +10,7 @@
 // the page takes that from the identity view the window keeps.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedEnding, SharedNodeDetails } from '@aleph/shared'
+import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
 import { answerFailure } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
@@ -120,12 +120,6 @@ export function useSharedWithYou(node: string): SharedNodeDetails | null {
   const store = windowSharedNodes()
   const details = useSyncExternalStore(store.subscribe, () => store.detailsOf(node))
   return details === undefined || details.owner === details.you ? null : details
-}
-
-/** The copy this person keeps of `node`, which is no longer shared with them; null for any other node. */
-export function useEndedCopy(node: string): SharedEnding | null {
-  const store = windowSharedNodes()
-  return useSyncExternalStore(store.subscribe, () => store.endedOf(node) ?? null)
 }
 
 /** How many nodes wait to be opened, whoever shares them (Miguel's word, 2026-12-29), for the sidebar. */

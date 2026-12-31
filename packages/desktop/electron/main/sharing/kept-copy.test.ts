@@ -163,6 +163,29 @@ describe('what Bea keeps when Ana takes her out', () => {
     expect((await b.service.state()).ended).toEqual([{ node: TRIP, title: 'Trip plan', owner: ana.key, ownerName: 'Ana Lima', copy: null }])
   })
 
+  // The notice is written before the copy her other computer made arrives by the workspace's log.
+  it('names a copy her other computer made once its rows are here, and has the windows told then', async () => {
+    const { a, b } = await trio(scene)
+    const room = live(a).room
+    HANDLERS['remove_placement']?.(b.ctx, { placementId: placeOf(b).id })
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('the node left her computer', () => heldAs(b) === null && b.service.peek(TRIP) === null)
+    expect((await b.service.state()).ended).toMatchObject([{ node: TRIP, copy: null }])
+    const told = (): number => b.events.filter((event) => event.kind === 'changed').length
+    const before = told()
+    // Another change of the index says nothing: the copy isn't in it.
+    b.indexChanged()
+    expect(told()).toBe(before)
+    const copy = copyIdOf(room, BEA_STAY, TRIP)
+    createBlock(b.ctx, 'Trip plan', null, HOME_BLOCK_ID, positionAfterLast(b.db, HOME_BLOCK_ID), { id: copy })
+    b.indexChanged()
+    expect(told()).toBe(before + 1)
+    expect((await b.service.state()).ended).toEqual([{ node: TRIP, title: 'Trip plan', owner: ana.key, ownerName: 'Ana Lima', copy }])
+    // Named once, it is waited for no more.
+    b.indexChanged()
+    expect(told()).toBe(before + 1)
+  })
+
   it('is a copy filed in her Library when she wrote a row and never placed it', async () => {
     const { a, b } = await trio(scene)
     const room = live(a).room
@@ -273,6 +296,18 @@ function desktopOf(laptop: Member, hears?: (message: unknown) => unknown[]): Mem
 }
 
 describe('Bea’s other computer, which holds the folder’s files and no document of the node', () => {
+  it('reads from the relay that Bea left on her laptop, makes the same copy and tells her nothing', async () => {
+    const { a, b } = await trio(scene)
+    const room = live(a).room
+    const d = desktopOf(b)
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    const laptops = await expectCopy(b, room, BEA_STAY, null)
+    await until('the relay took her leave', async () => (await b.service.owed()) === 0)
+    await d.service.settle()
+    expect(await expectCopy(d, room, BEA_STAY, HOME_BLOCK_ID)).toBe(laptops)
+    expect((await d.service.state()).ended).toEqual([])
+  })
+
   it('reads from the relay that the node ended, and makes the copy under the ids her laptop gave it', async () => {
     const { a, b } = await trio(scene)
     const room = live(a).room

@@ -196,6 +196,8 @@ export interface Member {
   online(): void
   /** How many sockets this computer opened. */
   dials(): number
+  /** Says the index's rows changed, as the app's change sets do: a test writes them itself. */
+  indexChanged(): void
   /** Writes the index's files into the workspace's folder, as a save does. */
   saveFiles(): void
   /** The text of the shared node's file, as a save of this index writes it. */
@@ -290,6 +292,7 @@ export function member(options: MemberOptions): Member {
   const windows: TestWindow[] = []
   let cut = false
   let dialled = 0
+  const changes = new Set<() => void>()
   const sockets = new Set<RelaySocket>()
   const dial: Dial = (url) => {
     if (cut) throw new Error('offline')
@@ -307,6 +310,10 @@ export function member(options: MemberOptions): Member {
     relayUrl: () => options.relay,
     asNoWindow: (fn) => fn(),
     announce: () => undefined,
+    onChange: (heard) => {
+      changes.add(heard)
+      return () => changes.delete(heard)
+    },
     emit(event) {
       events.push(event)
       if (event.kind === 'update') for (const window of windows) if (event.to.includes(window.id) && event.node === window.node) window.take(event.update)
@@ -338,6 +345,9 @@ export function member(options: MemberOptions): Member {
       cut = false
     },
     dials: () => dialled,
+    indexChanged() {
+      for (const heard of [...changes]) heard()
+    },
     saveFiles() {
       for (const [path, text] of renderFolder(db).files) {
         mkdirSync(dirname(join(folder, path)), { recursive: true })

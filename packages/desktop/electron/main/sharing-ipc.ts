@@ -36,6 +36,7 @@ import type {
   SharingState,
 } from '@aleph/shared'
 import { isRelayUrl } from '@aleph/shared'
+import { onChangeSet } from './ipc/graph-changed.js'
 import { handleFromApp } from './ipc/guard.js'
 import type { Actor } from './identity/actor.js'
 import type { Ctx } from './services/context.js'
@@ -349,6 +350,7 @@ export function startSharing(options: SharingStart): void {
       relayUrl: () => relayOf(options.env, options.savedRelay?.read() ?? null),
       asNoWindow: options.asNoWindow,
       announce: options.announce,
+      onChange: onChangeSet,
       jobs: options.jobs,
       people: options.people,
       ...(options.system === undefined ? {} : { system: options.system }),

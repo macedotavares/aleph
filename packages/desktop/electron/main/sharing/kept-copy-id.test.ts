@@ -6,7 +6,7 @@ import { makeMemberGrant, makeMemberLeave, makeMemberRemoval, makeRoomOpen } fro
 import { startsSharedFile } from '@aleph/org'
 import { newBlockId, timeOfId, type RoomControl } from '@aleph/shared'
 import { ana, bea, beaLaptop, cai, tripPlan } from '../../../../relay/src/test-support/parties.js'
-import { copyIdOf, endsLast, stayOf } from './kept-copy-id.js'
+import { choseToLeave, copyIdOf, endsLast, stayOf } from './kept-copy-id.js'
 import type { HeardControl } from './node-store.js'
 
 const AT = Date.parse('2026-12-31T10:00:00Z')
@@ -143,6 +143,31 @@ describe('whether what the relay handed over ends Bea’s stay', () => {
   it('does not for an ending that fails its check', () => {
     const forged = removal(2)
     expect(endsLast(log(grant(1), forged), bea.key, (control) => control !== forged)).toBe(false)
+  })
+})
+
+// A leave Bea chose is told on none of her computers (docs/plans/kept-copy.md, decision 14).
+describe('whether the stay that ended holds a leave Bea chose', () => {
+  const chose = (...controls: RoomControl[]) => choseToLeave(log(...controls), bea.key, () => true)
+
+  it('does at her leave, also where a change of role or a removal crossed it, in any order', () => {
+    expect(chose(grant(1), leave(1))).toBe(true)
+    expect(chose(grant(1), leave(1), changing(3, 1))).toBe(true)
+    expect(chose(changing(3, 1), leave(1), grant(1))).toBe(true)
+    expect(chose(grant(1), leave(1), removal(2))).toBe(true)
+    expect(chose(removal(2), grant(1), leave(1))).toBe(true)
+  })
+
+  it('does not at a removal, a stay she never ended, or an old leave of a stay she was let into again after', () => {
+    expect(chose(grant(1), removal(2))).toBe(false)
+    expect(chose(grant(1))).toBe(false)
+    expect(chose(grant(1), leave(1), grant(3))).toBe(false)
+    expect(chose(grant(1), leave(1), grant(3), removal(4))).toBe(false)
+  })
+
+  it('does not for a leave that fails its check', () => {
+    const forged = leave(1)
+    expect(choseToLeave(log(grant(1), forged, removal(2)), bea.key, (control) => control !== forged)).toBe(false)
   })
 })
 

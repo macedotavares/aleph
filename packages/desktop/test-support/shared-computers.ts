@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { present, type NetworkRequest } from '@aleph/shared'
 import type { Device, Key } from '../../relay/src/test-support/parties.js'
 import type { Actor } from '../electron/main/identity/actor.js'
-import { asWindow } from '../electron/main/ipc/graph-changed.js'
+import { asWindow, onChangeSet } from '../electron/main/ipc/graph-changed.js'
 import { writeFolderText } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { onRoomsTaken } from '../electron/main/sharing/manifest.js'
@@ -132,6 +132,7 @@ export async function startComputer(
       }
     },
     announce: () => undefined,
+    onChange: onChangeSet,
     emit: () => undefined,
     // On an instance the person holds a handle, so a node shared with it waits in their inbox for each of their computers.
     people: all.instance === undefined ? nobody(app) : { ...nobody(app), held: () => true, fetch: all.instance },

@@ -1,22 +1,26 @@
 // The question before a node's sharing ends, and what follows its answer (docs/plans/shared-node.md, SN4 step 3;
 // docs/plans/network.md, rules 18 to 20): the owner takes someone out, stops sharing the node or deletes it, and
-// someone it is shared with leaves it or deletes the copy they kept. Over a stand-in for the sharing service. Every
-// name here is invented.
+// someone it is shared with leaves it. Then the notice someone reads of a node no longer shared with them
+// (docs/plans/kept-copy.md, step 5). Over a stand-in for the sharing service. Every name here is invented.
 
-import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, screen } from '@testing-library/react'
-import { SHARED_NODE_STAYS, type NodeMember } from '@aleph/shared'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { HOME_BLOCK_ID, SHARED_NODE_STAYS, type NodeMember, type SharedEnding } from '@aleph/shared'
 import { ANA_PERSON } from '../../test-support/identity-bridge.js'
-import { BEA_PERSON, NODE, button, dialog, fakeSharing, node, resetSharingWindow, settle, shareTrip, show } from '../../test-support/sharing-window.js'
+import { BEA_PERSON, NODE, button, dialog, fakeSharing, node, resetSharingWindow, settle, shareTrip, show, wait } from '../../test-support/sharing-window.js'
+import { leavingByChoice } from '../hooks/useViewOnlyNotice.js'
 import { deleteGoesOn } from '../lib/shared-delete.js'
-import { currentToast } from '../lib/toast.js'
+import { currentToast, dismissToast, showToast } from '../lib/toast.js'
 import { historyStore } from '../services/history/index.js'
 import type { LocalDataService } from '../services/local-data-service.js'
-import { windowSharedNodes } from '../services/shared-nodes.js'
+import { ToastLayer } from './ToastLayer.js'
 
 const restoreBlock = vi.fn((_id: string) => Promise.resolve({ joinedInto: null }))
 const jumpToBlock = vi.hoisted(() => vi.fn((_id: string, _how?: string) => Promise.resolve()))
-vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock }) }))
+const navigateToSection = vi.hoisted(() => vi.fn((_section: string) => {}))
+/** The page the window shows. */
+const page = vi.hoisted((): { view: unknown } => ({ view: { type: 'section', section: 'home' } }))
+vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ view: page.view, jumpToBlock, navigateToSection }) }))
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
     getBlock: (id: string) => Promise.resolve({ id, content: 'Trip plan', kind: null }),
@@ -61,7 +65,7 @@ describe('the owner ends a node’s sharing from the Share window', () => {
     await press('Stop sharing…')
     expect(screen.getByText('Stop sharing Trip plan?')).toBeTruthy()
     expect(words()).toEqual([
-      'Bea Sousa and Cai Reis each keep a copy as it is now. Later changes stop reaching them.',
+      'Bea Sousa and Cai Reis each keep a copy of their own if they placed it or wrote in it. Later changes stop reaching them.',
       'The node stays in your notes. Undo shares it again.',
     ])
     await press('Stop sharing')
@@ -88,7 +92,7 @@ describe('the owner ends a node’s sharing from the Share window', () => {
     const fake = await shared(ANA_PERSON, shareTrip)
     await press('Remove Bea Sousa')
     expect(screen.getByText('Remove Bea Sousa from Trip plan?')).toBeTruthy()
-    expect(words()).toEqual(['Bea Sousa keeps a copy as it is now. Later changes stop reaching them.'])
+    expect(words()).toEqual(['Bea Sousa keeps a copy of their own if they placed it or wrote in it. Later changes stop reaching them.'])
     await press('Remove')
     expect(asked(fake)).toEqual([{ do: 'remove', node: NODE, person: BEA_PERSON }])
     expect(currentToast()?.text).toBe('Removed Bea Sousa from Trip plan')
@@ -119,7 +123,7 @@ describe('the owner deletes a node they share', () => {
     expect(screen.getByText('Delete Trip plan?')).toBeTruthy()
     expect(done).not.toHaveBeenCalled()
     expect(words()).toEqual([
-      'Deleting this node stops sharing it. Bea Sousa and Cai Reis each keep a copy as it is now. Later changes stop reaching them.',
+      'Deleting this node stops sharing it. Bea Sousa and Cai Reis each keep a copy of their own if they placed it or wrote in it. Later changes stop reaching them.',
       'The node goes to the Trash. Undo brings it back and shares it again.',
     ])
     await press('Delete and stop sharing')
@@ -161,20 +165,19 @@ describe('someone a node is shared with', () => {
     await press('Leave…')
     expect(screen.getByText('Leave Trip plan?')).toBeTruthy()
     expect(words()).toEqual([
-      'You keep a copy as it is now, to read and to copy from. Later changes stop reaching you.',
+      'If you placed it or wrote in it, you keep a copy of your own, as the node is now.',
       'Undo can’t take you back. Bea Sousa can share the node with you again.',
     ])
     await press('Leave')
     expect(asked(fake)).toEqual([{ do: 'leave', node: NODE }])
-    // The copy the main process then tells the window of is no news: the toast stays the one the leave gave.
-    act(() => {
-      fake.nodes = []
-      fake.ended = [{ node: NODE, title: 'Trip plan', owner: BEA_PERSON, ownerName: 'Bea Sousa', copy: null }]
-      fake.emit()
-    })
+    // A notice of it that the main process held is no news: the toast stays the one the leave gave, and it is told no more.
+    end(fake, ending())
     expect(currentToast()?.text).toBe('Left Trip plan')
     await act(() => historyStore.undo())
-    expect(asked(fake)).toEqual([{ do: 'leave', node: NODE }])
+    expect(asked(fake)).toEqual([
+      { do: 'leave', node: NODE },
+      { do: 'told', node: NODE },
+    ])
   })
 
   it('is not asked when they delete it: the refusal stays theirs to read', async () => {
@@ -183,32 +186,149 @@ describe('someone a node is shared with', () => {
     expect(dialog()).toBeNull()
     expect(asked(fake)).toEqual([])
   })
+})
 
-  it('reads that it is no longer shared with them, once, in a toast that holds until they answer or open their copy, which they can view and send to the Trash', async () => {
+const COPY = 'ab000000-0000-4000-a000-000000000002'
+const ROW = 'ab000000-0000-4000-a000-000000000003'
+const LIST = 'ab000000-0000-4000-a000-000000000004'
+const WITH_COPY = 'Trip plan is no longer shared with you. Your copy is now your own node.'
+const WITH_NONE = 'Trip plan is no longer shared with you.'
+
+/** The notice that the trip plan is no longer shared with this person, with the copy they keep. */
+const ending = (over: Partial<SharedEnding> = {}): SharedEnding => ({
+  node: NODE,
+  title: 'Trip plan',
+  owner: BEA_PERSON,
+  ownerName: 'Bea Sousa',
+  copy: COPY,
+  ...over,
+})
+
+/** The main process's word that nothing is shared any more, with `notices` to tell. */
+function end(fake: ReturnType<typeof fakeSharing>, ...notices: SharedEnding[]): void {
+  act(() => {
+    fake.nodes = []
+    fake.ended = notices
+    fake.emit()
+  })
+}
+
+/** Past the toast's way out, which no transition ends here. */
+const gone = () => wait(700)
+
+describe('the notice that a node is no longer shared with this person', () => {
+  beforeEach(() => {
+    leavingByChoice(NODE, false)
+    page.view = { type: 'section', section: 'home' }
+  })
+
+  /** The window over Bea's trip plan shared with Ana, with the toast drawn. */
+  async function sharedWithMe() {
     const fake = await shared(BEA_PERSON)
-    const store = windowSharedNodes()
-    expect(store.roles().get(NODE)).toBe('edit')
+    render(<ToastLayer />)
+    return fake
+  }
+
+  it('says their copy is their own, with Open, which shows it and answers the notice', async () => {
+    const fake = await sharedWithMe()
+    end(fake, ending())
+    expect(currentToast()?.text).toBe(WITH_COPY)
+    expect(currentToast()?.actions.map(({ label }) => label)).toEqual(['Open'])
+    await press('Open')
+    expect(jumpToBlock).toHaveBeenCalledWith(COPY, 'link')
+    expect(asked(fake)).toEqual([{ do: 'told', node: NODE }])
+    await gone()
+    expect(currentToast()).toBeNull()
+  })
+
+  it('holds with no button where no copy was kept, until a press anywhere answers it', async () => {
+    const fake = await sharedWithMe()
+    vi.useFakeTimers()
+    end(fake, ending({ copy: null }))
+    expect(currentToast()).toMatchObject({ text: WITH_NONE, actions: [] })
     act(() => {
-      fake.nodes = []
-      fake.ended = [{ node: NODE, title: 'Trip plan', owner: BEA_PERSON, ownerName: 'Bea Sousa', copy: null }]
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(currentToast()?.text).toBe(WITH_NONE)
+    expect(asked(fake)).toEqual([])
+    fireEvent.pointerDown(document.body)
+    expect(asked(fake)).toEqual([{ do: 'told', node: NODE }])
+    act(() => {
+      vi.advanceTimersByTime(700)
+    })
+    expect(currentToast()).toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('shows those there as the window opens, one at a time, the next once the first is answered', async () => {
+    const fake = fakeSharing()
+    fake.ended = [ending({ copy: null }), ending({ node: LIST, title: 'Reading list', copy: null })]
+    await show()
+    render(<ToastLayer />)
+    expect(currentToast()?.text).toBe(WITH_NONE)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await gone()
+    expect(currentToast()?.text).toBe('Reading list is no longer shared with you.')
+    expect(asked(fake)).toEqual([{ do: 'told', node: NODE }])
+  })
+
+  it('gains its Open as the copy arrives, while it shows', async () => {
+    const fake = await sharedWithMe()
+    end(fake, ending({ copy: null }))
+    end(fake, ending())
+    expect(currentToast()?.text).toBe(WITH_COPY)
+    await press('Open')
+    expect(jumpToBlock).toHaveBeenCalledWith(COPY, 'link')
+  })
+
+  it('comes back once a line that took its place has left, unanswered until then', async () => {
+    const fake = await sharedWithMe()
+    end(fake, ending())
+    let link = 0
+    act(() => {
+      link = showToast('Link copied')
+    })
+    expect(currentToast()?.text).toBe('Link copied')
+    act(() => {
+      dismissToast(link)
+    })
+    expect(currentToast()?.text).toBe(WITH_COPY)
+    expect(asked(fake)).toEqual([])
+  })
+
+  it('leaves as another window answers it', async () => {
+    const fake = await sharedWithMe()
+    end(fake, ending())
+    end(fake)
+    expect(currentToast()).toBeNull()
+    expect(asked(fake)).toEqual([])
+  })
+
+  it('is told of a later removal from a node they left and were given again', async () => {
+    const fake = await sharedWithMe()
+    leavingByChoice(NODE)
+    end(fake, ending())
+    expect(currentToast()).toBeNull()
+    act(() => {
+      fake.nodes = [node({ owner: BEA_PERSON, members: [BEA, ANA] })]
       fake.emit()
     })
-    expect(currentToast()?.text).toBe('Trip plan is no longer shared with you. Your copy stays as it is now.')
-    // It asks, so it holds until they answer it: they may be looking at another page, or away from the window.
-    expect(currentToast()?.actions.map(({ label }) => label)).toEqual(['Open'])
-    act(() => {
-      currentToast()?.actions[0]?.run()
-    })
-    expect(jumpToBlock).toHaveBeenCalledWith(NODE, 'link')
-    expect(store.roles().get(NODE)).toBe('view')
-    expect(store.liveRoles().has(NODE)).toBe(false)
-    expect(store.endedOf(NODE)?.ownerName).toBe('Bea Sousa')
-    // Deleting the copy asks nothing: it goes to the Trash, and Undo brings it back as a node of their own.
-    expect(deleteGoesOn(refusal, NODE)).toBe(true)
-    await settle()
-    expect(dialog()).toBeNull()
-    expect(asked(fake)).toEqual([{ do: 'stop', node: NODE, trash: true }])
-    await act(() => historyStore.undo())
-    expect(restoreBlock).toHaveBeenCalledWith(NODE)
+    end(fake, ending())
+    expect(currentToast()?.text).toBe(WITH_COPY)
+  })
+
+  const onPage = (blockId: string, hoistStack: string[]) => ({ type: 'block', rootId: hoistStack[0], blockId, hoistStack, pathFrom: 0 })
+
+  it.each([
+    ['the node’s page goes to the copy', onPage(NODE, [NODE]), COPY, [[COPY, 'link']], []],
+    ['a row’s page in it goes to the copy', onPage(ROW, [HOME_BLOCK_ID, NODE]), COPY, [[COPY, 'link']], []],
+    ['the node’s page goes to Network where no copy was kept', onPage(NODE, [NODE]), null, [], [['network']]],
+    ['another page stays', onPage(LIST, [LIST]), COPY, [], []],
+  ])('as it arrives, %s', async (_name, view, copy, jumps, sections) => {
+    page.view = view
+    const fake = await sharedWithMe()
+    end(fake, ending({ copy }))
+    expect(jumpToBlock.mock.calls).toEqual(jumps)
+    expect(navigateToSection.mock.calls).toEqual(sections)
   })
 })

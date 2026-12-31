@@ -175,6 +175,9 @@ export class LiveNode {
       line: (task) => {
         void this.enqueue(task)
       },
+      refused: (refused) => {
+        host.touched().refuse(state.node, refused)
+      },
       touched: () => {
         const db = host.ctx().db
         return host.touched().drainListsOf((id) => id === state.node || sharedNodeOf(db, id) === state.node)
