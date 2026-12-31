@@ -1,8 +1,10 @@
 import {
   BLOCK_VERSION,
   HANDLE_PURPOSE,
+  NODE_RELEASE_PURPOSE,
   handleClaimProblems,
   handleReleaseProblems,
+  nodeReleaseProblems,
   RELEASE_PURPOSE,
   tombstoneProblems,
   UNPUBLISH_PURPOSE,
@@ -11,10 +13,12 @@ import {
   type DocumentRefusal,
   type HandleClaimBody,
   type HandleReleaseBody,
+  type NodeReleaseBody,
   type PublicKeyHex,
   type PublishGrant,
   type SignedHandleClaim,
   type SignedHandleRelease,
+  type SignedNodeRelease,
   type SignedTombstone,
   type SignerProof,
   type TombstoneBody,
@@ -23,13 +27,15 @@ import { checkActsFor, checkAuthored, checkOwnKey, type AuthoredKind } from './a
 import { stampOf } from './shapes.js'
 import { signAs } from './statements.js'
 
-// The instance's three signed documents (the N3 plan's section 4.2): a request to unpublish
-// an address, a claim of a name on an instance, and a request to leave one. Each is checked
+// The instance's four signed documents (the N3 plan's section 4.2, and the release record of
+// docs/plans/network-2-links.md, 2a): a request to unpublish an address, a record that a node
+// was released, a claim of a name on an instance, and a request to leave one. Each is checked
 // by N2's `checkAuthored`, with a kind of its own, so the six steps of a block's check are
-// written once for all of them. The first two take the rule a block's signer meets; leaving
+// written once for all of them. The first three take the rule a block's signer meets; leaving
 // takes `checkOwnKey`, because it deletes everything the key published on the instance.
 
 const TOMBSTONE: AuthoredKind = { member: 'tombstone', purpose: UNPUBLISH_PURPOSE, problems: tombstoneProblems, maySign: checkActsFor }
+const NODE_RELEASE: AuthoredKind = { member: 'record', purpose: NODE_RELEASE_PURPOSE, problems: nodeReleaseProblems, maySign: checkActsFor }
 const CLAIM: AuthoredKind = { member: 'claim', purpose: HANDLE_PURPOSE, problems: handleClaimProblems, maySign: checkActsFor }
 const RELEASE: AuthoredKind<DocumentRefusal> = { member: 'release', purpose: RELEASE_PURPOSE, problems: handleReleaseProblems, maySign: checkOwnKey }
 
@@ -83,6 +89,40 @@ export function signTombstone(
  */
 export function checkSignedTombstone(value: unknown, known: { removals: readonly DeviceRemoval[] }): DocumentCheck {
   return checkAuthored(value, TOMBSTONE, known.removals)
+}
+
+/**
+ * A device's signature of the record of release `number` of the node `author`/`id`, made at
+ * `releasedAt`, a time in Unix milliseconds cut down to the whole second, and `announced` to
+ * the people who follow the author or not. The grant goes beside it when the signer's person
+ * is not `author`. Throws when the shape check or a reader would refuse the result.
+ */
+export function signNodeRelease(
+  input: { id: string; author: PublicKeyHex; number: number; announced: boolean; releasedAt: number },
+  deviceSeed: Uint8Array,
+  signer: SignerProof,
+  grant?: PublishGrant,
+): SignedNodeRelease {
+  const { id, author, number, announced } = input
+  const record: NodeReleaseBody = { v: BLOCK_VERSION, id, author, number, announced, released_at: stampOf(input.releasedAt) }
+  const signed: SignedNodeRelease = withGrant({ record, sig: signAs(NODE_RELEASE_PURPOSE, record, deviceSeed), signer }, grant)
+  heldAsSigned('signNodeRelease', 'release record', signed, nodeReleaseProblems, (value) => checkSignedNodeRelease(value, NO_REMOVALS))
+  return signed
+}
+
+/**
+ * Whether `value` is a release record that its `author` may make. The checks run in this
+ * order, and the first that fails gives the answer:
+ * 1. `value` is an object whose `record` is an object with an integer `v` (`malformed`);
+ * 2. `record.v` is 1 (`unknown-version`);
+ * 3. the shape check finds no problem and the body has a canonical form (`malformed`);
+ * 4. `checkActsFor` passes for the purpose `node-release`, with `known.removals`: the rule a
+ *    block's signer meets, with the same reasons.
+ * Whether the node is published, and which of two records is the later, are the instance's and
+ * the reader's to ask. The fingerprint is the SHA-256 of the body's canonical JSON. Never throws.
+ */
+export function checkSignedNodeRelease(value: unknown, known: { removals: readonly DeviceRemoval[] }): DocumentCheck {
+  return checkAuthored(value, NODE_RELEASE, known.removals)
 }
 
 /**

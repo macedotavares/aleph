@@ -2,7 +2,7 @@
 
 An instance is a server that keeps signed documents and gives each published
 node an address. It stores the blocks a person publishes, the request that
-unpublishes one, the claim of a name, the request to leave, a person's profile
+unpublishes one, the record of a node's latest release, the claim of a name, the request to leave, a person's profile
 card, the removals of their computers and the invitations left in a person's
 inbox. It serves each block as JSON and as a page, and it resolves a name to a
 key. This document describes what it accepts,
@@ -14,7 +14,7 @@ the keys, the device statements and the removals.
 
 The first implementation is `packages/api`. The routes, the schemas and a typed
 client are written once in `packages/shared/src/instance-api`, and the checks of
-the three documents are in `packages/identity`. The desktop app publishes through
+the four documents are in `packages/identity`. The desktop app publishes through
 these routes in the builds that have identity (`docs/engine.md`, Publishing).
 
 An instance never signs anything. It has no account, no password, no session and
@@ -33,8 +33,8 @@ domain is `aleph.example`, with its clock at `2026-12-24T12:00:00Z`.
 
 ## The routes
 
-There are nineteen JSON routes and two that answer a browser. The public
-description of the nineteen is [instance-api.json](instance-api.json), an OpenAPI
+There are twenty-one JSON routes and two that answer a browser. The public
+description of the twenty-one is [instance-api.json](instance-api.json), an OpenAPI
 3.1 document that the instance also serves at `/v1/openapi.json`. It is made
 from the schemas in the code, and a test fails when the committed copy differs.
 Some rules can't be said in JSON Schema (a name's rules, that a number is an
@@ -57,10 +57,12 @@ query member the route doesn't know is ignored. A route that takes a body needs
 | `claimHandle`      | `PUT /v1/handles/{name}`                                | Claims a name, or renames an author to it.                                               |
 | `readAuthor`       | `GET /v1/authors/{author}`                              | Tells what the instance holds about an author.                                           |
 | `listBlocks`       | `GET /v1/authors/{author}/blocks?after=&limit=&device=` | Lists an author's published blocks.                                                      |
+| `listReleases`     | `GET /v1/authors/{author}/releases?after=&limit=`       | Lists the latest release of each of an author's nodes.                                   |
 | `leave`            | `POST /v1/authors/{author}/release`                     | Removes an author's blocks and releases their names.                                     |
-| `writeBlocks`      | `POST /v1/blocks`                                       | Publishes and unpublishes blocks and stores a card.                                      |
+| `writeBlocks`      | `POST /v1/blocks`                                       | Publishes and unpublishes blocks, and stores release records and a card.                 |
 | `readBlock`        | `GET /v1/blocks/{author}/{id}`                          | Serves a block as it was signed.                                                         |
 | `readTree`         | `GET /v1/blocks/{author}/{id}/tree?limit=`              | Serves a block and the published blocks under it.                                        |
+| `readRelease`      | `GET /v1/blocks/{author}/{id}/release`                  | Serves the record of a node's latest release as it was signed.                           |
 | `readDevices`      | `GET /v1/people/{person}/devices`                       | Lists a person's device statements and removals.                                         |
 | `readRemoval`      | `GET /v1/people/{person}/removals/{device}`             | Serves the removal of one computer.                                                      |
 | `removeDevice`     | `PUT /v1/people/{person}/removals/{device}`             | Stores a removal.                                                                        |
@@ -118,10 +120,14 @@ PUT /v1/handles/ana
 
 ### `writeBlocks`
 
-The body is `{ publish, unpublish, profile }`, each optional. `publish` is a
-list of signed blocks, `unpublish` a list of signed requests to unpublish, and
-`profile` one card. The answer has one result for each item, in the request's
-order.
+The body is `{ publish, unpublish, releases, profile }`, each optional. `publish`
+is a list of signed blocks, `unpublish` a list of signed requests to unpublish,
+`releases` a list of signed release records, and `profile` one card. The answer
+has one result for each item, in the request's order. The results of the release
+records are in `released`, which is there only when the request carried some.
+
+A client sends a node's release record in the write that holds the node's last
+documents, so the two are stored together or not at all.
 
 ```
 POST /v1/blocks
@@ -185,6 +191,21 @@ GET /v1/authors/<ana>/blocks?limit=1
        "device":"a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051"}],
      "more":"<row>"}
 ```
+
+### `listReleases`
+
+The latest release of each of the author's nodes, in the order of the ids, paged
+by `after`, `limit` and `more` as `listBlocks` is. Each entry says what its record
+says, who signed it, and `withheld: true` when the computer that signed it was
+removed. A block that went public under a released node has no record of its own.
+An instance from before the records answers `not-found`, and it ignores `releases`
+in a write.
+
+### `readRelease`
+
+The answer is the stored record, byte for byte. A node that isn't published
+answers as `readBlock` does, a published one with no record answers `not-found`,
+and a record whose computer was removed answers `withheld` with the removal.
 
 ### `readBlock`
 
@@ -332,9 +353,9 @@ GET /v1/handles/ana
      "message":"The author has left this instance."}}
 ```
 
-## The three documents
+## The four documents
 
-The instance keeps three documents that no other part of the format has. Each is
+The instance keeps four documents that no other part of the format has. Each is
 a body, a signature over the bytes of the signing rule, and a `signer`, which is
 the same proof a block carries. It also reads two requests about an inbox, which
 have the same three parts and are never kept (The inbox, below). The fingerprint of each is the SHA-256 of the
@@ -344,24 +365,27 @@ canonical JSON of its body. The encodings are the block's: `v` is the integer
 numbers, text and `__proto__` apply to the whole value. A member of the body
 that a reader doesn't know is kept, and the signature covers it.
 
-| Document             | Purpose          | Body                                                      | Who may sign                          |
-| -------------------- | ---------------- | --------------------------------------------------------- | ------------------------------------- |
-| Request to unpublish | `unpublish`      | `tombstone`: `{ v, id, author, unpublished_at }`          | Whoever may sign the author's blocks. |
-| Claim of a name      | `handle`         | `claim`: `{ v, name, domain, author, claimed_at }`        | Whoever may sign the author's blocks. |
-| Request to leave     | `handle-release` | `release`: `{ v, domain, author, released_at, moved_to }` | A computer of the author's own key.   |
+| Document             | Purpose          | Body                                                          | Who may sign                          |
+| -------------------- | ---------------- | ------------------------------------------------------------- | ------------------------------------- |
+| Request to unpublish | `unpublish`      | `tombstone`: `{ v, id, author, unpublished_at }`              | Whoever may sign the author's blocks. |
+| Release record       | `node-release`   | `record`: `{ v, id, author, number, announced, released_at }` | Whoever may sign the author's blocks. |
+| Claim of a name      | `handle`         | `claim`: `{ v, name, domain, author, claimed_at }`            | Whoever may sign the author's blocks. |
+| Request to leave     | `handle-release` | `release`: `{ v, domain, author, released_at, moved_to }`     | A computer of the author's own key.   |
 
 `id` follows the rule of a block's `id`. A `name` is 3 to 32 characters from
 `a-z`, `0-9` and `-`, with a letter or digit first and last and no two hyphens in
 a row. A `domain` is a host as a URL holds it, in lower case, with its port when
 the port isn't the scheme's own, such as `aleph.example` or `localhost:3001`.
-`moved_to` is optional and is a domain. A tombstone and a claim may carry a
-`grant` beside them, as a block does. A release carries none that anybody reads.
+`moved_to` is optional and is a domain. A tombstone, a release record and a claim
+may carry a `grant` beside them, as a block does. A request to leave carries none
+that anybody reads. Its body and its purpose are named `release` and
+`handle-release`, and neither has to do with a release record.
 
 The check of each is the check of a block with its own body and purpose. It
 answers `malformed` when the value isn't an object whose body is an object with
 an integer `v`, then `unknown-version` when `v` isn't 1, then `malformed` when
-the shape is wrong or the body has no canonical form. Then, for a tombstone and
-a claim, it applies `checkActsFor` of a block's check, which answers
+the shape is wrong or the body has no canonical form. Then, for a tombstone,
+a release record and a claim, it applies `checkActsFor` of a block's check, which answers
 `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `no-grant` or
 `bad-grant`. A request to leave takes a narrower rule. It answers the first four
 of those for the same reasons, and `wrong-author` when the signer's person isn't
@@ -405,6 +429,49 @@ unpublish
 ```
 
 The fingerprint is `723e53c0638b4e8763d3f62efdc8421fb9e881c107cbad202bbe7ac4429eedeb`.
+
+### Release record
+
+Each time an author releases a node, which publishes it or publishes what changed
+in it, a release record says so. Ana's desktop releases her row for the first
+time. `number` is a whole number from 1, one more than the node's last release.
+`announced` is `false` for a release made quietly: readers get it as they get any
+other, and nothing tells the people who follow the author.
+
+```json
+{
+  "record": {
+    "v": 1,
+    "id": "019b4f2a-7c00-7000-8000-000000000001",
+    "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+    "number": 1,
+    "announced": true,
+    "released_at": "2026-12-23T10:30:00Z"
+  },
+  "sig": "826fbfb568a23dd3c939c8e39f7cdfc481a1d50de64adc2c2021347daae1c70bb8669a933f3b6ba7da29dc05e85ef0f3e4de9974de326298b2750c75631c8307",
+  "signer": {
+    "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+    "statement": {
+      "v": 1,
+      "purpose": "device",
+      "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+      "issued_at": "2026-12-01T09:00:00Z",
+      "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+    }
+  }
+}
+```
+
+The signature covers these bytes, in UTF-8, with no newline after the last:
+
+```
+aleph-sig-v1
+node-release
+{"announced":true,"author":"0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013","id":"019b4f2a-7c00-7000-8000-000000000001","number":1,"released_at":"2026-12-23T10:30:00Z","v":1}
+```
+
+The fingerprint is `badde5bf8f5c185dab594bca6299831a75ed4a205963ea3d50839a46c02b3c12`.
 
 ### Claim of a name
 
@@ -488,18 +555,19 @@ The fingerprint is `d82d39ed451810a9e98e55bcde404e9dce45de9661eeda90fff8c95bc8e3
 `POST /v1/blocks` works in two phases. The first judges every item and touches no
 row. The second is one transaction, so a request is stored whole or not at all.
 
-The request is `malformed` unless its body is an object, `publish` and
-`unpublish` are lists where they are given, it holds 1 to 1,000 items in all
-(the card counts as one), and no address (`author` with `id`) appears twice.
+The request is `malformed` unless its body is an object, `publish`, `unpublish`
+and `releases` are lists where they are given, it holds 1 to 1,000 items in all
+(the card counts as one), no address (`author` with `id`) appears twice among the
+blocks and the requests to unpublish, and none twice among the release records.
 
-The items are then judged in order: the blocks, the requests to unpublish and
-the card. The first failure ends the request, and the error names the item.
+The items are then judged in order: the blocks, the requests to unpublish, the
+release records and the card. The first failure ends the request, and the error names the item.
 
 1. The document's check, with the removals the instance holds for the person its
    statement names. A refusal keeps its own name.
 2. The whole signed value has a canonical form (`malformed`), and its bytes are
    at most `block_bytes` long (`too-large`).
-3. Its time (`published_at`, `unpublished_at` or `issued_at`) is at most five
+3. Its time (`published_at`, `unpublished_at`, `released_at` or `issued_at`) is at most five
    minutes ahead of the instance's clock (`ahead-of-clock`).
 4. Its author goes by a name on this instance (`not-registered`).
 
@@ -532,6 +600,27 @@ unpublishing is the safer reading of two documents signed in the same second.
 "The same computer" means the same person and the same device. The same computer
 makes the same signature, so whatever else differs from the stored copy is
 unsigned, and the stored copy stays.
+
+A release record meets the node it names, as the blocks and requests of the same
+write left it, and the record held for that node.
+
+| The node                                     | The record held                                                      | Result                                          |
+| -------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
+| never held                                   | none                                                                 | `not-found`                                     |
+| unpublished at `released_at` or later        | none                                                                 | `stale`                                         |
+| unpublished before `released_at`             | none                                                                 | `not-found`                                     |
+| published, its block signed after the record | none                                                                 | `stale`                                         |
+| published, its block signed no later         | none                                                                 | `stored`                                        |
+| published                                    | signed earlier, with a lower number                                  | `stored`, in its place                          |
+|                                              | signed earlier, with the same number or a higher one                 | `conflict`                                      |
+|                                              | signed in the same second, the same fingerprint and computer         | `unchanged`                                     |
+|                                              | signed in the same second, the same fingerprint, by another computer | `resigned`, and the stored document is replaced |
+|                                              | signed in the same second, another fingerprint                       | `conflict`                                      |
+|                                              | signed later                                                         | `stale`                                         |
+
+A request to unpublish a node deletes its record, and the numbers start again at 1
+when the node is published again. A `conflict` says that another of the author's
+computers released the node first, so a client reads the list and numbers again.
 
 A card meets the stored card. With none stored it is `stored`. A card with the
 same fingerprint is `unchanged` or, when another computer signed it, `resigned`.
@@ -594,7 +683,7 @@ equals the path's (`address-mismatch`); the domain (`wrong-domain`); the clock
   the same `release` member as this one, whichever of their computers signed it,
   and the stored copy stays. Otherwise the answer is `not-found`.
 - `released_at` must be later than the current claim's `claimed_at` (`stale`).
-- Every block and tombstone of the author is deleted, and so are their card and
+- Every block, tombstone and release record of the author is deleted, and so are their card and
   the invitations in their inbox. Their names become released, the release is
   stored, and its `released_at` becomes the floor. Removals are kept.
 
@@ -624,8 +713,8 @@ already holds under that computer's signature is **withheld**: `readBlock`
 answers `withheld` with the removal, the tree leaves it out, the list marks it,
 and its page says it can't be shown at the moment. The same body signed again by another of the person's
 computers arrives as `resigned` and is served again. Whether a block is withheld
-is worked out at each read, so a removal rewrites no block. A card is withheld by
-the same rule, and an answer that would hold it leaves it out until a later card,
+is worked out at each read, so a removal rewrites no block. A release record is withheld by the
+same rule and signed again the same way. So is a card, and an answer that would hold it leaves it out until a later card,
 or the same card signed again, arrives.
 
 A claim of a name and a request to unpublish stay in force when their computer
@@ -841,12 +930,12 @@ computer as a reader: the read that follows it does.
 
 **The answer.** The instance compares the mark with `after`:
 
-| What it finds                                    | When it answers                       | Answer                             |
-| ------------------------------------------------ | ------------------------------------- | ---------------------------------- |
-| no `after`, or a mark other than `after`         | At once.                              | `{"result":"changed","mark":<m>}`  |
-| the mark is `after`, and it changes in the wait  | Within a second of the change.        | `{"result":"changed","mark":<m>}`  |
-| the mark is `after` for the whole wait           | Once the wait's time is up.           | `{"result":"quiet","mark":<m>}`    |
-| the person already holds the most waits          | At once, holding nothing.             | 403 `over-quota`                   |
+| What it finds                                   | When it answers                | Answer                            |
+| ----------------------------------------------- | ------------------------------ | --------------------------------- |
+| no `after`, or a mark other than `after`        | At once.                       | `{"result":"changed","mark":<m>}` |
+| the mark is `after`, and it changes in the wait | Within a second of the change. | `{"result":"changed","mark":<m>}` |
+| the mark is `after` for the whole wait          | Once the wait's time is up.    | `{"result":"quiet","mark":<m>}`   |
+| the person already holds the most waits         | At once, holding nothing.      | 403 `over-quota`                  |
 
 `<m>` is the mark as the instance read it when it answered. The answer carries
 no invitation. A computer told `changed` reads the inbox with `readInbox`, which
@@ -1082,42 +1171,42 @@ one of them, and names the list and the place in it
 `withheld` comes with `removal`, `unpublished` with `tombstone` and `released`
 with `release`, so a reader can verify why.
 
-| Status | Code                     | Message                                                                                              |
-| ------ | ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 400    | `malformed`              | The request or a document in it doesn't have the documented shape.                                   |
-| 400    | `unknown-version`        | The document's version is one this instance doesn't know.                                            |
-| 400    | `address-mismatch`       | The document names another address than the URL.                                                     |
-| 400    | `wrong-domain`           | The document was made for another instance.                                                          |
-| 403    | `bad-statement`          | The device's statement doesn't verify.                                                               |
-| 403    | `wrong-device`           | The statement vouches for another device.                                                            |
-| 403    | `bad-signature`          | The signature doesn't verify.                                                                        |
-| 403    | `removed`                | The device that signed this was removed by its person.                                               |
-| 403    | `no-grant`               | The signer isn't the author and carries no grant.                                                    |
-| 403    | `bad-grant`              | The grant doesn't let this signer publish for this author.                                           |
-| 403    | `wrong-author`           | Only a device of the author's own key may sign this.                                                 |
-| 403    | `wrong-person`           | The device that signed this belongs to another person than the document needs.                       |
-| 403    | `barred`                 | This instance's operator has barred the sender's key.                                                |
-| 403    | `inbox-full`             | The inbox holds the most invitations it may.                                                         |
-| 403    | `not-registered`         | The author or person has no name on this instance.                                                   |
-| 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                          |
+| Status | Code                     | Message                                                                                                     |
+| ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| 400    | `malformed`              | The request or a document in it doesn't have the documented shape.                                          |
+| 400    | `unknown-version`        | The document's version is one this instance doesn't know.                                                   |
+| 400    | `address-mismatch`       | The document names another address than the URL.                                                            |
+| 400    | `wrong-domain`           | The document was made for another instance.                                                                 |
+| 403    | `bad-statement`          | The device's statement doesn't verify.                                                                      |
+| 403    | `wrong-device`           | The statement vouches for another device.                                                                   |
+| 403    | `bad-signature`          | The signature doesn't verify.                                                                               |
+| 403    | `removed`                | The device that signed this was removed by its person.                                                      |
+| 403    | `no-grant`               | The signer isn't the author and carries no grant.                                                           |
+| 403    | `bad-grant`              | The grant doesn't let this signer publish for this author.                                                  |
+| 403    | `wrong-author`           | Only a device of the author's own key may sign this.                                                        |
+| 403    | `wrong-person`           | The device that signed this belongs to another person than the document needs.                              |
+| 403    | `barred`                 | This instance's operator has barred the sender's key.                                                       |
+| 403    | `inbox-full`             | The inbox holds the most invitations it may.                                                                |
+| 403    | `not-registered`         | The author or person has no name on this instance.                                                          |
+| 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                                 |
 | 403    | `over-quota`             | A limit this instance sets for one key is reached: addresses, bytes, names, removals, invitations or waits. |
-| 403    | `name-reserved`          | This name is reserved on this instance.                                                              |
-| 403    | `too-many-names`         | The author already holds the most names an author may hold here.                                     |
-| 404    | `not-found`              | Nothing is at this address.                                                                          |
-| 405    | `method-not-allowed`     | This address doesn't answer this method.                                                             |
-| 409    | `stale`                  | The instance holds something signed later, or at the same time, at this address.                     |
-| 409    | `conflict`               | The instance holds another version signed at the same second.                                        |
-| 409    | `name-taken`             | The name belongs to another key.                                                                     |
-| 409    | `withheld`               | The block is held and can't be served, because the device that signed it was removed.                |
-| 409    | `replayed`               | The instance has answered this request before.                                                       |
-| 410    | `unpublished`            | The block was unpublished.                                                                           |
-| 410    | `released`               | The author has left this instance.                                                                   |
-| 413    | `too-large`              | The request or a document in it is over this instance's limit.                                       |
-| 415    | `unsupported-media-type` | The body must be JSON, sent as application/json.                                                     |
-| 422    | `ahead-of-clock`         | The document's time is more than five minutes ahead of this instance's clock.                        |
-| 422    | `expired`                | The request's time is more than five minutes behind this instance's clock.                           |
-| 500    | `internal`               | The instance failed. The fault is on its side.                                                       |
-| 503    | `unavailable`            | The instance can't answer at the moment.                                                             |
+| 403    | `name-reserved`          | This name is reserved on this instance.                                                                     |
+| 403    | `too-many-names`         | The author already holds the most names an author may hold here.                                            |
+| 404    | `not-found`              | Nothing is at this address.                                                                                 |
+| 405    | `method-not-allowed`     | This address doesn't answer this method.                                                                    |
+| 409    | `stale`                  | The instance holds something signed later, or at the same time, at this address.                            |
+| 409    | `conflict`               | The instance holds another version signed at the same second.                                               |
+| 409    | `name-taken`             | The name belongs to another key.                                                                            |
+| 409    | `withheld`               | The block is held and can't be served, because the device that signed it was removed.                       |
+| 409    | `replayed`               | The instance has answered this request before.                                                              |
+| 410    | `unpublished`            | The block was unpublished.                                                                                  |
+| 410    | `released`               | The author has left this instance.                                                                          |
+| 413    | `too-large`              | The request or a document in it is over this instance's limit.                                              |
+| 415    | `unsupported-media-type` | The body must be JSON, sent as application/json.                                                            |
+| 422    | `ahead-of-clock`         | The document's time is more than five minutes ahead of this instance's clock.                               |
+| 422    | `expired`                | The request's time is more than five minutes behind this instance's clock.                                  |
+| 500    | `internal`               | The instance failed. The fault is on its side.                                                              |
+| 503    | `unavailable`            | The instance can't answer at the moment.                                                                    |
 
 Every route can also answer `malformed`, `not-found`, `method-not-allowed`,
 `unsupported-media-type`, `too-large`, `internal` and `unavailable`. The OpenAPI
@@ -1134,11 +1223,11 @@ the proxy in front of the instance.
 
 | Limit                    | Default     | What it counts                                                                                                                                                                                                                                                             | Past it          |
 | ------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `block_bytes`            | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a card, a claim, a release or a removal.                                                                                                                                                                        | `too-large`      |
+| `block_bytes`            | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a release record, a card, a claim, a request to leave or a removal.                                                                                                                                             | `too-large`      |
 | `request_bytes`          | 8,388,608   | The bytes of a request's body.                                                                                                                                                                                                                                             | `too-large`      |
 | `items_per_write`        | 1,000       | The documents in one write. It can't be set above 1,000.                                                                                                                                                                                                                   | `malformed`      |
 | `blocks_per_author`      | 100,000     | The addresses one author uses, unpublished ones included.                                                                                                                                                                                                                  | `over-quota`     |
-| `bytes_per_author`       | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, the card, the claims, the release and the device statements noted for it.                                                                                                                                  | `over-quota`     |
+| `bytes_per_author`       | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, release records, the card, the claims, the request to leave and the device statements noted for it.                                                                                                        | `over-quota`     |
 | `names_per_author`       | 5           | The names one author holds, former and released ones included.                                                                                                                                                                                                             | `too-many-names` |
 | `removals_per_person`    | 100         | The removals one person holds. Removals don't count toward `bytes_per_author`, so a full quota never stops someone from reporting a stolen computer.                                                                                                                       | `over-quota`     |
 | `invitation_bytes`       | 12,288      | The canonical bytes of one invitation left in an inbox. Its sealed box is held to 4,096 bytes and its wraps to 17 whatever this is set to. The fullest invitation those allow is 10,177 bytes, so a lower number refuses some invitations to a person with many computers. | `too-large`      |
@@ -1201,17 +1290,17 @@ any other link to a block shows its label as text.
 
 ## The vectors
 
-`packages/shared/fixtures/instance-vectors.json` holds 26 cases of the three
-documents, 9 tombstones, 11 claims and 6 releases, and 17 cases of the inbox's
+`packages/shared/fixtures/instance-vectors.json` holds 36 cases of the four
+documents, 9 tombstones, 10 release records (`node_releases`), 11 claims and 6 releases, and 17 cases of the inbox's
 two requests, 9 requests to read (`inbox_reads`) and 8 to delete
 (`inbox_deletes`), all made with the parties of `signed-block-vectors.json`. Every claim is made for `aleph.example` at
 `2026-12-23T10:00:00Z`, every request to unpublish is signed at
-`2026-12-23T11:00:00Z`, every release at `2026-12-24T09:00:00Z` and every request
+`2026-12-23T11:00:00Z`, every release record at `2026-12-23T10:30:00Z`, every request to leave (`releases`) at `2026-12-24T09:00:00Z` and every request
 about an inbox at `2026-12-24T11:59:30Z`. Each case
 holds `name`, `says`, `signed`, `removals` and `expect`. A case that passes also
 holds `author`, `signer`, `fingerprint`, `canonical_hex`, which is the body's
 canonical JSON, and `signing_hex`, which is the exact bytes its signature covers.
-The cases hold every reason of the five checks. In a case of a request, `author`
+The cases hold every reason of the six checks. In a case of a request, `author`
 is the person whose inbox it is and `signer` the person whose computer signed,
 which differ when a sender takes an invitation back.
 

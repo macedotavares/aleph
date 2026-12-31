@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1316, most imported first.
+Showing 50 of 1325, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 301 files
 - `now` (function) packages/shared/src/clock.ts, 139 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 103 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 98 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 99 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
@@ -50,7 +50,7 @@ Showing 50 of 1316, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 21 files
-- `timeOf` (function) packages/shared/src/stamp.ts, 19 files
+- `timeOf` (function) packages/shared/src/stamp.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
@@ -117,7 +117,7 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 155, most imported first.
+Showing 25 of 157, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 13 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2594, most imported first.
+Showing 60 of 2599, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 198 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 193 files

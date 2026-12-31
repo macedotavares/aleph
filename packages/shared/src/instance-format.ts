@@ -1,6 +1,6 @@
-// The shape of the instance's three signed documents (`types/instance.ts`): a
-// request to unpublish, a claim of a name and a request to leave, and of a
-// statement that arrives by itself, checked with no key. Each function answers a sentence for every rule a value breaks, naming the
+// The shape of the instance's four signed documents (`types/instance.ts`): a
+// request to unpublish, a release record, a claim of a name and a request to
+// leave, and of a statement that arrives by itself, checked with no key. Each function answers a sentence for every rule a value breaks, naming the
 // field, and an empty list when it is well formed. Whose a signature is, and what
 // a statement or a grant holds, are `@aleph/identity`'s to check. A field this
 // version does not know is let through, since a later version may mean something
@@ -46,6 +46,18 @@ export function tombstoneProblems(value: unknown): string[] {
     if (!matches(body['id'], ID)) out.push(idSentence(body['id'], 'tombstone.id', 'is not 1 to 128 characters from 0-9 A-Z a-z . _ : -'))
     authorProblems(body, 'tombstone', out)
     timeProblems(body, 'tombstone', 'unpublished_at', out)
+  })
+}
+
+/** What is wrong with `value` as a signed release record; empty when its shape is one. No signature is checked. */
+export function nodeReleaseProblems(value: unknown): string[] {
+  return signedDocumentProblems(value, { member: 'record', what: 'signed release record', grant: true }, (body, out) => {
+    if (!matches(body['id'], ID)) out.push(idSentence(body['id'], 'record.id', 'is not 1 to 128 characters from 0-9 A-Z a-z . _ : -'))
+    authorProblems(body, 'record', out)
+    // The walk over the whole value has held every number to an integer from 0 to 2^53 - 1.
+    if (typeof body['number'] !== 'number' || body['number'] < 1) out.push('record.number is not a whole number from 1')
+    if (typeof body['announced'] !== 'boolean') out.push('record.announced is not true or false')
+    timeProblems(body, 'record', 'released_at', out)
   })
 }
 

@@ -297,6 +297,320 @@
       "expect": "bad-statement"
     }
   ],
+  "node_releases": [
+    {
+      "name": "node-release",
+      "says": "The first release of a row of Ana’s, announced.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 1,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "826fbfb568a23dd3c939c8e39f7cdfc481a1d50de64adc2c2021347daae1c70bb8669a933f3b6ba7da29dc05e85ef0f3e4de9974de326298b2750c75631c8307",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "badde5bf8f5c185dab594bca6299831a75ed4a205963ea3d50839a46c02b3c12",
+      "canonical_hex": "7b22616e6e6f756e636564223a747275652c22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303031222c226e756d626572223a312c2272656c65617365645f6174223a22323032362d31322d32335431303a33303a30305a222c2276223a317d",
+      "signing_hex": "616c6570682d7369672d76310a6e6f64652d72656c656173650a7b22616e6e6f756e636564223a747275652c22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303031222c226e756d626572223a312c2272656c65617365645f6174223a22323032362d31322d32335431303a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "node-release-quiet",
+      "says": "Its second release, made quietly.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 2,
+          "announced": false,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "211703761d730a59f9d07b7cfbde6a16636b6f869f13f18e7f089a487dbc4a94eb98b4d34f483dd3a311b994e3a5bf4e9089f5bd683750bb1045097afb11f505",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "2b703c265e20b9c628332d92a12518cc8dac64adb26f6ea262c62cdf98f03967",
+      "canonical_hex": "7b22616e6e6f756e636564223a66616c73652c22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303031222c226e756d626572223a322c2272656c65617365645f6174223a22323032362d31322d32335431303a33303a30305a222c2276223a317d",
+      "signing_hex": "616c6570682d7369672d76310a6e6f64652d72656c656173650a7b22616e6e6f756e636564223a66616c73652c22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303031222c226e756d626572223a322c2272656c65617365645f6174223a22323032362d31322d32335431303a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "node-release-tampered",
+      "says": "A quiet release changed to an announced one after signing.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 2,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "211703761d730a59f9d07b7cfbde6a16636b6f869f13f18e7f089a487dbc4a94eb98b4d34f483dd3a311b994e3a5bf4e9089f5bd683750bb1045097afb11f505",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "node-release-as-block",
+      "says": "The same body signed with the purpose of a block.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 1,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "1683498ffb5460dd7a2fa34c88d62befbf6ed6e6832cbc5472cbf7e80ff108e4dd0418acdbf607470060df72c5f4a3d1736c35702ef150cf9ee820f10b6eb50d",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "node-release-removed-device",
+      "says": "Signed by a laptop whose removal is known.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 1,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "35a25f8cb6f99315b77e260c1834a78c52f918f515b7eac2ee11c0e1ec6252682dac897ba0340e07cb7b1035313c7d618c372b5eaa87c1f98a617853ec46ed02",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "f55116a4b25008f969acab4e19177e0313f9830a3fa5f0e72edc7f82a4ee78a7066148e558d70d4d6f54b649beacd8bc005dcadd16042bd4b01bb0ca406ddf0b"
+          }
+        }
+      },
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "e5fd6e83c9bf000ae02127167344fe62e0856f70717cdfd6be327b6715e9d5e420d3e89dda625e0f419bbe4f93a6be3b480c4a6f86cdae0b1cf724083c4c790c"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "node-release-by-stranger",
+      "says": "Ana’s node, signed by a stranger’s device with no grant.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 1,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "91f33c77aae726a509184dcd0cb947381cfc2bf9264fdfaa2be87ce85b08e35052f74cc31cfc4ee23f0f01bd2eb382b3df9f7a9c6afea39e864f07ffe1800407",
+        "signer": {
+          "device": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+            "subject": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "53824c84d40dbadd009085c07cb528d72300c8b3932cddfa66cee41d662450f992fd688a0c0aba888df6fe583e3e767b04082fad98bd408d9ccea4595947b10a"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "no-grant"
+    },
+    {
+      "name": "node-release-shared",
+      "says": "A shared node’s release, signed by a member who holds its grant.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000005",
+          "author": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "number": 1,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "6118e970527dfc67a77463e9c1108b2fb07857e7d27ac2ad1d63c5ed1a6eb01d637d3cceea10470d3aa0cfcb69c8cb74c095ad86fb9e47b3005aa5e6255d8600",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        },
+        "grant": {
+          "v": 1,
+          "purpose": "publish-grant",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "issued_at": "2026-12-01T09:00:00Z",
+          "sig": "175d2073557646db489663f7aea93cb1301bc6e4285017cc55206dee9357cd8dc4d4ee7d16cdd2b03cf410fe7f5892271a294835231d1095dc6b71b570e42606"
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "signer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+      "fingerprint": "825863983046b01195a760b51331376513c360b984aaa467b0d0dfbd6cf7522f",
+      "canonical_hex": "7b22616e6e6f756e636564223a747275652c22617574686f72223a2234376631396336613434376462326232316632313662356130346536653963373932663233643830373537656235623264313766366437623031323263303831222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303035222c226e756d626572223a312c2272656c65617365645f6174223a22323032362d31322d32335431303a33303a30305a222c2276223a317d",
+      "signing_hex": "616c6570682d7369672d76310a6e6f64652d72656c656173650a7b22616e6e6f756e636564223a747275652c22617574686f72223a2234376631396336613434376462326232316632313662356130346536653963373932663233643830373537656235623264313766366437623031323263303831222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303035222c226e756d626572223a312c2272656c65617365645f6174223a22323032362d31322d32335431303a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "node-release-number-zero",
+      "says": "A release numbered 0.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 0,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "a294511c319852068b127e547c3505c22056bb264a66ef5e26e1db6c11833f2979528c0107138468fb381318002b6d1bf7d8947dd04a94d6420b130588495a07",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "node-release-announced-text",
+      "says": "Whether it was announced, as text.",
+      "signed": {
+        "record": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 1,
+          "announced": "true",
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "fa5b6f2275b66cadd0f731119ae89db42879e2a785ae154c03877d2837aea63309b6c8b3d517b2e1bdf84ed286a967509fcc1b48d9c1e5a1ad69d6f8fabf0e01",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "node-release-unknown-version",
+      "says": "A body of version 2.",
+      "signed": {
+        "record": {
+          "v": 2,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "number": 1,
+          "announced": true,
+          "released_at": "2026-12-23T10:30:00Z"
+        },
+        "sig": "5d11604e35471c577f0c0f86574462dbf754e002514ad571586f843616c7f3148400d0f768bbe0570605ae19300cc44edf475055e487fce4620035bebe086702",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "unknown-version"
+    }
+  ],
   "claims": [
     {
       "name": "claim",

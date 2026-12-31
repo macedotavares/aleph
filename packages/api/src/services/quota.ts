@@ -1,5 +1,5 @@
 // How much of an instance one key takes up: the addresses its blocks use, and the bytes of
-// everything stored for it (blocks and requests to unpublish, its card, its claims and its
+// everything stored for it (blocks, requests to unpublish and release records, its card, its claims and its
 // release, and the statements of its devices). Removals are bounded by their number instead
 // (`signers.ts`), so that a full quota never stops someone from reporting a stolen computer.
 

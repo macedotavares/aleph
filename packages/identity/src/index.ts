@@ -6,9 +6,11 @@ export { checkSignedChange, signChange, type ChangeInput } from './change.js'
 export {
   checkSignedHandleClaim,
   checkSignedHandleRelease,
+  checkSignedNodeRelease,
   checkSignedTombstone,
   signHandleClaim,
   signHandleRelease,
+  signNodeRelease,
   signTombstone,
 } from './instance-documents.js'
 export { instanceVectorProblems, type InstanceVectors } from './instance-vector-check.js'

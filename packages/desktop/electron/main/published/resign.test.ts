@@ -187,6 +187,7 @@ describe('Remove signs again', () => {
   it('**signs a block the removed device signed that equals the notes again, with this device, before the removal: it keeps its fingerprint and its time, and is never answered as withheld**', async () => {
     await inWorld(LAPTOP.same, async (w) => {
       const before = await listed(w)
+      const release = await w.reader.readRelease({ params: { author: w.person, id: LIST } })
       expect(ALL.map((id) => before.get(id)?.device)).toEqual(ALL.map(() => w.laptop))
       // After every request of the desk's, what readers are served: the node's page, and whether any block is withheld.
       const served: string[] = []
@@ -215,6 +216,11 @@ describe('Remove signs again', () => {
         expect(now.get(id)?.withheld, id).toBeUndefined()
       }
       expect(await servedAt(w, LIST)).toBe(w.deskDevice)
+      // The node's release record is signed again too, saying what it said.
+      const again = await w.reader.readRelease({ params: { author: w.person, id: LIST } })
+      if (!release.ok || !again.ok) throw new Error('no release record')
+      expect(again.value.record).toEqual(release.value.record)
+      expect([release.value.signer.device, again.value.signer.device]).toEqual([w.laptop, w.deskDevice])
     })
   }, 60_000)
 

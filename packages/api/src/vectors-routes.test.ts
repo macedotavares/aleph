@@ -158,6 +158,15 @@ describe('the instance’s own cases, each sent to its route', () => {
     expect(written.answer.unpublished).toEqual(vector.expect === 'ok' ? ['unpublished'] : undefined)
   })
 
+  it.each(documents.node_releases)('$name', async (vector) => {
+    ran++
+    const instance = await named()
+    await tell(instance, vector.removals)
+    const written = await send(instance, 'POST', '/v1/blocks', `{"releases":[${textOf(vector)}]}`)
+    // The instance holds no such node, which it says of a record that passes its check.
+    expect(written.verdict).toBe(vector.expect === 'ok' ? 'not-found' : vector.expect)
+  })
+
   it.each(documents.claims)('$name', async (vector) => {
     ran++
     // A claim that passes needs its name free. A refused one is judged the same on an instance with names, and a removal is stored only for someone known.
@@ -237,7 +246,7 @@ describe('the inbox’s cases, each sent to its route', () => {
 
 it('ran every case of the three files', () => {
   const { blocks, profiles } = published
-  const { tombstones, claims, releases, inbox_reads: reads, inbox_deletes: deletes } = documents
-  expect(ran).toBe([blocks, profiles, tombstones, claims, releases, reads, deletes, invitations].reduce((sum, group) => sum + group.length, 0))
+  const { tombstones, node_releases: nodeReleases, claims, releases, inbox_reads: reads, inbox_deletes: deletes } = documents
+  expect(ran).toBe([blocks, profiles, tombstones, nodeReleases, claims, releases, reads, deletes, invitations].reduce((sum, group) => sum + group.length, 0))
   expect(ran).toBeGreaterThan(150)
 })

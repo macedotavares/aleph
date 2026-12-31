@@ -3,14 +3,16 @@ import {
   HANDLE_PURPOSE,
   INBOX_DELETE_PURPOSE,
   INBOX_READ_PURPOSE,
+  NODE_RELEASE_PURPOSE,
   RELEASE_PURPOSE,
   UNPUBLISH_PURPOSE,
   type HandleClaimBody,
   type HandleReleaseBody,
+  type NodeReleaseBody,
   type TombstoneBody,
 } from '@aleph/shared'
 import { signInboxDelete, signInboxRead } from './inbox-requests.js'
-import { signHandleClaim, signHandleRelease, signTombstone } from './instance-documents.js'
+import { signHandleClaim, signHandleRelease, signNodeRelease, signTombstone } from './instance-documents.js'
 import { signingBytes } from './shapes.js'
 import { makePublishGrant } from './statements.js'
 import type { InboxRequestVector, InstanceVector, InstanceVectors } from './instance-vector-check.js'
@@ -44,6 +46,7 @@ const DOMAIN = 'aleph.example'
 const UNSIGNED = 'bad-signature'
 const CLAIMED = at('2026-12-23T10:00:00Z')
 const UNPUBLISHED = at('2026-12-23T11:00:00Z')
+const PUT_OUT = at('2026-12-23T10:30:00Z')
 const RELEASED = at('2026-12-24T09:00:00Z')
 /** The ids of N2's row and of its shared node's block. */
 const ROW = '019b4f2a-7c00-7000-8000-000000000001'
@@ -92,6 +95,36 @@ function tombstoneVectors(): InstanceVector[] {
       { ...row, signer: { ...row.signer, statement } },
       'bad-statement',
     ),
+  ]
+}
+
+/** The release record's cases (docs/plans/network-2-links.md, 2a, step 1). */
+function nodeReleaseVectors(): InstanceVector[] {
+  const of = (id: string, author: PartyName) => ({ id, author: keys[author], number: 1, announced: true, releasedAt: PUT_OUT })
+  const first = signNodeRelease(of(ROW, 'ana'), desktop.seed, desktop.proof)
+  const quiet = signNodeRelease({ ...of(ROW, 'ana'), number: 2, announced: false }, desktop.seed, desktop.proof)
+  const shelf = signNodeRelease(of(SHELF, 'bookshops'), byBea.seed, byBea.proof, beaGrant)
+  const removed = signNodeRelease(of(ROW, 'ana'), laptop.seed, laptop.proof)
+  const body: NodeReleaseBody = first.record
+  const signed = (over: object, by = desktop): object => asItStands('record', NODE_RELEASE_PURPOSE, { ...body, ...over }, by)
+  const ofRow = { purpose: NODE_RELEASE_PURPOSE, body, author: 'ana', person: 'ana' } as const
+  const ofShelf = { purpose: NODE_RELEASE_PURPOSE, body: shelf.record, author: 'bookshops', person: 'bea' } as const
+  return [
+    passes('node-release', 'The first release of a row of Ana’s, announced.', first, ofRow),
+    passes('node-release-quiet', 'Its second release, made quietly.', quiet, { ...ofRow, body: quiet.record }),
+    refused(
+      'node-release-tampered',
+      'A quiet release changed to an announced one after signing.',
+      { ...quiet, record: { ...quiet.record, announced: true } },
+      UNSIGNED,
+    ),
+    refused('node-release-as-block', 'The same body signed with the purpose of a block.', asItStands('record', BLOCK_PURPOSE, body), UNSIGNED),
+    removedCase('node-release', removed),
+    refused('node-release-by-stranger', 'Ana’s node, signed by a stranger’s device with no grant.', signed({}, byCai), 'no-grant'),
+    passes('node-release-shared', 'A shared node’s release, signed by a member who holds its grant.', shelf, ofShelf),
+    refused('node-release-number-zero', 'A release numbered 0.', signed({ number: 0 }), 'malformed'),
+    refused('node-release-announced-text', 'Whether it was announced, as text.', signed({ announced: 'true' }), 'malformed'),
+    versionCase('node-release', signed),
   ]
 }
 
@@ -203,6 +236,7 @@ export function buildInstanceVectors(): InstanceVectors {
     v: 1,
     parties: parties(),
     tombstones: tombstoneVectors(),
+    node_releases: nodeReleaseVectors(),
     claims: claimVectors(),
     releases: releaseVectors(),
     inbox_reads: inboxReadVectors(),

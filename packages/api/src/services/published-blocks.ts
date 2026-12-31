@@ -1,20 +1,23 @@
 // Published blocks (the N3 plan's sections 4.6 and 4.15): the write that publishes them,
-// unpublishes them and stores an author's card, and the reads of one block and of an
+// unpublishes them and stores release records and an author's card, and the reads of one block and of an
 // author's list. A write is judged whole before a row is touched, and applied whole or not
 // at all. Anyone may send a signed document (D14), so what is held at an address is
 // replaced only by something signed later, or by the same version signed again on another
 // computer.
 
-import { checkSignedBlock, checkSignedProfile, checkSignedTombstone, laterProfile, stampOf } from '@aleph/identity'
+import { checkSignedBlock, checkSignedNodeRelease, checkSignedProfile, checkSignedTombstone, laterProfile, stampOf } from '@aleph/identity'
 import type {
   BlockListAnswer,
   DeviceRemoval,
   DigestHex,
   InstanceError,
+  NodeReleaseListAnswer,
+  NodeReleaseResult,
   ProfileResult,
   PublicKeyHex,
   PublishResult,
   SignedBlock,
+  SignedNodeRelease,
   SignedProfile,
   SignedTombstone,
   SignerProof,
@@ -56,38 +59,46 @@ interface Checked {
   signer: PublicKeyHex
   device: PublicKeyHex
   fingerprint: DigestHex
-  /** A block's `published_at`, a request's `unpublished_at`, or a card's `issued_at`. */
+  /** A block's `published_at`, a request's `unpublished_at`, a record's `released_at`, or a card's `issued_at`. */
   signedAt: string
   document: Uint8Array
   proof: SignerProof
 }
-type Judged = Checked & ({ list: 'publish' | 'unpublish'; id: string } | { list: 'profile'; card: SignedProfile })
+type Judged = Checked &
+  (
+    | { list: 'publish' | 'unpublish'; id: string }
+    | { list: 'releases'; id: string; number: number; announced: boolean }
+    | { list: 'profile'; card: SignedProfile }
+  )
 
-const CHECKS = { publish: checkSignedBlock, unpublish: checkSignedTombstone, profile: checkSignedProfile }
+const CHECKS = { publish: checkSignedBlock, unpublish: checkSignedTombstone, releases: checkSignedNodeRelease, profile: checkSignedProfile }
 
 /** The address a document names, read before it is checked. A document that names none is left to its check. */
-function addressOf(value: unknown, member: 'block' | 'tombstone'): string[] {
+function addressOf(value: unknown, member: 'block' | 'tombstone' | 'record'): string[] {
   const body = (value as Partial<Record<string, { author?: unknown; id?: unknown }>> | null)?.[member]
   return typeof body?.author === 'string' && typeof body.id === 'string' ? [JSON.stringify([body.author, body.id])] : []
 }
 
 /**
- * A write's documents in the order they are judged: the blocks, the requests to unpublish,
- * then the card. Nothing when the request doesn't have its shape: `publish` and `unpublish`
- * lists where they are given, from 1 to `most` documents, and no address twice.
+ * A write's documents in the order they are judged: the blocks, the requests to unpublish, the
+ * release records, then the card. Nothing when the request doesn't have its shape: lists where
+ * `publish`, `unpublish` and `releases` are given, from 1 to `most` documents, no address twice
+ * among the blocks and requests, and no node twice among the records.
  */
 function itemsOf(body: unknown, most: number): Item[] | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null
-  const { publish = [], unpublish = [], profile } = body as { publish?: unknown; unpublish?: unknown; profile?: unknown }
-  if (!Array.isArray(publish) || !Array.isArray(unpublish)) return null
+  const { publish = [], unpublish = [], releases = [], profile } = body as Partial<Record<'publish' | 'unpublish' | 'releases' | 'profile', unknown>>
+  if (!Array.isArray(publish) || !Array.isArray(unpublish) || !Array.isArray(releases)) return null
   const card: Item[] = profile === undefined ? [] : [{ where: { list: 'profile' }, value: profile }]
-  const count = publish.length + unpublish.length + card.length
+  const count = publish.length + unpublish.length + releases.length + card.length
   if (count < 1 || count > most) return null
   const addresses = [...publish.flatMap((value) => addressOf(value, 'block')), ...unpublish.flatMap((value) => addressOf(value, 'tombstone'))]
-  if (new Set(addresses).size !== addresses.length) return null
+  const released = releases.flatMap((value) => addressOf(value, 'record'))
+  if (new Set(addresses).size !== addresses.length || new Set(released).size !== released.length) return null
   return [
     ...publish.map((value, index): Item => ({ where: { list: 'publish', index }, value })),
     ...unpublish.map((value, index): Item => ({ where: { list: 'unpublish', index }, value })),
+    ...releases.map((value, index): Item => ({ where: { list: 'releases', index }, value })),
     ...card,
   ]
 }
@@ -101,6 +112,10 @@ function partsOf(list: Where['list'], value: unknown) {
   if (list === 'unpublish') {
     const { tombstone, signer } = value as SignedTombstone
     return { list, id: tombstone.id, signedAt: tombstone.unpublished_at, proof: signer }
+  }
+  if (list === 'releases') {
+    const { record, signer } = value as SignedNodeRelease
+    return { list, id: record.id, number: record.number, announced: record.announced, signedAt: record.released_at, proof: signer }
   }
   const card = value as SignedProfile
   return { list, card, signedAt: card.profile.issued_at, proof: card.signer }
@@ -183,6 +198,26 @@ function tombstoneOutcome(held: HeldBlock | undefined, next: Checked): Unpublish
   return held.state === 'unpublished' && next.signedAt === held.signedAt ? 'unchanged' : 'unpublished'
 }
 
+/**
+ * A release record meets the node it names, as the write leaves it, and the record held for that
+ * node. A node that isn't published here has no release. A record signed before the request
+ * that unpublished the node, or, with none held, before the node's own block, is an old one sent
+ * again. A later record whose number doesn't rise was made without knowing the one held.
+ */
+function nodeReleaseOutcome(
+  node: HeldBlock | undefined,
+  held: ReturnType<Store['nodeReleaseAt']>,
+  next: Checked & { number: number },
+): NodeReleaseResult | 'stale' | 'conflict' | 'not-found' {
+  if (node === undefined) return 'not-found'
+  if (node.state === 'unpublished') return next.signedAt <= node.signedAt ? 'stale' : 'not-found'
+  if (held === undefined) return next.signedAt < node.signedAt ? 'stale' : 'stored'
+  if (next.signedAt < held.signedAt) return 'stale'
+  if (next.signedAt > held.signedAt) return next.number > held.number ? 'stored' : 'conflict'
+  if (next.fingerprint !== held.fingerprint) return 'conflict'
+  return sameSigner(held, next) ? 'unchanged' : 'resigned'
+}
+
 /** A card meets the stored card (section 4.15): the latest by N2's order is kept. */
 function cardOutcome(held: HeldCard | undefined, next: Checked & { card: SignedProfile }): ProfileResult | 'stale' {
   if (held === undefined) return 'stored'
@@ -190,19 +225,39 @@ function cardOutcome(held: HeldCard | undefined, next: Checked & { card: SignedP
   return laterProfile(documentIn(held.document) as SignedProfile, next.card) === next.card ? 'stored' : 'stale'
 }
 
+/** Why a document that passed its check can't be applied to what is held. */
+type Unapplied = 'stale' | 'conflict' | 'not-found'
+/** A judged document of one of a write's lists. */
+type JudgedIn<L extends Judged['list']> = Extract<Judged, { list: L }>
+
+function applyCard(store: Store, item: JudgedIn<'profile'>, receivedAt: string, answer: WriteBlocksAnswer): Unapplied | null {
+  const { author, signedAt, fingerprint, signer, device, document } = item
+  const result = cardOutcome(store.profileOf(author), item)
+  if (result === 'stale') return result
+  if (result !== 'unchanged') store.putProfile({ author, issuedAt: signedAt, fingerprint, signer, device, document, receivedAt })
+  answer.profile = result
+  return null
+}
+
+function applyNodeRelease(store: Store, item: JudgedIn<'releases'>, receivedAt: string, answer: WriteBlocksAnswer): Unapplied | null {
+  const { author, id, number, signedAt, fingerprint, signer, device, document } = item
+  const result = nodeReleaseOutcome(store.blockAt(author, id), store.nodeReleaseAt(author, id), item)
+  if (result === 'stale' || result === 'conflict' || result === 'not-found') return result
+  if (result !== 'unchanged') {
+    store.putNodeRelease({ author, id, number, announced: item.announced ? 1 : 0, signedAt, fingerprint, signer, device, document, receivedAt })
+  }
+  answer.released = [...(answer.released ?? []), result]
+  return null
+}
+
 /** Applies one judged document to what is held, puts its result in `answer`, and answers why it can't be applied. */
-function applyItem(store: Store, item: Judged, receivedAt: string, answer: WriteBlocksAnswer): 'stale' | 'conflict' | null {
+function applyItem(store: Store, item: Judged, receivedAt: string, answer: WriteBlocksAnswer): Unapplied | null {
   const { author, signedAt, fingerprint, signer, device, document } = item
   // What was signed at or before the time the author left stays out.
   const floor = store.authorRow(author)?.notBefore ?? ''
   if (signedAt <= floor) return 'stale'
-  if (item.list === 'profile') {
-    const result = cardOutcome(store.profileOf(author), item)
-    if (result === 'stale') return result
-    if (result !== 'unchanged') store.putProfile({ author, issuedAt: signedAt, fingerprint, signer, device, document, receivedAt })
-    answer.profile = result
-    return null
-  }
+  if (item.list === 'profile') return applyCard(store, item, receivedAt, answer)
+  if (item.list === 'releases') return applyNodeRelease(store, item, receivedAt, answer)
   const held = store.blockAt(author, item.id)
   const row = { author, id: item.id, signedAt, signer, device, document, receivedAt }
   if (item.list === 'publish') {
@@ -215,6 +270,7 @@ function applyItem(store: Store, item: Judged, receivedAt: string, answer: Write
   const result = tombstoneOutcome(held, item)
   if (result === 'stale') return result
   if (result !== 'unchanged') store.putBlock({ ...row, state: 'unpublished', fingerprint: null })
+  store.deleteNodeRelease(author, item.id)
   answer.unpublished.push(result)
   return null
 }
@@ -317,6 +373,36 @@ function listBlocks({ store, signers }: Services, author: PublicKeyHex, query: L
   return accept({ blocks, ...(more === undefined ? {} : { more }) })
 }
 
+/** The stored bytes of a published node's latest release record, or why there is none to serve: the node's own answer first. */
+function readRelease(store: Store, author: PublicKeyHex, id: string): ServiceResult<Uint8Array> {
+  const node = servableBlock(store, author, id)
+  if (!node.ok) return node
+  const held = store.nodeReleaseAt(author, id)
+  if (held === undefined) return refuse('not-found')
+  const removal = store.removalAt(held.signer, held.device)
+  return removal === undefined ? accept(held.document) : refuse('withheld', { removal: documentIn(removal) as DeviceRemoval })
+}
+
+/** A page of the latest release of each of an author's nodes, by id, `withheld` marked on those a removed computer signed. */
+function listReleases({ store, signers }: Services, author: PublicKeyHex, query: Omit<ListQuery, 'device'>): ServiceResult<NodeReleaseListAnswer> {
+  const gone = authorGone(store, author)
+  if (gone !== null) return gone
+  const limit = Math.min(Number(query.limit ?? PAGE), MOST_ON_A_PAGE)
+  const rows = store.listNodeReleases(author, query.after, limit + 1)
+  const releases = rows.slice(0, limit).map(({ id, number, announced, signedAt, fingerprint, signer, device }) => ({
+    id,
+    number,
+    announced: announced === 1,
+    released_at: signedAt,
+    fingerprint,
+    signer,
+    device,
+    ...(signers.isRemoved(signer, device) ? { withheld: true as const } : {}),
+  }))
+  const more = rows.length > limit ? releases.at(-1)?.id : undefined
+  return accept({ releases, ...(more === undefined ? {} : { more }) })
+}
+
 /** `at` is the clock's time in milliseconds. */
 export function makePublishedBlocks(store: Store, signers: Signers, settings: InstanceSettings) {
   const services: Services = { store, signers, settings }
@@ -328,5 +414,7 @@ export function makePublishedBlocks(store: Store, signers: Signers, settings: In
       return held.ok ? accept(held.value.document) : held
     },
     list: (author: PublicKeyHex, query: ListQuery) => listBlocks(services, author, query),
+    readRelease: (author: PublicKeyHex, id: string) => readRelease(store, author, id),
+    listReleases: (author: PublicKeyHex, query: Omit<ListQuery, 'device'>) => listReleases(services, author, query),
   }
 }

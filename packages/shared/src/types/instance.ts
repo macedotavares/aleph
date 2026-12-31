@@ -13,6 +13,8 @@ export const UNPUBLISH_PURPOSE = 'unpublish'
 export const HANDLE_PURPOSE = 'handle'
 /** The purpose a device's signature of a request to leave an instance is made for. */
 export const RELEASE_PURPOSE = 'handle-release'
+/** The purpose a device's signature of a node's release record is made for. */
+export const NODE_RELEASE_PURPOSE = 'node-release'
 /** The most names one author holds on an instance, former and released ones among them. */
 export const MAX_NAMES_PER_AUTHOR = 5
 /** The most blocks and requests to unpublish that one write carries. */
@@ -33,6 +35,27 @@ export interface SignedTombstone {
   sig: SignatureHex // by the signer's device, purpose 'unpublish'
   signer: SignerProof
   grant?: PublishGrant // present when the signer's person is not tombstone.author
+}
+
+/**
+ * The body a release record signs: at `released_at`, the author gave readers of the node `id` and of the blocks under it
+ * a new version. `number` is 1 for a node's first release and rises with each one until the node is unpublished.
+ */
+export interface NodeReleaseBody {
+  v: 1
+  id: string
+  author: PublicKeyHex
+  number: number
+  /** False for a release made quietly: its readers get it, and nothing tells the people who follow its author. */
+  announced: boolean
+  released_at: string // '2026-12-23T10:15:00Z'
+}
+/** A release record as it travels, with the same proof a block carries. */
+export interface SignedNodeRelease {
+  record: NodeReleaseBody
+  sig: SignatureHex // by the signer's device, purpose 'node-release'
+  signer: SignerProof
+  grant?: PublishGrant // present when the signer's person is not record.author
 }
 
 /** The body a claim of a name signs: `author` goes by `name` on the instance at `domain`. */
@@ -66,7 +89,7 @@ export interface SignedHandleRelease {
   signer: SignerProof
 }
 
-/** Why the check of one of the instance's three signed documents refused. */
+/** Why the check of one of the instance's four signed documents refused. */
 export type DocumentRefusal = 'malformed' | 'unknown-version' | ActsForRefusal | 'wrong-author'
 /** The answer of such a check. `signer` is the person whose device signed, and `fingerprint` is the SHA-256 of the body's canonical JSON. */
 export type DocumentCheck =
@@ -109,7 +132,7 @@ export interface InstanceError {
   /** One English sentence for a developer. An app shows its own words, chosen by `code`. */
   message: string
   /** Which document of a write of several was refused. */
-  item?: { list: 'publish' | 'unpublish'; index: number } | { list: 'profile' }
+  item?: { list: 'publish' | 'unpublish' | 'releases'; index: number } | { list: 'profile' }
   /** With `withheld`: the removal of the device that signed. */
   removal?: DeviceRemoval
   /** With `unpublished`: the request that unpublished the block. */
@@ -148,22 +171,27 @@ export interface InstanceInfo {
   source: string
 }
 
-/** A write: the blocks to publish, the requests to unpublish and the author's card, stored together or not at all. */
+/** A write: the blocks to publish, the requests to unpublish, the release records and the author's card, stored together or not at all. */
 export interface WriteBlocksBody {
   publish?: SignedBlock[]
   unpublish?: SignedTombstone[]
+  releases?: SignedNodeRelease[]
   profile?: SignedProfile
 }
 /** What became of one published block: stored as new, its proof replaced by another device's, or already held. */
 export type PublishResult = 'stored' | 'resigned' | 'unchanged'
 /** What became of one request to unpublish. */
 export type UnpublishResult = 'unpublished' | 'unchanged'
+/** What became of a release record, in a published block's words. */
+export type NodeReleaseResult = PublishResult
 /** What became of the card. */
 export type ProfileResult = 'stored' | 'resigned' | 'unchanged'
 /** The answer of a write, with one result for each item in the request's order. */
 export interface WriteBlocksAnswer {
   published: PublishResult[]
   unpublished: UnpublishResult[]
+  /** Present when the write carried release records. */
+  released?: NodeReleaseResult[]
   profile?: ProfileResult
 }
 
@@ -182,6 +210,23 @@ export interface BlockSummary {
 /** A page of an author's blocks, in the order of their ids. `more` is the last id when there are more. */
 export interface BlockListAnswer {
   blocks: BlockSummary[]
+  more?: string
+}
+/** The latest release of one node in an author's list: its record's body, without its version and author, and who signed it. */
+export interface NodeReleaseSummary {
+  id: string
+  number: number
+  announced: boolean
+  released_at: string
+  fingerprint: DigestHex
+  signer: PublicKeyHex
+  device: PublicKeyHex
+  /** Present when the device that signed was removed, so the record isn't served. */
+  withheld?: true
+}
+/** A page of the latest release of each of an author's nodes, in the order of their ids. `more` is the last id when there are more. */
+export interface NodeReleaseListAnswer {
+  releases: NodeReleaseSummary[]
   more?: string
 }
 /** A block and the published blocks under it. `truncated` says that the limit cut the answer short. */

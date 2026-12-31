@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { checkSignedBlock, publishedBlock, signBlock, stampOf } from '@aleph/identity'
+import { checkSignedBlock, checkSignedNodeRelease, publishedBlock, signBlock, stampOf } from '@aleph/identity'
 import { generateKeyBetween, present, type PublicKeyHex, type SignedProfile, type WriteBlocksBody } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { BOOKS, CARD, LIST, NOTES, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
@@ -231,6 +231,108 @@ describe('publish', () => {
       expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1, gone: 1 } })
       expect(idsIn(w.writes.at(-1))).toEqual({ publish: [holder], unpublish: [out] })
       expect(await answers(w, [out, added, NOTES[4] ?? ''])).toEqual(['unpublished', 'ok', 'ok'])
+    })
+  })
+
+  describe('the release record', () => {
+    const numbers = (w: World) => w.writes.map((write) => (write.body.releases ?? []).map(({ record }) => [record.id, record.number, record.announced]))
+    const held = async (w: World) => {
+      const read = await w.client.readRelease({ params: { author: w.person, id: LIST } })
+      return read.ok ? read.value.record : read.code
+    }
+    const retitle = (w: World, content: string): void => {
+      w.db.prepare('UPDATE blocks SET content = ?, updated_at = updated_at + 60000 WHERE id = ?').run(content, NOTES[4])
+    }
+
+    it('**goes with each release, numbered one more than the last, at the time of its blocks, and the instance serves the latest**', async () => {
+      await inWorld(open, async (w) => {
+        const first = await send(w.on, LIST)
+        const signed = await w.client.readRelease({ params: { author: w.person, id: LIST } })
+        if (!signed.ok || !first.ok) throw new Error('nothing was released')
+        expect(checkSignedNodeRelease(signed.value, { removals: [] })).toMatchObject({ ok: true, author: w.person })
+        expect(signed.value.record).toMatchObject({ number: 1, announced: true, released_at: first.value.publishedAt })
+
+        retitle(w, 'Note 5, read twice')
+        await send(w.on, LIST)
+        // Nothing changed, so there is no third release.
+        await send(w.on, LIST)
+
+        expect(numbers(w)).toEqual([[[LIST, 1, true]], [[LIST, 2, true]]])
+        expect(await held(w)).toMatchObject({ number: 2 })
+      })
+    })
+
+    it('rises within one second too, when all a release does is take a row away', async () => {
+      await inWorld(
+        open,
+        async (w) => {
+          await send(w.on, LIST)
+          retitle(w, 'Note 5, read twice')
+          await send(w.on, LIST)
+          trashBlock(w.ctx, present(NOTES[10]))
+          expect(await send(w.on, LIST)).toMatchObject({ ok: true })
+          expect(await held(w)).toMatchObject({ number: 3 })
+          expect(w.writes.map((write) => write.status)).toEqual([200, 200, 200])
+        },
+        heldAt(aSecond()),
+      )
+    })
+
+    it('goes in the last of several writes, with the node itself', async () => {
+      await inWorld(small, async (w) => {
+        await send(w.on, LIST)
+        expect(numbers(w)).toEqual([[], [], [[LIST, 1, true]]])
+        expect(idsIn(w.writes[2]).publish).toContain(LIST)
+      })
+    })
+
+    it('keeps its number for a release that never arrived and is tried again', async () => {
+      await inWorld(open, async (w) => {
+        await send(w.on, LIST)
+        retitle(w, 'Note 5, read twice')
+        w.hook.next = () => 'fail'
+        expect(await send(w.on, LIST)).toMatchObject({ ok: false, reason: 'unreachable' })
+        w.hook.next = null
+        expect(await held(w)).toMatchObject({ number: 1 })
+        await send(w.on, LIST)
+        expect(await held(w)).toMatchObject({ number: 2 })
+      })
+    })
+
+    it('goes alone for a node that was public before there were records', async () => {
+      await inWorld(open, async (w) => {
+        w.hook.next = (_, { releases: _none, ...body }) => body
+        await send(w.on, LIST)
+        w.hook.next = null
+        expect(await held(w)).toBe('not-found')
+
+        expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { fresh: 0, changed: 0, requests: 1 } })
+        expect(idsIn(w.writes.at(-1))).toEqual({ publish: [], unpublish: [] })
+        expect(await held(w)).toMatchObject({ number: 1 })
+      })
+    })
+
+    it('counts from 1 again for a node unpublished and published again', async () => {
+      await inWorld(open, async (w) => {
+        await send(w.on, LIST)
+        retitle(w, 'Note 5, read twice')
+        await send(w.on, LIST)
+        await unpublish(w.on, LIST)
+        expect(await held(w)).toBe('unpublished')
+        await send(w.on, LIST)
+        expect(await held(w)).toMatchObject({ number: 1 })
+      })
+    })
+
+    it('is left out for an instance of a version before the records, which still takes the blocks', async () => {
+      await inWorld(open, async (w) => {
+        const before: PublishClient = {
+          ...w.client,
+          listReleases: () => Promise.resolve({ ok: false, code: 'not-found', message: 'Nothing is here.', status: 404 }),
+        }
+        expect(await send({ ...w.on, client: before }, LIST)).toMatchObject({ ok: true, value: { fresh: 40 } })
+        expect(numbers(w)).toEqual([[]])
+      })
     })
   })
 

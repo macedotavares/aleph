@@ -10,7 +10,8 @@
 // lands there. A block the workspace doesn't hold is `elsewhere`. The person
 // chooses for the two groups: a changed block goes as a new version of the
 // workspace's text or is unpublished, and a block elsewhere is unpublished or
-// left, which the instance withholds from the removal on.
+// left, which the instance withholds from the removal on. A release record the
+// computer signed is signed again as it stands, for a node that stays public.
 //
 // The order is the rule: every write that signs again lands before the
 // removal is signed and sent, so a block that matches the workspace never
@@ -30,6 +31,7 @@ import {
   type IdentityResult,
   type IdentityView,
   type InstanceLimits,
+  type NodeReleaseSummary,
   type PublicKeyHex,
   type PublishedBlock,
   type PublishFailure,
@@ -48,7 +50,8 @@ import type { DeviceKeyHolder } from './device-key.js'
 import { compareInUnits, stampedAt } from './diff.js'
 import { apart } from './apart.js'
 import { rowsUnder } from './plan.js'
-import { blockItem, packRequests, sendRequests, tombstoneItem, type Item } from './requests.js'
+import { releasesOf, sameRelease } from './releases.js'
+import { blockItem, packRequests, releaseItem, sendRequests, tombstoneItem, type Item } from './requests.js'
 import { rowInput } from './row-input.js'
 import { nodeName } from './node-name.js'
 import { type Call } from './send.js'
@@ -104,6 +107,8 @@ interface Sorted {
   elsewhere: BlockSummary[]
   /** What the list says of each block, by id. */
   listed: ReadonlyMap<string, BlockSummary>
+  /** The release records the removed device signed, each the latest of its node. */
+  releases: NodeReleaseSummary[]
   /** The card the instance holds, when the removed device signed it. */
   card: SignedProfile | null
 }
@@ -222,6 +227,8 @@ async function sortOn(r: Resigner, domain: string, device: PublicKeyHex): Promis
   if (!listed.ok) return listed
   const author = await client.readAuthor({ params: { author: r.author } })
   if (!author.ok) return no(author.code, domain)
+  const releases = await releasesOf(client, r.author)
+  if (!releases.ok) return releases
   const built = await bodiesOf(r, domain, listed.value)
   if (!built.ok) return built
   const bodies = built.value.filter((body): body is PublishedBlock => body !== null)
@@ -235,6 +242,7 @@ async function sortOn(r: Resigner, domain: string, device: PublicKeyHex): Promis
       changed: compared.send,
       elsewhere: listed.value.filter((_, at) => built.value[at] === null),
       listed: new Map(listed.value.map((block) => [block.id, block])),
+      releases: (releases.value ?? []).filter((one) => one.device === device),
       card: held?.signer.device === device ? held : null,
     },
   }
@@ -311,6 +319,8 @@ async function itemsFor(one: Sorted, choice: ResignChoice, now: number): Promise
       outcome.unpublished += 1
     } else outcome.left += 1
   }
+  const notPublic = new Set([...items.flatMap((item) => (item.kind === 'tombstone' ? [item.id] : [])), ...one.elsewhere.map((block) => block.id)])
+  for (const held of one.releases) if (!notPublic.has(held.id)) items.push(releaseItem(sameRelease(held)))
   return { items, outcome }
 }
 

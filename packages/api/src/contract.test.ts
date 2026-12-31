@@ -23,7 +23,7 @@ import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { makeRequestHandler } from './http/adapter.js'
 import type { Handlers } from './routers/index.js'
-import { addressOf, blockOf, cardOf, claimOf, deleteOf, forcedBlockOf, invitationOf, readOf, tombstoneOf } from './test-support/documents.js'
+import { addressOf, blockOf, cardOf, claimOf, deleteOf, forcedBlockOf, invitationOf, nodeReleaseOf, readOf, tombstoneOf } from './test-support/documents.js'
 import { AT, day, DOMAIN, MINUTE, startTestInstance } from './test-support/instance.js'
 import {
   ana,
@@ -250,6 +250,14 @@ const blockReads: ContractCase[] = [
   { code: 'released', params: nodePath, prepare: after(claimAs(), publish(node), leave) },
 ]
 
+/** The reads of a node's release record, which refuse as the node's own read does. */
+const released = write({ releases: [nodeReleaseOf('node')] })
+const releaseReads: ContractCase[] = [
+  { params: nodePath, prepare: after(claimAs(), publish(node), released) },
+  { code: 'not-found', params: nodePath, prepare: after(claimAs(), publish(node)) },
+  ...blockReads.filter((one) => one.code !== undefined),
+]
+
 /** Every route has a case for its success and for each code it lists. */
 const CASES: Record<RouteName, readonly ContractCase[]> = {
   health: [{}],
@@ -284,6 +292,11 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
     { params: anaPath, query: { limit: '1' }, prepare: after(claimAs(), publish(node, row)) },
     { code: 'released', params: anaPath, prepare: after(claimAs(), leave) },
   ],
+  listReleases: [
+    { params: anaPath, query: { limit: '1' }, prepare: after(claimAs(), publish(node), released) },
+    { code: 'released', params: anaPath, prepare: after(claimAs(), leave) },
+  ],
+  readRelease: releaseReads,
   leave: [
     leaving(release, { prepare: claimAs() }),
     leaving({ ...release, release: { ...release.release, v: 2 } }, { code: 'unknown-version' }),
@@ -296,7 +309,10 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
     leaving(releaseOf({ at: day(9) }), { code: 'stale', prepare: claimAs() }),
   ],
   writeBlocks: [
-    writing({ publish: [node, row], unpublish: [tombstoneOf('other')], profile: cardOf('Ana Lima') }, { prepare: claimAs() }),
+    writing(
+      { publish: [node, row], unpublish: [tombstoneOf('other')], releases: [nodeReleaseOf('node')], profile: cardOf('Ana Lima') },
+      { prepare: claimAs() },
+    ),
     writing({ publish: [{ ...node, block: { ...node.block, v: 2 } }] }, { code: 'unknown-version' }),
     ...badlySigned(node).map(([code, signed]) => writing({ publish: [signed] }, { code })),
     writing({ publish: [node] }, { code: 'removed', prepare: after(claimAs(), remove(anaDesktop)) }),
@@ -537,6 +553,11 @@ const TAMPERED: Record<string, Tampering[]> = {
       prepare: after(claimAs(), publish(node)),
       send: (client) => client.writeBlocks({ body: { unpublish: [tampered(tombstoneOf('node', { at: day(14) }))] } }),
       read: (client) => client.readBlock({ params: nodePath }),
+    },
+    {
+      prepare: after(claimAs(), publish(node)),
+      send: (client) => client.writeBlocks({ body: { releases: [tampered(nodeReleaseOf('node'))] } }),
+      read: (client) => client.readRelease({ params: nodePath }),
     },
     {
       prepare: claimAs(),

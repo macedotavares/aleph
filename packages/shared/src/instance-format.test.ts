@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, statementProblems, tombstoneProblems } from './instance-format.js'
+import {
+  DOMAIN,
+  HANDLE_NAME,
+  handleClaimProblems,
+  handleReleaseProblems,
+  nodeReleaseProblems,
+  statementProblems,
+  tombstoneProblems,
+} from './instance-format.js'
 
 type Json = Record<string, unknown>
 
@@ -10,6 +18,7 @@ const AT = '2026-12-23T10:15:00Z'
 const vouching = (over: Json = {}): Json => ({ v: 1, purpose: 'device', issuer: KEY, subject: KEY, issued_at: AT, sig: SIG, ...over })
 const signer = (over: Json = {}): Json => ({ device: KEY, statement: vouching(), ...over })
 const tombstone = (over: Json = {}): Json => ({ v: 1, id: 'reading-list', author: KEY, unpublished_at: AT, ...over })
+const record = (over: Json = {}): Json => ({ v: 1, id: 'reading-list', author: KEY, number: 1, announced: true, released_at: AT, ...over })
 const claim = (over: Json = {}): Json => ({ v: 1, name: 'ana', domain: 'aleph.example', author: KEY, claimed_at: AT, ...over })
 const release = (over: Json = {}): Json => ({ v: 1, domain: 'aleph.example', author: KEY, released_at: AT, moved_to: 'other.example', ...over })
 
@@ -29,6 +38,7 @@ const document = (member: string, check: Document['check'], body: Document['body
 
 const GRANT = { grant: { v: 1, purpose: 'publish-grant', issuer: KEY, subject: KEY, issued_at: AT, sig: SIG } }
 const TOMBSTONE = document('tombstone', tombstoneProblems, tombstone, GRANT)
+const NODE_RELEASE = document('record', nodeReleaseProblems, record, GRANT)
 const CLAIM = document('claim', handleClaimProblems, claim, GRANT)
 const RELEASE = document('release', handleReleaseProblems, release, {})
 
@@ -43,6 +53,7 @@ const bodyFields = (of: Document, over: Json): string[] => fields(of.check(of.si
 
 describe.each([
   ['tombstoneProblems', TOMBSTONE],
+  ['nodeReleaseProblems', NODE_RELEASE],
   ['handleClaimProblems', CLAIM],
   ['handleReleaseProblems', RELEASE],
 ])('%s, what every document is held to', (_name, of) => {
@@ -172,6 +183,7 @@ describe('the id of a request to unpublish', () => {
 
 describe.each([
   ['tombstoneProblems', TOMBSTONE, 'unpublished_at'],
+  ['nodeReleaseProblems', NODE_RELEASE, 'released_at'],
   ['handleClaimProblems', CLAIM, 'claimed_at'],
   ['handleReleaseProblems', RELEASE, 'released_at'],
 ])('%s, its time', (_name, of, time) => {
@@ -182,6 +194,7 @@ describe.each([
 
 describe.each([
   ['tombstoneProblems', TOMBSTONE],
+  ['nodeReleaseProblems', NODE_RELEASE],
   ['handleClaimProblems', CLAIM],
 ])('%s, the grant', (_name, of) => {
   it('passes with none', () => {
@@ -258,5 +271,23 @@ describe.each([
       'grant.issued_at',
       'grant.sig',
     ])
+  })
+})
+
+describe('nodeReleaseProblems', () => {
+  it.each([0, -1, 1.5, '1', null, undefined, Number.MAX_SAFE_INTEGER + 1])('refuses the number %j', (number) => {
+    expect(NODE_RELEASE.check(NODE_RELEASE.signed({ record: record({ number }) }))).not.toEqual([])
+  })
+
+  it.each([1, 2, Number.MAX_SAFE_INTEGER])('passes the number %d', (number) => {
+    expect(bodyFields(NODE_RELEASE, { number })).toEqual([])
+  })
+
+  it.each(['true', 1, null, undefined])('refuses announced as %j', (announced) => {
+    expect(NODE_RELEASE.check(NODE_RELEASE.signed({ record: record({ announced }) }))).not.toEqual([])
+  })
+
+  it('names the id it refuses', () => {
+    expect(bodyFields(NODE_RELEASE, { id: '' })).toEqual(['record.id'])
   })
 })

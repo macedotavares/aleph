@@ -185,6 +185,14 @@ function answers(): void {
   expectTypeOf<Read<S['wellKnownAnswer']>>().toEqualTypeOf<Known<instance.WellKnownAnswer>>()
 }
 
+/** The type lines of a node's release: the record and an author's list of them. */
+function nodeReleaseTypes(): void {
+  expectTypeOf<Read<S['nodeReleaseBody']>>().toEqualTypeOf<Known<instance.NodeReleaseBody>>()
+  expectTypeOf<Read<S['signedNodeRelease']>>().toEqualTypeOf<Known<instance.SignedNodeRelease>>()
+  expectTypeOf<Read<S['nodeReleaseSummary']>>().toEqualTypeOf<Known<instance.NodeReleaseSummary>>()
+  expectTypeOf<Read<S['nodeReleaseListAnswer']>>().toEqualTypeOf<Known<instance.NodeReleaseListAnswer>>()
+}
+
 /** The type lines of an inbox: the invitation, the two requests and the four answers. */
 function inboxTypes(): void {
   expectTypeOf<Read<S['invitationBody']>>().toEqualTypeOf<Known<InboxInvitationBody>>()
@@ -203,10 +211,11 @@ describe('the types of the schemas', () => {
   it('are held for every component, optional members included', () => {
     wireTypes()
     instanceDocuments()
+    nodeReleaseTypes()
     answers()
     inboxTypes()
-    // 43 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    // 47 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
     const { components } = openApiDocument() as { components: { schemas: object } }
-    expect(Object.keys(components.schemas)).toHaveLength(45)
+    expect(Object.keys(components.schemas)).toHaveLength(49)
   })
 })

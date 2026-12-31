@@ -25,6 +25,11 @@ export function blockHandlers({ blocks, tree, clock }: Services) {
       const found = tree.tree(author, id, limit === undefined ? undefined : Number(limit))
       return found.ok ? accept(treeBytes(found.value.documents, found.value.truncated)) : found
     },
+    readRelease: ({ params }: RouteRequest) => {
+      const { author, id } = params as BlockAddress
+      return blocks.readRelease(author, id)
+    },
+    listReleases: ({ params, query }: RouteRequest) => blocks.listReleases((params as BlockAddress).author, query),
     listBlocks: ({ params, query }: RouteRequest) => blocks.list((params as BlockAddress).author, query),
   }
 }

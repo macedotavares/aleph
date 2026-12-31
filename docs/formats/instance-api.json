@@ -848,6 +848,133 @@
         }
       }
     },
+    "/v1/authors/{author}/releases": {
+      "get": {
+        "operationId": "listReleases",
+        "summary": "Lists the latest release of each of an author's nodes by id, a page at a time.",
+        "parameters": [
+          {
+            "name": "author",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,3}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeReleaseListAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, with one of these codes: `malformed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused, with one of these codes: `not-found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Refused, with one of these codes: `method-not-allowed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Refused, with one of these codes: `released`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused, with one of these codes: `too-large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused, with one of these codes: `unsupported-media-type`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Refused, with one of these codes: `internal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused, with one of these codes: `unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/authors/{author}/release": {
       "post": {
         "operationId": "leave",
@@ -990,7 +1117,7 @@
     "/v1/blocks": {
       "post": {
         "operationId": "writeBlocks",
-        "summary": "Publishes blocks, unpublishes them and stores the author's card, all of it or none.",
+        "summary": "Publishes blocks, unpublishes them, and stores release records and the author's card, all of it or none.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1283,6 +1410,134 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TreeAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, with one of these codes: `malformed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused, with one of these codes: `not-found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Refused, with one of these codes: `method-not-allowed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused, with one of these codes: `withheld`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Refused, with one of these codes: `unpublished`, `released`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused, with one of these codes: `too-large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused, with one of these codes: `unsupported-media-type`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Refused, with one of these codes: `internal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused, with one of these codes: `unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/blocks/{author}/{id}/release": {
+      "get": {
+        "operationId": "readRelease",
+        "summary": "Serves the record of a published node's latest release as it was signed.",
+        "parameters": [
+          {
+            "name": "author",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedNodeRelease"
                 }
               }
             }
@@ -2695,6 +2950,59 @@
         "required": ["tombstone", "sig", "signer"],
         "additionalProperties": {}
       },
+      "NodeReleaseBody": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
+          },
+          "author": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "announced": {
+            "type": "boolean"
+          },
+          "released_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          }
+        },
+        "required": ["v", "id", "author", "number", "announced", "released_at"],
+        "additionalProperties": {},
+        "description": "The body of a release record: at released_at the author gave readers of the node a new version. number is 1 for the first and rises with each, and announced is false for a release made quietly."
+      },
+      "SignedNodeRelease": {
+        "description": "A release record as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
+        "type": "object",
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/NodeReleaseBody"
+          },
+          "sig": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{128}$"
+          },
+          "signer": {
+            "$ref": "#/components/schemas/SignerProof"
+          },
+          "grant": {
+            "$ref": "#/components/schemas/PublishGrant"
+          }
+        },
+        "required": ["record", "sig", "signer"],
+        "additionalProperties": {}
+      },
       "HandleClaimBody": {
         "type": "object",
         "properties": {
@@ -2842,7 +3150,7 @@
                 "properties": {
                   "list": {
                     "type": "string",
-                    "enum": ["publish", "unpublish"]
+                    "enum": ["publish", "unpublish", "releases"]
                   },
                   "index": {
                     "type": "integer",
@@ -3010,12 +3318,19 @@
               "$ref": "#/components/schemas/SignedTombstone"
             }
           },
+          "releases": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignedNodeRelease"
+            }
+          },
           "profile": {
             "$ref": "#/components/schemas/SignedProfile"
           }
         },
         "additionalProperties": {},
-        "description": "A write: blocks to publish, requests to unpublish and the author's card, stored together or not at all. It holds 1 to 1,000 items."
+        "description": "A write: blocks to publish, requests to unpublish, release records and the author's card, stored together or not at all. It holds 1 to 1,000 items."
       },
       "WriteBlocksAnswer": {
         "type": "object",
@@ -3032,6 +3347,13 @@
             "items": {
               "type": "string",
               "enum": ["unpublished", "unchanged"]
+            }
+          },
+          "released": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["stored", "resigned", "unchanged"]
             }
           },
           "profile": {
@@ -3096,6 +3418,64 @@
         "required": ["blocks"],
         "additionalProperties": {},
         "description": "A page of an author's blocks, in the order of their ids. more is the last id when there are more."
+      },
+      "NodeReleaseSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "announced": {
+            "type": "boolean"
+          },
+          "released_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "signer": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "device": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "withheld": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["id", "number", "announced", "released_at", "fingerprint", "signer", "device"],
+        "additionalProperties": {},
+        "description": "The latest release of one node in an author's list: what its record says, and who signed it."
+      },
+      "NodeReleaseListAnswer": {
+        "type": "object",
+        "properties": {
+          "releases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeReleaseSummary"
+            }
+          },
+          "more": {
+            "type": "string",
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
+          }
+        },
+        "required": ["releases"],
+        "additionalProperties": {},
+        "description": "A page of the latest release of each of an author's nodes, in the order of their ids. more is the last id when there are more."
       },
       "TreeAnswer": {
         "type": "object",

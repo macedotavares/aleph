@@ -1,6 +1,7 @@
 import {
   BLOCK_PURPOSE,
   HANDLE_PURPOSE,
+  NODE_RELEASE_PURPOSE,
   PROFILE_PURPOSE,
   RELEASE_PURPOSE,
   UNPUBLISH_PURPOSE,
@@ -14,16 +15,18 @@ import { canonicalJson } from './canonical-json.js'
 import {
   checkSignedHandleClaim,
   checkSignedHandleRelease,
+  checkSignedNodeRelease,
   checkSignedTombstone,
   signHandleClaim,
   signHandleRelease,
+  signNodeRelease,
   signTombstone,
 } from './instance-documents.js'
 import { digestOf } from './shapes.js'
 import { makePublishGrant, signAs } from './statements.js'
 import { asItStands, broken, desktop, keys, laptop, proofOf, removalOf, seeds, VOUCHED, type PartyName } from './vector-parties.js'
 
-// The instance's three signed documents and their checks, with the parties of the vectors.
+// The instance's four signed documents and their checks, with the parties of the vectors.
 // Every name and text is invented.
 
 interface By {
@@ -39,7 +42,7 @@ const byBea: By = { seed: seeds['bea-laptop'], proof: proofOf('bea', 'bea-laptop
 const byCai: By = { seed: seeds['cai-laptop'], proof: proofOf('cai', 'cai-laptop') }
 const beaGrant = makePublishGrant(seeds.bookshops, keys.bea, VOUCHED)
 
-/** One of the three documents: its member, purpose, check and maker, and a change for each field of its body. */
+/** One of the four documents: its member, purpose, check and maker, and a change for each field of its body. */
 interface Document {
   member: string
   purpose: string
@@ -59,6 +62,16 @@ const TOMBSTONE: Document = {
   body: { v: 1, id: 'reading-list', author: keys.ana, unpublished_at: STAMP },
   changes: { id: 'walking-list', author: keys.bea, unpublished_at: '2026-12-23T10:15:01Z' },
   misshapen: { id: 'two words' },
+}
+const NODE_RELEASE: Document = {
+  member: 'record',
+  purpose: NODE_RELEASE_PURPOSE,
+  check: checkSignedNodeRelease,
+  sign: (author, by, grant) =>
+    signNodeRelease({ id: 'reading-list', author: keys[author], number: 2, announced: false, releasedAt: AT }, by.seed, by.proof, grant),
+  body: { v: 1, id: 'reading-list', author: keys.ana, number: 2, announced: false, released_at: STAMP },
+  changes: { id: 'walking-list', author: keys.bea, number: 3, announced: true, released_at: '2026-12-23T10:15:01Z' },
+  misshapen: { number: 0 },
 }
 const CLAIM: Document = {
   member: 'claim',
@@ -84,6 +97,7 @@ const refusal = (reason: string): object => ({ ok: false, reason })
 
 describe.each([
   ['a request to unpublish', TOMBSTONE],
+  ['a release record', NODE_RELEASE],
   ['a claim of a name', CLAIM],
   ['a request to leave', RELEASE],
 ])('%s', (_name, document) => {
@@ -112,7 +126,7 @@ describe.each([
     expect(verdict({ ...signed, [member]: { ...body, note: 'added' } })).toEqual(refusal('bad-signature'))
   })
 
-  it.each([UNPUBLISH_PURPOSE, HANDLE_PURPOSE, RELEASE_PURPOSE, BLOCK_PURPOSE, PROFILE_PURPOSE].filter((other) => other !== purpose))(
+  it.each([UNPUBLISH_PURPOSE, NODE_RELEASE_PURPOSE, HANDLE_PURPOSE, RELEASE_PURPOSE, BLOCK_PURPOSE, PROFILE_PURPOSE].filter((other) => other !== purpose))(
     'answers bad-signature for its body signed with the purpose %s',
     (other) => {
       expect(verdict(asItStands(member, other, body))).toEqual(refusal('bad-signature'))
@@ -162,6 +176,7 @@ describe.each([
 
 describe.each([
   ['a request to unpublish', TOMBSTONE],
+  ['a release record', NODE_RELEASE],
   ['a claim of a name', CLAIM],
 ])('who may sign %s for a shared node', (_name, { member, purpose, check, sign, body }) => {
   const shared = { ...body, author: keys.bookshops }

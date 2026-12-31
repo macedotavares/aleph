@@ -2,6 +2,7 @@ import {
   HANDLE_PURPOSE,
   INBOX_DELETE_PURPOSE,
   INBOX_READ_PURPOSE,
+  NODE_RELEASE_PURPOSE,
   RELEASE_PURPOSE,
   UNPUBLISH_PURPOSE,
   type DeviceRemoval,
@@ -11,11 +12,11 @@ import {
   type InboxRequestRefusal,
 } from '@aleph/shared'
 import { checkInboxDelete, checkInboxRead } from './inbox-requests.js'
-import { checkSignedHandleClaim, checkSignedHandleRelease, checkSignedTombstone } from './instance-documents.js'
+import { checkSignedHandleClaim, checkSignedHandleRelease, checkSignedNodeRelease, checkSignedTombstone } from './instance-documents.js'
 import { isRecord, signingBytes } from './shapes.js'
 import { differs, groupProblems, headProblems, signedProblem, type SignedVector, type VectorParty } from './vector-check.js'
 
-// The vectors of the instance's three signed documents and of the two requests about an inbox
+// The vectors of the instance's four signed documents and of the two requests about an inbox
 // (packages/shared/fixtures/instance-vectors.json): their shape, and the runner that holds an
 // implementation to them, built on `vector-check.ts`'s. Every name and text is invented.
 
@@ -30,6 +31,7 @@ export interface InstanceVectors {
   v: 1
   parties: Record<string, VectorParty>
   tombstones: InstanceVector[]
+  node_releases: InstanceVector[]
   claims: InstanceVector[]
   releases: InstanceVector[]
   inbox_reads: InboxRequestVector[]
@@ -56,6 +58,7 @@ const asDocument =
   }
 
 const TOMBSTONES: Kind = { member: 'tombstone', purpose: UNPUBLISH_PURPOSE, check: checkSignedTombstone }
+const NODE_RELEASES: Kind = { member: 'record', purpose: NODE_RELEASE_PURPOSE, check: checkSignedNodeRelease }
 const CLAIMS: Kind = { member: 'claim', purpose: HANDLE_PURPOSE, check: checkSignedHandleClaim }
 const RELEASES: Kind = { member: 'release', purpose: RELEASE_PURPOSE, check: checkSignedHandleRelease }
 const INBOX_READS: Kind = { member: 'read', purpose: INBOX_READ_PURPOSE, check: asDocument(checkInboxRead) }
@@ -82,10 +85,11 @@ function caseProblem(vector: Record<string, unknown>, { member, purpose, check }
  */
 export function instanceVectorProblems(vectors: unknown): string[] {
   if (!isRecord(vectors)) return ['the vectors are not an object']
-  const { v, parties, tombstones, claims, releases, inbox_reads: reads, inbox_deletes: deletes } = vectors
+  const { v, parties, tombstones, node_releases: nodeReleases, claims, releases, inbox_reads: reads, inbox_deletes: deletes } = vectors
   return [
     ...headProblems(v, parties),
     ...groupProblems('tombstones', tombstones, (vector) => caseProblem(vector, TOMBSTONES)),
+    ...groupProblems('node_releases', nodeReleases, (vector) => caseProblem(vector, NODE_RELEASES)),
     ...groupProblems('claims', claims, (vector) => caseProblem(vector, CLAIMS)),
     ...groupProblems('releases', releases, (vector) => caseProblem(vector, RELEASES)),
     ...groupProblems('inbox_reads', reads, (vector) => caseProblem(vector, INBOX_READS)),

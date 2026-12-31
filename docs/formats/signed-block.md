@@ -292,18 +292,19 @@ of the signing rule.
 | Change            | `change`         | a device's key                     | These bytes are this person's change to this room. |
 | Profile card      | `profile`        | a device's key                     | This is the name the author shows.                 |
 | Unpublish request | `unpublish`      | a device's key                     | This address holds nothing from this time on.      |
+| Release record    | `node-release`   | a device's key                     | This node was released, for the nth time.          |
 | Name claim        | `handle`         | a device's key                     | This key goes by this name on this instance.       |
 | Leaving           | `handle-release` | a device's key                     | This key has left this instance.                   |
 
-The last three are read by an instance, and [instance-api.md](instance-api.md)
+The last four are read by an instance, and [instance-api.md](instance-api.md)
 describes them.
 
 A device never signs under `device`, `device-removal`, `device-holder`,
 `publish-grant`, `device-request`, `device-request-proof` or
 `device-approval-seal`. A reader refuses a device's signature under any of them,
 even when the signature verifies. A device signs blocks, changes and profile
-cards under `block`, `change` and `profile`, and an instance's three documents
-under `unpublish`, `handle` and `handle-release`.
+cards under `block`, `change` and `profile`, and an instance's four documents
+under `unpublish`, `node-release`, `handle` and `handle-release`.
 
 A check walks one chain: the `author` key, then the grant when there is one, then
 the person's key, then the device statement, then the device's key, then the

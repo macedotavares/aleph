@@ -63,6 +63,7 @@ function authorStatements(db: DatabaseSync) {
   const count = db.prepare(
     `SELECT (SELECT count(*) FROM blocks WHERE author = ?1) AS blocks,
        (SELECT coalesce(sum(bytes), 0) FROM blocks WHERE author = ?1)
+       + (SELECT coalesce(sum(length(document)), 0) FROM node_releases WHERE author = ?1)
        + (SELECT coalesce(sum(length(document)), 0) FROM profiles WHERE author = ?1)
        + (SELECT coalesce(sum(length(document)), 0) FROM handles WHERE author = ?1)
        + coalesce((SELECT length(release) FROM authors WHERE author = ?1), 0)
@@ -77,7 +78,7 @@ function authorStatements(db: DatabaseSync) {
     },
     /**
      * Works out again what is stored for a key: the addresses it uses, and the bytes of its
-     * blocks, card, claims, release and device statements. Writes both on the
+     * blocks, release records, card, claims, request to leave and device statements. Writes both on the
      * author's row, when the key has one, and answers them.
      */
     countHeld(key: string): { blocks: number; bytes: number } {
@@ -152,6 +153,53 @@ function blockStatements(db: DatabaseSync) {
     },
     /** Deletes every row the author has, and answers how many there were. */
     deleteBlocksOf: (author: string) => Number(remove.run(author).changes),
+  }
+}
+
+/** The latest release record of a node: what it says, who signed it, and its bytes. */
+interface NodeReleaseRow {
+  author: PublicKeyHex
+  id: string
+  number: number
+  /** 1 for a release told to the people who follow its author. */
+  announced: number
+  signedAt: string
+  fingerprint: DigestHex
+  signer: PublicKeyHex
+  device: PublicKeyHex
+  document: Uint8Array
+  receivedAt: string
+}
+
+function nodeReleaseStatements(db: DatabaseSync) {
+  const said = 'id, number, announced, signed_at AS signedAt, fingerprint, signer, device'
+  const read = db.prepare(`SELECT author, ${said}, document, received_at AS receivedAt FROM node_releases WHERE author = ? AND id = ?`)
+  const put = db.prepare(
+    `INSERT INTO node_releases (author, id, number, announced, signed_at, fingerprint, signer, device, document, received_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (author, id) DO UPDATE SET number = excluded.number, announced = excluded.announced, signed_at = excluded.signed_at,
+       fingerprint = excluded.fingerprint, signer = excluded.signer, device = excluded.device, document = excluded.document,
+       received_at = excluded.received_at`,
+  )
+  const list = db.prepare(`SELECT ${said} FROM node_releases WHERE author = ? AND id > ? ORDER BY id LIMIT ?`)
+  const remove = db.prepare('DELETE FROM node_releases WHERE author = ? AND id = ?')
+  const removeAll = db.prepare('DELETE FROM node_releases WHERE author = ?')
+  return {
+    nodeReleaseAt: (author: string, id: string) => read.get(author, id) as NodeReleaseRow | undefined,
+    /** Stores a node's release record over the one it had. */
+    putNodeRelease(row: NodeReleaseRow): void {
+      const { author, id, number, announced, signedAt, fingerprint, signer, device, document, receivedAt } = row
+      put.run(author, id, number, announced, signedAt, fingerprint, signer, device, document, receivedAt)
+    },
+    /** A page of at most `limit` of the author's records whose ids follow `after`, in the order of the ids, without their documents. */
+    listNodeReleases: (author: string, after: string | undefined, limit: number) =>
+      rowsOf(list, author, after ?? '', limit) as Array<Omit<NodeReleaseRow, 'author' | 'document' | 'receivedAt'>>,
+    deleteNodeRelease(author: string, id: string): void {
+      remove.run(author, id)
+    },
+    deleteNodeReleasesOf(author: string): void {
+      removeAll.run(author)
+    },
   }
 }
 
@@ -308,6 +356,7 @@ export function makeStore(db: DatabaseSync) {
     ...authorStatements(db),
     ...nameStatements(db),
     ...blockStatements(db),
+    ...nodeReleaseStatements(db),
     ...deviceStatements(db),
     ...profileStatements(db),
     ...inboxStatements(db),

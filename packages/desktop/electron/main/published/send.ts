@@ -4,7 +4,8 @@
 // `receipts` (`refreshReceipts`). `send` reads the node (`plan.ts`), compares
 // it with that list (`diff.ts`) and sends what differs: new versions at the
 // call's time, which is one second past the newest time the instance holds
-// for any of them, so two pushes never tie. `unpublish` sends a request to
+// for any of them, so two pushes never tie. A push that changes what readers
+// see carries the node's release record (`releases.ts`). `unpublish` sends a request to
 // unpublish for the node and for each of its blocks that no other published
 // node holds. The mark in the notes is written, or cleared, only once the
 // instance has answered for the node itself, and the cache's three tables are
@@ -27,6 +28,7 @@ import { stampOf, timeOf } from '@aleph/identity'
 import {
   type BlockSummary,
   type InstanceLimits,
+  type NodeReleaseSummary,
   type PublicKeyHex,
   type PublishFailure,
   type PublishingResult,
@@ -42,7 +44,8 @@ import type { DeviceKeyHolder } from './device-key.js'
 import { compareInUnits, stampedAt, type Compared } from './diff.js'
 import { nodeName } from './node-name.js'
 import { readNode, type NodeKnown, type NodeRead } from './plan.js'
-import { blockItem, packRequests, sendRequests, tombstoneItem, type Item, type Refused, type Request } from './requests.js'
+import { pastRelease, releasesOf, sameRelease } from './releases.js'
+import { blockItem, packRequests, releaseItem, sendRequests, tombstoneItem, type Item, type NodeRelease, type Refused, type Request } from './requests.js'
 import {
   dropJournal,
   dropReceipts,
@@ -124,7 +127,8 @@ interface Stopped {
 }
 
 const ownerOf = (on: Sender): Owner => ({ domain: on.client.domain, author: on.author })
-const isRace = (reason: PublishFailure): boolean => reason === 'stale' || reason === 'conflict'
+/** Another computer got there first. `not-found` is a release record whose node was unpublished since the list was read. */
+const isRace = (reason: PublishFailure): boolean => reason === 'stale' || reason === 'conflict' || reason === 'not-found'
 const heldByAnother = (on: Sender, root: string, id: string): boolean => rootsHolding(on.db, ownerOf(on), id).some((other) => other !== root)
 const laterOf = (ids: readonly string[], receipts: ReadonlyMap<string, Receipt>, from: number): number =>
   ids.reduce((later, id) => Math.max(later, timeOf(receipts.get(id)?.publishedAt) ?? 0), from)
@@ -311,6 +315,29 @@ function callTime(now: number, floor: number, compared: Compared, receipts: Read
   return laterOf(compared.gone, receipts, Math.max(now, floor, pastChanged === 0 ? 0 : pastChanged + SECOND_MS))
 }
 
+/** The node's latest release as the instance lists it. `known` is false for an instance from before the records. */
+interface Held {
+  known: boolean
+  latest: NodeReleaseSummary | undefined
+}
+
+async function heldRelease(on: Sender, root: string): Promise<PublishingResult<Held>> {
+  const listed = await releasesOf(on.client, on.author, root)
+  return listed.ok ? { ok: true, value: { known: listed.value !== null, latest: listed.value?.find((one) => one.id === root) } } : listed
+}
+
+/**
+ * The release record the call sends, or null for none: the next one, at `at`,
+ * when readers get something new or the instance holds none for the node, and
+ * the one it holds, signed again, when the computer that signed it was removed.
+ */
+function releaseFor(on: Sender, root: string, compared: Compared, { known, latest: held }: Held, at: number): NodeRelease | null {
+  if (!known) return null
+  if (held === undefined || compared.send.length > 0 || compared.gone.length > 0)
+    return { id: root, number: (held?.number ?? 0) + 1, announced: true, releasedAt: at }
+  return held.withheld === true || on.removed?.(held.device) === true ? sameRelease(held) : null
+}
+
 /**
  * The call's documents in the order they go: the rows, the requests to
  * unpublish, and the node itself last, so a call of several writes changes
@@ -349,7 +376,7 @@ async function keep(
   const gone: string[] = []
   for (const item of done.items) {
     if (item.kind === 'tombstone') gone.push(item.id)
-    else if (done.device !== null)
+    else if (item.kind === 'block' && done.device !== null)
       sent.push({
         id: item.body.id,
         fingerprint: item.fingerprint,
@@ -394,6 +421,8 @@ interface Attempt {
  */
 async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true; value: SendOutcome } | Stopped> {
   a.call.progress?.({ root, phase: 'reading', done: 0, total: 0 })
+  const held = await heldRelease(on, root)
+  if (!held.ok) return { ok: false, reason: held.reason, refused: null }
   const receipts = await readReceipts(on.db, ownerOf(on))
   const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? never })
@@ -405,8 +434,12 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
     (id) => heldByAnother(on, root, id),
     on.removed ?? never,
   )
-  const at = callTime(on.clock(), a.floor, compared, receipts)
+  // The node's release record is no earlier than the node's own block, and past the record before it.
+  const floor = laterOf([root], receipts, Math.max(a.floor, pastRelease(held.value.latest)))
+  const at = callTime(on.clock(), floor, compared, receipts)
   const items = await itemsOf(root, compared, at, receipts)
+  const release = releaseFor(on, root, compared, held.value, at)
+  if (release !== null) items.push(releaseItem(release))
   const card = a.card && receipts.size === 0 ? (on.card?.() ?? null) : null
   const requests = packRequests(items, card, a.limits)
   if (requests.length > 1) a.journal.open()

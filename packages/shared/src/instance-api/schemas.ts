@@ -10,7 +10,15 @@
 import { z } from 'zod'
 import { inboxInvitationProblems } from '../inbox-format.js'
 import { inboxDeleteProblems, inboxReadProblems } from '../inbox-request-format.js'
-import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, statementProblems, tombstoneProblems } from '../instance-format.js'
+import {
+  DOMAIN,
+  HANDLE_NAME,
+  handleClaimProblems,
+  handleReleaseProblems,
+  nodeReleaseProblems,
+  statementProblems,
+  tombstoneProblems,
+} from '../instance-format.js'
 import { BLOCK_PART_CHARS, profileNameProblems, signedBlockProblems, signedProfileProblems } from '../published-format.js'
 import { HEX_64, ID, SIGNATURE, WORD } from '../signed-shape.js'
 import { STAMP } from '../stamp.js'
@@ -48,7 +56,11 @@ import {
   type RemovalAnswer,
   type SignedHandleClaim,
   type SignedHandleRelease,
+  type SignedNodeRelease,
   type SignedTombstone,
+  type NodeReleaseBody,
+  type NodeReleaseListAnswer,
+  type NodeReleaseSummary,
   type TombstoneBody,
   type TreeAnswer,
   type WellKnownAnswer,
@@ -184,11 +196,18 @@ export const signedProfile = describes<SignedProfile>()(
   asArrived(signedProfileProblems, z.looseObject({ profile: profileBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
 )
 
-// The instance's three signed documents.
+// The instance's four signed documents.
 
 export const tombstoneBody = describes<TombstoneBody>()(z.looseObject({ v: version, id: blockId, author: publicKey, unpublished_at: time }))
 export const signedTombstone = describes<SignedTombstone>()(
   asArrived(tombstoneProblems, z.looseObject({ tombstone: tombstoneBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
+)
+
+export const nodeReleaseBody = describes<NodeReleaseBody>()(
+  z.looseObject({ v: version, id: blockId, author: publicKey, number: z.int().min(1), announced: z.boolean(), released_at: time }),
+)
+export const signedNodeRelease = describes<SignedNodeRelease>()(
+  asArrived(nodeReleaseProblems, z.looseObject({ record: nodeReleaseBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
 )
 
 export const handleClaimBody = describes<HandleClaimBody>()(z.looseObject({ v: version, name: handleName, domain, author: publicKey, claimed_at: time }))
@@ -243,7 +262,7 @@ export const inboxDeleteRequest = describes<InboxDeleteRequest>()(
 
 /** `ERROR_STATUS` holds every code, which the compiler holds, so its names are the codes. */
 const errorCode = z.enum(Object.keys(ERROR_STATUS) as InstanceErrorCode[])
-const item = z.union([z.looseObject({ list: z.enum(['publish', 'unpublish']), index: count }), z.looseObject({ list: z.literal('profile') })])
+const item = z.union([z.looseObject({ list: z.enum(['publish', 'unpublish', 'releases']), index: count }), z.looseObject({ list: z.literal('profile') })])
 
 export const instanceError = describes<InstanceError>()(
   z.looseObject({
@@ -290,6 +309,7 @@ export const writeBlocksBody = describes<WriteBlocksBody>()(
   z.looseObject({
     publish: z.array(signedBlock).max(MAX_ITEMS_PER_WRITE).exactOptional(),
     unpublish: z.array(signedTombstone).max(MAX_ITEMS_PER_WRITE).exactOptional(),
+    releases: z.array(signedNodeRelease).max(MAX_ITEMS_PER_WRITE).exactOptional(),
     profile: signedProfile.exactOptional(),
   }),
 )
@@ -297,6 +317,7 @@ export const writeBlocksAnswer = describes<WriteBlocksAnswer>()(
   z.looseObject({
     published: z.array(z.enum(['stored', 'resigned', 'unchanged'])),
     unpublished: z.array(z.enum(['unpublished', 'unchanged'])),
+    released: z.array(z.enum(['stored', 'resigned', 'unchanged'])).exactOptional(),
     profile: z.enum(['stored', 'resigned', 'unchanged']).exactOptional(),
   }),
 )
@@ -313,6 +334,19 @@ export const blockSummary = describes<BlockSummary>()(
   }),
 )
 export const blockListAnswer = describes<BlockListAnswer>()(z.looseObject({ blocks: z.array(blockSummary), more: blockId.exactOptional() }))
+export const nodeReleaseSummary = describes<NodeReleaseSummary>()(
+  z.looseObject({
+    id: blockId,
+    number: z.int().min(1),
+    announced: z.boolean(),
+    released_at: time,
+    fingerprint: digest,
+    signer: publicKey,
+    device: publicKey,
+    withheld: z.literal(true).exactOptional(),
+  }),
+)
+export const nodeReleaseListAnswer = describes<NodeReleaseListAnswer>()(z.looseObject({ releases: z.array(nodeReleaseSummary), more: blockId.exactOptional() }))
 export const treeAnswer = describes<TreeAnswer>()(z.looseObject({ blocks: z.array(signedBlock), truncated: z.boolean() }))
 
 export const claimAnswer = describes<ClaimAnswer>()(
@@ -401,6 +435,12 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [signedProfile, 'SignedProfile', `A profile card as it travels, with the same proof a block carries. ${BEYOND}`],
   [tombstoneBody, 'TombstoneBody', 'The body of a request to unpublish: from unpublished_at on, this address holds nothing.'],
   [signedTombstone, 'SignedTombstone', `A request to unpublish as it travels, with the same proof a block carries. ${BEYOND}`],
+  [
+    nodeReleaseBody,
+    'NodeReleaseBody',
+    'The body of a release record: at released_at the author gave readers of the node a new version. number is 1 for the first and rises with each, and announced is false for a release made quietly.',
+  ],
+  [signedNodeRelease, 'SignedNodeRelease', `A release record as it travels, with the same proof a block carries. ${BEYOND}`],
   [handleClaimBody, 'HandleClaimBody', 'The body of a claim of a name: author goes by name on the instance at domain.'],
   [signedHandleClaim, 'SignedHandleClaim', `A claim of a name as it travels, with the same proof a block carries. ${BEYOND}`],
   [handleReleaseBody, 'HandleReleaseBody', 'The body of a request to leave: author has left the instance at domain, and moved_to says where it went.'],
@@ -414,11 +454,17 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [
     writeBlocksBody,
     'WriteBlocksBody',
-    "A write: blocks to publish, requests to unpublish and the author's card, stored together or not at all. It holds 1 to 1,000 items.",
+    "A write: blocks to publish, requests to unpublish, release records and the author's card, stored together or not at all. It holds 1 to 1,000 items.",
   ],
   [writeBlocksAnswer, 'WriteBlocksAnswer', "One result for each item of a write, in the request's order."],
   [blockSummary, 'BlockSummary', "One published block in an author's list, without its body."],
   [blockListAnswer, 'BlockListAnswer', "A page of an author's blocks, in the order of their ids. more is the last id when there are more."],
+  [nodeReleaseSummary, 'NodeReleaseSummary', "The latest release of one node in an author's list: what its record says, and who signed it."],
+  [
+    nodeReleaseListAnswer,
+    'NodeReleaseListAnswer',
+    "A page of the latest release of each of an author's nodes, in the order of their ids. more is the last id when there are more.",
+  ],
   [treeAnswer, 'TreeAnswer', 'A block and the published blocks under it. truncated says that the limit cut the answer short.'],
   [claimAnswer, 'ClaimAnswer', 'The answer of a claim of a name.'],
   [handleAnswer, 'HandleAnswer', "Who a name resolves to. current is the author's name today, which differs from name when name is a former one."],
