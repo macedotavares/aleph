@@ -1,51 +1,70 @@
 // How a shared node's sharing ends, in part or whole (docs/plans/shared-node.md, SN4 step 3; docs/plans/network.md,
-// rules 18 to 20): what the Share window asks of the service to take someone out of a node, and what this computer
-// does when a node is no longer shared with its person.
+// rules 18 to 20; docs/plans/kept-copy.md): what the Share window asks of the service to take someone out of a node,
+// and what this computer does when a node is no longer shared with its person.
 //
 // Only the computer that holds the node's key takes someone out, or stops sharing the node, since its key signs the
 // removals (D23). Stopping removes everyone else, with no new key: nothing is written in the room after. The node is
 // the owner's own again at once, where it stood in their outline (`../services/shared-home.ts`), and with `trash` it
 // goes to the Trash in the same write, which is the owner's delete of a node they share (rule 20). A member leaves
-// with a leave their own computer signs, and keeps a copy as someone taken out does.
+// with a leave their own computer signs.
 //
 // A leave and a stop take effect on this computer at once, whatever the relay does. What the relay is owed is kept
 // in the outbox first (`outbox.ts`), so a line that is down, or a stop of Aleph in between, loses none of it.
 //
-// Someone taken out keeps the node where they opened it, as a copy that stays as it is (rule 19): its rows stay in
-// the index and in its file, the index marks the node `ended`, every change to it is refused
-// (`../services/shared-guard.ts`), and its document and keys leave this computer. A node whose rows were still on
-// their way was never in their workspace, and goes whole. The room stays in the index, so each start asks the
-// relay once, and a node shared with them again goes live as one found in the files does (`manifest.ts`).
+// Every ending of someone else's node goes one way here (`endHere`): whoever placed the node, pinned it, wrote in it
+// or links to it from their own notes keeps a copy that is an ordinary node of their own, editable at once, under
+// ids derived from the room and the stay that ended (`kept-copy-id.ts`), so each of their computers makes the same
+// copy; anyone else keeps nothing. The index marks the node `ended` first, so the guard refuses a change to it while
+// the copy is made, and a start finds the mark and finishes it (`finishEnded`). A computer whose copy's rows came by
+// the person's own log makes no rows, and points what it alone holds at them. A node whose rows were still on their
+// way goes whole. The node's document and keys leave the computer, and a notice tells the person once on each
+// computer, held until they answer it (`ended-notices.ts`).
 
 import { checkSignedProfile, makeMemberRemoval } from '@aleph/identity'
-import type { NetworkAnswer, NetworkFailure, PublicKeyHex, SharedEnding } from '@aleph/shared'
-import { getOrCreateToday } from '../services/calendar-dates.js'
+import { plainInline, type NetworkAnswer, type NetworkFailure, type PublicKeyHex, type RoomControl, type SharedEnding } from '@aleph/shared'
+import type { Database } from 'better-sqlite3'
+import { sharedRoomOf } from '../db/shared-rows.js'
+import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
-import { createPlacement } from '../services/placement-edits.js'
-import { positionAfterLast } from '../services/positions.js'
+import { dropSharedNode, keepCopySteps, keptByIndex } from '../services/kept-copy.js'
 import { moveHomeFromShared } from '../services/shared-home.js'
-import { unplacedNodes } from '../services/shared-placed.js'
 import { trashBlock } from '../services/trash.js'
 import { asSharing } from '../services/shared-guard.js'
-import { endedNames, keepEndedName } from './ended-names.js'
-import { endedNodes, markEnded, removeManifest } from './manifest.js'
+import { addNotice, dropNotice, readNotices } from './ended-notices.js'
+import { controlOf } from './envelope.js'
+import { copyIdOf, stayOf } from './kept-copy-id.js'
+import { endedIds, isEnded, markEnded, removeManifest } from './manifest.js'
 import { membersNow, signedNext, type EndingAction } from './network.js'
-import { nodeDir, removeNodeFiles } from './node-store.js'
+import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeState, removeNodeFiles, type HeardControl } from './node-store.js'
 import type { LiveNode } from './node.js'
 import { Outbox } from './outbox.js'
 import type { People } from './people.js'
 import type { RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
 import { removeMembers } from './removal.js'
+import { holdsBlock } from './rows.js'
+import { openSharedDocument, type SharedDocument } from './shared-document.js'
 import { unsharedElsewhere } from './unshared.js'
+import { wroteIn } from './versions.js'
+
+export { readNotices } from './ended-notices.js'
 
 /** The owner's name on the card they signed in the node's document, null where it holds none that checks. */
-function ownerNameOf(node: LiveNode): string | null {
-  const card = node.document.members().get(node.state.owner)
+function ownerNameIn(document: SharedDocument, owner: PublicKeyHex): string | null {
+  const card = document.members().get(owner)
   if (card === undefined) return null
   const check = checkSignedProfile(card, { removals: [] })
-  return check.ok && check.author === node.state.owner ? (card.profile.name ?? null) : null
+  return check.ok && check.author === owner ? (card.profile.name ?? null) : null
 }
+
+/** The node's name as plain text, as the index holds it now: '' for one it holds no row of. */
+function titleIn(db: Database, id: string): string {
+  const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | undefined
+  return plainInline((content ?? '').split('\n')[0] ?? '').trim()
+}
+
+/** How many rows of the shared node `id` the index holds. */
+const rowsOf = (db: Database, id: string): number => statement(db, 'SELECT count(*) FROM shared_blocks WHERE node_id = ?', { pluck: true }).get(id) as number
 
 /** What the endings need of the service that holds the nodes. */
 export interface EndingsHost {
@@ -59,8 +78,8 @@ export interface EndingsHost {
   /** Tells the windows the index changed, and that what the service shows did. */
   changed: () => void
   note: (what: string, code: string) => void
-  /** What the service was given of the app: the write as no window, the folder and whether this computer writes its files. */
-  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles'>
+  /** What the service was given of the app: the write as no window, the folder, whether this computer writes its files, who it acts for, and from how many rows a write is a long one. */
+  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles' | 'actor' | 'bigFrom'>
   /** The open workspace's folder in app data, and the line to a relay, for what the relay is still owed (`outbox.ts`). */
   indexDir: () => string | null
   client: (relay: string) => RelayClient
@@ -68,32 +87,28 @@ export interface EndingsHost {
   people: () => People | null
 }
 
+/** What `endHere` reads of a node that ended for this person, from its live document, its files in app data, or its relay. */
+interface Ending {
+  room: PublicKeyHex
+  /** The room's control documents heard: the grants that began this person's stays, and the endings. */
+  controls: readonly HeardControl[]
+  /** Whether a control document passes its check: one that doesn't counts for nothing (`stayOf`). */
+  holds: (control: RoomControl) => boolean
+  /** Whether this person wrote in a row of it, asked only when nothing of theirs in the index needs it; null where nothing can tell. */
+  wrote: (() => boolean) | null
+  owner: PublicKeyHex | null
+  ownerName: string | null
+  /** Whether the person is told: not of a leave they chose on this computer. */
+  tell: boolean
+}
+
 const refused = (reason: NetworkFailure): NetworkAnswer => ({ ok: false, reason })
 
 const inNode = (node: LiveNode, person: PublicKeyHex): boolean => membersNow(node).some((member) => member.person === person)
 
-/**
- * The node `id` marked as a copy that stays (`markEnded`), in the caller's write. One this person gave no place is in
- * no file (`../services/shared-placed.ts`), and its document goes with its sharing, so nothing would hold the copy:
- * it is put last on today's page, where a node joined by a link lands (D34), and its file is written from there.
- */
-function keepInFiles(ctx: Ctx, id: string): void {
-  markEnded(ctx.db, id)
-  if (!unplacedNodes(ctx.db).has(id)) return
-  const { dayId } = getOrCreateToday(ctx)
-  createPlacement(ctx, id, dayId, positionAfterLast(ctx.db, dayId))
-}
-
 export class Endings {
   /** The nodes being taken off this computer now, so one that ended is handled once. */
   private readonly ending = new Set<string>()
-
-  /**
-   * The copies being kept now: no longer among the live nodes, and not yet marked in the index. The windows read each
-   * as the copy it becomes (`list`), so no state they are sent leaves it out of both lists, which would make a window
-   * miss that the sharing ended and take the node's rows for its own until the index catches up.
-   */
-  private readonly keeping = new Set<string>()
 
   private readonly outbox: Outbox
 
@@ -101,87 +116,228 @@ export class Endings {
     this.outbox = new Outbox(host)
   }
 
+  /** `run` for the node `id`, once at a time: false, and nothing run, while an ending of it runs already. */
+  private async once(id: string, run: () => Promise<boolean>): Promise<boolean> {
+    if (this.ending.has(id)) return false
+    this.ending.add(id)
+    try {
+      return await run()
+    } catch (error) {
+      // why: the mark stays in the index, and the next settle finishes the copy (`finishEnded`).
+      this.host.note('ended', error instanceof Error ? error.name : 'failed')
+      return false
+    } finally {
+      this.ending.delete(id)
+    }
+  }
+
   /**
    * `node` is no longer shared with this person (`standing.ts`). Called on the node's own line, which the node's
    * stop waits for, so the work starts after this turn of it.
    */
   ended(node: LiveNode): void {
-    if (this.ending.has(node.id)) return
-    this.ending.add(node.id)
-    void Promise.resolve()
-      .then(() => this.keepCopy(node))
-      .catch((error: unknown) => {
-        this.host.note('ended', error instanceof Error ? error.name : 'failed')
-      })
-      .finally(() => this.ending.delete(node.id))
-  }
-
-  /**
-   * `node`'s log keeps this person in it by a grant stored before a leave of theirs (`standing.ts`): the leave is
-   * signed again for that grant and kept for the relay, and the node goes from this computer as at the first leave.
-   * A copy that was being made live again is not: its rows stay as they were.
-   */
-  left(node: LiveNode, grant: number): void {
-    if (this.ending.has(node.id)) return
-    this.ending.add(node.id)
-    // The records that follow on the line make no rows: this person left.
-    node.landRefused = true
-    void node.host.actor
-      .leave({ room: node.room, grant, at: node.host.clock() })
-      .then((leave) => {
-        this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
-        return this.keepCopy(node)
-      })
-      .catch((error: unknown) => {
-        this.host.note('ended', error instanceof Error ? error.name : 'failed')
-      })
-      .finally(() => this.ending.delete(node.id))
+    void Promise.resolve().then(() => this.once(node.id, () => this.endLive(node, true)))
   }
 
   /**
    * A node the folder's files hold, of which this computer keeps no document, is no longer shared with this person
-   * (`join.ts`): another of their computers kept the copy, or the index was built again. Its rows are the copy.
+   * (`join.ts`): its relay refused the room and handed over `controls`, the grants that named them and what ended
+   * their stay. Whether its copy is finished: false leaves the mark, for its room to be asked again at the next
+   * settle, as it must be of a relay that hands over no grant.
    */
-  found(id: string): void {
+  found(id: string, room: PublicKeyHex, controls: readonly HeardControl[]): Promise<boolean> {
     const ctx = this.host.ctx()
-    if (ctx === null) return
-    markEnded(ctx.db, id)
-    this.host.changed()
+    if (ctx === null) return Promise.resolve(false)
+    const owner = sharedRoomOf(ctx.db, id)?.owner ?? null
+    const holds = (control: RoomControl): boolean => controlOf(control, room, []).ok
+    return this.once(id, async () => {
+      const done = await this.endHere(ctx, id, { room, controls, holds, wrote: null, owner, ownerName: null, tell: true })
+      this.host.changed()
+      return done
+    })
+  }
+
+  /** What a settle does of the endings: the copies a mark waits on finished (`finishEnded`), then the nodes another computer made its owner's own let go (`letGo`). */
+  async settle(ctx: Ctx): Promise<void> {
+    await this.finishEnded(ctx)
+    await this.letGo(ctx)
   }
 
   /**
-   * The node taken off this computer, and its rows kept as a copy where this person had opened it: the last of what
-   * they typed is written into the index first, then the index marks it, and the document and the keys go.
+   * The copies of the nodes the index marks `ended` finished: one this computer runs, whose ending another computer
+   * of the person's told it by their log (`../document/adopt-shared.ts`), and one whose document is kept in app data
+   * while it doesn't run, which a stop of Aleph or a write that failed left. A node it holds no document of is asked
+   * of its relay instead (`foundNodes`, `found`).
    */
-  private async keepCopy(node: LiveNode): Promise<void> {
-    const { host } = this
-    if (!host.release(node)) return
-    const kept = node.state.stage === 'open'
-    const ctx = host.ctx()
-    const dir = host.indexDir()
-    if (kept && dir !== null) keepEndedName(dir, node.id, ownerNameOf(node))
-    if (kept) this.keeping.add(node.id)
-    try {
-      await node.stop(kept && ctx !== null)
-      if (kept && ctx !== null)
-        await this.write(ctx, () => {
-          keepInFiles(ctx, node.id)
-        })
-    } finally {
-      this.keeping.delete(node.id)
+  async finishEnded(ctx: Ctx): Promise<void> {
+    const ids = endedIds(ctx.db)
+    const indexDir = this.host.indexDir()
+    if (ids.length === 0 || indexDir === null) return
+    const kept = new Set(keptNodes(indexDir))
+    for (const id of ids) {
+      const node = this.host.nodes().get(id)
+      if (node !== undefined) await this.once(id, () => this.endLive(node, true))
+      else if (kept.has(id)) await this.once(id, () => this.endKept(ctx, id, nodeDir(indexDir, id)))
     }
-    removeNodeFiles(node.dir)
-    host.unused(node.state.relay)
+  }
+
+  /**
+   * The live node `node` taken off this computer, and its copy made where this person keeps one: the index marks it,
+   * the last of what they typed is written into its rows, and the copy is made from them (`endHere`). Its document
+   * and keys go once the copy is made; a copy that isn't leaves them, for the next settle to finish it.
+   */
+  private async endLive(node: LiveNode, tell: boolean): Promise<boolean> {
+    const { host } = this
+    if (!host.release(node)) return false
+    const ctx = host.ctx()
+    const { state } = node
+    if (state.stage !== 'open' || ctx === null) {
+      // A node whose rows were on their way was never in the workspace, and goes whole. One of a workspace closed meanwhile is ended at its next open.
+      const title = state.stage === 'open' || ctx === null ? '' : titleIn(ctx.db, node.id)
+      await node.stop(false)
+      if (state.stage !== 'open') this.goneWhole(node, tell, title)
+      host.unused(state.relay)
+      host.changed()
+      return false
+    }
+    await this.write(ctx, () => {
+      markEnded(ctx.db, node.id)
+    })
+    // Asked before the document closes, of what the windows sent before the node was let go.
+    let wrote = false
+    await node.enqueue(() => {
+      wrote = !keptByIndex(ctx.db, node.id) && wroteIn({ state, document: node.document, actor: node.host.actor })
+    })
+    const ownerName = ownerNameIn(node.document, state.owner)
+    await node.stop(true)
+    const holds = (control: RoomControl): boolean => controlOf(control, state.room, node.host.removals()).ok
+    const done = await this.endHere(ctx, node.id, {
+      room: state.room,
+      controls: state.controls,
+      holds,
+      wrote: () => wrote,
+      owner: state.owner,
+      ownerName,
+      tell,
+    })
+    if (done) removeNodeFiles(node.dir)
+    host.unused(state.relay)
     host.changed()
+    return done
+  }
+
+  /** A node whose rows were still on their way removed whole, and the person told with no copy. */
+  private goneWhole(node: LiveNode, tell: boolean, title: string): void {
+    removeNodeFiles(node.dir)
+    const dir = this.host.indexDir()
+    if (tell && dir !== null) addNotice(dir, { node: node.id, title, owner: node.state.owner, copy: null })
+  }
+
+  /** The copy of a node marked `ended` whose document is kept in `dir` while it doesn't run, made from its state and its document. */
+  private async endKept(ctx: Ctx, id: string, dir: string): Promise<boolean> {
+    const [state, actor] = [readNodeState(dir), await this.host.deps().actor()]
+    if (state === null || actor === null) {
+      this.host.note('keep', state === null ? 'no-state' : 'no-identity')
+      return false
+    }
+    const document = openSharedDocument(documentPath(dir))
+    let done: boolean
+    try {
+      const holds = (control: RoomControl): boolean => controlOf(control, state.room, []).ok
+      const ownerName = ownerNameIn(document, state.owner)
+      done = await this.endHere(ctx, id, {
+        room: state.room,
+        controls: state.controls,
+        holds,
+        wrote: () => wroteIn({ state, document, actor }),
+        owner: state.owner,
+        ownerName,
+        tell: true,
+      })
+    } finally {
+      document.close()
+    }
+    if (done) removeNodeFiles(dir)
+    this.host.changed()
+    return done
+  }
+
+  /**
+   * The node `id`, marked `ended`, made this person's copy in one write of the index, or taken out with nothing kept
+   * (docs/plans/kept-copy.md, decisions 6, 9 and 11). Its copy's ids come from the grant that began the stay that
+   * ended (`stayOf`). Rows of the copy that came already by the person's log are not made again: what this computer
+   * alone holds of the node is pointed at them. False, the mark left, when the log names no stay or the write failed.
+   */
+  private async endHere(ctx: Ctx, id: string, ending: Ending): Promise<boolean> {
+    const actor = await this.host.deps().actor()
+    if (actor === null) return false
+    if (!isEnded(ctx.db, id))
+      await this.write(ctx, () => {
+        markEnded(ctx.db, id)
+      })
+    const stay = stayOf(ending.controls, actor.person, ending.holds)
+    if (stay === null) {
+      this.host.note('keep', 'no-stay')
+      return false
+    }
+    const idOf = (old: string): string => copyIdOf(ending.room, stay, old)
+    const copy = idOf(id)
+    const title = titleIn(ctx.db, id)
+    const rows = holdsBlock(ctx.db, copy) ? false : keptByIndex(ctx.db, id) || ending.wrote?.() === true ? true : null
+    try {
+      await this.keep(ctx, id, idOf, rows)
+    } catch {
+      // why: the write rolled back whole; the mark stays, and the next settle tries again.
+      this.host.note('keep', 'rows')
+      return false
+    }
+    const dir = this.host.indexDir()
+    const { owner, ownerName } = ending
+    if (ending.tell && dir !== null) addNotice(dir, { node: id, title, owner, copy: rows === null ? null : copy, ...(ownerName === null ? {} : { ownerName }) })
+    return true
+  }
+
+  /**
+   * The index write of `endHere`: the copy made (`rows` true), made of rows that are there already (`rows` false), or
+   * the node taken out with nothing kept (`rows` null). One turn of the write line below the size of a long write,
+   * and from there a long write in slices, which rolls back whole and takes no Cancel.
+   */
+  private async keep(ctx: Ctx, id: string, idOf: (old: string) => string, rows: boolean | null): Promise<void> {
+    if (rows === null) {
+      await this.write(ctx, () => {
+        dropSharedNode(ctx, id)
+      })
+      return
+    }
+    const total = rowsOf(ctx.db, id)
+    const { line } = ctx
+    if (line === undefined || total < (this.host.deps().bigFrom ?? BIG_NODE_ROWS)) {
+      await this.write(ctx, () => {
+        for (const _ of keepCopySteps(ctx, id, idOf, rows));
+      })
+      return
+    }
+    const wrap = <T>(fn: () => T): T => this.host.deps().asNoWindow(() => asSharing(ctx.db, fn))
+    await line.long(ctx.db, { kind: 'keep', total, steps: keepCopySteps(ctx, id, idOf, rows) }, wrap)
   }
 
   /** One thing a window asks, run after the network's other changes (`Network.act`). */
   act(action: EndingAction): Promise<NetworkAnswer> {
     if (action.do === 'remove') return this.remove(action)
+    if (action.do === 'told') return Promise.resolve(this.told(action.node))
     return action.do === 'leave' ? this.leave(action.node) : this.stop(action.node, action.trash === true)
   }
 
-  /** This person leaves the node: the leave is signed and kept for the relay, and their copy stays as it is. */
+  /** The notice of `id` answered in a window: it is told no more, in any window. */
+  private told(id: string): NetworkAnswer {
+    const dir = this.host.indexDir()
+    if (dir === null) return refused('not-found')
+    dropNotice(dir, id)
+    this.host.changed()
+    return { ok: true, node: id }
+  }
+
+  /** This person leaves the node: the leave is signed and kept for the relay, and they keep a copy as any ending gives one, untold. */
   private async leave(id: string): Promise<NetworkAnswer> {
     const node = this.host.nodes().get(id)
     if (node?.state.stage !== 'open') return refused('not-found')
@@ -193,7 +349,7 @@ export class Endings {
       const leave = await actor.leave({ room: node.room, grant: mine.seq, at: node.host.clock() })
       this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
     }
-    await this.keepCopy(node)
+    await this.once(id, () => this.endLive(node, false))
     return { ok: true, node: id }
   }
 
@@ -204,7 +360,7 @@ export class Endings {
   private async stop(id: string, trash: boolean): Promise<NetworkAnswer> {
     const { host } = this
     const node = host.nodes().get(id)
-    if (node === undefined) return trash ? this.discard(id) : refused('not-found')
+    if (node === undefined) return refused('not-found')
     const seed = node.keys.node
     const ctx = host.ctx()
     if (seed === null || node.state.owner !== node.host.actor.person) return refused('not-owner')
@@ -269,35 +425,10 @@ export class Endings {
     for (const { node, trash } of this.outbox.stops()) await this.makeOwn(ctx, node, trash, nodeDir(indexDir, node))
   }
 
-  /**
-   * A copy this person kept of a node no longer shared with them goes to the Trash: it is theirs, and shared with
-   * nobody. Its rows are their own from here, so out of the Trash it is a node of theirs.
-   */
-  private async discard(id: string): Promise<NetworkAnswer> {
-    const { host } = this
-    const ctx = host.ctx()
-    if (ctx === null || !endedNodes(ctx.db).some(({ node }) => node === id)) return refused('not-found')
-    await this.write(ctx, () => {
-      moveHomeFromShared(ctx, id)
-      trashBlock(ctx, id)
-    })
-    const [folder, dir] = [host.deps().folder(), host.indexDir()]
-    if (folder !== null) removeManifest(folder, id, host.deps().writesFiles())
-    if (dir !== null) keepEndedName(dir, id, null)
-    host.changed()
-    return { ok: true, node: id }
-  }
-
-  /** The copies this person keeps of nodes no longer shared with them, each with its author's name where one was kept. */
-  list(ctx: Ctx): SharedEnding[] {
-    const ended = endedNodes(ctx.db, [...this.keeping])
+  /** The notices of nodes no longer shared with this person, each held until they answer it. */
+  list(): SharedEnding[] {
     const dir = this.host.indexDir()
-    if (ended.length === 0 || dir === null) return ended
-    const names = endedNames(dir)
-    return ended.map((one) => {
-      const ownerName = names[one.node]
-      return ownerName === undefined ? one : { ...one, ownerName }
-    })
+    return dir === null ? [] : readNotices(dir)
   }
 
   /** `change` as one write of the index, as no window and with the shared node's guard lifted, in its turn of the workspace's write line. */

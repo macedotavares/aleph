@@ -8,16 +8,20 @@ import { createHash } from 'node:crypto'
 import type { PublicKeyHex, RoomControl } from '@aleph/shared'
 import type { HeardControl } from './node-store.js'
 
-/** A grant or an ending of one person, by the number of the node's key it stands at. */
+/** A grant or an ending of one person, by the number of the node's key it stands at, and for a grant the number it changes. */
 interface Turn {
   seq: number
   ends: boolean
+  changes: number | null
 }
 
 function turnOf(control: RoomControl, me: PublicKeyHex): Turn | null {
-  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true } : null
+  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true, changes: null } : null
   if (!('purpose' in control) || (control.purpose !== 'member-grant' && control.purpose !== 'member-removal')) return null
-  return control.subject === me ? { seq: control.seq, ends: control.purpose === 'member-removal' } : null
+  if (control.subject !== me) return null
+  return control.purpose === 'member-grant'
+    ? { seq: control.seq, ends: false, changes: control.changes ?? null }
+    : { seq: control.seq, ends: true, changes: null }
 }
 
 /**
@@ -26,11 +30,27 @@ function turnOf(control: RoomControl, me: PublicKeyHex): Turn | null {
  * nothing. `holds` says whether a document passes its check; one that doesn't counts for nothing.
  *
  * The documents are read in the order of their numbers, whatever order the relay stored them in, with a removal or
- * a leave after the grant of its number. Only a later grant starts a new stay: an ending by itself closes nothing,
- * so several in a row (a leave and the removal of an owner who hadn't heard of it, two computers' removals, one
- * document stored twice) end the one stay.
+ * a leave after the grant of its number. Only a later grant that adds them starts a new stay: an ending by itself
+ * closes nothing, so several in a row (a leave and the removal of an owner who hadn't heard of it, two computers'
+ * removals, one document stored twice) end the one stay. A grant that changes a grant of the stay (its `changes`,
+ * `rosterOf`) belongs to that stay, and after an ending it leaves the stay ended: the role change Ana signed before
+ * she heard Bea's leave starts nothing.
  */
 export function stayOf(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): number | null {
+  return walk(controls, me, holds).start
+}
+
+/**
+ * Whether `me`'s stay in `controls` ended, read in `stayOf`'s order: a removal or a leave with no grant that adds them
+ * again after it. A found computer ends its node only then, so an old removal handed over with the grant that let them
+ * back in ends nothing (backlog #2250 asks more: a relay that holds back the later grant).
+ */
+export function endsLast(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): boolean {
+  return walk(controls, me, holds).ended
+}
+
+/** `me`'s turns in `controls` read in order: the number that began the last stay, and whether that stay ended. */
+function walk(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): { start: number | null; ended: boolean } {
   const turns: Turn[] = []
   for (const { control } of controls) {
     const turn = turnOf(control, me)
@@ -39,14 +59,18 @@ export function stayOf(controls: readonly HeardControl[], me: PublicKeyHex, hold
   turns.sort((a, b) => a.seq - b.seq || Number(a.ends) - Number(b.ends))
   let start: number | null = null
   let ended = false
+  // The grants of the stay that runs, by number, which a grant that changes one of them continues.
+  let stay = new Set<number>()
   for (const turn of turns) {
     if (turn.ends) ended = true
+    else if (turn.changes !== null && stay.has(turn.changes)) stay.add(turn.seq)
     else if (start === null || ended) {
       start = turn.seq
       ended = false
-    }
+      stay = new Set([turn.seq])
+    } else stay.add(turn.seq)
   }
-  return start
+  return { start, ended }
 }
 
 const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/iu

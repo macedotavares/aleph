@@ -10,6 +10,7 @@ import { HOME_BLOCK_ID } from '@aleph/shared'
 import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
+import { dropSharedNode } from '../services/kept-copy.js'
 import { asSharing } from '../services/shared-guard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
 import { trashBlock } from '../services/trash.js'
@@ -76,6 +77,43 @@ describe('a node another of the person’s computers shared, as a take brings it
       expect([recorded(a, tent), recorded(b, tent)]).toEqual([true, true])
       expect([recorded(a, ferry), recorded(b, ferry)]).toEqual([false, false])
       same(a, b, 'after the share')
+    })
+  })
+
+  // A node someone else shared, which ended on one of the person's computers (docs/plans/kept-copy.md, step 3): that
+  // computer made the copy and dropped the node, so its log carries the room deleted. The other computer marks the node
+  // `ended` and keeps its rows and its room's row, which its sharing reads to ask the relay why and make the same copy.
+  it.each([
+    ['one pass', false],
+    ['steps', true],
+  ])('marks a node someone else shared ended when its room goes, and moves none of its rows, in %s', async (_how, steps) => {
+    await withDevices((a, b) => {
+      const theirs: SharedRoom = { ...ROOM, theirs: true }
+      const node = row(a, 'Trip to the coast', HOME_BLOCK_ID)
+      const ferry = row(a, 'Book the ferry', node)
+      settled(a)
+      exchange([a, b])
+      asSharing(a.ctx.db, () => moveHomeToShared(a.ctx, node, theirs))
+      settled(a)
+      take(b, steps)
+      expect(sharedBlocksOf(b, node)).toEqual([node, ferry].sort())
+
+      asSharing(a.ctx.db, () => {
+        a.ctx.db.transaction(() => {
+          dropSharedNode(a.ctx, node)
+        })()
+      })
+      settled(a)
+      expect(sharedRoomOf(a.ctx.db, node)).toBeNull()
+      take(b, steps)
+      expect(ids(b, 'SELECT state FROM shared_nodes WHERE node_id = ?', node)).toEqual(['ended'])
+      expect(sharedRoomOf(b.ctx.db, node)).toEqual(theirs)
+      expect(sharedBlocksOf(b, node)).toEqual([node, ferry].sort())
+      expect(parentsOf(b, node)).toContain(SHARED_BLOCK_ID)
+      expect([node, ferry].map((id) => [recorded(b, id), inTrash(b, id)])).toEqual([
+        [false, false],
+        [false, false],
+      ])
     })
   })
 })

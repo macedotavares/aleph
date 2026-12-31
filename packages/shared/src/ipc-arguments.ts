@@ -187,6 +187,8 @@ function networkAction(value: unknown): string | null {
       return sharingKey(action['person'], 'A person')
     case 'look':
       return null
+    case 'told':
+      return sharedNodeId(action['node'])
     case 'remove':
     case 'leave':
     case 'stop':

@@ -250,6 +250,59 @@ describe('rosterOf', () => {
     expect(roles(rosterOf(ROOM, [open, leave(2), grant('bea', 'view', 2), grant('bea', 'edit', 1)], NONE))).toEqual({ ana: 'edit' })
   })
 
+  // A grant that changes a role names the grant it changes (docs/plans/kept-copy.md, step 3, second amendment): a leave
+  // gives up the membership it was signed in, so a role change the owner signed before hearing of it does not keep the
+  // person in, and a grant that adds them again after a leave or a removal is a new membership a late leave never ends.
+  describe('a leave and the grants that change a role', () => {
+    const changing = (person: PartyName, role: 'edit' | 'view', seq: number, changes: number): MemberGrant =>
+      makeMemberGrant(node, { person: keys[person], role, seq, at: T('10:30'), changes })
+    /** Bea's and Cai's roles after `docs`, read in their order and in the reverse one. */
+    const every = (docs: readonly unknown[]) => {
+      const orders = [docs, [...docs].reverse()]
+      return orders.map((order) => roles(rosterOf(ROOM, [open, ...order], NONE)))
+    }
+
+    it('takes Bea out when her leave of grant 1 crosses a grant 3 that changes grant 1, in either order', () => {
+      expect(every([grant('bea', 'edit', 1), changing('bea', 'view', 3, 1), leave(1)])).toEqual([{ ana: 'edit' }, { ana: 'edit' }])
+      expect(every([grant('bea', 'edit', 1), leave(1), changing('bea', 'view', 3, 1)])).toEqual([{ ana: 'edit' }, { ana: 'edit' }])
+    })
+
+    it('keeps Bea in by a grant that adds her again after her leave', () => {
+      expect(every([grant('bea', 'edit', 1), leave(1), grant('bea', 'view', 3)])).toEqual([
+        { ana: 'edit', bea: 'view' },
+        { ana: 'edit', bea: 'view' },
+      ])
+    })
+
+    it('keeps Bea in by a grant that adds her again after a removal, whatever her late leave of grant 1 says', () => {
+      expect(every([grant('bea', 'edit', 1), removal('bea', 2), grant('bea', 'view', 3), leave(1)])).toEqual([
+        { ana: 'edit', bea: 'view' },
+        { ana: 'edit', bea: 'view' },
+      ])
+    })
+
+    it('follows a chain of role changes: grant 5 changes 3, which changes 1, and a leave of 3 takes Bea out', () => {
+      expect(every([grant('bea', 'edit', 1), changing('bea', 'view', 3, 1), changing('bea', 'edit', 5, 3), leave(3)])).toEqual([
+        { ana: 'edit' },
+        { ana: 'edit' },
+      ])
+    })
+
+    it('counts a grant whose `changes` names another person’s grant as one that adds Bea', () => {
+      expect(every([grant('cai', 'view', 1), grant('bea', 'edit', 2), changing('bea', 'view', 3, 1), leave(2)])).toEqual([
+        { ana: 'edit', cai: 'view', bea: 'view' },
+        { ana: 'edit', cai: 'view', bea: 'view' },
+      ])
+    })
+
+    it('makes a grant that names the grant it changes, and refuses one that names its own number or a later one', () => {
+      expect(changing('bea', 'view', 3, 1).changes).toBe(1)
+      expect(grant('bea', 'view', 3).changes).toBeUndefined()
+      expect(() => changing('bea', 'view', 3, 3)).toThrow(/would refuse/u)
+      expect(() => changing('bea', 'view', 3, 4)).toThrow(/would refuse/u)
+    })
+  })
+
   it('gives one number to the removal over a grant, to a leave over a grant, and to view over edit', () => {
     expect(roles(rosterOf(ROOM, [open, grant('bea', 'edit', 3), removal('bea', 3)], NONE))).toEqual({ ana: 'edit' })
     expect(roles(rosterOf(ROOM, [open, removal('bea', 3), grant('bea', 'edit', 3)], NONE))).toEqual({ ana: 'edit' })

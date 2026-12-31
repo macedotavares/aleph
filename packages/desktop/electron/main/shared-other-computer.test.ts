@@ -16,7 +16,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeDeviceStatement, publicKeyOf } from '@aleph/identity'
-import { sharedFile } from '@aleph/org'
+import { SHARED_BLOCK_ID, sharedFile } from '@aleph/org'
 import { LIBRARY_BLOCK_ID, present, type PublicKeyHex } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, type Device } from '../../../relay/src/test-support/parties.js'
@@ -24,8 +24,9 @@ import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/
 import type { FolderSync } from '../../test-support/folder-sync.js'
 import { acceptOn, ctxOf, requestOn, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
 import { asWindow } from './ipc/graph-changed.js'
+import { HANDLERS } from './ipc/registry.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
-import { movePlacement } from './services/placement-edits.js'
+import { createPlacement, movePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { trashBlock } from './services/trash.js'
 import {
@@ -42,6 +43,7 @@ import {
   testActor,
   type Member,
 } from './sharing/test-support.js'
+import { copyIdOf } from './sharing/kept-copy-id.js'
 import { nodeDir } from './sharing/node-store.js'
 import { testInstance } from './sharing/test-instance.js'
 
@@ -469,6 +471,122 @@ describe('a node its owner stops sharing on one computer while another runs', ()
       expect(texts(one)).toEqual(TEXTS)
       expect(held(one)).toEqual(gone)
       expect(one.notes).toEqual([])
+    }
+  }, 120_000)
+})
+
+describe('a node someone else shared, which ends for the person while two of their computers run', () => {
+  /** Ana's two computers holding Bea's trip plan, joined on the desktop by a link and followed by the laptop, each with its document. */
+  async function joinedOnBoth(): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string }> {
+    const { desktop, laptop } = await twoComputers(true, EMPTY_WORKSPACE + heading(3, 'Notes', NOTES))
+    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+    others.push(b)
+    expect(await b.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
+    const invited = await b.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+    await until('the desktop holds the node', () => holdsShared(desktop))
+    await until('the laptop holds the node and its document', () => holdsShared(laptop) && laptop.service.peek(TRIP)?.state.stage === 'open')
+    await until('the laptop holds the place the desktop gave the node', () => JSON.stringify(parentsOf(laptop)) === JSON.stringify(parentsOf(desktop)))
+    return { desktop, laptop, b, room: present(b.service.peek(TRIP)).state.room }
+  }
+
+  const parentsOf = (one: Computer): string[] =>
+    ctxOf(one).db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(TRIP) as string[]
+  /** What `one` still holds of the shared node: its rows, its row in `shared_nodes` and its room. */
+  const sharedLeft = (one: Computer): number =>
+    ctxOf(one)
+      .db.prepare('SELECT (SELECT count(*) FROM shared_blocks) + (SELECT count(*) FROM shared_nodes) + (SELECT count(*) FROM shared_rooms)')
+      .pluck()
+      .get() as number
+  const parents = (one: Computer, id: string): string[] =>
+    ctxOf(one).db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(id) as string[]
+  /** How many rows `one` holds with each of the trip plan's texts, and how many places a block of the copy has under one parent more than once. */
+  const twice = (one: Computer, ids: readonly string[]): { texts: number[]; places: number } => {
+    const { db } = ctxOf(one)
+    const texts = ['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map'].map(
+      (words) => db.prepare('SELECT count(*) FROM blocks WHERE content LIKE ?').pluck().get(`%${words}`) as number,
+    )
+    const places = db
+      .prepare(
+        'SELECT count(*) FROM (SELECT block_id, parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id, parent_id HAVING count(*) > 1)',
+      )
+      .pluck()
+      .get(JSON.stringify(ids)) as number
+    return { texts, places }
+  }
+
+  it('heard apart on each, makes one copy under the same ids, each row once and in order, once the logs meet', async () => {
+    const { desktop, laptop, b, room } = await joinedOnBoth()
+    const id = (old: string): string => copyIdOf(room, 1, old)
+    const ids = [TRIP, FERRY, PACK, MAPS].map(id)
+    present(sync).up = false
+    expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+    for (const [name, one] of [
+      ['desktop', desktop],
+      ['laptop', laptop],
+    ] as const)
+      await until(`the ${name} made the copy`, () => text(one, id(TRIP)) === 'Trip plan' && sharedLeft(one) === 0 && one.service.peek(TRIP) === null)
+    const day = parents(desktop, id(TRIP))
+    expect(day).toHaveLength(1)
+    present(sync).up = true
+    // Each takes the other's log, past the folder's next polls.
+    await new Promise((done) => setTimeout(done, 12_000))
+    for (const one of [desktop, laptop]) {
+      expect(twice(one, ids)).toEqual({ texts: [1, 1, 1, 1], places: 0 })
+      expect(parents(one, id(TRIP))).toEqual(day)
+      expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
+      expect(under(one, id(PACK))).toEqual(['The harbour map'])
+      expect(sharedLeft(one)).toBe(0)
+      expect(one.notes).toEqual([])
+    }
+  }, 120_000)
+
+  it('made on one, edited there, and taken by the other from its log while it can’t reach the relay: the edit stands and the other’s own link names the copy', async () => {
+    const { desktop, laptop, b, room } = await joinedOnBoth()
+    const id = (old: string): string => copyIdOf(room, 1, old)
+    present(sync).up = false
+    laptop.offline()
+    // A row only the laptop holds, which links to a row of the node.
+    const mine = addOn(laptop, NOTES, `Before we go: [[id:${FERRY}][Book the ferry]]`)
+    expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+    await until('the desktop made the copy', () => text(desktop, id(FERRY)) === 'Book the ferry' && sharedLeft(desktop) === 0)
+    typeOn(desktop, id(FERRY), 'Book the night ferry')
+    expect(laptop.service.peek(TRIP)?.state.stage).toBe('open')
+    present(sync).up = true
+    await until('the laptop let the node go and holds the copy', () => sharedLeft(laptop) === 0 && laptop.service.peek(TRIP) === null, 30_000)
+    const linked = `Before we go: [[id:${id(FERRY)}][Book the ferry]]`
+    await until('the laptop’s link names the copy’s row', () => text(laptop, mine) === linked)
+    await until('the desktop holds the laptop’s link as it names the copy', () => text(desktop, mine) === linked, 30_000)
+    for (const one of [desktop, laptop]) {
+      expect(text(one, id(FERRY))).toBe('Book the night ferry')
+      expect(twice(one, [TRIP, FERRY, PACK, MAPS].map(id)).places).toBe(0)
+      expect(ctxOf(one).db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Book the night ferry')).toBe(1)
+      expect(sharedLeft(one)).toBe(0)
+    }
+  }, 120_000)
+
+  it('kept nothing on one, and placed by the other while away: the other makes the copy from its log, where it placed the node', async () => {
+    const { desktop, laptop, b, room } = await joinedOnBoth()
+    const id = (old: string): string => copyIdOf(room, 1, old)
+    // The node out of today's page on the desktop: neither computer places it.
+    const place = ctxOf(desktop).db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id != ?').pluck().get(TRIP, SHARED_BLOCK_ID) as string
+    asWindow(1, () => HANDLERS['remove_placement']?.(ctxOf(desktop), { placementId: place }))
+    await until('the laptop places it nowhere either', () => JSON.stringify(parents(laptop, TRIP)) === JSON.stringify([SHARED_BLOCK_ID]))
+    present(sync).up = false
+    laptop.offline()
+    asWindow(1, () => createPlacement(ctxOf(laptop), TRIP, NOTES, positionAfterLast(ctxOf(laptop).db, NOTES)))
+    expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+    await until('the desktop let the node go with nothing kept', () => sharedLeft(desktop) === 0 && text(desktop, TRIP) === undefined)
+    expect(text(desktop, id(TRIP))).toBeUndefined()
+    present(sync).up = true
+    await until('the laptop made the copy where it placed the node', () => JSON.stringify(parents(laptop, id(TRIP))) === JSON.stringify([NOTES]), 30_000)
+    await until('the desktop holds the laptop’s copy', () => JSON.stringify(parents(desktop, id(TRIP))) === JSON.stringify([NOTES]), 30_000)
+    for (const one of [desktop, laptop]) {
+      expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
+      expect(twice(one, [TRIP, FERRY, PACK, MAPS].map(id))).toEqual({ texts: [1, 1, 1, 1], places: 0 })
+      expect(sharedLeft(one)).toBe(0)
     }
   }, 120_000)
 })

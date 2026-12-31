@@ -49,8 +49,8 @@ import { labelsOf } from './projection.js'
 /** This person's word on a node someone shared with them. */
 type Word = Extract<NetworkAction, { from: PublicKeyHex }>
 
-/** What ends someone's time in a node, or the node's sharing. */
-export type EndingAction = Extract<NetworkAction, { do: 'remove' | 'leave' | 'stop' }>
+/** What ends someone's time in a node, or the node's sharing, and the answer to the notice that one ended. */
+export type EndingAction = Extract<NetworkAction, { do: 'remove' | 'leave' | 'stop' | 'told' }>
 
 /** What the calls need of the service that holds the nodes. */
 export interface NetworkHost {
@@ -181,7 +181,7 @@ export class Network {
   private change(action: Exclude<NetworkAction, { do: 'find' | 'look' }>): NetworkAnswer | Promise<NetworkAnswer> {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
-    if (action.do === 'remove' || action.do === 'leave' || action.do === 'stop') return this.end(action)
+    if (action.do === 'remove' || action.do === 'leave' || action.do === 'stop' || action.do === 'told') return this.end(action)
     if (action.do === 'unblock') return this.unblock(action.person)
     return action.do === 'accept' ? this.accept(action) : this.refuse(action, action.do)
   }
@@ -223,9 +223,11 @@ export class Network {
     if (node.keys.node === null || person === node.state.owner) return refused('not-owner')
     const done = await node.run(() => {
       const seed = node.keys.node
-      const now = roleNow(node, person)
-      if (seed === null || now === null) return Promise.resolve(false)
-      if (now !== role) say(node, makeMemberGrant(seed, { person, role, ...signedNext(node) }))
+      const { state, host } = node
+      const stands = node.rosters.said(state.room, state.controls, state.pending, host.removals())?.members.find((member) => member.person === person)
+      if (seed === null || stands === undefined) return Promise.resolve(false)
+      // The grant names the one it changes, so a leave of that one gives this one up too (`rosterOf`).
+      if (stands.role !== role) say(node, makeMemberGrant(seed, { person, role, changes: stands.seq, ...signedNext(node) }))
       return Promise.resolve(true)
     })
     return done === true ? { ok: true, node: id } : refused('not-found')

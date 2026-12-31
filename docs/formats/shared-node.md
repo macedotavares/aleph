@@ -97,7 +97,7 @@ is the device's proof and the body names the room.
 | Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                 | Says                                                       |
 | -------------- | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                        | This room is open, for this node, and this person owns it. |
-| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`                                                              | This person is a member, with this role.                   |
+| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`; for a role change, `changes`, the `seq` of the grant it replaces | This person is a member, with this role.                   |
 | Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                        | This person is no longer a member.                         |
 | Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                      | A new content key starts here.                             |
 | Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member           | This person leaves the room.                               |
@@ -188,10 +188,13 @@ documents numbered before it.
    no roster. Its `subject` is the owner, a member with `edit` at number 0. A second
    open changes nothing.
 2. Every grant, removal and leave that passes its check is a claim about one person at
-   one number: a grant's and a removal's `seq`, and a leave's `grant`. For each person,
-   the claim with the highest number holds.
+   one number: a grant's and a removal's `seq`, and for a leave the highest number of
+   the membership it gives up, which is its `grant` and every grant of the same person
+   whose chain of `changes` reaches that grant, at any depth, through grants of theirs
+   that pass their check. For each person, the claim with the highest number holds.
 3. At one number, a removal or a leave holds over a grant, and of two grants `view` holds
-   over `edit`. The roster is then the same in every order of the documents.
+   over `edit`. Every document is read before a claim is weighed, so the roster is the
+   same in every order of the documents.
 4. A person whose holding claim is a grant is a member, with its role, its number as
    `seq` and, as `since`, its `issued_at`. A person whose holding claim is a removal or
    a leave is not.
@@ -209,15 +212,18 @@ so a leave signed by a device that was removed afterwards no longer ends its per
 membership.
 
 **A leave names its grant** because a member's device can't take a number of the node's
-key. It gives up the membership that the statement numbered `grant` gave. A grant with
-a higher number, signed after the owner heard of the leave or before, makes the person
-a member again.
+key. It gives up the membership that the statement numbered `grant` gave.
 
-**A leave that crosses a grant is said again.** A leave signed before its device heard of a
-later grant gives up the grant before, and the person is a member still. Their Aleph reads
-the log whole, finds a leave of theirs stored after the grant that stands, and signs a
-leave for that grant. A grant the relay stored after the leave is the owner naming the
-person again, and asks for no second leave.
+**A grant that changes a role names the grant it changes.** When the owner changes what a
+member may do, the new grant carries `changes`: the `seq` of the grant that stood for that
+person, which is below its own `seq` (a reader refuses any other value as `malformed`). A
+grant that adds someone, by an invitation or a join, carries none. A leave signed before
+its device heard of a role change names the grant before, and still gives up the role
+change, since that grant names it: the leave holds as it arrives, in any order, and is
+never said twice. A grant with no `changes`, after a leave or a removal, is the owner
+naming the person again, and a leave that arrives late does not end it. A `changes` that
+names no grant of the same person breaks the chain, and its grant counts as one that
+adds them. A log written before `changes` existed reads as it did.
 
 **When a member judges their place.** A device that follows a room is sent the log in
 the relay's order, so someone removed and named again meets the removal before the

@@ -4,7 +4,7 @@
 // grants that named them, so it can tell which stay ended (docs/plans/kept-copy.md). And an
 // epoch is taken one at a time. Every value is invented.
 
-import { makeEpoch, makeMemberLeave, makeMemberRemoval } from '@aleph/identity'
+import { makeEpoch, makeMemberGrant, makeMemberLeave, makeMemberRemoval } from '@aleph/identity'
 import { afterEach, describe, expect, it } from 'vitest'
 import { anaDesktop, bea as beaPerson, beaLaptop, caiLaptop, tripPlan } from './test-support/parties.js'
 import { AT, connect, grantOf, nextId, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
@@ -99,6 +99,29 @@ describe('a former member who asks to follow', () => {
       '5 member-removal',
       'error',
     ])
+  })
+
+  // A grant that changes a role names the grant it changes (docs/plans/kept-copy.md, step 3, second amendment): Bea's
+  // leave of grant 1, stored behind the role change Ana signed before she heard of it, gives that one up too.
+  it('is refused after a leave of grant 1 stored behind a grant 2 that changes grant 1', async () => {
+    const ana = await roomWithBea()
+    const changes = makeMemberGrant(tripPlan.seed, { person: beaPerson.key, role: 'view', seq: 2, at: AT + 2 * 60_000, changes: 1 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: changes })).toMatchObject({ type: 'ack', n: 3 })
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    await bea.next('caught-up')
+    const leave = makeMemberLeave({ room, grant: 1, at: AT + 10 * 60_000 }, beaLaptop.seed, beaLaptop.proof)
+    expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: leave })).toMatchObject({ type: 'ack', n: 4 })
+    await bea.drain()
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    const heard = await bea.drain()
+    expect(heard.map((m) => ('control' in m ? `${String(m.n)} ${(m.control as { purpose?: string }).purpose ?? 'member-leave'}` : m.type))).toEqual([
+      '2 member-grant',
+      '3 member-grant',
+      '4 member-leave',
+      'error',
+    ])
+    expect(heard[3]).toMatchObject({ type: 'error', code: 'not-allowed', room })
   })
 
   it('is handed none again that it says it holds, and a stranger is handed none at all', async () => {

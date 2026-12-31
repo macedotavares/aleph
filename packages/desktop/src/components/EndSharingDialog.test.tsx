@@ -169,7 +169,7 @@ describe('someone a node is shared with', () => {
     // The copy the main process then tells the window of is no news: the toast stays the one the leave gave.
     act(() => {
       fake.nodes = []
-      fake.ended = [{ node: NODE, title: 'Trip plan', owner: BEA_PERSON, ownerName: 'Bea Sousa' }]
+      fake.ended = [{ node: NODE, title: 'Trip plan', owner: BEA_PERSON, ownerName: 'Bea Sousa', copy: null }]
       fake.emit()
     })
     expect(currentToast()?.text).toBe('Left Trip plan')
@@ -190,7 +190,7 @@ describe('someone a node is shared with', () => {
     expect(store.roles().get(NODE)).toBe('edit')
     act(() => {
       fake.nodes = []
-      fake.ended = [{ node: NODE, title: 'Trip plan', owner: BEA_PERSON, ownerName: 'Bea Sousa' }]
+      fake.ended = [{ node: NODE, title: 'Trip plan', owner: BEA_PERSON, ownerName: 'Bea Sousa', copy: null }]
       fake.emit()
     })
     expect(currentToast()?.text).toBe('Trip plan is no longer shared with you. Your copy stays as it is now.')
