@@ -75,6 +75,7 @@ import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers, dependentsOf, everyReader, type WhoReads } from './formula-readers.js'
 import { KeptAncestors } from './formula-ancestors.js'
 import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
+import { sayUnshared } from './formula-unshared.js'
 import { SLICE_MS, Slice, type Fits } from './formula-slices.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx, FieldsAcross } from './context.js'
@@ -893,9 +894,10 @@ export class FormulaKeeper implements KeeperReads {
       cycle = this.cycles.pop()
       this.late.end(f, world.pending)
     }
-    f.value = world.pending ? null : cycle ? CYCLE : value
+    const reads = world.readsOf(values, clock)
+    f.value = world.pending ? null : cycle ? CYCLE : sayUnshared(ctx.db, world.self, value, [...reads.values, ...reads.lists, ...reads.holders])
     f.stale = false
-    this.setReads(f, world.readsOf(values, clock))
+    this.setReads(f, reads)
   }
 
   private setReads(f: KeptF, reads: Reads | null): void {

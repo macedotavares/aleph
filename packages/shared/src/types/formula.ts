@@ -19,6 +19,7 @@ export type FormulaWhy =
   | 'wrong-type' // a value of a kind the operation can't take (a date multiplied)
   | 'not-a-block' // a web or file link where a block is taken
   | 'trashed' // a link whose node is gone
+  | 'not-shared' // in a shared node's row, a link to a node another member hasn't shared
   | 'cycle' // the formula reads itself, directly or through other formulas
   | 'division-by-zero'
   | 'out-of-range' // a result no number holds (an overflow, a root of a negative)
@@ -46,8 +47,8 @@ export type FormulaValue =
   | { readonly kind: 'boolean'; readonly value: boolean }
   /** A day (`YYYY-MM-DD`), and its minutes after midnight when it has a time. Never a serial number. */
   | { readonly kind: 'date'; readonly day: string; readonly minutes?: number }
-  /** `read`: for `title`, a read of a tag's text formula the parse can't see, a property set by something (backlog #31, D2). */
-  | { readonly kind: 'error'; readonly code: FormulaErrorCode; readonly why: FormulaWhy; readonly read?: TitleRead }
+  /** `read`: for `title`, a read of a tag's text formula the parse can't see, a property set by something (backlog #31, D2). `node`: for `not-shared`, the shared node the formula is in. */
+  | { readonly kind: 'error'; readonly code: FormulaErrorCode; readonly why: FormulaWhy; readonly read?: TitleRead; readonly node?: string }
   | { readonly kind: 'empty' }
 
 /** How many of a list's items its summary holds, and a window shows first (FX6, D20, D25). */

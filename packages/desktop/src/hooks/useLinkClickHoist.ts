@@ -1,5 +1,7 @@
 import { useCallback } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
+import { dateOfId } from '@aleph/shared'
+import { heldBlocks } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useOpenElsewhere } from './useOpenElsewhere.js'
 
@@ -41,6 +43,8 @@ export function useLinkClickHoist(
       // Trashed-pill check applies to both routes — verify the target is
       // reachable before doing anything.
       try {
+        // A day the Calendar hasn't made yet, which a shared row can mention, is made by the visit.
+        if (dateOfId(linkId) !== null) await heldBlocks([linkId])
         // Asking for the target's ancestors is the dangling-pill check: it
         // throws for a block in the trash.
         await localDataService.getBlockAncestors(linkId)

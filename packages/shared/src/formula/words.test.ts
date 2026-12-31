@@ -17,6 +17,7 @@ const WHYS: Array<[FormulaWhy, Parameters<typeof fail>[0]]> = [
   ['wrong-type', '#VALUE!'],
   ['not-a-block', '#VALUE!'],
   ['trashed', '#REF!'],
+  ['not-shared', '#REF!'],
   ['cycle', '#REF!'],
   ['division-by-zero', '#DIV/0!'],
   ['out-of-range', '#NUM!'],
@@ -175,6 +176,11 @@ describe('the words for the nodes above (#1576)', () => {
 
   it('names the tag of the first ANCESTOR by a tag', () => {
     expect(words(`=ANCESTOR(${meeting})[@Date]+7`)).toBe('No node above this one carries #meeting. Tag one, or move this node under one.')
+  })
+
+  it('names the member whose node it is, or another member where the shared node has more', () => {
+    expect(formulaErrorWords(ERRORS.notShared, { sharer: 'Bea Sousa' })).toBe('This formula reads a node Bea Sousa hasn’t shared.')
+    expect(formulaErrorWords(ERRORS.notShared)).toBe('This formula reads a node another member hasn’t shared.')
   })
 
   it('says a count must be whole and 1 or more', () => {
