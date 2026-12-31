@@ -1302,8 +1302,10 @@
    below the line's (about 0.9px at 29px; measured 0.75px high without it).
    The title and the mark share the line's width, so a long title wraps
    before the mark. A clipping's title flows inline before its arrow, and
-   the mark follows the arrow as the arrow follows the passage. */
-.hoist-title-morph:has(> .published-mark):not(:has(> .quote-page-mark--title)) {
+   the mark follows the arrow as the arrow follows the passage. A title with
+   an icon or a task's box before it flows inline too (#2221): the mark
+   follows its last word, set from that line's top by the same figures. */
+.hoist-title-morph:has(> .published-mark):not(:has(> .quote-page-mark--title, > .title-icon, > .title-icon-static, > .task-checkbox)) {
   display: inline-flex;
   align-items: flex-start;
 }
@@ -1311,6 +1313,7 @@
 .hoist-title-morph > .published-mark {
   flex: none;
   margin: calc(var(--type-title-size) * (var(--type-title-leading) / 2 + var(--font-title-figures-drop)) - 10px) 0 0 var(--space-3);
+  vertical-align: top;
 }
 
 .hoist-title-morph:has(> .quote-page-mark--title) > .published-mark {

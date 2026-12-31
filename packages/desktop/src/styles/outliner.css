@@ -7429,16 +7429,14 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
     text-decoration-color var(--motion-quick) var(--ease-out);
 }
 
-/* The hoisted title of a task: the box on the title's line. */
-.hoist-title-morph.has-task {
-  display: inline-flex;
-  align-items: flex-start;
-}
-
+/* The hoisted title of a task: the box on the title's first line, in the
+   line as its first word, so a wrapped title's lines start at its left edge
+   (#2221, below). */
 .hoist-title-morph.has-task > .task-checkbox {
   width: 18px;
   height: 18px;
   margin: 9px 10px 0 0;
+  vertical-align: top;
 }
 
 .hoist-title-morph.has-task > .task-checkbox .task-checkbox-check {
@@ -9217,15 +9215,37 @@ button.day-heading-label:hover {
    which opens the emoji panel, the size of the chrome's buttons, centred on
    the title's first line as View is, the emoji filling it. Where the page
    is not the user's to change, the same box with no button. */
-.hoist-title-morph:has(> .title-icon, > .title-icon-static) {
-  display: inline-flex;
-  align-items: flex-start;
-}
-
 .hoist-title-morph > .title-icon,
 .hoist-title-morph > .title-icon-static {
-  flex: none;
   margin: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2) var(--space-2) 0 calc(-1 * var(--space-1));
+  vertical-align: top;
+}
+
+/* A title with a task's box or an icon before it is one paragraph (#2221,
+   your note: "align them to the left with the icon and the tag"): the box
+   and the icon stand in its first line, and a wrapped line starts at the
+   title's left edge. The text flows inline as a clipping's does, the morph
+   keeping the title's 12px below. A built title's and a formula's run gives
+   up its box for the same flow. A code page's code stands under its icon as
+   it did. The morph holds no line break between them, so a first word wider
+   than the room beside them breaks there and they never stand on a line of
+   their own; the title wraps as it did. */
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox):not(:has(> .hoist-title-run > .hoist-title[data-code])) {
+  padding-bottom: 12px;
+  white-space: nowrap;
+}
+
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) > :not(.title-icon, .title-icon-static, .task-checkbox) {
+  white-space: normal;
+}
+
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) > .hoist-title-run {
+  display: contents;
+}
+
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) :is(.hoist-title:not([data-code]), .hoist-title-rest) {
+  display: inline;
+  margin: 0;
 }
 
 .title-icon-static {
