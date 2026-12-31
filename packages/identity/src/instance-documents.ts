@@ -93,18 +93,20 @@ export function checkSignedTombstone(value: unknown, known: { removals: readonly
 
 /**
  * A device's signature of the record of release `number` of the node `author`/`id`, made at
- * `releasedAt`, a time in Unix milliseconds cut down to the whole second, and `announced` to
- * the people who follow the author or not. The grant goes beside it when the signer's person
+ * `releasedAt`. `announcedAt` is the time of its latest release announced to the people who
+ * follow the author, this one or an earlier, and null while none was. Both are Unix
+ * milliseconds cut down to the whole second. The grant goes beside it when the signer's person
  * is not `author`. Throws when the shape check or a reader would refuse the result.
  */
 export function signNodeRelease(
-  input: { id: string; author: PublicKeyHex; number: number; announced: boolean; releasedAt: number },
+  input: { id: string; author: PublicKeyHex; number: number; announcedAt: number | null; releasedAt: number },
   deviceSeed: Uint8Array,
   signer: SignerProof,
   grant?: PublishGrant,
 ): SignedNodeRelease {
-  const { id, author, number, announced } = input
-  const record: NodeReleaseBody = { v: BLOCK_VERSION, id, author, number, announced, released_at: stampOf(input.releasedAt) }
+  const { id, author, number, announcedAt, releasedAt } = input
+  const announced = announcedAt === null ? {} : { announced_at: stampOf(announcedAt) }
+  const record: NodeReleaseBody = { v: BLOCK_VERSION, id, author, number, ...announced, released_at: stampOf(releasedAt) }
   const signed: SignedNodeRelease = withGrant({ record, sig: signAs(NODE_RELEASE_PURPOSE, record, deviceSeed), signer }, grant)
   heldAsSigned('signNodeRelease', 'release record', signed, nodeReleaseProblems, (value) => checkSignedNodeRelease(value, NO_REMOVALS))
   return signed

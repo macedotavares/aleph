@@ -49,7 +49,7 @@ describe('a release record that arrives', () => {
 
   it('over an earlier one with a lower number, takes its place', async () => {
     await release(first)
-    const second = nodeReleaseOf('node', { number: 2, at: day(14), announced: false })
+    const second = nodeReleaseOf('node', { number: 2, at: day(14), announcedAt: day(12) })
     expect(await release(second)).toEqual(stored('stored'))
     expect(readBack()).toEqual(served(second))
   })
@@ -61,6 +61,11 @@ describe('a release record that arrives', () => {
     expect(readBack()).toEqual(served(held))
   })
 
+  it.each([null, day(11)])('later, and forgetting the last announcement (%j), is a `conflict`', async (announcedAt) => {
+    await release(first)
+    expect(await release(nodeReleaseOf('node', { number: 2, at: day(14), announcedAt }))).toEqual(refused('conflict'))
+  })
+
   it('earlier than the one held, is `stale`, whatever its number', async () => {
     await release(nodeReleaseOf('node', { at: day(14) }))
     expect(await release(nodeReleaseOf('node', { number: 9, at: day(13) }))).toEqual(refused('stale'))
@@ -68,7 +73,7 @@ describe('a release record that arrives', () => {
 
   it('at the time of the one held and saying otherwise, is a `conflict`', async () => {
     await release(first)
-    expect(await release(nodeReleaseOf('node', { announced: false }))).toEqual(refused('conflict'))
+    expect(await release(nodeReleaseOf('node', { announcedAt: null }))).toEqual(refused('conflict'))
   })
 
   it('the same, is `unchanged` from the same computer and `resigned` from another', async () => {
@@ -145,14 +150,15 @@ describe('a node that stops being published', () => {
 
 describe('the list of an author’s releases', () => {
   it('goes by id, a page at a time, and says what each record says', async () => {
-    await write({ publish: [blockOf('a'), blockOf('b')], releases: [nodeReleaseOf('a'), nodeReleaseOf('b', { number: 4, announced: false })] })
+    await write({ publish: [blockOf('a'), blockOf('b')], releases: [nodeReleaseOf('a'), nodeReleaseOf('b', { number: 4, announcedAt: null })] })
     const page = blocks.listReleases(ana.key, { limit: '1' })
     expect(page).toMatchObject({
       ok: true,
-      value: { releases: [{ id: 'a', number: 1, announced: true, released_at: stamp(12), device: anaDesktop.key }], more: 'a' },
+      value: { releases: [{ id: 'a', number: 1, announced_at: stamp(12), released_at: stamp(12), device: anaDesktop.key }], more: 'a' },
     })
     const rest = blocks.listReleases(ana.key, { after: 'a' })
-    expect(rest).toMatchObject({ ok: true, value: { releases: [{ id: 'b', number: 4, announced: false }] } })
+    expect(rest).toMatchObject({ ok: true, value: { releases: [{ id: 'b', number: 4 }] } })
+    expect(rest.ok && rest.value.releases.some((one) => 'announced_at' in one)).toBe(false)
     expect(rest.ok && 'more' in rest.value).toBe(false)
   })
 

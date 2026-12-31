@@ -18,7 +18,7 @@ const AT = '2026-12-23T10:15:00Z'
 const vouching = (over: Json = {}): Json => ({ v: 1, purpose: 'device', issuer: KEY, subject: KEY, issued_at: AT, sig: SIG, ...over })
 const signer = (over: Json = {}): Json => ({ device: KEY, statement: vouching(), ...over })
 const tombstone = (over: Json = {}): Json => ({ v: 1, id: 'reading-list', author: KEY, unpublished_at: AT, ...over })
-const record = (over: Json = {}): Json => ({ v: 1, id: 'reading-list', author: KEY, number: 1, announced: true, released_at: AT, ...over })
+const record = (over: Json = {}): Json => ({ v: 1, id: 'reading-list', author: KEY, number: 1, announced_at: AT, released_at: AT, ...over })
 const claim = (over: Json = {}): Json => ({ v: 1, name: 'ana', domain: 'aleph.example', author: KEY, claimed_at: AT, ...over })
 const release = (over: Json = {}): Json => ({ v: 1, domain: 'aleph.example', author: KEY, released_at: AT, moved_to: 'other.example', ...over })
 
@@ -283,8 +283,14 @@ describe('nodeReleaseProblems', () => {
     expect(bodyFields(NODE_RELEASE, { number })).toEqual([])
   })
 
-  it.each(['true', 1, null, undefined])('refuses announced as %j', (announced) => {
-    expect(NODE_RELEASE.check(NODE_RELEASE.signed({ record: record({ announced }) }))).not.toEqual([])
+  it.each([true, 'today', null])('refuses announced_at as %j', (announced_at) => {
+    expect(NODE_RELEASE.check(NODE_RELEASE.signed({ record: record({ announced_at }) }))).not.toEqual([])
+  })
+
+  it('takes a node never announced, or announced before, and none announced after its release', () => {
+    expect(NODE_RELEASE.check(NODE_RELEASE.signed({ record: without(record(), 'announced_at') }))).toEqual([])
+    expect(bodyFields(NODE_RELEASE, { announced_at: '2026-12-22T10:15:00Z' })).toEqual([])
+    expect(bodyFields(NODE_RELEASE, { announced_at: '2026-12-24T10:15:00Z' })).toEqual(['record.announced_at'])
   })
 
   it('names the id it refuses', () => {

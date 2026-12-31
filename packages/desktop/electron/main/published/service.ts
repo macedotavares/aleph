@@ -183,8 +183,8 @@ export class PublishedService {
     })
   }
 
-  /** `published:send`: Publish and Publish changes, as the window `windowId` asked. */
-  send(root: string, windowId: number): Promise<PublishingResult<{ address: string; sent: number; removed: number }>> {
+  /** `published:send`: Publish and Publish changes, as the window `windowId` asked, announced to nobody when `quiet`. */
+  send(root: string, windowId: number, quiet = false): Promise<PublishingResult<{ address: string; sent: number; removed: number }>> {
     return this.alone(async (at, person, call) => {
       const refused = await this.mayShare()
       if (refused !== null) return no(refused)
@@ -196,7 +196,7 @@ export class PublishedService {
         const watch = at.keeper.watch()
         try {
           const sender = await this.senderOn(at, person, domain, windowId)
-          const sent = await send({ ...sender, touched: watch.touched }, root, call)
+          const sent = await send({ ...sender, touched: watch.touched }, root, { ...call, quiet })
           if (!sent.ok) return sent
           at.keeper.landed(root)
           const { fresh, changed, resigned, gone } = sent.value

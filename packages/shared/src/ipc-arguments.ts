@@ -249,7 +249,7 @@ const APP_CHANNELS: Record<string, Check> = {
   'published:look': ([address]) => publishedAddress(address),
   'published:claim': ([domain, handle]) => publishedDomainName(domain) ?? publishedHandle(handle),
   'published:plan': ([id]) => publishedId(id),
-  'published:send': ([id]) => publishedId(id),
+  'published:send': ([id, quiet]) => publishedId(id) ?? (quiet === undefined || typeof quiet === 'boolean' ? null : 'Whether to publish quietly is yes or no'),
   'published:unpublish-plan': ([id]) => publishedId(id),
   'published:unpublish': ([id]) => publishedId(id),
   'published:keep': ([id]) => publishedId(id),

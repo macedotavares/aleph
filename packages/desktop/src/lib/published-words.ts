@@ -21,6 +21,7 @@ export const BUTTONS = {
   tryAgain: 'Try again',
   publish: 'Publish',
   publishChanges: 'Publish changes',
+  publishQuietly: 'Publish quietly',
   unpublish: 'Unpublish',
   unpublishAsk: 'Unpublish…',
   stop: 'Stop',
@@ -40,6 +41,7 @@ export const BUTTONS = {
 export const TOASTS = {
   published: (title: string): string => `Published “${cutName(title)}”`,
   publishedChanges: (title: string): string => `Published your changes to “${cutName(title)}”`,
+  publishedQuietly: (title: string): string => `Quietly published your changes to “${cutName(title)}”`,
   unpublished: (title: string): string => `Unpublished “${cutName(title)}”`,
   stillPublished: (title: string): string => `“${cutName(title)}” is still published`,
 }
@@ -149,6 +151,8 @@ export const DIALOG = {
   },
   within: (title: string): string =>
     `It’s already public as part of “${cutName(title)}”. Publishing it by itself keeps it public if “${cutName(title)}” is unpublished.`,
+  /** What Publish quietly leaves out, said while the button stands. */
+  quietly: 'Publish quietly and the people who follow you won’t be told.',
   /** What publishing the changes would do, a count of zero left out. Null with all three at zero. */
   changes: ({ changed, fresh, gone }: { changed: number; fresh: number; gone: number }): string | null => {
     const parts: string[] = []

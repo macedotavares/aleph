@@ -76,22 +76,22 @@ export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length
 const versionOf = (db: DatabaseSync): number => Number(db.prepare('PRAGMA user_version').get()?.['user_version'])
 
 /**
- * Version 4, the release records (docs/formats/instance-api.md, A release): the latest of each
- * published node, with its number and its time. One that is unpublished loses its record.
+ * Version 4, the release records (docs/plans/network-2-links.md, 2a, step 1): the latest of each
+ * published node, with its number, its time and the time of the latest one announced. One that is unpublished loses its record.
  */
 function addNodeReleases(db: DatabaseSync): void {
   db.exec(`
 CREATE TABLE node_releases (
-  author      TEXT NOT NULL REFERENCES authors(author),
-  id          TEXT NOT NULL,
-  number      INTEGER NOT NULL,
-  announced   INTEGER NOT NULL CHECK (announced IN (0, 1)),
-  signed_at   TEXT NOT NULL,
-  fingerprint TEXT NOT NULL,
-  signer      TEXT NOT NULL,
-  device      TEXT NOT NULL,
-  document    BLOB NOT NULL,
-  received_at TEXT NOT NULL,
+  author       TEXT NOT NULL REFERENCES authors(author),
+  id           TEXT NOT NULL,
+  number       INTEGER NOT NULL,
+  signed_at    TEXT NOT NULL,
+  announced_at TEXT,
+  fingerprint  TEXT NOT NULL,
+  signer       TEXT NOT NULL,
+  device       TEXT NOT NULL,
+  document     BLOB NOT NULL,
+  received_at  TEXT NOT NULL,
   PRIMARY KEY (author, id)
 ) STRICT;
 `)

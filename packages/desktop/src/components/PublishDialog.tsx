@@ -15,7 +15,8 @@ import { Button } from './buttons/Button.js'
 //
 //   reading   "Reading the node…", with the bar past 500 nodes
 //   new       what becomes public, where, and who signs it
-//   changed   what publishing the changes would do; "Unpublish…" at the left
+//   changed   what publishing the changes would do; "Unpublish…" at the left,
+//             and "Publish quietly" beside Publish changes
 //   in step   the address and the day, Copy link and Open in browser; "Unpublish…" at the left
 //   unknown   in step, with the line that it may be out of date
 //   sending   "Publishing 1,200 of 3,400 nodes…" and the bar; Stop
@@ -27,12 +28,12 @@ import { Button } from './buttons/Button.js'
 
 type DialogProps = ComponentProps<typeof ConfirmDialog>
 
-/** Where the dialog stands. A failure keeps the plan it failed from, when it had one. */
+/** Where the dialog stands. A failure keeps the plan it failed from, when it had one, and whether the publish was a quiet one, which Try again repeats. */
 type Phase =
   | { at: 'reading' }
   | { at: 'ready'; plan: PublishPlan }
   | { at: 'sending'; plan: PublishPlan }
-  | { at: 'failed'; plan: PublishPlan | null; line: string }
+  | { at: 'failed'; plan: PublishPlan | null; line: string; quiet: boolean }
 
 type Refusal = Extract<PublishingResult<unknown>, { ok: false }>
 
@@ -69,18 +70,18 @@ function usePublishFlow(blockId: string, onNeedsSetup: (domain: string | undefin
     }
     const line = await lineOf(plan)
     if (line === null) needsSetup.current(plan.domain)
-    else setPhase({ at: 'failed', plan: null, line })
+    else setPhase({ at: 'failed', plan: null, line, quiet: false })
   }, [blockId])
   useEffect(() => {
     void read()
   }, [read])
-  const send = async (plan: PublishPlan) => {
+  const send = async (plan: PublishPlan, quiet: boolean) => {
     setPhase({ at: 'sending', plan })
-    const sent = await publishedCalls.send(blockId)
+    const sent = await publishedCalls.send(blockId, quiet)
     if (sent.ok) {
       onClose()
-      const told = plan.state === 'new' ? TOASTS.published(plan.title) : TOASTS.publishedChanges(plan.title)
-      showToast(told, [{ label: BUTTONS.copyLink, run: copy(sent.value.address) }])
+      const told = plan.state === 'new' ? TOASTS.published : quiet ? TOASTS.publishedQuietly : TOASTS.publishedChanges
+      showToast(told(plan.title), [{ label: BUTTONS.copyLink, run: copy(sent.value.address) }])
       return
     }
     const line = await lineOf(sent)
@@ -88,7 +89,7 @@ function usePublishFlow(blockId: string, onNeedsSetup: (domain: string | undefin
       onClose()
       showToast(line ?? '')
     } else if (line === null) onNeedsSetup(sent.domain ?? plan.account?.domain)
-    else setPhase({ at: 'failed', plan, line })
+    else setPhase({ at: 'failed', plan, line, quiet })
   }
   return { phase, read, send }
 }
@@ -105,6 +106,8 @@ function planBody(plan: PublishPlan, view: PublishedView): ReactNode {
           account === null ? null : DIALOG.signedBy(view.name, account.handle, account.domain),
         ]
   lines.push(DIALOG.apart(plan.apart), DIALOG.mentions(plan.mentions), DIALOG.files(plan.files), plan.within === null ? null : DIALOG.within(plan.within.title))
+  // Last, next to its button.
+  if (plan.state === 'changed') lines.push(DIALOG.quietly)
   return lines.map((line) => line !== null && <p key={line}>{line}</p>)
 }
 
@@ -155,7 +158,7 @@ interface Shown {
   phase: Phase
   view: PublishedView
   titleNow: string
-  send: (plan: PublishPlan) => void
+  send: (plan: PublishPlan, quiet: boolean) => void
   read: () => void
   onUnpublish: () => void
   onClose: () => void
@@ -207,7 +210,8 @@ function sendingDialog({ blockId, view }: Shown, plan: PublishPlan): DialogProps
   }
 }
 
-function readyDialog(shown: Shown, plan: PublishPlan, line: string | null): DialogProps {
+function readyDialog(shown: Shown, plan: PublishPlan, failed: { line: string; quiet: boolean } | null): DialogProps {
+  const line = failed?.line ?? null
   const { view, send, onUnpublish, onClose } = shown
   const step = line === null ? plan.state : `${plan.state}-failed`
   const unpublish = plan.state === 'new' ? undefined : <Button onClick={onUnpublish}>{BUTTONS.unpublishAsk}</Button>
@@ -221,10 +225,19 @@ function readyDialog(shown: Shown, plan: PublishPlan, line: string | null): Dial
       </StepFade>
     ),
     other: unpublish,
+    beside: plan.state === 'changed' && failed === null && (
+      <Button
+        onClick={() => {
+          send(plan, true)
+        }}
+      >
+        {BUTTONS.publishQuietly}
+      </Button>
+    ),
     confirmLabel: line !== null ? BUTTONS.tryAgain : !sends ? BUTTONS.done : plan.state === 'changed' ? BUTTONS.publishChanges : BUTTONS.publish,
     cancelLabel: line !== null ? BUTTONS.close : sends ? BUTTONS.cancel : null,
     onConfirm: () => {
-      if (sends) send(plan)
+      if (sends) send(plan, failed?.quiet === true)
       else onClose()
     },
     onCancel: onClose,
@@ -252,7 +265,7 @@ function dialogOf(shown: Shown): DialogProps {
   if (phase.at === 'reading') return { ...readingDialog(shown), onCancel: shown.onClose }
   if (phase.at === 'sending') return sendingDialog(shown, phase.plan)
   if (phase.at === 'ready') return readyDialog(shown, phase.plan, null)
-  return phase.plan === null ? unreadDialog(shown, phase.line) : readyDialog(shown, phase.plan, phase.line)
+  return phase.plan === null ? unreadDialog(shown, phase.line) : readyDialog(shown, phase.plan, phase)
 }
 
 export function PublishDialog({
@@ -276,7 +289,7 @@ export function PublishDialog({
     phase,
     view,
     titleNow,
-    send: (plan) => void send(plan),
+    send: (plan, quiet) => void send(plan, quiet),
     read: () => void read(),
     onUnpublish,
     onClose,

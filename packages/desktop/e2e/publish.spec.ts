@@ -292,7 +292,7 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('5. a row added and a row deleted are both counted, the new row’s address answers and the deleted one’s says it’s gone', async () => {
+  test('5. a row added and a row deleted are both counted, and Publish quietly sends them: the new row’s address answers and the deleted one’s says it’s gone', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
@@ -310,8 +310,9 @@ test.describe('publishing a node', () => {
       const body = bodyOf(page)
       await expect(body).toContainText(/1 (node )?is new/, { timeout: WITHIN })
       await expect(body).toContainText(/1 (node )?is no longer under it, so it stops being public/)
-      await buttonOf(page, 'Publish changes').click()
-      await expect(toastOf(page)).toContainText('Published your changes to “Reading list”', { timeout: WITHIN })
+      await expect(body).toContainText('Publish quietly and the people who follow you won’t be told.')
+      await buttonOf(page, 'Publish quietly').click()
+      await expect(toastOf(page)).toContainText('Quietly published your changes to “Reading list”', { timeout: WITHIN })
       expect(await pageStatus(instance, fresh)).toBe(200)
       expect(await pageStatus(instance, present(NOTES[25]))).toBe(410)
     } finally {

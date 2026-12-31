@@ -67,7 +67,7 @@ interface Checked {
 type Judged = Checked &
   (
     | { list: 'publish' | 'unpublish'; id: string }
-    | { list: 'releases'; id: string; number: number; announced: boolean }
+    | { list: 'releases'; id: string; number: number; announcedAt: string | null }
     | { list: 'profile'; card: SignedProfile }
   )
 
@@ -115,7 +115,7 @@ function partsOf(list: Where['list'], value: unknown) {
   }
   if (list === 'releases') {
     const { record, signer } = value as SignedNodeRelease
-    return { list, id: record.id, number: record.number, announced: record.announced, signedAt: record.released_at, proof: signer }
+    return { list, id: record.id, number: record.number, announcedAt: record.announced_at ?? null, signedAt: record.released_at, proof: signer }
   }
   const card = value as SignedProfile
   return { list, card, signedAt: card.profile.issued_at, proof: card.signer }
@@ -202,18 +202,22 @@ function tombstoneOutcome(held: HeldBlock | undefined, next: Checked): Unpublish
  * A release record meets the node it names, as the write leaves it, and the record held for that
  * node. A node that isn't published here has no release. A record signed before the request
  * that unpublished the node, or, with none held, before the node's own block, is an old one sent
- * again. A later record whose number doesn't rise was made without knowing the one held.
+ * again. A later record whose number doesn't rise, or that forgets an announcement, was made
+ * without knowing the one held.
  */
 function nodeReleaseOutcome(
   node: HeldBlock | undefined,
   held: ReturnType<Store['nodeReleaseAt']>,
-  next: Checked & { number: number },
+  next: Checked & { number: number; announcedAt: string | null },
 ): NodeReleaseResult | 'stale' | 'conflict' | 'not-found' {
   if (node === undefined) return 'not-found'
   if (node.state === 'unpublished') return next.signedAt <= node.signedAt ? 'stale' : 'not-found'
   if (held === undefined) return next.signedAt < node.signedAt ? 'stale' : 'stored'
   if (next.signedAt < held.signedAt) return 'stale'
-  if (next.signedAt > held.signedAt) return next.number > held.number ? 'stored' : 'conflict'
+  if (next.signedAt > held.signedAt) {
+    // Times in the wire's form sort as text, and no time comes before every one.
+    return next.number > held.number && (next.announcedAt ?? '') >= (held.announcedAt ?? '') ? 'stored' : 'conflict'
+  }
   if (next.fingerprint !== held.fingerprint) return 'conflict'
   return sameSigner(held, next) ? 'unchanged' : 'resigned'
 }
@@ -240,11 +244,11 @@ function applyCard(store: Store, item: JudgedIn<'profile'>, receivedAt: string, 
 }
 
 function applyNodeRelease(store: Store, item: JudgedIn<'releases'>, receivedAt: string, answer: WriteBlocksAnswer): Unapplied | null {
-  const { author, id, number, signedAt, fingerprint, signer, device, document } = item
+  const { author, id, number, announcedAt, signedAt, fingerprint, signer, device, document } = item
   const result = nodeReleaseOutcome(store.blockAt(author, id), store.nodeReleaseAt(author, id), item)
   if (result === 'stale' || result === 'conflict' || result === 'not-found') return result
   if (result !== 'unchanged') {
-    store.putNodeRelease({ author, id, number, announced: item.announced ? 1 : 0, signedAt, fingerprint, signer, device, document, receivedAt })
+    store.putNodeRelease({ author, id, number, announcedAt, signedAt, fingerprint, signer, device, document, receivedAt })
   }
   answer.released = [...(answer.released ?? []), result]
   return null
@@ -389,10 +393,10 @@ function listReleases({ store, signers }: Services, author: PublicKeyHex, query:
   if (gone !== null) return gone
   const limit = Math.min(Number(query.limit ?? PAGE), MOST_ON_A_PAGE)
   const rows = store.listNodeReleases(author, query.after, limit + 1)
-  const releases = rows.slice(0, limit).map(({ id, number, announced, signedAt, fingerprint, signer, device }) => ({
+  const releases = rows.slice(0, limit).map(({ id, number, announcedAt, signedAt, fingerprint, signer, device }) => ({
     id,
     number,
-    announced: announced === 1,
+    ...(announcedAt === null ? {} : { announced_at: announcedAt }),
     released_at: signedAt,
     fingerprint,
     signer,

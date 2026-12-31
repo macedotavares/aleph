@@ -443,7 +443,7 @@ const api = {
   publishedLook: (address: string): Promise<unknown> => ipcRenderer.invoke('published:look', address),
   publishedClaim: (domain: string, handle: string): Promise<unknown> => ipcRenderer.invoke('published:claim', domain, handle),
   publishedPlan: (id: string): Promise<unknown> => ipcRenderer.invoke('published:plan', id),
-  publishedSend: (id: string): Promise<unknown> => ipcRenderer.invoke('published:send', id),
+  publishedSend: (id: string, quiet = false): Promise<unknown> => ipcRenderer.invoke('published:send', id, quiet),
   publishedUnpublishPlan: (id: string): Promise<unknown> => ipcRenderer.invoke('published:unpublish-plan', id),
   publishedUnpublish: (id: string): Promise<unknown> => ipcRenderer.invoke('published:unpublish', id),
   publishedKeep: (id: string): Promise<unknown> => ipcRenderer.invoke('published:keep', id),

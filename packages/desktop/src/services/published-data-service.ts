@@ -98,7 +98,8 @@ export const publishedDataService = {
   look: (address: string) => ipc.publishedLook(address),
   claim: (domain: string, handle: string) => thenRefresh(ipc.publishedClaim(domain, handle)),
   plan: (id: string) => ipc.publishedPlan(id),
-  send: (id: string) => thenRefresh(ipc.publishedSend(id)),
+  /** `quiet` sends the changes without announcing them to the people who follow the author. */
+  send: (id: string, quiet = false) => thenRefresh(ipc.publishedSend(id, quiet)),
   unpublishPlan: (id: string) => ipc.publishedUnpublishPlan(id),
   unpublish: (id: string) => thenRefresh(ipc.publishedUnpublish(id)),
   keep: (id: string) => thenRefresh(ipc.publishedKeep(id)),

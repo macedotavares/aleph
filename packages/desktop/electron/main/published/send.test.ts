@@ -235,7 +235,8 @@ describe('publish', () => {
   })
 
   describe('the release record', () => {
-    const numbers = (w: World) => w.writes.map((write) => (write.body.releases ?? []).map(({ record }) => [record.id, record.number, record.announced]))
+    const numbers = (w: World) =>
+      w.writes.map((write) => (write.body.releases ?? []).map(({ record }) => [record.id, record.number, record.announced_at === record.released_at]))
     const held = async (w: World) => {
       const read = await w.client.readRelease({ params: { author: w.person, id: LIST } })
       return read.ok ? read.value.record : read.code
@@ -250,7 +251,7 @@ describe('publish', () => {
         const signed = await w.client.readRelease({ params: { author: w.person, id: LIST } })
         if (!signed.ok || !first.ok) throw new Error('nothing was released')
         expect(checkSignedNodeRelease(signed.value, { removals: [] })).toMatchObject({ ok: true, author: w.person })
-        expect(signed.value.record).toMatchObject({ number: 1, announced: true, released_at: first.value.publishedAt })
+        expect(signed.value.record).toMatchObject({ number: 1, announced_at: first.value.publishedAt, released_at: first.value.publishedAt })
 
         retitle(w, 'Note 5, read twice')
         await send(w.on, LIST)
@@ -259,6 +260,20 @@ describe('publish', () => {
 
         expect(numbers(w)).toEqual([[[LIST, 1, true]], [[LIST, 2, true]]])
         expect(await held(w)).toMatchObject({ number: 2 })
+      })
+    })
+
+    it('**made quietly keeps the time of the last announced release, and the next announced one takes its own**', async () => {
+      await inWorld(open, async (w) => {
+        const first = await send(w.on, LIST)
+        const at = first.ok ? first.value.publishedAt : null
+        retitle(w, 'Note 5, read twice')
+        await send(w.on, LIST, { quiet: true })
+        expect(await held(w)).toMatchObject({ number: 2, announced_at: at })
+        retitle(w, 'Note 5, read three times')
+        const third = await send(w.on, LIST)
+        expect(await held(w)).toMatchObject({ number: 3, announced_at: third.ok ? third.value.publishedAt : null })
+        expect(numbers(w)).toEqual([[[LIST, 1, true]], [[LIST, 2, false]], [[LIST, 3, true]]])
       })
     })
 

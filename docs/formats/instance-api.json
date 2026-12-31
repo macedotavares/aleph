@@ -2970,17 +2970,18 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "announced": {
-            "type": "boolean"
+          "announced_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           },
           "released_at": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           }
         },
-        "required": ["v", "id", "author", "number", "announced", "released_at"],
+        "required": ["v", "id", "author", "number", "released_at"],
         "additionalProperties": {},
-        "description": "The body of a release record: at released_at the author gave readers of the node a new version. number is 1 for the first and rises with each, and announced is false for a release made quietly."
+        "description": "The body of a release record: at released_at the author gave readers of the node a new version. number is 1 for the first and rises with each. announced_at is the time of the latest release that was announced, so it is earlier than released_at, or absent, for a release made quietly."
       },
       "SignedNodeRelease": {
         "description": "A release record as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
@@ -3431,8 +3432,9 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "announced": {
-            "type": "boolean"
+          "announced_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           },
           "released_at": {
             "type": "string",
@@ -3455,7 +3457,7 @@
             "const": true
           }
         },
-        "required": ["id", "number", "announced", "released_at", "fingerprint", "signer", "device"],
+        "required": ["id", "number", "released_at", "fingerprint", "signer", "device"],
         "additionalProperties": {},
         "description": "The latest release of one node in an author's list: what its record says, and who signed it."
       },

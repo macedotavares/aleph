@@ -46,8 +46,11 @@ export interface NodeReleaseBody {
   id: string
   author: PublicKeyHex
   number: number
-  /** False for a release made quietly: its readers get it, and nothing tells the people who follow its author. */
-  announced: boolean
+  /**
+   * When the node was last released and announced to the people who follow its author: `released_at` for an announced
+   * release, the time of the one before for a release made quietly, and absent while none was announced.
+   */
+  announced_at?: string
   released_at: string // '2026-12-23T10:15:00Z'
 }
 /** A release record as it travels, with the same proof a block carries. */
@@ -216,7 +219,7 @@ export interface BlockListAnswer {
 export interface NodeReleaseSummary {
   id: string
   number: number
-  announced: boolean
+  announced_at?: string
   released_at: string
   fingerprint: DigestHex
   signer: PublicKeyHex

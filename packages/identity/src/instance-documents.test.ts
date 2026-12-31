@@ -68,9 +68,9 @@ const NODE_RELEASE: Document = {
   purpose: NODE_RELEASE_PURPOSE,
   check: checkSignedNodeRelease,
   sign: (author, by, grant) =>
-    signNodeRelease({ id: 'reading-list', author: keys[author], number: 2, announced: false, releasedAt: AT }, by.seed, by.proof, grant),
-  body: { v: 1, id: 'reading-list', author: keys.ana, number: 2, announced: false, released_at: STAMP },
-  changes: { id: 'walking-list', author: keys.bea, number: 3, announced: true, released_at: '2026-12-23T10:15:01Z' },
+    signNodeRelease({ id: 'reading-list', author: keys[author], number: 2, announcedAt: AT, releasedAt: AT }, by.seed, by.proof, grant),
+  body: { v: 1, id: 'reading-list', author: keys.ana, number: 2, announced_at: STAMP, released_at: STAMP },
+  changes: { id: 'walking-list', author: keys.bea, number: 3, announced_at: '2026-12-22T10:15:00Z', released_at: '2026-12-23T10:15:01Z' },
   misshapen: { number: 0 },
 }
 const CLAIM: Document = {

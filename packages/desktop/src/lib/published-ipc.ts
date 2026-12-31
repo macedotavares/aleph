@@ -24,7 +24,8 @@ export const publishedState = (): Promise<PublishedView> => window.aleph.publish
 export const publishedLook = (address: string): Promise<PublishingResult<InstanceLook>> => window.aleph.publishedLook(address)
 export const publishedClaim = (domain: string, handle: string): Promise<PublishingResult<PublishAccount>> => window.aleph.publishedClaim(domain, handle)
 export const publishedPlan = (id: string): Promise<PublishingResult<PublishPlan>> => window.aleph.publishedPlan(id)
-export const publishedSend = (id: string): Promise<PublishingResult<{ address: string; sent: number; removed: number }>> => window.aleph.publishedSend(id)
+export const publishedSend = (id: string, quiet: boolean): Promise<PublishingResult<{ address: string; sent: number; removed: number }>> =>
+  window.aleph.publishedSend(id, quiet)
 export const publishedUnpublishPlan = (id: string): Promise<PublishingResult<UnpublishPlan>> => window.aleph.publishedUnpublishPlan(id)
 export const publishedUnpublish = (id: string): Promise<PublishingResult<{ removed: number }>> => window.aleph.publishedUnpublish(id)
 export const publishedKeep = (id: string): Promise<PublishingResult> => window.aleph.publishedKeep(id)

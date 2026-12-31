@@ -161,8 +161,8 @@ interface NodeReleaseRow {
   author: PublicKeyHex
   id: string
   number: number
-  /** 1 for a release told to the people who follow its author. */
-  announced: number
+  /** The time of the node's latest release told to the people who follow its author, or null with none. */
+  announcedAt: string | null
   signedAt: string
   fingerprint: DigestHex
   signer: PublicKeyHex
@@ -172,12 +172,12 @@ interface NodeReleaseRow {
 }
 
 function nodeReleaseStatements(db: DatabaseSync) {
-  const said = 'id, number, announced, signed_at AS signedAt, fingerprint, signer, device'
+  const said = 'id, number, announced_at AS announcedAt, signed_at AS signedAt, fingerprint, signer, device'
   const read = db.prepare(`SELECT author, ${said}, document, received_at AS receivedAt FROM node_releases WHERE author = ? AND id = ?`)
   const put = db.prepare(
-    `INSERT INTO node_releases (author, id, number, announced, signed_at, fingerprint, signer, device, document, received_at)
+    `INSERT INTO node_releases (author, id, number, announced_at, signed_at, fingerprint, signer, device, document, received_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (author, id) DO UPDATE SET number = excluded.number, announced = excluded.announced, signed_at = excluded.signed_at,
+     ON CONFLICT (author, id) DO UPDATE SET number = excluded.number, announced_at = excluded.announced_at, signed_at = excluded.signed_at,
        fingerprint = excluded.fingerprint, signer = excluded.signer, device = excluded.device, document = excluded.document,
        received_at = excluded.received_at`,
   )
@@ -188,8 +188,8 @@ function nodeReleaseStatements(db: DatabaseSync) {
     nodeReleaseAt: (author: string, id: string) => read.get(author, id) as NodeReleaseRow | undefined,
     /** Stores a node's release record over the one it had. */
     putNodeRelease(row: NodeReleaseRow): void {
-      const { author, id, number, announced, signedAt, fingerprint, signer, device, document, receivedAt } = row
-      put.run(author, id, number, announced, signedAt, fingerprint, signer, device, document, receivedAt)
+      const { author, id, number, announcedAt, signedAt, fingerprint, signer, device, document, receivedAt } = row
+      put.run(author, id, number, announcedAt, signedAt, fingerprint, signer, device, document, receivedAt)
     },
     /** A page of at most `limit` of the author's records whose ids follow `after`, in the order of the ids, without their documents. */
     listNodeReleases: (author: string, after: string | undefined, limit: number) =>

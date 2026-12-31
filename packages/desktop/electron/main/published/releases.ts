@@ -34,10 +34,10 @@ export async function releasesOf(client: PublishClient, author: PublicKeyHex, un
 }
 
 /** The record the instance lists, to be signed again as it stands. */
-export const sameRelease = ({ id, number, announced, released_at }: NodeReleaseSummary): NodeRelease => ({
+export const sameRelease = ({ id, number, announced_at, released_at }: NodeReleaseSummary): NodeRelease => ({
   id,
   number,
-  announced,
+  announcedAt: timeOf(announced_at),
   releasedAt: timeOf(released_at) ?? 0,
 })
 

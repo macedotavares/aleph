@@ -102,9 +102,9 @@ export function tombstoneOf(id: string, { author = ana, by = anaDesktop, at = da
 /** The record of a node's first release, announced, unless said otherwise. */
 export function nodeReleaseOf(
   id: string,
-  { author = ana, by = anaDesktop, at = day(12), grant, number = 1, announced = true }: Signing & { number?: number; announced?: boolean } = {},
+  { author = ana, by = anaDesktop, at = day(12), grant, number = 1, announcedAt = at }: Signing & { number?: number; announcedAt?: number | null } = {},
 ) {
-  return signNodeRelease({ id, author: author.key, number, announced, releasedAt: at }, by.seed, by.proof, grant)
+  return signNodeRelease({ id, author: author.key, number, announcedAt, releasedAt: at }, by.seed, by.proof, grant)
 }
 
 export function cardOf(name: string, { author = ana, by = anaDesktop, at = day(12), grant }: Signing = {}) {

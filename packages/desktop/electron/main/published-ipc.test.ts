@@ -45,7 +45,7 @@ const MALFORMED: Record<string, unknown[][]> = {
   'published:look': [[], [7], ['a'.repeat(3000)]],
   'published:claim': [['https://pub.alephweb.org', 'ana'], ['pub.alephweb.org', 'An'], ['pub.alephweb.org']],
   'published:plan': [[], ['..'], ['a b'], [7]],
-  'published:send': [['.'], [null]],
+  'published:send': [['.'], [null], [LIST, 'quietly']],
   'published:unpublish-plan': [['']],
   'published:unpublish': [[{}]],
   'published:keep': [[]],

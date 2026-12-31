@@ -87,7 +87,7 @@ function register(): void {
   call('published:look', (s, { args }) => s.look(String(args[0])))
   call('published:claim', (s, { args }) => s.claim(String(args[0]), String(args[1])))
   call('published:plan', (s, { args }) => s.plan(String(args[0])))
-  call('published:send', (s, { args, window }) => s.send(String(args[0]), window))
+  call('published:send', (s, { args, window }) => s.send(String(args[0]), window, args[1] === true))
   call('published:unpublish-plan', (s, { args }) => s.unpublishPlan(String(args[0])))
   call('published:unpublish', (s, { args, window }) => s.unpublish(String(args[0]), window))
   call('published:keep', (s, { args, window }) => s.keep(String(args[0]), window))

@@ -365,12 +365,12 @@ canonical JSON of its body. The encodings are the block's: `v` is the integer
 numbers, text and `__proto__` apply to the whole value. A member of the body
 that a reader doesn't know is kept, and the signature covers it.
 
-| Document             | Purpose          | Body                                                          | Who may sign                          |
-| -------------------- | ---------------- | ------------------------------------------------------------- | ------------------------------------- |
-| Request to unpublish | `unpublish`      | `tombstone`: `{ v, id, author, unpublished_at }`              | Whoever may sign the author's blocks. |
-| Release record       | `node-release`   | `record`: `{ v, id, author, number, announced, released_at }` | Whoever may sign the author's blocks. |
-| Claim of a name      | `handle`         | `claim`: `{ v, name, domain, author, claimed_at }`            | Whoever may sign the author's blocks. |
-| Request to leave     | `handle-release` | `release`: `{ v, domain, author, released_at, moved_to }`     | A computer of the author's own key.   |
+| Document             | Purpose          | Body                                                             | Who may sign                          |
+| -------------------- | ---------------- | ---------------------------------------------------------------- | ------------------------------------- |
+| Request to unpublish | `unpublish`      | `tombstone`: `{ v, id, author, unpublished_at }`                 | Whoever may sign the author's blocks. |
+| Release record       | `node-release`   | `record`: `{ v, id, author, number, announced_at, released_at }` | Whoever may sign the author's blocks. |
+| Claim of a name      | `handle`         | `claim`: `{ v, name, domain, author, claimed_at }`               | Whoever may sign the author's blocks. |
+| Request to leave     | `handle-release` | `release`: `{ v, domain, author, released_at, moved_to }`        | A computer of the author's own key.   |
 
 `id` follows the rule of a block's `id`. A `name` is 3 to 32 characters from
 `a-z`, `0-9` and `-`, with a letter or digit first and last and no two hyphens in
@@ -435,8 +435,12 @@ The fingerprint is `723e53c0638b4e8763d3f62efdc8421fb9e881c107cbad202bbe7ac4429e
 Each time an author releases a node, which publishes it or publishes what changed
 in it, a release record says so. Ana's desktop releases her row for the first
 time. `number` is a whole number from 1, one more than the node's last release.
-`announced` is `false` for a release made quietly: readers get it as they get any
-other, and nothing tells the people who follow the author.
+`announced_at` is the time of the node's latest release that was announced to the
+people who follow the author, and it is never later than `released_at`. An
+announced release has the two times equal. A release made quietly keeps the
+`announced_at` of the record before it, and leaves the member out when no release
+of the node was announced. So the one record an instance keeps tells both when
+readers last got something and when that was last announced.
 
 ```json
 {
@@ -445,10 +449,10 @@ other, and nothing tells the people who follow the author.
     "id": "019b4f2a-7c00-7000-8000-000000000001",
     "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
     "number": 1,
-    "announced": true,
+    "announced_at": "2026-12-23T10:30:00Z",
     "released_at": "2026-12-23T10:30:00Z"
   },
-  "sig": "826fbfb568a23dd3c939c8e39f7cdfc481a1d50de64adc2c2021347daae1c70bb8669a933f3b6ba7da29dc05e85ef0f3e4de9974de326298b2750c75631c8307",
+  "sig": "7df569d560ee907778e6c14ed268532987c1728607213ecb01d0a47626da7fc8686d2150a1a2c56c47122cf40ddda94d05f0b5fe7f02d7ae990ae89acd32d00d",
   "signer": {
     "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
     "statement": {
@@ -468,10 +472,10 @@ The signature covers these bytes, in UTF-8, with no newline after the last:
 ```
 aleph-sig-v1
 node-release
-{"announced":true,"author":"0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013","id":"019b4f2a-7c00-7000-8000-000000000001","number":1,"released_at":"2026-12-23T10:30:00Z","v":1}
+{"announced_at":"2026-12-23T10:30:00Z","author":"0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013","id":"019b4f2a-7c00-7000-8000-000000000001","number":1,"released_at":"2026-12-23T10:30:00Z","v":1}
 ```
 
-The fingerprint is `badde5bf8f5c185dab594bca6299831a75ed4a205963ea3d50839a46c02b3c12`.
+The fingerprint is `5ff91735b3897147a2d0717b874e9b28173789825cf1297d69be37ac74eaa6ba`.
 
 ### Claim of a name
 
@@ -604,19 +608,19 @@ unsigned, and the stored copy stays.
 A release record meets the node it names, as the blocks and requests of the same
 write left it, and the record held for that node.
 
-| The node                                     | The record held                                                      | Result                                          |
-| -------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
-| never held                                   | none                                                                 | `not-found`                                     |
-| unpublished at `released_at` or later        | none                                                                 | `stale`                                         |
-| unpublished before `released_at`             | none                                                                 | `not-found`                                     |
-| published, its block signed after the record | none                                                                 | `stale`                                         |
-| published, its block signed no later         | none                                                                 | `stored`                                        |
-| published                                    | signed earlier, with a lower number                                  | `stored`, in its place                          |
-|                                              | signed earlier, with the same number or a higher one                 | `conflict`                                      |
-|                                              | signed in the same second, the same fingerprint and computer         | `unchanged`                                     |
-|                                              | signed in the same second, the same fingerprint, by another computer | `resigned`, and the stored document is replaced |
-|                                              | signed in the same second, another fingerprint                       | `conflict`                                      |
-|                                              | signed later                                                         | `stale`                                         |
+| The node                                     | The record held                                                          | Result                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------- |
+| never held                                   | none                                                                     | `not-found`                                     |
+| unpublished at `released_at` or later        | none                                                                     | `stale`                                         |
+| unpublished before `released_at`             | none                                                                     | `not-found`                                     |
+| published, its block signed after the record | none                                                                     | `stale`                                         |
+| published, its block signed no later         | none                                                                     | `stored`                                        |
+| published                                    | signed earlier, with a lower number                                      | `stored`, in its place                          |
+|                                              | signed earlier, with the same number or a higher one, or announced later | `conflict`                                      |
+|                                              | signed in the same second, the same fingerprint and computer             | `unchanged`                                     |
+|                                              | signed in the same second, the same fingerprint, by another computer     | `resigned`, and the stored document is replaced |
+|                                              | signed in the same second, another fingerprint                           | `conflict`                                      |
+|                                              | signed later                                                             | `stale`                                         |
 
 A request to unpublish a node deletes its record, and the numbers start again at 1
 when the node is published again. A `conflict` says that another of the author's
@@ -1295,7 +1299,7 @@ documents, 9 tombstones, 10 release records (`node_releases`), 11 claims and 6 r
 two requests, 9 requests to read (`inbox_reads`) and 8 to delete
 (`inbox_deletes`), all made with the parties of `signed-block-vectors.json`. Every claim is made for `aleph.example` at
 `2026-12-23T10:00:00Z`, every request to unpublish is signed at
-`2026-12-23T11:00:00Z`, every release record at `2026-12-23T10:30:00Z`, every request to leave (`releases`) at `2026-12-24T09:00:00Z` and every request
+`2026-12-23T11:00:00Z`, every release record at `2026-12-23T10:30:00Z` or fifteen minutes later, every request to leave (`releases`) at `2026-12-24T09:00:00Z` and every request
 about an inbox at `2026-12-24T11:59:30Z`. Each case
 holds `name`, `says`, `signed`, `removals` and `expect`. A case that passes also
 holds `author`, `signer`, `fingerprint`, `canonical_hex`, which is the body's

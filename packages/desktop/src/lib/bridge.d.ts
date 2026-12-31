@@ -211,7 +211,7 @@ declare global {
       publishedLook(address: string): Promise<PublishingResult<InstanceLook>>
       publishedClaim(domain: string, handle: string): Promise<PublishingResult<PublishAccount>>
       publishedPlan(id: string): Promise<PublishingResult<PublishPlan>>
-      publishedSend(id: string): Promise<PublishingResult<{ address: string; sent: number; removed: number }>>
+      publishedSend(id: string, quiet?: boolean): Promise<PublishingResult<{ address: string; sent: number; removed: number }>>
       publishedUnpublishPlan(id: string): Promise<PublishingResult<UnpublishPlan>>
       publishedUnpublish(id: string): Promise<PublishingResult<{ removed: number }>>
       publishedKeep(id: string): Promise<PublishingResult>

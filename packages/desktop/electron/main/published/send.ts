@@ -101,6 +101,8 @@ export interface Call {
   progress?: (progress: PublishProgress) => void
   /** Aborted to cancel: it takes effect between two writes. */
   signal?: AbortSignal
+  /** A release made quietly, which isn't announced to the people who follow the author. */
+  quiet?: boolean
 }
 
 /** What a publish sent. `publishedAt` is the node's time on the instance. */
@@ -327,14 +329,15 @@ async function heldRelease(on: Sender, root: string): Promise<PublishingResult<H
 }
 
 /**
- * The release record the call sends, or null for none: the next one, at `at`,
+ * The release record the call sends, or null for none: the next one, at `how.at`,
  * when readers get something new or the instance holds none for the node, and
- * the one it holds, signed again, when the computer that signed it was removed.
+ * the one it holds, signed again, when the computer that signed it was removed. A
+ * quiet release keeps the time of the last announced one, which Following goes by.
  */
-function releaseFor(on: Sender, root: string, compared: Compared, { known, latest: held }: Held, at: number): NodeRelease | null {
+function releaseFor(on: Sender, root: string, compared: Compared, { known, latest: held }: Held, how: { at: number; quiet: boolean }): NodeRelease | null {
   if (!known) return null
   if (held === undefined || compared.send.length > 0 || compared.gone.length > 0)
-    return { id: root, number: (held?.number ?? 0) + 1, announced: true, releasedAt: at }
+    return { id: root, number: (held?.number ?? 0) + 1, announcedAt: how.quiet ? timeOf(held?.announced_at) : how.at, releasedAt: how.at }
   return held.withheld === true || on.removed?.(held.device) === true ? sameRelease(held) : null
 }
 
@@ -438,7 +441,7 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
   const floor = laterOf([root], receipts, Math.max(a.floor, pastRelease(held.value.latest)))
   const at = callTime(on.clock(), floor, compared, receipts)
   const items = await itemsOf(root, compared, at, receipts)
-  const release = releaseFor(on, root, compared, held.value, at)
+  const release = releaseFor(on, root, compared, held.value, { at, quiet: a.call.quiet === true })
   if (release !== null) items.push(releaseItem(release))
   const card = a.card && receipts.size === 0 ? (on.card?.() ?? null) : null
   const requests = packRequests(items, card, a.limits)

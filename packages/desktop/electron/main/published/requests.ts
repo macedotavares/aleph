@@ -35,16 +35,17 @@ import { nextUnit } from './units.js'
 const PROOF_BYTES = 1024
 /** What a request to unpublish's body takes beside its id: the version, the author's key and the time. */
 const TOMBSTONE_BYTES = 160
-/** What a release record's body takes beside its id: what a request to unpublish's does, its number and whether it was announced. */
-const RELEASE_BYTES = TOMBSTONE_BYTES + 60
+/** What a release record's body takes beside its id: what a request to unpublish's does, its number and the time of the latest one announced. */
+const RELEASE_BYTES = TOMBSTONE_BYTES + 80
 /** The share of the instance's `request_bytes` a write fills at most, which leaves room for the JSON around the documents. */
 const ROOM = 0.9
 
-/** What a release record says of the author's node `id`. `releasedAt` is in Unix milliseconds. */
+/** What a release record says of the author's node `id`. The times are in Unix milliseconds. */
 export interface NodeRelease {
   id: string
   number: number
-  announced: boolean
+  /** When the node's latest announced release was made: `releasedAt` for one announced itself, null while none was. */
+  announcedAt: number | null
   releasedAt: number
 }
 

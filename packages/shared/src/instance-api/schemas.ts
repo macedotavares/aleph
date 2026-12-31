@@ -204,7 +204,7 @@ export const signedTombstone = describes<SignedTombstone>()(
 )
 
 export const nodeReleaseBody = describes<NodeReleaseBody>()(
-  z.looseObject({ v: version, id: blockId, author: publicKey, number: z.int().min(1), announced: z.boolean(), released_at: time }),
+  z.looseObject({ v: version, id: blockId, author: publicKey, number: z.int().min(1), announced_at: time.exactOptional(), released_at: time }),
 )
 export const signedNodeRelease = describes<SignedNodeRelease>()(
   asArrived(nodeReleaseProblems, z.looseObject({ record: nodeReleaseBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
@@ -338,7 +338,7 @@ export const nodeReleaseSummary = describes<NodeReleaseSummary>()(
   z.looseObject({
     id: blockId,
     number: z.int().min(1),
-    announced: z.boolean(),
+    announced_at: time.exactOptional(),
     released_at: time,
     fingerprint: digest,
     signer: publicKey,
@@ -438,7 +438,7 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [
     nodeReleaseBody,
     'NodeReleaseBody',
-    'The body of a release record: at released_at the author gave readers of the node a new version. number is 1 for the first and rises with each, and announced is false for a release made quietly.',
+    'The body of a release record: at released_at the author gave readers of the node a new version. number is 1 for the first and rises with each. announced_at is the time of the latest release that was announced, so it is earlier than released_at, or absent, for a release made quietly.',
   ],
   [signedNodeRelease, 'SignedNodeRelease', `A release record as it travels, with the same proof a block carries. ${BEYOND}`],
   [handleClaimBody, 'HandleClaimBody', 'The body of a claim of a name: author goes by name on the instance at domain.'],

@@ -56,8 +56,11 @@ export function nodeReleaseProblems(value: unknown): string[] {
     authorProblems(body, 'record', out)
     // The walk over the whole value has held every number to an integer from 0 to 2^53 - 1.
     if (typeof body['number'] !== 'number' || body['number'] < 1) out.push('record.number is not a whole number from 1')
-    if (typeof body['announced'] !== 'boolean') out.push('record.announced is not true or false')
     timeProblems(body, 'record', 'released_at', out)
+    if (body['announced_at'] === undefined) return
+    timeProblems(body, 'record', 'announced_at', out)
+    const [announced, released] = [timeOf(body['announced_at']), timeOf(body['released_at'])]
+    if (announced !== null && released !== null && announced > released) out.push('record.announced_at is later than record.released_at')
   })
 }
 
