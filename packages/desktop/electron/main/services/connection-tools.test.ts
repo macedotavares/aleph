@@ -639,7 +639,7 @@ describe('a connection', () => {
     const { answer: unset } = await call('clear_property', { id: FILM, property: 'director' })
     expect(await values(FILM, 'director')).toEqual([])
     undo(unset)
-    expect(await values(FILM, 'director')).toEqual(['Directed by Ana'])
+    expect(await values(FILM, 'director')).toEqual([`Directed by [[id:${PERSON}][Ana]]`])
     expect(withoutEditedTimes(serializeWorkspace(db))).toBe(file)
   })
 

@@ -358,6 +358,9 @@ function copiesFor(ctx: Ctx, named: Map<string, Set<string>>, first: First | nul
  */
 export type Called<T> = T | Promise<T> | (() => Promise<T>)
 
+/** Rolls back the copies of a call that wrote nothing. */
+class NothingWritten extends Error {}
+
 /**
  * `run`, the call of `tool`, after the copies of the drawn rows its
  * arguments name, and of those a node it puts first makes, the copies one
@@ -366,7 +369,9 @@ export type Called<T> = T | Promise<T> | (() => Promise<T>)
  * makes, so a refused one leaves the workspace as it was: no copy, no day,
  * and a day that was in the Trash still there (#1859). It must refuse before
  * it returns, so a write is no async function: one that gives a promise is
- * an error here, its writes rolled back.
+ * an error here, its writes rolled back. A call with no step wrote nothing
+ * (a text sent back as it was read, #2289), so its copies are rolled back
+ * too, and the rows it names stay drawn.
  */
 export async function makingDrawnCopies<T extends { step?: ConnectionStep }>(
   ctx: Ctx,
@@ -384,10 +389,23 @@ export async function makingDrawnCopies<T extends { step?: ConnectionStep }>(
   }
   const first = placedFirst(ctx, tool.name, args)
   let made: string[] = []
-  const called = ctx.db.transaction(() => {
+  let unwritten: T | undefined
+  const write = ctx.db.transaction(() => {
     if (named.size > 0 || first !== null) made = copiesFor(ctx, named, first, tool.name === 'delete_node')
-    return run()
-  })()
+    const called = run()
+    if (made.length > 0 && typeof called === 'object' && !(called instanceof Promise) && called.step === undefined) {
+      unwritten = called
+      throw new NothingWritten()
+    }
+    return called
+  })
+  let called: Called<T>
+  try {
+    called = write()
+  } catch (e) {
+    if (e instanceof NothingWritten && unwritten !== undefined) return unwritten
+    throw e
+  }
   const answer = await answered(called)
   const step = answer.step
   if (step === undefined || made.length === 0) return answer

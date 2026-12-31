@@ -3,7 +3,7 @@
 // sets are held to (`electron/main/change-sets.test.ts`).
 
 import { describe, expect, it } from 'vitest'
-import { formulaCellKey, inlineCellKey, type ChangeSet } from '@aleph/shared'
+import { formulaCellKey, inlineCellKey, LIBRARY_BLOCK_ID, type ChangeSet } from '@aleph/shared'
 import {
   CLIPPINGS_TOPIC,
   DAYS_TOPIC,
@@ -11,6 +11,7 @@ import {
   SEMANTIC_STATUS_TOPIC,
   TRAILS_TOPIC,
   landingFor,
+  landingTravels,
   mergeChanges,
   namesList,
   type OnScreen,
@@ -56,6 +57,7 @@ function screen(extra: Partial<OnScreen> = {}): OnScreen {
     byRow: new Set<string>(),
     entries: new Map(),
     topics: ['properties:a', 'properties:b', 'can-tick:a', 'inverse:a', 'references:a'],
+    under: new Map(),
     ...extra,
   }
 }
@@ -321,5 +323,45 @@ describe('the landing of an edited time', () => {
     expect(namesList(merged, 'p')).toBe(true)
     expect(namesList(merged, 'q')).toBe(true)
     expect(namesList(merged, 'r')).toBe(false)
+  })
+})
+
+// A list's filter set, changed or cleared (`filters`, #1828, docs/plans/list-filter-chain.md): every list on screen
+// under it reads again in the same landing, and no row travels for it.
+describe("the landing of a filter's change", () => {
+  /** Week shows Meeting, open under it; Else stands on its own. */
+  const filtered = (above = 'week'): OnScreen =>
+    screen({
+      lists: new Map([
+        ['week', new Set(['meeting'])],
+        ['meeting', new Set(['talk'])],
+        ['else', new Set(['milk'])],
+      ]),
+      links: new Map(),
+      under: new Map([
+        ['week', new Set<string>()],
+        ['meeting', new Set([above])],
+        ['else', new Set<string>()],
+      ]),
+    })
+
+  it('reads every list on screen under the filtered list, and lets no row travel', () => {
+    const changes = mergeChanges([changeSet({ lists: ['week'], filters: ['week'] })])
+    const landing = landingFor(changes, filtered())
+    expect([...landing.lists].sort()).toEqual(['meeting', 'week'])
+    expect(landing.topics).toContain('children:meeting')
+    expect(landingTravels(changes, landing)).toBe(false)
+  })
+
+  it('lets rows travel when a list was named for another reason, and leaves a list under the Library whole', () => {
+    const changes = mergeChanges([changeSet({ lists: ['week', 'else'], filters: ['week'] })])
+    expect(landingTravels(changes, landingFor(changes, filtered()))).toBe(true)
+    const library = mergeChanges([changeSet({ filters: [LIBRARY_BLOCK_ID] })])
+    expect(landingFor(library, filtered(LIBRARY_BLOCK_ID)).lists).not.toContain('meeting')
+  })
+
+  it("lets rows travel for a list named by its view's edited time beside a filter's change (#1910)", () => {
+    const changes = mergeChanges([changeSet({ filters: ['week'], editedLists: ['else'], lists: [] })])
+    expect(landingTravels(changes, landingFor(changes, filtered()))).toBe(true)
   })
 })

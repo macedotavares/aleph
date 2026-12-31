@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
 import { present, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
 import { useContext, useState } from 'react'
-import { DataVersionContext, DataVersionProvider, OTHER_PAUSE_MS, OWN_PAUSE_MS, useDataVersion, useTopicVersion, type RowAround } from './DataVersion.js'
+import { DataVersionContext, DataVersionProvider, OTHER_PAUSE_MS, OWN_PAUSE_MS, ROW_TRAVEL_TOPIC, useDataVersion, useTopicVersion, type RowAround } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { blockRow } from '../../test-support/block-rows.js'
 import { listIn } from '../../test-support/children-service-mock.js'
@@ -15,6 +15,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { mockedMethod } from '../../test-support/mocked-method.js'
 import { historyScope, setHistoryScope } from '../lib/history-scope.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { windowsOfWhole } from '../lib/held-list.js'
 
 vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
@@ -585,5 +586,34 @@ describe('a refresh that switches the version in view (backlog #1831)', () => {
     gate.held = false
     await act(async () => { gate.answer.forEach((answer) => { answer() }) })
     await waitFor(() => { expect(seen.at(-1)).toBe('today x,y,z') })
+  })
+})
+
+// A filter's change names the filtered list in `filters` (backlog #1828, docs/plans/list-filter-chain.md): a window
+// reads every list it shows under it in one landing, whoever made the change, and lets no row travel for it.
+describe("a filter's change", () => {
+  it("heard with no caller reads the lists under it in one call and lets no row travel", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    store = { week: ['meeting', 'errands'], meeting: ['talk', 'room'] }
+    const fetchWindows = vi.fn(windowsOfWhole(async (parentIds: Array<string | null>) => parentIds.map(listOf)))
+    const seen: { travel: number; week: string; meeting: string } = { travel: 0, week: '', meeting: '' }
+    function Probe() {
+      seen.week = shown(useChildren('week', true, { within: 'week' }).items)
+      seen.meeting = shown(useChildren('meeting', true, { within: 'week/meeting' }).items)
+      seen.travel = useTopicVersion(ROW_TRAVEL_TOPIC)
+      return null
+    }
+    render(<DataVersionProvider fetchWindows={fetchWindows} answered={() => 0}><Probe /></DataVersionProvider>)
+    await waitFor(() => { expect(`${seen.week}|${seen.meeting}`).toBe('meeting,errands|talk,room') })
+    fetchWindows.mockClear()
+    const travel = seen.travel
+
+    store = { week: ['meeting'], meeting: ['talk'] }
+    act(() => { bridgeHear(changeSet(1, { lists: ['week'], filters: ['week'], from: [2] }), false) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(OTHER_PAUSE_MS + 10) })
+    await waitFor(() => { expect(`${seen.week}|${seen.meeting}`).toBe('meeting|talk') })
+    // Both lists in one call, then the lists of rows not open on screen, as ever.
+    expect(new Set(present(fetchWindows.mock.calls[0])[0].map((read) => read.parentId))).toEqual(new Set(['week', 'meeting']))
+    expect(seen.travel).toBe(travel)
   })
 })

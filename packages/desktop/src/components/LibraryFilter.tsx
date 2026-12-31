@@ -6,14 +6,14 @@
 // Show works with the panel's Filter (docs/plans/library-filter.md): the
 // list shows what both keep, the orphans the filter matches.
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'
-import { childrenTopic, useTopicVersions } from '../contexts/DataVersion.js'
+import { childrenTopic, DataVersionContext, useTopicVersions } from '../contexts/DataVersion.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 
-export type LibraryFilterValue = 'all' | 'orphans'
+type LibraryFilterValue = 'all' | 'orphans'
 
 export interface LibraryFilterState {
   value: LibraryFilterValue
@@ -31,6 +31,33 @@ export function useLibraryFilter(blockId: string): LibraryFilterState | null {
 /** Whether the list under `blockId` is the Library showing its orphans alone. */
 export function useOrphansOnly(blockId: string): boolean {
   return useLibraryFilter(blockId)?.value === 'orphans'
+}
+
+/**
+ * The Library's Show, All or Orphans, held by its outline. Setting it reads
+ * the list as it will show first and hands it to the list's mount, as a
+ * page read ahead of its view is (`usePrefetchPage`), so no commit shows
+ * the Library without its rows (motion rule 2, #1828).
+ */
+export function useLibraryShow(): LibraryFilterState {
+  const [value, setValue] = useState<LibraryFilterValue>('all')
+  const { getVersion, primeChildren, readList } = useContext(DataVersionContext)
+  const asked = useRef(0)
+  const set = useCallback(
+    (next: LibraryFilterValue) => {
+      const ask = ++asked.current
+      const readAt = getVersion(childrenTopic(LIBRARY_BLOCK_ID))
+      const land = () => {
+        if (asked.current === ask) setValue(next)
+      }
+      void readList(LIBRARY_BLOCK_ID, { ...(next === 'orphans' ? { orphansOnly: true } : {}), within: [LIBRARY_BLOCK_ID] }).then((held) => {
+        if (asked.current === ask) primeChildren(LIBRARY_BLOCK_ID, held, { readAt })
+        land()
+      }, land)
+    },
+    [getVersion, primeChildren, readList],
+  )
+  return useMemo(() => ({ value, set }), [value, set])
 }
 
 /**

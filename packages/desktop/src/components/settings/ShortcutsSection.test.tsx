@@ -70,6 +70,14 @@ describe('keys another action has', () => {
     expect(effectiveKeys('row.add-tag')).toBeUndefined()
   })
 
+  it('has no row for an action whose keys can’t be moved (Settings › About says them)', () => {
+    render(<ShortcutsSection />)
+    expect(screen.queryByRole('button', { name: 'Settings keys' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Select all keys' })).toBeNull()
+    expect(screen.queryByText('Select all')).toBeNull()
+    expect(keysButton('Command palette')).toBeTruthy()
+  })
+
   it('refuses the menu’s own keys and a fixed action’s', () => {
     render(<ShortcutsSection />)
     give('Add tag', 'c', 'KeyC')

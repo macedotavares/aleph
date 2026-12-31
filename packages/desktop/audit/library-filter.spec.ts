@@ -128,7 +128,7 @@ test('the Library filter', async () => {
     const library = await readWindow(s, { parentId: LIBRARY, at: { index: 0 }, count: 1 })
     console.log(`[probe] the Library holds ${library.length} nodes`)
     const homeRows = (await invoke(s, 'read_children_windows', { reads: [{ parentId: HOME, at: { index: 0 }, count: FILTERS.length }] })).answer as Win[]
-    const filtered = { parentId: LIBRARY, within: LIBRARY }
+    const filtered = { parentId: LIBRARY, within: [[LIBRARY]] }
 
     for (const [i, [slug, filter]] of FILTERS.entries()) {
       // 1. The filter set, and its first window: the build.

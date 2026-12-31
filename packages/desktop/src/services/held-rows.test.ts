@@ -7,7 +7,7 @@ import { heldRows, type OpenPage } from './held-rows.js'
 const PLACING: ListPlacing = { view: '{"groupPropertyId":null}', filter: null }
 const read = (placing: ListPlacing | null) => {
   heldRows.heard(
-    [{ parentId: 'list', at: { index: 0 }, count: 50, within: 'list' }],
+    [{ parentId: 'list', at: { index: 0 }, count: 50, within: [['list']] }],
     [{ rows: [], start: 0, length: 0, ...(placing === null ? {} : { placing }) }],
   )
 }

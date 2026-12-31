@@ -168,6 +168,22 @@ describe('the nodes a day draws from its tag’s Template, through a connection 
     loadsAlike()
   })
 
+  it('leaves a drawn node drawn when its text comes back as it was read, on a day made or not, with no step (#2289)', async () => {
+    for (const day of [25, 26]) {
+      vi.setSystemTime(new Date(2026, 8, day, 12, 0))
+      const before = serializeWorkspace(db)
+      const rows = await today()
+      const drawn = present(rows.find((r) => r.text === 'Searches'))
+      const answer = await call('edit_node', { id: drawn.id, text: drawn.text })
+      expect(answer.step).toBeUndefined()
+      expect(await today()).toEqual(rows)
+      expect(serializeWorkspace(db)).toBe(before)
+      // One word changed makes the copy, as any write does.
+      undo(await call('edit_node', { id: drawn.id, text: 'Searches of mine' }))
+      expect(shape(await today())).toEqual(shape(rows))
+    }
+  })
+
   it('refuses a read that names a drawn node, saying where it shows, and a write refused takes its copy back', async () => {
     const searches = present((await today()).find((r) => r.text === 'Searches')).id
     await expect(call('read_node', { id: searches })).rejects.toThrow(/drawn/)

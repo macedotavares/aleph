@@ -130,7 +130,7 @@ function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, r
   }
   const out: string[] = []
   const expectWindow = (label: string, at: ListAt, count: number, start: number, end = start + count) => {
-    const got = readChildrenWindow(ctx, { parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}), ...(within && parentId !== null ? { within: parentId } : {}) })
+    const got = readChildrenWindow(ctx, { parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}), ...(within && parentId !== null ? { within: [[parentId]] } : {}) })
     const from = Math.max(0, Math.min(start, n))
     const want = whole.slice(from, Math.max(from, Math.min(n, end)))
     try {

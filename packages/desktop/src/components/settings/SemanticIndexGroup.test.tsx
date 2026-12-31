@@ -1,4 +1,4 @@
-// Settings › Workspace's line for search by meaning (EA9; EA15d, §4.4): the
+// Settings › About's line for search by meaning (EA9; EA15d, §4.4): the
 // bar stands under it while a build or a check runs, and goes with the pass.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'

@@ -74,13 +74,13 @@ const byText: BlockView = { ...NO_VIEW, sort: { by: 'text', propertyId: null, de
 
 /** The list's rows shown, as text, with `held`. */
 async function shown(held: HeldRows[] = [], at: ListAt = { index: 0 }, count = 50): Promise<string[]> {
-  const [window] = await readListWindows(ctx, [{ parentId: list, at, count, within: list }], held)
+  const [window] = await readListWindows(ctx, [{ parentId: list, at, count, within: [[list]] }], held)
   return present(window).rows.map((row) => row.block.content)
 }
 
 /** `ids` held beside a row of the list as it reads now. */
 function hold(ids: string[], beside: MadeBeside): HeldRows {
-  const window = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 50, within: list })
+  const window = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 50, within: [[list]] })
   return { parentId: list, placing: window.placing ?? null, runs: holdRows([], ids, beside, window.rows) }
 }
 
@@ -101,7 +101,7 @@ describe('rows held in a list a view orders', () => {
     for (let start = 0; start < order.length; start++) {
       for (let count = 1; count <= order.length; count++) expect(await shown(held, { index: start }, count)).toEqual(order.slice(start, start + count))
     }
-    const [whole] = await readListWindows(ctx, [{ parentId: list, at: { index: 0 }, count: 50, within: list }], held)
+    const [whole] = await readListWindows(ctx, [{ parentId: list, at: { index: 0 }, count: 50, within: [[list]] }], held)
     expect(present(whole).rows.map((row) => row.view?.rank)).toEqual([0, 1, 2, 3, 4, 5])
     for (const [i, row] of present(whole).rows.entries()) {
       expect(await shown(held, { after: row.placement.id, index: 0 }, 2)).toEqual(order.slice(i + 1, i + 3))
@@ -122,17 +122,17 @@ describe('rows held in a list a view orders', () => {
     ] as const)
       setStatus(add(text), status)
     setBlockView(ctx, list, { ...NO_VIEW, groupPropertyId: STATUS, numbered: true })
-    const before = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 50, within: list }).rows
+    const before = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 50, within: [[list]] }).rows
     expect(before.map((row) => row.block.content)).toEqual(['pear', 'apple', 'fig'])
     const held = [hold([add('new')], { after: present(before[0]).block.id })]
-    const [window] = await readListWindows(ctx, [{ parentId: list, at: { index: 0 }, count: 50, within: list }], held)
+    const [window] = await readListWindows(ctx, [{ parentId: list, at: { index: 0 }, count: 50, within: [[list]] }], held)
     expect(present(window).rows.map((row) => [row.block.content, row.view?.group?.nodeId, row.view?.headed, row.view?.groupAt])).toEqual([
       ['pear', TODO, true, 0],
       ['new', TODO, undefined, 1],
       ['apple', TODO, undefined, 2],
       ['fig', DONE, true, 0],
     ])
-    const [last] = await readListWindows(ctx, [{ parentId: list, at: { index: 2 }, count: 1, within: list }], held)
+    const [last] = await readListWindows(ctx, [{ parentId: list, at: { index: 2 }, count: 1, within: [[list]] }], held)
     expect(present(last).rows.map((row) => [row.block.content, row.view?.headed, row.view?.groupAt])).toEqual([['apple', undefined, 2]])
   })
 
@@ -160,9 +160,9 @@ describe('rows held in a list a view orders', () => {
         .prepare('SELECT p.position FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ?')
         .pluck()
         .get(list, text) as string
-    const window = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 1, within: list })
+    const window = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 1, within: [[list]] })
     expect(window.hidden).toEqual(['pear', 'fig', 'quince', 'date'].map(position))
-    expect(readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 5, within: list }).hidden).toEqual([])
+    expect(readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 5, within: [[list]] }).hidden).toEqual([])
   })
 })
 
@@ -174,7 +174,7 @@ describe('rows held in a filtered list', () => {
     setBlockView(ctx, list, { ...NO_VIEW, where: { filter } })
     expect(await shown()).toEqual(['pear'])
     await shown()
-    const window = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 50, within: list })
+    const window = readChildrenWindow(ctx, { parentId: list, at: { index: 0 }, count: 50, within: [[list]] })
     const made = add('zucchini')
     const held: HeldRows[] = [{ parentId: list, placing: window.placing ?? null, runs: holdRows([], [made], { after: pear }, window.rows) }]
     expect(held[0]?.placing?.filter).toContain(list)
@@ -185,8 +185,8 @@ describe('rows held in a filtered list', () => {
     const [rows, seeds] = await readListWindows(
       ctx,
       [
-        { parentId: list, at: { index: 0 }, count: 50, within: list },
-        { parentId: pear, at: { index: 0 }, count: 50, within: list },
+        { parentId: list, at: { index: 0 }, count: 50, within: [[list]] },
+        { parentId: pear, at: { index: 0 }, count: 50, within: [[list, pear]] },
       ],
       [...held, under],
     )
@@ -211,7 +211,7 @@ describe('a row Tab or Shift+Tab brings into a list a view orders', () => {
     let runs: HeldRun[] = []
     const read = async (parentId: string) => {
       const held: HeldRows[] = runs.length === 0 ? [] : [{ parentId: list, placing: null, runs }]
-      return present((await readListWindows(ctx, [{ parentId, at: { index: 0 }, count: 50, within: parentId }], held))[0]).rows
+      return present((await readListWindows(ctx, [{ parentId, at: { index: 0 }, count: 50, within: [[parentId]] }], held))[0]).rows
     }
     const asDrawn = (rows: readonly BlockWithPlacement[]) =>
       rows.map((r) => [r.block.content, r.view?.rank, r.view?.group?.key, r.view?.headed, r.view?.groupAt])
@@ -276,7 +276,7 @@ describe('a row made at the key in a list a view orders', () => {
     let runs: HeldRun[] = []
     const read = async (start: number, take: number) => {
       const held: HeldRows[] = runs.length === 0 ? [] : [{ parentId: list, placing: null, runs }]
-      return present((await readListWindows(ctx, [{ parentId: list, at: { index: start }, count: take, within: list }], held))[0])
+      return present((await readListWindows(ctx, [{ parentId: list, at: { index: start }, count: take, within: [[list]] }], held))[0])
     }
     const inTheFile = () => db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(list) as string[]
     for (let step = 0; step < 60; step++) {

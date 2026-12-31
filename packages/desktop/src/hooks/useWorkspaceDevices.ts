@@ -7,7 +7,7 @@ import { now } from '@aleph/shared/clock'
 const EVERY_MS = 30_000
 
 /**
- * The devices that share the workspace (EA13c), as Settings › Workspace
+ * The devices that share the workspace (EA13c), as Settings › About
  * shows them, with the time they were read at: read as it mounts and again
  * every 30 seconds, so a row's text follows its device in place. Null
  * without the document.

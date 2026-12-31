@@ -4,7 +4,7 @@ import { ProgressBar } from '../ProgressBar.js'
 import { SettingsGroup, SettingsRow } from './SettingsLayout.js'
 
 /**
- * The semantic index, in one line (EA9, docs/plans/ea9-semantic-index-by-change.md,
+ * Settings › About's group for the semantic index, in one line (EA9, docs/plans/ea9-semantic-index-by-change.md,
  * §5): up to date, getting ready or checking with how far it has got,
  * stopped, or not in this build (`lib/meaning-status.ts`). The text changes
  * in place as each pass's status lands. While a build or a check runs, the

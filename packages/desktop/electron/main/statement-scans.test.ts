@@ -616,7 +616,7 @@ describe("the statements a gesture's services run", () => {
     const lists = new ListKeeper({ from: 0 })
     const filters = new ListFilters()
     const kept: Ctx = { ...ctx, lists, filters }
-    const read = { parentId: LIBRARY, within: LIBRARY }
+    const read = { parentId: LIBRARY, within: [[LIBRARY]] }
     await readListWindows(kept, [{ ...read, at: { index: 0 }, count: 50 }])
     expect(present(filters.library.get()).matched.size).toBeGreaterThan(50)
     ran.clear()

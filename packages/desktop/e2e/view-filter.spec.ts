@@ -317,3 +317,38 @@ test('a page whose view filters, opened from its row, shows the rows its filter 
     await ws.close()
   }
 })
+
+// A peek shows a node from elsewhere, which no filter above it covers, so it
+// shows all its rows inside a filtered list (backlog #1828, D4).
+test('a peek opened inside a filtered list shows its target’s rows', async () => {
+  const alpha = 'vf000000-0000-4000-a000-000000000201'
+  const host = 'vf000000-0000-4000-a000-000000000202'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Week
+${drawer(LIST)}**** Host [[id:${alpha}][Alpha]] budget
+${drawer(host)}**** Something else
+${drawer('vf000000-0000-4000-a000-000000000203')}*** Alpha
+${drawer(alpha)}**** alpha child
+${drawer('vf000000-0000-4000-a000-000000000204')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await open(page, LIST)
+    await expect(page.locator(`.outline-item-row[data-row-block-id="${host}"]`)).toHaveCount(1)
+    await openView(page)
+    const panel = page.locator('.view-panel')
+    await panel.locator('.search-setup-actions button', { hasText: '+ Text' }).click()
+    await panel.locator('.search-clause-row').last().locator('input').fill('budget')
+    await expect(page.locator('.outline-item-row[data-row-block-id="vf000000-0000-4000-a000-000000000203"]')).toHaveCount(0)
+    await expect(page.locator(`.outline-item-row[data-row-block-id="${host}"]`)).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await page.locator(`.outline-item-row[data-row-block-id="${host}"] .inline-link`, { hasText: 'Alpha' }).first().click({ modifiers: ['Alt'] })
+    await expect(page.locator('.portal-view')).toContainText('alpha child')
+    await page.waitForTimeout(600)
+    await expect(page.locator('.portal-view')).toContainText('alpha child')
+  } finally {
+    await ws.close()
+  }
+})

@@ -724,7 +724,7 @@ describe('two computers over one folder', () => {
   })
 })
 
-describe('the devices Settings › Workspace lists (EA13c)', () => {
+describe('the devices Settings › About lists (EA13c)', () => {
   let root: string
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'aleph-devices-list-'))

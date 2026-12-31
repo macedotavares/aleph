@@ -11,9 +11,11 @@
 // previews, and a search node's results.
 
 import { useCallback, useRef } from 'react'
-import { PROPERTIES_BLOCK_ID, type BlockProperty, type CalendarDay, present } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, PROPERTIES_BLOCK_ID, type BlockProperty, type CalendarDay, present } from '@aleph/shared'
 import { childrenTopic, useDataVersion, useVersionReader } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { heldOf } from '../lib/held-list.js'
+import { listsOf, pathUnder, type ListPath } from '../lib/list-path.js'
 import { preloadBlock } from './useBlock.js'
 import { preloadBlockProperties } from './useBlockProperties.js'
 import { preloadBlockReferences } from './useBlockReferences.js'
@@ -70,23 +72,32 @@ export function useDayPreload(): (days: readonly CalendarDay[], unmounted: reado
       readFields(d.blockId)
     }
     // The months' lists hold the days' own rows; then the rows under each
-    // day, a level at a time.
+    // day, a level at a time. Each list is read as its mount reads it: its
+    // first window, at its place on screen (`pathUnder`), a month's days at
+    // none. So a day or a row with its own filter mounts on the rows the
+    // filter keeps (#1828).
     const dayIds = new Set(due.map((d) => d.blockId))
-    let parents = [...new Set(due.map((d) => d.monthId)), ...dayIds]
+    let parents: Array<{ id: string; path: ListPath }> = [
+      ...[...new Set(due.map((d) => d.monthId))].map((id) => ({ id, path: '' })),
+      ...[...dayIds].map((id) => ({ id, path: id })),
+    ]
     let taken = 0
     for (let depth = 0; depth <= DEPTH && parents.length > 0; depth++) {
-      const at = parents.map((p) => versionOf(childrenTopic(p)))
-      const lists = await localDataService.getChildrenOf(parents)
-      const below: string[] = []
+      const at = parents.map((p) => versionOf(childrenTopic(p.id)))
+      const windows = await localDataService.readChildrenWindows(
+        parents.map(({ id, path }) => ({ parentId: id, at: { index: 0 }, count: LIST_FIRST_WINDOW, ...(path === '' ? {} : { within: [listsOf(path)] }) })),
+      )
+      const below: Array<{ id: string; path: ListPath }> = []
       parents.forEach((parent, i) => {
-        const rows = lists[i] ?? []
-        primeChildren(parent, rows, { shared: true, readAt: present(at[i]) })
+        const window = windows[i]
+        if (window === undefined) return
+        primeChildren(parent.id, heldOf(window), { shared: true, readAt: present(at[i]) })
         // A month's rows are its days, read as days.
-        if (depth === 0 && !dayIds.has(parent)) return
-        for (const row of rows) {
+        if (depth === 0 && !dayIds.has(parent.id)) return
+        for (const row of window.rows) {
           if (taken >= ROWS_CAP) return
           taken += 1
-          below.push(row.block.id)
+          below.push({ id: row.block.id, path: pathUnder(parent.path, row) })
           readFields(row.block.id)
         }
       })

@@ -180,6 +180,13 @@ function blockNames(old: Row, now: Row, tags: TagBlocksAt): Array<[RawKind, stri
   return out
 }
 
+/** A view whose filter was set, changed or cleared, as it was and as it is: its list in `filters` (#1828). */
+function filterNames(old: Row | undefined, now: Row | undefined): Array<[RawKind, string]> {
+  const was = old?.['where_query'] ?? null
+  const is = now?.['where_query'] ?? null
+  return was === is ? [] : [['filter', str((now ?? old)?.['block_id'])]]
+}
+
 /** What a change set must name for the rows that changed between two readings. */
 function expectedNames(before: Tables, after: Tables): Expected[] {
   const out: Expected[] = []
@@ -194,6 +201,7 @@ function expectedNames(before: Tables, after: Tables): Expected[] {
       const now = is.get(key)
       if (now === undefined) {
         push(table, namesOf(table, old))
+        if (table === 'block_views') push(table, filterNames(old, undefined))
         continue
       }
       if (JSON.stringify(old) === JSON.stringify(now)) continue
@@ -201,10 +209,15 @@ function expectedNames(before: Tables, after: Tables): Expected[] {
         push(table, blockNames(old, now, tags))
         continue
       }
+      if (table === 'block_views') push(table, filterNames(old, now))
       push(table, namesOf(table, old))
       push(table, namesOf(table, now))
     }
-    for (const [key, now] of is) if (!was.has(key)) push(table, namesOf(table, now))
+    for (const [key, now] of is) {
+      if (was.has(key)) continue
+      push(table, namesOf(table, now))
+      if (table === 'block_views') push(table, filterNames(undefined, now))
+    }
   }
   const placesBefore = placeCounts(before)
   const placesAfter = placeCounts(after)
