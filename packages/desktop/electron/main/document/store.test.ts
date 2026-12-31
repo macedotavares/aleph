@@ -4,7 +4,8 @@
 // before another's, so the first device's operations that build on the
 // second's wait meanwhile, and a snapshot leaves them out.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import Database from 'better-sqlite3'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -127,6 +128,21 @@ describe('the bucket store (EA13)', () => {
       expect(store.meta('files')).toBe('mine')
     } finally {
       other.close()
+    }
+  })
+
+  it('reads the meta table once, whichever keys are asked for (#2128)', () => {
+    store.setMeta('files', 'mine')
+    const again = new BucketStore(join(root, 'document.db'), 2n)
+    const asked = vi.spyOn(Database.prototype, 'prepare')
+    try {
+      expect([again.meta('files'), again.meta('waiting'), again.meta('waitingValues')]).toEqual(['mine', null, null])
+      expect(asked.mock.calls.filter(([sql]) => sql.includes('meta'))).toHaveLength(1)
+      again.setMeta('files', null)
+      expect(again.meta('files')).toBeNull()
+    } finally {
+      asked.mockRestore()
+      again.close()
     }
   })
 
