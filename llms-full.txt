@@ -270,6 +270,58 @@ The app lands in `packages/desktop/release/mac-arm64/Aleph.app`. macOS opens it 
 
 _Every release is also on [GitHub](https://github.com/macedotavares/aleph/releases)._
 
+## Aleph 0.1.84 · 31 December 2026
+
+This release stops the usage reports that earlier versions of Aleph collected for Microsoft, and the section below explains what they held. It also lets you zoom an image with a click, keeps a long title or row reading as one paragraph beside its icon, and fixes a way the same row could appear twice when two copies of Aleph used one folder.
+
+[Download Aleph](https://alephweb.org/download)
+
+### Usage reports in earlier versions
+
+Aleph's search finds notes by meaning with a small model that runs on your computer, through a library made by Microsoft. I found this week that the library has Microsoft's usage reporting switched on by default on Mac and Linux, and that Aleph never switched it off. Every version anyone could download, 0.1.77 to 0.1.83, was affected.
+
+- **What it collected:** each time the model loaded, the library saved a device ID and a list of events in a folder on your computer, ready to send to Microsoft. The events held your computer's model and chip, the version of macOS or Linux, the name of the model's file, and session times and counts.
+- **What it didn't collect:** no text from your notes, no file names and no folder paths.
+- **Whether it was sent:** I didn't see an upload happen, but the library holds Microsoft's address for one, so it's safest to assume the reports reached Microsoft.
+- **What 0.1.84 does:** it switches the reporting off before the model loads, and a test fails if it ever comes back. I didn't find the reporting in the Windows version of the library.
+- **What you can do:** delete the folder it left. On a Mac it is `~/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime`. If another app on your computer uses the same library, it may write there again.
+
+I'm sorry this went out unnoticed. Aleph keeps your notes on your computer, and it shouldn't have reported anything about you without asking.
+
+### What's new
+
+- **Zoom an image with a click.** In the image viewer, a click zooms in around the pointer and Option-click zooms out. The mouse wheel zooms too, and a drag moves a zoomed picture. Every step lands on a round size such as 50%, 100% or 200%, so you can always reach the picture's own size.
+- **The viewers open from where you pressed.** An image or a PDF grows out of the place you opened it from, and shrinks back there when you close it.
+- **Remove link on any web link,** including one Aleph made from an address you typed or pasted.
+- **A property from another workspace.** Pasting rows copied from another workspace brings their properties under their own names.
+- **Keyboard shortcuts:** choosing a key that another action already uses asks before taking it, and the app's menus show the keys you chose.
+
+### What's better
+
+- **Long titles and rows with an icon** wrap as one paragraph, their later lines starting under the icon. A task's box does the same.
+- **Settings** shows only what you can change. Facts about your setup are in About.
+- **The Claude Desktop row** in Settings says whether Claude can reach Aleph, and says Off when AI apps are switched off.
+- **Enter is quicker:** the new row appears in the same frame, even right after a click, and a paste or Tab pressed straight after Enter lands in the new row.
+- **Pickers** take what you typed when you press Enter at once, and an Escape right after Enter no longer undoes the pick.
+- **Formulas** that take a while to work out wait until you stop typing. A formula in the sidebar's Pinned or Recent shows its name once, on one line.
+- **Narrow windows:** the main column never gets narrower than the sidebar, a page's title uses its full width, and a path that has no room for its last name ends in an ellipsis.
+- **Toolbars** fade out when you click elsewhere.
+- **Restore in History** keeps the values you typed into a node's properties since that version, and is faster on large pages.
+- **Saving** on a computer that reads the files another computer writes is quicker after a large change.
+
+### What's fixed
+
+- **The same row appearing twice** after a tag moved it while two copies of Aleph had one folder open.
+- **A field's value** that could be lost when two computers caught up with each other in a certain order.
+- **Dragging a row with a row under it selected** keeps the second under the first where you drop them.
+- **Filters:** adding a list's first filter no longer empties a list further down the page.
+- **Files edited outside Aleph** on an older version are now merged with what Aleph wrote since, at the next open and on close.
+- **What you just typed** is kept when you quit, close a window or switch workspace, in dates, Other names and every field that saves when you leave it.
+- **Text sent to an app and back:** a text Claude or another connected app reads and writes back keeps its links, a formula it writes becomes a formula, and a row Claude writes says Claude.
+- **Printing:** a page with a cover prints without the cover's buttons, and a page printed as it opens waits until it has finished loading.
+- **A row's icon** stands on its name's line, and a task's box sits in the middle of its title's first line.
+- **The map:** a place you searched for can be dropped without adding it, and the card's × lines up with the place's name.
+
 ## Aleph 0.1.83 · 30 December 2026
 
 This release lets you set a property on many rows at once, export a single node from its menu, and give a tag an icon that every node with that tag shows. Writing mode now glides to the line you're writing instead of jumping, and several fixes keep your rows in place after a crash.
@@ -539,7 +591,7 @@ _See what already shipped in the [changelog](https://alephweb.org/changelog)._
 
 ## The aim
 
-Aleph is meant to become an open, free tool for thought, where a note written in one workspace can be linked to and shared from any other. I want Aleph to start as the best tool one person can use on their own, and then grow outward from there in five phases.
+Aleph is meant to become an open, free tool for thought, where a note written in one workspace can be linked to and shared from any other. I want Aleph to start as the best tool one person can use on their own, and then grow outward from there, phase by phase.
 
 ## Now
 
@@ -550,15 +602,15 @@ Aleph is meant to become an open, free tool for thought, where a note written in
 - **The first public release.** Version 1.0 will add a guided first run for people who start from an empty workspace. The signed Mac download and automatic updates already arrived in [0.1.77](https://alephweb.org/changelog).
 - **Windows and Linux.** Builds for both exist. A contributor has tried the Linux one, and I've installed and started the Windows one. They're unsigned, and they [need people to test them](https://alephweb.org/open-source#how-to-contribute) before anyone relies on them.
 
+**Phase 3, first stage: sharing a node with people.** Name someone, and they can open the node and edit it with you at the same time, each of you seeing where the other is typing. They can place it in their own outline, or leave it in Network until they choose to. You can let someone only view a node, take someone out of it or stop sharing it, and its History says who changed what and when. It's built in a test version of Aleph, and I'm fixing what my own tests turn up. The first people will join by invitation to Aleph's own server.
+
 ## Next
 
-**Phase 2: Launching the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. It will soon be able to edit, and every change will sync between devices.
+**Phase 3, the rest of the network.** After people come links: a node anyone with its link can open, nodes everyone can read, and publishing under your name, which moves into the same Share window. Everything you publish is cryptographically signed, so people can tell it's yours. Then you'll be able to follow people, and after that discover what the people you follow write.
 
-**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address where anyone can read it, and later other Aleph users will be able to embed it. The server that keeps what you publish is built, and so is the Publish action, which sends a node together with everything under it. I'm trying both in a test version of Aleph, so the version you download can't publish yet. Files and images come next, and after them reading other people's published nodes inside Aleph. Publishing arrives after the first public release.
+**Phase 2: the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. Editing on the phone, with every change synced between your devices, resumes once sharing with people has shipped.
 
 ## Later
-
-**Phase 4: working together.** You'll be able to share a node with another person and edit it with them at the same time. The node appears in both of your outlines, and each of you sees where the other is typing.
 
 **Phase 5: the Aleph Federation Network.** Workspaces will join an open network in which every node has its own address. You'll be able to link to nodes in other people's workspaces, and browse and search them. No single company runs the network.
 

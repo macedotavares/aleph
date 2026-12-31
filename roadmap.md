@@ -4,7 +4,7 @@ _See what already shipped in the [changelog](https://alephweb.org/changelog)._
 
 ## The aim
 
-Aleph is meant to become an open, free tool for thought, where a note written in one workspace can be linked to and shared from any other. I want Aleph to start as the best tool one person can use on their own, and then grow outward from there in five phases.
+Aleph is meant to become an open, free tool for thought, where a note written in one workspace can be linked to and shared from any other. I want Aleph to start as the best tool one person can use on their own, and then grow outward from there, phase by phase.
 
 ## Now
 
@@ -15,15 +15,15 @@ Aleph is meant to become an open, free tool for thought, where a note written in
 - **The first public release.** Version 1.0 will add a guided first run for people who start from an empty workspace. The signed Mac download and automatic updates already arrived in [0.1.77](https://alephweb.org/changelog).
 - **Windows and Linux.** Builds for both exist. A contributor has tried the Linux one, and I've installed and started the Windows one. They're unsigned, and they [need people to test them](https://alephweb.org/open-source#how-to-contribute) before anyone relies on them.
 
+**Phase 3, first stage: sharing a node with people.** Name someone, and they can open the node and edit it with you at the same time, each of you seeing where the other is typing. They can place it in their own outline, or leave it in Network until they choose to. You can let someone only view a node, take someone out of it or stop sharing it, and its History says who changed what and when. It's built in a test version of Aleph, and I'm fixing what my own tests turn up. The first people will join by invitation to Aleph's own server.
+
 ## Next
 
-**Phase 2: Launching the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. It will soon be able to edit, and every change will sync between devices.
+**Phase 3, the rest of the network.** After people come links: a node anyone with its link can open, nodes everyone can read, and publishing under your name, which moves into the same Share window. Everything you publish is cryptographically signed, so people can tell it's yours. Then you'll be able to follow people, and after that discover what the people you follow write.
 
-**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address where anyone can read it, and later other Aleph users will be able to embed it. The server that keeps what you publish is built, and so is the Publish action, which sends a node together with everything under it. I'm trying both in a test version of Aleph, so the version you download can't publish yet. Files and images come next, and after them reading other people's published nodes inside Aleph. Publishing arrives after the first public release.
+**Phase 2: the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. Editing on the phone, with every change synced between your devices, resumes once sharing with people has shipped.
 
 ## Later
-
-**Phase 4: working together.** You'll be able to share a node with another person and edit it with them at the same time. The node appears in both of your outlines, and each of you sees where the other is typing.
 
 **Phase 5: the Aleph Federation Network.** Workspaces will join an open network in which every node has its own address. You'll be able to link to nodes in other people's workspaces, and browse and search them. No single company runs the network.
 
