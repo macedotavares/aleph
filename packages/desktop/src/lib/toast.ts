@@ -10,6 +10,9 @@
 // holds the same way with no action too (a node no longer shared with you,
 // docs/plans/kept-copy.md), and hears it once it is answered or sent away.
 // One that another toast takes the place of hears nothing.
+// One given `left` hears once that it is no longer shown, whatever ended it: its
+// time, an answer, or another toast in its place (the Undo notice of a held stop,
+// docs/plans/kept-copy.md, question 2).
 //
 // A status (a large write of your own, `components/LongWriteGate.tsx`) says
 // what Aleph is doing while it does it: it holds until `clearStatus`, its
@@ -76,6 +79,8 @@ export interface ToastMessage {
   failed?: true
   /** Holds until answered: called when an action runs, or a key or a press elsewhere sends the toast away. */
   answered?: () => void
+  /** Called once the toast is no longer shown: it left, or another took its place. */
+  left?: () => void
 }
 
 /** How long a toast holds before it leaves. */
@@ -100,15 +105,31 @@ const tell = () => {
   for (const listener of listeners) listener()
 }
 
-/**
- * Shows `text`, with `actions` when it asks something, as a failure when `options.failed` says so, and holding until
- * answered when `options.answered` is given; its id, for `dismissToast`.
- */
-export function showToast(text: string, actions: readonly ToastAction[] = [], options?: { failed?: true; answered?: () => void }): number {
-  const { failed, answered } = options ?? {}
-  current = { id: nextId++, text, actions, ...(failed === true ? { failed } : {}), ...(answered === undefined ? {} : { answered }) }
+/** `next` shown in place of what shows now, which hears that it left when it is another toast. */
+function become(next: ToastMessage | null): void {
+  const was = current
+  current = next
   tell()
-  return current.id
+  if (was !== null && was.id !== next?.id) was.left?.()
+}
+
+/**
+ * Shows `text`, with `actions` when it asks something, as a failure when `options.failed` says so, holding until
+ * answered when `options.answered` is given, and telling `options.left` once it is no longer shown; its id, for
+ * `dismissToast`.
+ */
+export function showToast(text: string, actions: readonly ToastAction[] = [], options?: { failed?: true; answered?: () => void; left?: () => void }): number {
+  const { failed, answered, left } = options ?? {}
+  const id = nextId++
+  become({
+    id,
+    text,
+    actions,
+    ...(failed === true ? { failed } : {}),
+    ...(answered === undefined ? {} : { answered }),
+    ...(left === undefined ? {} : { left }),
+  })
+  return id
 }
 
 /** What a status's actions show: two alike draw alike. */
@@ -129,8 +150,8 @@ export function showStatus(text: string, bar?: ToastBar, actions: readonly Toast
     )
       return
     current = { id: current.id, text, actions, status: 'holding', ...(bar === undefined ? {} : { bar }) }
-  } else current = { id: nextId++, text, actions, status: 'holding', ...(bar === undefined ? {} : { bar }) }
-  tell()
+    tell()
+  } else become({ id: nextId++, text, actions, status: 'holding', ...(bar === undefined ? {} : { bar }) })
 }
 
 /**
@@ -156,8 +177,7 @@ export function clearStatus(text?: string | null, end: StatusEnd = 'done'): void
 /** Gone, once it has left; a toast that replaced it stays. */
 export function dismissToast(id: number): void {
   if (current?.id !== id) return
-  current = null
-  tell()
+  become(null)
 }
 
 export function subscribeToast(listener: () => void): () => void {

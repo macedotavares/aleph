@@ -212,10 +212,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2608, most imported first.
+Showing 60 of 2611, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 200 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 194 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 21 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
@@ -232,11 +232,11 @@ Showing 60 of 2608, most imported first.
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
+- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 13 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 13 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
-- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
@@ -277,7 +277,7 @@ Showing 60 of 2608, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2699, most imported first.
+Showing 60 of 2701, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files

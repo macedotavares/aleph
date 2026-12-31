@@ -50,9 +50,9 @@ async function joined(scene: Scene, a: Member, who: Who, count: number): Promise
   return b
 }
 
-/** Ana with the trip plan shared, and Bea and Cai joined to it. */
-export async function trio(scene: Scene): Promise<{ a: Member; b: Member; c: Member }> {
-  const a = person(scene, 'ana')
+/** Ana with the trip plan shared, and Bea and Cai joined to it. Ana's computer is made with `options`. */
+export async function trio(scene: Scene, options: Partial<MemberOptions> = {}): Promise<{ a: Member; b: Member; c: Member }> {
+  const a = person(scene, 'ana', options)
   expect(await a.service.share(TRIP)).toEqual({ ok: true })
   await until('the relay holds the room', async () => (await a.service.nodes())[0]?.opened === true)
   const b = await joined(scene, a, 'bea', 2)

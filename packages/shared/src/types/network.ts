@@ -54,9 +54,15 @@ export type NetworkAction =
   /**
    * Stops sharing `node`, for its owner: everyone else keeps a copy of their own, and the node is the owner's alone
    * again. With `trash`, the node goes to the Trash in the same write: the owner's delete of a node they share
-   * (docs/plans/network.md, rule 20).
+   * (docs/plans/network.md, rule 20). With `hold`, the window shows its Undo notice: the others are told only once
+   * the window says the notice closed (`release-stop`), or the notice's time is long past, and an Undo meanwhile takes
+   * the stop back (`take-back-stop`).
    */
-  | { do: 'stop'; node: string; trash?: true }
+  | { do: 'stop'; node: string; trash?: true; hold?: true }
+  /** The Undo notice of a held stop of `node` closed: the stop goes to the others now. */
+  | { do: 'release-stop'; node: string }
+  /** Undo inside the notice of a held stop of `node`: nobody was told, and the node is shared again in its own room. */
+  | { do: 'take-back-stop'; node: string }
   /** The word on a node that waits, by its room and who shared it. The sender hears nothing of a no. */
   | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex; from: PublicKeyHex }
   | { do: 'unblock'; person: PublicKeyHex }

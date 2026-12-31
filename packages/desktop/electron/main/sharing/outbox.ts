@@ -9,6 +9,10 @@
 // A stop of a node's sharing also says here what this computer still has to do to the node (`stop`), written with the
 // removals and taken out once the index and the node's files changed. A computer that stopped in between finds it at
 // its next start and finishes (`endings.ts`).
+//
+// A stop the window shows its Undo notice for is held (`held`): its documents stay in the file, unsent, and the
+// node's files in app data stay with them, until the notice closes, its time is long past, Aleph quits or the next
+// start comes (`held-stop.ts`). An Undo meanwhile takes the entry out whole, and nothing of it was ever sent.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,6 +27,8 @@ export interface Owed {
   controls: RoomControl[]
   /** The node whose sharing this computer is stopping, and whether it goes to the Trash; absent once that is done, and for a leave. */
   stop?: { node: string; trash: boolean }
+  /** For a held stop: the time, in ms since the epoch, by which it goes at the latest. Nothing of the entry is sent until then. */
+  held?: number
 }
 
 /** What the file keeps of `kept`: the rooms still owed a document, or a stop to finish. */
@@ -32,6 +38,9 @@ function write(dir: string, kept: readonly Owed[]): void {
 }
 
 const fileOf = (indexDir: string): string => join(indexDir, 'shared', 'outbox.json')
+
+/** An entry whose documents may go: one that no Undo notice holds. */
+const free = (owed: Owed): boolean => owed.held === undefined
 
 const isOwed = (entry: unknown): entry is Owed => {
   const held = entry as Partial<Owed> | null
@@ -62,12 +71,12 @@ export class Outbox {
 
   constructor(private readonly host: OutboxHost) {}
 
-  /** Keeps `owed` and sends it. Nothing is kept for a room owed nothing, with no stop to finish. */
+  /** Keeps `owed` and sends it, or holds it. Nothing is kept for a room owed nothing, with no stop to finish. A held one is kept apart, so an Undo takes it out alone. */
   add(owed: Owed): void {
     const dir = this.host.indexDir()
     if (dir === null || (owed.controls.length === 0 && owed.stop === undefined)) return
     const kept = readOwed(dir)
-    const had = kept.find((entry) => entry.room === owed.room && entry.relay === owed.relay)
+    const had = free(owed) ? kept.find((entry) => free(entry) && entry.room === owed.room && entry.relay === owed.relay) : undefined
     if (had === undefined) kept.push(owed)
     else {
       had.controls.push(...owed.controls)
@@ -83,7 +92,7 @@ export class Outbox {
     return dir === null ? [] : readOwed(dir).flatMap((entry) => (entry.stop === undefined ? [] : [entry.stop]))
   }
 
-  /** The stop of `node` is done on this computer: what its relay is owed stays until sent. */
+  /** The stop of `node` is done on this computer, and held no more: what its relay is owed stays until sent (`start`). */
   finished(node: string): void {
     const dir = this.host.indexDir()
     if (dir === null) return
@@ -91,8 +100,27 @@ export class Outbox {
     if (!kept.some((entry) => entry.stop?.node === node)) return
     write(
       dir,
-      kept.map(({ stop, ...rest }) => (stop?.node === node ? rest : { ...rest, ...(stop === undefined ? {} : { stop }) })),
+      kept.map((entry) => (entry.stop?.node === node ? { relay: entry.relay, room: entry.room, controls: entry.controls } : entry)),
     )
+  }
+
+  /** The held stops, each with its node and the time it goes by. */
+  held(): Array<{ node: string; until: number }> {
+    const dir = this.host.indexDir()
+    if (dir === null) return []
+    return readOwed(dir).flatMap(({ stop, held }) => (stop === undefined || held === undefined ? [] : [{ node: stop.node, until: held }]))
+  }
+
+  /** The held stop of `node` taken out whole, as an Undo inside its notice does: false where none is held, since it went. */
+  takeBack(node: string): boolean {
+    const dir = this.host.indexDir()
+    if (dir === null) return false
+    const kept = readOwed(dir)
+    const at = kept.findIndex((entry) => entry.held !== undefined && entry.stop?.node === node)
+    if (at === -1) return false
+    kept.splice(at, 1)
+    write(dir, kept)
+    return true
   }
 
   /** How many documents wait for a relay, and stops to be finished. */
@@ -117,7 +145,7 @@ export class Outbox {
   start(): void {
     const dir = this.host.indexDir()
     if (dir === null) return
-    for (const { relay, room, controls } of readOwed(dir)) {
+    for (const { relay, room, controls } of readOwed(dir).filter(free)) {
       if (controls.length === 0 || this.sending.has(room)) continue
       this.sending.add(room)
       void this.send(dir, relay, room)
@@ -133,7 +161,7 @@ export class Outbox {
     const client = this.host.client(relay)
     client.start()
     for (;;) {
-      const entry = readOwed(dir).find((held) => held.room === room && held.relay === relay)
+      const entry = readOwed(dir).find((held) => free(held) && held.room === room && held.relay === relay)
       const control = entry?.controls[0]
       if (control === undefined) return
       const answer = await client.request({ type: 'put-control', room, control })
@@ -142,7 +170,7 @@ export class Outbox {
       if (!answer.ok) this.host.note('outbox', answer.code)
       // The folder may be another workspace's by now: the file read is the one this pass began with.
       const kept = readOwed(dir)
-      const held = kept.find((owed) => owed.room === room && owed.relay === relay)
+      const held = kept.find((owed) => free(owed) && owed.room === room && owed.relay === relay)
       if (held === undefined) return
       held.controls.shift()
       write(dir, kept)
