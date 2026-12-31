@@ -40,6 +40,7 @@ import { moveHomeToSharedSteps, sharedHomePlace } from '../services/shared-home.
 import { trashBlock } from '../services/trash.js'
 import { runSteps } from '../services/write-line.js'
 import { labelsOf } from './projection.js'
+import { refuses } from './refused.js'
 import type { SeedRow, SharedDocument } from './shared-document.js'
 
 /** The rows a read of a node's rows passes between two words of how far it has got. */
@@ -157,13 +158,15 @@ interface LinkPlace {
 /**
  * Each of `links` whose block the index holds, placed once every row is made, so that a row's own place stays its
  * oldest, where its heading is written (backlog #2389). A place left out would read as one this person took away, at their next
- * edit of the list. One of a node this index doesn't hold is another member's, and is passed over.
+ * edit of the list. One of a node this index doesn't hold is another member's, and is passed over, and one of a node
+ * this person sent to the Trash leaves it there.
  */
 function placeLinks(db: Database, links: readonly LinkPlace[]): void {
   const place = statement(
     db,
     `INSERT INTO placements (id, block_id, parent_id, position, created_at)
      SELECT @id, @block, @parent, @position, @now WHERE EXISTS (SELECT 1 FROM blocks WHERE id = @block)
+       AND NOT EXISTS (SELECT 1 FROM trash WHERE block_id = @block)
        AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = @block AND parent_id = @parent)`,
   )
   const now = clockNow()
@@ -281,7 +284,14 @@ export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): 
     // The document's own rows, the node first: each list's rows join the walk as it is read.
     const own = new Set<string>([nodeId])
     for (const parent of own) {
-      const target = listedUnder(document, parent, own, (id) => holds.get(id) !== undefined)
+      // A row under the id of a block held outside the node is refused, and `Rows.check` names it once the node is followed.
+      const target = listedUnder(
+        document,
+        parent,
+        own,
+        (id) => holds.get(id) !== undefined,
+        (entry) => refuses(db, nodeId, entry),
+      )
       const held = places.all(parent) as Place[]
       if (held.length === target.length && held.every((place, i) => place.block_id === target[i]?.b)) continue
       wrote = true
@@ -306,11 +316,17 @@ interface Listed {
  * The rows the document lists under `parent`, each once. The document's own rows there join `own`. A link line to a
  * block this index doesn't hold is another member's, drawn by nothing here yet, and is left out.
  */
-function listedUnder(document: SharedDocument, parent: string, own: Set<string>, holds: (id: string) => boolean): Listed[] {
+function listedUnder(
+  document: SharedDocument,
+  parent: string,
+  own: Set<string>,
+  holds: (id: string) => boolean,
+  refused: (entry: DocumentEntry) => boolean,
+): Listed[] {
   const target: Listed[] = []
   const listed = new Set<string>()
   for (const entry of document.children(parent)) {
-    if (listed.has(entry.b)) continue
+    if (listed.has(entry.b) || refused(entry)) continue
     const link = entry.r === 1 || !document.has(entry.b) || own.has(entry.b)
     if (link && !holds(entry.b)) continue
     if (!link) own.add(entry.b)
