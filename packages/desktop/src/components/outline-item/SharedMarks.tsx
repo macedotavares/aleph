@@ -229,6 +229,9 @@ function markMentions(editor: HTMLElement, reads: SharedRowReads, words: string)
   }
 }
 
+/** What a formula in a sentence shows by an attribute, with no change to the text: its value, and whether it is open. */
+const SHOWN_BY = ['data-formula-value', 'class']
+
 /** The marks over the text of row `blockId`, in the shared node `node`: on the live page alone, since nobody types in a past version. */
 export function SharedRowMarks(props: { blockId: string; node: string } & Sources) {
   return useHistoryInView() ? null : <RowCarets {...props} />
@@ -242,7 +245,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
   const [stir, setStir] = useState(0)
   const moved = useRef(new Map<string, { at: string; until: number }>())
 
-  // What the marks read changes: the copy (a caret, a card, a label), the editor's text, or its width.
+  // What the marks read changes: the copy (a caret, a card, a label), the editor's text, what a formula in it shows, or its width.
   useEffect(() => {
     const again = () => {
       setStir((n) => n + 1)
@@ -250,7 +253,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
     const stop = reads.watch(again)
     const editor = editorOf(host.current, blockId)
     const observer = new MutationObserver(again)
-    if (editor !== null) observer.observe(editor, { childList: true, characterData: true, subtree: true })
+    if (editor !== null) observer.observe(editor, { childList: true, characterData: true, subtree: true, attributeFilter: SHOWN_BY })
     const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(again)
     if (editor !== null) resized?.observe(editor)
     return () => {

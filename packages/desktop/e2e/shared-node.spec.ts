@@ -255,6 +255,9 @@ test.describe('a shared node between two apps', () => {
       await expect(chip).toHaveAttribute('data-formula-value', '#REF!', { timeout: 15_000 })
       await expect(chip).toHaveAttribute('data-formula-words', `This formula reads a node ${BEA} hasn’t shared.`)
       await expect(chip.locator('.inline-link')).toHaveAttribute('data-private', '')
+      // Bea's caret stands after the formula, wherever its result ends: the row was measured before it came.
+      const right = async (at: Locator) => at.evaluate((el) => el.getBoundingClientRect().right)
+      await expect.poll(async () => (await right(a.locator('.shared-caret-line'))) - (await right(chip))).toBeGreaterThan(-3)
       await agree(pair)
     })
   })
