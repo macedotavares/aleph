@@ -567,3 +567,78 @@ describe('the payload', () => {
     })
   })
 })
+
+// A row's Properties outline links each definition, labelled with its name. Another workspace holds no definition of
+// that id, so the paste takes the name (backlog #2201): until then each field read `prop@<id>`.
+describe('rows pasted into another workspace', () => {
+  /** The row `first`, its field `name` set to Oak, copied in a workspace of its own: the clipboard. */
+  const copiedElsewhere = (name: string) =>
+    withCtx((ctx) => {
+      const propertyId = createPropertyDefinition(ctx, name, 'free', false).id
+      addPropertyValue(ctx, { id: randomUUID(), blockId: FIRST, propertyId }, 'Oak', null)
+      return copy(ctx, { rows: [{ placementId: present(placementUnder(ctx, FIRST, PLANS)), blockId: FIRST }], mode: 'copy' })
+    })
+
+  const fields = (db: Ctx['db'], blockId: string) =>
+    db
+      .prepare(
+        'SELECT bp.key, bp.property_id, b.content FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id JOIN blocks b ON b.id = v.ref_block_id WHERE bp.block_id = ?',
+      )
+      .raw()
+      .all(blockId)
+
+  /** Pasted here: the row's fields, what a load of the saved files reads of them, and whether those files name a field by id. */
+  function pasteAndReload(ctx: Ctx, payload: string) {
+    const row = present(paste({ ...ctx, workspace: 'other' }, payload, endOfPlans).rows[0]).blockId
+    const here = fields(ctx.db, row)
+    const saved = renderWorkspace(ctx.db).text
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-paste-rows-load-'))
+    try {
+      const loaded = openDatabase(dir)
+      try {
+        loadWorkspace(loaded, saved)
+        return { here, loaded: fields(loaded, row), byId: saved.includes('prop@') }
+      } finally {
+        loaded.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  /** The row reading `expected` as pasted and as loaded, its files naming no field by id. */
+  const reading = (expected: unknown[]) => ({ here: expected, loaded: expected, byId: false })
+
+  it('takes the property of the same name here', () => {
+    const payload = copiedElsewhere('Shelf')
+    withCtx((ctx) => {
+      const shelf = createPropertyDefinition(ctx, 'Shelf', 'free', false).id
+      expect(pasteAndReload(ctx, payload)).toEqual(reading([['Shelf', shelf, 'Oak']]))
+    })
+  })
+
+  it("keeps the field as the row's own under the name, where no property has it", () => {
+    const payload = copiedElsewhere('Shelf')
+    withCtx((ctx) => {
+      expect(pasteAndReload(ctx, payload)).toEqual(reading([['Shelf', null, 'Oak']]))
+    })
+  })
+
+  it('takes the property a load reads that name as', () => {
+    const payload = copiedElsewhere('shelf')
+    withCtx((ctx) => {
+      const shelf = createPropertyDefinition(ctx, 'Shelf', 'free', false).id
+      expect(pasteAndReload(ctx, payload)).toEqual(reading([['Shelf', shelf, 'Oak']]))
+    })
+  })
+
+  it('keeps the definition by its id in the workspace it was copied in', () => {
+    withCtx((ctx) => {
+      const shelf = createPropertyDefinition(ctx, 'Shelf', 'free', false).id
+      addPropertyValue(ctx, { id: randomUUID(), blockId: FIRST, propertyId: shelf }, 'Oak', null)
+      const payload = copy(ctx, { rows: [{ placementId: present(placementUnder(ctx, FIRST, PLANS)), blockId: FIRST }], mode: 'copy' })
+      const row = present(paste(ctx, payload, endOfPlans).rows[0]).blockId
+      expect(fields(ctx.db, row)).toEqual([['Shelf', shelf, 'Oak']])
+    })
+  })
+})

@@ -49,6 +49,22 @@ describe('a Properties outline', () => {
     expect(present(blocks[1]).createdAt).toBe(Date.UTC(2026, 10, 24, 9, 0))
   })
 
+  it('keeps the name each property heading was written under, beside its key by id (backlog #2201)', () => {
+    const older = `:PROPERTIES:\n:PROPERTY: ${DEF_DUE}\n:END:\n`
+    const [film] = parse(
+      `* A film\n${d(FILM)}` + props(`*** [[id:${LENA}][Lead actor]]\n**** calm\n**** wry\n*** due\n${older}**** soon\n*** mood\n**** calm\n`),
+      'UTC',
+    )
+    expect(present(film).properties.map(([key]) => key)).toEqual([`prop@${LENA}`, `prop@${LENA}`, `prop@${DEF_DUE}`, 'mood'])
+    // A key no definition names is its own name, so it keeps none, and so does a link with no label.
+    expect(present(film).propertyNames).toEqual([
+      [LENA, 'Lead actor'],
+      [DEF_DUE, 'due'],
+    ])
+    const [bare] = parse(`* A film\n${d(FILM)}` + props(`*** [[id:${DEF_DUE}]]\n**** soon\n`), 'UTC')
+    expect(present(bare).propertyNames).toBeUndefined()
+  })
+
   it('reads a property heading and a value line with no label as their labelled forms (2026-11-26)', () => {
     const text = (due: string, director: string) =>
       `* A film\n${d(FILM)}` + props(`*** ${due}\n**** <2026-11-26 Thu>\n${d(DUE)}*** director\n**** ${director}\n`)
