@@ -165,7 +165,7 @@ async function wrongWindows(ctx: Ctx, whole: Ctx, parentId: string, orphansOnly:
     at,
     count,
     ...(orphansOnly ? { orphansOnly } : {}),
-    ...(within ? { within: parentId } : {}),
+    ...(within ? { within: [[parentId]] } : {}),
   })
   const all = present(readChildrenWindows(whole, [read({ index: 0 }, Number.MAX_SAFE_INTEGER)])[0])
   const n = all.length
@@ -522,7 +522,7 @@ describe("a long list's kept order", () => {
               parentId: LIBRARY_BLOCK_ID,
               at: { index: 0 },
               count: 0,
-              within: LIBRARY_BLOCK_ID,
+              within: [[LIBRARY_BLOCK_ID]],
               ...(o ? {} : { orphansOnly: true }),
             })),
           )

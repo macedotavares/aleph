@@ -1,6 +1,7 @@
-// U4, drift 5: every list on screen names itself in its read (`within`),
-// and the main process decides its filter from the view it reads already.
-// So a list with no filter runs the same statements, named or bare. Kept
+// U4, drift 5: every list on screen names where it shows in its read
+// (`within`), and the main process decides its filter from the view it reads
+// already and from what the keeper remembers of the lists above (#1828). So a
+// list with no filter anywhere above it runs the same statements, named or bare. Kept
 // apart from `statement-scans.test.ts`, which is at its length's limit.
 
 import { describe, expect, it } from 'vitest'
@@ -20,13 +21,34 @@ describe('a list that names itself in its read', () => {
         const { runs } = await countedAsync(ctx.db, () =>
           readListWindows(
             session,
-            [HOME, PROJECT, STEP].map((parentId) => ({ parentId, at: { index: 0 }, count: 50, ...(named ? { within: parentId } : {}) })),
+            [HOME, PROJECT, STEP].map((parentId) => ({ parentId, at: { index: 0 }, count: 50, ...(named ? { within: [[parentId]] } : {}) })),
           ),
         )
         return runs
       }
       // Once unmeasured, so both counts read a warm session.
       await count(false)
+      const bare = await count(false)
+      expect(bare).toBeGreaterThan(0)
+      expect(await count(true)).toBe(bare)
+    }))
+
+  it('runs no statement more at a place three lists deep than one that names none, while no list above it filters (#1828)', () =>
+    withIndex(SOURCE, async (ctx) => {
+      const session: Ctx = { ...ctx, lists: new ListKeeper({ from: 0 }), filters: new ListFilters() }
+      const places = [[HOME], [HOME, PROJECT], [HOME, PROJECT, STEP]]
+      const count = async (named: boolean): Promise<number> => {
+        const { runs } = await countedAsync(ctx.db, () =>
+          readListWindows(
+            session,
+            places.map((place) => ({ parentId: place[place.length - 1] ?? null, at: { index: 0 }, count: 50, ...(named ? { within: [place] } : {}) })),
+          ),
+        )
+        return runs
+      }
+      // Once each, unmeasured, so both counts read a warm session.
+      await count(false)
+      await count(true)
       const bare = await count(false)
       expect(bare).toBeGreaterThan(0)
       expect(await count(true)).toBe(bare)

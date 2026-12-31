@@ -13,7 +13,7 @@
 // `list-window.test.ts` holds every window to the same slice of the whole
 // read, over the writer's random walk.
 
-import { LIBRARY_BLOCK_ID, formatViewWhere, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type HeldRows, type HeldRun, type ListAt, type ListPlacing, type ListWindow, present, viewPlaces, withHeldRows } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type HeldRows, type HeldRun, type ListAt, type ListPlacing, type ListWindow, present, viewPlaces, withHeldRows } from '@aleph/shared'
 import type { Ctx, KeptOrder } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
@@ -118,24 +118,28 @@ function countShown(rows: BlockWithPlacement[], shownIn: ReadonlyMap<string, rea
 }
 
 /**
- * The filtered list a read's rows show under. A read that names a list
- * (`within`: a list on screen, its own or the one above it) takes its own
- * list's filter wherever the list shows, as it takes its sort, else the
- * named list's; a read that names none takes no filter (a count, a day's
- * rows, an embed). A search node lists by its query and takes no filter of
- * its own. So a filter set or cleared changes no read, and the landing that
- * names the list brings its rows in the commit of the view (U4, drift 5).
- * `view` is the list's view as its read holds it already: the rule reads
- * no view of its own, and the list's kind only where the view filters.
+ * The filtered list a read's rows show under. A read names where its list
+ * shows (`within`): it takes its own list's filter where it has one, else
+ * the nearest filtered list above it in a place, the first place that
+ * gives one. The Library's filter picks its own nodes alone, so it is
+ * passed over for a list under one. A read that names no place takes no
+ * filter. `view` is the list's view as the read holds it already, and the
+ * lists above are answered from what the keeper remembers, so a read with
+ * no filter above it runs no statement more (#1828).
  */
 function filterListOf(ctx: Ctx, read: ChildrenWindowRead, view: BlockView | null | undefined): string | null {
-  if (read.within === undefined) return null
+  const filters = ctx.filters
+  if (read.within === undefined || filters === undefined) return null
   const own = read.parentId
-  if (own !== null && formatViewWhere(view?.where) !== null) {
-    const kind = (statement(ctx.db, 'SELECT kind FROM blocks WHERE id = ?').get(own) as { kind: string | null } | undefined)?.kind
-    if (kind !== 'search') return own
+  if (own !== null && filters.owns(ctx, own, view ?? null)) return own
+  for (const place of read.within) {
+    for (let at = place.length - 1; at >= 0; at--) {
+      const above = present(place[at])
+      if (above === own || above === LIBRARY_BLOCK_ID) continue
+      if (filters.owns(ctx, above)) return above
+    }
   }
-  return read.within === own ? null : read.within
+  return null
 }
 
 /** The filtered lists the reads' rows show under, each named once. */

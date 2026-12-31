@@ -70,7 +70,7 @@ describe('a filtered list', () => {
     expect(details).toHaveLength(2)
     expect([...kept.shown].sort()).toEqual([placementOf(PROJECT), placementOf(STEP), ...details].sort())
     expect(kept.matchedRows).toBe(2)
-    const home = readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 50, within: HOME })
+    const home = readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 50, within: [[HOME]] })
     expect(home.rows.map((r) => r.block.id)).toEqual([PROJECT, DETAIL])
     expect(home.length).toBe(2)
     // The others' places, for an edit to step round (P4).
@@ -81,29 +81,53 @@ describe('a filtered list', () => {
     expect(readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 50 }).rows.length).toBeGreaterThan(1)
   })
 
-  it("reads a list named on screen under its own filter, else the one above it, and a search node's under none of its own", async () => {
+  it("reads a list where it shows on screen under its own filter, else the one above it, and a search node's under none of its own", async () => {
     const filters = new ListFilters()
     const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
-    const read = (parentId: string, within?: string) =>
+    const read = (parentId: string, within?: string[][]) =>
       readChildrenWindow(ctx, { parentId, at: { index: 0 }, count: 50, ...(within === undefined ? {} : { within }) }).rows.map((r) => r.block.id)
     const whole = read(STEP)
-    // A list with no filter, named as its own: every row (U4, drift 5).
-    expect(read(STEP, STEP)).toEqual(whole)
+    // A list with no filter, named at its own place: every row (U4, drift 5).
+    expect(read(STEP, [[STEP]])).toEqual(whole)
     filterOn(ctx, HOME, { kind: 'text', text: 'step' })
     filterOn(ctx, STEP, { kind: 'text', text: 'detail' })
     await filters.ready(ctx, HOME)
     await filters.ready(ctx, STEP)
-    // Its own filter, named as its own or under Home's.
-    expect(read(STEP, STEP)).toEqual([DETAIL])
-    expect(read(STEP, HOME)).toEqual([DETAIL])
-    // A read that names no list takes no filter: a count, a day's rows.
+    // Its own filter, at its own place or under Home's.
+    expect(read(STEP, [[STEP]])).toEqual([DETAIL])
+    expect(read(STEP, [[HOME, PROJECT, STEP]])).toEqual([DETAIL])
+    // A read that names no place takes no filter: a count, a month's days.
     expect(read(STEP)).toEqual(whole)
     const search = createBlock(ctx, 'Searching', null, HOME, positionAfterLast(db, HOME)).block.id
     setBlockKind(ctx, search, 'search')
     createBlock(ctx, 'A row of its own', null, search, positionAfterLast(db, search))
     filterOn(ctx, search, { kind: 'text', text: 'nothing like it' })
     await filters.ready(ctx, search)
-    expect(read(search, search)).toHaveLength(1)
+    expect(read(search, [[search]])).toHaveLength(1)
+  })
+
+  it('reads a list under the nearest filtered list above it in its place, at any depth, and passes the Library over (#1828)', async () => {
+    const base: Ctx = { db, requestOrgSync: () => {} }
+    const aside = createBlock(base, 'An aside', null, STEP, positionAfterLast(db, STEP)).block.id
+    // A fresh keeper each time, as a session that never read these lists.
+    const read = async (within: string[][]) => {
+      const filters = new ListFilters()
+      const ctx: Ctx = { ...base, filters }
+      for (const list of [HOME, PROJECT, LIBRARY_BLOCK_ID]) await filters.ready(ctx, list)
+      return readChildrenWindow(ctx, { parentId: STEP, at: { index: 0 }, count: 50, within }).rows.map((r) => r.block.id)
+    }
+    expect(await read([[HOME, PROJECT, STEP]])).toEqual([DETAIL, aside])
+    // The Library filtered: a list under one of its nodes reads whole.
+    setBlockView(base, LIBRARY_BLOCK_ID, { ...LIBRARY_RESTING_VIEW, where: where({ kind: 'text', text: 'shared' }) })
+    expect(await read([[LIBRARY_BLOCK_ID, PROJECT, STEP]])).toEqual([DETAIL, aside])
+    // Home filtered and Step not: the rows Home's filter shows under Step, two lists down.
+    filterOn(base, HOME, { kind: 'text', text: 'detail' })
+    expect(await read([[HOME, PROJECT, STEP]])).toEqual([DETAIL])
+    // Project filtered too: the nearest, Project's.
+    filterOn(base, PROJECT, { kind: 'text', text: 'aside' })
+    expect(await read([[HOME, PROJECT, STEP]])).toEqual([aside])
+    // Two places: the first that gives a filter.
+    expect(await read([[STEP], [HOME, PROJECT, STEP]])).toEqual([aside])
   })
 
   it('keeps the row you type in until you leave it', async () => {
@@ -210,12 +234,12 @@ describe("the Library's filter", () => {
     libraryOn(ctx, { kind: 'text', text: 'project' })
     await filters.ready(ctx, LIBRARY)
     expect([...present(filters.library.get()).matched]).toEqual([PROJECT])
-    const library = readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, within: LIBRARY })
+    const library = readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, within: [[LIBRARY]] })
     expect(library.rows.map((r) => r.block.id)).toEqual([PROJECT])
     expect(library.length).toBe(1)
     // Project's rows show whole: its step, which the query doesn't match.
     const own = readChildrenWindow(ctx, { parentId: PROJECT, at: { index: 0 }, count: 50 })
-    const under = readChildrenWindow(ctx, { parentId: PROJECT, at: { index: 0 }, count: 50, within: LIBRARY })
+    const under = readChildrenWindow(ctx, { parentId: PROJECT, at: { index: 0 }, count: 50, within: [[LIBRARY, PROJECT]] })
     expect(under).toEqual(own)
     expect(under.rows.map((r) => r.block.id)).toEqual([STEP])
     // Its count of rows is its own.
@@ -244,7 +268,7 @@ describe("the Library's filter", () => {
     expect(filters.hold(ctx, LIBRARY, null)).toEqual([LIBRARY])
     expect(filters.library.shows(PROJECT)).toBe(false)
     expect(notified.at(-1)).toEqual([LIBRARY])
-    expect(readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, within: LIBRARY }).rows).toEqual([])
+    expect(readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, within: [[LIBRARY]] }).rows).toEqual([])
   })
 
   it('catches up with the writes made while the search thread ran it', async () => {

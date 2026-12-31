@@ -71,15 +71,16 @@ export interface ChildrenWindowRead {
   count: number
   orphansOnly?: boolean
   /**
-   * The list the rows show under on screen (docs/plans/view-filter.md): the
-   * list's own, or the filtered list above it. The read takes the list's own
-   * filter where it has one, else this list's: only the rows the filter
-   * matches and their parents up to it, the rest left out as `hidden`. A
-   * read that names none takes no filter (a count, a day's rows, an embed).
-   * The main process decides from the views, so a filter set or cleared
-   * changes no read (U4, drift 5).
+   * Where the list shows on screen (backlog #1828): each place is the lists
+   * from its page's own down to this one, this one last. A list shown twice
+   * names both places. The main process takes the list's own filter where it
+   * has one, else the nearest filtered list above it in a place, the first
+   * place that gives one: only the rows that filter shows here, the rest
+   * left out as `hidden`. A read that names no place takes no filter (a
+   * count, a month's days). A place is a fact of the screen, so a filter
+   * set or cleared changes no read, at any depth.
    */
-  within?: string
+  within?: string[][]
 }
 
 /**

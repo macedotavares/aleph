@@ -26,10 +26,10 @@ Showing 50 of 1160, most imported first.
 - `newBlockId` (function) packages/shared/src/block-id.ts, 36 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 32 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 30 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 29 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 29 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
@@ -212,7 +212,7 @@ Showing 60 of 2308, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2461, most imported first.
+Showing 60 of 2462, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files

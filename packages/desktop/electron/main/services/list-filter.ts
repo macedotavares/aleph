@@ -17,7 +17,7 @@
 // `list-filter.test.ts` holds the shown rows to a whole run of the query
 // over the list's rows, after each write of a walk.
 
-import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type SnapshotFilter, editedIds, present } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type BlockView, type ChangeSet, type SnapshotFilter, editedIds, present } from '@aleph/shared'
 import type { Ctx, FiltersPort } from './context.js'
 import { statement } from '../db/statements.js'
 import { LibraryFilter } from './library-filter.js'
@@ -58,6 +58,14 @@ const DEEPEST = 64
 
 /** At most this many filtered lists are kept; the oldest read goes first. */
 const KEPT_MOST = 32
+
+/** At most this many lists' answers to whether they filter are kept (`ListFilters.owns`); past it, they are found again. */
+const OWN_MOST = 50_000
+
+/** A block's kind: a search node lists by its query, and takes no filter of its own. */
+function kindOf(ctx: Ctx, id: string): string | null {
+  return (statement(ctx.db, 'SELECT kind FROM blocks WHERE id = ?').get(id) as { kind: string | null } | undefined)?.kind ?? null
+}
 
 /** Every row under `list`, out of the Trash, with its parents' rows. */
 function rowsUnder(ctx: Ctx, list: string): Map<string, Row> {
@@ -131,6 +139,25 @@ export class ListFilters implements FiltersPort {
   private readonly holds = new Map<string, string>()
   /** The rows new to each list since the row held last changed. */
   private readonly fresh = new Map<string, Set<string>>()
+  /** Whether each list takes a filter of its own, as last found; `search` for a search node whose view holds one, which lists by its query. */
+  private readonly own = new Map<string, 'none' | 'filter' | 'search'>()
+
+  /**
+   * Whether `list` takes a filter of its own. With `view`, the list's view
+   * as its read holds it already, it costs nothing where the view has no
+   * filter. With none, it answers from what was last found, or looks the
+   * list up once. `take` drops what a change set makes stale.
+   */
+  owns(ctx: Ctx, list: string, view?: BlockView | null): boolean {
+    let found = view === undefined ? this.own.get(list) : undefined
+    if (found === undefined) {
+      const held = view === undefined ? getBlockView(ctx.db, list) : view
+      found = formatViewWhere(held?.where) === null ? 'none' : kindOf(ctx, list) === 'search' ? 'search' : 'filter'
+      if (this.own.size >= OWN_MOST) this.own.clear()
+      this.own.set(list, found)
+    }
+    return found === 'filter'
+  }
 
   /** The rows a list shows whatever its filter says: the one held and the new ones. */
   heldIn(list: string): Set<string> {
@@ -226,6 +253,10 @@ export class ListFilters implements FiltersPort {
         body.lists.push(id)
       }
     }
+    if (body.all === true) this.own.clear()
+    for (const id of body.filters ?? []) this.own.delete(id)
+    // A block that had a filter, changed: it may have become a search node, or stopped being one.
+    for (const id of body.blocks) if ((this.own.get(id) ?? 'none') !== 'none') this.own.delete(id)
     this.library.take(ctx, body, names)
     if (this.kept.size === 0) return
     if (body.all === true) {
@@ -276,6 +307,7 @@ export class ListFilters implements FiltersPort {
 
   clear(): void {
     this.kept.clear()
+    this.own.clear()
     this.holds.clear()
     this.fresh.clear()
     this.library.clear()

@@ -395,7 +395,7 @@ describe('useChildren and the one-commit bump', () => {
   // twice, once under a filtered list, is read under that list at a landing,
   // as it was while its other copy named no list.
   it('lands a list shown twice under the filtered list above one of its copies, whichever mounted last', async () => {
-    const named: Array<string | undefined> = []
+    const named: Array<string[][] | undefined> = []
     const fetchWindows = async (reads: ChildrenWindowRead[]): Promise<ListWindow[]> =>
       reads.map((read) => {
         if (read.parentId === 'a') named.push(read.within)
@@ -416,7 +416,7 @@ describe('useChildren and the one-commit bump', () => {
     named.length = 0
     await act(async () => { bump(['children:a']) })
     await waitFor(() => { expect(named.length).toBeGreaterThan(0) })
-    // However many windows the landing reads, each names the filtered list.
-    expect([...new Set(named)]).toEqual(['page'])
+    // However many windows the landing reads, each names the filtered list, above its own.
+    expect([...new Set(named.map((within) => JSON.stringify(within)))]).toEqual([JSON.stringify([['page', 'a']])])
   })
 })

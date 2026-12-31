@@ -111,7 +111,7 @@ describe('a gesture made at the key', () => {
     const page = { id: 'page', lists: new Map([['parent', true]]) }
     heldRows.open(page)
     const placing = { view: JSON.stringify({ groupPropertyId: 'status' }), filter: null }
-    heldRows.heard([{ parentId: 'parent', at: { index: 0 }, count: 9, within: 'parent' }], [{ rows: [], start: 0, length: 0, placing }])
+    heldRows.heard([{ parentId: 'parent', at: { index: 0 }, count: 9, within: [['parent']] }], [{ rows: [], start: 0, length: 0, placing }])
     bridge.shownList = () => [{ ...row('a'), view: { rank: 0, sorted: false, group: { key: 'open', label: 'Open', nodeId: 'open' } } }]
     const receipt = { propertyId: 'status', asked: 1, rows: [{ blockId: 'new', valueId: 'v', row: null, values: [], made: null, trashed: [] }] }
     mocks.apply.mockResolvedValue({ receipts: [null, receipt] })

@@ -30,6 +30,11 @@ function parentOfKey(key: string): string | null {
   return key === 'null' ? null : key
 }
 
+/** A list's places as a read names them, from the one name the window holds for it (Step 5 takes it away). */
+export function placesFor(key: string, within: string): string[][] {
+  return within === key ? [[key]] : [[within, key]]
+}
+
 /** One read of a list's rows from `at`, as its options read it. */
 export function readOf(key: string, at: ListAt, count: number, opts: ListOptions): ChildrenWindowRead {
   return {
@@ -37,7 +42,7 @@ export function readOf(key: string, at: ListAt, count: number, opts: ListOptions
     at,
     count,
     ...(opts.orphansOnly === true ? { orphansOnly: true } : {}),
-    ...(opts.within !== undefined ? { within: opts.within } : {}),
+    ...(opts.within !== undefined ? { within: placesFor(key, opts.within) } : {}),
   }
 }
 

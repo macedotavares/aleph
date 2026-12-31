@@ -9,6 +9,7 @@ import { NO_HELD, readsOf, type HeldList } from '../lib/held-list.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { historyScope } from '../lib/history-scope.js'
 import { sharedRead, type SharedReads } from '../lib/shared-read.js'
+import { placesFor } from '../lib/list-reads.js'
 
 interface CachedChildren {
   parentId: string | null
@@ -144,7 +145,7 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
 async function readAgain(parentId: string | null, held: HeldList, orphansOnly: boolean, whole: boolean, within: string | undefined): Promise<BlockWithPlacement[]> {
   const reads = whole ? [{ at: { index: 0 }, count: Number.MAX_SAFE_INTEGER }] : readsOf(held, LIST_FIRST_WINDOW)
   const windows = await localDataService.readChildrenWindows(
-    reads.map((r) => ({ parentId, at: r.at, count: r.count, ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within } : {}) })),
+    reads.map((r) => ({ parentId, at: r.at, count: r.count, ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within: placesFor(parentId ?? 'null', within) } : {}) })),
   )
   return windows.flatMap((w) => w.rows)
 }

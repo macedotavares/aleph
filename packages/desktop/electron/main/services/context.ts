@@ -340,6 +340,8 @@ export interface FiltersPort {
   get(list: string): KeptFilterView | null
   ready(ctx: Ctx, list: string): Promise<KeptFilterView | null>
   hold(ctx: Ctx, list: string, row: string | null): Array<string | null>
+  /** Whether `list` takes a filter of its own; `view`, its view as a read holds it already (#1828). */
+  owns(ctx: Ctx, list: string, view?: BlockView | null): boolean
 }
 
 /** A filtered list as its readers take it. */
