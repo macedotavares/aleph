@@ -7,7 +7,7 @@
 // now, has its record taken out, and the rows under it with it, and so does a row the
 // index took away outright (an empty row's Backspace, the undo of an Enter). The entries
 // the index can't hold (a line to a block of another member's, a row whose record hasn't
-// come) stay in the document's lists, each after the entry it follows (`withWaiting`).
+// come, a row it refuses, `refused.ts`) stay in the document's lists, each after the entry it follows (`withWaiting`).
 //
 // The translator writes what this reads into the node's one bucket, as it writes the
 // workspace's: the list set by the fewest moves, a moved row's entry stamped with where
@@ -23,6 +23,7 @@ import type { Loro } from '../document/loro.js'
 import type { Beside, Reading, Slots, TranslatorPart } from '../document/translator.js'
 import type { DocumentChanges } from '../document/triggers.js'
 import { labelsOf } from './projection.js'
+import type { Refused } from './refused.js'
 import { dropRowIn, putRowIn, type RowRecord, type SharedDocument } from './shared-document.js'
 
 /** A time as the files write it: to the minute. */
@@ -94,6 +95,8 @@ export class SharedReading implements TranslatorPart<RowRecord> {
     private readonly document: SharedDocument,
     /** Rows the index lost and the document holds, which a start's check gives back to the index (`translate.ts`). */
     private readonly keeps: (b: string) => boolean = () => false,
+    /** The rows this computer refuses, by the parent that lists them (`refused.ts`). */
+    private readonly refused: Refused = new Map(),
   ) {}
 
   read(changes: DocumentChanges, slots: Slots, _beside: Beside | undefined): Reading<RowRecord> {
@@ -132,11 +135,15 @@ export class SharedReading implements TranslatorPart<RowRecord> {
     )
     this.readMade(places, pass)
     // An entry the index can't hold waits: a line to a block of another member's, a row whose record hasn't come.
-    for (const entry of theirs) if (!pass.holds(entry.b) && (!document.has(entry.b) || this.keeps(entry.b))) pass.waiting.add(entry.b)
+    const refused = this.refused.get(parent)
+    for (const entry of theirs) {
+      const lacks = !pass.holds(entry.b) && (!document.has(entry.b) || this.keeps(entry.b))
+      if (lacks || (refused?.has(entry.b) === true && sharedNodeOf(db, entry.b) !== node)) pass.waiting.add(entry.b)
+    }
     // A row that left the node: its record goes, and the rows under it with theirs.
     const here = new Set(places.map((place) => place.block))
     for (const entry of theirs) {
-      if (here.has(entry.b) || entry.r === 1 || !this.left(entry.b, pass)) continue
+      if (here.has(entry.b) || entry.r === 1 || pass.waiting.has(entry.b) || !this.left(entry.b, pass)) continue
       for (const at of rowsUnder(
         (id) => listIn(doc, id),
         (id) => document.has(id),
