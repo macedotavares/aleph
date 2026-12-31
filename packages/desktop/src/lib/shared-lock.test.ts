@@ -44,7 +44,14 @@ describe('what a menu offers in a shared node', () => {
   })
 
   it('leaves the shared node its own place, which is the member’s, and no row inside it', () => {
-    for (const id of ['move-to', 'duplicate', 'wrap', 'pin']) expect([sharedTakes(id, false), sharedTakes(id, true)], id).toEqual([true, false])
+    for (const id of ['wrap', 'pin']) expect([sharedTakes(id, false), sharedTakes(id, true)], id).toEqual([true, false])
+  })
+
+  it('offers Move to… and Duplicate on a row inside it to someone who can edit it, and not to someone who can only view', () => {
+    for (const id of ['move-to', 'duplicate']) {
+      expect([sharedTakes(id, false), sharedTakes(id, true), sharedTakes(id, true, true)], id).toEqual([true, true, true])
+      expect(sharedTakes(id, true, false), id).toBe(false)
+    }
   })
 
   it('keeps what changes nothing of the node', () => {

@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { present } from '@aleph/shared'
+import { present, SHARED_NOT_YET } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { CALL, FERRY, MAIN, PACK, rowEditor, TRIP, withPair, type Pair } from './shared-node-support.js'
 
@@ -87,6 +87,9 @@ async function drag(page: Page, id: string, to: { x: number; y: number }): Promi
   await expect(page.locator('.outliner-dnd-ghost')).toHaveCount(0)
 }
 
+/** An entry of the row menu open now. */
+const menuItem = (page: Page, label: string) => page.locator('.block-context-menu-item', { hasText: label })
+
 /** The node's rows Bea's window draws, in order, by their ids. */
 const drawnOrder = (page: Page): Promise<string[]> =>
   page
@@ -158,6 +161,31 @@ test.describe('rows of a shared node changed outside its rows, between two apps'
       await expect.poll(() => ids(a, CALL), { timeout: 15_000 }).toEqual([PACK])
       await expect.poll(() => ids(b, CALL), { timeout: 15_000 }).toEqual([PACK])
       for (const page of [a, b]) await expect.poll(() => ids(page, TRIP)).toEqual([CALL, FERRY])
+    })
+  })
+
+  test('Move to… in a row’s menu moves it inside the node for Bea too, and Duplicate says why it waits', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      // The harbour office under the ferry, picked by name.
+      await rowEditor(a, CALL).click({ button: 'right' })
+      await menuItem(a, 'Move to…').click()
+      await expect(a.locator('.picker-search')).toBeFocused()
+      await a.keyboard.type('Book the fer')
+      await expect(a.locator('.picker-item .suggestion-row-title').first()).toHaveText('Book the ferry')
+      await a.keyboard.press('Enter')
+      await expect(a.locator('.picker-popover')).toHaveCount(0)
+      for (const page of [a, b]) {
+        await expect.poll(() => ids(page, FERRY), { timeout: 15_000 }).toEqual([CALL])
+        await expect.poll(() => ids(page, TRIP)).toEqual([FERRY, PACK])
+      }
+
+      // Duplicate is offered, and says in the toast why a shared node doesn't take it yet; nothing is made.
+      await rowEditor(a, PACK).click({ button: 'right' })
+      await menuItem(a, 'Duplicate').click()
+      await expect(a.getByText(SHARED_NOT_YET)).toBeVisible()
+      await a.waitForTimeout(500)
+      for (const page of [a, b]) expect(await ids(page, TRIP)).toEqual([FERRY, PACK])
     })
   })
 })
