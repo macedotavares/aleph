@@ -234,6 +234,50 @@ test('a formula an AI app adds shows its value in the window and in the app’s 
   }
 })
 
+test('a word an AI app changes in a node leaves the node’s links links in the window, and the window undoes it', async () => {
+  const PRIYA = 'cn000000-0000-4000-a000-000000000002'
+  const LUNCH = 'cn000000-0000-4000-a000-000000000003'
+  const source = `${SOURCE}*** Priya
+${drawer(PRIYA)}*** Lunch with [[id:${PRIYA}][Priya]] on Friday
+${drawer(LUNCH)}`
+  const ws = await launchWith(source, { env: { ALEPH_API_PORT: String(await freePort()) } })
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const on = await turnOn(page)
+    const env = (JSON.parse(on.mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph.env
+    const call = async (name: string, args: object) => {
+      const replies = await mcp(env, [
+        { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai', version: '1' } } },
+        { method: 'notifications/initialized' },
+        { id: 2, method: 'tools/call', params: { name, arguments: args } },
+      ])
+      expect(replies.get(2)?.result?.isError).toBeUndefined()
+      return replies.get(2)?.result?.content[0]?.text ?? ''
+    }
+    const read = async () => (JSON.parse(await call('read_node', { id: LUNCH })) as { text: string }).text
+    const row = page.locator('.app-main .outline-item-row', { hasText: 'with Priya' })
+    await expect(row).toHaveText(/Lunch with Priya on Friday/)
+    await expect(row.locator(`.inline-link[data-link-id="${PRIYA}"]`)).toHaveText('Priya')
+
+    const text = await read()
+    expect(text).toBe(`Lunch with [[id:${PRIYA}][Priya]] on Friday`)
+    await call('edit_node', { id: LUNCH, text: text.replace('Friday', 'Monday') })
+    await expect(row).toHaveText(/Lunch with Priya on Monday/)
+    await expect(row.locator(`.inline-link[data-link-id="${PRIYA}"]`)).toHaveText('Priya')
+    // Sent back as it was read, it adds no step: the one undo takes the word back.
+    await call('edit_node', { id: LUNCH, text: await read() })
+    await page.locator('.block-editor-input', { hasText: 'A row of yours' }).click()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(row).toHaveText(/Lunch with Priya on Friday/)
+    await expect(row.locator(`.inline-link[data-link-id="${PRIYA}"]`)).toHaveText('Priya')
+    expect(await read()).toBe(text)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the API on while another app holds its port says so in Settings, and serves once the port is free', async () => {
   const port = await freePort()
   const other = createServer()

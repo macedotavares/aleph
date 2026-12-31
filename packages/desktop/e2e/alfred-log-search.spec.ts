@@ -133,6 +133,28 @@ ${drawer('00000000-0000-0000-0000-000000000005')}`
 /** The texts of the page's rows, in order. */
 const rowTexts = (page: Page) => page.locator('.app-main .outline-item-row .block-editor-input').allInnerTexts()
 
+test('an Alfred search goes under a row that links to a Searches node, and no second one is made', async () => {
+  const NODE = 'ad000000-0000-4000-a000-000000000011'
+  const LINK = 'ad000000-0000-4000-a000-000000000012'
+  // A row of its own whose text is the link: it has a row under it.
+  const linked = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Searches
+${drawer(NODE)}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}${calendar()}****** [[id:${NODE}][Searches]]
+${drawer(LINK)}******* olive oil
+`
+  await withAlfred(linked, async ({ page }, cache) => {
+    await gotoSection(page, 'Notebook')
+    const { alfred, today } = await connect(page, cache)
+    alfred('tide tables')
+    expect((await today()).map((r) => [r.text, (r.rows ?? []).map((c) => c.text)])).toEqual([
+      ['written today', []],
+      [`[[id:${NODE}][Searches]]`, ['olive oil', 'tide tables']],
+    ])
+  })
+})
+
 test('an Alfred search goes under the Searches row the day’s tag’s Template puts on today, made the day’s own, and no second one is made', async () => {
   await withAlfred(withTemplate(calendar()), async (ws, cache) => {
     const { page } = ws

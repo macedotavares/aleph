@@ -758,3 +758,19 @@ Added 2026-12-12 with #1351 (`docs/plans/continuous-calendar-reach.md`), written
 | CR2 | same | prompt | Pick a day… | DayStream (`FoldLine`) | [DayStream.tsx](../packages/desktop/src/components/DayStream.tsx) | opens the date picker, so it ends in … |
 | CR3 | same | tooltip | Pick one of these days | DayStream (`FoldLine`) | [DayStream.tsx](../packages/desktop/src/components/DayStream.tsx) | a phrase naming the action |
 | CR4 | Calendar › continuous list › its end | prompt | Pick an earlier day… | DayStream (`EndOfDays`) | [DayStream.tsx](../packages/desktop/src/components/DayStream.tsx) | the Inbox's words; "Pick and earlier day…" read as a typo |
+
+## AI apps: the links in a text (#2289)
+
+Added 2026-12-31 with #2289, written against the guide. An AI app’s model reads these; the person sees none of them.
+
+| # | Where in the app | Kind | String | Component | Source | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| LK1 | AI apps · the guide, edit_node’s description | helper | A text you read has its links written whole: [[id:<id>][<label>]] for a node, [[<address>][<label>]] for a web page or a file. Keep each link exactly as it is written when you send the text back with edit_node: a label sent without its link is plain words, and the link is gone. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | In both, since Claude Desktop keeps the guide from its model. |
+| LK2 | AI apps · the guide | helper | In what you tell the person, give the label alone. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Follows LK1, so no link’s syntax reaches the chat. |
+| LK3 | AI apps · read_node’s description | helper | A text is given as edit_node takes it, with each link written whole: [[id:<id>][<label>]] for a node. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) |  |
+| LK4 | AI apps · search’s description | helper | A text has its links written whole, as edit_node takes them. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) |  |
+| LK5 | AI apps · edit_node’s text | helper | One line: the whole text, as read_node gives it, with your change made and each link kept as it is written. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) |  |
+| LK6 | AI apps · add_nodes’ text | helper | Copy a link from a text you read as it is written there. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | After “A link [[id:<id>][<text>]] mentions a node.” |
+| LK7 | AI apps · property_values’ description | helper | A link in a value reads as its label, as a search matches it; read_node gives the value as set_property takes it. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) |  |
+| LK8 | AI apps · set_property’s description | helper | A link in a text value is written as in a node’s text. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) |  |
+| LK9 | AI apps · edit_node with the text the node has | status | text of {id}: as it was | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | The answer of an edit that changes nothing. It adds no step to undo. |
