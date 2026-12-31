@@ -6,14 +6,20 @@ import { expect } from 'vitest'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hostTimeZone, present } from '@aleph/shared'
+import { bucketOf, hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
+import { compactUnwritten } from '../electron/main/org-sync/compact.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import type { WorkspaceTexts } from '../electron/main/org-sync/reload-types.js'
 import { droppedBy, readLocalState } from '../electron/main/local-state.js'
+import { leftOut } from '../electron/main/org-file-state.js'
+import { unwrittenBeside } from '../electron/main/workspace-trash.js'
+import type { DocumentRecord } from '../electron/main/document/folder.js'
 import { followRebuild } from '../electron/main/document/missed-rows.js'
+import { DocumentTriggers } from '../electron/main/document/triggers.js'
+import { dropsAtThisOpen } from '../electron/main/document/unplaced.js'
 import { throughFolder } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { WorkspaceDocument } from '../electron/main/document/document.js'
@@ -144,6 +150,18 @@ export function reopened(d: Device, between: () => void = () => {}): void {
   d.doc.settle()
 }
 
+/** `d` quits and opens again on its kept index: the open drops what its files leave out, as `settleKept` does, the document's triggers installed first (#114). */
+export function restarted(d: Device): void {
+  const saved = renderWorkspace(d.ctx.db)
+  const unwritten = unwrittenBeside(d.ctx.db, leftOut(d.ctx.db, saved.written), renderTrash(d.ctx.db, saved.written))
+  reopened(d, () => {
+    new DocumentTriggers(d.ctx.db).install()
+    compactUnwritten(d.ctx.db, dropsAtThisOpen(d.ctx.db, present(d.dir), unwritten), d.clock.now)
+  })
+  d.doc.changed()
+  settled(d)
+}
+
 /** What `d` wrote reaches its document and its log. */
 export function settled(d: Device): void {
   d.doc.changed()
@@ -196,6 +214,26 @@ export function loadsAsSaved(db: Ctx['db']): string[] {
   } finally {
     loaded.close()
     rmSync(root, { recursive: true, force: true })
+  }
+}
+
+const bucketIn = (d: Device, id: string) => bucketOf(id, d.doc.store.n)
+
+/** `a`'s newest log written again without the records of `held`'s bucket: half of what it wrote. Returns the bringing of the rest. */
+export function halfOnly(a: Device, held: string): () => void {
+  const log = present(a.doc.folder.logs().at(-1))
+  const read = a.doc.folder.readLog(log.path)
+  const back: DocumentRecord[] = read.records.filter(([b]) => b === bucketIn(a, held))
+  expect(back.length).toBeGreaterThan(0)
+  a.doc.folder.removeLog(log.path)
+  a.doc.folder.append(
+    read.records.filter(([b]) => b !== bucketIn(a, held)),
+    a.clock.now,
+    hostTimeZone(),
+    read.seed,
+  )
+  return () => {
+    a.doc.folder.append(back, a.clock.now, hostTimeZone(), null)
   }
 }
 

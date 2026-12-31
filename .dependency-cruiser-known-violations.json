@@ -1094,20 +1094,6 @@
   {
     "type": "dependency",
     "from": "packages/desktop/src/components/settings/StorageSection.tsx",
-    "to": "packages/desktop/src/services/data-version-bridge.ts",
-    "unresolvedTo": "../../services/data-version-bridge.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-not-services"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/desktop/src/components/settings/StorageSection.tsx",
     "to": "packages/desktop/src/services/local-data-service.ts",
     "unresolvedTo": "../../services/local-data-service.js",
     "dependencyTypes": [

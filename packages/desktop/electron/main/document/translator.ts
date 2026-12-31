@@ -31,7 +31,8 @@ import type { BucketStore, Projection } from './store.js'
 import { mergeList, mergeRecord, mergeRows } from './three-way.js'
 import type { DocumentChanges } from './triggers.js'
 import { statement } from '../db/statements.js'
-import { readWaiting } from './waiting.js'
+import { readWaiting, waitingInPlace } from './waiting.js'
+import { readWaitingValues, withWaitingValues } from './waiting-values.js'
 import { KeptLists, type KeptList } from './kept-lists.js'
 import { IndexLists, type IndexListCounts } from './index-lists.js'
 
@@ -177,22 +178,12 @@ function writeFields(m: Loro.LoroMap, fields: ReadonlyMap<string, DocumentField>
  * otherwise take them out of the document on every computer.
  */
 export function withWaiting(cur: readonly DocumentEntry[], target: readonly DocumentEntry[], waits: (b: string) => boolean): DocumentEntry[] {
-  const out = [...target]
-  const has = new Set(out.map((e) => e.b))
-  cur.forEach((e, i) => {
-    if (has.has(e.b) || !waits(e.b)) return
-    let at = 0
-    for (let j = i - 1; j >= 0; j--) {
-      const k = out.findIndex((o) => o.b === present(cur[j]).b)
-      if (k !== -1) {
-        at = k + 1
-        break
-      }
-    }
-    out.splice(at, 0, e)
-    has.add(e.b)
-  })
-  return out
+  return waitingInPlace(
+    cur,
+    target,
+    (e) => e.b,
+    (e) => waits(e.b),
+  )
 }
 
 /**
@@ -686,8 +677,16 @@ export class Translator {
     // what the document holds.
     const records = new Map<string, BlockRecord | null>()
     const projections = new Map<string, Projection | null>()
+    // A holder whose value waits for its block reads with that value, where its record has it (#2128, `waiting-values.ts`).
+    const waits = readWaitingValues(this.store)
+    const held = statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     const readWhole = (id: string): void => {
-      const rec = reader.block(id)
+      const rec = withWaitingValues(
+        reader.block(id),
+        waits.get(id),
+        () => recordIn(docFor(id, 'record'), id),
+        (b) => held.get(b) !== undefined,
+      )
       const was = this.store.projection(id)
       const hash = rec === null ? null : recordHash(rec)
       if ((was?.hash ?? null) === hash) {

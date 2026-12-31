@@ -2,18 +2,21 @@
 // 3, docs/plans/test-audit.md): each channel of the activity log's map that is
 // a write or Aleph's upkeep routes, in `ipc/registry.ts`, to a service the
 // shared walk calls (`test-support/writer-workspace.ts` and its cases in
-// `test-support/scenarios.ts`), or sits on the list below with its reason. A
+// `test-support/scenarios.ts` and `*-scenarios.ts`), or sits on the list below with its reason. A
 // channel added with no step in a walk fails the first case; a channel on the
 // list that a walk has come to call fails the second, so the list only shrinks.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CHANNELS, READ } from './services/activity-channels.js'
 
 const source = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const registry = source('./ipc/registry.ts')
-const walk = source('../../test-support/writer-workspace.ts') + source('../../test-support/scenarios.ts')
+/** The walk's own file and every file of its cases, so a case moved to a file of its own is still read. */
+const SUPPORT = '../../test-support/'
+const CASES = readdirSync(fileURLToPath(new URL(SUPPORT, import.meta.url))).filter((name) => /^(?:[a-z-]+-)?scenarios\.ts$/u.test(name))
+const walk = ['writer-workspace.ts', ...CASES].map((name) => source(`${SUPPORT}${name}`)).join('\n')
 
 /** The text of each handler of the registry, by channel: from its key to the next key. */
 function handlers(): Map<string, string> {
