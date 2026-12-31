@@ -582,10 +582,10 @@ describe('the node’s key for its owner (D23)', () => {
     const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, seq: 9, at: AT + 10 * 60_000 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
     await bea.next('control')
-    // Removed, Bea's computer is refused the room, and hears nothing with the refusal.
+    // Removed, Bea's computer is refused the room, and hears with the refusal only her grant and her removal.
     const removed = await device(beaLaptop)
     removed.send({ type: 'follow', room, control: 0, record: 0 })
-    expect((await removed.drain()).map((m) => m.type)).toEqual(['control', 'error'])
+    expect((await removed.drain()).map((m) => m.type)).toEqual(['control', 'control', 'error'])
     expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
     expect(await removed.drain()).toEqual([])
     expect(await bea.drain()).toEqual([])
