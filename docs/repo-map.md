@@ -14,7 +14,7 @@ Showing 50 of 1160, most imported first.
 - `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 135 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 100 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
@@ -147,9 +147,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2319, most imported first.
+Showing 60 of 2324, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 181 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 182 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 179 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 64 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 19 files
@@ -180,7 +180,9 @@ Showing 60 of 2319, most imported first.
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
+- `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
+- `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 9 files
@@ -191,9 +193,7 @@ Showing 60 of 2319, most imported first.
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `firstLiveFieldHolder` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
-- `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
-- `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
