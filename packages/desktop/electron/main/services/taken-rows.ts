@@ -132,6 +132,7 @@ export const ELSEWHERE = new Set([
   'org_file_state',
   'org_files',
   'org_files_ahead',
+  'org_files_outside',
   'org_preamble',
   'search_fts_paused',
   'workspace_settings',
