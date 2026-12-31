@@ -242,8 +242,13 @@ test("a row's note starts where its text starts, past a task's box", async () =>
         const b = el.getBoundingClientRect()
         return { x: b.x + parseFloat(getComputedStyle(el).paddingLeft), y: b.y }
       })
-      const textBox = present(await text(page, title).boundingBox())
-      expect(Math.abs(box.x - textBox.x), title).toBeLessThan(0.5)
+      // The first letter's box: a task's editor starts under its box, its first line indented past it (#2363).
+      const first = await text(page, title).evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getClientRects()[0]?.left ?? 0
+      })
+      expect(Math.abs(box.x - first), title).toBeLessThan(0.5)
       // And by ink: the note's first letter against the row's, both a T.
       const noteInk = await inkIn(page, { x: box.x - 3, y: box.y, width: 12, height: 14 })
       const rowInk = await textInk(page, text(page, title), 'T')

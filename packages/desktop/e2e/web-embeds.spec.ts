@@ -219,18 +219,24 @@ ${drawer('md300000-0000-4000-a000-000000000013')}`
     await gotoSection(page, 'Notebook')
     const rowWith = (inner: string) => page.locator('.outline-item-row[data-row-key]', { has: page.locator(inner) }).first()
     const left = async (selector: string, row: ReturnType<typeof rowWith>) => present(await row.locator(selector).first().boundingBox()).x
+    // Where the row's text starts: past its box, which its first line is indented by (#2363).
+    const textLeft = (row: ReturnType<typeof rowWith>) =>
+      row
+        .locator('.block-editor-input')
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).textIndent))
 
     await switchPreview(page, pills(page).first(), 'Show preview')
     await expect(page.locator('.web-embed-card')).toHaveCount(1)
     const linkRow = rowWith('.web-embed')
     await expect(linkRow.locator('.task-checkbox')).toHaveCount(1)
-    expect(Math.abs((await left('.web-embed', linkRow)) - (await left('.block-editor-input', linkRow)))).toBeLessThan(0.5)
+    expect(Math.abs((await left('.web-embed', linkRow)) - (await textLeft(linkRow)))).toBeLessThan(0.5)
 
     for (const title of ['see the pic', 'see the pic again']) {
       const row = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title} `) }) }).first()
       await row.locator('.file-chip').click()
       await expect(row.locator('.attachment-image')).toHaveCount(1)
-      expect(Math.abs((await left('.attachment-image', row)) - (await left('.block-editor-input', row))), title).toBeLessThan(0.5)
+      expect(Math.abs((await left('.attachment-image', row)) - (await textLeft(row))), title).toBeLessThan(0.5)
     }
   } finally {
     await ws.close()
