@@ -10,7 +10,7 @@ import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { SHARED_BLOCK_ID, joinFolder, sharedFile, splitText } from '@aleph/org'
+import { SHARED_BLOCK_ID, joinFolder, readUnlinked, readValueFrom, sharedFile, splitText, unlinkedColumn, valueFromColumn } from '@aleph/org'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { type SharedRoom } from '../db/shared-rows.js'
@@ -157,10 +157,28 @@ describe('keptByIndex', () => {
     expect(asked(() => updateBlock(ctx, NOTES, `Notes on [[id:${MAP}][The harbour map]]`, null))).toBe(true)
     expect(asked(() => addPropertyValue(ctx, { id: fieldRowId(NOTES, price), blockId: NOTES, propertyId: price }, 'Book the ferry', FERRY))).toBe(true)
     expect(asked(() => searchNaming(FERRY))).toBe(true)
+    expect(asked(() => trailTo(FERRY))).toBe(true)
+    // A row she sent to the Trash from the node keeps its place under the node's row: dropped, it would have no parent.
+    expect(
+      asked(() => {
+        trashBlock(ctx, MAP)
+      }),
+    ).toBe(true)
     // The node's own links to its rows keep nothing.
     expect(asked(() => undefined)).toBe(false)
   })
 })
+
+/** A trail of Bea's under Notes, from Notes to `target`. */
+function trailTo(target: string): string {
+  const trail = createBlock(ctx, 'Notes to the ferry', null, NOTES, 'a8').block.id
+  db.prepare("INSERT INTO block_trails (block_id, from_id, from_label, to_id, to_label, updated_at) VALUES (?, ?, 'Notes', ?, 'Book the ferry', 0)").run(
+    trail,
+    NOTES,
+    target,
+  )
+  return trail
+}
 
 /** A search row of Bea's under Notes whose query names `target`. */
 function searchNaming(target: string): string {
@@ -224,9 +242,19 @@ describe('keepCopySteps', () => {
     expect(placesOf(TRIP)).toEqual([])
   })
 
-  it('brings a row she sent to the Trash from the node back under the copy’s row', () => {
+  it('brings a row she sent to the Trash from the node back under the copy’s row, its entry’s details naming the copy’s rows', () => {
     trashBlock(ctx, MAP)
+    // What the entry keeps of what its going changed: a mention it made plain text, and the field its node left.
+    const unlinked = unlinkedColumn({ mentions: [{ blockId: BAGS, before: `Pack the bags before [[id:${FERRY}][Book the ferry]]` }], values: [] })
+    const valueFrom = valueFromColumn({ holderId: FERRY, fieldId: price, key: null })
+    db.prepare('UPDATE trash SET unlinked = ?, value_from = ? WHERE block_id = ?').run(unlinked, valueFrom, MAP)
     keep()
+    const details = db.prepare('SELECT unlinked, value_from FROM trash WHERE block_id = ?').get(MAP) as { unlinked: string; value_from: string }
+    expect(readUnlinked(details.unlinked)).toEqual({
+      mentions: [{ blockId: idOf(BAGS), before: `Pack the bags before [[id:${idOf(FERRY)}][Book the ferry]]` }],
+      values: [],
+    })
+    expect(readValueFrom(details.value_from)).toEqual({ holderId: idOf(FERRY), fieldId: price, key: null })
     const back = db.prepare('SELECT block_id FROM trash').pluck().all() as string[]
     expect(back.length).toBe(1)
     const row = present(back[0])
@@ -234,6 +262,51 @@ describe('keepCopySteps', () => {
     expect(row).toBe(MAP)
     restoreBlock(ctx, row)
     expect(getChildren(ctx, idOf(FERRY)).map(({ block }) => [block.id, block.content])).toEqual([[row, 'The harbour map']])
+  })
+
+  it('points a trail of hers that ends at a row of the node at the copy’s row', () => {
+    const trail = trailTo(FERRY)
+    keep()
+    expect(db.prepare('SELECT from_id, to_id FROM block_trails WHERE block_id = ?').get(trail)).toEqual({ from_id: NOTES, to_id: idOf(FERRY) })
+  })
+
+  it('derives every id of the copy, so another computer makes the same one, and none is an id of the shared node’s', () => {
+    pinBlock(ctx, TRIP)
+    trashBlock(ctx, MAP)
+    updateBlock(ctx, NOTES, `Notes on [[id:${FERRY}][Book the ferry]]`, null)
+    const own = (blocks: readonly string[]): string[] =>
+      db
+        .prepare(
+          `SELECT id FROM placements WHERE block_id IN (SELECT value FROM json_each(@b)) OR parent_id IN (SELECT value FROM json_each(@b))
+           UNION SELECT id FROM block_properties WHERE block_id IN (SELECT value FROM json_each(@b))
+           UNION SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT value FROM json_each(@b))`,
+        )
+        .pluck()
+        .all({ b: JSON.stringify(blocks) }) as string[]
+    const old = sharedOf(TRIP)
+    const before = own(old)
+    /** The rows the copy leaves, made from this same start and rolled back, as a second computer of Bea's makes them. */
+    const made = (): Record<string, unknown[]> => {
+      let rows: Record<string, unknown[]> = {}
+      try {
+        db.transaction(() => {
+          keep()
+          rows = baseRows()
+          throw new Error('rolled back')
+        })()
+      } catch {
+        // why: the start stays as it was for the next run.
+      }
+      return rows
+    }
+    const first = made()
+    expect(first['placements']?.length).toBeGreaterThan(0)
+    expect(made()).toEqual(first)
+    keep()
+    const after = own(old.map(idOf))
+    // Every place, field row and value comes back but the node's home under the Shared node.
+    expect(after.length).toBe(before.length - 1)
+    expect(after.filter((id) => before.includes(id))).toEqual([])
   })
 
   it('points a link between two rows inside the node inside the copy', () => {

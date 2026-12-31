@@ -128,10 +128,12 @@ interface Running {
 
 /**
  * Whether a write of this kind can be cancelled: a reload from outside can't,
- * since its files changed already, and a joined node's rows can't, since they
- * land when their owner lets this person in and would only land again.
+ * since its files changed already; a joined node's rows can't, since they
+ * land when their owner lets this person in and would only land again; nor
+ * can the copy kept of a node no longer shared (docs/plans/kept-copy.md),
+ * which the next look at the shared nodes would only start again.
  */
-const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside' && kind !== 'join'
+const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside' && kind !== 'join' && kind !== 'keep'
 
 /** One a session: the line every call waits in, and the runner of a large write. */
 export class WriteLine implements WriteLinePort {

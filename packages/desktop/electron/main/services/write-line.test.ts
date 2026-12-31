@@ -311,18 +311,19 @@ describe('a large write in slices', () => {
   })
 
   // docs/plans/shared-node.md, step 6: nobody here asked for a joined node's rows at that moment, and rolled back they would only land again.
-  it("takes no cancel for a joined node's rows, which block the window as a write of your own does", async () => {
+  // docs/plans/kept-copy.md: the copy kept of a node no longer shared is the same, and the next look at the shared nodes would start it again.
+  it.each(['join', 'keep'] as const)("takes no cancel for a %s write, which blocks the window as a write of your own does", async (kind) => {
     const { db, ctx } = index()
     const { seen, hooks } = hooked()
     const line = new WriteLine(hooks, { sliceMs: 0 })
-    const joined = line.long(db, { ...outlineEditSteps(ctx, making(120)), kind: 'join' }, plain)
+    const joined = line.long(db, { ...outlineEditSteps(ctx, making(120)), kind }, plain)
     expect(db.inTransaction).toBe(true)
     // The line's first write is this one.
     expect(line.cancel(1)).toBe(false)
     await joined
     expect(new Set(seen.progress.map((p) => p.id))).toEqual(new Set([1]))
     expect(underHome(db)).toBe(121)
-    expect(seen.progress.every((p) => p.kind === 'join' && !p.cancellable && p.blocking)).toBe(true)
+    expect(seen.progress.every((p) => p.kind === kind && !p.cancellable && p.blocking)).toBe(true)
     expect(seen.progress.at(-1)).toMatchObject({ ended: true, outcome: 'done' })
   })
 
