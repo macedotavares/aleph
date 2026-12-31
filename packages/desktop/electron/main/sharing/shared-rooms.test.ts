@@ -121,12 +121,12 @@ describe('a shared node’s room in the index', () => {
       const room: SharedRoom = { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: bea.key, theirs: true }
       asSharing(a.ctx.db, () => moveHomeToShared(a.ctx, node, room))
       settled(a)
-      expect(sharedCopyOf(a.ctx.db, node)).toEqual({ room: room.room, owner: bea.key })
+      expect(sharedCopyOf(a.ctx.db, node)).toEqual({ room: room.room, owner: bea.key, ended: false })
 
       // The second computer learns of the node from the document alone: no sharing service told it anything.
       exchange([a, b])
       expect(sharedRoomOf(b.ctx.db, node)).toEqual(room)
-      expect(sharedCopyOf(b.ctx.db, node)).toEqual({ room: room.room, owner: bea.key })
+      expect(sharedCopyOf(b.ctx.db, node)).toEqual({ room: room.room, owner: bea.key, ended: false })
       expect(isTheirs(b.ctx.db, node)).toBe(true)
     })
   })

@@ -181,7 +181,8 @@ export class Endings {
   /**
    * A node the folder's files hold, of which this computer keeps no document, is no longer shared with this person
    * (`join.ts`): its relay refused the room and handed over `controls`, the grants that named them and what ended
-   * their stay. Whether its copy is finished: false leaves the mark, for its room to be asked again at the next
+   * their stay, or, for a node the index marks `ended`, let it follow the room and handed over the log up to their last
+   * ending (`upToEnding`). Whether its copy is finished: false leaves the mark, for its room to be asked again at the next
    * settle, as it must be of a relay that hands over no grant.
    */
   found(id: string, room: PublicKeyHex, controls: readonly HeardControl[]): Promise<boolean> {
@@ -194,6 +195,18 @@ export class Endings {
       this.host.changed()
       return done
     })
+  }
+
+  /**
+   * `node`, which a relay's message is for, or null where the index marks it `ended`: such a node hears nothing more of
+   * its room, and its ending runs now, so a grant that shares it with the person again in the same room never reaches
+   * the controls its copy's ids are read from (backlog #2390). That share waits for their word as a first one does.
+   */
+  live(node: LiveNode | null): LiveNode | null {
+    const ctx = this.host.ctx()
+    if (node === null || ctx === null || !isEnded(ctx.db, node.id)) return node
+    this.ended(node)
+    return null
   }
 
   /** What a settle does of the endings: the copies a mark waits on finished (`finishEnded`), then the nodes another computer made its owner's own let go (`letGo`). */

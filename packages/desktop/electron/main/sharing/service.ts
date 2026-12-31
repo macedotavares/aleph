@@ -323,6 +323,7 @@ export class SharingService {
         ended: (node, room, controls) => {
           void this.endings.found(node, room, controls).then((done) => done || attached.found.delete(room))
         },
+        marked: (node) => isEnded(attached.db, node),
         refused: (room) => {
           inbox.refused(room)
         },
@@ -649,7 +650,7 @@ export class SharingService {
       this.attached?.inbox.granted(event, relay)
       return
     }
-    const node = this.nodeOfRoom(event.room) ?? this.attached?.joins.hear(event) ?? null
+    const node = this.endings.live(this.nodeOfRoom(event.room)) ?? this.attached?.joins.hear(event) ?? null
     node?.hear(event)
   }
 

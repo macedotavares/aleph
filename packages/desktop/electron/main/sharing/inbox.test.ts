@@ -13,6 +13,7 @@ import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-s
 import { setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
+import { againstHeld } from './inbox-reader.js'
 import { keptCopyOf } from './test-endings.js'
 import { acceptRequest, readInbox, requestAt, testInstance, type TestInstance } from './test-instance.js'
 import { EMPTY_WORKSPACE, FERRY, NOTES, TEST_INSTANCE, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
@@ -296,4 +297,21 @@ describe('an invitation in an inbox', () => {
     expect(b.text(FERRY)).toBeUndefined()
     expect(sharedRoomOf(b.db, TRIP)).toEqual(room)
   }, 60_000)
+})
+
+// What an invitation is against the room the index holds its node in (`againstHeld`). The rooms are keys of the test's parties.
+describe('an invitation against the room the index holds', () => {
+  const held = { room: cai.key, owner: ana.key }
+
+  it('is followed unasked for the same room, which the person accepted on another computer', () => {
+    expect(againstHeld({ ...held, ended: false }, cai.key, ana.key)).toBe('accepted')
+  })
+
+  it('waits for the person’s word for the same room of a node the index marks ended, since it was shared again after the ending (#2390)', () => {
+    expect(againstHeld({ ...held, ended: true }, cai.key, ana.key)).toBeNull()
+  })
+
+  it('is a forgery from someone other than the owner, ended or not', () => {
+    for (const ended of [false, true]) expect(againstHeld({ ...held, ended }, bea.key, bea.key)).toBe('forged')
+  })
 })

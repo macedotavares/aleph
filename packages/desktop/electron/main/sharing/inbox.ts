@@ -75,7 +75,9 @@ export class Inbox {
       wait,
       holds: (room) => {
         const node = this.nodeOf(room)
-        return node === null ? null : node.state.stage === 'open' ? 'open' : 'coming'
+        // A node the index marks ended answers no invitation: one that came after the ending waits for the person's word (backlog #2390).
+        if (node === null || this.host.roomOf(node.id)?.ended === true) return null
+        return node.state.stage === 'open' ? 'open' : 'coming'
       },
       roomOf: (node) => this.roomAway(node),
       revive: (invited) => this.take(invited),

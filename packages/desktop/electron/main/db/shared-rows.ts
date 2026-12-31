@@ -222,11 +222,15 @@ export function sharedRoomOf(db: Database, nodeId: string): SharedRoom | null {
 
 /**
  * The room the index holds the shared node `nodeId` in, and its owner where the room's row names one: a computer
- * learns the owner with the room, from the workspace's document. Null where the index holds no room for it.
+ * learns the owner with the room, from the workspace's document. `ended` where the index marks the node ended, whose
+ * room it keeps until the copy is made (`../sharing/manifest.ts`, `markEnded`). Null where the index holds no room for it.
  */
-export function sharedCopyOf(db: Database, nodeId: string): { room: string; owner: string | null } | null {
-  const row = statement(db, 'SELECT room, owner FROM shared_rooms WHERE node_id = ?').get(nodeId) as { room: string; owner: string | null } | undefined
-  return row ?? null
+export function sharedCopyOf(db: Database, nodeId: string): { room: string; owner: string | null; ended: boolean } | null {
+  const row = statement(
+    db,
+    "SELECT r.room, r.owner, EXISTS (SELECT 1 FROM shared_nodes n WHERE n.node_id = r.node_id AND n.state = 'ended') AS ended FROM shared_rooms r WHERE r.node_id = ?",
+  ).get(nodeId) as { room: string; owner: string | null; ended: number } | undefined
+  return row === undefined ? null : { room: row.room, owner: row.owner, ended: row.ended === 1 }
 }
 
 /** The room of the shared node `nodeId` written where the index holds none, or another. Whose the node is may change with it. */

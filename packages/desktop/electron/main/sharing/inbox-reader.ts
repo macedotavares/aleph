@@ -97,10 +97,11 @@ export interface ReaderHost {
 
 const keyOf = (from: PublicKeyHex, room: PublicKeyHex): string => `${from} ${room}`
 
-/** A shared node's room as the index holds it, and its owner where its manifest names one. */
+/** A shared node's room as the index holds it, its owner where its manifest names one, and whether the index marks the node ended. */
 export interface HeldRoom {
   room: PublicKeyHex
   owner: PublicKeyHex | null
+  ended: boolean
 }
 
 /**
@@ -108,11 +109,13 @@ export interface HeldRoom {
  * for that same room, which only the node's key opens: the person said yes on another computer of theirs, whose log
  * brought the room, so it is followed unasked. `forged` for a room someone other than the node's owner opened for its
  * block, since following it would put that person's rows in the node with no word asked. Null for any other, which
- * waits for the person's word as any share does, and where the index holds no room.
+ * waits for the person's word as any share does, and where the index holds no room. Null too for the same room of a
+ * node the index marks ended: the owner shared it with the person again after the ending, and that share waits for
+ * their word once the copy is made, as a first one does (backlog #2390).
  */
 export function againstHeld(held: HeldRoom | null, room: PublicKeyHex, from: PublicKeyHex): 'accepted' | 'forged' | null {
   if (held === null) return null
-  if (held.room === room) return 'accepted'
+  if (held.room === room) return held.ended ? null : 'accepted'
   return held.owner !== null && held.owner !== from ? 'forged' : null
 }
 

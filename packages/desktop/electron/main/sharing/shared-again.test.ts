@@ -2,15 +2,23 @@
 // waited for the other person's answer goes from their computer whole, and one they had opened arrives again as a
 // first share does, a request that they accept, beside the copy they kept, which stays as it is. Over a real relay
 // and an instance that answers from a list. Every person and text is invented.
+//
+// A computer of theirs that keeps the node marked ended through a removal and a new share in the same room makes the
+// copy of the stay that ended, under the ids their other computer gave it, and the new share waits for them (#2390).
 
 import { existsSync } from 'node:fs'
 import { HOME_BLOCK_ID, present } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, bea, beaDesktop, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { sharedRoomOf } from '../db/shared-rows.js'
 import { HANDLERS } from '../ipc/registry.js'
 import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
+import { asSharing } from '../services/shared-guard.js'
+import { moveHomeToShared } from '../services/shared-home.js'
+import { copyIdOf } from './kept-copy-id.js'
+import { markEnded } from './manifest.js'
 import { nodeDir } from './node-store.js'
 import { heldAs, keptCopyOf } from './test-endings.js'
 import { acceptRequest, readInbox, requestAt, testInstance } from './test-instance.js'
@@ -153,5 +161,115 @@ describe('a node Ana shared with Bea’s handle and took back', () => {
     expect(await readInbox(b)).toHaveLength(1)
     expect(await b.service.network({ do: 'decline', room: request.room, from: ana.key })).toEqual({ ok: true })
     expect(await readInbox(b)).toEqual([])
+  }, 30_000)
+})
+
+describe('a node Ana shares with Bea again in its room, while a computer of Bea’s keeps it marked ended', () => {
+  /**
+   * Ana shares the trip plan with Bea, who accepts on her laptop and links to it from a row of her own, so she keeps a
+   * copy when it ends. The room's row as Bea's computers hold it, and the number of the grant that began her stay.
+   */
+  async function acceptedByBea(a: Member, b: Member): Promise<{ held: NonNullable<ReturnType<typeof sharedRoomOf>>; stay: number }> {
+    await shareWithBea(a)
+    expect(await acceptRequest(b, await requestAt(b))).toEqual({ ok: true, node: TRIP })
+    await until('Bea’s index holds the node', () => b.text(FERRY) === 'Book the ferry')
+    createBlock(b.ctx, `Packing: [[id:${TRIP}][Trip plan]]`, null, HOME_BLOCK_ID, positionAfterLast(b.db, HOME_BLOCK_ID))
+    const stay = present(
+      a.service
+        .peek(TRIP)
+        ?.roster()
+        ?.members.find((one) => one.person === bea.key),
+    ).seq
+    return { held: present(sharedRoomOf(b.db, TRIP)), stay }
+  }
+
+  /** Bea's desktop: the folder's files, with the trip plan placed on her home and held as a node Ana shared in `held`, and no document of it. */
+  function desktopOf(held: NonNullable<ReturnType<typeof sharedRoomOf>>, hears?: (message: unknown) => unknown[]): Member {
+    const actor = testActor(bea, beaDesktop, 'Bea Sousa')
+    const d = member({ actor, relay: relay.address, text: TRIP_WORKSPACE, clock: () => Date.now(), roots, instance, ...(hears === undefined ? {} : { hears }) })
+    members.push(d)
+    asSharing(d.db, () => moveHomeToShared(d.ctx, TRIP, held))
+    return d
+  }
+
+  /** Ana takes Bea out, and her relay holds the removal. */
+  async function removeBea(a: Member): Promise<void> {
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until(
+      'the relay took the removal',
+      () =>
+        a.service.peek(TRIP)?.state.pending.length === 0 &&
+        a.service
+          .peek(TRIP)
+          ?.roster()
+          ?.members.every((one) => one.person !== bea.key) === true,
+    )
+  }
+
+  /** `one` made the copy of the stay `stay` and keeps nothing of the node shared, Ana's new share waits for Bea there, and Accept opens it beside the copy. */
+  async function copyThenRequest(one: Member, room: string, stay: number): Promise<void> {
+    const copy = copyIdOf(room, stay, TRIP)
+    await until('the copy of the stay that ended is made', async () => {
+      await one.service.settle()
+      return keptCopyOf(one) === copy
+    })
+    expect(textsUnder(one, copy)).toEqual(['Book the ferry', 'Pack the maps'])
+    const request = await requestAt(one)
+    expect(request).toMatchObject({ node: TRIP, title: 'Trip plan', role: 'edit' })
+    expect(await acceptRequest(one, request)).toEqual({ ok: true, node: TRIP })
+    expect(one.service.peek(TRIP)?.state.stage).toBe('open')
+    expect(one.text(FERRY)).toBe('Book the ferry')
+    expect(textsUnder(one, copy)).toEqual(['Book the ferry', 'Pack the maps'])
+  }
+
+  it('with a relay that hands over no grant, makes the copy the laptop made, and the new share waits for Bea', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    const { held, stay } = await acceptedByBea(a, b)
+    // A relay from before step 3 of the kept copy: a computer whose follow it refuses hears the endings alone, and a member's hears the whole log.
+    let following = false
+    const d = desktopOf(held, (message) => {
+      const { type, control } = message as { type?: string; control?: { purpose?: string } }
+      if (control?.purpose === 'room-open') following = true
+      if (type === 'error') following = false
+      return !following && control?.purpose === 'member-grant' ? [] : [message]
+    })
+    await removeBea(a)
+    await until('the laptop made its copy', () => keptCopyOf(b) === copyIdOf(held.room, stay, TRIP))
+    await d.service.settle()
+    await until('the desktop notes that the log names no stay', () => d.notes.includes('[sharing] keep: no-stay'))
+    expect(heldAs(d)).toEqual({ state: 'ended', role: 'view' })
+    await shareWithBea(a)
+    await copyThenRequest(d, held.room, stay)
+  }, 30_000)
+
+  it('learned from the laptop’s log, makes the copy of the stay that ended when the relay lets it follow the room again', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    const { held, stay } = await acceptedByBea(a, b)
+    const d = desktopOf(held)
+    await removeBea(a)
+    await until('the laptop made its copy', () => keptCopyOf(b) === copyIdOf(held.room, stay, TRIP))
+    // What the laptop's log brings marks the node (`unshare` in `../document/adopt-shared.ts`). The copy's rows are left
+    // out here, so the desktop makes them itself, under the same ids.
+    markEnded(d.db, TRIP)
+    expect(heldAs(d)).toEqual({ state: 'ended', role: 'view' })
+    await shareWithBea(a)
+    await copyThenRequest(d, held.room, stay)
+  }, 30_000)
+
+  it('live on a computer away from the relay that learns of the removal from the log, makes the copy once the relay is back', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    const { held, stay } = await acceptedByBea(a, b)
+    b.offline()
+    await removeBea(a)
+    // What the log of her other computer brings, while the laptop can't reach the relay.
+    markEnded(b.db, TRIP)
+    expect(b.service.peek(TRIP)?.state.stage).toBe('open')
+    await shareWithBea(a)
+    b.online()
+    // No settle runs until the relay's log reached the laptop: the node is let go, or it heard Ana's new grant.
+    const regranted = (): boolean =>
+      b.service.peek(TRIP)?.state.controls.some(({ control }) => 'purpose' in control && control.purpose === 'member-grant' && control.seq > stay) === true
+    await until('the relay’s log reached the laptop', () => b.service.peek(TRIP) === null || regranted())
+    await copyThenRequest(b, held.room, stay)
   }, 30_000)
 })
