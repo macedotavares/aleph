@@ -32,6 +32,15 @@ export function formulaNameOf(content: string, options: ReturnType<typeof useFor
   return formulaRowShown(content, NOTHING, options).name
 }
 
+/** The row at rest as plain text, for a name cut to one line: `Total = 8.15`, or the value alone; an error's token; `…` while pending. */
+export function formulaRestText(content: string, kept: KeptFormula | undefined, options: ReturnType<typeof useFormulaOptions>): string {
+  const pending = kept === undefined || 'pending' in kept
+  const { name, shown } = formulaRowShown(content, pending ? NOTHING : kept.value, options)
+  const value = pending ? '…' : (shown.error?.code ?? shown.text)
+  if (name === null) return value
+  return `${name} ${shown.error === undefined ? '= ' : ''}${value}`
+}
+
 /**
  * The row at rest: its name, then its value, or the value alone; an error's
  * token and its words; `…` while pending. A press puts the caret at the end
