@@ -13,15 +13,21 @@
 // (`ref_block_id`); a row made at it (`made_at`); a trail's two ends; what a Trash entry of theirs keeps of what its
 // going changed; a place or a pin of it, and a row of theirs placed under it (rows they sent to the Trash, clones of
 // their own nodes). Every id the copy's rows take is derived from the old one, a place's and a value's too.
+//
+// A row of another shared node is no note of the person's: what it says reaches everyone in that node, whoever wrote
+// it. So an ending leaves its list, text, fields and trails as they are, naming the node that ended (backlog #2397).
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, newBlockId } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { quoteIdent } from '../db/sql.js'
 import { statement } from '../db/statements.js'
+import { settleSharedAt } from '../org-sync/shared-blocks.js'
 import type { Ctx } from './context.js'
 import { fileIfOrphaned, fileUnplacedRows, liveAmong, reconcileLibraryFiling } from './library-filing.js'
 import { fieldRowId } from './tag-fields.js'
+import { stripOrgLinks } from './org-links.js'
+import { settleTrashHeld } from './trash-held.js'
 import { deleteTaken, insertTaken, readTaken, type Row, type TakenRows } from './taken-rows.js'
 
 /** The rows a slice of the write takes before it may pause. */
@@ -35,11 +41,31 @@ function blocksOf(db: Database, node: string): string[] {
   return statement(db, 'SELECT block_id FROM shared_blocks WHERE node_id = ?', { pluck: true }).all(node) as string[]
 }
 
+/**
+ * The rows of every other shared node than `node`, which an ending leaves as they are: the rows its file writes, and
+ * those sent to the Trash from a place in it, with what hangs under them, which a restore puts back there. A row filed
+ * in the Library is its person's own wherever it stands (docs/plans/network.md, rule 9).
+ */
+function rowsOfOthers(db: Database, node: string): string[] {
+  return statement(
+    db,
+    `WITH RECURSIVE theirs(id) AS (
+       SELECT block_id FROM shared_blocks WHERE node_id != @node
+       UNION SELECT p.block_id FROM theirs JOIN placements p ON p.parent_id = theirs.id JOIN trash t ON t.block_id = p.block_id
+        WHERE p.id = (SELECT q.id FROM placements q WHERE q.block_id = p.block_id ORDER BY q.created_at, q.rowid LIMIT 1)
+          AND NOT EXISTS (SELECT 1 FROM placements f WHERE f.block_id = p.block_id AND f.parent_id = @library)
+       UNION SELECT t.block_id FROM theirs JOIN block_properties bp ON bp.block_id = theirs.id
+         JOIN block_property_values v ON v.property_id = bp.id JOIN trash t ON t.block_id = v.ref_block_id AND t.root_id IS NOT NULL)
+     SELECT id FROM theirs`,
+    { pluck: true },
+  ).all({ node, library: LIBRARY_BLOCK_ID }) as string[]
+}
+
 /** Placements of the person's own around the node, read before its rows go, and the Trash's rows among its blocks. */
 interface Around {
   /** A row outside the node under one of its rows: one they sent to the Trash, a clone of a node of theirs. */
   below: Row[]
-  /** A place of one of its rows under a row outside it: their places, their pins. */
+  /** A place of one of its rows under a row of their own: their places, their pins. */
   above: Row[]
   trash: Row[]
 }
@@ -94,20 +120,22 @@ export function* keepCopySteps(ctx: Ctx, node: string, idOf: (id: string) => str
   const map = new Map(blocks.map((id) => [id, idOf(id)]))
   const ids = JSON.stringify(blocks)
   const taken = rows ? readTaken(db, node, blocks) : null
-  const around = readAround(db, ids)
-  const fields = pointNotes(db, ids, rewriterOf(map))
+  const others = rowsOfOthers(db, node)
+  const apart = JSON.stringify([...blocks, ...others])
+  const around = readAround(db, ids, apart)
+  const fields = pointNotes(db, ids, apart, rewriterOf(map))
   // Every row the copy makes takes an id derived from its old one: a block's, a place's, a field's and a value's.
   const rewrite = rewriterOf(new Map([...map, ...ownIdsOf([...(taken?.tables ?? []), ['placements', [...around.above, ...around.below]]], map, idOf)]))
   const progress = { done: 0, step: rows ? 0.5 : 1 }
   yield* dropSteps(db, node, blocks, progress)
-  if (taken !== null) yield* insertSteps(db, taken, rewrite, progress)
+  if (taken !== null) yield* insertSteps(db, taken, new Set([SHARED_BLOCK_ID, ...others]), rewrite, progress)
   placeAround(db, around, rewrite)
   // A field's node is pointed at the copy once the copy's row is there to hold it: the delete set it null.
   const holds = statement(db, 'UPDATE block_property_values SET ref_block_id = ? WHERE id = ?')
   for (const [value, ref] of fields) holds.run(map.get(ref) ?? ref, value)
   fileCopy(ctx, map.get(node) ?? node)
   ctx.requestOrgSync()
-  checkCopy(db, ids, rows ? [...map.values()] : null)
+  checkCopy(db, ids, JSON.stringify(rowsOfOthers(db, node)), rows ? [...map.values()] : null)
 }
 
 /**
@@ -139,6 +167,7 @@ interface Progress {
 
 /** The node's rows deleted 500 at a time with what they own, then its Trash rows and its room. */
 function* dropSteps(db: Database, node: string, blocks: readonly string[], progress: Progress): Generator<number, void, void> {
+  keepNamed(db, JSON.stringify(blocks), JSON.stringify(rowsOfOthers(db, node)))
   for (let from = 0; from < blocks.length; from += EVERY) {
     const slice = blocks.slice(from, from + EVERY)
     deleteTaken(db, slice)
@@ -148,6 +177,31 @@ function* dropSteps(db: Database, node: string, blocks: readonly string[], progr
   statement(db, `DELETE FROM trash WHERE block_id ${IN}`).run(JSON.stringify(blocks))
   statement(db, 'DELETE FROM shared_nodes WHERE node_id = ?').run(node)
   statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(node)
+}
+
+/**
+ * The fields of another shared node's rows that hold a row of the node as their node, which its delete would empty:
+ * each holds the line `[[id:…]]` in a block of its own, as a load reads a value whose node is nowhere
+ * (`../org-sync/bare-value-links.ts`). The field still names the node, and reads as any link to one they can't open.
+ */
+function keepNamed(db: Database, ids: string, others: string): void {
+  const held = statement(
+    db,
+    `SELECT v.id, v.ref_block_id, bp.block_id, b.created_at FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+       JOIN blocks b ON b.id = bp.block_id
+      WHERE v.ref_block_id ${IN} AND bp.block_id ${IN}`,
+  )
+    .raw()
+    .all(ids, others) as Array<[string, string, string, number]>
+  for (const [value, ref, holder, at] of held) {
+    const block = newBlockId(at)
+    const line = `[[id:${ref}]]`
+    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(block, line, at, at)
+    statement(db, 'UPDATE block_property_values SET value = ?, ref_block_id = ? WHERE id = ?').run(stripOrgLinks(line), block, value)
+    settleSharedAt(db, block, [holder])
+  }
+  // A field of a row in the Trash: its new block is the Trash's with it.
+  if (held.length > 0) settleTrashHeld(db)
 }
 
 /** The tables whose rows have an id of their own beside their block's. */
@@ -173,12 +227,12 @@ function ownIdsOf(tables: ReadonlyArray<readonly [string, Row[]]>, map: Readonly
   return out
 }
 
-/** The rows read, each table's in its order, rewritten and inserted 500 at a time; the node's home under the Shared node left out. */
-function* insertSteps(db: Database, taken: TakenRows, rewrite: Rewrite, progress: Progress): Generator<number, void, void> {
+/** The rows read, each table's in its order, rewritten and inserted 500 at a time; the places under a row of `not` left out: the node's home, and the lists of other shared nodes. */
+function* insertSteps(db: Database, taken: TakenRows, not: ReadonlySet<unknown>, rewrite: Rewrite, progress: Progress): Generator<number, void, void> {
   const root = rewrite.id(taken.root)
   let since = 0
   for (const [table, rows] of taken.tables) {
-    const kept = table === 'placements' ? rows.filter((row) => row['parent_id'] !== SHARED_BLOCK_ID) : rows
+    const kept = table === 'placements' ? rows.filter((row) => !not.has(row['parent_id'])) : rows
     for (let from = 0; from < kept.length; from += EVERY) {
       const slice = kept.slice(from, from + EVERY).map(rewrite.row)
       insertTaken(db, { root, tables: [[table, slice]] })
@@ -192,12 +246,12 @@ function* insertSteps(db: Database, taken: TakenRows, rewrite: Rewrite, progress
 }
 
 /** What `keepCopySteps` reads around the node before its rows go. */
-function readAround(db: Database, ids: string): Around {
+function readAround(db: Database, ids: string, apart: string): Around {
   return {
     below: statement(db, `SELECT * FROM placements WHERE parent_id ${IN} AND block_id NOT ${IN} ORDER BY rowid`).all(ids, ids) as Row[],
     above: statement(db, `SELECT * FROM placements WHERE block_id ${IN} AND parent_id NOT ${IN} AND parent_id != ? ORDER BY rowid`).all(
       ids,
-      ids,
+      apart,
       SHARED_BLOCK_ID,
     ) as Row[],
     trash: statement(db, `SELECT * FROM trash WHERE block_id ${IN} ORDER BY rowid`).all(ids) as Row[],
@@ -210,37 +264,37 @@ function readAround(db: Database, ids: string): Around {
  * link to a row of the node, and the rows made at one. The fields that hold a row of the node as their node, by
  * value id, with the row each holds: the caller points them once the copy's rows are there.
  */
-function pointNotes(db: Database, ids: string, rewrite: Rewrite): Map<string, string> {
+function pointNotes(db: Database, ids: string, apart: string, rewrite: Rewrite): Map<string, string> {
   const linking = statement(db, `SELECT DISTINCT source_id FROM block_links WHERE target ${IN} AND source_kind = ? AND source_id NOT ${IN}`, { pluck: true })
-  const texts = linking.all(ids, 'block', ids) as string[]
+  const texts = linking.all(ids, 'block', apart) as string[]
   rewriteColumn(db, { table: 'blocks', column: 'content', key: 'id' }, texts, rewrite)
   rewriteColumn(db, { table: 'built_rows', column: 'typed', key: 'block_id' }, texts, rewrite)
-  const queries = linking.all(ids, 'query', ids) as string[]
+  const queries = linking.all(ids, 'query', apart) as string[]
   rewriteColumn(db, { table: 'block_search_queries', column: 'query_json', key: 'block_id' }, queries, rewrite)
   const outsideValue = `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id NOT ${IN}`
   const values = statement(
     db,
     `SELECT DISTINCT v.id FROM block_links l JOIN block_property_values v ON v.id = l.source_id ${outsideValue} AND l.target ${IN} AND l.source_kind = 'value'`,
     { pluck: true },
-  ).all(ids, ids) as string[]
+  ).all(apart, ids) as string[]
   rewriteColumn(db, { table: 'block_property_values', column: 'value', key: 'id' }, values, rewrite)
   const made = statement(db, 'UPDATE blocks SET made_at = ? WHERE id = ?')
-  const madeAt = statement(db, `SELECT id, made_at FROM blocks WHERE made_at ${IN} AND id NOT ${IN}`).raw().all(ids, ids) as Array<[string, string]>
+  const madeAt = statement(db, `SELECT id, made_at FROM blocks WHERE made_at ${IN} AND id NOT ${IN}`).raw().all(ids, apart) as Array<[string, string]>
   for (const [id, at] of madeAt) made.run(rewrite.id(at), id)
   // A trail's two ends, and what a Trash entry of theirs keeps of what its going changed (`trash.unlinked`, `value_from`).
   const trail = statement(db, 'UPDATE block_trails SET from_id = ?, to_id = ? WHERE block_id = ?')
   const trails = statement(db, `SELECT block_id, from_id, to_id FROM block_trails WHERE (from_id ${IN} OR to_id ${IN}) AND block_id NOT ${IN}`)
     .raw()
-    .all(ids, ids, ids) as Array<[string, string | null, string | null]>
+    .all(ids, ids, apart) as Array<[string, string | null, string | null]>
   for (const [id, from, to] of trails) trail.run(from === null ? null : rewrite.id(from), to === null ? null : rewrite.id(to), id)
   const entries = statement(db, `SELECT block_id FROM trash WHERE (unlinked IS NOT NULL OR value_from IS NOT NULL) AND block_id NOT ${IN}`, {
     pluck: true,
-  }).all(ids) as string[]
+  }).all(apart) as string[]
   rewriteColumn(db, { table: 'trash', column: 'unlinked', key: 'block_id' }, entries, rewrite)
   rewriteColumn(db, { table: 'trash', column: 'value_from', key: 'block_id' }, entries, rewrite)
   const fields = statement(db, `SELECT v.id, v.ref_block_id FROM block_property_values v ${outsideValue} AND v.ref_block_id ${IN}`)
     .raw()
-    .all(ids, ids) as Array<[string, string]>
+    .all(apart, ids) as Array<[string, string]>
   return new Map(fields)
 }
 
@@ -281,15 +335,16 @@ function placeAround(db: Database, around: Around, rewrite: Rewrite): void {
   }
 }
 
-/** Throws when a row, a place, a link or a trail of the index still names a block of the node, or when the copy's rows `made` are not all in the index. */
-function checkCopy(db: Database, ids: string, made: readonly string[] | null): void {
+/** Throws when a row, a place, or a link or a trail of the person's own still names a block of the node, or when the copy's rows `made` are not all in the index. */
+function checkCopy(db: Database, ids: string, others: string, made: readonly string[] | null): void {
   const left = statement(
     db,
     `SELECT EXISTS (SELECT 1 FROM blocks WHERE id ${IN}) OR EXISTS (SELECT 1 FROM placements WHERE block_id ${IN})
-         OR EXISTS (SELECT 1 FROM placements WHERE parent_id ${IN}) OR EXISTS (SELECT 1 FROM block_links WHERE target ${IN})
-         OR EXISTS (SELECT 1 FROM block_trails WHERE from_id ${IN} OR to_id ${IN})`,
+         OR EXISTS (SELECT 1 FROM placements WHERE parent_id ${IN}) OR EXISTS (SELECT 1 FROM block_links l WHERE l.target ${IN} AND l.source_id NOT ${IN}
+           AND NOT EXISTS (SELECT 1 FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.id = l.source_id AND bp.block_id ${IN}))
+         OR EXISTS (SELECT 1 FROM block_trails WHERE (from_id ${IN} OR to_id ${IN}) AND block_id NOT ${IN})`,
     { pluck: true },
-  ).get(ids, ids, ids, ids, ids, ids)
+  ).get(ids, ids, ids, ids, others, others, ids, ids, others)
   if (left === 1) throw new Error('The kept copy left a row naming the shared node.')
   if (made === null) return
   const count = statement(db, `SELECT COUNT(*) FROM blocks WHERE id ${IN}`, { pluck: true }).get(JSON.stringify(made)) as number
