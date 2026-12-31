@@ -37,7 +37,9 @@ export function morphText(el: Element): MorphText {
   range.selectNodeContents(text)
   const glyphs = range.getBoundingClientRect()
   const box = glyphs.width > 0 ? glyphs : text.getBoundingClientRect()
-  return { x: box.left, y: box.top, fontSize: parseFloat(getComputedStyle(text).fontSize) }
+  // The first line's start: a title beside an icon flows inline, its later lines reaching further left (#2221).
+  const first = glyphs.width > 0 ? range.getClientRects()[0] : undefined
+  return { x: first?.left ?? box.left, y: box.top, fontSize: parseFloat(getComputedStyle(text).fontSize) }
 }
 
 // Long enough for the hoist's own fetches (breadcrumbs, the children
