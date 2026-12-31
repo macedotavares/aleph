@@ -82,6 +82,14 @@ describe('unlinked mentions', () => {
       expect(getUnlinkedMentions(ctx, FIELD, 50, 0)).toEqual({ entries: [], total: 0 })
     })
   })
+
+  // A page whose block a change just took out of the index reads again: its References come back empty, and so must
+  // this list, or the window keeps both old lists (a node no longer shared, gone from the index with its places).
+  it('list none for a block the index no longer holds', () => {
+    withCtx((ctx) => {
+      expect(getUnlinkedMentions(ctx, '019b5a10-0000-7000-8000-00000000dead', 50, 0)).toEqual({ entries: [], total: 0 })
+    })
+  })
 })
 
 describe('a pause reads unlinked mentions again', () => {
