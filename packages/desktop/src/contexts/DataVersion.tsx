@@ -14,10 +14,11 @@ import { forgetMadeUnder } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
-import { fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, listsMoved, tickedAway, NO_HELD, readsFor, readsOf, runAt, sameHeld, windowsOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
+import { fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, listsMoved, tickedAway, NO_HELD, readsFor, runAt, sameHeld, windowsOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
 import { landViewed, placedAgain } from '../lib/viewed-landing.js'
 import { heldRows, type HeldAt } from '../services/held-rows.js'
 import { historyStore } from '../services/history/history-store.js'
+import { ListReads, readOf, readsOfList, type ListOptions } from '../lib/list-reads.js'
 
 /**
  * `afterNotify` runs right after the topics are notified, before React paints
@@ -67,32 +68,13 @@ type FetchWindows = (reads: ChildrenWindowRead[]) => Promise<ListWindow[]>
 /** Each block's row under each parent, alone; null for one no longer there. */
 type FetchRows = (pairs: Array<[parentId: string, blockId: string]>) => Promise<Array<BlockWithPlacement | null>>
 
-/**
- * How a list is read: the Library's orphans alone (its filter,
- * `LibraryFilter`), or every row of it, for a reader that draws from the
- * whole list (the field definitions' pickers).
- */
-export interface ListOptions {
-  orphansOnly?: boolean
-  whole?: boolean
-  /** The list the rows show under on screen: its own, or the filtered list above it, which wins where a list shows twice (docs/plans/view-filter.md). */
-  within?: string
-}
+export type { ListOptions } from '../lib/list-reads.js'
 
 /** Rows read around a row wanted on screen in a long list (`readAround`): a screen and margins. */
 const READ_AROUND = 200
 
 /** What a read around a wanted row found (`readAround`). */
 export type RowAround = 'held' | 'landed' | 'absent' | 'moving'
-
-/** Rows asked of a list read whole: past any list's length. */
-const WHOLE_LIST = Number.MAX_SAFE_INTEGER
-
-/** The reads that bring a list up to date, as its options read it. */
-function readsOfList(key: string, held: HeldList | undefined, opts: ListOptions): ChildrenWindowRead[] {
-  const reads: WindowRead[] = opts.whole === true ? [{ at: { index: 0 }, count: WHOLE_LIST }] : readsOf(held ?? NO_HELD, LIST_FIRST_WINDOW)
-  return reads.map((r) => ({ parentId: parentOfKey(key), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) }))
-}
 
 interface DataVersionContextValue {
   /** Subscribe to a specific topic. Returns the current version for that topic. */
@@ -292,11 +274,6 @@ const CHILDREN_PREFIX = 'children:'
  * rows below along (`CollapsibleBody`).
  */
 export const ROW_TRAVEL_TOPIC = 'row-travel'
-
-/** Topic key of a children list: the parent's id, or `null` for the roots. */
-function parentOfKey(key: string): string | null {
-  return key === 'null' ? null : key
-}
 
 interface Stash {
   held: HeldList
@@ -505,23 +482,9 @@ export function DataVersionProvider({
   // Rows a prime brings, fading in when the primed list mounts them.
   const primedArrivals = useRef(new Set<string>())
   const bumpCount = useRef(0)
-  // How each list on screen is read: the options its registrations ask,
-  // each counted, a whole read winning over a window, which it holds.
-  const optRegs = useRef(new Map<string, Map<number, ListOptions>>())
-  const optsOf = useCallback((key: string): ListOptions => {
-    const regs = optRegs.current.get(key)
-    if (regs === undefined) return {}
-    let whole = false
-    let orphansOnly = false
-    let within: string | undefined
-    for (const o of regs.values()) {
-      if (o.whole === true) whole = true
-      if (o.orphansOnly === true) orphansOnly = true
-      if (o.within !== undefined && (within === undefined || o.within !== key)) within = o.within
-    }
-    return { ...(whole ? { whole } : {}), ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within } : {}) }
-  }, [])
-  const regCount = useRef(0)
+  // How each list on screen is read: the options its registrations ask (`lib/list-reads.ts`).
+  const readOpts = useRef(new ListReads())
+  const optsOf = useCallback((key: string): ListOptions => readOpts.current.optsOf(key), [])
   // The positions each list's view hides, by the list's key, as its reads
   // bring them (`ListWindow.hidden`): a read that reaches the whole list
   // replaces what was held, one of part of it adds to it. More than the list
@@ -1148,10 +1111,7 @@ export function DataVersionProvider({
   const registerChildrenList = useCallback((parentKey: string, options?: ListOptions) => {
     const counts = mountedLists.current
     counts.set(parentKey, (counts.get(parentKey) ?? 0) + 1)
-    const reg = ++regCount.current
-    let regs = optRegs.current.get(parentKey)
-    if (regs === undefined) optRegs.current.set(parentKey, (regs = new Map()))
-    regs.set(reg, options ?? {})
+    const unregister = readOpts.current.register(parentKey, options ?? {})
     // A row an edit opens inside its step: its rows come with the edit's
     // landing, in its commit, where a read of its own landed them a commit
     // ahead (a closed row reads no list until it opens, EA6).
@@ -1161,9 +1121,7 @@ export function DataVersionProvider({
       refreshing.current.set(parentKey, (refreshing.current.get(parentKey) ?? 0) + 1)
     }
     return () => {
-      const own = optRegs.current.get(parentKey)
-      own?.delete(reg)
-      if (own?.size === 0) optRegs.current.delete(parentKey)
+      unregister()
       const n = (counts.get(parentKey) ?? 1) - 1
       if (n <= 0) {
         counts.delete(parentKey)
@@ -1562,7 +1520,7 @@ export function DataVersionProvider({
     if (landing?.kind === 'bump' && landing.version === version && landing.held.rows.some((row) => row.block.id === blockId)) return 'held'
     const opts = optsOf(parentKey)
     const [window] = await fetchRef.current([
-      { parentId: parentOfKey(parentKey), at: { around: blockId, index: 0, block: true }, count: READ_AROUND, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) },
+      readOf(parentKey, { around: blockId, index: 0, block: true }, READ_AROUND, opts),
     ])
     if (!window?.rows.some((row) => row.block.id === blockId)) return 'absent'
     // The list changed meanwhile, or since the window read it (a row an Enter made, before its change set lands):
@@ -1594,7 +1552,7 @@ export function DataVersionProvider({
         if (reads.length > 0) {
           const opts = optsOf(parentKey)
           const windows = await fetchRef.current(
-            reads.map((r) => ({ parentId: parentOfKey(parentKey), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) })),
+            reads.map((r) => readOf(parentKey, r.at, r.count, opts)),
           )
           // The list moved while it read, or an edit made at the key
           // touched it: the landing that follows reads it where it stands.
