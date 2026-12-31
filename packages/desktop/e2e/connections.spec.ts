@@ -7,17 +7,20 @@
 // shows (docs/plans/mcp-guide.md). Settings sets Aleph up in Claude Desktop's
 // settings file with one press, in a stand-in folder the spec makes, never the
 // real one, and says when Claude's command has called (docs/plans/claude-desktop-setup.md).
+// The row names each state in a tag beside its label (backlog #2302): its ink
+// centred on the label's line and its words readable on its fill, read from
+// the pixels in both themes, on a 2× screen and a 1×.
 
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
-import type { ConnectionsState } from '@aleph/shared'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { present, type ConnectionsState } from '@aleph/shared'
 import { TOOLS } from '../electron/main/services/connection-tools.js'
 import { gotoSection, launchWith } from './workspace.js'
-import { elementInk, textInk } from './ink.js'
+import { centreBelow, elementInk, mainColour, textInk, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const SOURCE = `* Root
@@ -333,7 +336,7 @@ test('Settings sets Aleph up in Claude Desktop with one press, says when Claude�
     )
     expect((replies.get(2)?.result?.tools ?? []).length).toBeGreaterThan(10)
     await toFront()
-    await expect(row).toContainText(/^Claude DesktopClaude is connected, and last reached Aleph at \d\d:\d\d\.$/)
+    await expect(row).toContainText(/^Claude DesktopConnectedClaude is connected, and last reached Aleph at \d\d:\d\d\.$/)
     await shot('claude-desktop-connected.png')
 
     // Out of date: the token in the file isn't Aleph's. The trash icon's ink is centred on the Update button's capital, both themes.
@@ -383,3 +386,127 @@ test('Settings sets Aleph up in Claude Desktop with one press, says when Claude�
     rmSync(claude, { recursive: true, force: true })
   }
 })
+
+/** WCAG's contrast between two colours, 1 to 21. */
+function contrast(a: Rgb, b: Rgb): number {
+  const luminance = ([r, g, bl]: Rgb): number => {
+    const [x, y, z] = [r, g, bl].map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number]
+    return 0.2126 * x + 0.7152 * y + 0.0722 * z
+  }
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number]
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+/** The colour `el`'s words are set in, as the canvas draws it, whatever form the style gives it. */
+const textColour = (el: Locator): Promise<Rgb> =>
+  el.evaluate((node) => {
+    const g = new OffscreenCanvas(1, 1).getContext('2d')
+    if (g === null) throw new Error('no 2d context')
+    g.fillStyle = getComputedStyle(node).color
+    g.fillRect(0, 0, 1, 1)
+    const [r = 0, gr = 0, b = 0] = g.getImageData(0, 0, 1, 1).data
+    return [r, gr, b] as const
+  })
+
+for (const scale of [2, 1]) {
+  test(`the Claude Desktop row names its state in a tag of one of four tones, on a ${scale}× screen`, async () => {
+    const claude = mkdtempSync(join(tmpdir(), 'aleph-e2e-claude-'))
+    const file = join(claude, 'claude_desktop_config.json')
+    writeFileSync(file, CLAUDE_SETTINGS)
+    const ws = await launchWith(SOURCE, {
+      env: { ALEPH_API_PORT: String(await freePort()), ALEPH_CLAUDE_DESKTOP_DIR: claude },
+      switches: [`--force-device-scale-factor=${scale}`],
+    })
+    let page = ws.page
+    const shots = process.env['E2E_SHOTS'] ?? test.info().outputDir
+    mkdirSync(shots, { recursive: true })
+    const row = () => page.locator('.settings-item', { has: page.locator('.settings-item-label', { hasText: /^Claude Desktop$/ }) })
+    const tag = () => row().locator('.settings-status')
+    const toFront = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    /** Settings › Connections, the pane at its narrowest. */
+    const openConnections = async () => {
+      await gotoSection(page, 'Notebook')
+      await page.keyboard.press('ControlOrMeta+,')
+      await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Connections' }).click()
+      await page.locator('.settings-pane').evaluate((el) => {
+        ;(el as HTMLElement).style.width = '520px'
+        ;(el as HTMLElement).style.height = '700px'
+      })
+      expect(await page.evaluate(() => window.devicePixelRatio)).toBe(scale)
+    }
+    /** The row says `label` in `tone`; then, in both themes, where the tag's ink stands and how its words read on its fill. */
+    const says = async (label: string, tone: 'success' | 'warning' | 'danger' | 'muted') => {
+      await expect(tag()).toHaveText(label)
+      await expect(tag()).toHaveClass(new RegExp(`\\bchip--${tone}\\b`))
+      await expect(tag()).toHaveCount(1)
+      for (const theme of ['light', 'dark'] as const) {
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t)
+        }, theme)
+        await page.mouse.move(0, 0)
+        await page.waitForTimeout(250)
+        const name = await textInk(page, row().locator('.settings-item-label'), 'D')
+        const word = await textInk(page, tag(), label.charAt(0))
+        const below = centreBelow(word, name)
+        const box = present(await tag().boundingBox())
+        const fill = await mainColour(page, { x: box.x + 2, y: box.y + 2, width: box.width - 4, height: box.height - 4 })
+        const ratio = contrast(await textColour(tag()), fill)
+        console.log(`"${label}" ${scale}× ${theme}: ${below.toFixed(2)}px below the label's centre, ${ratio.toFixed(2)}:1 on its fill`)
+        expect(Math.abs(below), `${label}, ${theme}: the tag against the label's line`).toBeLessThanOrEqual(0.75)
+        expect(ratio, `${label}, ${theme}: the tag's words on its fill`).toBeGreaterThanOrEqual(4.5)
+        const slug = label.toLowerCase().replace(/[^a-z]+/g, '-')
+        await page.locator('.settings-pane').screenshot({ path: join(shots, `2302-${slug}-${theme}-${scale}x.png`) })
+      }
+      await page.evaluate(() => {
+        document.documentElement.removeAttribute('data-theme')
+      })
+    }
+    try {
+      await openConnections()
+      await page.getByRole('switch', { name: 'Let AI apps connect' }).click()
+      // Before Set up the button says it, so there is no tag.
+      await expect(row().getByRole('button', { name: 'Set up', exact: true })).toBeVisible()
+      await expect(tag()).toHaveCount(0)
+
+      await row().getByRole('button', { name: 'Set up', exact: true }).click()
+      await says('Restart Claude', 'warning')
+      const written = JSON.parse(readFileSync(file, 'utf8')) as { mcpServers: Record<string, ClaudeEntry> }
+      const entry = present(written.mcpServers['aleph-dev'])
+
+      // Aleph opened again, Claude not heard from yet.
+      page = await ws.relaunch()
+      await openConnections()
+      await says('Waiting for Claude', 'warning')
+
+      // Claude's command calls, as the entry says.
+      await mcp(entry.env, [{ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai', version: '1' } } }], {
+        command: entry.command,
+        args: entry.args,
+      })
+      await toFront()
+      await says('Connected', 'success')
+
+      // The connection off, the entry still in Claude's file.
+      await page.getByRole('switch', { name: 'Let AI apps connect' }).click()
+      await says('Off', 'muted')
+      await page.getByRole('switch', { name: 'Let AI apps connect' }).click()
+
+      const whole = readFileSync(file, 'utf8')
+      writeFileSync(file, whole.replace(entry.env['ALEPH_TOKEN'] ?? '', 'an-old-token'))
+      await toFront()
+      await says('Needs update', 'warning')
+
+      writeFileSync(file, CLAUDE_SETTINGS)
+      await toFront()
+      await says('Removed', 'warning')
+
+      writeFileSync(file, '{ "mcpServers": ')
+      await toFront()
+      await says('Can’t open settings', 'danger')
+      expect(readFileSync(file, 'utf8')).toBe('{ "mcpServers": ')
+    } finally {
+      await ws.close()
+      rmSync(claude, { recursive: true, force: true })
+    }
+  })
+}

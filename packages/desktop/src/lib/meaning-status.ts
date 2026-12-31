@@ -1,5 +1,5 @@
 // Search by meaning's status, in words (EA9,
-// docs/plans/ea9-semantic-index-by-change.md, §5). Settings › Workspace's
+// docs/plans/ea9-semantic-index-by-change.md, §5). Settings › About's
 // line: up to date, getting ready or checking with how far it has got,
 // stopped, or not in this build, a whole sentence per case
 // (docs/plans/copy-rewrite.md). The worker's own reason for a stop goes to

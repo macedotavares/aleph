@@ -10,6 +10,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
 import { elementInk, textInk } from './ink.js'
+import { aboutSaysWhereYouAre } from './about.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const SOURCE = `* Root
@@ -56,7 +57,7 @@ async function setUp(cdp: CDPSession, page: Page): Promise<void> {
   await cdp.send('Emulation.setGeolocationOverride', SPOT)
   await openPlaces(page)
   await page.getByLabel('Record where notes are made').click()
-  await expect(page.getByText(/Aleph knows where you are/)).toBeVisible()
+  await aboutSaysWhereYouAre(page, 'Places')
   await nameHere(page, 'Studio')
   await expect(placeRows(page)).toHaveText(['Studio'])
 }

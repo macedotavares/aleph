@@ -3,7 +3,7 @@
 // is stamped with the place the lookup names (a stand-in for OpenStreetMap),
 // the places made once, chained up to the country; its bullet's tooltip and
 // its page say "Made in Alvalade", the place alone. Off, nothing is read or
-// recorded. Settings says what the window knows of where you are, and where
+// recorded. About says how close the reading is, and Places says where
 // to allow it when the system can't tell. The places' field, their tag and
 // a place itself, renamed, keep working (CLAUDE.md, rule 12).
 
@@ -12,6 +12,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
 import { elementInk, textInk } from './ink.js'
+import { aboutSaysWhereYouAre } from './about.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const SOURCE = `* Root
@@ -62,9 +63,10 @@ test('a row made with Places on links to where it was made, shown on its page', 
       'Nothing yet. Each area the Map draws from the web is kept here, and draws again offline.',
     )
     await page.getByLabel('Record where notes are made').click()
-    await expect(labels).toHaveText(['Record where notes are made', 'Where you are', 'How finely', ...MAP_ROWS])
+    // How close the reading is is a fact, so it is in About (backlog #2299); Places has the row only when it has something to ask of you.
+    await expect(labels).toHaveText(['Record where notes are made', 'How finely', ...MAP_ROWS])
     await expect(page.getByRole('button', { name: 'Name where you are…' })).toBeVisible()
-    await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
+    await aboutSaysWhereYouAre(page, 'Places')
     await expect(page.getByRole('button', { name: 'Open location settings' })).toHaveCount(0)
     await expect(page.locator('.settings-pane .settings-empty')).toHaveText('No locations yet. Name where you are to add one.')
     await page.getByRole('button', { name: 'Name where you are…' }).click()
@@ -116,7 +118,7 @@ test('a row landed from the quick-capture window with Places on links to where i
     await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await page.getByLabel('Record where notes are made').click()
-    await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
+    await aboutSaysWhereYouAre(page, 'Places')
     await page.keyboard.press('Escape')
     await gotoSection(page, 'Notebook')
     // The window's reading reaches the main process before the row is made.
@@ -203,7 +205,7 @@ test('the places keep their field, their tag and their names through your rename
     await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await page.getByLabel('Record where notes are made').click()
-    await expect(page.getByText(/Aleph knows where you are/)).toBeVisible()
+    await aboutSaysWhereYouAre(page, 'Places')
     await page.keyboard.press('Escape')
     await gotoSection(page, 'Notebook')
     await page.waitForTimeout(800)
