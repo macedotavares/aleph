@@ -736,7 +736,7 @@ describe('the node’s own place in the member’s outline (D34)', () => {
 
   // A node marked ended is waiting for this person's copy to be made, which takes the places the node has
   // (docs/plans/kept-copy.md), so its last place is refused until then.
-  it('keeps the last place of a copy no longer shared, so its Delete sends it to the Trash and never loses it', () => {
+  it('keeps the last place of a node marked ended until its copy is made, so a Delete loses nothing', () => {
     fromBea('edit')
     db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
     const last = placementOf(TRIP, HOME_BLOCK_ID)
