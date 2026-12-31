@@ -5,7 +5,7 @@
 import type { Database } from 'better-sqlite3'
 import type { BucketStore } from './store.js'
 import type { MergeTouched } from './merge-upkeep.js'
-import { noteUnplaced, readUnplaced } from './unplaced.js'
+import { noteUnplaced, readInterim, readUnplaced, settleInterim } from './unplaced.js'
 
 /** The store's meta key that keeps it. */
 const OWED_META = 'owed'
@@ -26,11 +26,12 @@ export const nothingTouched = (): Owed => ({ blocks: [], made: [], tagged: [], f
 /** What takes made while another computer wrote the files left to settle; null when they left nothing. */
 export function readOwed(store: BucketStore): Owed | null {
   const kept = keptOwed(store)
-  // The blocks a take left with no place are owed their filing too, however long ago it took them (`unplaced.ts`, #2100).
-  const unplaced = readUnplaced(store)
-  if (unplaced.length === 0) return kept
+  // The blocks a take left with no place are owed their filing too, however long ago it took them (`unplaced.ts`, #2100),
+  // and those filed in the Library meanwhile are owed their entry's going once their place comes (#2120).
+  const waiting = [...readUnplaced(store), ...readInterim(store)]
+  if (waiting.length === 0) return kept
   const owed = kept ?? nothingTouched()
-  return { ...owed, blocks: [...owed.blocks, ...unplaced] }
+  return { ...owed, blocks: [...owed.blocks, ...waiting] }
 }
 
 /** What the store keeps of it. */
@@ -43,10 +44,12 @@ function keptOwed(store: BucketStore): Owed | null {
  * The upkeep in the index `db` settled what was owed. A block that waited for its place and that the upkeep filed in
  * the Library has its place now, so it leaves the blocks that wait (#2100), through the write a take makes: an open's
  * rebuild and a rebuild's names would read it as waiting otherwise, and undo what changed in the files outside Aleph.
+ * An entry filed in the Library meanwhile leaves it once a field holds its block (#2120, `settleInterim`).
  */
 export function clearOwed(db: Database, store: BucketStore): void {
   store.setMeta(OWED_META, null)
   noteUnplaced(db, store, { made: [], placed: [] })
+  settleInterim(db, store)
 }
 
 /** What a take wrote, with what earlier takes left owed after it. */

@@ -5,7 +5,8 @@
 // app data, with a stand-in sync between them. One computer and its open: `open-waiting-place.test.ts`. Last, one
 // computer whose list of waiting rows names a row that has its place since, and edits made outside Aleph while it was
 // closed: a rebuild at the launch keeps them. And a field's value whose node comes after the row that holds it, with
-// the same restart between them (backlog #2128, docs/plans/value-waits-for-its-node.md).
+// the same restart between them (backlog #2128, docs/plans/value-waits-for-its-node.md). Then a value moved from one
+// row's field to another's, its removal taken before its addition, with the same restart between (#2120).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -20,6 +21,7 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { addPropertyValue } from './services/block-properties.js'
 import { movePlacement } from './services/placement-edits.js'
+import { removeValue } from './services/value-removal.js'
 import { DocumentFolder } from './document/folder.js'
 import { BucketStore, DOCUMENT_DB } from './document/store.js'
 import { workspaceIndexDir } from './workspace-index.js'
@@ -90,6 +92,13 @@ const valueOf = (s: WorkspaceSession, holder: string) =>
     .db.prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
     .pluck()
     .get(holder) as string | undefined) ?? null
+const valueIdOn = (s: WorkspaceSession, holder: string) =>
+  ctxOf(s)
+    .db.prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
+    .pluck()
+    .get(holder) as string
+const holdsBlock = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+const placesOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(id) as string[]
 const until = (check: () => boolean, ms = 20000) => waitUntil(check, ms, 50)
 /** The bytes of every log `device` has written, as copy `side` of the folder holds them. */
 const logBytes = (side: 0 | 1, device: string) => new DocumentFolder(dirs[side], device).logs().reduce((sum, log) => sum + statSync(log.path).size, 0)
@@ -309,6 +318,60 @@ describe('a value whose block comes after its holder, and a restart before the r
     theRest()
     await until(() => valueOf(again, holder) === node)
     expect(valueOf(a, holder)).toBe(node)
+    expect(again.writesFiles()).toBe(false)
+  }, 120_000)
+})
+
+describe('a value moved from one row’s field to another’s, and a restart before the rest', () => {
+  it('waits through the restart, and stands in the second field on both once the rest is in', async () => {
+    writeFolderText(dirs[0], WITH_FIELD)
+    const a = await computer('a')
+    const first = present(readdirSync(join(dirs[0], '.aleph', 'devices'))[0])
+    sync.step()
+    sync.start()
+    const b = await computer('b')
+    asWindow(1, () => updateBlock(ctxOf(a), ERRANDS, 'Errands for the week', null))
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => count(b, 'Errands for the week') === 1)
+    const second = present(readdirSync(join(dirs[1], '.aleph', 'devices')).find((d) => d !== first))
+    asWindow(1, () => addPropertyValue(ctxOf(a), { id: `field-${ERRANDS}`, blockId: ERRANDS, propertyId: DIRECTOR }, 'Ada Lind', null))
+    const node = present(valueOf(a, ERRANDS))
+    await until(() => valueOf(b, ERRANDS) === node)
+
+    a.flush()
+    sync.held = (path) => path.startsWith(`.aleph/devices/${first}/log/`)
+    const heard = newestLog(first).records.length
+    // The move as a person makes it: the node picked in the second row's field, then taken out of the first's.
+    asWindow(1, () => addPropertyValue(ctxOf(a), { id: `field-${LATER}`, blockId: LATER, propertyId: DIRECTOR }, '', node))
+    asWindow(1, () => removeValue(ctxOf(a), valueIdOn(a, ERRANDS), true))
+    a.flush()
+    const lateBucket = bucketOf(LATER, DOCUMENT_BUCKETS)
+    const earlyBucket = bucketOf(ERRANDS, DOCUMENT_BUCKETS)
+    await until(() => {
+      const since = newestLog(first).records.slice(heard)
+      return since.some(([bucket]) => bucket === lateBucket) && since.some(([bucket]) => bucket === earlyBucket)
+    })
+    const theRest = halfArrives(first, lateBucket, heard)
+    await until(() => valueOf(b, ERRANDS) === null)
+    expect([valueOf(b, LATER), holdsBlock(b, node), placesOf(b, node)]).toEqual([null, true, []])
+
+    // The second computer restarts between the two halves.
+    const said = logBytes(1, second)
+    open.splice(open.indexOf(b), 1)
+    b.close()
+    const again = await computer('b')
+    await sleep(3000)
+    ctxOf(again).requestOrgSync()
+    await sleep(3000)
+    expect(holdsBlock(again, node)).toBe(true)
+    // Its log says nothing of the node: no removal leaves for the other computer.
+    expect(logBytes(1, second)).toBe(said)
+    expect(holdsBlock(a, node)).toBe(true)
+
+    theRest()
+    await until(() => valueOf(again, LATER) === node)
+    expect([valueOf(a, LATER), valueOf(a, ERRANDS), valueOf(again, ERRANDS)]).toEqual([node, null, null])
+    expect([placesOf(a, node), placesOf(again, node)]).toEqual([[], []])
     expect(again.writesFiles()).toBe(false)
   }, 120_000)
 })
