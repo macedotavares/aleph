@@ -99,6 +99,9 @@ async function overItsRow(page: Page, rowId: string, where: string): Promise<voi
   // The line is pulled 4 px towards the row, into the air over its text.
   expect(b.y + b.height, `${where}: the button ends over the row`).toBeLessThanOrEqual(row.y + 2)
   expect(c.x + c.width, `${where}: the path ends short of the button`).toBeLessThanOrEqual(b.x + 0.5)
+  // A crumb with no room for its whole name ends in its own “…”, inside the path.
+  const last = present(await crumbs.locator('.crumb-slot:not(.crumb-slot--folded) .crumb').last().boundingBox())
+  expect(last.x + last.width, `${where}: the last crumb is cut short, never clipped`).toBeLessThanOrEqual(c.x + c.width + 0.5)
   expect(b.x + b.width, `${where}: the button ends with the row`).toBeLessThanOrEqual(row.x + row.width + 0.5)
   for (const theme of ['light', 'dark']) {
     await page.evaluate((t) => {

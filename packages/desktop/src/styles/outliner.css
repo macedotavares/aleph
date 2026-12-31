@@ -1231,8 +1231,8 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 /* A path's crumbs (`Crumbs.tsx`): the path above a hoisted page
    (`.breadcrumb-bar`), and in compact form a References entry's path. One
    line: crumbs that don't fit fold into the `…` after the first
-   (`lib/crumb-fold.ts`), and the row clips at its end when even the first,
-   the `…` and the last don't. */
+   (`lib/crumb-fold.ts`), and the last ends in its own `…` when even the
+   first, the `…` and the last don't (`data-tight`). */
 .crumbs {
   position: relative;
   display: flex;
@@ -1263,6 +1263,22 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .crumb-more-slot {
   display: flex;
   flex: none;
+}
+
+.crumbs[data-tight] > .crumb-slot:nth-last-child(1 of .crumb-slot) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.crumbs[data-tight] > .crumb-slot:nth-last-child(1 of .crumb-slot) .crumb-segment {
+  min-width: 0;
+}
+
+.crumbs[data-tight] > .crumb-slot:nth-last-child(1 of .crumb-slot) .crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A folded crumb, or the `…` while nothing folds: out of the flow and

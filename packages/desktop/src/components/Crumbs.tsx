@@ -1,7 +1,7 @@
 import { Children, isValidElement, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import type { AncestorEntry } from '@aleph/shared'
-import { crumbsToFold } from '../lib/crumb-fold.js'
+import { crumbsToFold, foldedOverflows } from '../lib/crumb-fold.js'
 import { pathCrumbs } from '../lib/paths.js'
 import { useShownText } from '../hooks/useShownText.js'
 import { ContextMenu } from './ContextMenu.js'
@@ -26,6 +26,9 @@ import type { Section } from '../contexts/NavigationContext.js'
  * its flow and unseen, so its width is read as the others' are, whatever
  * is folded: the fold never chases its own tail. A change of room or of a
  * crumb's label (each loads its own) folds again before the frame paints.
+ *
+ * When even the first, the `…` and the last don't fit, the last ends in its
+ * own `…` (`data-tight`), taken off while the widths are read.
  */
 export function CrumbPath({ compact = false, children }: { compact?: boolean; children: ReactNode }) {
   const items = Children.toArray(children)
@@ -40,14 +43,12 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
     const slots = [...nav.querySelectorAll<HTMLElement>(':scope > .crumb-slot')]
     const more = nav.querySelector<HTMLElement>(':scope > .crumb-more-slot')
     const gap = parseFloat(getComputedStyle(nav).columnGap) || 0
-    setFolded(
-      crumbsToFold(
-        slots.map(s => s.getBoundingClientRect().width),
-        more?.getBoundingClientRect().width ?? 0,
-        gap,
-        nav.clientWidth,
-      ),
-    )
+    delete nav.dataset['tight']
+    const widths = slots.map(s => s.getBoundingClientRect().width)
+    const moreWidth = more?.getBoundingClientRect().width ?? 0
+    const fold = crumbsToFold(widths, moreWidth, gap, nav.clientWidth)
+    if (foldedOverflows(widths, fold, moreWidth, gap, nav.clientWidth)) nav.dataset['tight'] = ''
+    setFolded(fold)
   }
   const fitRef = useRef(fit)
   fitRef.current = fit
