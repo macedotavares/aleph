@@ -15,15 +15,18 @@ import { Button } from './buttons/Button.js'
 
 // "Show full screen" (A2, docs/plans/attachments.md): the image over a
 // frosted backdrop (D38), whole in the window, closed by Esc, its × or a
-// click beside it. It zooms and pans (2026-11-17, `useZoomPan`): a pinch or
-// Cmd with the wheel round the pointer, the bar's buttons, Cmd+= and Cmd+-;
-// a double-click goes to 100% and back; a drag or the wheel pans. A plain
-// portal, no focus machinery. A PDF opens whole in Aleph's own viewer in its
-// place (MD2, docs/plans/media-figures.md), which takes its own keys and
-// clicks. Opened by Space on a selected row (`useQuickLook`), Space closes
-// either as Esc does. Either arrives and leaves as every overlay does (D29,
-// U4 Step 26): the backdrop fades in over `base` while the picture or the
-// sheet grows from `from`, and an inert copy fades out over `quick`.
+// click beside it. It zooms and pans (2026-11-17, `useZoomPan`): a click on
+// the picture zooms in a step round the pointer and Alt-click out; the
+// wheel, a pinch or Cmd with the wheel zooms round the pointer, and the
+// wheel's horizontal motion is ignored; the bar's buttons, Cmd+=, Cmd+- and
+// Cmd+0; a drag moves a picture bigger than the window. A double-click is
+// its two clicks and nothing more. A plain portal, no focus machinery. A PDF
+// opens whole in Aleph's own viewer in its place (MD2,
+// docs/plans/media-figures.md), which takes its own keys and clicks. Opened
+// by Space on a selected row (`useQuickLook`), Space closes either as Esc
+// does. Either arrives and leaves as every overlay does (D29, U4 Step 26):
+// the backdrop fades in over `base` while the picture or the sheet grows
+// from `from`, and an inert copy fades out over `quick`.
 
 export function AttachmentLightbox({ path, label, hostId, place, passage, onClipped, spaceCloses = false, from, onClose }: ViewerProps) {
   const isPdf = figureKindOf(path) === 'pdf'
@@ -78,9 +81,10 @@ function ImageViewer({ path, label, from, onClose }: { path: string; label: stri
   }, [setImage])
 
   // The pointer says what a press does: beside the image it closes; on it, a
-  // double-click zooms in from the fit and back out from anywhere else, and
-  // an image past the window's edges drags.
-  const imageCursor = zoom.canPan ? 'is-grab' : zoom.fitted ? 'is-zoom-in' : 'is-zoom-out'
+  // click zooms in, or out with Alt held, and is the plain arrow where that
+  // step can't go. A drag's grabbing hand comes with `is-panning`.
+  const step = zoom.altHeld ? 'out' : 'in'
+  const imageCursor = zoom.steps[step] ? `is-zoom-${step}` : 'is-no-step'
   return createPortal(
     <div
       ref={surface}
@@ -94,6 +98,7 @@ function ImageViewer({ path, label, from, onClose }: { path: string; label: stri
       onClick={(e) => {
         if (zoom.wasDrag()) return
         if (e.target === e.currentTarget) onClose()
+        else if (e.target === img.current) zoom.stepAt(e.altKey ? 'out' : 'in', { x: e.clientX, y: e.clientY })
       }}
     >
       <img
@@ -105,7 +110,6 @@ function ImageViewer({ path, label, from, onClose }: { path: string; label: stri
         onLoad={(e) => {
           setImage({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })
         }}
-        onDoubleClick={zoom.onDoubleClick}
         style={
           image !== null && view !== null
             ? {

@@ -60,6 +60,15 @@ export function scaleLimits(image: Size, frame: Size): { min: number; max: numbe
   return { min: Math.min(whole, fit), max: Math.max(MAX_SCALE, fit * 4) }
 }
 
+/** A direction a step of the zoom goes. */
+export type ZoomStep = 'in' | 'out'
+
+/** Which steps can still go from `view`: none past the limits (`scaleLimits`). */
+export function canStep(view: View, image: Size, frame: Size): Record<ZoomStep, boolean> {
+  const { min, max } = scaleLimits(image, frame)
+  return { in: view.scale < max - 1e-6, out: view.scale > min + 1e-6 }
+}
+
 /**
  * One side of the view held in the window: an image that fits across it is
  * centred, one longer keeps its edges at or past the margin, so a pan never
@@ -99,16 +108,6 @@ export function panBy(view: View, dx: number, dy: number, image: Size, frame: Si
 /** Whether the image runs past the window either way: a drag then moves it. */
 export function overflows(view: View, image: Size, frame: Size): boolean {
   return image.width * view.scale > frame.width - 2 * MARGIN + 0.5 || image.height * view.scale > frame.height - 2 * MARGIN + 0.5
-}
-
-/**
- * Where a double-click goes: from the fit, in to 100%, or twice the fit when
- * the fit is 100% or more; from anywhere else, back to the fit.
- */
-export function doubleClickScale(view: View, image: Size, frame: Size): number | 'fit' {
-  const fit = fitView(image, frame)
-  if (Math.abs(view.scale - fit.scale) > 0.001) return 'fit'
-  return Math.max(1, fit.scale * 2)
 }
 
 /** A wheel's turn as a zoom factor: a pinch's small steps follow it; a mouse wheel's notch is one button step at most. */

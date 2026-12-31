@@ -3375,8 +3375,8 @@ span.file-chip-thumb {
 
 /* The image (2026-11-17): placed and sized by its view (`useZoomPan`), at
    its own pixels' size scaled, never a transform's scale, so it stays sharp
-   at every zoom. A step (a button, a key, a double-click) eases over
-   `base`; a pinch, a scroll and a drag follow the pointer each frame. */
+   at every zoom. A step (a button, a key, a click) eases over `base`;
+   a pinch, the wheel and a drag follow the pointer each frame. */
 .attachment-lightbox-image {
   position: absolute;
   left: 0;
@@ -3418,8 +3418,9 @@ span.file-chip-thumb {
   cursor: zoom-out;
 }
 
-.attachment-lightbox-image.is-grab {
-  cursor: grab;
+/* A step that can't go: the arrow, over the backdrop's own magnifier. */
+.attachment-lightbox-image.is-no-step {
+  cursor: default;
 }
 
 .attachment-lightbox.is-panning,

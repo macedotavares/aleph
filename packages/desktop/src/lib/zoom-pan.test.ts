@@ -2,7 +2,7 @@
 // pixel under the pointer staying put, the image held in the window.
 
 import { describe, expect, it } from 'vitest'
-import { MARGIN, doubleClickScale, fitView, holdView, overflows, panBy, scaleLimits, wheelZoomFactor, zoomTo } from './zoom-pan.js'
+import { MARGIN, canStep, fitView, holdView, overflows, panBy, scaleLimits, wheelZoomFactor, zoomTo } from './zoom-pan.js'
 
 const frame = { width: 1280, height: 900 }
 
@@ -56,13 +56,16 @@ describe('zooming', () => {
     expect(max).toBe(8)
   })
 
-  it('goes from the fit to 100% on a double-click, and back', () => {
+  it('says which steps can still go: none past the least and the largest scale', () => {
     const fit = fitView(photo, frame)
-    expect(doubleClickScale(fit, photo, frame)).toBe(1)
-    expect(doubleClickScale({ ...fit, scale: 1 }, photo, frame)).toBe('fit')
-    // An image whose fit is 100% goes to twice that.
-    const icon = { width: 64, height: 64 }
-    expect(doubleClickScale(fitView(icon, frame), icon, frame)).toBe(2)
+    const { max } = scaleLimits(photo, frame)
+    // A photo's fit is its least scale.
+    expect(canStep(fit, photo, frame)).toEqual({ in: true, out: false })
+    expect(canStep({ ...fit, scale: 1 }, photo, frame)).toEqual({ in: true, out: true })
+    expect(canStep({ ...fit, scale: max }, photo, frame)).toEqual({ in: false, out: true })
+    // A long page's picture, fitted to the width, can still go out to whole.
+    const page = { width: 1265, height: 16383 }
+    expect(canStep(fitView(page, frame), page, frame)).toEqual({ in: true, out: true })
   })
 
   it('takes a pinch in small steps and a mouse wheel’s notch as one button step', () => {
