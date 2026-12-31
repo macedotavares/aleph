@@ -7431,11 +7431,12 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 /* The hoisted title of a task: the box on the title's first line, in the
    line as its first word, so a wrapped title's lines start at its left edge
-   (#2221, below). */
+   (#2221, below). Centred on that line, as the icon is: a fixed 9px set it
+   2.25px above the capitals' middle (read from the pixels, 2026-12-31). */
 .hoist-title-morph.has-task > .task-checkbox {
   width: 18px;
   height: 18px;
-  margin: 9px 10px 0 0;
+  margin: calc((var(--type-title-size) * var(--type-title-leading) - 18px) / 2) 10px 0 0;
   vertical-align: top;
 }
 

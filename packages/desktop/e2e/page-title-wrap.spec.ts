@@ -274,7 +274,7 @@ test('the caret walks a wrapped title’s lines, by click, the line keys and the
 })
 
 for (const scale of [2, 1]) {
-  test(`the icon stands on the first line’s capitals and its button opens the panel, at ${scale}×`, async () => {
+  test(`the icon and a task’s box stand on the first line’s capitals and its button opens the panel, at ${scale}×`, async () => {
     const ws = await launchWith(ORG, { switches: [`--force-device-scale-factor=${scale}`] })
     const { page } = ws
     // Linux's Noto draws its picture lower than Apple Color Emoji's.
@@ -285,6 +285,7 @@ for (const scale of [2, 1]) {
         await columnOf(ws, column)
         for (const [name, at] of [
           ['icon', ICON],
+          ['task', TASK],
           ['task and icon', BOTH],
           ['one line', SHORT],
         ] as const) {
@@ -292,6 +293,13 @@ for (const scale of [2, 1]) {
           for (const t of ['light', 'dark'] as const) {
             await theme(page, t)
             await page.mouse.move(2, 500)
+            if (at === TASK || at === BOTH) {
+              const square = await elementInk(page, page.locator(`${MAIN} .hoist-title-morph > .task-checkbox`), 0)
+              const beside = centreBelow(square, await textInk(page, page.locator(`${MAIN} .hoist-title`), 'T'))
+              console.log(scale, column, name, t, 'box below the capitals', beside.toFixed(2))
+              expect(Math.abs(beside), `${column} ${name} ${t}: the box`).toBeLessThanOrEqual(0.75)
+            }
+            if (at === TASK) continue
             const glyph = await elementInk(page, page.locator(`${MAIN} .node-icon--title`), 0)
             const capitals = await textInk(page, page.locator(`${MAIN} .hoist-title`), 'T')
             const off = centreBelow(glyph, capitals)
