@@ -46,6 +46,7 @@ import { AttachmentLightbox } from '../AttachmentLightbox.js'
 import { parseSoleFileLink, untitledLabel } from '../../lib/render-links.js'
 import { useCodeBlock } from '../../hooks/useCodeBlock.js'
 import { useSpellcheck } from '../../lib/spellcheck.js'
+import type { Point } from '../../lib/zoom-pan.js'
 import { useTitleTagMenu } from '../../hooks/useTitleTagMenu.js'
 import { useTitleEditor } from '../../hooks/useTitleEditor.js'
 import { useTitleKeys } from '../../hooks/useTitleKeys.js'
@@ -161,7 +162,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // title's top-right corner, as a code block's tools take it (TASKS.md,
   // 2026-10-18), and opens the viewer there with its passage.
   const clipping = block?.kind === QUOTE_KIND && noterPage(block.clipPlace) !== null
-  const [clipPdf, setClipPdf] = useState<{ path: string; label: string; hostId: string } | null>(null)
+  const [clipPdf, setClipPdf] = useState<{ path: string; label: string; hostId: string; from: Point } | null>(null)
   const codeLanguage = useCodeBlock(ref, isCode, block?.codeHeader ?? null, block?.content ?? '')
   // A tag, a field's definition and the containers under them list in the
   // schema's order: no View button, no "View…" (2026-10-11).
@@ -453,14 +454,16 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             clipPlace={block?.clipPlace}
             clipDocument={block?.clipDocument}
             ancestorIds={ancestorIds}
-            onOpen={(hostId, path, label) => {
-              setClipPdf({ hostId, path, label })
+            onOpen={(hostId, path, label, from) => {
+              setClipPdf({ hostId, path, label, from })
             }}
           />
         )}
         {mark !== null && <PublishedMark blockId={blockId} {...mark} />}
       </BlockTitleText>
-      {chips.image !== null && <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} onClose={chips.closeImage} />}
+      {chips.image !== null && (
+        <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} from={chips.image.from} onClose={chips.closeImage} />
+      )}
       {clipPdf !== null && (
         <AttachmentLightbox
           path={clipPdf.path}
@@ -468,6 +471,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           hostId={clipPdf.hostId}
           place={noterPage(block?.clipPlace) ?? undefined}
           passage={block?.content}
+          from={clipPdf.from}
           onClose={() => {
             setClipPdf(null)
           }}

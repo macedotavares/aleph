@@ -212,7 +212,7 @@ Showing 60 of 2312, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2471, most imported first.
+Showing 60 of 2473, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 157 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -241,6 +241,7 @@ Showing 60 of 2471, most imported first.
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
+- `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files
@@ -263,14 +264,13 @@ Showing 60 of 2471, most imported first.
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
+- `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
-- `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
-- `GraphCamera` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { figureKindOf, noterPage, present } from '@aleph/shared'
 import { fileNodeAt } from '../lib/file-nodes.js'
 import { fileLinksIn } from '../lib/render-links.js'
+import type { Point } from '../lib/zoom-pan.js'
 import { localDataService } from '../services/local-data-service.js'
 import { Icon } from './Icon.js'
 
@@ -14,7 +15,7 @@ interface QuoteBlockToolsProps {
   /** The rows above this one, root first. */
   ancestorIds: readonly string[]
   /** Open the PDF at the clipping's place; `hostId` is the row further clips land under. */
-  onOpen: (hostId: string, path: string, label: string) => void
+  onOpen: (hostId: string, path: string, label: string, from: Point) => void
   /** After the passage on the clipping's own page, sized to the title's text. */
   title?: boolean
 }
@@ -37,7 +38,7 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
   const place = noterPage(clipPlace)
   if (place === null) return null
 
-  const open = async () => {
+  const open = async (from: Point) => {
     // The rows above, nearest first, each read once.
     const above: Array<{ id: string; content: string }> = []
     for (let i = ancestorIds.length - 1; i >= 0; i -= 1) {
@@ -53,14 +54,14 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
       const holder = above.find(row => fileLinksIn(row.content).some(f => f.path === clipDocument))
       const hostId = holder?.id ?? fileNodeAt(clipDocument)?.id ?? ancestorIds[ancestorIds.length - 1] ?? blockId
       setMissing(false)
-      onOpen(hostId, clipDocument, basename(clipDocument))
+      onOpen(hostId, clipDocument, basename(clipDocument), from)
       return
     }
     for (const row of above) {
       const pdf = fileLinksIn(row.content).find(f => figureKindOf(f.path) === 'pdf')
       if (pdf !== undefined) {
         setMissing(false)
-        onOpen(row.id, pdf.path, pdf.label)
+        onOpen(row.id, pdf.path, pdf.label, from)
         return
       }
     }
@@ -82,7 +83,7 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
       }}
       onClick={(e) => {
         e.stopPropagation()
-        void open()
+        void open({ x: e.clientX, y: e.clientY })
       }}
     >
       <Icon name="arrow_up_right" size={title ? 20 : 16} />

@@ -1,12 +1,15 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { figureKindOf, type NoterPlace } from '@aleph/shared'
+import { figureKindOf } from '@aleph/shared'
 import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useZoomPan } from '../hooks/useZoomPan.js'
 import { isQuickLookSpace } from '../lib/quick-look.js'
+import { popFrom } from '../lib/overlay-motion.js'
 import { assetUrl } from '../lib/render-links.js'
+import type { Point } from '../lib/zoom-pan.js'
 import { Icon } from './Icon.js'
-import { PdfViewer } from './PdfViewer.js'
+import { PdfViewer, type ViewerProps } from './PdfViewer.js'
 import { ZoomControls } from './ZoomControls.js'
 import { Button } from './buttons/Button.js'
 
@@ -18,23 +21,11 @@ import { Button } from './buttons/Button.js'
 // portal, no focus machinery. A PDF opens whole in Aleph's own viewer in its
 // place (MD2, docs/plans/media-figures.md), which takes its own keys and
 // clicks. Opened by Space on a selected row (`useQuickLook`), Space closes
-// either as Esc does.
-interface AttachmentLightboxProps {
-  path: string
-  label: string
-  /** The row whose file this is: a passage clipped from a PDF lands under it. */
-  hostId: string
-  /** A PDF opens there, scrolled to the place; with `passage`, the passage washed. */
-  place?: NoterPlace | undefined
-  passage?: string | undefined
-  /** A passage was clipped under the host: its row shows its children. */
-  onClipped?: (() => void) | undefined
-  /** Opened by Space on a selected row (Quick Look, #146): Space closes it too. */
-  spaceCloses?: boolean | undefined
-  onClose: () => void
-}
+// either as Esc does. Either arrives and leaves as every overlay does (D29,
+// U4 Step 26): the backdrop fades in over `base` while the picture or the
+// sheet grows from `from`, and an inert copy fades out over `quick`.
 
-export function AttachmentLightbox({ path, label, hostId, place, passage, onClipped, spaceCloses = false, onClose }: AttachmentLightboxProps) {
+export function AttachmentLightbox({ path, label, hostId, place, passage, onClipped, spaceCloses = false, from, onClose }: ViewerProps) {
   const isPdf = figureKindOf(path) === 'pdf'
   useEffect(() => {
     if (isPdf) return
@@ -53,20 +44,32 @@ export function AttachmentLightbox({ path, label, hostId, place, passage, onClip
 
   if (isPdf) {
     return (
-      <PdfViewer path={path} label={label} hostId={hostId} place={place} passage={passage} onClipped={onClipped} spaceCloses={spaceCloses} onClose={onClose} />
+      <PdfViewer
+        path={path}
+        label={label}
+        hostId={hostId}
+        place={place}
+        passage={passage}
+        onClipped={onClipped}
+        spaceCloses={spaceCloses}
+        from={from}
+        onClose={onClose}
+      />
     )
   }
-  return <ImageViewer path={path} label={label} onClose={onClose} />
+  return <ImageViewer path={path} label={label} from={from} onClose={onClose} />
 }
 
 /** An image, whole in the window, zoomed and panned (`useZoomPan`). */
-function ImageViewer({ path, label, onClose }: { path: string; label: string; onClose: () => void }) {
+function ImageViewer({ path, label, from, onClose }: { path: string; label: string; from: Point | undefined; onClose: () => void }) {
   // Escape goes to the topmost overlay alone, through the stack: a dialog
   // opened over the image closes first.
   useEscapeLayer(onClose)
   const surface = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
   const zoom = useZoomPan(surface)
+  // Closing leaves an inert copy that fades out over `quick` while the picture shrinks back towards `from` (D29).
+  useOverlayLeave(surface)
   const { image, view, setImage } = zoom
   // An image already decoded fires no load once it mounts.
   useLayoutEffect(() => {
@@ -95,7 +98,7 @@ function ImageViewer({ path, label, onClose }: { path: string; label: string; on
     >
       <img
         ref={img}
-        className={`attachment-lightbox-image ${imageCursor}${zoom.animating ? ' is-animating' : ''}`}
+        className={`attachment-lightbox-image ${imageCursor}${zoom.animating ? ' is-animating' : ''}${image !== null && view !== null ? ' is-placed' : ''}`}
         src={assetUrl(path)}
         alt={label}
         draggable={false}
@@ -105,7 +108,12 @@ function ImageViewer({ path, label, onClose }: { path: string; label: string; on
         onDoubleClick={zoom.onDoubleClick}
         style={
           image !== null && view !== null
-            ? { width: image.width * view.scale, height: image.height * view.scale, transform: `translate(${view.x}px, ${view.y}px)` }
+            ? {
+                width: image.width * view.scale,
+                height: image.height * view.scale,
+                transform: `translate(${view.x}px, ${view.y}px)`,
+                ...growFrom(from, { left: view.x, top: view.y, width: image.width * view.scale, height: image.height * view.scale }),
+              }
             : { visibility: 'hidden' }
         }
       />
@@ -118,4 +126,15 @@ function ImageViewer({ path, label, onClose }: { path: string; label: string; on
     </div>,
     document.body,
   )
+}
+
+/**
+ * Where the picture grows from as it arrives and shrinks back to as it
+ * leaves (D29): the press that opened it, else its own middle. Its box sits
+ * at the window's top left corner, placed by its `transform`, so the origin
+ * is the point in the window's coordinates.
+ */
+function growFrom(from: Point | undefined, box: { left: number; top: number; width: number; height: number }): CSSProperties {
+  const at = from ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+  return { transformOrigin: `${Math.round(at.x)}px ${Math.round(at.y)}px`, '--pop-dy': popFrom(at, box).popDy } as CSSProperties
 }

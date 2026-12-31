@@ -26,6 +26,7 @@
 // The layer is inert and hidden from assistive tech.
 
 import { pageSheet } from './page-sheet.js'
+import type { Point } from './zoom-pan.js'
 
 /** Where an overlay grows from: `anchor` (the click, the caret, the trigger)
  *  in the overlay's own box, and which way its 2px drop runs. An overlay
@@ -41,6 +42,12 @@ export function popFrom(
   }
 }
 
+/** An element's middle, in the window: where an overlay opened from it grows from. */
+export function centreOf(el: Element): Point {
+  const box = el.getBoundingClientRect()
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+}
+
 // The longest leave is `--motion-quick`. The copy goes when its animations
 // end, or after this at the latest, should they never run (a window macOS
 // reports as covered stops producing frames).
@@ -49,7 +56,9 @@ const LEAVE_FALLBACK_MS = 1000
 /**
  * Shows an inert copy of `el` that plays the leave animation, then removes
  * itself. Call it while React is removing the overlay (a layout effect's
- * cleanup), when the element is still whole and in place.
+ * cleanup), when the element is still whole and in place. A clone's canvases
+ * are blank, so each takes its original's picture as the clone is made, before
+ * an owner clears its own (the PDF viewer's pages, U4 Step 26).
  */
 export function leaveAsCopy(el: HTMLElement): void {
   // Nothing to play where nothing animates (jsdom).
@@ -57,6 +66,7 @@ export function leaveAsCopy(el: HTMLElement): void {
   // Copied now, while the overlay is intact. A clone keeps inputs' values
   // but no scroll offsets, which are read here and put back below.
   const copy = el.cloneNode(true) as HTMLElement
+  drawCanvases(el, copy)
   const scrolled = scrollOffsets(el)
   const pin = pinnedBox(el)
 
@@ -147,4 +157,16 @@ function scrollOffsets(el: HTMLElement): Array<{ index: number; top: number; lef
     }
   })
   return out
+}
+
+/** Draws each canvas of `el` into the same canvas of its clone. */
+function drawCanvases(el: HTMLElement, copy: HTMLElement): void {
+  const from = el.querySelectorAll('canvas')
+  if (from.length === 0) return
+  const to = copy.querySelectorAll('canvas')
+  from.forEach((canvas, i) => {
+    const twin = to[i]
+    if (twin === undefined || canvas.width === 0 || canvas.height === 0) return
+    twin.getContext('2d')?.drawImage(canvas, 0, 0)
+  })
 }

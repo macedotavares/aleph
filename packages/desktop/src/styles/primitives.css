@@ -691,6 +691,23 @@
     transform: scale(0.97) translateY(var(--pop-dy, -2px));
   }
 }
+/* The same pop for a box its own `transform` places, the image viewer's
+   picture (D130): the growth runs on `scale` and `translate`, which
+   compose with that transform. */
+@keyframes aleph-pop-placed {
+  from {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 var(--pop-dy, -2px);
+  }
+}
+@keyframes aleph-leave-placed {
+  to {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 var(--pop-dy, -2px);
+  }
+}
 @keyframes aleph-fade-in {
   from {
     opacity: 0;
@@ -708,6 +725,16 @@
     }
   }
   @keyframes aleph-leave {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes aleph-pop-placed {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes aleph-leave-placed {
     to {
       opacity: 0;
     }
@@ -877,6 +904,7 @@
 [data-leaving] .overlay-surface {
   animation: aleph-leave var(--motion-quick) var(--ease-out) forwards;
 }
+.attachment-lightbox[data-leaving],
 .confirm-backdrop[data-leaving],
 .global-search-backdrop[data-leaving]::before {
   animation: aleph-fade-out var(--motion-quick) var(--ease-out) forwards;

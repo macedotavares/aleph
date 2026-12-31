@@ -3,6 +3,7 @@ import { figureKindOf, present } from '@aleph/shared'
 import { assetUrl, rowPreviewItems } from '../lib/render-links.js'
 import { LinkCard } from './WebEmbed.js'
 import { firstPageRatio } from '../lib/pdf.js'
+import type { Point } from '../lib/zoom-pan.js'
 import { localDataService } from '../services/local-data-service.js'
 import { AttachmentFigure } from './AttachmentFigure.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
@@ -30,7 +31,7 @@ interface AttachmentPreviewsProps {
   /** Per-path toggles; a path with none falls to its default. */
   /** Whether `path`'s figure is open: the row's, from the collapse store. */
   isOpen: (path: string) => boolean
-  onOpenFullScreen: (path: string, label: string) => void
+  onOpenFullScreen: (path: string, label: string, from: Point) => void
   /** The figure's Delete: remove this link from the row's text. */
   onRemoveLink: (path: string) => void
   /** The row's web links: which cards are open, the ×, and the bare address that is the row's whole text, which takes its page's title as its label. */
@@ -141,7 +142,7 @@ export function AttachmentPreviews({
             path={img.path}
             label={img.label}
             initialWidth={prepared.get(img.path) ?? null}
-            onFullScreen={() => { onOpenFullScreen(img.path, img.label) }}
+            onFullScreen={(from) => { onOpenFullScreen(img.path, img.label, from) }}
             onDelete={() => { onRemoveLink(img.path) }}
             onWidthSaved={onWidthSaved}
           />

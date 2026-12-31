@@ -11,6 +11,7 @@ import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
 import { isQuickLookSpace } from '../lib/quick-look.js'
 import { popFrom } from '../lib/overlay-motion.js'
+import type { Point } from '../lib/zoom-pan.js'
 import { TextInput } from './buttons/TextInput.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
 import { findPassage } from '../lib/pdf-passage.js'
@@ -62,18 +63,21 @@ interface Selected {
   edgeY: number
 }
 
-interface PdfViewerProps {
+/** A viewer's props: the image viewer's (`AttachmentLightbox`), which hands them on whole to this one for a PDF. */
+export interface ViewerProps {
   path: string
   label: string
-  /** The row whose PDF this is: a clipping lands under it. */
+  /** The row whose file this is: a passage clipped from a PDF lands under it. */
   hostId: string
-  /** Open there, scrolled to the place; with `passage`, the passage's mark pulses. */
+  /** A PDF opens there, scrolled to the place; with `passage`, the passage's mark pulses. */
   place?: NoterPlace | undefined
   passage?: string | undefined
   /** A passage was clipped under the host: the host's row shows its children. */
   onClipped?: (() => void) | undefined
   /** Opened by Space on a selected row (Quick Look, #146): Space closes it too. */
   spaceCloses?: boolean | undefined
+  /** Where the press that opened it was, in the window: the picture or the sheet grows from there and shrinks back to it (D29). Without one, from its own middle. */
+  from?: Point | undefined
   onClose: () => void
 }
 
@@ -173,8 +177,8 @@ function paintPage(container: HTMLElement, pageNumber: number, clippings: readon
 /**
  * The Clip button, at the end of its selection. It grows from that point and,
  * when the selection is let go (`letGo`, set by the viewer), leaves as a menu
- * does over `quick` (D29); with the viewer it goes at once, `letGo` being
- * cleared as the button mounts.
+ * does over `quick` (D29); with the viewer it leaves inside the viewer's copy,
+ * `letGo` being cleared as the button mounts.
  */
 function ClipButton({ selected, clipped, letGo, onClip }: { selected: Selected; clipped: boolean; letGo: MutableRefObject<boolean>; onClip: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -243,9 +247,24 @@ function Thumb({ url, page, current, drawing, onClick }: { url: string; page: nu
   )
 }
 
-export function PdfViewer({ path, label, hostId, place, passage, onClipped, spaceCloses, onClose }: PdfViewerProps) {
+export function PdfViewer({ path, label, hostId, place, passage, onClipped, spaceCloses, from, onClose }: ViewerProps) {
   const url = assetUrl(path)
   const containerRef = useRef<HTMLDivElement>(null)
+  // The viewer arrives and leaves as every overlay does (D29, D94; U4 Step 26):
+  // the backdrop fades while the sheet grows from the press, and closing
+  // leaves an inert copy that fades out over `quick`, its pages' pictures kept.
+  const rootRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useOverlayLeave(rootRef)
+  useLayoutEffect(() => {
+    const el = sheetRef.current
+    if (el === null) return
+    // Its layout box: the pop's scale is already on its drawn one.
+    const box = { left: el.offsetLeft, top: el.offsetTop, height: el.offsetHeight }
+    const { transformOrigin, popDy } = popFrom(from ?? { x: box.left + el.offsetWidth / 2, y: box.top + box.height / 2 }, box)
+    el.style.transformOrigin = transformOrigin
+    el.style.setProperty('--pop-dy', popDy)
+  }, [from])
   const viewerRef = useRef<PdfJsViewer | null>(null)
   const busRef = useRef<EventBus | null>(null)
   const docRef = useRef<PDFDocumentProxy | null>(null)
@@ -633,6 +652,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
 
   return createPortal(
     <div
+      ref={rootRef}
       className="attachment-lightbox attachment-lightbox--pdf"
       role="dialog"
       aria-label={label}
@@ -646,7 +666,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
         backdropPress.current = false
       }}
     >
-      <div className="pdf-viewer">
+      <div ref={sheetRef} className="pdf-viewer">
         <div className="pdf-viewer-toolbar">
           <Button
             variant="ghost"

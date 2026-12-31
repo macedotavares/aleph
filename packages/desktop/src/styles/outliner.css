@@ -3265,7 +3265,9 @@ span.file-chip-thumb {
 }
 
 /* Show full screen (A2): the image over a frosted backdrop (D38), closed
-   by Esc or any click. Above every overlay surface. */
+   by Esc or any click. Above every overlay surface. It fades in over `base`,
+   and its copy out over `quick` (D29, U4 Step 26); the blur's radius never
+   animates. */
 .attachment-lightbox {
   position: fixed;
   inset: 0;
@@ -3276,6 +3278,7 @@ span.file-chip-thumb {
   background: var(--overlay-glass);
   backdrop-filter: var(--overlay-blur);
   -webkit-backdrop-filter: var(--overlay-blur);
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
   cursor: zoom-out;
 }
 
@@ -3292,6 +3295,17 @@ span.file-chip-thumb {
   box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
   user-select: none;
   -webkit-user-drag: none;
+}
+
+/* The picture grows from the press that opened it as the backdrop fades
+   in, and shrinks back towards it as the viewer's copy fades out (D29,
+   D130; U4 Step 26). Its origin is set from the press (`growFrom`). */
+.attachment-lightbox-image.is-placed {
+  animation: aleph-pop-placed var(--motion-base) var(--ease-out);
+}
+
+.attachment-lightbox[data-leaving] .attachment-lightbox-image {
+  animation: aleph-leave-placed var(--motion-quick) var(--ease-out) forwards;
 }
 
 /* A zoom step changes the picture's scale, which lands at once under reduced

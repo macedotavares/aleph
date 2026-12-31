@@ -71,6 +71,7 @@ import { useRowFormula } from './useRowFormula'
 import { useRowBuilt } from './useRowBuilt.js'
 import { editorTextOf } from '../../lib/built-row.js'
 import { shownFormula } from '../../lib/formula-text.js'
+import type { Point } from '../../lib/zoom-pan.js'
 import { pressCardBlank } from '../LaidOutChildren.js'
 import { PublishedMark, usePublishedPresence } from './PublishedMark.js'
 
@@ -422,6 +423,7 @@ export function useRowContent(
     hostId: string
     place?: NoterPlace | undefined
     passage?: string | undefined
+    from?: Point | undefined
   } | null>(null)
   // A chip selects the way a pill does: arrows against it, two-step
   // delete, and the expanding click (the user's notes, 2026-10-04).
@@ -591,8 +593,8 @@ export function useRowContent(
         blockId={item.block.id}
         content={attachmentsContent}
         isOpen={figureOpen}
-        onOpenFullScreen={(path, label) => {
-          setLightbox({ path, label, hostId: item.block.id })
+        onOpenFullScreen={(path, label, from) => {
+          setLightbox({ path, label, hostId: item.block.id, from })
         }}
         onRemoveLink={removeLink}
         links={rowLinks.length > 0 ? { isOpen: linkCardOpen, onClose: toggleLinkCard, bare: bareSole } : undefined}
@@ -640,8 +642,8 @@ export function useRowContent(
         clipPlace={codeSource.clipPlace}
         clipDocument={codeSource.clipDocument}
         ancestorIds={ancestorIds}
-        onOpen={(hostId, path, label) => {
-          setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
+        onOpen={(hostId, path, label, from) => {
+          setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent, from })
         }}
       />
     ) : null

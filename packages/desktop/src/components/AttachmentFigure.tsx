@@ -4,6 +4,7 @@ import { figureKindOf } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { assetUrl } from '../lib/render-links.js'
 import { drawFirstPage, knownPageRatio } from '../lib/pdf.js'
+import type { Point } from '../lib/zoom-pan.js'
 import { Icon } from './Icon.js'
 import { Button } from './buttons/Button.js'
 
@@ -32,7 +33,7 @@ interface AttachmentFigureProps {
   label: string
   /** The saved width, fetched by the parent before the figure opens. */
   initialWidth: number | null
-  onFullScreen: () => void
+  onFullScreen: (from: Point) => void
   /** The hover menu's Delete; a figure without it offers none (the image page). */
   onDelete?: (() => void) | undefined
   /** A thumb drag ended; the parent keeps its copy of the width current. */
@@ -138,7 +139,7 @@ export function AttachmentFigure({
         }
         const t = e.target as HTMLElement
         if (t.closest('.attachment-image-btn') || t.closest('.attachment-image-thumb')) return
-        if (enlarges) onFullScreen()
+        if (enlarges) onFullScreen({ x: e.clientX, y: e.clientY })
       }}
     >
       {kind === 'pdf' ? (

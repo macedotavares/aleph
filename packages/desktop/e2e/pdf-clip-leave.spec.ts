@@ -6,8 +6,8 @@
 // <body> (lib/overlay-motion.ts). The button is `position: fixed`, so its copy
 // sits where it was drawn. Every painted frame is read just before paint, and
 // each copy's box (its leave's transform taken out) must match the live
-// button's last box within 0.5 px. Closing the viewer takes the button with it
-// and leaves no copy.
+// button's last box within 0.5 px. Closing the viewer takes the button with it,
+// inside the viewer's own copy, and no copy of the button's own plays.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -335,7 +335,7 @@ test('a zoom step lets the selection go and the Clip button leaves in place over
   }
 })
 
-test('closing the viewer takes the button with it, with no copy', async () => {
+test("closing the viewer takes the button with it, inside the viewer's copy", async () => {
   const ws = await openViewer(false)
   try {
     const { page } = ws
