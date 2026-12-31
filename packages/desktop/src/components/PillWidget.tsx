@@ -8,7 +8,7 @@ import { useInlineFormulas } from '../hooks/useInlineFormulas.js'
 import { isModKey, typesCharacter } from '../lib/keys.js'
 import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
 import { pillCaretSlot } from '../lib/drawn-caret.js'
-import { present } from '@aleph/shared'
+import { hasFigure, present } from '@aleph/shared'
 
 // A clone-pill / sole-link row, when it is NOT being edited, renders as
 // this discrete, non-editable widget instead of a contentEditable div.
@@ -269,9 +269,9 @@ export function PillWidget({
     if ((e.target as HTMLElement).closest('[data-pill-after]')) return
     // The widget fills the cell, so its room beside the pill is the cell's.
     if (yieldsBlank && !(e.target as HTMLElement).closest('.clone-pill')) return
-    // A file's chip, the pill of a clone of a file node: the press selects
-    // it, and the click acts once no second press comes. A right-click is
-    // the row's menu.
+    // A file's chip, the pill of a clone of a file node: the press selects it;
+    // a figure toggles on the press, and any other file opens once no second
+    // press comes (U4 Step 28). A right-click is the row's menu.
     const chip = onChipClick ? (e.target as HTMLElement).closest<HTMLElement>('.file-chip[data-file-path]') : null
     if (chip && onChipClick) {
       if (e.button !== 0 || chip.dataset['renaming'] === 'true') return
@@ -282,6 +282,10 @@ export function PillWidget({
       // The second press of a double-click: the rename takes it.
       if (e.detail > 1) return
       const path = present(chip.dataset['filePath'])
+      if (hasFigure(path)) {
+        onChipClick(path)
+        return
+      }
       pendingLink.current = window.setTimeout(() => {
         pendingLink.current = null
         onChipClick(path)

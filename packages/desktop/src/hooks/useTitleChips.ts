@@ -14,7 +14,7 @@ import type { Point } from '../lib/zoom-pan.js'
 import { localDataService } from '../services/local-data-service.js'
 import { removeChip, useWebLinkPill } from './useWebLinkPill.js'
 
-/** A double press renames, so a single one waits this long before it opens, as in a row. */
+/** A double press renames, so a single one waits this long before it opens: the viewer would cover the chip before a second press, and another file's app would take the window (U4 Step 28). A row's figure needs no wait. */
 const DOUBLE_PRESS_MS = 250
 
 const fileChipAt = (target: EventTarget) => (target instanceof Element ? target.closest<HTMLElement>('.file-chip[data-file-path]') : null)

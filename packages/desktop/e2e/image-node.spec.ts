@@ -112,8 +112,8 @@ test("a click on a clone's chip opens and closes its figure; a double-click rena
 
     await chip.dblclick()
     await expect(chip).toHaveAttribute('data-renaming', 'true')
-    // The double-click toggled nothing on the way.
-    await expect(figure).toHaveCount(0)
+    // The double-click's first press opened the figure, and it stays open under the rename (U4 Step 28).
+    await expect(figure).toHaveCount(1)
     await page.keyboard.press('Escape')
   } finally {
     await ws.close()
