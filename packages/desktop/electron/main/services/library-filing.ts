@@ -662,7 +662,7 @@ function addLibraryPlacement(db: Database, blockId: string): void {
   fileInLibrary(db, blockId)
 }
 
-function removeLibraryPlacement(db: Database, blockId: string): void {
+export function removeLibraryPlacement(db: Database, blockId: string): void {
   statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, LIBRARY_BLOCK_ID)
 }
 

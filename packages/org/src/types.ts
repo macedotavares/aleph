@@ -94,6 +94,15 @@ export interface OrgBlock {
    */
   bareValueIds?: string[]
   /**
+   * Each property id its Properties outline keyed values by (`prop@<id>`),
+   * with the name that property's heading was written under. A fallback for a
+   * workspace that lacks the definition, as one a paste of rows lands in may
+   * (backlog #2201): wherever the definition exists the id still decides, and
+   * the label never does (docs/plans/leaner-files.md). Absent when no heading
+   * gave a name.
+   */
+  propertyNames?: Array<[string, string]>
+  /**
    * `:VALUE_LABEL:`, on a value's heading in a Properties outline: the
    * holder's value shows the node under a label of its own, which the
    * heading's text, the node's, can't hold (backlog #1862). Unescaped.

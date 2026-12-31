@@ -2,15 +2,21 @@
 // before the list that places it, or a row taken out of one list before the list it moved to came. Each waits in the
 // index for the rest, through any restart: the open drops none of them and a rebuild names none, since a block that
 // goes from this index goes from every computer. Kept in the store's meta, so a restart and a rebuilt index forget none.
+// A block that waited and was filed in the Library meanwhile is kept under `interim` until a field holds it (#2120,
+// `services/library-interim.ts`).
 
 import Sqlite, { type Database } from 'better-sqlite3'
 import { join } from 'node:path'
+import { filedAlone, unfileInterim } from '../services/library-interim.js'
 import { ownBelow, standingNowhere } from '../services/node-places.js'
 import { DOCUMENT_DB, TAKING_META, type BucketStore } from './store.js'
 import type { Dropped } from './triggers.js'
 
 /** The store's meta key that keeps them. */
 const UNPLACED_META = 'unplaced'
+
+/** The store's meta key that keeps the blocks filed in the Library while their place was on its way (#2120). */
+const INTERIM_META = 'interim'
 
 /** What a take wrote that can leave a block with no place (`Applied`): the blocks it made, and those it put in a list or took out of one. */
 export interface Placed {
@@ -24,8 +30,8 @@ function idsIn(raw: string | null): string[] {
     const v: unknown = JSON.parse(raw)
     return Array.isArray(v) ? v.filter((e): e is string => typeof e === 'string') : []
   } catch (err) {
-    // why: a key this build can't read names nothing; the next take that leaves a block with no place writes it again.
-    console.warn('[document] the blocks waiting for their place could not be read:', err)
+    // why: a key this build can't read names nothing; the next take that leaves a block with no place, or files one meanwhile, writes it again.
+    console.warn('[document] a list of blocks the store keeps could not be read:', err)
     return []
   }
 }
@@ -44,8 +50,35 @@ export function noteUnplaced(db: Database, store: BucketStore, applied: Placed):
   const was = readUnplaced(store)
   if (was.length === 0 && applied.made.length === 0 && applied.placed.length === 0) return
   const now = standingNowhere(db, [...new Set([...was, ...applied.made, ...applied.placed])])
-  if (now.length === was.length && now.every((id, i) => id === was[i])) return
-  store.setMeta(UNPLACED_META, now.length === 0 ? null : JSON.stringify(now))
+  // A block that waited and now stands in the Library alone was filed there in the interim: its entry goes once its place comes (#2120).
+  const left = was.filter((id) => !now.includes(id))
+  const filed = filedAlone(db, left)
+  if (filed.length > 0) {
+    const kept = readInterim(store)
+    keepIds(store, INTERIM_META, kept, [...new Set([...kept, ...filed])])
+  }
+  keepIds(store, UNPLACED_META, was, now)
+}
+
+/** The blocks filed in the Library while their place was on its way (#2120, `services/library-interim.ts`), as the store keeps them. */
+export function readInterim(store: Pick<BucketStore, 'meta'>): string[] {
+  return idsIn(store.meta(INTERIM_META))
+}
+
+/** `ids` kept under the store's meta `key` in place of `was`, written only when they differ. */
+function keepIds(store: Pick<BucketStore, 'setMeta'>, key: string, was: readonly string[], ids: readonly string[]): void {
+  if (ids.length === was.length && ids.every((id, i) => id === was[i])) return
+  store.setMeta(key, ids.length === 0 ? null : JSON.stringify(ids))
+}
+
+/**
+ * The interim entries settled by the computer that writes the files, after the merge's upkeep (`clearOwed`): each one
+ * a live field now holds leaves the Library, in one transaction of the index `db` (`unfileInterim`).
+ */
+export function settleInterim(db: Database, store: Pick<BucketStore, 'meta' | 'setMeta'>): void {
+  const was = readInterim(store)
+  if (was.length === 0) return
+  keepIds(store, INTERIM_META, was, db.transaction(() => unfileInterim(db, was))())
 }
 
 /** What waits in a store: the blocks takes left with no place, and whether a take is half landed. */
