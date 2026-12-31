@@ -2524,8 +2524,7 @@ code.inline-code {
 }
 
 .references-entry-note {
-  margin-left: var(--space-4);
-  align-self: center;
+  padding-left: 24px;
   white-space: nowrap;
   font-size: var(--type-caption-size);
   color: var(--ink-muted);
@@ -6535,6 +6534,30 @@ span.file-chip-thumb {
   margin-bottom: calc(-1 * var(--space-2));
 }
 
+/* What a list says of an entry, and its button, stand on the line over the
+   row, beside its path, so the row's text keeps its whole width (#2214).
+   The line takes the path's own pull towards the row. */
+.references-entry-about {
+  display: flex;
+  align-items: center;
+  column-gap: var(--space-4);
+  margin-bottom: calc(-1 * var(--space-1));
+}
+
+.references-entry-about-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.references-entry-about .crumbs--compact {
+  padding-top: 0;
+  margin-bottom: 0;
+}
+
+.references-entry-link-button {
+  flex: none;
+}
+
 .btn.references-load-more {
   padding: 4px 8px;
   margin-left: 20px;
@@ -6546,17 +6569,6 @@ span.file-chip-thumb {
    `ShowMoreRows`): a line of its own, under the last row shown. */
 .outline-show-more {
   display: block;
-}
-
-/* "Link this" affordance for unlinked mentions. Threaded through
-   OutlineItem's rowExtrasAppend so it flows inline at the end of the row,
-   after the reference badge and tags — keeping the badge-first ordering
-   used everywhere else. */
-.references-entry-link-button {
-  margin-left: 6px;
-  /* Match the row's other inline extras (reference badge, tag pills) so
-     the button doesn't sit a few pixels above the baseline. */
-  align-self: center;
 }
 
 /* ---------------------------------------------------------------------------
