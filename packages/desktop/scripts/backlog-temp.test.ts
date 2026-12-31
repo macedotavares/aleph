@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { sweepStaging, withIndex } from './backlog.js'
+import { sweepStaging, withIndex } from '../electron/main/outside-write.js'
 
 // The index's folder was `mkdtempSync('aleph-backlog-')`: the prefix and six characters. Other
 // tests make `aleph-backlog-script-*` folders at the same time, so only that exact form counts.

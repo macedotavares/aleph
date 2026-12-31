@@ -33,7 +33,7 @@ export default defineConfig({
     // Every build lists the packages it includes, for the licence notices the
     // packaged app carries (scripts/third-party-notices.ts).
     plugins: [
-      externalizeDepsPlugin({ exclude: ['@aleph/export', '@aleph/identity', '@aleph/org', '@aleph/shared', '@aleph/embeddings'] }),
+      externalizeDepsPlugin({ exclude: ['@aleph/export', '@aleph/import', '@aleph/identity', '@aleph/org', '@aleph/shared', '@aleph/embeddings'] }),
       thirdPartyNotices('main'),
     ],
     define: VERSION,

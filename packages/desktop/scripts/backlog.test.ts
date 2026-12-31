@@ -12,7 +12,7 @@ import { present } from '@aleph/shared'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import { writeFolderText } from '../electron/main/org-sync/test-support.js'
 import { blobId } from '../electron/main/org-file-state.js'
-import { readFiles, withIndex } from './backlog.js'
+import { readFiles, withIndex } from '../electron/main/outside-write.js'
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-05 Mon 09:00]\n:END:\n`

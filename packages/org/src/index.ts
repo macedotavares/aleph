@@ -1,6 +1,6 @@
 export { parse, parseInChunks, parsePreamble } from './parse.js'
 export { foldPropertiesOutlines } from './properties-outline.js'
-export { headingAsLoaded } from './heading-line.js'
+export { headingAsLoaded, headingLine } from './heading-line.js'
 export { formatAliases, parseAliases } from './aliases.js'
 export { formatInverseFor, formatPartOfFor, parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
 export { headingHash, serialize, serializeFiles, serializeFolder, serializeTrash, type FileRequest } from './serialize.js'

@@ -15,7 +15,8 @@ import { readFolderText, writeFolderText } from '../electron/main/org-sync/test-
 import { createBlock, updateBlock } from '../electron/main/services/block-edits.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../electron/main/workspace-session.js'
 import { GIT, waitUntil as until, watchArmed } from '../test-support/session-waits.js'
-import { applyOps, readFiles, writeFiles } from './backlog.js'
+import { readFiles, writeFiles } from '../electron/main/outside-write.js'
+import { applyOps } from './backlog.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 

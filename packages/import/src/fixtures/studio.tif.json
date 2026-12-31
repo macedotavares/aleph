@@ -1,0 +1,177 @@
+{
+  "version": "TanaIntermediateFile V2.1",
+  "contents": {
+    "workspace": {
+      "id": "home00000001",
+      "name": "Paper boats",
+      "children": [
+        {
+          "id": "reg000000001",
+          "nameParts": [
+            { "type": "text", "text": "Plan the " },
+            { "type": "text", "text": "spring", "formats": ["bold", "italic"] },
+            { "type": "text", "text": " regatta &amp; fair, see " },
+            { "type": "node", "nodeId": "ven000000001" },
+            { "type": "text", "text": " by " },
+            { "type": "date", "date": "2026-10-15" }
+          ],
+          "description": "The second one.\nBigger &lt;pond&gt;.",
+          "tags": [{ "type": "supertag", "id": "tagProject01", "isRef": true, "name": "project" }],
+          "children": [
+            { "type": "field", "field": { "id": "fldStatus001" }, "values": [{ "isRef": true, "id": "optActive001" }] },
+            { "type": "field", "field": { "id": "fldBudget001" }, "values": [{ "id": "valBudget001", "name": "1200.50" }] },
+            { "type": "field", "field": { "id": "fldDue000001" }, "values": [{ "id": "valDue000001", "nameParts": [{ "type": "date", "date": "2026-10-20" }] }] },
+            { "type": "field", "field": { "id": "fldLead00001" }, "values": [{ "isRef": true, "id": "perAda000001" }] },
+            { "type": "field", "field": { "id": "fldPaid00001" }, "values": [{ "type": "checkbox", "checked": true }] },
+            {
+              "type": "field",
+              "field": { "id": "fldNotes0001" },
+              "values": [
+                { "id": "valNotes0001", "name": "Bring glue", "children": [{ "id": "valNotes0002", "name": "The waterproof one" }] },
+                "Bring string"
+              ]
+            },
+            { "id": "tplGoals0002", "name": "Goals", "children": [{ "id": "goal00000001", "name": "Nobody gets wet" }] },
+            { "id": "tsk000000001", "name": "Fold **forty** boats", "isDone": false },
+            { "id": "tsk000000002", "name": "Book the pond", "isDone": true },
+            { "id": "mat000000001", "name": "Materials", "isSection": true, "children": [{ "id": "mat000000002", "name": "Wax paper" }] },
+            { "isRef": true, "id": "ven000000001" },
+            { "isRef": true, "id": "ven000000001" },
+            { "isRef": true, "id": "reg000000001" }
+          ]
+        },
+        {
+          "id": "ven000000001",
+          "name": "The long pond",
+          "children": [
+            { "isRef": true, "id": "reg000000001" },
+            { "isRef": true, "id": "outside00001", "nameParts": [{ "type": "text", "text": "Harbour rules" }] },
+            { "isRef": true, "id": "perAda000001", "alias": "the harbour master" },
+            { "id": "url000000001", "type": "url", "name": "Pond [map]", "url": "https://example.com/pond?a=1&b=[2]" },
+            { "id": "img000000001", "type": "visual", "name": "pond.png", "url": "https://example.com/pond.png", "visualType": "image" }
+          ]
+        },
+        { "id": "cod000000001", "type": "codeBlock", "language": "python", "content": "if a &lt; b:\n* not a heading\n    print(\"&amp;\")" },
+        { "id": "cod000000002", "type": "codeBlock", "plainText": true, "content": "&amp; stays", "truncated": true },
+        { "id": "sea000000001", "type": "search", "name": "Open tasks", "children": [{ "isRef": true, "id": "tsk000000001" }, { "isRef": true, "id": "tsk000000002" }] },
+        { "id": "odd000000001", "name": "TODO is only a word here :x:", "childrenOmitted": 3 },
+        { "id": "mkp000000001", "name": "Read [the guide](https://example.com/a_(b)) with `**raw**`, __care__, ~~haste~~ and ^^light^^ on [[date:2026-W42]], 2 ** 3" },
+        {
+          "id": "dly000000001",
+          "name": "Daily notes",
+          "children": [
+            {
+              "id": "jYear0000001",
+              "type": "journalPart",
+              "date": "2026",
+              "granularity": "year",
+              "name": "2026",
+              "children": [
+                {
+                  "id": "jWeek0000001",
+                  "type": "journalPart",
+                  "date": "2026-10-12",
+                  "granularity": "week",
+                  "name": "Week 42",
+                  "children": [
+                    { "id": "wkn000000001", "name": "A slow week" },
+                    {
+                      "id": "jDay00000001",
+                      "type": "journalPart",
+                      "date": "2026-10-13",
+                      "granularity": "day",
+                      "name": "2026-10-13 - Tuesday",
+                      "tags": [{ "id": "tagDay000001" }, { "id": "tagTravel001" }],
+                      "children": [
+                        { "type": "field", "field": { "id": "fldBudget001" }, "values": ["12"] },
+                        { "id": "day000000001", "name": "Met [[perAda000001]] at the pond" },
+                        { "isRef": true, "id": "ven000000001" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        { "id": "lnk000000001", "name": "Back to [[jDay00000001]] and [[jWeek0000001]]", "children": [{ "isRef": true, "id": "jDay00000001" }] },
+        {
+          "id": "cha000000001",
+          "type": "chat",
+          "name": "How to fold",
+          "author": { "type": "user", "name": "Ada" },
+          "content": [{ "id": "cha000000002", "name": "Which way up?" }],
+          "replies": [
+            { "id": "cha000000003", "type": "chat", "author": { "type": "bot", "name": "Helper" }, "content": [{ "id": "cha000000004", "name": "Bow first." }] }
+          ]
+        },
+        {
+          "id": "mtg000000001",
+          "name": "Harbour meeting",
+          "transcripts": [{ "id": "t1", "title": "Recording", "source": "field", "lines": [{ "id": "l1", "text": "Shall we start?", "speaker": "Ada" }, { "id": "l2", "text": "Yes." }] }]
+        },
+        { "id": "emp000000001", "name": "" },
+        { "id": "men000000001", "name": "[[ven000000001]]" },
+        { "id": "ctr000000001", "name": "Places", "children": [{ "isRef": true, "id": "library00001" }, { "isRef": true, "id": "home00000001" }, { "isRef": true, "id": "inbox0000001" }, { "isRef": true, "id": "schema000001" }, { "isRef": true, "id": "tagProject01" }, { "isRef": true, "id": "tagPerson002" }, { "isRef": true, "id": "fldStatus002" }, { "isRef": true, "id": "optActive001" }, { "isRef": true, "id": "jWeek0000001" }] }
+      ]
+    },
+    "inbox": { "id": "inbox0000001", "children": [{ "id": "inb000000001", "name": "Ask about ducks" }] },
+    "library": {
+      "id": "library00001",
+      "children": [
+        { "id": "perAda000001", "name": "Ada Finch", "tags": [{ "id": "tagPerson001" }], "children": [{ "type": "field", "field": { "id": "fldStatus002" }, "values": [{ "id": "valStat00001", "name": "sailing" }] }] },
+        { "id": "perBo0000001", "name": "Bo Reed", "tags": [{ "id": "tagPerson001" }] }
+      ]
+    },
+    "schema": {
+      "id": "schema000001",
+      "children": [
+        {
+          "id": "schGroup0001",
+          "name": "Core",
+          "children": [
+            {
+              "id": "tagProject01",
+              "type": "supertag",
+              "name": "project",
+              "description": "Something with an end",
+              "extends": [{ "id": "tagWork00001" }],
+              "color": "#3A7BD5",
+              "avatar": { "type": "string", "string": "🎯" },
+              "children": [
+                { "type": "field", "field": { "id": "fldStatus001" }, "values": [] },
+                { "type": "field", "field": { "id": "fldBudget001" }, "values": [{ "id": "defBudget001", "name": "100" }] },
+                { "type": "field", "field": { "id": "fldDue000001" }, "values": [] },
+                { "type": "field", "field": { "id": "fldLead00001" }, "values": [] },
+                { "type": "field", "field": { "id": "fldPaid00001" }, "values": [] },
+                { "id": "tplGoals0001", "name": "Goals", "children": [{ "id": "tplGoals0003", "name": "Write three" }] },
+                { "id": "tplRisks0001", "name": "Risks" }
+              ]
+            },
+            { "id": "tagWork00001", "type": "supertag", "name": "Work item", "children": [{ "id": "tplLog000001", "name": "Log" }] },
+            { "id": "tagPerson001", "type": "supertag", "name": "person", "baseTypes": ["person"], "children": [{ "type": "field", "field": { "id": "fldStatus002" }, "values": [] }] },
+            { "id": "tagPerson002", "type": "supertag", "name": "Person" },
+            { "id": "tagDay000001", "type": "supertag", "name": "day", "baseTypes": ["day"] },
+            { "id": "tagTravel001", "type": "supertag", "name": "✈️ travel", "children": [{ "id": "tplPack00001", "name": "Pack" }] }
+          ]
+        },
+        {
+          "id": "fldStatus001",
+          "type": "fieldDefinition",
+          "name": "Status",
+          "dataType": "options",
+          "fixedOptionIds": [{ "id": "optPlanned01" }, { "id": "optActive001" }],
+          "inlineNodes": { "a": { "id": "optPlanned01", "name": "Planned" }, "b": { "id": "optActive001", "name": "Active" } }
+        },
+        { "id": "fldStatus002", "type": "fieldDefinition", "name": "Status", "description": "What they are up to" },
+        { "id": "fldBudget001", "type": "fieldDefinition", "name": "Budget", "dataType": "number" },
+        { "id": "fldDue000001", "type": "fieldDefinition", "name": "Due", "dataType": "date" },
+        { "id": "fldLead00001", "type": "fieldDefinition", "name": "Lead", "dataType": "instance" },
+        { "id": "fldPaid00001", "type": "fieldDefinition", "name": "Paid", "dataType": "boolean" },
+        { "id": "fldNotes0001", "type": "fieldDefinition", "name": "Kit" },
+        { "id": "schNote00001", "name": "Ideas for tags" }
+      ]
+    },
+    "additionalRoots": [{ "id": "root00000001", "name": "Loose root" }]
+  }
+}

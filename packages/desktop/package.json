@@ -29,6 +29,7 @@
     "efficiency:report": "tsx audit/report.ts",
     "test:budgets": "tsx audit/budgets.ts",
     "crdt-measure": "tsx audit/crdt/measure.ts",
+    "import:tana": "tsx scripts/import-tana.ts",
     "backlog": "tsx scripts/backlog.ts",
     "backlog:check": "tsx scripts/backlog-check.ts",
     "quality:baseline": "tsx ../../scripts/quality/baseline.ts",
@@ -58,6 +59,7 @@
   "devDependencies": {
     "@aleph/embeddings": "workspace:*",
     "@aleph/export": "workspace:*",
+    "@aleph/import": "workspace:*",
     "@aleph/identity": "workspace:*",
     "@aleph/look": "workspace:*",
     "@aleph/org": "workspace:*",

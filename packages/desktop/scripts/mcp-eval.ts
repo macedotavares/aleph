@@ -40,7 +40,7 @@ import { positionAfterLast } from '../electron/main/services/positions.js'
 import { executeSearchQuery } from '../electron/main/services/search.js'
 import { getSearchQuery } from '../electron/main/services/search-queries.js'
 import { applyOp, definitionNamed } from '../electron/main/services/workspace-ops.js'
-import { readFiles, withIndex } from './backlog.js'
+import { readFiles, withIndex } from '../electron/main/outside-write.js'
 import { flag } from './flags.js'
 
 type Files = Parameters<typeof withIndex>[0]

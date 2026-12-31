@@ -89,7 +89,7 @@ services and IPC; `electron/preload` is the renderer's one bridge; `src` is Reac
 `e2e` the Playwright specs), `org` (the Org parser and serializer, the format
 contract), `api` (the published graph's instance server), `look` (tokens, faces and
 bullet glyphs), `shared` (types, constants, utilities), `identity` (keys, device statements and the recovery sheet's words),
-`export` (Markdown and Word writers), `embeddings` (the embedders behind
+`export` (Markdown and Word writers), `import` (readers of other apps' exports), `embeddings` (the embedders behind
 the semantic index), `mobile` (the iPhone companion app, Swift), `emacs` (a workspace
 read in Emacs, Elisp). New capabilities are new packages; nothing is bolted onto existing ones.
 

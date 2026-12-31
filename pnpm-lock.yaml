@@ -171,6 +171,9 @@ importers:
       '@aleph/identity':
         specifier: workspace:*
         version: link:../identity
+      '@aleph/import':
+        specifier: workspace:*
+        version: link:../import
       '@aleph/look':
         specifier: workspace:*
         version: link:../look
@@ -363,6 +366,22 @@ importers:
       '@types/node':
         specifier: 24.9.2
         version: 24.9.2
+      typescript:
+        specifier: ^5.4.0
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@24.9.2)(@vitest/coverage-v8@4.1.12)(jsdom@31.3.0(@napi-rs/canvas@1.0.10)(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@24.9.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
+
+  packages/import:
+    dependencies:
+      '@aleph/org':
+        specifier: workspace:*
+        version: link:../org
+      '@aleph/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
       typescript:
         specifier: ^5.4.0
         version: 5.9.3
