@@ -337,9 +337,6 @@
     }
   },
   "packages/desktop/electron/main/document/applier.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -350,7 +347,7 @@
       "count": 9
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "max-depth": {
       "count": 1
@@ -362,7 +359,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/desktop/electron/main/document/devices.test.ts": {
@@ -496,20 +493,14 @@
     "aleph/no-sql-interpolation": {
       "count": 2
     },
-    "complexity": {
-      "count": 1
-    },
     "max-depth": {
       "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
     },
     "max-params": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/desktop/electron/main/document/triggers.ts": {
@@ -2278,7 +2269,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
+      "count": 3
     },
     "complexity": {
       "count": 4
