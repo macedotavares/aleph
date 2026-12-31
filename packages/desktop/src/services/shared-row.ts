@@ -7,6 +7,7 @@
 
 import { markChanges, spliceOf, type BlockKind, type MemberRole, type PublicKeyHex, type SharedRowText, type SharedSpan } from '@aleph/shared'
 import type * as LoroBase64 from 'loro-crdt/base64'
+import type { CaretCarry, CaretHolder } from './shared-carry.js'
 
 /** One end of a remembered selection: a Loro cursor, or the offset itself where none can be kept (a caret at 0). */
 interface AnchorEnd {
@@ -21,7 +22,7 @@ export interface SharedAnchor {
 }
 
 /** What an editor bound to a shared row does around a change it didn't make. */
-export interface SharedBinder {
+export interface SharedBinder extends CaretHolder {
   /** Write what the editor holds and the copy doesn't have yet. */
   flush(): void
   /** Remember the selection, before the row's text changes. */
@@ -58,6 +59,10 @@ export interface SharedRow {
   anchor(start: number, end: number): SharedAnchor
   /** Where a remembered selection stands now; the anchor is let go. */
   resolve(anchor: SharedAnchor): [number, number]
+  /** Whether the character the selection's end is held by is gone from the row. */
+  isGone(anchor: SharedAnchor): boolean
+  /** A change from elsewhere took the letters the caret stood in: `text` and `selection` as they were, and where the caret `fell` back to. It follows them into the row a split made (#2356). */
+  caretLost(binder: SharedBinder, text: string, selection: [number, number], fell: [number, number]): void
   /** Holds the row's drawing from here (D16): the stretch from `start` to `end` of the text it reads now is where the editor types. */
   hold(start: number, end: number): SharedHold
   /** Hear changes from elsewhere, and from this window's other editors of the row; returns the way to stop. */
@@ -92,6 +97,8 @@ interface RowCopy {
   /** A caret at `at`, held by the character on its left; none at the row's start, which stays the start. */
   caretCursor(id: string, at: number): LoroBase64.Cursor | undefined
   positionOf(cursor: LoroBase64.Cursor): number | null
+  isGone(cursor: LoroBase64.Cursor): boolean
+  readonly carry: CaretCarry
   setCaret(row: string, start: number, end: number): void
   clearCaret(): void
   carets(row: string): SharedCaret[]
@@ -221,6 +228,14 @@ export class RowHandle implements SharedRow {
     return [start, Math.max(start, end)]
   }
 
+  isGone(anchor: SharedAnchor): boolean {
+    return anchor.end.cursor !== undefined && this.copy.isGone(anchor.end.cursor)
+  }
+
+  caretLost(binder: SharedBinder, text: string, selection: [number, number], fell: [number, number]): void {
+    this.copy.carry.caretLost(this.id, binder, text, selection, fell)
+  }
+
   hold(start: number, end: number): SharedHold {
     const begun: HoldStart = { base: this.read(), start, end, from: this.anchor(start, start), to: end === start ? null : this.anchor(end, end) }
     return { land: (final, caret) => this.land(begun, final, caret) }
@@ -249,6 +264,7 @@ export class RowHandle implements SharedRow {
     const set = bindings.get(this.id) ?? new Set<Binding>()
     set.add(binding)
     bindings.set(this.id, set)
+    this.copy.carry.offer(this.id, binder)
     return () => {
       const now = bindings.get(this.id)
       now?.delete(binding)

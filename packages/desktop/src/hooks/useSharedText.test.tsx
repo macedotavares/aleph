@@ -198,6 +198,94 @@ describe('useSharedText', () => {
     expect(serializeEditorDOM(a.el(CALL))).toBe('Xx Call Qyythe harbour office!')
   })
 
+  // Ana splits "Call the harbour office" after "Call the", as Enter writes it at the key: the new row, and the row cut to its head.
+  const split = (window: Window, made: string, head: string, tail: string) =>
+    window.replica.atKey({ made: [{ id: made, parent: CALL, content: tail, at: Date.parse('2026-12-31T10:15:00Z') }], texts: [{ id: CALL, content: head }] })
+  const MADE = '019b5a10-0000-7000-8000-00000000b003'
+  /** Bea's list draws the new row. */
+  const drawMade = (b: Window, content: string, id = MADE): HTMLDivElement => {
+    const { container } = render(<Row id={id} content={content} replica={b.replica} menu={b.menu} bounds={new Map()} others={new Map()} />)
+    return present(container.querySelector<HTMLDivElement>(`[data-row="${id}"]`))
+  }
+
+  it('moves the caret with its letters into the row a split makes, once that row is drawn (#2356)', async () => {
+    const { hub, a, b } = await two()
+    const call = b.el(CALL)
+    call.focus()
+    selectOffsets(call, 16, 16) // "Call the harbour| office"
+    split(a, MADE, 'Call the', 'harbour office')
+    await hub.settle()
+    expect(serializeEditorDOM(call)).toBe('Call the')
+    // Ana types in the new row before Bea's list draws it: the caret keeps its letter.
+    present(a.replica.row(MADE)).write({ text: 'the harbour office', spans: [] }, 4)
+    await hub.settle()
+    const made = drawMade(b, 'the harbour office')
+    expect(document.activeElement).toBe(made)
+    expect(caretIn(made)).toBe('the harbour'.length)
+  })
+
+  it('follows the letters through a second split, of the row the first one made a moment before', async () => {
+    const { hub, a, b } = await two()
+    const call = b.el(CALL)
+    call.focus()
+    selectOffsets(call, 20, 20) // "Call the harbour off|ice"
+    split(a, MADE, 'Call the', 'harbour office')
+    await hub.settle()
+    const first = drawMade(b, 'harbour office')
+    expect(caretIn(first)).toBe('harbour off'.length)
+    const second = '019b5a10-0000-7000-8000-00000000b004'
+    a.replica.atKey({
+      made: [{ id: second, parent: CALL, content: 'office', at: Date.parse('2026-12-31T10:15:00Z') }],
+      texts: [{ id: MADE, content: 'harbour' }],
+    })
+    await hub.settle()
+    const last = drawMade(b, 'office', second)
+    expect(document.activeElement).toBe(last)
+    expect(caretIn(last)).toBe('off'.length)
+  })
+
+  it('moves a selection with its letters too, and leaves a caret before the split where it was', async () => {
+    const { hub, a, b } = await two()
+    const call = b.el(CALL)
+    call.focus()
+    selectOffsets(call, 9, 16) // "harbour"
+    split(a, MADE, 'Call the', 'harbour office')
+    await hub.settle()
+    const made = drawMade(b, 'harbour office')
+    expect(document.activeElement).toBe(made)
+    expect(selectionOffsets(made)).toEqual([0, 7])
+
+    const again = await two()
+    const kept = again.b.el(CALL)
+    kept.focus()
+    selectOffsets(kept, 8, 8) // "Call the| harbour office"
+    split(again.a, MADE, 'Call the', 'harbour office')
+    await again.hub.settle()
+    drawMade(again.b, 'harbour office')
+    expect(document.activeElement).toBe(kept)
+    expect(caretIn(kept)).toBe(8)
+  })
+
+  it('leaves the caret where Bea put it when she types before the new row is drawn, and when Ana only deletes the letters', async () => {
+    const { hub, a, b } = await two()
+    const call = b.el(CALL)
+    call.focus()
+    selectOffsets(call, 16, 16)
+    split(a, MADE, 'Call the', 'harbour office')
+    await hub.settle()
+    type(call, '!')
+    await hub.settle()
+    drawMade(b, 'harbour office')
+    expect(document.activeElement).toBe(call)
+    expect(serializeEditorDOM(call)).toBe('Call the!')
+
+    selectOffsets(call, 9, 9)
+    present(a.replica.row(CALL)).write({ text: 'Call', spans: [] }, 4)
+    await hub.settle()
+    expect(document.activeElement).toBe(call)
+    expect(caretIn(call)).toBe(4)
+  })
+
   it('keeps a selected word selected when text arrives at both its ends', async () => {
     const { hub, a, b } = await two()
     const call = b.el(CALL)

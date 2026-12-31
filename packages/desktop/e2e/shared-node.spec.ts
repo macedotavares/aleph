@@ -529,18 +529,35 @@ test.describe('a shared node between two apps', () => {
         await selectIn(b, tail.id, at)
         await sameCaret(b, a, tail.id, at)
       }
-      // Ana splits the row before Bea's caret, after "harbour": Bea's letters go to the new row, and her caret stands where they were.
+      // Ana splits the row before Bea's caret, after "harbour": Bea's letters go to the new row, and her caret goes with them (#2356).
       await selectIn(b, tail.id, 'harbour off'.length)
       await sameCaret(b, a, tail.id, 'harbour off'.length)
       await selectIn(a, tail.id, 'harbour'.length)
       const office = await pressEnter(a, tail.id)
       await bothShow(pair, tail.id, 'harbour')
       await bothShow(pair, office.id, 'office')
-      await sameCaret(b, a, tail.id, 'harbour'.length)
-      // Ana types before Bea's caret: it keeps its letter in both apps.
-      await typeAt(a, tail.id, 0, 'the ')
-      await bothShow(pair, tail.id, 'the harbour')
-      await sameCaret(b, a, tail.id, 'the harbour'.length)
+      await sameCaret(b, a, office.id, 'off'.length)
+      // Ana types before Bea's caret: it keeps its letter in both apps, and Bea types on from it.
+      await typeAt(a, office.id, 0, 'the ')
+      await bothShow(pair, office.id, 'the office')
+      await sameCaret(b, a, office.id, 'the off'.length)
+      await b.keyboard.type('-')
+      await bothShow(pair, office.id, 'the off-ice')
+
+      // The other way round: Bea splits before Ana's caret. A caret before the split stays.
+      await selectIn(a, FERRY, 'Book the fer'.length)
+      await sameCaret(a, b, FERRY, 'Book the fer'.length)
+      await selectIn(b, FERRY, 'Book'.length)
+      const ferry = await pressEnter(b, FERRY)
+      await bothShow(pair, ferry.id, 'the ferry')
+      await sameCaret(a, b, ferry.id, 'the fer'.length)
+      await selectIn(a, ferry.id, 'th'.length)
+      await sameCaret(a, b, ferry.id, 'th'.length)
+      await selectIn(b, ferry.id, 'the'.length)
+      const last = await pressEnter(b, ferry.id)
+      await bothShow(pair, last.id, 'ferry')
+      await sameCaret(a, b, ferry.id, 'th'.length)
+      await agree(pair)
     })
   })
 

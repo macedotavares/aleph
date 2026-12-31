@@ -46,6 +46,7 @@ import { flattenOrgLabel } from '@aleph/org'
 import { setSharedLater, type SharedLater } from './history/shared-later.js'
 import { setSharedTextSteps, type SharedTextSteps } from './history/shared-text-step.js'
 import { rawLocalDataService } from './local-data-service.js'
+import { CaretCarry } from './shared-carry.js'
 import { windowSharedNodes } from './shared-nodes.js'
 import { restyle, RowHandle, sameRow, type Binding, type SharedBinder, type SharedCaret, type SharedRow } from './shared-row.js'
 
@@ -149,6 +150,15 @@ class NodeCopy {
   private readonly kinds = new Map<string, BlockKind | null>()
   readonly bindings = new Map<string, Set<Binding>>()
   private readonly queue: Uint8Array[] = []
+  /** The carets that wait for the row a split moved their letters into (#2356). */
+  readonly carry: CaretCarry = new CaretCarry(
+    (row, start, end) => {
+      const handle = new RowHandle(this, row)
+      const anchor = handle.anchor(start, end)
+      return { resolve: () => handle.resolve(anchor) }
+    },
+    (row) => [...(this.bindings.get(row) ?? [])].map((b) => b.binder),
+  )
   /** The rows the change under way changed, from Loro's events, which arrive as it runs. */
   private readonly changed = new Set<string>()
   private readonly off: Array<() => void> = []
@@ -225,6 +235,7 @@ class NodeCopy {
     doc.import(snapshot)
     doc.subscribe((batch) => {
       for (const id of batch.events.map((event) => rowOfTextPath(event.path))) if (id !== null) this.changed.add(id)
+      if (batch.by === 'import') this.noteBegun(batch.events)
       if (batch.events.some((event) => event.path[0] === SHARED_MEMBERS)) this.stirred()
     })
     doc.subscribeLocalUpdates((update) => {
@@ -253,8 +264,19 @@ class NodeCopy {
     return doc
   }
 
+  /** Tells the carry which rows' texts began in a change from elsewhere: all there is in them was put in by it. */
+  private noteBegun(events: readonly LoroBase64.LoroEvent[]): void {
+    for (const { path, diff } of events) {
+      const id = rowOfTextPath(path)
+      if (id === null || diff.type !== 'text') continue
+      const put = diff.diff.map((part) => part.insert ?? '').join('')
+      if (put !== '' && put === this.read(id).text) this.carry.textBegan(id, put)
+    }
+  }
+
   close(): void {
     if (this.state === 'closed') return
+    this.carry.drop()
     const wasOpen = this.state === 'open'
     this.state = 'closed'
     for (const stop of this.off.splice(0)) stop()
@@ -328,6 +350,11 @@ class NodeCopy {
   positionOf(cursor: LoroBase64.Cursor): number | null {
     const pos = this.doc?.getCursorPos(cursor)
     return pos === undefined ? null : pos.offset + (pos.side === 1 ? 1 : 0)
+  }
+
+  /** Whether the character a caret's cursor is held by is gone (`positionOf`). */
+  isGone(cursor: LoroBase64.Cursor): boolean {
+    return this.doc?.getCursorPos(cursor)?.side === -1
   }
 
   /** A change this window makes: it joins the open step, which the history ends (D17). */
@@ -448,6 +475,7 @@ class NodeCopy {
         }
       }
     })
+    this.carry.settle()
   }
 
   /**
