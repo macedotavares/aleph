@@ -40,7 +40,7 @@ import { moveHomeToSharedSteps, sharedHomePlace } from '../services/shared-home.
 import { trashBlock } from '../services/trash.js'
 import { runSteps } from '../services/write-line.js'
 import { labelsOf } from './projection.js'
-import { refuses } from './refused.js'
+import { fileLines, refuses } from './refused.js'
 import type { SeedRow, SharedDocument } from './shared-document.js'
 
 /** The rows a read of a node's rows passes between two words of how far it has got. */
@@ -237,6 +237,11 @@ export function* makeRowsSteps(
   // under the Shared node already, after an index built again from the files, is shared already: its rows join it.
   const move = stub && isSharedNode(ctx.db, nodeId) ? fillSharedBlocksSteps(ctx.db) : moveHomeToSharedSteps(ctx, nodeId, room)
   while (move.next().done !== true) yield made.size
+  // Once the node's rows are named as its own: every other line is to a node that lives elsewhere.
+  fileLines(
+    ctx,
+    links.map((link) => link.block),
+  )
   // A stub was the Library's, and the Library's rule keeps an entry something links to. The node's home is the Shared node now, so the entry goes last.
   if (stub) statement(ctx.db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(nodeId, LIBRARY_BLOCK_ID)
   return made
@@ -280,6 +285,7 @@ export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): 
     const places = statement(db, 'SELECT id, block_id, position FROM placements WHERE parent_id = ? ORDER BY position, rowid')
     const made = new Map<string, string>()
     const gone: string[] = []
+    const lines: string[] = []
     let wrote = false
     // The document's own rows, the node first: each list's rows join the walk as it is read.
     const own = new Set<string>([nodeId])
@@ -295,11 +301,13 @@ export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): 
       const held = places.all(parent) as Place[]
       if (held.length === target.length && held.every((place, i) => place.block_id === target[i]?.b)) continue
       wrote = true
+      lines.push(...target.filter((row) => row.link).map((row) => row.b))
       gone.push(...writeListAs(ctx, { document, nodeId, labelOf }, { parent, target, held }, made))
     }
     for (const id of gone) trashBlock(ctx, id)
     if (wrote) {
       fillSharedBlocks(db)
+      fileLines(ctx, lines)
       ctx.requestOrgSync()
     }
     return made

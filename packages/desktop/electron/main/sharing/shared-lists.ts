@@ -25,7 +25,7 @@ import type { Ctx } from '../services/context.js'
 import { removePlacement } from '../services/placement-edits.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { labelsOf } from './projection.js'
-import { heldOutside, refuses, type Refused } from './refused.js'
+import { fileLines, heldOutside, refuses, type Refused } from './refused.js'
 import { makeRow } from './rows.js'
 import type { SharedDocument } from './shared-document.js'
 import { ofNode, placesOf, type Place } from './shared-reading.js'
@@ -212,6 +212,7 @@ export class SharedLists implements ListRules {
         clockNow(),
       )
     else statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(position, place)
+    if (entry.r === 1) fileLines(this.ctx(), [entry.b])
     if (document.has(entry.b)) this.wrote.shown.push(entry.b)
   }
 

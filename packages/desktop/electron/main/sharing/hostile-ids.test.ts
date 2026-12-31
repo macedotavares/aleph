@@ -6,12 +6,15 @@
 // The relay runs in this process, over a real socket. `Date` is pinned, so both files stamp alike.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HOME_BLOCK_ID } from '@aleph/org'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { createBlock } from '../services/block-edits.js'
 import { sharedRoomOf } from '../db/shared-rows.js'
-import { movePlacement, removePlacement } from '../services/placement-edits.js'
+import { createPlacement, movePlacement, removePlacement } from '../services/placement-edits.js'
 import { positionAfterLast } from '../services/positions.js'
+import { asSharing } from '../services/shared-guard.js'
 import { trashBlock } from '../services/trash.js'
 import {
   EMPTY_WORKSPACE,
@@ -136,6 +139,23 @@ describe('a row that arrives under the id of a block this person holds elsewhere
     expect(documentOf(a, TRIP)).not.toContain('My own words')
   })
 
+  it('sends nothing of the block when the node lists it as a line and its place in the outline goes', async () => {
+    const { a, b } = await pair()
+    // Ana's index holds a stand-in under Bea's id, and she places it, which her own app's guard would refuse: the document lists a line, with no record.
+    createBlock(a.ctx, 'A stand-in', null, HOME_BLOCK_ID, positionAfterLast(a.db, HOME_BLOCK_ID), { id: NOTES })
+    asSharing(a.db, () => createPlacement(a.ctx, NOTES, PACK, positionAfterLast(a.db, PACK)))
+    await until('Bea sees the line', () => under(b, PACK).includes('Notes'))
+    const place = b.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(NOTES, HOME_BLOCK_ID) as string
+    removePlacement(b.ctx, place)
+    fillSharedBlocks(b.db)
+    createBlock(b.ctx, 'More of my words', null, NOTES, positionAfterLast(b.db, NOTES))
+    await tide(b, a, PACK)
+    expect(b.text(NOTES)).toBe('Notes')
+    expect(sharedAs(b, OWN)).toBeUndefined()
+    expect(documentOf(a, TRIP)).not.toContain('my words')
+    expect(documentOf(a, TRIP)).not.toContain('My own words')
+  })
+
   it('keeps refusing after a restart, and takes the row once the id is free', async () => {
     const { a, b } = await pair()
     await clash(a, b)
@@ -152,6 +172,22 @@ describe('a row that arrives under the id of a block this person holds elsewhere
     await until('and the row beneath', () => under(b, NOTES).includes('A row beneath'))
     expect(under(b, PACK)).toEqual(['The harbour map', 'Not Bea’s words', 'Check the tide'])
     await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP))
+  })
+})
+
+describe('a node of the owner’s own that stands in the node they share', () => {
+  it('stays private when its place in their outline goes', async () => {
+    const a = join('ana', TRIP_WORKSPACE + heading(4, 'My own words', OWN))
+    createPlacement(a.ctx, NOTES, PACK, positionAfterLast(a.db, PACK))
+    expect(await a.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the node’s rows', () => a.service.peek(TRIP)?.state.seeded === true)
+    const place = a.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(NOTES, HOME_BLOCK_ID) as string
+    removePlacement(a.ctx, place)
+    fillSharedBlocks(a.db)
+    createBlock(a.ctx, 'Check the tide', null, PACK, positionAfterLast(a.db, PACK), { id: TIDE })
+    await until('the document holds the tide', () => documentOf(a, TRIP).includes(TIDE))
+    expect(sharedAs(a, NOTES)).toBeUndefined()
+    expect(documentOf(a, TRIP)).not.toContain('My own words')
   })
 })
 

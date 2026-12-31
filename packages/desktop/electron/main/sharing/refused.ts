@@ -15,6 +15,8 @@ import type { Database } from 'better-sqlite3'
 import type { DocumentEntry } from '@aleph/shared'
 import { sharedNodeOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import type { Ctx } from '../services/context.js'
+import { reconcileLibraryFiling } from '../services/library-filing.js'
 import type { SharedDocument } from './shared-document.js'
 
 /** Where the node's store keeps the rows refused, by the parent that lists them. */
@@ -53,6 +55,15 @@ function leadsTo(db: Database, id: string, node: string): boolean {
 export function heldOutside(db: Database, node: string, id: string): boolean {
   if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(id) === undefined || sharedNodeOf(db, id) === node) return false
   return !inTrash(db, id) || !leadsTo(db, id, node)
+}
+
+/**
+ * A line to a node of this person's own, just placed in a shared node's list, files that node in the Library, as a
+ * second place made by hand does: its home is then never the place in the shared node (backlog #2392). Another shared
+ * node has a home of its own.
+ */
+export function fileLines(ctx: Ctx, blocks: Iterable<string>): void {
+  for (const id of blocks) if (sharedNodeOf(ctx.db, id) === null) reconcileLibraryFiling(ctx, id)
 }
 
 /**
