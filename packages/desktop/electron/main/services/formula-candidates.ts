@@ -47,6 +47,7 @@ import {
   type FormulaSlotShape,
   type KeptFormula,
 } from '@aleph/shared'
+import { sharedAmong, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { buildAncestorPaths } from './ancestor-paths.js'
 import { searchBlocks } from './block-search.js'
@@ -132,10 +133,26 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   return [
     ...fields,
     ...withTags(
-      listed.map((f) => f.candidate),
+      withSharedNodes(
+        ctx,
+        listed.map((f) => f.candidate),
+      ),
       tagCandidates(ctx, typed, slot),
     ),
   ]
+}
+
+/** `nodes`, each one a shared node holds with that node's id: one read, and none where nothing is shared. */
+function withSharedNodes({ db }: Ctx, nodes: FormulaCandidate[]): FormulaCandidate[] {
+  if (nodes.length === 0 || !sharesAny(db)) return nodes
+  const shared = sharedAmong(
+    db,
+    nodes.map((c) => c.id),
+  )
+  return nodes.map((c) => {
+    const sharedNode = shared.get(c.id)
+    return sharedNode === undefined ? c : { ...c, sharedNode }
+  })
 }
 
 /** Of the nodes found, each that fits `slot` as the keeper reads it, the formula's own rows left out of its count, with its candidate. */

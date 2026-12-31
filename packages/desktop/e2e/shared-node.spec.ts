@@ -249,6 +249,7 @@ test.describe('a shared node between two apps', () => {
       await typeAt(b, FERRY, 'Book the ferry'.length, ' {=@Garden')
       const choice = b.locator('.formula-picker [role="option"]').filter({ hasText: 'Garden jobs' }).first()
       await expect(choice).toBeVisible()
+      await expect(choice.locator('.suggestion-row-note')).toHaveText(`${ANA} sees: private node`)
       await choice.click()
       await b.keyboard.type('*2}', { delay: 40 })
       const chip = rowEditor(a, FERRY).locator('[data-formula-key]')

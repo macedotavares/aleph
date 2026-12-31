@@ -9,7 +9,8 @@
 //   computer's Trash, where it can be brought back; any other place is taken away.
 //
 // A row this computer holds in its Trash that the document lists again comes back
-// there. The lists of the rows a take makes are written after the list that makes
+// there. A row whose id this computer holds outside the node is refused (`refused.ts`).
+// The lists of the rows a take makes are written after the list that makes
 // them. A member who views keeps a row out of a list under itself: the members who
 // edit take such a move back (`../document/repairs.ts`), and the index of one who views
 // never holds the loop meanwhile.
@@ -24,6 +25,7 @@ import type { Ctx } from '../services/context.js'
 import { removePlacement } from '../services/placement-edits.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { labelsOf } from './projection.js'
+import { fileLines, heldOutside, refuses, type Refused } from './refused.js'
 import { makeRow } from './rows.js'
 import type { SharedDocument } from './shared-document.js'
 import { ofNode, placesOf, type Place } from './shared-reading.js'
@@ -56,6 +58,8 @@ export class SharedLists implements ListRules {
     private readonly document: SharedDocument,
     /** Whether this person edits the node: a member who views keeps a loop out of the index. */
     private readonly writes: () => boolean,
+    /** The rows refused, by their parent: each list read says its own. */
+    private readonly refused: Refused = new Map(),
   ) {}
 
   private get db(): Database {
@@ -118,13 +122,14 @@ export class SharedLists implements ListRules {
   read(parent: string, entries: readonly DocumentEntry[], into: ListInto): ListRead | 'same' | 'waiting' {
     const { db, node, document } = this
     if (!this.ours(parent)) {
-      // A row of the node the index doesn't hold yet: its rows wait for it.
-      if (parent === node || this.holds(parent) || !document.has(parent) || entries.length === 0) return 'same'
+      // A row of the node the index doesn't hold yet, or refuses: its rows wait for it.
+      const waits = !this.holds(parent) || heldOutside(db, node, parent)
+      if (parent === node || !waits || !document.has(parent) || entries.length === 0) return 'same'
       for (const entry of entries) into.awaited.add(entry.b)
       return 'waiting'
     }
     const places = placesOf(db, node, parent)
-    const { target, waiting } = this.targetOf(entries, into.awaited)
+    const { target, waiting } = this.targetOf(parent, entries, into.awaited)
     const marks = new Map(target.map((entry) => [entry.b, entry.r]))
     const visible = places.map((place): DocumentEntry => {
       const r = marks.has(place.block) ? marks.get(place.block) : place.own ? undefined : 1
@@ -140,18 +145,24 @@ export class SharedLists implements ListRules {
   /**
    * The document's entries the index takes, each block once: a row whose
    * record is here is made, a line to a block of another member's is left
-   * out, and a row whose record hasn't come waits, in `awaited`.
+   * out, and a row whose record hasn't come waits, in `awaited`, as one refused does.
    */
-  private targetOf(entries: readonly DocumentEntry[], awaited: Set<string>): { target: DocumentEntry[]; waiting: boolean } {
+  private targetOf(parent: string, entries: readonly DocumentEntry[], awaited: Set<string>): { target: DocumentEntry[]; waiting: boolean } {
     let waiting = false
     const target: DocumentEntry[] = []
+    const refused = new Set<string>()
     for (const entry of once(entries)) {
-      if (this.holds(entry.b) || (entry.r !== 1 && this.document.has(entry.b))) target.push(entry.r === 1 ? { b: entry.b, r: 1 } : { b: entry.b })
+      if (refuses(this.db, this.node, entry)) {
+        waiting = true
+        refused.add(entry.b)
+      } else if (this.holds(entry.b) || (entry.r !== 1 && this.document.has(entry.b))) target.push(entry.r === 1 ? { b: entry.b, r: 1 } : { b: entry.b })
       else if (entry.r !== 1) {
         waiting = true
         awaited.add(entry.b)
       }
     }
+    if (refused.size > 0) this.refused.set(parent, refused)
+    else this.refused.delete(parent)
     return { target, waiting }
   }
 
@@ -201,6 +212,7 @@ export class SharedLists implements ListRules {
         clockNow(),
       )
     else statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(position, place)
+    if (entry.r === 1) fileLines(this.ctx(), [entry.b])
     if (document.has(entry.b)) this.wrote.shown.push(entry.b)
   }
 
