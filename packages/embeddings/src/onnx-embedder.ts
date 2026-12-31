@@ -9,6 +9,11 @@ import { Tokenizer } from '@huggingface/tokenizers'
 import type { Embedder, EmbedRole } from './embedder.js'
 import type { ModelSpec } from './models.js'
 
+// why: on macOS and Linux the library reports to Microsoft unless this is set
+// before the first session: a lasting device ID, the computer's model and how
+// much the model runs. Aleph sends nothing nobody asked for (backlog #2359).
+process.env['ORT_DISABLE_TELEMETRY'] = '1'
+
 export interface OnnxEmbedderOptions {
   /** Read at most this many tokens of a text; the model's window by default. */
   maxTokens?: number

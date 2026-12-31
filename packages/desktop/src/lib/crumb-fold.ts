@@ -9,7 +9,7 @@ import { present } from '@aleph/shared'
  * How many crumbs after the first to fold, given each crumb's width (its
  * chevron included), the `…`'s, the gap between items and the room. Folds
  * none when all fit; always keeps the first and the last, even when those
- * two and the `…` overflow, since the row then clips at its end.
+ * two and the `…` overflow: the last is then cut short (`foldedOverflows`).
  */
 export function crumbsToFold(widths: readonly number[], moreWidth: number, gap: number, room: number): number {
   const n = widths.length
@@ -25,4 +25,11 @@ export function crumbsToFold(widths: readonly number[], moreWidth: number, gap: 
     kept += 1
   }
   return Math.max(0, n - 1 - kept)
+}
+
+/** Whether what `crumbsToFold` keeps is still wider than the room, so the last crumb is cut short. */
+export function foldedOverflows(widths: readonly number[], fold: number, moreWidth: number, gap: number, room: number): boolean {
+  const shown = widths.filter((_, i) => i === 0 || i > fold)
+  if (fold > 0) shown.push(moreWidth)
+  return shown.length > 1 && shown.reduce((a, b) => a + b, 0) + gap * (shown.length - 1) > room + 0.5
 }

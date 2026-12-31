@@ -10,7 +10,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { present } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
-import { colourDistance, inkIn, mainColour, textInk, type Ink } from './ink.js'
+import { colourDistance, elementInk, inkIn, mainColour, textInk, type Ink } from './ink.js'
 import { rowWithText } from './rows.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -318,7 +318,7 @@ test.describe('the pressed look', () => {
     const { page } = ws
     try {
       await toNotebook(page)
-      const cases: Array<{ name: string; wrapper: string; title: string; prepare: () => Promise<void> }> = [
+      const cases: Array<{ name: string; wrapper: string; title: string; path?: string; prepare: () => Promise<void> }> = [
         {
           name: 'View button on a section title',
           wrapper: '.app-main:not(.app-main--side) .section-title-wrapper',
@@ -331,6 +331,7 @@ test.describe('the pressed look', () => {
           name: 'View button on a hoisted page',
           wrapper: '.app-main:not(.app-main--side) .hoist-title-wrapper',
           title: '.hoist-title',
+          path: '.app-main:not(.app-main--side) .sticky-trail .crumb .icon',
           prepare: async () => {
             await toNotebook(page)
             await rowWithText(page, 'Errands').locator('.outline-item-bullet').first().dblclick()
@@ -365,17 +366,26 @@ test.describe('the pressed look', () => {
               await wrapper.hover()
             },
           })
-          // The button's box centre against the ink of the title's first capital.
+          // The button's box centre against what it stands level with: the
+          // glyph on the path's line over a page's title, and the title's
+          // first capital where no line is above it (a section root).
           await wrapper.hover()
           await button.click()
           await expect(page.locator('.page-view-options .view-panel')).toBeVisible()
-          const title = wrapper.locator(c.title).first()
-          const text = (await title.innerText()).trim()
-          const cap = await textInk(page, title, text.slice(0, 1))
+          let mark: Ink
+          if (c.path === undefined) {
+            const title = wrapper.locator(c.title).first()
+            const text = (await title.innerText()).trim()
+            mark = await textInk(page, title, text.slice(0, 1))
+          } else {
+            mark = await elementInk(page, page.locator(c.path), 1)
+          }
           const box = present(await button.boundingBox())
-          const offset = box.y + box.height / 2 - (cap.top + cap.bottom) / 2
-          logged.push(`${c.name} (${theme}): button centre ${offset.toFixed(2)} px from the title's first capital`)
-          expect(Math.abs(offset), `${c.name} (${theme}): level with the title`).toBeLessThanOrEqual(MAX_OFFSET)
+          const offset = box.y + box.height / 2 - (mark.top + mark.bottom) / 2
+          logged.push(
+            `${c.name} (${theme}): button centre ${offset.toFixed(2)} px from ${c.path === undefined ? "the title's first capital" : "the path's glyph"}`,
+          )
+          expect(Math.abs(offset), `${c.name} (${theme}): level`).toBeLessThanOrEqual(MAX_OFFSET)
           await page.keyboard.press('Escape')
           await expect(page.locator('.page-view-options .view-panel')).toHaveCount(0)
         }
