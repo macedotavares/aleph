@@ -80,7 +80,7 @@ export function LinkToolbar({
   const onPage = pill.closest<HTMLElement>('[data-page-id]')?.dataset['pageId']
   const itsOwnPage = kept.some((p) => p.id === onPage)
   return (
-    <FloatingToolbar anchor={anchor} label="Link" onGone={onDone}>
+    <FloatingToolbar anchor={anchor} label="Link" onGone={onDone} anchorIsOwn>
       <ToolbarButton icon="open" name="Open link" keys={AUTO_LINK_HINT.replace(/ to open$/u, '')} action="link.open" onRun={press(() => void openUrl(url))} />
       <ToolbarButton
         icon="copy"
