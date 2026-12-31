@@ -16,6 +16,9 @@ import type { WorkspaceTexts } from '../org-sync/reload-types.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
+import { createBlock } from '../services/block-edits.js'
+import { movePlacement } from '../services/placement-edits.js'
+import { positionAfterLast } from '../services/positions.js'
 import {
   EMPTY_WORKSPACE,
   FERRY,
@@ -180,4 +183,100 @@ describe('rows a member changes in the shared file outside Aleph', () => {
     await agree(a, b)
     expect(sharedRows(a)).toEqual([TRIP, PACK, MAPS, NOTES].sort())
   }, 60_000)
+})
+
+// backlog #2394: the shared document carries no tags or fields until step 1c (docs/plans/network-1-people.md). One
+// typed in Emacs on a shared row stays in that member's file and index, and Ana's later change to the row, written
+// into Bea's index by the document, leaves it there.
+describe('a tag or a field a member types on a shared row outside Aleph', () => {
+  const TIDE = '019b5a10-0000-7000-8000-00000000b021'
+
+  /** The lines of `title`'s heading with `edit` made to them. */
+  const inHeading = (title: string, edit: (held: string) => string) => (text: string) => text.replace(headingOf(text, title), edit)
+
+  /** What Bea types on the ferry's heading, and how each member's index and file show whether it is there. */
+  const kinds = {
+    tag: {
+      type: inHeading('Book the ferry', (held) => held.replace('Book the ferry\n', 'Book the ferry  :camping:\n')),
+      inIndex: (one: Member) => (one.db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(FERRY) as string[]).join(' '),
+      inFile: (one: Member) => /Book the ferry[^\n]*:camping:/.test(one.sharedFile(TRIP)),
+      word: 'camping',
+    },
+    'field in its drawer': {
+      type: inHeading('Book the ferry', (held) => held.replace(':END:\n', ':mood: calm\n:END:\n')),
+      inIndex: fieldsOf,
+      inFile: (one: Member) => /\bmood\b/.test(one.sharedFile(TRIP)) && /\bcalm\b/.test(one.sharedFile(TRIP)),
+      word: 'mood=calm',
+    },
+    'field in a Properties outline': {
+      type: inHeading('Book the ferry', (held) => {
+        const stars = starsOf(held)
+        return `${held}${stars}* Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n${stars}** mood\n${stars}*** calm\n`
+      }),
+      inIndex: fieldsOf,
+      inFile: (one: Member) => /\bmood\b/.test(one.sharedFile(TRIP)) && /\bcalm\b/.test(one.sharedFile(TRIP)),
+      word: 'mood=calm',
+    },
+  }
+
+  /** The fields the index holds on the ferry, as `key=value`, a value held by its own node read by its text. */
+  function fieldsOf(one: Member): string {
+    const rows = one.db
+      .prepare(
+        `SELECT p.key, COALESCE(NULLIF(p.value, ''), (SELECT group_concat(COALESCE(b.content, v.value)) FROM block_property_values v
+           LEFT JOIN blocks b ON b.id = v.ref_block_id WHERE v.property_id = p.id)) AS value
+         FROM block_properties p WHERE p.block_id = ? ORDER BY p.key`,
+      )
+      .all(FERRY) as Array<{ key: string; value: string | null }>
+    return rows.map((row) => `${row.key}=${row.value ?? ''}`).join(' ')
+  }
+
+  /** What Ana changes of the ferry, and what Bea's index holds once it reaches her. */
+  const changes = {
+    'its text': {
+      make: (a: Member) => {
+        a.window(TRIP).type(FERRY, 0, 'Now: ')
+      },
+      reached: (b: Member) => b.text(FERRY) === 'Now: Book the ferry',
+    },
+    'its place': {
+      make: (a: Member) => {
+        const place = a.db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(FERRY) as string
+        movePlacement(a.ctx, place, TRIP, positionAfterLast(a.db, TRIP))
+      },
+      reached: (b: Member) => under(b, TRIP).at(-1) === 'Book the ferry',
+    },
+    'a child under it': {
+      make: (a: Member) => {
+        createBlock(a.ctx, 'Check the tide', null, FERRY, positionAfterLast(a.db, FERRY), { id: TIDE })
+      },
+      reached: (b: Member) => under(b, FERRY).includes('Check the tide'),
+    },
+  }
+
+  for (const [kind, typed] of Object.entries(kinds))
+    for (const [change, made] of Object.entries(changes))
+      it(`a ${kind} Bea types on a shared row stays hers when Ana changes ${change}`, async () => {
+        const { a, b } = await pair()
+        editOutside(b, typed.type)
+        await b.service.idle()
+        expect(typed.inIndex(b)).toContain(typed.word)
+        expect(typed.inFile(b)).toBe(true)
+        // The ferry's heading in Bea's file is no row of the node's: the Properties heading and its lines make none.
+        expect(under(b, FERRY)).toEqual([])
+        await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP)).catch(() => undefined)
+        expect(documentOf(a, TRIP)).toBe(documentOf(b, TRIP))
+
+        made.make(a)
+        await until(`Bea’s index holds Ana’s change of ${change}`, () => made.reached(b))
+        await a.service.idle()
+        await b.service.idle()
+        expect(documentOf(a, TRIP)).toBe(documentOf(b, TRIP))
+        expect(typed.inIndex(b)).toContain(typed.word)
+        expect(typed.inFile(b)).toBe(true)
+        expect(typed.inIndex(a)).not.toContain(typed.word.split('=')[0])
+        expect(typed.inFile(a)).toBe(false)
+        expect(a.notes).toEqual([])
+        expect(b.notes).toEqual([])
+      }, 60_000)
 })
