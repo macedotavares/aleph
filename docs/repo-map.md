@@ -212,7 +212,7 @@ Showing 60 of 2325, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2478, most imported first.
+Showing 60 of 2484, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 157 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -225,7 +225,7 @@ Showing 60 of 2478, most imported first.
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 25 files
-- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 21 files
+- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 22 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files

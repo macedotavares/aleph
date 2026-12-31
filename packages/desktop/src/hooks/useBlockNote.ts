@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useHandOver } from './useHandOver.js'
 import { rawLocalDataService } from '../services/local-data-service.js'
-import { beginNoteEdit, flushTextEdit, updateNoteEdit } from '../services/history/index.js'
+import { beginNoteEdit, flushTextEdit, onReplay, storedTextOf, updateNoteEdit } from '../services/history/index.js'
 
 /**
  * Saving a block's note while it is edited (O6, docs/plans/o6-block-notes.md).
@@ -39,15 +39,22 @@ export function useBlockNote(blockId: string) {
   // A note left mid-edit by an unmount still gets saved.
   useEffect(() => () => { void flush() }, [flush])
   useHandOver(() => (timer.current === null ? null : flush()))
+  // An undo or redo begins: the waiting save goes before its writes.
+  useEffect(() => onReplay(() => { void flush() }), [flush])
 
   /** The note took focus: open its run from the note as it stands. */
   const begin = useCallback((stored: string) => { beginNoteEdit(blockId, stored) }, [blockId])
 
-  /** A keystroke: follow it in the run, save after a pause. */
-  const change = useCallback((note: string) => {
+  /** A keystroke: follow it in the run, save after a pause. A note `stored` already (an undo's) saves nothing. */
+  const change = useCallback((note: string, event: Event) => {
     updateNoteEdit(blockId, note)
-    pending.current = note
     if (timer.current) clearTimeout(timer.current)
+    if (note === storedTextOf(event)) {
+      timer.current = null
+      pending.current = null
+      return
+    }
+    pending.current = note
     timer.current = setTimeout(() => { void flush() }, 300)
   }, [blockId, flush])
 

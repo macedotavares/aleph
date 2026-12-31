@@ -3,7 +3,17 @@ import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command, ReplayExtras } from './types.js'
 import { displayTagName, isLongWriteCancelled, present, textOpLabels, viewChangeTravels, now as clockNow } from '@aleph/shared'
 import { getCursorOffset, setCursorAt } from '../../lib/editor-dom.js'
-import { cssEscape, holdDomWrites, releaseDomWrites, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
+import {
+  cssEscape,
+  forgetTyping,
+  holdDomWrites,
+  releaseDomWrites,
+  revertBlockDomContent,
+  revertNoteDomContent,
+  sendPendingSaves,
+  setBlockDomContent,
+  setNoteDomContent,
+} from './dom-writes.js'
 import { contentToVisibleText } from '../../lib/render-links.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { touchedBy } from './touched.js'
@@ -72,6 +82,7 @@ class HistoryStore {
         this.past = this.past.filter((b) => b !== batch)
         this.future.push(batch)
       }
+      this.revertText(ops)
     }, dir === 'redo' ? { answered: (answer) => { learnLabels(batch.commands, ops, answer) } } : { under: batch.under })
     if (!landed) return false
     this.replayCaret = null
@@ -93,6 +104,23 @@ class HistoryStore {
     const touched = touchedBy(batch.commands)
     requestAnimationFrame(() => { markTouched(touched) })
     return true
+  }
+
+  /** The text a refused replay put into editors, back to what is stored. */
+  private revertText(ops: OutlineOp[]): void {
+    this.coalescerSuspend?.()
+    try {
+      for (const op of ops) {
+        if (op.kind === 'text') {
+          revertBlockDomContent(op.blockId, op.content, op.before)
+          this.rebaseTextEditFn(op.blockId, op.before)
+        } else if (op.kind === 'note') {
+          revertNoteDomContent(op.blockId, op.note, op.before)
+        }
+      }
+    } finally {
+      this.coalescerResume?.()
+    }
   }
 
   /**
@@ -394,6 +422,7 @@ class HistoryStore {
     if (this.busy) return
     // Flush any in-progress typing run so the latest characters are on the stack.
     this.flushTextEditFn()
+    sendPendingSaves()
     const batch = this.past.pop()
     // Nothing to undo: the key is heard, and refused, as a stale step is.
     if (!batch) {
@@ -427,6 +456,7 @@ class HistoryStore {
   async redo(): Promise<void> {
     if (this.busy) return
     this.flushTextEditFn()
+    sendPendingSaves()
     const batch = this.future.pop()
     if (!batch) {
       ringRowBell(document.activeElement)
@@ -546,6 +576,7 @@ class HistoryStore {
             for (const write of writes) write()
           } finally {
             this.coalescerResume?.()
+            forgetTyping()
           }
           this.focusBatch(batch, dir)
           // The rows a step brings back mount in the commit after this.
