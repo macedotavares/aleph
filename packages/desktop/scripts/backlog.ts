@@ -9,9 +9,11 @@
 // the files with Aleph's serializer, checks the result, and writes the files
 // it changed, each by a rename, so every heading is written as Aleph writes
 // it. A running Aleph reloads them (LR1), and History keeps the version
-// before. The trash file, `.aleph/trash.org`, loads and writes with them
-// (EA4): what the change puts in the trash is written there first, so that
-// reload lists it in the Trash.
+// before. Each file it changes ends with the written mark it held when read
+// (#1845), so a save of Aleph's that lands between the read and the write is
+// merged with that version as the base (#1855). The trash file,
+// `.aleph/trash.org`, loads and writes with them (EA4): what the change puts
+// in the trash is written there first, so that reload lists it in the Trash.
 //
 //   pnpm backlog show [<ref>] [--depth N]   the rows under ✅ Tasks (or <ref>), with ids, tags, fields and notes
 //   pnpm backlog apply <ops.json | json>    a batch of changes, written once
@@ -62,11 +64,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { joinFolder, namedByLayout, scanSections } from '@aleph/org'
+import { joinFolder, namedByLayout, scanSections, splitWrittenMark, writtenMarkLine } from '@aleph/org'
 import { openMemoryDatabase } from '../electron/main/db/index.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
-import { listWholeFolder, readOrgTexts, writeOrgFiles } from '../electron/main/workspace-folder.js'
+import { listWholeFolder, writeOrgFiles } from '../electron/main/workspace-folder.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, present, type WorkspaceOp } from '@aleph/shared'
 import { applyOp, resolveRef } from '../electron/main/services/workspace-ops.js'
@@ -103,6 +105,11 @@ interface Files {
   zone: string
 }
 
+/** The files as the folder holds them: each text without its written mark, and the mark of each file that had one. */
+interface FolderRead extends Files {
+  marks: ReadonlyMap<string, string>
+}
+
 const load = (db: Db, files: Files) => {
   loadFiles(db, joinFolder(files.org).text, { zone: files.zone, trash: files.trash })
 }
@@ -124,9 +131,15 @@ function changes(a: Files, b: Files): Map<string, string | null> {
 const same = (a: Files, b: Files) => a.trash === b.trash && changes(a, b).size === 0
 
 /** The workspace in `folder`: the org files a load reads, and the trash file. */
-export function readFiles(folder: string): Files {
-  const org = readOrgTexts(folder, [...listWholeFolder(folder).keys()].filter(namedByLayout))
-  return { org, trash: readTrash(folder), zone: homeTimeZone(folder) }
+export function readFiles(folder: string): FolderRead {
+  const org = new Map<string, string>()
+  const marks = new Map<string, string>()
+  for (const path of [...listWholeFolder(folder).keys()].filter(namedByLayout)) {
+    const { body, mark } = splitWrittenMark(readFileSync(join(folder, path), 'utf8'))
+    org.set(path, body)
+    if (mark !== null) marks.set(path, mark)
+  }
+  return { org, marks, trash: readTrash(folder), zone: homeTimeZone(folder) }
 }
 
 /** A throwaway index of the two files, held in memory and handed to `job`: no file exists to leave behind. */
@@ -172,6 +185,34 @@ function writeByRename(path: string, text: string): void {
   const tmp = `${path}.backlog-${randomUUID()}`
   writeFileSync(tmp, text)
   renameSync(tmp, path)
+}
+
+/**
+ * Write into `folder` what `files` changed from `before`, the files as read.
+ * Each org file ends with the mark it was read with, as an editor's buffer
+ * keeps it: the version the change started from.
+ */
+export function writeFiles(folder: string, before: FolderRead, files: Files): void {
+  // The trash file first: a running Aleph reloads at the org files'
+  // write, and finds the rows there to list.
+  if (files.trash !== before.trash) {
+    mkdirSync(join(folder, '.aleph'), { recursive: true })
+    writeByRename(join(folder, '.aleph', TRASH_FILE), files.trash)
+  }
+  // The org files it changed, each by a rename, several behind a list.
+  sweepStaging()
+  const staging = mkdtempSync(join(tmpdir(), 'aleph-backlog-write-'))
+  try {
+    const written = changes(before, files)
+    for (const [path, text] of written) {
+      const mark = before.marks.get(path)
+      if (text !== null && mark !== undefined) written.set(path, text + writtenMarkLine(mark))
+    }
+    writeOrgFiles(folder, staging, written)
+    console.log(`written: ${[...written.keys()].join(', ') || 'nothing'}`)
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
 }
 
 // --- refs and places --------------------------------------------------------------
@@ -432,22 +473,7 @@ function main(): void {
     if (!same(readFiles(folder), before)) {
       throw new Error(`a file in ${folder}, or its trash file, changed while the tool ran: nothing written, run it again`)
     }
-    // The trash file first: a running Aleph reloads at the org files'
-    // write, and finds the rows there to list.
-    if (files.trash !== before.trash) {
-      mkdirSync(join(folder, '.aleph'), { recursive: true })
-      writeByRename(join(folder, '.aleph', TRASH_FILE), files.trash)
-    }
-    // The org files it changed, each by a rename, several behind a list.
-    sweepStaging()
-    const staging = mkdtempSync(join(tmpdir(), 'aleph-backlog-write-'))
-    try {
-      const written = changes(before, files)
-      writeOrgFiles(folder, staging, written)
-      console.log(`written: ${[...written.keys()].join(', ') || 'nothing'}`)
-    } finally {
-      rmSync(staging, { recursive: true, force: true })
-    }
+    writeFiles(folder, before, files)
   } else if (command === 'watch') {
     watchInbox(folder)
   } else {

@@ -43,6 +43,25 @@ function keyOf(p: OrgBlock): string | null {
 }
 
 /**
+ * The id a property heading keys its values by, with the name it was written
+ * under (`OrgBlock.propertyNames`): its link's label, or beside `:PROPERTY:`
+ * (older files) its title, when that is plain text. Null where it gives none.
+ */
+function namedAs(p: OrgBlock): [string, string] | null {
+  const title = p.content.trim()
+  if (p.propertyOf !== null) return title === '' || title.includes('[[') ? null : [p.propertyOf, title]
+  const link = parsePlacementLine(title)
+  if (link === null || link.isReference || link.label.trim() === '') return null
+  return [link.uuid, link.label.trim()]
+}
+
+/** `named` on `holder`, once for each property id. */
+function keepName(holder: OrgBlock, named: [string, string] | null): void {
+  if (named === null || holder.propertyNames?.some(([id]) => id === named[0]) === true) return
+  holder.propertyNames = [...(holder.propertyNames ?? []), named]
+}
+
+/**
  * A bare value line as its holder's drawer would hold it. One link with no
  * label, typed in Emacs (`[[id:X]]`), names its node as a labelled one does,
  * its label empty, which follows the node's name, as a load stores a label
@@ -126,18 +145,23 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
     let end = i + 1
     while (end < blocks.length && present(blocks[end]).level > b.level) end++
     let key: string | null = null
+    let named: [string, string] | null = null
     let j = i + 1
     while (j < end) {
       const x = present(blocks[j])
       if (x.level === b.level + 1) {
         key = keyOf(x)
+        named = namedAs(x)
         j++
         continue
       }
       // A value, with the rows under it.
       let last = j + 1
       while (last < end && present(blocks[last]).level > x.level) last++
-      if (key !== null) foldValue(holder, key, x, blocks.slice(j + 1, last), out)
+      if (key !== null) {
+        keepName(holder, named)
+        foldValue(holder, key, x, blocks.slice(j + 1, last), out)
+      }
       j = last
     }
     i = end

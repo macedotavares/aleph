@@ -7,6 +7,7 @@
 
 import { present, type DocumentEntry } from '@aleph/shared'
 import type { Loro } from './loro.js'
+import { waitingInPlace } from './waiting.js'
 
 /**
  * The index's entries for a list, `target`, with the entries of the
@@ -18,22 +19,12 @@ import type { Loro } from './loro.js'
  * (`../sharing/translate.ts`).
  */
 export function withWaiting(cur: readonly DocumentEntry[], target: readonly DocumentEntry[], waits: (b: string) => boolean): DocumentEntry[] {
-  const out = [...target]
-  const has = new Set(out.map((e) => e.b))
-  cur.forEach((e, i) => {
-    if (has.has(e.b) || !waits(e.b)) return
-    let at = 0
-    for (let j = i - 1; j >= 0; j--) {
-      const k = out.findIndex((o) => o.b === present(cur[j]).b)
-      if (k !== -1) {
-        at = k + 1
-        break
-      }
-    }
-    out.splice(at, 0, e)
-    has.add(e.b)
-  })
-  return out
+  return waitingInPlace(
+    cur,
+    target,
+    (e) => e.b,
+    (e) => waits(e.b),
+  )
 }
 
 /**

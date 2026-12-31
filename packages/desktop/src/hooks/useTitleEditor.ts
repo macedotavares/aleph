@@ -27,7 +27,7 @@ import { ringRowBell } from '../lib/row-bell.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { TEXT_COMMAND_EVENT, type TextCommandDetail } from '../lib/text-commands.js'
 import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'
-import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { beginTextEdit, flushTextEdit, settleTextEdit, storedTextOf, updateTextEdit } from '../services/history/index.js'
 import { rawLocalDataService } from '../services/local-data-service.js'
 import { commitTagName } from '../services/tag-names.js'
 import { useAutoRenamePills } from './useAutoRenamePills.js'
@@ -203,6 +203,28 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
     [refuseTag, closeTag, setTagQuery, setTagWordStart, tagAnchorRef],
   )
 
+  // The save 300 ms after the last edit, and none of a text `stored` already
+  // (an undo's, `dom-writes.ts`): the title notes it as its own, as a save's
+  // answer would, trimmed as the index keeps it.
+  const scheduleSave = useCallback(
+    (serialized: string, stored?: string) => {
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      pendingSave.current = null
+      if (serialized === stored) {
+        outsideStored.current(isCode ? serialized : serialized.trimEnd())
+        return
+      }
+      pendingSave.current = serialized
+      saveTimer.current = setTimeout(() => {
+        saveTimer.current = null
+        pendingSave.current = null
+        void saveContent(serialized)
+      }, 300)
+    },
+    [isCode, saveContent],
+  )
+
   const handleInput = useCallback(
     (e: React.FormEvent<HTMLDivElement>) => {
       const el = ref.current
@@ -243,15 +265,9 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       if (!inFormula) linkifyAfterInput(el, { event: e.nativeEvent })
       const serialized = serializeEditorDOM(el)
       updateTextEdit(blockId, serialized, null)
-      if (saveTimer.current) clearTimeout(saveTimer.current)
-      pendingSave.current = serialized
-      saveTimer.current = setTimeout(() => {
-        saveTimer.current = null
-        pendingSave.current = null
-        void saveContent(serialized)
-      }, 300)
+      scheduleSave(serialized, storedTextOf(e.nativeEvent))
     },
-    [blockId, saveContent, followTag, ref, taskPrefixRef],
+    [blockId, scheduleSave, followTag, ref, taskPrefixRef],
   )
 
   // A composition beside a code span's hidden mark starts on an anchor of

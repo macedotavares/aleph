@@ -1,10 +1,20 @@
 import type { BlockWithPlacement, OutlineEditAnswer, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command, ReplayExtras, SharedPoint } from './types.js'
-import { displayTagName, isLongWriteCancelled, present, textOpLabels, viewChangeTravels, now as clockNow } from '@aleph/shared'
-import { getCursorOffset, setCursorAt } from '../../lib/editor-dom.js'
-import { cssEscape, holdDomWrites, releaseDomWrites, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
-import { contentToVisibleText } from '../../lib/render-links.js'
+import { isLongWriteCancelled, present, textOpLabels, viewChangeTravels, now as clockNow } from '@aleph/shared'
+import { setCursorAt } from '../../lib/editor-dom.js'
+import {
+  cssEscape,
+  forgetTyping,
+  holdDomWrites,
+  releaseDomWrites,
+  revertBlockDomContent,
+  revertNoteDomContent,
+  sendPendingSaves,
+  setBlockDomContent,
+  setNoteDomContent,
+} from './dom-writes.js'
+import { caretIn, changeEnd, replayedText } from './replay-caret.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { touchedBy } from './touched.js'
 import { applyCommand } from './apply-command.js'
@@ -75,6 +85,7 @@ class HistoryStore {
         this.past = this.past.filter((b) => b !== batch)
         this.future.push(batch)
       }
+      this.revertText(ops)
     }, dir === 'redo' ? { answered: (answer) => { learnLabels(batch.commands, ops, answer) } } : { under: batch.under })
     if (!landed) return false
     this.replayCaret = null
@@ -96,6 +107,23 @@ class HistoryStore {
     const touched = touchedBy(batch.commands)
     requestAnimationFrame(() => { markTouched(touched) })
     return true
+  }
+
+  /** The text a refused replay put into editors, back to what is stored. */
+  private revertText(ops: OutlineOp[]): void {
+    this.coalescerSuspend?.()
+    try {
+      for (const op of ops) {
+        if (op.kind === 'text') {
+          revertBlockDomContent(op.blockId, op.content, op.before)
+          this.rebaseTextEditFn(op.blockId, op.before)
+        } else if (op.kind === 'note') {
+          revertNoteDomContent(op.blockId, op.note, op.before)
+        }
+      }
+    } finally {
+      this.coalescerResume?.()
+    }
   }
 
   /**
@@ -400,6 +428,7 @@ class HistoryStore {
     if (this.busy) return
     // Flush any in-progress typing run so the latest characters are on the stack.
     this.flushTextEditFn()
+    sendPendingSaves()
     const batch = this.past.pop()
     // Nothing to undo: the key is heard, and refused, as a stale step is.
     if (!batch) {
@@ -426,6 +455,7 @@ class HistoryStore {
   async redo(): Promise<void> {
     if (this.busy) return
     this.flushTextEditFn()
+    sendPendingSaves()
     const batch = this.future.pop()
     if (!batch) {
       ringRowBell(document.activeElement)
@@ -579,6 +609,7 @@ class HistoryStore {
             for (const write of writes) write()
           } finally {
             this.coalescerResume?.()
+            forgetTyping()
           }
           this.focusBatch(batch, dir)
           this.repoint(batch)
@@ -865,48 +896,6 @@ function replayUnitEnd(ordered: readonly Command[], i: number): number {
   while (joins(ordered[end + 1])) end++
   return end
 }
-
-/** The text a replayed command wrote to a block, and what it replaced. */
-function replayedText(cmd: Command, dir: 'undo' | 'redo'): { blockId: string; from: string; to: string } | null {
-  if (cmd.kind === 'updateBlock') {
-    return dir === 'undo'
-      ? { blockId: cmd.blockId, from: cmd.after, to: cmd.before }
-      : { blockId: cmd.blockId, from: cmd.before, to: cmd.after }
-  }
-  if (cmd.kind === 'renameTag') {
-    const [from, to] = dir === 'undo' ? [cmd.after, cmd.before] : [cmd.before, cmd.after]
-    return { blockId: cmd.blockId, from: displayTagName(from), to: displayTagName(to) }
-  }
-  if (cmd.kind === 'sharedText') return cmd.shown === undefined ? null : { blockId: cmd.blockId, ...cmd.shown }
-  if (cmd.kind === 'linkUnlinkedMention') {
-    return dir === 'undo'
-      ? { blockId: cmd.blockId, from: cmd.afterContent, to: cmd.beforeContent }
-      : { blockId: cmd.blockId, from: cmd.beforeContent, to: cmd.afterContent }
-  }
-  return null
-}
-
-/** Where the changed stretch ends in `to`'s visible text: after what came back. */
-function changeEnd(from: string, to: string): number {
-  const a = contentToVisibleText(from)
-  const b = contentToVisibleText(to)
-  let prefix = 0
-  while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++
-  let suffix = 0
-  const room = Math.min(a.length, b.length) - prefix
-  while (suffix < room && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++
-  return b.length - suffix
-}
-
-/** The caret's offset in `blockId`'s editor, when the caret is there. */
-function caretIn(blockId: string | null): number | null {
-  if (blockId === null || typeof document === 'undefined') return null
-  const el = document.activeElement
-  if (!(el instanceof HTMLElement) || el.dataset.blockId !== blockId) return null
-  return getCursorOffset(el)
-}
-
-
 
 function primaryBlockIdForCommand(cmd: Command): string | null {
   switch (cmd.kind) {

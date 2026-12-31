@@ -1,12 +1,12 @@
 // A drawer's keys and values read into a block's fields, alike for a load
 // reading the files (`org-sync/load.ts`), a reload (`org-sync/reload.ts`) and
 // a paste reading its text (`paste-rows.ts`). Each reads the definitions and
-// the bindings through `readFieldLookups`, and writes the rows through its own
-// statements.
+// the bindings through `readFieldLookups`, reads the keys through
+// `drawerKeysHere`, and writes the rows through its own statements.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { buildPropertySlugIndex, parsePropertyValues, resolveDrawerKey } from '@aleph/org'
+import { buildPropertySlugIndex, flattenOrgLabel, parsePropertyValues, resolveDrawerKey, type OrgBlock } from '@aleph/org'
 import { stripOrgLinks } from './org-links.js'
 import { fieldRowId } from './tag-fields.js'
 import { statement } from '../db/statements.js'
@@ -76,6 +76,47 @@ export function fieldOfKey(lookups: FieldLookups, key: string): string | null {
   if (live !== null || !key.startsWith('prop@')) return live
   const id = key.slice('prop@'.length)
   return lookups.trashedDefNames.has(id) ? id : null
+}
+
+/** A drawer's lines, `[key, value]`. */
+type DrawerLines = ReadonlyArray<readonly [string, string]>
+
+/** The live definitions by name, read once for each reading of the lookups. */
+const idsByName = new WeakMap<FieldLookups, ReadonlyMap<string, string>>()
+
+function idNamed(lookups: FieldLookups, name: string): string | undefined {
+  let ids = idsByName.get(lookups)
+  if (ids === undefined) {
+    ids = new Map([...lookups.propDefNames].map(([id, own]) => [flattenOrgLabel(own), id]))
+    idsByName.set(lookups, ids)
+  }
+  return ids.get(name)
+}
+
+/**
+ * A parsed block's drawer lines with each key as it reads here, for a load or
+ * a reload of the files and for a paste alike. A key is keyed by its
+ * definition's id alone (`prop@<id>`), and a file moved in from another
+ * workspace, like a row copied from one, may name a definition only that
+ * workspace holds (backlogs #2201, #2368). Such a key goes by the name its
+ * property heading was written under (`OrgBlock.propertyNames`): the live
+ * property of that name, else the name itself, which then reads as a load
+ * reads that title (a property by its slug, or a field of the row's own).
+ * Every other key stays, so wherever the definition exists its id decides. A
+ * role (`:ALEPH_ROLE:`) is the definition's own, so it plays no part: the
+ * heading carries a name alone.
+ */
+export function drawerKeysHere(lookups: FieldLookups, block: Pick<OrgBlock, 'properties' | 'propertyNames'>): DrawerLines {
+  if (block.propertyNames === undefined) return block.properties
+  const names = new Map(block.propertyNames)
+  const keyHere = (key: string): string => {
+    if (!key.startsWith('prop@') || fieldOfKey(lookups, key) !== null) return key
+    const name = names.get(key.slice('prop@'.length))
+    if (name === undefined) return key
+    const id = idNamed(lookups, name)
+    return id === undefined ? name : `prop@${id}`
+  }
+  return block.properties.map(([key, value]) => [keyHere(key), value] as const)
 }
 
 /**

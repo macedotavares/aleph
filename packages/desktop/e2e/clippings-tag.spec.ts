@@ -26,7 +26,9 @@ test('a clipping made after the default tag is chosen takes it; one made before 
     writeFileSync(join(ws.dir, 'assets', 'paper.pdf'), pdfOf([['Made before the choice', 'Made after the choice']]))
     await gotoSection(page, 'Notebook')
     const openViewer = async () => {
-      await page.locator('.file-chip[data-file-path="assets/paper.pdf"]').first().click()
+      // A press on the chip toggles the figure at once, so only a closed one is pressed.
+      const chip = page.locator('.file-chip[data-file-path="assets/paper.pdf"]').first()
+      if ((await chip.getAttribute('data-open')) !== 'true') await chip.click()
       const figure = page.locator('.attachment-figure--pdf canvas').first()
       await expect(figure).toBeVisible()
       await figure.click()

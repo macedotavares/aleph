@@ -386,6 +386,20 @@ export function useRowPointer(
   // a new tab or the side pane, as on a link (W1, W3).
   const openElsewhere = useOpenElsewhere()
   const openPillElsewhere = useCallback((e: ReactMouseEvent) => openElsewhere(item.block.id, e, ancestorIds), [openElsewhere, item.block.id, ancestorIds])
+  // A figure answers its chip's press at once (the author's answer of
+  // 2026-12-30, U4 Step 28): it starts growing while a second press, if one
+  // comes, renames the file above it, and what this press did stays done under
+  // the rename. Collapsed means deselected (the user's clarification): the
+  // press that folds the figure takes the keyboard selection too.
+  const pressFigure = useCallback(
+    (path: string) => {
+      const wasOpen = figureOpen(path)
+      toggleChip(path)
+      if (wasOpen) clearChipSelection()
+    },
+    [figureOpen, toggleChip, clearChipSelection],
+  )
+
   // Combined mouseDown: auto-link Cmd-click wins first (it only fires with
   // the modifier and won't be confused with inline-link hoist). Falls
   // through to the inline-link handler otherwise.
@@ -400,9 +414,9 @@ export function useRowPointer(
         selectAllContents(e.currentTarget)
         return
       }
-      // An attachment chip (A2): an image toggles its preview below, any
-      // other file opens in its OS default app. Atomic like a pill, so the
-      // press never moves the caret into it.
+      // An attachment chip (A2): a figure toggles below at once; any other file
+      // opens in its OS default app once the double-click window has passed.
+      // Atomic like a pill, so the press never moves the caret into it.
       const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
       // A press on the text leaves a selected chip: the click that opened a
       // figure selected it, and while selected it hides the caret, so the
@@ -428,16 +442,15 @@ export function useRowPointer(
         editor.focus()
         setCursorBesideChip(chip, 'right')
         selectChip(chip)
-        const wasOpen = figureOpen(path)
+        if (hasFigure(path)) {
+          pressFigure(path)
+          return
+        }
+        // Any other file opens in its own app, which takes the window and the
+        // keyboard, so the press waits out the double-click: a rename's first
+        // press never launches the app.
         const fire = () => {
-          if (hasFigure(path)) {
-            toggleChip(path)
-            // Collapsed means deselected (the user's clarification): the
-            // click that folds the figure takes the keyboard selection too.
-            if (wasOpen) clearChipSelection()
-          } else {
-            void localDataService.openAsset(path)
-          }
+          void localDataService.openAsset(path)
         }
         chipClickPending.current = {
           path,
@@ -483,10 +496,9 @@ export function useRowPointer(
       isVirtualPill,
       soleLinkTarget,
       openElsewhere,
-      toggleChip,
+      pressFigure,
       selectChip,
       clearChipSelection,
-      figureOpen,
       settleChipClick,
       chipClickPending,
       pressWebPill,

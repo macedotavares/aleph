@@ -572,7 +572,6 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
     await pasteFile(page, 'image.png')
     const chip = page.locator('.file-chip')
     await chip.waitFor()
-    await chip.click()
     const figure = page.locator('.attachment-image')
     await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
     await figure.hover()
@@ -728,8 +727,9 @@ test('a chip selects like a pill: arrows, two-step delete, and the expanding cli
     await page.keyboard.press('Escape')
     await expect(chip).not.toHaveAttribute('data-selected', 'true')
 
-    // The expanding click dresses the chip for as long as the figure is
-    // open; the collapsing click takes both the figure and the dressing.
+    // The pasted figure lands open, and a first click folds it at once. The
+    // expanding click then dresses the chip; the collapsing click takes both.
+    await chip.click()
     await chip.click()
     await expect(chip).toHaveAttribute('data-open', 'true')
     await expect(page.locator('.attachment-image')).toHaveCount(1)

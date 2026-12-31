@@ -1,4 +1,5 @@
 export { historyStore } from './history-store.js'
+export { onReplay, storedTextOf } from './dom-writes.js'
 export {
   attachRelabel,
   attachToTextEdit,

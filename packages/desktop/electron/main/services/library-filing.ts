@@ -653,7 +653,7 @@ function addLibraryPlacement(db: Database, blockId: string): void {
 }
 
 /** The Library's entry of a node with one place left, taken away: that place is its home from here on, unless it stands in a shared node. */
-function removeLibraryPlacement(db: Database, blockId: string): void {
+export function removeLibraryPlacement(db: Database, blockId: string): void {
   if (standsInSharedNode(db, blockId)) return
   statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, LIBRARY_BLOCK_ID)
 }

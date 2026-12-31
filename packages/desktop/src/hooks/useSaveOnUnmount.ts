@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MutableRefObject } from 'react'
-import { settleTextEdit } from '../services/history/index.js'
+import { onReplay, settleTextEdit } from '../services/history/index.js'
 import { useHandOver } from './useHandOver.js'
 
 interface PendingSave {
@@ -43,6 +43,19 @@ export function useSaveOnUnmount(blockId: string, { saveTimer, pendingSave, save
     return saved
   }
   useHandOver(endEdit)
+  // An undo or redo begins: the waiting save goes before its writes.
+  useEffect(
+    () =>
+      onReplay(() => {
+        if (!saveTimer.current) return
+        clearTimeout(saveTimer.current)
+        saveTimer.current = null
+        const content = pendingSave.current
+        pendingSave.current = null
+        if (content !== null) void saveRef.current(content)
+      }),
+    [saveTimer, pendingSave],
+  )
   useEffect(() => {
     return () => {
       void endEdit()
