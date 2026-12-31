@@ -1,6 +1,6 @@
 import { RANK } from '../lib/visible-rows.js'
 import { pageDepth } from '../lib/calendar.js'
-import { useMemo, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence } from 'motion/react'
@@ -12,7 +12,7 @@ import { SearchSetupPanel } from './SearchSetupPanel.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { RelatedSection } from './RelatedSection.js'
 import { TrailAgainSection } from './TrailAgainSection.js'
-import { LibraryFilterContext, type LibraryFilterState, type LibraryFilterValue } from './LibraryFilter.js'
+import { LibraryFilterContext, useLibraryShow } from './LibraryFilter.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
@@ -55,12 +55,9 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     rootId, initialHoistId, initialHoistStack, initialPathFrom, stream, dayStreamRef,
   })
 
-  // The Library's filter (O7), All or Orphans, set on its View… panel.
-  const [libraryFilter, setLibraryFilter] = useState<LibraryFilterValue>('all')
-  const libraryFilterState = useMemo<LibraryFilterState | null>(
-    () => (rootId === LIBRARY_BLOCK_ID ? { value: libraryFilter, set: setLibraryFilter } : null),
-    [rootId, libraryFilter],
-  )
+  // The Library's filter (O7), All or Orphans, set on its View… panel: it reads the list before it switches (#1828).
+  const libraryShow = useLibraryShow()
+  const libraryFilterState = rootId === LIBRARY_BLOCK_ID ? libraryShow : null
 
   const isCalendar = rootId === DAYS_BLOCK_ID
   // Whether the hoisted block is a search node — drives the swap of the
