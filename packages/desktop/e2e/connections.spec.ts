@@ -489,6 +489,7 @@ for (const scale of [2, 1]) {
       // The connection off, the entry still in Claude's file.
       await page.getByRole('switch', { name: 'Let AI apps connect' }).click()
       await says('Off', 'muted')
+      await expect(page.locator('.settings-item', { hasText: 'Claude Desktop' }).first()).toContainText('Claude can’t reach it while AI apps are switched off')
       await page.getByRole('switch', { name: 'Let AI apps connect' }).click()
 
       const whole = readFileSync(file, 'utf8')

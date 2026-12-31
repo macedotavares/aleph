@@ -89,6 +89,25 @@ describe('the row for Claude Desktop', () => {
     expect(tag({ kind: 'set-up' }, 'busy', false)).toBe('attention: Try again')
   })
 
+  it('says, with the switch off, that Claude can’t reach Aleph and how to let it, and keeps the words its Update button and a failed write need', () => {
+    const cd = (state: ClaudeDesktopState, failed: ClaudeDesktop['failed'] = null) => of(state, failed)
+    for (const state of [{ kind: 'set-up' }, { kind: 'waiting' }, { kind: 'connected', at: NOW }] as const) {
+      const off = claudeDesktopRow(cd(state), NOW, false)
+      expect(off.description).toBe(
+        'Aleph is in Claude’s settings, but Claude can’t reach it while AI apps are switched off. Turn on “Let AI apps connect” to let it.',
+      )
+      expect(off.remove).toBe(true)
+    }
+    for (const kept of [
+      cd({ kind: 'out-of-date' }),
+      cd({ kind: 'connected', at: NOW }, 'busy'),
+      cd({ kind: 'connected', at: NOW }, 'refused'),
+      cd({ kind: 'taken-out' }),
+    ]) {
+      expect(claudeDesktopRow(kept, NOW, false).description).toBe(claudeDesktopRow(kept, NOW, true).description)
+    }
+  })
+
   it('stays, with the switch off, while Aleph’s entry is in the file', () => {
     expect([of({ kind: 'set-up' }), of({ kind: 'waiting' }), of({ kind: 'connected', at: NOW }), of({ kind: 'out-of-date' })].every(hasEntry)).toBe(true)
     expect([of({ kind: 'not-set-up' }), of({ kind: 'taken-out' }), of({ kind: 'unreadable', problem: 'refused' })].some(hasEntry)).toBe(false)

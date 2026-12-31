@@ -115,12 +115,20 @@ function statusOf(cd: ClaudeDesktop, mcp: boolean): SettingsStatus | null {
 
 /** What the row says and offers, `mcp` being whether AI apps may connect. */
 export function claudeDesktopRow(cd: ClaudeDesktop, now: number, mcp: boolean): ClaudeDesktopRow {
-  return { ...wordsRow(cd, now), status: statusOf(cd, mcp) }
+  return { ...wordsRow(cd, now, mcp), status: statusOf(cd, mcp) }
 }
 
-/** The row's words and buttons, a write that failed saying so in place of the state's words. */
-function wordsRow(cd: ClaudeDesktop, now: number): StateRow {
-  const base = stateRow(cd, now)
+/** An entry that needs nothing done to it, with AI apps switched off (backlog #2354). */
+const OFF = 'Aleph is in Claude’s settings, but Claude can’t reach it while AI apps are switched off. Turn on “Let AI apps connect” to let it.'
+
+/**
+ * The row's words and buttons: a write that failed says so in place of the
+ * state's words, and so does the connection being off, except over an entry
+ * out of date, whose words explain its Update button.
+ */
+function wordsRow(cd: ClaudeDesktop, now: number, mcp: boolean): StateRow {
+  const state = stateRow(cd, now)
+  const base = !mcp && hasEntry(cd) && cd.state.kind !== 'out-of-date' ? { ...state, description: OFF } : state
   if (cd.state.kind === 'unreadable' || cd.failed === null) return base
   if (cd.failed === 'busy')
     return {
