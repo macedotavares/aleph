@@ -60,6 +60,27 @@ export function choseToLeave(controls: readonly HeardControl[], me: PublicKeyHex
   return walk(controls, me, holds).left
 }
 
+/**
+ * `controls` without the grants that add `me` after their last ending, read in `stayOf`'s order: the log a computer
+ * that marked the node `ended` reads when the relay lets it follow the room again. Ana may have shared the node with
+ * the person again since the ending, and that share is a share of its own (backlog #2390): it waits for their word,
+ * and names nothing of the copy, so `stayOf` over what this returns is the stay that ended. Where nothing ends a stay
+ * of theirs, the controls are returned whole, since the ending came from the person's own log.
+ */
+export function upToEnding(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): HeardControl[] {
+  let last: number | null = null
+  for (const { control } of controls) {
+    const turn = turnOf(control, me)
+    if (turn?.ends === true && holds(control)) last = Math.max(last ?? turn.seq, turn.seq)
+  }
+  if (last === null) return [...controls]
+  const end = last
+  return controls.filter(({ control }) => {
+    const turn = turnOf(control, me)
+    return turn === null || turn.ends || turn.seq <= end
+  })
+}
+
 /** `me`'s turns in `controls` read in order: the number that began the last stay, whether that stay ended, and whether by a leave of theirs. */
 function walk(
   controls: readonly HeardControl[],
