@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { figureKindOf } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { assetUrl } from '../lib/render-links.js'
-import { drawFirstPage, knownPageRatio } from '../lib/pdf.js'
+import { drawPage, knownPageRatio } from '../lib/pdf-load.js'
 import type { Point } from '../lib/zoom-pan.js'
 import { Icon } from './Icon.js'
 import { Button } from './buttons/Button.js'
@@ -54,7 +54,7 @@ function PdfFirstPage({ path, label }: { path: string; label: string }) {
   }, [])
   useEffect(() => {
     if (width === 0 || !canvasRef.current) return
-    void drawFirstPage(assetUrl(path), canvasRef.current, width).catch(() => { /* why: a page that won't draw leaves the frame empty; the file is still there to open. */ })
+    void drawPage(assetUrl(path), 1, canvasRef.current, width).catch(() => { /* why: a page that won't draw leaves the frame empty; the file is still there to open. */ })
   }, [path, width])
   // Its frame takes the page's shape at once, so the figure opens at its
   // height (the ratio was read before it opened).

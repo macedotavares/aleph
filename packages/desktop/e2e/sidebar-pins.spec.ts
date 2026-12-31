@@ -234,3 +234,41 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 }
+
+// A formula's resting view and a built row's text were drawn again under the sidebar's own name (backlog #2360).
+test('a pinned formula, and a row its tag builds, take one line: the name once, a formula with its value', async () => {
+  const at = (n: number) => `sp000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
+  const LONG = 'Total of the pledges gathered along the quay in spring'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** 8.15
+${drawer(at(1))}*** Sum =8+3
+${drawer(at(2), ':KIND: formula\n')}*** ${LONG} =8+4
+${drawer(at(3), ':KIND: formula\n:ICON: 🏮\n')}*** =8+5
+${drawer(at(4), ':KIND: formula\n')}*** Kickoff  :meeting:
+${drawer(at(5))}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${at(2)}][Sum]]
+*** [[id:${at(3)}][Long]]
+*** [[id:${at(4)}][Bare]]
+*** [[id:${at(5)}][Kickoff]]
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** meeting
+${drawer(at(6), ':TEXT_BY: formula\n')}**** ="Meet: "&THIS
+${drawer(at(7), ':KIND: formula\n')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await expect.poll(() => pinNames(page)).toEqual(['Sum = 11', `${LONG} = 12`, '13', 'Meet: Kickoff'])
+    const cells = pinned(page).locator('.sidebar-pin > .outline-item > .outline-item-row .block-title-cell')
+    // The name alone is in each cell, on one line, cut with an ellipsis where it doesn't fit.
+    expect((await cells.allInnerTexts()).map((t) => t.trim())).toEqual(await pinNames(page))
+    const rows = await pinned(page).locator('.sidebar-pin').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+    for (const height of rows) expect(Math.abs(height - present(rows[0]))).toBeLessThan(2)
+    const long = pinned(page).locator('.sidebar-row-name').nth(1)
+    expect(await long.evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis')).toBe(true)
+    const shots = process.env['E2E_SHOTS']
+    if (shots !== undefined) await page.screenshot({ path: join(shots, 'sidebar-formula.png') })
+  } finally {
+    await ws.close()
+  }
+})

@@ -315,10 +315,13 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         // caret at the end, as a click past the end of a row does. The press
         // is the title's: the marquee, a document listener, would otherwise
         // take it for a press on whitespace and blur the title again.
-        // A clipping's title flows inline before its arrow, so a press right
-        // of one of its lines lands on the morph: the caret goes to the
-        // place nearest the press, as on the line itself.
-        const onMorph = clipping && e.target instanceof HTMLElement && e.target.classList.contains('hoist-title-morph')
+        // A title that flows inline (a clipping's before its arrow, one after
+        // an icon or a task's box) leaves the room right of a line to the
+        // morph: the caret goes to the place nearest the press, as on the
+        // line itself.
+        const onMorph =
+          e.target instanceof HTMLElement &&
+          e.target.matches('.hoist-title-morph:has(> .quote-page-mark--title, > .title-icon, > .title-icon-static, > .task-checkbox)')
         // A formula's title is one run of lines, its result after the editor: a press beside them is the title's too.
         const besideFormula = isFormula && e.target instanceof HTMLElement && e.target.matches('.hoist-title-morph, .hoist-title-run, .formula-result')
         if (e.target !== e.currentTarget && !onMorph && !besideFormula) return

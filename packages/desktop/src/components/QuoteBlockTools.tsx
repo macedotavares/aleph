@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { figureKindOf, noterPage, present } from '@aleph/shared'
 import { fileNodeAt } from '../lib/file-nodes.js'
+import { loadPdfJs } from '../lib/pdf-load.js'
 import { fileLinksIn } from '../lib/render-links.js'
 import type { Point } from '../lib/zoom-pan.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -36,6 +37,11 @@ const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds, onOpen, title = false }: QuoteBlockToolsProps) {
   const [missing, setMissing] = useState(false)
   const place = noterPage(clipPlace)
+  // Its PDF may have no figure or chip on screen: pdf.js is read as the mark is drawn.
+  const namesPdf = place !== null && clipDocument !== undefined && figureKindOf(clipDocument) === 'pdf'
+  useEffect(() => {
+    if (namesPdf) void loadPdfJs().catch((e: unknown) => { console.error('[pdf] pdf.js could not be loaded', e) })
+  }, [namesPdf])
   if (place === null) return null
 
   const open = async (from: Point) => {

@@ -845,8 +845,19 @@ export function useRowContent(
   // A pill row's widget stands in the text cell where the editor would, its
   // tags after it.
   const pillInCell = isPill && !isEditingPill
+  // A surface's own cell (the sidebar's name) stands in place of the text, so nothing that draws the text joins it (#2360).
+  const ownsText = decoration.contentCell === null
+  const drawsFormula = isFormula && ownsText
   // A formula's rest or its faint result, after the editor (FX2), and the cell's classes with it.
-  const formula = useRowFormula({ item, isFormula, editing: editingFrom !== null, readOnly, content: liveBlockContent, divRef, assist: formulaAssist })
+  const formula = useRowFormula({
+    item,
+    isFormula: drawsFormula,
+    editing: editingFrom !== null,
+    readOnly,
+    content: liveBlockContent,
+    divRef,
+    assist: formulaAssist,
+  })
   // A built row (backlog #31, D11): its parts around the editor, or its built text at rest, and a press on a read-only one opens its fields (#1521).
   const openFields = useCallback(() => {
     ensureExpanded(effectiveCollapseKey)
@@ -854,7 +865,13 @@ export function useRowContent(
   }, [ensureExpanded, effectiveCollapseKey, item.block.id, item.placement?.id])
   const liveBuilt = (liveBlock ?? item.block).built
   const built = useRowBuilt({ block: liveBlock ?? item.block, editing: editingFrom !== null, readOnly, divRef, after: formula.cell, onOpenFields: openFields })
-  const cellClass = ['block-title-cell', inlineTags && 'has-inline-tags', isFormula && 'is-formula', formula.rest && 'is-formula-rest', built.cellClass]
+  const cellClass = [
+    'block-title-cell',
+    inlineTags && 'has-inline-tags',
+    drawsFormula && 'is-formula',
+    formula.rest && 'is-formula-rest',
+    ownsText && built.cellClass,
+  ]
     .filter(Boolean)
     .join(' ')
   // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
@@ -875,7 +892,7 @@ export function useRowContent(
   // the formula being edited, puts the caret at the formula's end, as a press
   // right of a text row's words does (backlog #1574). The marquee takes a
   // press there as one on the text (`canvasHooks.ts`).
-  const cellTakesPress = inlineTags || isFormula
+  const cellTakesPress = inlineTags || drawsFormula
   const onTextCellMouseDown = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {
       if (!cellTakesPress || readOnly || e.defaultPrevented || e.button !== 0 || !(e.target instanceof Element)) return
@@ -920,7 +937,7 @@ export function useRowContent(
     badgeCount,
     blockNote,
     bulletGlyph,
-    cellProps: { className: cellClass, before: built.before },
+    cellProps: { className: cellClass, before: ownsText ? built.before : null },
     bulletTimesTitle,
     chipClickPending,
     clearChipSelection,
@@ -929,7 +946,7 @@ export function useRowContent(
     committedContent,
     detailsSlot,
     figureOpen,
-    formulaCell: built.cell,
+    formulaCell: ownsText ? built.cell : null,
     handleChipClipboard,
     handleChipKeyDown,
     handlePillDoubleClick,
