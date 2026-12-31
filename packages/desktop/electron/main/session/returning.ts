@@ -2,8 +2,8 @@
 // service's late copy, or a copy restored from a backup. The reload would take it as another Aleph's write, by its
 // mark or a writer's tenure; first, the rows it holds that the index holds in no live place come back. A Trash entry
 // it tops comes back through Restore, so the rows added under it and its last move stay. A row deleted for good comes
-// back from the file's text: its headings are grafted into the index's render of the file, which the reload by heading
-// then reads through its merge branch, so the text typed since and the rows added since stay.
+// back from the file's text: its headings are grafted into Aleph's copy of the file, which the reload by heading then
+// reads as the files' side of its merge, so the text typed since and the rows added or moved since stay, each once.
 import { present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { restoreBlocks } from '../services/trash.js'
@@ -51,13 +51,20 @@ export function installReturning(s: SessionOpen): void {
 
 /**
  * `theirs` with each file of `back` grafted with the rows it brings back:
- * the index's render of the file (`own`), and the file's headings for those
- * rows at their place in it. The merge then reads it as the files' side.
+ * Aleph's copy of the file (`base`, what it last wrote, the merge's base),
+ * and the file's headings for those rows at their place in it, each under a
+ * row the index still holds live. The merge then reads it as the files' side,
+ * which differs from the base by those rows alone, as every other file it
+ * reads stands there as Aleph last wrote it or as it was found (#2348).
+ * Grafted into the index's render, that side held two moments: a row moved
+ * into the file since Aleph's last write stood in the render and in the copy
+ * of the file it left, and the merge kept the second as a row of its own,
+ * which the load then gave a new id.
  */
 export function withBack(
   db: Database,
   theirs: ReadonlyMap<string, string>,
-  own: ReadonlyMap<string, string>,
+  base: ReadonlyMap<string, string>,
   back: ReadonlyMap<string, ReadonlySet<string>>,
 ): Map<string, string> {
   const out = new Map(theirs)
@@ -65,7 +72,7 @@ export function withBack(
   const live = liveIn(db)
   for (const [path, ids] of back) {
     if (!out.has(path)) continue
-    out.set(path, withReturning(own.get(path) ?? '', present(out.get(path)), ids, live))
+    out.set(path, withReturning(base.get(path) ?? '', present(out.get(path)), ids, live, live))
   }
   return out
 }

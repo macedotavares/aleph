@@ -17,6 +17,7 @@ import { createBlock, updateBlock } from './services/block-edits.js'
 import { trashBlock } from './services/trash.js'
 import { deleteForGood } from './services/trash-view.js'
 import { movePlacement } from './services/placement-edits.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
@@ -61,6 +62,8 @@ let root: string
 let folder: string
 let org: string
 let month: string
+/** October's month in the Calendar, where its days stand. */
+let days: string
 let session: WorkspaceSession | null = null
 let heard: WorkspaceReload[] = []
 
@@ -71,6 +74,7 @@ beforeEach(() => {
   writeFolderText(folder, ORG)
   org = join(folder, 'home.org')
   month = join(folder, 'library', '2026-10.org')
+  days = join(folder, 'calendar', '2026-10.org')
   heard = []
   restores.calls = 0
 })
@@ -211,6 +215,44 @@ describe('a version of a file Aleph wrote that comes back', () => {
     await until(() => live(s, PLUMBER) && live(s, BOILER) && live(s, TUESDAY), 8000)
     expect(contentOf(s, MILK)).toBe('Buy oat milk and bread')
     const text = await saved((t) => t.includes('Call the plumber') && t.includes('Buy oat milk and bread'))
+    for (const id of [PAGE, MILK, PLUMBER, BOILER, TUESDAY, BOOKS]) expect(idsIn(text, id), id).toBe(1)
+  }, 40_000)
+
+  // Backlog #2348: on Miguel's Mac a row filed itself in the Library as the other Aleph's Library month came back, and the
+  // reload's merge held the row twice on the files' side (in the index's render of the month and in Aleph's copy of the
+  // day's month), so it kept a second row with the same words, which the load gave an id minted from its :CREATED:.
+  it('a row moved from a day into the month as it comes back, with the day edited outside Aleph, stays one row with its id', async () => {
+    const s = await started()
+    const { dayId } = getOrCreateDate(ctxOf(s), 2026, 10, 7)
+    const trip = asWindow(1, () => createBlock(ctxOf(s), 'Trip plan', null, dayId, 'a0')).block.id
+    const tent = asWindow(1, () => createBlock(ctxOf(s), 'Pack the tent', null, trip, 'a0')).block.id
+    const before = await written(s)
+    await until(() => read(days).includes('Pack the tent') && markHolds(read(days)))
+    asWindow(1, () => {
+      trashBlock(ctxOf(s), PLUMBER)
+    })
+    asWindow(1, () => {
+      deleteForGood(ctxOf(s), [PLUMBER])
+    })
+    await saved((t) => !t.includes('Call the plumber'))
+    const day = read(days)
+
+    // In one tick: the trip plan moves to the page, unsaved; the older month comes back; a row is typed under the day in
+    // Emacs, so the reload reads the day's month too.
+    const placement = ctxOf(s).db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(trip) as string
+    asWindow(1, () => movePlacement(ctxOf(s), placement, PAGE, `${lastUnder(s, PAGE)}V`))
+    writeFileSync(month, before)
+    writeFileSync(days, `${splitWrittenMark(day).body}** Buy sun cream\n`)
+    await until(() => live(s, PLUMBER) && idOf(s, 'Buy sun cream') !== undefined, 8000)
+    const text = await saved((t) => t.includes('Call the plumber') && t.includes('Trip plan'))
+    await until(() => markHolds(read(days)), 5000)
+    const both = text + read(days)
+    expect(idsIn(both, trip), 'the trip plan once in the files').toBe(1)
+    expect(idsIn(both, tent), 'its row once in the files').toBe(1)
+    expect(ctxOf(s).db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Trip plan'), 'one row of its words').toBe(1)
+    expect(ctxOf(s).db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Pack the tent')).toBe(1)
+    expect(parentOf(s, trip)).toEqual([PAGE])
+    expect(childrenOf(s, trip)).toEqual([tent])
     for (const id of [PAGE, MILK, PLUMBER, BOILER, TUESDAY, BOOKS]) expect(idsIn(text, id), id).toBe(1)
   }, 40_000)
 
