@@ -1,6 +1,6 @@
 // The notices of shared nodes that ended for this person (docs/plans/kept-copy.md, decision 14): each node that is
-// no longer shared with them, with the copy they keep where they keep one, told once on this computer and held until
-// they answer it, also when the ending was learned while no window was open. A file in app data beside the nodes'
+// no longer shared with them, with the id its copy takes where the room's log names one (`Endings.list` says whether
+// the index holds that copy), told once on this computer and held until they answer it, also when the ending was learned while no window was open. A file in app data beside the nodes'
 // folders, `shared/endings.json`, since the node's document and its owner's card leave the computer with the sharing.
 
 import { existsSync, readFileSync } from 'node:fs'

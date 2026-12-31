@@ -18,7 +18,9 @@ import { ProgressBar } from './ProgressBar.js'
 // until it's answered and takes the pointer for its buttons. A press of an
 // action's button or keys runs it; any other key, or a press elsewhere,
 // sends the toast away and does what it always does. The buttons keep the
-// caret where it was, so the keys still reach the row it's in.
+// caret where it was, so the keys still reach the row it's in. One that
+// waits to be answered (`answered`) holds the same way with no button, and
+// is then drawn as any toast is.
 //
 // A status (a large write of your own, `LongWriteGate`, 2026-11-22) holds
 // while its work goes on, its text changing in place with no motion, and
@@ -51,7 +53,7 @@ export function ToastLayer() {
   const status = toast?.status ?? null
   const acts = toast !== null && toast.actions.length > 0
   // A status's action is pressed, and asks nothing.
-  const asks = acts && status === null
+  const asks = status === null && (acts || toast?.answered !== undefined)
   const failed = toast?.failed === true
 
   useEffect(() => {
@@ -84,11 +86,15 @@ export function ToastLayer() {
   // action's keys are the toast's while it shows, and run nothing else.
   useEffect(() => {
     if (toast === null || !asks || leaving) return
+    const sendAway = () => {
+      setLeaving(true)
+      toast.answered?.()
+    }
     const onKey = (e: KeyboardEvent) => {
       if (MODIFIERS.has(e.key)) return
       const action = toast.actions.find((a) => a.keys !== undefined && eventMatches(a.keys, e))
       if (action === undefined) {
-        setLeaving(true)
+        sendAway()
         return
       }
       e.preventDefault()
@@ -97,10 +103,10 @@ export function ToastLayer() {
     }
     const onPress = (e: PointerEvent) => {
       if (e.target instanceof Element && e.target.closest('.toast, .toast-menu') !== null) return
-      setLeaving(true)
+      sendAway()
     }
     const answer = (action: ToastAction) => {
-      setLeaving(true)
+      sendAway()
       action.run()
     }
     window.addEventListener('keydown', onKey, true)
@@ -148,6 +154,7 @@ export function ToastLayer() {
               return
             }
             setLeaving(true)
+            toast.answered?.()
             action.run()
           }}
         >
@@ -174,6 +181,7 @@ export function ToastLayer() {
                 onClick={() => {
                   setListOf(null)
                   setLeaving(true)
+                  toast.answered?.()
                   entry.run()
                 }}
               >

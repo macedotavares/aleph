@@ -26,11 +26,19 @@ import { ShareDialog } from './ShareDialog.js'
 export function SharingDialogs() {
   const on = identityAvailable()
   const dialog = useSharingDialog()
-  const { jumpToBlock } = useNavigationContext()
+  const { view, jumpToBlock, navigateToSection } = useNavigationContext()
   useShareStateUpkeep(on)
   useViewOnlyNotice()
-  useEndedNotice((node) => {
-    void jumpToBlock(node, 'link')
+  useEndedNotice({
+    open: (copy) => {
+      void jumpToBlock(copy, 'link')
+    },
+    // A page on a node that ended, or on a row in it, goes to the copy, or to Network where none was kept.
+    follow: ({ node, copy }) => {
+      if (view.type !== 'block' || (view.blockId !== node && !view.hoistStack.includes(node))) return
+      if (copy === null) navigateToSection('network')
+      else void jumpToBlock(copy, 'link')
+    },
   })
   useJoinLanding(on, (node) => {
     closeSharingDialog()

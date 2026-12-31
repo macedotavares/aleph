@@ -31,6 +31,8 @@ export interface SharingDeps {
   asNoWindow: <T>(fn: () => T) => T
   /** Tells the windows the index changed. */
   announce: () => void
+  /** `onChangeSet`, handed in as `asNoWindow` is: hears each change of the index's rows, and answers the way to stop. Absent in a test that needs none. */
+  onChange?: (heard: () => void) => () => void
   /** Sends an event to the windows. */
   emit: (event: SharingEvent) => void
   /** The jobs process's host, which builds the document of a node of many rows (`share.ts`); absent, every node is built here. */

@@ -543,6 +543,17 @@ describe('a node someone else shared, which ends for the person while two of the
     }
   }, 120_000)
 
+  it('left on one computer, makes the copy on both and tells her on neither', async () => {
+    const { desktop, laptop, room } = await joinedOnBoth()
+    const id = (old: string): string => copyIdOf(room, 1, old)
+    // The folder's sync is held back, so the laptop learns of it from the relay's leave.
+    present(sync).up = false
+    expect(await desktop.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    await until('the laptop made the copy', () => text(laptop, id(TRIP)) === 'Trip plan' && sharedLeft(laptop) === 0 && laptop.service.peek(TRIP) === null)
+    expect((await desktop.service.state()).ended).toEqual([])
+    expect((await laptop.service.state()).ended).toEqual([])
+  }, 120_000)
+
   it('made on one, edited there, and taken by the other from its log while it can’t reach the relay: the edit stands and the other’s own link names the copy', async () => {
     const { desktop, laptop, b, room } = await joinedOnBoth()
     const id = (old: string): string => copyIdOf(room, 1, old)
@@ -580,9 +591,12 @@ describe('a node someone else shared, which ends for the person while two of the
     expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
     await until('the desktop let the node go with nothing kept', () => sharedLeft(desktop) === 0 && text(desktop, TRIP) === undefined)
     expect(text(desktop, id(TRIP))).toBeUndefined()
+    // It tells her with no copy to open, until the laptop's copy arrives.
+    expect((await desktop.service.state()).ended).toMatchObject([{ node: TRIP, copy: null }])
     present(sync).up = true
     await until('the laptop made the copy where it placed the node', () => JSON.stringify(parents(laptop, id(TRIP))) === JSON.stringify([NOTES]), 30_000)
     await until('the desktop holds the laptop’s copy', () => JSON.stringify(parents(desktop, id(TRIP))) === JSON.stringify([NOTES]), 30_000)
+    expect((await desktop.service.state()).ended).toMatchObject([{ node: TRIP, copy: id(TRIP) }])
     for (const one of [desktop, laptop]) {
       expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
       expect(twice(one, [TRIP, FERRY, PACK, MAPS].map(id))).toEqual({ texts: [1, 1, 1, 1], places: 0 })

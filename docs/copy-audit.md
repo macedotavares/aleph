@@ -774,3 +774,15 @@ Added 2026-12-31 with #2289, written against the guide. An AI app’s model read
 | LK7 | AI apps · property_values’ description | helper | A link in a value reads as its label, as a search matches it; read_node gives the value as set_property takes it. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) |  |
 | LK8 | AI apps · set_property’s description | helper | A link in a text value is written as in a node’s text. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) |  |
 | LK9 | AI apps · edit_node with the text the node has | status | text of {id}: as it was | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | The answer of an edit that changes nothing. It adds no step to undo. |
+
+## Sharing: the copy you keep (#2345)
+
+Added 2026-12-31 with #2345 (docs/plans/kept-copy.md, step 5), written against the guide. “No longer shared”, the line under the title of a copy, is gone with it, and so is the line’s form after the author’s name.
+
+| # | Where in the app | Component · state | Kind | String | Was | Source | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| KC1 | Sharing · the notice, where you keep a copy | toast | status | {title} is no longer shared with you. Your copy is now your own node. | {title} is no longer shared with you. Your copy stays as it is now. | [network-words.ts](../packages/desktop/src/lib/network-words.ts) | Holds until answered; its button is “Open”. |
+| KC2 | Sharing · the notice, where you keep none | toast | status | {title} is no longer shared with you. | {title} is no longer shared with you. Your copy stays as it is now. | [network-words.ts](../packages/desktop/src/lib/network-words.ts) | No button. Holds until a key or a press sends it away. |
+| KC3 | Sharing · remove, stop or delete, one person | dialog | body | {name} keeps a copy of their own if they placed it or wrote in it. Later changes stop reaching them. | {name} keeps a copy as it is now. Later changes stop reaching them. | [network-words.ts](../packages/desktop/src/lib/network-words.ts) |  |
+| KC4 | Sharing · remove, stop or delete, several people | dialog | body | {names} each keep a copy of their own if they placed it or wrote in it. Later changes stop reaching them. | {names} each keep a copy as it is now. Later changes stop reaching them. | [network-words.ts](../packages/desktop/src/lib/network-words.ts) |  |
+| KC5 | Sharing · Leave | dialog | body | If you placed it or wrote in it, you keep a copy of your own, as the node is now. | You keep a copy as it is now, to read and to copy from. Later changes stop reaching you. | [network-words.ts](../packages/desktop/src/lib/network-words.ts) | The line after it, “Undo can’t take you back. {name} can share the node with you again.”, stays. |

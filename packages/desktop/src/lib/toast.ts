@@ -6,7 +6,10 @@
 // A toast with actions (the expansion guard, docs/plans/expansion-guard.md)
 // asks: it holds until the user answers. Each action runs on a press of its
 // button or of its keys; any other key or a press elsewhere dismisses it,
-// and that key or press then does what it always does.
+// and that key or press then does what it always does. One given `answered`
+// holds the same way with no action too (a node no longer shared with you,
+// docs/plans/kept-copy.md), and hears it once it is answered or sent away.
+// One that another toast takes the place of hears nothing.
 //
 // A status (a large write of your own, `components/LongWriteGate.tsx`) says
 // what Aleph is doing while it does it: it holds until `clearStatus`, its
@@ -71,6 +74,8 @@ export interface ToastMessage {
   bar?: ToastBar
   /** A status whose work failed: it says so, and holds `TOAST_FAILURE_HOLD_MS`. */
   failed?: true
+  /** Holds until answered: called when an action runs, or a key or a press elsewhere sends the toast away. */
+  answered?: () => void
 }
 
 /** How long a toast holds before it leaves. */
@@ -95,9 +100,13 @@ const tell = () => {
   for (const listener of listeners) listener()
 }
 
-/** Shows `text`, with `actions` when it asks something, and as a failure when `options.failed` says so; its id, for `dismissToast`. */
-export function showToast(text: string, actions: readonly ToastAction[] = [], options?: { failed?: true }): number {
-  current = { id: nextId++, text, actions, ...(options?.failed === true ? { failed: true } : {}) }
+/**
+ * Shows `text`, with `actions` when it asks something, as a failure when `options.failed` says so, and holding until
+ * answered when `options.answered` is given; its id, for `dismissToast`.
+ */
+export function showToast(text: string, actions: readonly ToastAction[] = [], options?: { failed?: true; answered?: () => void }): number {
+  const { failed, answered } = options ?? {}
+  current = { id: nextId++, text, actions, ...(failed === true ? { failed } : {}), ...(answered === undefined ? {} : { answered }) }
   tell()
   return current.id
 }

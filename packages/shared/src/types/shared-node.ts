@@ -399,7 +399,10 @@ export const SHARED_REFUSALS: readonly string[] = [SHARED_NOT_YET, SHARED_VIEW_O
 export interface SharedEnding {
   /** The node's block id. */
   node: string
-  /** The root of the copy they keep, an ordinary node of their own; null where they keep none. */
+  /**
+   * The root of the copy they keep, an ordinary node of their own; null while this computer holds none, because they
+   * keep none or because the copy their other computer made hasn't arrived.
+   */
   copy: string | null
   /** The node's name as plain text, '' for an unnamed one. */
   title: string

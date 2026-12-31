@@ -18,13 +18,15 @@
 // the copy is made, and a start finds the mark and finishes it (`finishEnded`). A computer whose copy's rows came by
 // the person's own log makes no rows, and points what it alone holds at them. A node whose rows were still on their
 // way goes whole. The node's document and keys leave the computer, and a notice tells the person once on each
-// computer, held until they answer it (`ended-notices.ts`).
+// computer, held until they answer it (`ended-notices.ts`). A leave they chose is told on none of them. A notice
+// names the copy once the index holds it, so a copy their other computer makes reaches a notice already kept.
 
 import { checkSignedProfile, makeMemberRemoval } from '@aleph/identity'
 import { plainInline, type NetworkAnswer, type NetworkFailure, type PublicKeyHex, type RoomControl, type SharedEnding } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { sharedRoomOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import { existingBlocks } from '../services/block-reads.js'
 import type { Ctx } from '../services/context.js'
 import { dropSharedNode, keepCopySteps, keptByIndex } from '../services/kept-copy.js'
 import { moveHomeFromShared } from '../services/shared-home.js'
@@ -32,7 +34,7 @@ import { trashBlock } from '../services/trash.js'
 import { asSharing } from '../services/shared-guard.js'
 import { addNotice, dropNotice, readNotices } from './ended-notices.js'
 import { controlOf } from './envelope.js'
-import { copyIdOf, stayOf } from './kept-copy-id.js'
+import { choseToLeave, copyIdOf, stayOf } from './kept-copy-id.js'
 import { endedIds, isEnded, markEnded, removeManifest } from './manifest.js'
 import { membersNow, signedNext, type EndingAction } from './network.js'
 import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeState, removeNodeFiles, type HeardControl } from './node-store.js'
@@ -78,8 +80,8 @@ export interface EndingsHost {
   /** Tells the windows the index changed, and that what the service shows did. */
   changed: () => void
   note: (what: string, code: string) => void
-  /** What the service was given of the app: the write as no window, the folder, whether this computer writes its files, who it acts for, and from how many rows a write is a long one. */
-  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles' | 'actor' | 'bigFrom'>
+  /** What the service was given of the app: the write as no window, the folder, whether this computer writes its files, who it acts for, from how many rows a write is a long one, and each change of the index. */
+  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles' | 'actor' | 'bigFrom' | 'onChange'>
   /** The open workspace's folder in app data, and the line to a relay, for what the relay is still owed (`outbox.ts`). */
   indexDir: () => string | null
   client: (relay: string) => RelayClient
@@ -98,7 +100,7 @@ interface Ending {
   wrote: (() => boolean) | null
   owner: PublicKeyHex | null
   ownerName: string | null
-  /** Whether the person is told: not of a leave they chose on this computer. */
+  /** Whether the person is told: not of a leave they chose on this computer, whose controls don't hold it yet. */
   tell: boolean
 }
 
@@ -111,6 +113,9 @@ export class Endings {
   private readonly ending = new Set<string>()
 
   private readonly outbox: Outbox
+
+  /** Stops hearing the index's changes; null while no notice waits for its copy. */
+  private unheard: (() => void) | null = null
 
   constructor(private readonly host: EndingsHost) {
     this.outbox = new Outbox(host)
@@ -226,11 +231,27 @@ export class Endings {
     return done
   }
 
-  /** A node whose rows were still on their way removed whole, and the person told with no copy. */
+  /** A node whose rows were still on their way removed whole: this computer keeps no copy of it, and the person is told. */
   private goneWhole(node: LiveNode, tell: boolean, title: string): void {
     removeNodeFiles(node.dir)
+    if (!tell) return
+    const { room, controls, owner } = node.state
+    const holds = (control: RoomControl): boolean => controlOf(control, room, node.host.removals()).ok
+    this.keepNotice({ room, controls, holds, owner, ownerName: null }, node.host.actor.person, node.id, title)
+  }
+
+  /**
+   * The notice that the node `id` ended for `me` kept, unless they chose to leave it, which their other computers read
+   * in the room's log. It holds the id the copy takes wherever the log names the stay, whether this computer keeps one
+   * or not: a copy their other computer makes arrives under it (`list`).
+   */
+  private keepNotice(ending: Omit<Ending, 'wrote' | 'tell'>, me: PublicKeyHex, id: string, title: string): void {
     const dir = this.host.indexDir()
-    if (tell && dir !== null) addNotice(dir, { node: node.id, title, owner: node.state.owner, copy: null })
+    const { room, controls, holds, owner, ownerName } = ending
+    if (dir === null || choseToLeave(controls, me, holds)) return
+    const stay = stayOf(controls, me, holds)
+    const copy = stay === null ? null : copyIdOf(room, stay, id)
+    addNotice(dir, { node: id, title, owner, copy, ...(ownerName === null ? {} : { ownerName }) })
   }
 
   /** The copy of a node marked `ended` whose document is kept in `dir` while it doesn't run, made from its state and its document. */
@@ -291,9 +312,7 @@ export class Endings {
       this.host.note('keep', 'rows')
       return false
     }
-    const dir = this.host.indexDir()
-    const { owner, ownerName } = ending
-    if (ending.tell && dir !== null) addNotice(dir, { node: id, title, owner, copy: rows === null ? null : copy, ...(ownerName === null ? {} : { ownerName }) })
+    if (ending.tell) this.keepNotice(ending, actor.person, id, title)
     return true
   }
 
@@ -431,10 +450,34 @@ export class Endings {
     for (const { node, trash } of this.outbox.stops()) await this.makeOwn(ctx, node, trash, nodeDir(indexDir, node))
   }
 
-  /** The notices of nodes no longer shared with this person, each held until they answer it. */
+  /**
+   * The notices of nodes no longer shared with this person, each held until they answer it. Each names its copy only
+   * while the index holds it, read in one go for them all. One whose copy isn't there is read again as the index changes.
+   */
   list(): SharedEnding[] {
     const dir = this.host.indexDir()
-    return dir === null ? [] : readNotices(dir)
+    if (dir === null) return []
+    const notices = readNotices(dir)
+    const named = notices.flatMap(({ copy }) => copy ?? [])
+    const ctx = this.host.ctx()
+    const held = new Set(ctx === null ? [] : existingBlocks(ctx, named))
+    this.awaitCopies(named.filter((copy) => !held.has(copy)))
+    return notices.map((notice) => (notice.copy === null || held.has(notice.copy) ? notice : { ...notice, copy: null }))
+  }
+
+  /** Has the windows told once the index holds one of `copies`, which a notice waits for: another computer's write brings it. */
+  private awaitCopies(copies: readonly string[]): void {
+    this.unheard?.()
+    this.unheard = null
+    if (copies.length === 0) return
+    const heard = (): void => {
+      const ctx = this.host.ctx()
+      if (ctx === null || existingBlocks(ctx, copies).length === 0) return
+      this.unheard?.()
+      this.unheard = null
+      this.host.changed()
+    }
+    this.unheard = this.host.deps().onChange?.(heard) ?? null
   }
 
   /** `change` as one write of the index, as no window and with the shared node's guard lifted, in its turn of the workspace's write line. */

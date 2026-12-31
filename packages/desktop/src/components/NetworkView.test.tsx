@@ -385,6 +385,17 @@ describe('the line under a shared node’s title', () => {
     expect(screen.getByText('Bea Sousa · can edit')).toBeTruthy()
   })
 
+  it('isn’t there on a copy kept of a node no longer shared, nor on the id that node had', () => {
+    const { container } = render(
+      <>
+        <SharedPageLine blockId={id(1)} />
+        <SharedPageLine blockId={id(2)} />
+      </>,
+    )
+    tell({ ended: [{ node: id(1), title: 'Trip plan', owner: BEA.person, ownerName: 'Bea Sousa', copy: id(2) }] })
+    expect(container.textContent).toBe('')
+  })
+
   it('isn’t there on a node of yours, nor on one that isn’t shared', () => {
     const { container } = render(
       <>
