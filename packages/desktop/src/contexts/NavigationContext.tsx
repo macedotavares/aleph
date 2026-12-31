@@ -711,15 +711,19 @@ export function NavigationProvider({
   // the way back and forward, moves (`settling`). The page on screen fades to
   // where it goes, as a section switch does. A version in History is left to
   // History, whose close reads everything again. An ending gives it nothing to
-  // read, so there the places behind the page in view move all the same.
+  // read, so there the places behind the page in view move all the same. One
+  // ending or delete can set the places moving twice over, and only the last
+  // asked lands, so the page fades once.
+  const settleTurn = useRef(0)
   const settleTabs = useCallback((named: ReadonlySet<string> | null = null, ended = false) => {
     const leftToHistory = () => !ended && historyScope() !== null
     if (leftToHistory()) return
     const ids = [...new Set(withActive().flatMap(viewsOf).flatMap(viewBlocks))]
     // A change set that names none of them took none of them.
     if (ids.length === 0 || (named !== null && !ids.some(id => named.has(id)))) return
+    const turn = ++settleTurn.current
     void settling(ids).then(settled => {
-      if (settled === null || leftToHistory()) return
+      if (turn !== settleTurn.current || settled === null || leftToHistory()) return
       const all = withActive().map(t => {
         const to = settledTab(t, settled)
         return t.id === activeTabRef.current && historyScope() !== null ? { ...to, view: t.view } : to

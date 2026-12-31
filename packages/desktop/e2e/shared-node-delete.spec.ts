@@ -163,6 +163,19 @@ async function underGarden(page: Page): Promise<Locator> {
   return row
 }
 
+/** Bea moves the node from today's page, where her join put it, into her "Garden jobs". */
+async function moveUnderGarden(page: Page): Promise<void> {
+  await gotoSection(page, 'Calendar')
+  await tripRow(page).locator('.block-editor-input').first().click({ button: 'right' })
+  await page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
+  await expect(page.locator('.picker-search')).toBeFocused()
+  await page.keyboard.type('Garden')
+  await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Garden jobs'])
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.picker-popover')).toHaveCount(0)
+  await expect(await underGarden(page)).toHaveAttribute('data-row-block-id', TRIP)
+}
+
 test('the owner’s delete of a shared node asks, stops sharing it and sends it to the Trash, the member keeps a copy, and Undo shares it with them anew', async () => {
   test.setTimeout(300_000)
   await withPair(
@@ -343,16 +356,7 @@ test('the member’s copy stays under the node she placed it in, takes her typin
   test.setTimeout(300_000)
   await withPair(async (pair) => {
     const { a, b } = pair
-    // Bea moves the node from today's page, where her join put it, into her "Garden jobs".
-    await gotoSection(b, 'Calendar')
-    await tripRow(b).locator('.block-editor-input').first().click({ button: 'right' })
-    await b.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
-    await expect(b.locator('.picker-search')).toBeFocused()
-    await b.keyboard.type('Garden')
-    await expect(b.locator('.picker-item .suggestion-row-title')).toHaveText(['Garden jobs'])
-    await b.keyboard.press('Enter')
-    await expect(b.locator('.picker-popover')).toHaveCount(0)
-    await expect(await underGarden(b)).toHaveAttribute('data-row-block-id', TRIP)
+    await moveUnderGarden(b)
 
     await listenTo(b)
     await removeBea(a)
@@ -375,6 +379,33 @@ test('the member’s copy stays under the node she placed it in, takes her typin
     await kept.locator('.outline-item-bullet').first().dblclick()
     await onTheCopy(pair.b, 'Book the ferry on Friday')
     await expect(pair.b.locator(MAIN)).not.toContainText(ANA)
+  })
+})
+
+test('the member’s Notebook, left on the node, opens on her copy where she walked to it, once she is taken out', async () => {
+  test.setTimeout(300_000)
+  await withPair(async (pair) => {
+    const { a, b } = pair
+    await moveUnderGarden(b)
+    const title = b.locator(`${MAIN} .hoist-title`)
+
+    // She walks into the node from her Notebook, which remembers the page while she is in Network.
+    await (await underGarden(b)).locator('.outline-item-bullet').first().dblclick()
+    await expect(title).toHaveText(['Trip plan'])
+    await gotoSection(b, 'Network')
+    await gotoSection(b, 'Notebook')
+    await expect(title).toHaveText(['Trip plan'])
+    await gotoSection(b, 'Network')
+
+    await listenTo(b)
+    await watchForEnding(b)
+    await removeBea(a)
+    await expect.poll(() => sawEnding(b), { timeout: 30_000 }).toBe(true)
+
+    await gotoSection(b, 'Notebook')
+    await onTheCopy(b, 'Book the ferry')
+    await expect(b.locator(`${MAIN} .breadcrumb-bar`)).toContainText('Garden jobs')
+    expect((await heard(b)).failures).toEqual([])
   })
 })
 

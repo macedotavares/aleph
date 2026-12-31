@@ -342,6 +342,17 @@ describe('the places a window remembers of a node that ended (#2395)', () => {
     expect(nav().view).toEqual(page('c24', [HOME_BLOCK_ID, 'garden24'], 1))
   })
 
+  it('opens the copy as a jump to it does, for a page that was reached by a jump and showed no path', async () => {
+    const { nav } = mount()
+    const day = [DAYS_BLOCK_ID, 'year', 'month', 'day']
+    index(['n26'], { c26: day })
+    act(() => {
+      nav().navigateToBlock('n26', day, day.length, 'link')
+    })
+    await became('n26', 'c26')
+    expect(nav().view).toEqual(page('c26', day, 0))
+  })
+
   it('takes the copy where it lives when the way to the node went through Network', async () => {
     const { nav } = mount()
     index(['n25'], { c25: [HOME_BLOCK_ID, 'garden25'] })
@@ -364,6 +375,31 @@ describe('the places a window remembers of a node that ended (#2395)', () => {
     await flush()
     await became('n21', 'c21')
     expect(nav().view).toEqual(page('c21', [HOME_BLOCK_ID, 'garden21']))
+  })
+
+  it('fades to the copy once, though the state and the answer to a leave each set the places moving', async () => {
+    // A transition draws the view it goes to a moment after it is asked, as the browser's does.
+    const fade = vi.fn((update: () => Promise<void>) => ({
+      finished: new Promise<void>((resolve) => setTimeout(resolve)).then(update),
+      skipTransition: () => {},
+    }))
+    Object.assign(document, { startViewTransition: fade })
+    const { nav } = mount()
+    act(() => {
+      shared('n27')
+    })
+    index(['n27'], { c27: [HOME_BLOCK_ID] })
+    walkTo(nav(), 'n27')
+    leavingByChoice('n27')
+    act(() => {
+      shared()
+      nodeBecame('n27', 'c27')
+    })
+    await flush()
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+    Reflect.deleteProperty(document, 'startViewTransition')
+    expect(fade).toHaveBeenCalledTimes(1)
+    expect(nav().view).toEqual(page('c27', [HOME_BLOCK_ID]))
   })
 
   it('moves up its path when the leave is refused and the node then goes another way', async () => {

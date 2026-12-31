@@ -194,17 +194,18 @@ export const NOTHING_KEPT: AppView = sectionRoot('network')
 
 /**
  * A view of `node`, or of a row under it, once the node became the copy whose
- * page is `page`. The copy takes the node's places, so the way walked to the
- * node, or by a jump's path, holds for the copy too. A way through Network
- * leads to no copy, which is a node of the person's own, so there it opens
- * where it lives.
+ * page is `page`, the one a jump to the copy opens. A view that showed a path
+ * down to the node keeps it, since the copy takes the node's places. A view
+ * reached by a jump showed none, and opens as a jump to the copy does. A path
+ * through Network leads to no copy, which is a node of the person's own, so
+ * that view opens the jump's page too.
  */
 function inPlaceOf(view: AppView, node: string, page: AppView, held: ReadonlySet<string>): AppView {
   if (view.type !== 'block' || page.type !== 'block') return page
   const at = viewBlocks(view).indexOf(node)
   const above = view.hoistStack.slice(0, at)
-  if (above.length === 0 || above[0] === SHARED_BLOCK_ID || !above.every((id) => held.has(id))) return page
-  return blockView(page.blockId, above, Math.min(view.pathFrom, at)) ?? page
+  if (view.pathFrom >= at || above[0] === SHARED_BLOCK_ID || !above.every((id) => held.has(id))) return page
+  return blockView(page.blockId, above, view.pathFrom) ?? page
 }
 
 /** Where the places the window remembers go, as the index stands. */
