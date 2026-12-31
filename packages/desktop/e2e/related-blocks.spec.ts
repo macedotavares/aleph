@@ -65,7 +65,10 @@ test('a page lists what is near it in meaning and tied to it by nothing, and Cop
 
     // Copy Link copies a link, and writes nothing.
     const before = workspaceText(ws.dir)
-    await dishes.locator('.references-entry-link-button', { hasText: 'Copy Link' }).click()
+    await related
+      .locator('.references-entry', { has: page.locator(`.outline-item-row[data-row-block-id="${DISHES}"]`) })
+      .locator('.references-entry-link-button', { hasText: 'Copy Link' })
+      .click()
     await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`aleph://id/${DISHES}`)
     await expect(page.locator('.toast')).toHaveText('Link copied')
     await page.waitForTimeout(1500)
