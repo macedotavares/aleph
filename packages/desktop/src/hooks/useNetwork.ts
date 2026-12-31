@@ -4,7 +4,7 @@
 // (`services/shared-nodes.ts`), which asks nothing; and the call its buttons
 // make. Opening it has this person's inbox read, and again every 30 seconds
 // while it shows, so what was shared with them a moment ago shows without a
-// wait (docs/formats/instance-api.md, The inbox). Each read answers with the
+// wait (the instance's API format, The inbox). Each read answers with the
 // instance it couldn't reach, if any, which the page names. While this computer
 // waits for another to approve it, it has no identity and so reads no inbox:
 // the page takes that from the identity view the window keeps.
