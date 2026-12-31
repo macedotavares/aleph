@@ -68,12 +68,34 @@ CREATE INDEX inbox_waits_until ON inbox_waits(until);
 `)
 }
 
-export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits]
+export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases]
 
 /** The version a database has once every migration has run. */
 export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length
 
 const versionOf = (db: DatabaseSync): number => Number(db.prepare('PRAGMA user_version').get()?.['user_version'])
+
+/**
+ * Version 4, the release records (docs/plans/network-2-links.md, 2a, step 1): the latest of each
+ * published node, with its number and its time. One that is unpublished loses its record.
+ */
+function addNodeReleases(db: DatabaseSync): void {
+  db.exec(`
+CREATE TABLE node_releases (
+  author      TEXT NOT NULL REFERENCES authors(author),
+  id          TEXT NOT NULL,
+  number      INTEGER NOT NULL,
+  announced   INTEGER NOT NULL CHECK (announced IN (0, 1)),
+  signed_at   TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  signer      TEXT NOT NULL,
+  device      TEXT NOT NULL,
+  document    BLOB NOT NULL,
+  received_at TEXT NOT NULL,
+  PRIMARY KEY (author, id)
+) STRICT;
+`)
+}
 
 /** Makes one change and records the version it reaches, both or neither. */
 function reach(db: DatabaseSync, version: number, change: (db: DatabaseSync) => void): void {
