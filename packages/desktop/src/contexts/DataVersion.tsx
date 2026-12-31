@@ -8,7 +8,7 @@ import { historyScope, inScope } from '../lib/history-scope.js'
 import { useScopeSwitch, type ScopeSwitch } from '../hooks/useScopeSwitch.js'
 import { auditBump, auditNotify } from '../lib/audit.js'
 import { answeredUpTo } from '../lib/ipc.js'
-import { landingFor, mergeChanges, namesList, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
+import { landingFor, landingTravels, mergeChanges, namesList, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
 import { landEdited } from '../lib/edited-times.js'
 import { forgetMadeUnder } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
@@ -879,7 +879,7 @@ export function DataVersionProvider({
     for (const [key, targets] of shownLinks.current) if (mountedLists.current.has(key)) links.set(key, targets)
     const byRow = new Set<string>()
     for (const key of byRowLists.current) if (mountedLists.current.has(key)) byRow.add(key)
-    return { lists, links, byRow, entries: merged, topics: listeners.current.keys() }
+    return { lists, links, byRow, entries: merged, topics: listeners.current.keys(), under: readOpts.current.under() }
   }, [])
 
   const clearPauses = useCallback(() => {
@@ -960,11 +960,11 @@ export function DataVersionProvider({
       }
     }
     // A list read ahead whose rows link to a node retagged, trashed or
-    // restored draws the tags it had: it is read again when it mounts.
+    // restored draws the tags it had, and one under a filter that changed holds other rows: read again when it mounts.
     const relinked = relinkedBy(changes)
-    if (relinked.size > 0) {
+    if (relinked.size > 0 || changes.filters.size > 0) {
       for (const [key, s] of stashes.current) {
-        if (s.kind === 'prime' && s.held.rows.some((row) => Object.keys(row.facts?.links ?? {}).some((id) => relinked.has(id)))) {
+        if (s.kind === 'prime' && (changes.filters.size > 0 || s.held.rows.some((row) => Object.keys(row.facts?.links ?? {}).some((id) => relinked.has(id))))) {
           stashes.current.delete(key)
         }
       }
@@ -973,7 +973,7 @@ export function DataVersionProvider({
       fetchAndNotify([...mountedLists.current.keys()], [GLOBAL_TOPIC], afterNotify, { global: true, travel: true, still: [], swapped: [], seqs: changes.seqs })
       return
     }
-    const landing = sets.length === 0 ? { lists: [], rows: [], topics: [] } : landingFor(changes, onScreen())
+    const landing = sets.length === 0 ? { lists: [], rows: [], topics: [], placed: [] } : landingFor(changes, onScreen())
     const keys = [...new Set([...caller.lists, ...landing.lists])]
     // A row a change set names, read alone and put into its list, unless the
     // list is read whole (typing's save reads no list).
@@ -982,7 +982,7 @@ export function DataVersionProvider({
     // Rows travel where an edit moves them: a list it names, or one its
     // writes changed. A list read again for a row's text or counts moves
     // none, and every row re-renders on the travel topic.
-    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => namesList(changes, key)))
+    const travel = caller.travel && (caller.lists.length > 0 || landingTravels(changes, landing))
     const toNotify = [...new Set([...listTopics, ...(travel ? [ROW_TRAVEL_TOPIC] : []), ...landing.topics])]
     fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs }, rows)
   }, [clearPauses, notify, fetchAndNotify, onScreen])

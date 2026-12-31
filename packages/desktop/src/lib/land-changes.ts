@@ -48,8 +48,13 @@
 //   time (`editedLists`) is read whole where it is on screen, and the entries
 //   kept newest first (References, inverse relations, a tag's page, Unlinked
 //   mentions) where they show the node.
+// - A list whose filter changed (`filters`, #1828,
+//   docs/plans/list-filter-chain.md) reads again with every list on screen
+//   under it, in one landing, and lets no row travel for it (`landingTravels`).
+//   The Library's filter picks its own nodes alone, so the lists under a
+//   Library node stay as they are.
 
-import { cellKeyParts, inlineKeyParts, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, cellKeyParts, inlineKeyParts, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
 
 /** Several change sets as one: what they changed, together. */
 export interface Changes {
@@ -59,6 +64,8 @@ export interface Changes {
   edited: Map<string, number>
   /** Lists whose view reads the edited time of such a node of theirs. */
   editedLists: Set<string>
+  /** Lists whose filter changed what it shows as a whole (#1828). */
+  filters: Set<string>
   /** List keys: a parent's id, 'null' for the roots. */
   lists: Set<string>
   places: Set<string>
@@ -90,6 +97,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     blocks: new Set(),
     edited: new Map(),
     editedLists: new Set(),
+    filters: new Set(),
     lists: new Set(),
     places: new Set(),
     tags: new Set(),
@@ -109,6 +117,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     for (const id of s.blocks) c.blocks.add(id)
     mergeEdited(c, s)
     for (const id of s.lists) c.lists.add(listKey(id))
+    for (const id of s.filters ?? []) c.filters.add(id)
     for (const id of s.places) c.places.add(id)
     for (const id of s.tags) c.tags.add(id)
     for (const name of s.tagNames) c.tagNames.add(name)
@@ -132,9 +141,13 @@ function mergeEdited(c: Changes, s: ChangeSet): void {
   for (const id of s.editedLists ?? []) c.editedLists.add(id)
 }
 
-/** Whether the change sets name a list: its rows changed, or its view reads a time that moved (#1910). */
-export function namesList(c: Pick<Changes, 'lists' | 'editedLists'>, key: string): boolean {
-  return c.lists.has(key) || c.editedLists.has(key)
+/**
+ * Whether the change sets name a list: its rows changed, or its view reads a
+ * time that moved (#1910). Once any filter changed (#1828), every list may: a
+ * list read ahead may show other rows under the filter now.
+ */
+export function namesList(c: Pick<Changes, 'lists' | 'editedLists' | 'filters'>, key: string): boolean {
+  return c.lists.has(key) || c.editedLists.has(key) || c.filters.size > 0
 }
 
 /** What a list of entries on screen shows: the blocks of its entries, the lists it read, and the nodes its entries link to. */
@@ -160,6 +173,8 @@ export interface OnScreen {
   entries: ReadonlyMap<string, ShownEntries>
   /** Every topic subscribed now: the kinds read wherever they show. */
   topics: Iterable<string>
+  /** Each list on screen with the lists above it, over all its places (#1828). */
+  under: ReadonlyMap<string, ReadonlySet<string>>
 }
 
 export interface Landing {
@@ -169,6 +184,8 @@ export interface Landing {
   rows: Array<[string, string[]]>
   /** Topics to notify besides those lists' own. */
   topics: string[]
+  /** Lists a filter's change explains: the filtered list named, and every list under one (#1828). */
+  placed: string[]
 }
 
 /** Any search node's or trail's question written: the kept trails, which no id names before they are read, read again. */
@@ -231,11 +248,9 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   for (const key of c.lists) if (key !== 'null') rows.add(key)
   for (const id of rows) topics.add(`block:${id}`)
 
-  for (const key of c.lists) {
-    topics.add(`children:${key}`)
-    if (screen.lists.has(key)) lists.add(key)
-  }
+  for (const key of c.lists) readAgain(key, screen, lists, topics)
   landEditedTimes(c, screen, lists, topics)
+  const placed = landFilters(c, screen, lists, topics)
   const listed = landFormulas(c, screen, rows, lists, topics)
   const byRow = new Map<string, string[]>()
   for (const [key, blocks] of screen.lists) {
@@ -316,7 +331,42 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
       break
     }
   }
-  return { lists: [...lists], rows: [...byRow], topics: [...topics] }
+  return { lists: [...lists], rows: [...byRow], topics: [...topics], placed }
+}
+
+/** A list named: its hooks hear of it, and it is read again where it is on screen. */
+function readAgain(key: string, screen: OnScreen, lists: Set<string>, topics: Set<string>): void {
+  topics.add(`children:${key}`)
+  if (screen.lists.has(key)) lists.add(key)
+}
+
+/**
+ * A list whose filter changed (`filters`, #1828): every list on screen
+ * under it reads again, since which of its rows show is that filter's to
+ * say. The Library's filter picks its own nodes alone, so the lists under
+ * a Library node stay as they are. Returns the lists the change explains.
+ */
+function landFilters(c: Changes, screen: OnScreen, lists: Set<string>, topics: Set<string>): string[] {
+  if (c.filters.size === 0) return []
+  const placed = new Set(c.filters)
+  for (const [key, above] of screen.under) {
+    for (const list of above) {
+      if (list === LIBRARY_BLOCK_ID || !c.filters.has(list)) continue
+      placed.add(key)
+      readAgain(key, screen, lists, topics)
+      break
+    }
+  }
+  return [...placed]
+}
+
+/**
+ * Whether a landing with no word from its caller lets rows travel: a list it
+ * reads was named for its rows, or by its view's edited time (#1910), and no
+ * filter's change explains it (motion rule 2, D125).
+ */
+export function landingTravels(c: Pick<Changes, 'lists' | 'editedLists'>, landing: Landing): boolean {
+  return landing.lists.some((key) => (c.lists.has(key) || c.editedLists.has(key)) && !landing.placed.includes(key))
 }
 
 /**

@@ -269,10 +269,10 @@ export class ListFilters implements FiltersPort {
     for (const kept of [...this.kept.values()]) {
       const query = formatViewWhere(getBlockView(ctx.db, kept.list)?.where)
       if (unsure || query !== kept.query) {
-        // Let go: its next read builds it, and every list under it reads again.
+        // Let go: its next read builds it, and a window reads again every list it shows under it.
         this.kept.delete(kept.list)
         names(kept.list)
-        for (const row of kept.rows.values()) names(row.block)
+        if (!(body.filters ??= []).includes(kept.list)) body.filters.push(kept.list)
         continue
       }
       const moved =

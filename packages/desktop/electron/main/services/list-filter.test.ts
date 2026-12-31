@@ -173,6 +173,28 @@ describe('a filtered list', () => {
     filters.hold(ctx, HOME, null)
     expect(notified.at(-1)?.filter).toBe(HOME)
   })
+
+  it('names a filter changed or cleared in `filters`, and no row under it in `lists` (#1828)', async () => {
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    const writer = new OrgWriter(db)
+    writer.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    filterOn(ctx, HOME, { kind: 'text', text: 'detail' })
+    changes.drain()
+    await filters.ready(ctx, HOME)
+    for (const change of [() => { filterOn(ctx, HOME, { kind: 'text', text: 'step' }) }, () => { setBlockView(ctx, HOME, NO_VIEW) }]) {
+      change()
+      const body = present(changes.drain())
+      filters.take(ctx, body)
+      expect(body.filters).toEqual([HOME])
+      expect(body.lists).toContain(HOME)
+      expect(body.lists).not.toContain(STEP)
+      expect(body.lists).not.toContain(PROJECT)
+      await filters.ready(ctx, HOME)
+    }
+  })
 })
 
 describe('a filtered list under a clause on the edited time', () => {
@@ -442,10 +464,12 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
       // Every list whose shown rows changed was named, for a window to read it again.
       if (bodies.length === 0 || letGo || filters.get(list) === null) continue
       const named = new Set(bodies.flatMap(b => b.lists))
+      // A filter let go names itself in `filters`: a window reads every list under it (#1828).
+      const placed = bodies.some((b) => b.filters?.includes(list) === true)
       for (const parent of new Set([...before.keys(), ...kept.shownIn.keys()])) {
         const was = [...(before.get(parent) ?? [])].sort().join()
         const now = [...(kept.shownIn.get(parent) ?? [])].sort().join()
-        expect(was === now || named.has(parent), `step ${at.n}: ${parent} not named`).toBe(true)
+        expect(was === now || named.has(parent) || placed, `step ${at.n}: ${parent} not named`).toBe(true)
       }
     }
   }, 300_000)
@@ -497,8 +521,10 @@ describe.each(FILTERS)("a filter on %s, over the writer's cases", (list, filter)
     expect([...kept.shown].sort()).toEqual([...expected].sort())
     expect(kept.matchedRows).toBe(fresh.matchedRows)
     const named = new Set([...bodies, ...(body === null ? [] : [body])].flatMap((b) => b.lists))
+    // A filter let go names itself in `filters`: a window reads every list under it (#1828).
+    const placed = [...bodies, ...(body === null ? [] : [body])].some((b) => b.filters?.includes(list) === true)
     const unnamed = [...new Set([...first.keys(), ...kept.shownIn.keys()])].filter(
-      (parent) => [...(first.get(parent) ?? [])].sort().join() !== [...(kept.shownIn.get(parent) ?? [])].sort().join() && !named.has(parent),
+      (parent) => [...(first.get(parent) ?? [])].sort().join() !== [...(kept.shownIn.get(parent) ?? [])].sort().join() && !named.has(parent) && !placed,
     )
     expect(state.letGo || bodies.length === 0 ? [] : unnamed, 'lists whose shown rows changed and were not named').toEqual([])
   })
