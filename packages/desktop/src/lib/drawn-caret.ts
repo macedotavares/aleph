@@ -252,6 +252,8 @@ function measureInMirror(el: HTMLElement, text: string, offset: number, singleLi
   const content = contentBox(el, cs)
   const m = mirrorFor()
   for (const key of COPIED) m.style[key] = cs[key]
+  // An inline element's box starts past its line's indent already (a row after its icon or box, #2363).
+  if (cs.display === 'inline') m.style.textIndent = '0'
   m.style.width = `${content.width}px`
   if (singleLine) {
     m.style.whiteSpace = 'pre'
