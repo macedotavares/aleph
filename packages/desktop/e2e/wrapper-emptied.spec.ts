@@ -1,11 +1,13 @@
-// A wrapper moved with its rows into another node, a move each (backlog
+// A wrapper moved into another node, then emptied by a move (backlog
 // #2286). The wrapper (a mention with a row Tabbed under it) was filed in the
 // Library on its own move, as a node made with @, and kept a heading there
 // and a link line in its new place once its last row left. Nothing turned it
 // back into a clone of its node: its Library row stood glowing as a pill and
 // answered no click until the caret left its row elsewhere. Now the Library
 // files no wrapper, and the move that empties one turns it back into a clone
-// of its node where it stands, one undo step with the move.
+// of its node where it stands, one undo step with the move. Moved with its
+// row, the wrapper keeps it (#2307): the row goes under it, and the row
+// dragged out on its own is what empties it.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
@@ -50,6 +52,13 @@ const centre = async (el: Locator) => {
 /** Presses the row's bullet and carries it over `onto`, the button still down. */
 async function carry(page: Page, row: Locator, onto: Locator): Promise<void> {
   const bullet = row.locator('.outline-item-bullet').first()
+  // A page fading in after a tab switch takes the press itself: wait for the bullet to take it.
+  await expect
+    .poll(async () => {
+      const at = await centre(bullet)
+      return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.outline-item-bullet') != null, at)
+    })
+    .toBe(true)
   const from = await centre(bullet)
   const to = await centre(onto)
   await page.mouse.move(from.x, from.y)
@@ -71,7 +80,7 @@ async function caretToEnd(page: Page) {
   })
 }
 
-test('a wrapper dropped with its row into another node leaves no Library row, and its row there is a clone that takes a click', async () => {
+test('a wrapper moved into another node and emptied there leaves no Library row, and its row there is a clone that takes a click', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -96,14 +105,16 @@ test('a wrapper dropped with its row into another node leaves no Library row, an
     await page.keyboard.type('lit at dusk', { delay: 20 })
     await expect.poll(() => org(ws.dir)).toContain(`**** [[id:${LANTERN}][Lantern]]\n***** lit at dusk\n`)
 
-    // Shelf in a tab behind, the Notebook in front again.
-    await rowIn(page, HOME, 'Shelf').click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
-    await expect(front(page)).toHaveText('Shelf')
-    await tab(page, 'Notebook').locator('.titlebar-tab-title').click()
-    await expect(front(page)).toHaveText('Notebook')
+    // Shelf and Notes in tabs behind, the Notebook in front again.
+    for (const title of ['Shelf', 'Notes']) {
+      await rowIn(page, HOME, title).click({ button: 'right' })
+      await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+      await expect(front(page)).toHaveText(title)
+      await tab(page, 'Notebook').locator('.titlebar-tab-title').click()
+      await expect(front(page)).toHaveText('Notebook')
+    }
 
-    // The wrapper and its row selected, then dropped on Shelf's tab: a move each.
+    // The wrapper and its row selected, then dropped on Shelf's tab: the row goes under it.
     const child = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^lit at dusk$/ }) }).first()
     await child.locator('.block-editor-input').click()
     // Shift+↑ past the start of its text selects the row, and one more its wrapper.
@@ -112,11 +123,20 @@ test('a wrapper dropped with its row into another node leaves no Library row, an
     await carry(page, child, tab(page, 'Shelf'))
     await page.mouse.up()
 
-    // Shelf holds a placement of Lantern, a row made with @, and the row; no
-    // wrapper, and nothing in the Library.
-    await expect
-      .poll(() => section(org(ws.dir), '*** Shelf', '** Library'))
-      .toBe(`*** Shelf\n**** a row on the shelf\n**** [[ref:${LANTERN}][Lantern]]\n**** lit at dusk\n`)
+    const wrapped = `*** Shelf\n**** a row on the shelf\n**** [[id:${LANTERN}][Lantern]]\n***** lit at dusk\n`
+    await expect.poll(() => section(org(ws.dir), '*** Shelf', '** Library')).toBe(wrapped)
+
+    // In Shelf, the row alone dragged out of the wrapper, back onto the tab of Notes: the wrapper empties.
+    await tab(page, 'Shelf').locator('.titlebar-tab-title').click()
+    await expect(front(page)).toHaveText('Shelf')
+    await expect(child).toBeVisible()
+    await carry(page, child, tab(page, 'Notes'))
+    await page.mouse.up()
+
+    // Shelf holds a placement of Lantern, a row made with @; no wrapper, and
+    // nothing in the Library.
+    await expect.poll(() => section(org(ws.dir), '*** Shelf', '** Library')).toBe(`*** Shelf\n**** a row on the shelf\n**** [[ref:${LANTERN}][Lantern]]\n`)
+    expect(section(org(ws.dir), '*** Notes', '*** Shelf')).toBe('*** Notes\n**** lit at dusk\n')
     // Lantern, in two places now, is filed in the Library as itself, with no
     // heading holding a link to it beside.
     const library = section(org(ws.dir), '** Library', '** Calendar')
@@ -124,6 +144,7 @@ test('a wrapper dropped with its row into another node leaves no Library row, an
 
     // The Library draws no row holding a link to Lantern; Lantern's own row
     // takes the caret at a click, and a double-click on its bullet zooms in.
+    await tab(page, 'Notebook').locator('.titlebar-tab-title').click()
     await gotoSection(page, 'Library')
     const own = rowIn(page, LIBRARY, 'Lantern')
     await expect(own).toBeVisible()
@@ -143,8 +164,10 @@ test('a wrapper dropped with its row into another node leaves no Library row, an
     await clone.locator('.clone-pill').click()
     await expect(clone.locator('.clone-pill[data-selected="true"]')).toBeVisible()
 
-    // One undo puts the wrapper and its row back under Notes.
+    // One undo gives the wrapper its row back, and one more takes both back under Notes.
     await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => section(org(ws.dir), '*** Shelf', '** Library')).toBe(wrapped)
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => section(org(ws.dir), '*** Notes', '*** Shelf')).toBe(`*** Notes\n**** [[id:${LANTERN}][Lantern]]\n***** lit at dusk\n`)
   } finally {

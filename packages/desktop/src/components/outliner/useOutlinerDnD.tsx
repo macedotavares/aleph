@@ -25,7 +25,8 @@ import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { RANK, RowsModel, listsCalendar, type VisibleRow } from '../../lib/visible-rows.js'
+import { topMostSelected } from '../../lib/selection-rows.js'
+import { RANK, RowsModel, listsCalendar, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
 
 const THRESHOLD = 4
 const INDENT_PX = 20
@@ -105,6 +106,27 @@ interface DragState {
   own: boolean
   scrollRaf: number | null
   scrollDy: number
+  /** The press that began it, which names what it carries (`carriedBy`). */
+  press: MouseEvent
+  /** Ends the selection of the pane the press was made in, once another pane takes the drop. */
+  taken: () => void
+}
+
+type Carried = Pick<DragState, 'draggedBlockIds' | 'placementIds' | 'startParentBlockIds' | 'ghostLabel' | 'multi' | 'taken'>
+
+// Each pane's hook hears every press, and only the pane it was made in knows what is selected
+// there, so that pane says what the press carries, null when it takes no drag (backlog #2307).
+const carriedBy = new WeakMap<MouseEvent, Carried | null>()
+
+/** Keeps what a press made in this pane carries for the others, and says whether it drags at all. */
+function keepCarried(press: MouseEvent, own: boolean, refused: boolean, carried: Carried): boolean {
+  if (own) carriedBy.set(press, refused ? null : carried)
+  return !refused
+}
+
+/** The ghost's words: the first of `rows` on screen, or the pressed row where the window leaves them out. */
+function firstLabel(rows: readonly KnownRow[], pressed: HTMLElement): string {
+  return rowLabel(rows.find((r) => r.el !== null)?.el ?? pressed)
 }
 
 export interface DnDOverlayState {
@@ -518,8 +540,10 @@ export function useOutlinerDnD({
       state.active = true
       const draggedSet = new Set(state.draggedBlockIds)
       const tops = new Set<string>()
+      // A selected row that rides with the row above it is dimmed too: it travels.
       visibleRows().forEach((row) => {
-        if (row.blockId !== null && draggedSet.has(row.blockId) && !isValueRow(row)) {
+        const travels = isInDraggedSubtree(row, draggedSet) && (selectedIdsRef.current.has(row.key) || draggedSet.has(row.blockId ?? ''))
+        if (travels && !isValueRow(row)) {
           row.el.classList.add('is-drag-source')
           tops.add(RowsModel.topOf(row).key)
         }
@@ -602,6 +626,7 @@ export function useOutlinerDnD({
       stateRef.current = null
       setOverlay({ active: false, pointerX: 0, pointerY: 0, ghostLabel: '', ghostCount: 1, target: null })
       if (!performMove || !target || target.invalid) return
+      if (!state.own) state.taken()
       if (target.kind === 'tab') void dropOnTabAt(state, target, clone)
       else void (clone ? dropClonesAt(state, target) : performDrop(state, target))
     }
@@ -805,13 +830,15 @@ export function useOutlinerDnD({
       let ghostLabel: string
 
       if (sel.has(rowKey) && sel.size > 1) {
-        const movableRows = visibleRows().filter(
-          (r) => sel.has(r.key) && !isValueRow(r) && r.placementId !== null && r.parentBlockId !== null,
+        // The selection's outermost rows alone move (backlog #2307): a row under one of them goes
+        // with it and stays under it. Read as Tab and Delete read them, a windowed page's too.
+        const movableRows = topMostSelected(model, sel).filter(
+          (r) => r.propertyValueId === null && r.blockId !== null && r.placementId !== null && r.parentBlockId !== null,
         )
         draggedBlockIds = movableRows.map((r) => present(r.blockId))
         placementIds = movableRows.map((r) => present(r.placementId))
         startParentBlockIds = movableRows.map((r) => present(r.parentBlockId))
-        ghostLabel = rowLabel(movableRows[0]?.el)
+        ghostLabel = firstLabel(movableRows, row)
       } else {
         draggedBlockIds = [blockId]
         placementIds = [placementId]
@@ -820,26 +847,27 @@ export function useOutlinerDnD({
         if (!sel.has(rowKey)) clearSelection('acted')
       }
 
+      const own = present(container).contains(bullet)
+      const taken = () => { clearSelection('acted') }
+      const carried: Carried = { draggedBlockIds, placementIds, startParentBlockIds, ghostLabel, multi: draggedBlockIds.length, taken }
       // A selection holding a year, a month or a day takes no drag (#1334).
-      if (placementIds.length === 0 || (sel.size > 1 && sel.has(rowKey) && visibleRows().some((r) => sel.has(r.key) && r.placeFixed))) return
+      const refused = placementIds.length === 0 || (sel.size > 1 && sel.has(rowKey) && model.known().some((r) => sel.has(r.key) && r.placeFixed))
+      if (!keepCarried(e, own, refused, carried)) return
 
       stateRef.current = {
         active: false,
-        draggedBlockIds,
-        placementIds,
-        startParentBlockIds,
+        ...carried,
+        press: e,
         startX: e.clientX,
         startY: e.clientY,
         dragOffsetX,
         pointerX: e.clientX,
         pointerY: e.clientY,
-        ghostLabel,
-        multi: draggedBlockIds.length,
         target: null,
         hoverRowId: null,
         hoverStart: 0,
         hoverExpandedFor: null,
-        own: present(container).contains(bullet),
+        own,
         scrollRaf: null,
         scrollDy: 0,
       }
@@ -867,6 +895,10 @@ export function useOutlinerDnD({
       document.body.classList.toggle('outliner-dnd-copy', state.active && e.altKey)
       if (!state.active) {
         if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) < THRESHOLD) return
+        // Every hook has heard the press by now.
+        const theirs = state.own ? undefined : carriedBy.get(state.press)
+        if (theirs === null) return
+        Object.assign(state, theirs)
         startDrag(state)
       }
       // A tab under the pointer wins over the rows: the bar is above the page. No line, and no edge scroll.
