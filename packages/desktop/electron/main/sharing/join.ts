@@ -491,6 +491,8 @@ export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () 
     // Its places in the outline wait in the workspace's document for the block just made.
     if (awaited) host.placed()
   } else if (!isSharedNode(ctx.db, state.node)) {
+    // Another try meets the same block, so whoever accepted the node is answered now (`arrival.ts`).
+    node.landRefused = true
     host.note('join', 'block-exists')
     return false
   } else if (!(await settleHeld(node, ctx, wrap))) return false

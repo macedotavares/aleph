@@ -9,13 +9,16 @@ import { join } from 'node:path'
 import { openKeyWrap } from '@aleph/identity'
 import { HOME_BLOCK_ID, present, type KeyWrap } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { bea, beaLaptop, cai } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, bea, beaLaptop, cai } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, startTestRelay } from '../../../../relay/src/test-support/relay.js'
 import { HANDLERS } from '../ipc/registry.js'
+import { createBlock } from '../services/block-edits.js'
+import { positionAfterLast } from '../services/positions.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { nodeDir } from './node-store.js'
 import { copyIdOf } from './kept-copy-id.js'
-import { controlsOf, heldAs, keptCopyOf, live, membersOf, purposesOf as purposes, trio, type Scene } from './test-endings.js'
+import { controlsOf, heldAs, keptCopyOf, live, membersOf, person as personOf, purposesOf as purposes, trio, type Scene } from './test-endings.js'
+import { acceptRequest, requestAt, testInstance } from './test-instance.js'
 import { FERRY, MAPS, PACK, TRIP, member, removeRoots, until, type Member } from './test-support.js'
 
 let scene: Scene
@@ -243,6 +246,40 @@ describe('Ana deletes the trip plan she shares', () => {
     expect(a.text(FERRY)).toBe('Book the ferry')
     expect(sharedNodeOf(a.db, FERRY)).toBeNull()
   })
+
+  it('shared again after an undo, it reaches them as a new share: Bea’s copy is unchanged, and the node waits for her', async () => {
+    const instance = testInstance([
+      { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+      { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa' },
+    ])
+    // Both by the handles the instance names them by, so the second share reaches Bea's inbox.
+    const [a, b] = [personOf(scene, 'ana', { instance }), personOf(scene, 'bea', { instance })]
+    await Promise.all([a.service.settle(), b.service.settle()])
+    const found = await a.service.network({ do: 'find', typed: '@bea' })
+    if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
+    const share = { do: 'share', node: TRIP, person: bea.key, role: 'edit' } as const
+    expect(await a.service.network(share)).toEqual({ ok: true, node: TRIP })
+    expect(await acceptRequest(b, await requestAt(b))).toEqual({ ok: true, node: TRIP })
+    createBlock(b.ctx, `Packing: [[id:${TRIP}][Trip plan]]`, null, HOME_BLOCK_ID, positionAfterLast(b.db, HOME_BLOCK_ID))
+    const room = live(a).room
+    expect(await a.service.network({ do: 'stop', node: TRIP, trash: true })).toMatchObject({ ok: true })
+    await until('Bea keeps a copy', () => keeps(b))
+    const copy = present(keptCopyOf(b))
+    // What the window's undo does: the node out of the Trash, then shared with whom it was shared with.
+    HANDLERS['restore_block']?.(a.ctx, { blockId: TRIP })
+    expect(await a.service.network(share)).toEqual({ ok: true, node: TRIP })
+    expect(live(a).room).not.toBe(room)
+    const request = await requestAt(b)
+    expect(request.node).toBe(TRIP)
+    expect(b.service.peek(TRIP)).toBeNull()
+    expect(keptCopyOf(b)).toBe(copy)
+    a.window(TRIP).type(FERRY, 0, 'Early: ')
+    expect(await acceptRequest(b, request)).toEqual({ ok: true, node: TRIP })
+    await until('Bea reads Ana’s words in the node', () => b.text(FERRY) === 'Early: Book the ferry')
+    expect(b.text(copy)).toBe('Trip plan')
+    const inCopy = b.db.prepare("SELECT count(*) FROM blocks WHERE content = 'Book the ferry'").pluck().get()
+    expect(inCopy).toBe(1)
+  }, 30_000)
 
   it('cut short by a stop of the computer, after the removals were kept and before her index changed, is finished at the next start', async () => {
     const { a, b, c } = await trio(scene)

@@ -15,9 +15,11 @@
 // room's first document, leaves the invitation where it was, to be accepted
 // again. A relay that refuses the room, or names another node or another
 // owner, answers that the node is no longer here, and the person can decline
-// what is left of it. A node of many rows may take longer than the window
-// waits: it is answered with no node, and the node shows in Network when it
-// has landed.
+// what is left of it. A node whose rows can't be made here, as where a row of
+// the person's own has its id, answers that it failed and leaves this
+// computer, so its invitation waits again. A node of many rows may take longer
+// than the window waits: it is answered with no node, and the node shows in
+// Network when it has landed.
 
 import type { NetworkAnswer, PublicKeyHex } from '@aleph/shared'
 import type { Invited } from './inbox-reader.js'
@@ -90,6 +92,8 @@ export interface ArrivalHost {
   unused: (relay: string) => void
   /** The live node that follows `room`, or null. */
   nodeOf: (room: PublicKeyHex) => LiveNode | null
+  /** `node` leaves this computer with its files, for one whose rows couldn't be made. */
+  discard: (node: LiveNode) => Promise<void>
 }
 
 const refused = (reason: 'unreachable' | 'not-found' | 'failed'): NetworkAnswer => ({ ok: false, reason })
@@ -127,6 +131,10 @@ export async function takeInvited(host: ArrivalHost, invited: Invited): Promise<
   }
   const live = node
   const how = await arrivals.until(room, wait, LAND_MS, () => landed(live))
-  if (how === 'failed') return refused('failed')
+  if (how === 'failed') {
+    // Kept, it would count as on its way, and the invitation would show nowhere.
+    await host.discard(live)
+    return refused('failed')
+  }
   return how === 'open' ? { ok: true, node: id } : { ok: true }
 }

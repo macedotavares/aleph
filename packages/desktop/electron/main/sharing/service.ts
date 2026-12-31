@@ -36,7 +36,7 @@ import type { Ctx } from '../services/context.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { unsharedElsewhere } from './unshared.js'
 import { Endings, readNotices } from './endings.js'
-import { sharedCopyOf, sharedRoomOf } from '../db/shared-rows.js'
+import { sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch } from './line-watch.js'
@@ -356,8 +356,8 @@ export class SharingService {
       wait: this.wait,
       nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
       joins: () => attached().joins,
-      kept: (node) => sharedRoomOf(attached().db, node) !== null,
-      copyOf: (node) => sharedCopyOf(attached().db, node),
+      roomOf: (node) => sharedCopyOf(attached().db, node),
+      discard: (node) => this.endings.takeOff(node, false),
       title: (node) => titleOf(attached().db, node),
       reached: (relay) => this.reached(relay),
       online: (relay) => this.clients.get(relay)?.client.online ?? false,
@@ -646,7 +646,7 @@ export class SharingService {
   }
 
   private route(relay: string, event: RelayEvent): void {
-    // A relay's word that this person was named in a room: a reason to read their inbox, or to follow a copy they keep (`inbox.ts`).
+    // A relay's word that this person was named in a room: a reason to read their inbox, or to follow a room the index holds (`inbox.ts`).
     if (event.type === 'granted') {
       this.attached?.inbox.granted(event, relay)
       return

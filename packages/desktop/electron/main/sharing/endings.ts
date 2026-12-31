@@ -408,13 +408,19 @@ export class Endings {
   async letGo(ctx: Ctx): Promise<void> {
     const { host } = this
     const ended = [...host.nodes().values()].filter((node) => unsharedElsewhere(ctx.db, node.state, node.host.actor.person))
-    for (const node of ended) {
-      if (!host.release(node)) continue
-      await node.stop(true)
-      removeNodeFiles(node.dir)
-      host.unused(node.state.relay)
-      host.changed()
-    }
+    for (const node of ended) await this.takeOff(node, true)
+  }
+
+  /**
+   * `node` off this computer, its document and keys with it, and its room left unsaid. With `index`, what waits is
+   * written into its rows first; without, for a node whose rows couldn't be made (`arrival.ts`), the index is untouched.
+   */
+  async takeOff(node: LiveNode, index: boolean): Promise<void> {
+    if (!this.host.release(node)) return
+    await node.stop(index)
+    removeNodeFiles(node.dir)
+    this.host.unused(node.state.relay)
+    this.host.changed()
   }
 
   /**

@@ -209,8 +209,7 @@ export class Network {
     if (roleNow(node, person) !== null) return refused('already-member')
     if ((await node.run(() => grant(node, person, role, people))) !== true) return refused('failed')
     people.note(person, { known: true, blocked: false })
-    // The invitation goes to the inbox on the instance their handle is on. Someone with no handle has none: the grant
-    // reaches them through a copy of the node they keep, which is how the undo of a stop shares with them again.
+    // The invitation goes to the inbox on the instance their handle is on; someone with no handle has none.
     const { domain } = people.of(person)
     if (domain !== null) this.host.invite(node, person, domain)
     return { ok: true, node: id }
