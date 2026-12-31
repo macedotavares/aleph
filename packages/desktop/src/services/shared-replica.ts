@@ -310,6 +310,21 @@ class NodeCopy {
     return this.textOf(id)?.getCursor(at, side)
   }
 
+  /**
+   * A caret at the shared offset `at`, held by the character on its left (D15):
+   * text typed at it stays after it. A caret at the row's start has no
+   * character on its left and no cursor: it stays at the start (#2342).
+   */
+  caretCursor(id: string, at: number): LoroBase64.Cursor | undefined {
+    return at > 0 ? this.cursorAt(id, at - 1, 1) : undefined
+  }
+
+  /**
+   * Where a cursor stands now. Loro answers the index of the character it
+   * holds: a caret's cursor, held on its right side (`caretCursor`), stands
+   * one after it, and once that character is gone Loro answers its place
+   * with the side -1, where the caret now stands.
+   */
   positionOf(cursor: LoroBase64.Cursor): number | null {
     const pos = this.doc?.getCursorPos(cursor)
     return pos === undefined ? null : pos.offset + (pos.side === 1 ? 1 : 0)
@@ -503,8 +518,9 @@ class NodeCopy {
     const want = this.caretWanted
     const store = this.presence
     if (want === null || store === null) return
-    // A caret is kept after the character on its left; a selection's start before the one on its right (D15).
-    const head = this.cursorAt(want.row, Math.max(0, want.end - 1), 1)
+    // A caret is kept as this window's editor keeps its own (`RowHandle.anchor`, D15): after the character on its
+    // left, and at the row's start with no cursor, read as the start; a selection's start before the one on its right.
+    const head = this.caretCursor(want.row, want.end)
     const anchor = want.start === want.end ? head : this.cursorAt(want.row, want.start, -1)
     const entry: Record<string, string | Uint8Array> = { row: want.row, anchor: anchor?.encode() ?? new Uint8Array(), head: head?.encode() ?? new Uint8Array() }
     store.set(this.key, entry)

@@ -253,6 +253,47 @@ describe('the window copy of a shared node', () => {
     expect(a.carets()).toEqual([])
   })
 
+  // #2342: a caret at a row's start was sent as held by the first letter, and drawn after it in the other window.
+  it('reads the other window’s caret at the very offset it was sent from, the row’s start and end included (D18)', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window({ person: 'ana', device: 'ana-mac' }))
+    const b = await opened(hub.window({ person: 'bea', device: 'bea-mac' }))
+    const text = 'Call the harbour office'
+    for (let at = 0; at <= text.length; at++) {
+      b.setCaret(at, at)
+      await new Promise((r) => setTimeout(r, 60))
+      await hub.settle()
+      expect(a.carets(), `a caret sent at ${String(at)}`).toEqual([{ person: 'bea', device: 'bea-mac', start: at, end: at }])
+    }
+    // A selection from the row's start keeps both ends.
+    b.setCaret(0, 4)
+    await new Promise((r) => setTimeout(r, 60))
+    await hub.settle()
+    expect(a.carets()).toEqual([{ person: 'bea', device: 'bea-mac', start: 0, end: 4 }])
+  })
+
+  it('keeps the other window’s caret where that window keeps its own, through text typed at it, before it and over it (D15, D18)', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window({ person: 'ana', device: 'ana-mac' }))
+    const b = await opened(hub.window({ person: 'bea', device: 'bea-mac' }))
+    const both = async (at: number, written: string, caret: number, expected: number) => {
+      b.setCaret(at, at)
+      await new Promise((r) => setTimeout(r, 60))
+      await hub.settle()
+      const own = b.anchor(at, at)
+      a.write(plain(written), caret)
+      await hub.settle()
+      expect(b.resolve(own), 'Bea’s own caret').toEqual([expected, expected])
+      expect(a.carets(), 'Bea’s caret in Ana’s window').toEqual([{ person: 'bea', device: 'bea-mac', start: expected, end: expected }])
+    }
+    // At the row's start, Ana types at it: both windows keep it at the start.
+    await both(0, 'Now Call the harbour office', 4, 0)
+    // Before it: it moves with its letter.
+    await both(4, 'So Now Call the harbour office', 3, 7)
+    // Its letter taken away, as a split takes the words after it: it stands where the letter was.
+    await both(20, 'So Now Call the', 15, 15)
+  })
+
   it('names the history the rows bound editors show, and ends a step only where it changed something', async () => {
     const hub = sharedHub(ROWS)
     const w = hub.window()

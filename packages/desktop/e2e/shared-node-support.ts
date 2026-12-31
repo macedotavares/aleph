@@ -484,6 +484,66 @@ export async function typeAt(page: Page, id: string, offset: number, text: strin
 
 export const selected = (page: Page): Promise<string> => page.evaluate(() => getSelection()?.toString() ?? '')
 
+/** Where the window's own caret stands: the row it is in, and its offset in the row's text without zero-width spaces; null with no caret in a row. */
+export const ownCaret = (page: Page): Promise<{ row: string; at: number } | null> =>
+  page.evaluate(() => {
+    const editor = document.activeElement
+    const selection = getSelection()
+    if (!(editor instanceof HTMLElement) || !editor.classList.contains('block-editor-input') || selection?.focusNode == null) return null
+    const before = document.createRange()
+    before.setStart(editor, 0)
+    before.setEnd(selection.focusNode, selection.focusOffset)
+    return { row: editor.dataset['blockId'] ?? '', at: before.toString().replace(/\u200B/g, '').length }
+  })
+
+/**
+ * The other member's caret drawn over row `id`: the offset in the row's plain text, zero-width spaces left out,
+ * of the edge between two letters its line stands nearest, on the line it stands on; null while none is drawn.
+ */
+export function drawnCaretAt(page: Page, id: string): Promise<number | null> {
+  return page.evaluate(
+    ([main, row]) => {
+      const line = document.querySelector(`${main} .outline-item-row[data-row-block-id="${row}"]`)
+      const caret = line?.querySelector('.shared-caret')
+      const editor = line?.querySelector(`.block-editor-input[data-block-id="${row}"]`)
+      if (caret == null || editor == null) return null
+      const box = caret.getBoundingClientRect()
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]
+      let best: { at: number; distance: number } | null = null
+      const consider = (at: number, edge: number) => {
+        const distance = Math.abs(edge - x)
+        if (best === null || distance < best.distance) best = { at, distance }
+      }
+      let at = 0
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.textContent ?? ''
+        for (let i = 0; i < text.length; i++) {
+          if (text.charAt(i) === '\u200B') continue
+          const letter = document.createRange()
+          letter.setStart(node, i)
+          letter.setEnd(node, i + 1)
+          const rect = letter.getBoundingClientRect()
+          if (y >= rect.top && y <= rect.bottom) {
+            consider(at, rect.left)
+            consider(at + 1, rect.right)
+          }
+          at++
+        }
+      }
+      // An empty row has no letter to stand beside: the caret stands at its start.
+      return at === 0 ? 0 : ((best as { at: number } | null)?.at ?? null)
+    },
+    [MAIN, id] as const,
+  )
+}
+
+/** `own`'s caret stands at `at` in row `id`, and `other` draws it there too, at the same letter. */
+export async function sameCaret(own: Page, other: Page, id: string, at: number): Promise<void> {
+  await expect.poll(() => ownCaret(own), { message: 'the caret in its own window' }).toEqual({ row: id, at })
+  await expect.poll(() => drawnCaretAt(other, id), { message: 'the caret as the other window draws it' }).toBe(at)
+}
+
 /**
  * The row's text in the copy's index. The main process writes the merged text there shortly after a change
  * arrives, and sends the change to the window as it arrives: once the index holds it, the window has had it.

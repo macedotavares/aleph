@@ -32,6 +32,7 @@ import {
   reporting,
   rowEditor,
   rowText,
+  sameCaret,
   selected,
   selectIn,
   shareTrip,
@@ -463,6 +464,35 @@ test.describe('a shared node between two apps', () => {
       await agree(pair)
       for (const dir of [pair.wa.dir, pair.wb.dir]) await expect.poll(() => sharedFileOf(dir).match(/^\* /gm)?.length).toBe(6)
       expect(sharedFileOf(pair.wb.dir)).toContain('Bring the tickets\n')
+    })
+  })
+
+  // #2342: a caret at a row's start went to the other app as held by the row's first letter, and was drawn after it.
+  test('a caret stands at the same letter in both apps after a split, at a row’s start, when Ana splits the row before Bea’s caret and types before it', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      // Ana splits "Call the harbour office" after "Call the": her caret starts the new row, and Bea sees it there.
+      await selectIn(a, CALL, 'Call the'.length)
+      const tail = await pressEnter(a, CALL)
+      await bothShow(pair, tail.id, 'harbour office')
+      await sameCaret(a, b, tail.id, 0)
+      // Bea's caret after the new row's first letter, at its start and at a word's end: Ana sees each where Bea has it.
+      for (const at of [1, 0, 'harbour'.length]) {
+        await selectIn(b, tail.id, at)
+        await sameCaret(b, a, tail.id, at)
+      }
+      // Ana splits the row before Bea's caret, after "harbour": Bea's letters go to the new row, and her caret stands where they were.
+      await selectIn(b, tail.id, 'harbour off'.length)
+      await sameCaret(b, a, tail.id, 'harbour off'.length)
+      await selectIn(a, tail.id, 'harbour'.length)
+      const office = await pressEnter(a, tail.id)
+      await bothShow(pair, tail.id, 'harbour')
+      await bothShow(pair, office.id, 'office')
+      await sameCaret(b, a, tail.id, 'harbour'.length)
+      // Ana types before Bea's caret: it keeps its letter in both apps.
+      await typeAt(a, tail.id, 0, 'the ')
+      await bothShow(pair, tail.id, 'the harbour')
+      await sameCaret(b, a, tail.id, 'the harbour'.length)
     })
   })
 

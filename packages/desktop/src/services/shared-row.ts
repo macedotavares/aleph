@@ -89,6 +89,8 @@ interface RowCopy {
   beginStep(): void
   commit(): void
   cursorAt(id: string, at: number, side: -1 | 1): LoroBase64.Cursor | undefined
+  /** A caret at `at`, held by the character on its left; none at the row's start, which stays the start. */
+  caretCursor(id: string, at: number): LoroBase64.Cursor | undefined
   positionOf(cursor: LoroBase64.Cursor): number | null
   setCaret(row: string, start: number, end: number): void
   clearCaret(): void
@@ -199,8 +201,8 @@ export class RowHandle implements SharedRow {
   }
 
   anchor(start: number, end: number): SharedAnchor {
-    // The caret's rule: held by the character on its left, so text typed at it stays after it.
-    const caret = (at: number): AnchorEnd => ({ cursor: at > 0 ? this.copy.cursorAt(this.id, at - 1, 1) : undefined, at })
+    // The caret's rule, the one the other members' copies read it by: held by the character on its left, so text typed at it stays after it.
+    const caret = (at: number): AnchorEnd => ({ cursor: this.copy.caretCursor(this.id, at), at })
     if (start === end) return { start: caret(start), end: caret(end) }
     // A selection's start is held by its first character, so text typed at its start stays before it.
     return { start: { cursor: this.copy.cursorAt(this.id, start, -1), at: start }, end: caret(end) }
