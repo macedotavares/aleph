@@ -29,6 +29,7 @@ in Aleph's undo and History.
 
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -57,11 +58,16 @@ def one_line(text):
     return ' '.join(text.split()).replace('[[', '[​[')
 
 
+def shown(text):
+    """A row's text as Aleph shows it: each link to a node as its label."""
+    return re.sub(r'\[\[id:[^\]]*\]\[(.*?)\]\]', r'\1', text).replace('\u200b', '').strip()
+
+
 def heading_row():
     """The id of today's row named `heading`, made at the end of today when there is none."""
     def find():
         rows = call('today', {}).get('rows', [])
-        return next((r['id'] for r in rows if r.get('text', '').strip() == HEADING), None)
+        return next((r['id'] for r in rows if shown(r.get('text', '')) == HEADING), None)
 
     found = find()
     if found is not None:

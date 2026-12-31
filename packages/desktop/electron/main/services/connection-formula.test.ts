@@ -131,7 +131,7 @@ describe('read_node on a sentence that holds formulas (FX5)', () => {
     keeper.open(ctx)
     await keeper.settled()
     const page = await read(ctx, STEP)
-    expect(page.text).toBe('We have {=Left*2} left, or {=1/0}')
+    expect(page.text).toBe(`We have {=[[id:${DETAIL}][Left]]*2} left, or {=1/0}`)
     expect(page.formulas).toEqual([
       { formula: `[[id:${DETAIL}][Left]]*2`, value: '2\u202f481' },
       { formula: '1/0', error: { token: '#DIV/0!', words: 'This formula divides by zero.' } },
@@ -197,7 +197,7 @@ describe('read_node on a formula whose value is a list (FX6)', () => {
   }
   const read = async (ctx: Ctx, id: string) => JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id })).text) as Listed
 
-  it('gives a list of nodes by id and text, links as their labels and a day as its date, and none among a page’s rows', async () => {
+  it('gives a list of nodes by id and text, links whole and a day as its date, and none among a page’s rows', async () => {
     const kit = row('Kit', HOME, 'k0')
     const tent = row(`Tent for [[id:${PERSON}][Ana]]`, kit, 'a0')
     const stove = row('Stove', kit, 'a1')
@@ -210,7 +210,7 @@ describe('read_node on a formula whose value is a list (FX6)', () => {
     const page = await read(ctx, things)
     expect(page.value).toBe('Tent for Ana, Stove and Map')
     expect(page.items).toEqual([
-      { id: tent, text: 'Tent for Ana' },
+      { id: tent, text: `Tent for [[id:${PERSON}][Ana]]` },
       { id: stove, text: 'Stove' },
       { id: map, text: 'Map' },
     ])
