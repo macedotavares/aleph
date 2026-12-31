@@ -83,7 +83,8 @@ test('a shared node offers nothing it can’t keep: its properties read, its men
       expect(row).not.toContain(entry)
     }
     expect(node).toContain('Move to…')
-    expect(row).not.toContain('Move to…')
+    // A row inside it is moved as a drag moves it, and Duplicate says why it waits (SN2 step 5, `shared-node-rows.spec.ts`).
+    expect(row).toEqual(expect.arrayContaining(['Move to…', 'Duplicate']))
     // Delete stays on both: a row of the node goes for everyone, and the node itself says why it stays (backlog #2229).
     for (const entries of [node, row]) expect(entries).toContain('Delete block')
     for (const entries of [node, row]) expect(entries).toEqual(expect.arrayContaining(['Copy link', 'History']))
