@@ -236,10 +236,27 @@ export function sendFormulas(ids: readonly string[] | 'all'): void {
 /**
  * Lists whose rows changed with no write: a filtered list letting go of a
  * row you stopped typing in (`list-filter.ts`). A window reads them again.
+ * `filter` names the filtered list that let the row go (#1828): a window
+ * reads again every list it shows under it, and lets no row travel for it.
  */
-export function sendLists(lists: ReadonlyArray<string | null>): void {
+export function sendLists(lists: ReadonlyArray<string | null>, filter?: string): void {
   if (lists.length === 0) return
-  send({ seq: ++seq, from: [], blocks: [], lists: [...lists], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] })
+  send({
+    seq: ++seq,
+    from: [],
+    blocks: [],
+    lists: [...lists],
+    places: [],
+    tags: [],
+    tagNames: [],
+    fields: [],
+    refs: [],
+    queries: [],
+    results: [],
+    related: [],
+    globals: [],
+    ...(filter === undefined ? {} : { filters: [filter] }),
+  })
 }
 
 /** How far a large write of your own has got, and its end, to every window. */

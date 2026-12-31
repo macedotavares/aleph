@@ -116,7 +116,7 @@ export class ListFilters implements FiltersPort {
    * without it, here.
    */
   constructor(
-    private readonly notify: (lists: ReadonlyArray<string | null>) => void = () => {},
+    private readonly notify: (lists: ReadonlyArray<string | null>, filter?: string) => void = () => {},
     { runs = null }: { runs?: WholeRuns | null } = {},
   ) {
     this.library = new LibraryFilter(runs, notify)
@@ -200,7 +200,7 @@ export class ListFilters implements FiltersPort {
     const kept = this.kept.get(list)
     if (kept === undefined) return []
     const lists = this.reshow(kept)
-    this.notify(lists)
+    this.notify(lists, list)
     return lists
   }
 

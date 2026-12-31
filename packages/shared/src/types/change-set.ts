@@ -39,6 +39,13 @@ export interface ChangeSet {
   edited?: Array<[id: string, at: number]>
   /** Lists whose view reads the edited time of an `edited` row of theirs (its sort, group, shown fields or picture): read again whole where shown. Present only when there are some. */
   editedLists?: string[]
+  /**
+   * Lists whose filter changed what it shows as a whole (backlog #1828): its
+   * criteria set, changed or cleared, or a row it held shown let go. A window
+   * reads again every list it shows under one, in one landing, and lets no
+   * row travel for it (motion rule 2, D125). Present only when there are some.
+   */
+  filters?: string[]
   /** Parents whose child lists or views changed; null for the roots. */
   lists: Array<string | null>
   /** Blocks whose places changed: a placement, a stand-in's, a parent trashed or restored. */

@@ -83,6 +83,8 @@ export type RawKind =
   | 'task'
   /** A parent whose child list or view changed; '' for the roots. */
   | 'list'
+  /** A list whose view's filter was set, changed or cleared. */
+  | 'filter'
   /** A block placed, moved or unplaced. */
   | 'place'
   /** A block that took its first place or lost its last: its tags' carriers changed. */
@@ -254,6 +256,10 @@ const WATCHED: readonly Watch[] = [
       { kind: 'list', id: `${r}.block_id` },
       { kind: 'block', id: `${r}.block_id` },
     ],
+    // A filter set, changed or cleared: every list under it shows other rows (#1828).
+    insert: [{ kind: 'filter', id: 'new.block_id', when: 'new.where_query IS NOT NULL' }],
+    update: [{ kind: 'filter', id: 'new.block_id', when: 'old.where_query IS NOT new.where_query' }],
+    delete: [{ kind: 'filter', id: 'old.block_id', when: 'old.where_query IS NOT NULL' }],
   },
   { table: 'block_search_queries', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
   { table: 'block_trails', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
@@ -583,6 +589,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     globals: [...globals],
     ...(daysIn === null ? {} : { daysIn }),
     ...editedNamed(db, get('edited'), blocks),
+    ...(get('filter').size > 0 ? { filters: [...get('filter')] } : {}),
     ...mainOwn(get),
   }
 }

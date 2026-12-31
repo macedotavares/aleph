@@ -72,7 +72,7 @@ export class LibraryFilter implements LibraryFilterPort {
    */
   constructor(
     private readonly runs: WholeRuns | null,
-    private readonly notify: (lists: ReadonlyArray<string | null>) => void,
+    private readonly notify: (lists: ReadonlyArray<string | null>, filter?: string) => void,
   ) {}
 
   /** The filter as kept, or null when the Library has none or it isn't built. */
@@ -220,7 +220,7 @@ export class LibraryFilter implements LibraryFilterPort {
     const changed = unmatched(this.held) || unmatched(block)
     this.held = block
     if (!changed || this.kept === null) return []
-    this.notify([LIBRARY_BLOCK_ID])
+    this.notify([LIBRARY_BLOCK_ID], LIBRARY_BLOCK_ID)
     return [LIBRARY_BLOCK_ID]
   }
 

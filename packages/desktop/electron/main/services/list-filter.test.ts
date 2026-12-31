@@ -131,6 +131,24 @@ describe('a filtered list', () => {
     expect(present(filters.get(HOME)).shown.size).toBe(0)
     expect(notified.at(-1)).toContain(STEP)
   })
+
+  it('tells the windows which filter let a row go (backlog #1828)', async () => {
+    const notified: Array<{ lists: Array<string | null>; filter: string | undefined }> = []
+    const filters = new ListFilters((lists, filter) => notified.push({ lists: [...lists], filter }))
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    const writer = new OrgWriter(db)
+    writer.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    filterOn(ctx, HOME, { kind: 'text', text: 'detail' })
+    changes.drain()
+    await filters.ready(ctx, HOME)
+    filters.hold(ctx, HOME, placementOf(DETAIL))
+    updateBlock(ctx, DETAIL, 'A thing', null)
+    filters.take(ctx, present(changes.drain()))
+    filters.hold(ctx, HOME, null)
+    expect(notified.at(-1)?.filter).toBe(HOME)
+  })
 })
 
 describe('a filtered list under a clause on the edited time', () => {

@@ -184,9 +184,15 @@ function viewRowValues(view: BlockView): {
   }
 }
 
+// An upsert: a rewrite over a row fires the update trigger, which sees the old filter beside the new one, so a
+// change of sort alone names no filter in the change set (backlog #1828). A replace would fire only the insert's.
 const INSERT_VIEW =
-  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id, numbered, updated_at) ' +
-  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  'INSERT INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id, numbered, updated_at) ' +
+  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(block_id) DO UPDATE SET ' +
+  'sort_by = excluded.sort_by, sort_property_id = excluded.sort_property_id, sort_desc = excluded.sort_desc, ' +
+  'group_property_id = excluded.group_property_id, hide_done = excluded.hide_done, show_fields = excluded.show_fields, ' +
+  'show_path = excluded.show_path, where_query = excluded.where_query, layout = excluded.layout, card_picture = excluded.card_picture, ' +
+  'card_picture_property_id = excluded.card_picture_property_id, numbered = excluded.numbered, updated_at = excluded.updated_at'
 
 /** Writes a block's view row, or takes it away when the view holds nothing. */
 export function writeViewRow(db: Database, blockId: string, view: BlockView | null, now: number): void {
