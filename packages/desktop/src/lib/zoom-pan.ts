@@ -24,8 +24,24 @@ export interface Point {
 /** The room kept round an image at its fit, as the viewer always kept it. */
 export const MARGIN = 24
 
-/** A step of the zoom buttons and keys: four steps from 100% are 244%. */
-export const ZOOM_STEP = 1.25
+/** The most one turn of the wheel zooms by. */
+const ZOOM_STEP = 1.25
+
+/**
+ * The round scales a step goes to (a click, Alt-click, the bar's buttons,
+ * Cmd+= and Cmd+-), so 100% is always on the way, as in the PDF viewer.
+ */
+const ZOOM_LEVELS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5, 6, 8]
+
+/** How near a level a scale counts as on it: a step from there goes to the next. */
+const ON_LEVEL = 0.001
+
+/**
+ * The least a step zooms by: a level nearer than a tenth is passed over, so
+ * a first click from a fit just under a level (66.7% under 67%) still shows.
+ * 100% is never passed over, since it shows the picture's own pixels.
+ */
+const LEAST_STEP = 1.1
 
 /** How far in a zoom goes: eight times the image's pixels, or four times its fit. */
 const MAX_SCALE = 8
@@ -62,6 +78,19 @@ export function scaleLimits(image: Size, frame: Size): { min: number; max: numbe
 
 /** A direction a step of the zoom goes. */
 export type ZoomStep = 'in' | 'out'
+
+/**
+ * The scale one step from `scale`: the next level up or down at least
+ * `LEAST_STEP` away, or 100% when it is nearer, held within `limits`, so a
+ * step out past the least lands on it and a step in past the last level goes
+ * to the largest.
+ */
+export function stepScale(scale: number, step: ZoomStep, limits: { min: number; max: number }): number {
+  const next = step === 'in'
+    ? ZOOM_LEVELS.find((level) => (level === 1 ? level > scale + ON_LEVEL : level >= scale * LEAST_STEP - ON_LEVEL)) ?? limits.max
+    : [...ZOOM_LEVELS].reverse().find((level) => (level === 1 ? level < scale - ON_LEVEL : level <= scale / LEAST_STEP + ON_LEVEL)) ?? limits.min
+  return Math.min(limits.max, Math.max(limits.min, next))
+}
 
 /** Which steps can still go from `view`: none past the limits (`scaleLimits`). */
 export function canStep(view: View, image: Size, frame: Size): Record<ZoomStep, boolean> {
@@ -110,7 +139,7 @@ export function overflows(view: View, image: Size, frame: Size): boolean {
   return image.width * view.scale > frame.width - 2 * MARGIN + 0.5 || image.height * view.scale > frame.height - 2 * MARGIN + 0.5
 }
 
-/** A wheel's turn as a zoom factor: a pinch's small steps follow it; a mouse wheel's notch is one button step at most. */
+/** A wheel's turn as a zoom factor: a pinch's small steps follow it; a mouse wheel's notch is `ZOOM_STEP` at most. */
 export function wheelZoomFactor(deltaY: number): number {
   return Math.min(ZOOM_STEP, Math.max(1 / ZOOM_STEP, Math.exp(-deltaY * 0.01)))
 }

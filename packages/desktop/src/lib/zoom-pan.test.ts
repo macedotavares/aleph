@@ -2,7 +2,7 @@
 // pixel under the pointer staying put, the image held in the window.
 
 import { describe, expect, it } from 'vitest'
-import { MARGIN, canStep, fitView, holdView, overflows, panBy, scaleLimits, wheelZoomFactor, zoomTo } from './zoom-pan.js'
+import { MARGIN, canStep, fitView, holdView, overflows, panBy, scaleLimits, stepScale, wheelZoomFactor, zoomTo } from './zoom-pan.js'
 
 const frame = { width: 1280, height: 900 }
 
@@ -66,6 +66,55 @@ describe('zooming', () => {
     // A long page's picture, fitted to the width, can still go out to whole.
     const page = { width: 1265, height: 16383 }
     expect(canStep(fitView(page, frame), page, frame)).toEqual({ in: true, out: true })
+  })
+
+  it('steps in from the fit by round levels, through 100%', () => {
+    const limits = { min: 0.47, max: 8 }
+    const seen: number[] = []
+    let scale = 0.47
+    for (let i = 0; i < 5; i++) {
+      scale = stepScale(scale, 'in', limits)
+      seen.push(scale)
+    }
+    // 0.5 is less than a tenth above 0.47, so the first click passes it.
+    expect(seen).toEqual([0.67, 0.75, 1, 1.25, 1.5])
+  })
+
+  it('passes over a level less than a tenth away, but never 100%', () => {
+    const limits = { min: 0.1, max: 8 }
+    expect(stepScale(0.667, 'in', limits)).toBe(0.75)
+    expect(stepScale(0.7, 'out', limits)).toBe(0.5)
+    expect(stepScale(0.97, 'in', limits)).toBe(1)
+    expect(stepScale(1.3, 'out', limits)).toBe(1)
+  })
+
+  it('steps out by the same levels and stops at the least scale', () => {
+    const limits = { min: 0.47, max: 8 }
+    const seen: number[] = []
+    let scale = 1
+    for (let i = 0; i < 5; i++) {
+      scale = stepScale(scale, 'out', limits)
+      seen.push(scale)
+    }
+    expect(seen).toEqual([0.75, 0.67, 0.5, 0.47, 0.47])
+  })
+
+  it('moves a whole level from on one, and to the nearest from between two', () => {
+    const limits = { min: 0.1, max: 8 }
+    expect(stepScale(1, 'in', limits)).toBe(1.25)
+    expect(stepScale(0.9999, 'in', limits)).toBe(1.25)
+    expect(stepScale(1.0001, 'out', limits)).toBe(0.75)
+    expect(stepScale(0.9, 'in', limits)).toBe(1)
+    expect(stepScale(1.1, 'out', limits)).toBe(1)
+  })
+
+  it('holds a step at the top and the bottom', () => {
+    expect(stepScale(6, 'in', { min: 0.1, max: 8 })).toBe(8)
+    expect(stepScale(8, 'in', { min: 0.1, max: 8 })).toBe(8)
+    // Past the last level: the largest scale.
+    expect(stepScale(8, 'in', { min: 0.1, max: 12 })).toBe(12)
+    // Past the first level: the least.
+    expect(stepScale(0.1, 'out', { min: 0.03, max: 8 })).toBe(0.03)
   })
 
   it('takes a pinch in small steps and a mouse wheel’s notch as one button step', () => {

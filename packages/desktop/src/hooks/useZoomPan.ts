@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ZOOM_STEP,
   canStep,
   fitView,
   holdView,
   overflows,
   panBy,
+  scaleLimits,
+  stepScale,
   wheelZoomFactor,
   zoomTo,
   type Point,
@@ -15,16 +16,21 @@ import {
 } from '../lib/zoom-pan.js'
 
 // The image viewer's zoom and pan (`AttachmentLightbox`, `lib/zoom-pan.ts`):
-// a click on the picture steps in round the pointer and Alt-click steps out;
-// the wheel's vertical motion, a pinch and Cmd with the wheel zoom round the
-// pointer, and its horizontal motion does nothing; a drag moves a picture
-// bigger than the window; Cmd+= and Cmd+- step, Cmd+0 fits, as in the PDF
-// viewer.
+// a click on the picture steps in round the pointer and Alt-click steps out,
+// and every step, the bar's and Cmd+= and Cmd+- too, goes to the next round
+// level (`stepScale`), so 100% is on the way. The wheel's vertical motion, a
+// pinch and Cmd with the wheel zoom continuously round the pointer, and the
+// wheel's horizontal motion does nothing; a drag moves a picture bigger than
+// the window; Cmd+0 fits, as in the PDF viewer.
 
 /** How far a press moves before it is a drag, not a click. */
 const DRAG_SLOP = 4
 
 const windowSize = (): Size => ({ width: window.innerWidth, height: window.innerHeight })
+
+/** `view` one step of the round levels on (`stepScale`), the pixel under `at` staying under it. */
+const stepped = (view: View, step: ZoomStep, at: Point, image: Size, frame: Size): View =>
+  zoomTo(view, stepScale(view.scale, step, scaleLimits(image, frame)), at, image, frame)
 
 interface Shown {
   view: View
@@ -103,18 +109,15 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
   }, [setShown])
 
   const centre = (): Point => ({ x: live.current.frame.width / 2, y: live.current.frame.height / 2 })
-  const zoomIn = useCallback(() => { show((v, img, size) => zoomTo(v, v.scale * ZOOM_STEP, centre(), img, size), true) }, [show])
-  const zoomOut = useCallback(() => { show((v, img, size) => zoomTo(v, v.scale / ZOOM_STEP, centre(), img, size), true) }, [show])
+  const zoomIn = useCallback(() => { show((v, img, size) => stepped(v, 'in', centre(), img, size), true) }, [show])
+  const zoomOut = useCallback(() => { show((v, img, size) => stepped(v, 'out', centre(), img, size), true) }, [show])
   const fit = useCallback(() => {
     const { image: img, frame: size } = live.current
     if (img !== null) setShown({ view: fitView(img, size), animating: true, fitted: true })
   }, [setShown])
 
   const stepAt = useCallback((step: ZoomStep, at: Point) => {
-    show((v, img, size) => {
-      if (!canStep(v, img, size)[step]) return v
-      return zoomTo(v, step === 'in' ? v.scale * ZOOM_STEP : v.scale / ZOOM_STEP, at, img, size)
-    }, true)
+    show((v, img, size) => canStep(v, img, size)[step] ? stepped(v, step, at, img, size) : v, true)
   }, [show])
 
   // The wheel zooms round the pointer by its vertical motion, as a pinch

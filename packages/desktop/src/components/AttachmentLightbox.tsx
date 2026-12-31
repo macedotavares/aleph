@@ -16,12 +16,13 @@ import { Button } from './buttons/Button.js'
 // "Show full screen" (A2, docs/plans/attachments.md): the image over a
 // frosted backdrop (D38), whole in the window, closed by Esc, its × or a
 // click beside it. It zooms and pans (2026-11-17, `useZoomPan`): a click on
-// the picture zooms in a step round the pointer and Alt-click out; the
-// wheel, a pinch or Cmd with the wheel zooms round the pointer, and the
-// wheel's horizontal motion is ignored; the bar's buttons, Cmd+=, Cmd+- and
-// Cmd+0; a drag moves a picture bigger than the window. A double-click is
-// its two clicks and nothing more. A plain portal, no focus machinery. A PDF
-// opens whole in Aleph's own viewer in its place (MD2,
+// the picture zooms in a step round the pointer and Alt-click out; the bar's
+// buttons, Cmd+= and Cmd+- step too, every step to the next round level, so
+// 100% is on the way; the wheel, a pinch or Cmd with the wheel zooms
+// continuously round the pointer, and the wheel's horizontal motion is
+// ignored; Cmd+0 fits; a drag moves a picture bigger than the window. A
+// double-click is its two clicks and nothing more. A plain portal, no focus
+// machinery. A PDF opens whole in Aleph's own viewer in its place (MD2,
 // docs/plans/media-figures.md), which takes its own keys and clicks. Opened
 // by Space on a selected row (`useQuickLook`), Space closes either as Esc
 // does. Either arrives and leaves as every overlay does (D29, U4 Step 26):

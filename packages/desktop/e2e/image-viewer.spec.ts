@@ -1,9 +1,10 @@
 // The image viewer zooms and pans (2026-11-17: zoom and pan the images in the
 // viewer; `AttachmentLightbox`, `useZoomPan`,
 // `lib/zoom-pan.ts`): whole at its fit, a long page's picture fitted to the
-// width; Cmd+=, the bar, a pinch and the wheel zoom, a click zooms in and
-// Alt-click out, a drag moves a picture bigger than the window; a click on the
-// picture keeps it open, one beside it closes.
+// width; a click zooms in and Alt-click out, and they, the bar and Cmd+= and
+// Cmd+- go by round levels; a pinch and the wheel zoom continuously; a drag
+// moves a picture bigger than the window; a click on the picture keeps it
+// open, one beside it closes.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -19,6 +20,20 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
 ${drawer('iv000000-0000-4000-a000-000000000001')}`
 
 const MARGIN = 24
+
+/** The scales a step goes to. */
+const LEVELS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5, 6, 8]
+/** The level `steps` up from `scale`, or down when negative. */
+function levelFrom(scale: number, steps: number): number {
+  let at = scale
+  for (let i = 0; i < Math.abs(steps); i++) {
+    const next = steps > 0
+      ? LEVELS.find((l) => (l === 1 ? l > at + 0.001 : l >= at * 1.1 - 0.001))
+      : [...LEVELS].reverse().find((l) => (l === 1 ? l < at - 0.001 : l <= at / 1.1 + 0.001))
+    at = present(next)
+  }
+  return at
+}
 
 /** Within a pixel: a mouse event's position reaches the page in whole pixels. */
 const near = (a: number, b: number) => { expect(Math.abs(a - b)).toBeLessThan(1.5) }
@@ -104,10 +119,10 @@ test('the picture opens whole at its fit, and the keys and the bar step as befor
     expect(b.y + b.height / 2).toBeCloseTo(frame.height / 2, 0)
     await expect(percent(page)).toHaveText(`${Math.round(fit * 100)}%`)
 
-    // Cmd+= steps in by a quarter, round the window's centre.
+    // Cmd+= steps in to the next level, round the window's centre.
     await zoomInBy(page, 1)
     b = await box(page)
-    expect(b.width).toBeCloseTo(3000 * fit * 1.25, 0)
+    expect(b.width).toBeCloseTo(3000 * levelFrom(fit, 1), 0)
     expect(b.x + b.width / 2).toBeCloseTo(frame.width / 2, 0)
     // Cmd+0 fits again; the bar's Zoom in does what Cmd+= does.
     await page.keyboard.press('ControlOrMeta+Digit0')
@@ -115,7 +130,15 @@ test('the picture opens whole at its fit, and the keys and the bar step as befor
     expect((await box(page)).width).toBeCloseTo(3000 * fit, 0)
     await page.locator('.attachment-lightbox .zoom-controls-btn[aria-label="Zoom in"]').click()
     await settled(page)
-    expect((await box(page)).width).toBeCloseTo(3000 * fit * 1.25, 0)
+    expect((await box(page)).width).toBeCloseTo(3000 * levelFrom(fit, 1), 0)
+    // The bar's Zoom out goes down the same levels, to the fit.
+    await page.locator('.attachment-lightbox .zoom-controls-btn[aria-label="Zoom out"]').click()
+    await settled(page)
+    expect((await box(page)).width).toBeCloseTo(3000 * fit, 0)
+    await zoomInBy(page, 2)
+    await page.keyboard.press('ControlOrMeta+Minus')
+    await settled(page)
+    expect((await box(page)).width).toBeCloseTo(3000 * levelFrom(fit, 1), 0)
     await percent(page).click()
     await settled(page)
     expect((await box(page)).width).toBeCloseTo(3000 * fit, 0)
@@ -129,7 +152,7 @@ test('a click zooms in a step round the pointer, and Alt-click out a step round 
   try {
     await page.mouse.click(frame.width / 2, frame.height / 2)
     await settled(page)
-    expect((await box(page)).width).toBeCloseTo(3000 * fit * 1.25, 0)
+    expect((await box(page)).width).toBeCloseTo(3000 * levelFrom(fit, 1), 0)
 
     // Run past the window both ways, so no axis is held centred.
     await zoomInBy(page, 3)
@@ -139,7 +162,8 @@ test('a click zooms in a step round the pointer, and Alt-click out a step round 
     await page.mouse.click(at.x, at.y)
     await settled(page)
     let after = await box(page)
-    expect(after.width).toBeCloseTo(b.width * 1.25, 0)
+    const scale = levelFrom(fit, 4)
+    expect(after.width).toBeCloseTo(3000 * levelFrom(scale, 1), 0)
     stays(after, pixel, at)
 
     b = after
@@ -149,9 +173,23 @@ test('a click zooms in a step round the pointer, and Alt-click out a step round 
     await page.keyboard.up('Alt')
     await settled(page)
     after = await box(page)
-    expect(after.width).toBeCloseTo(b.width / 1.25, 0)
+    expect(after.width).toBeCloseTo(3000 * scale, 0)
     stays(after, pixel, at)
     await expect(page.locator('.attachment-lightbox')).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('clicking in from the fit reaches exactly 100%', async () => {
+  const { ws, page, frame, fit } = await openViewer()
+  try {
+    for (let scale = fit; scale < 1; scale = levelFrom(scale, 1)) {
+      await page.mouse.click(frame.width / 2, frame.height / 2)
+      await settled(page)
+    }
+    await expect(percent(page)).toHaveText('100%')
+    expect((await box(page)).width).toBeCloseTo(3000, 0)
   } finally {
     await ws.close()
   }
@@ -276,7 +314,7 @@ test('a double-click is its two clicks, and a click beside the picture closes', 
     await page.mouse.dblclick(frame.width / 2, frame.height / 2)
     await settled(page)
     await page.waitForTimeout(400)
-    expect((await box(page)).width).toBeCloseTo(3000 * fit * 1.25 * 1.25, 0)
+    expect((await box(page)).width).toBeCloseTo(3000 * levelFrom(fit, 2), 0)
     await expect(page.locator('.attachment-lightbox')).toHaveCount(1)
 
     await page.keyboard.press('ControlOrMeta+Digit0')
