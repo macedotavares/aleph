@@ -98,6 +98,7 @@ Showing 40 of 142, most imported first.
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `scanSections` (function) packages/org/src/sections.ts, 4 files
+- `splitWrittenMark` (function) packages/org/src/written-mark.ts, 4 files
 - `HeadingCut` (class) packages/org/src/cut.ts, 3 files
 - `HeldRows` (type) packages/org/src/serialize-types.ts, 3 files
 - `HeldRun` (interface) packages/org/src/serialize-types.ts, 3 files
@@ -113,7 +114,6 @@ Showing 40 of 142, most imported first.
 - `parseFragment` (function) packages/org/src/fragment.ts, 3 files
 - `parseOrgLink` (function) packages/org/src/links.ts, 3 files
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
-- `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
 
 ## packages/api
 
