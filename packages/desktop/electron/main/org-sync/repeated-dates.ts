@@ -140,6 +140,8 @@ function oneOfEach(first: OrgBlock, later: OrgBlock): Partial<OrgBlock> {
 function joinedWith(first: OrgBlock, later: OrgBlock): OrgBlock {
   const bare = both(first.bareValueIds ?? [], later.bareValueIds ?? [])
   const updated = Math.max(first.updatedAt ?? 0, later.updatedAt ?? 0)
+  // The names its property headings were written under, by the definitions' ids: the first's for an id both name (backlog #2368).
+  const names = [...(first.propertyNames ?? []), ...(later.propertyNames ?? []).filter(([id]) => first.propertyNames?.every(([own]) => own !== id) ?? true)]
   return {
     ...first,
     ...oneOfEach(first, later),
@@ -148,6 +150,7 @@ function joinedWith(first: OrgBlock, later: OrgBlock): OrgBlock {
     templateDeleted: both(first.templateDeleted, later.templateDeleted),
     properties: both(first.properties, later.properties),
     ...(bare.length > 0 ? { bareValueIds: bare } : {}),
+    ...(names.length > 0 ? { propertyNames: names } : {}),
     createdAt: first.createdAt ?? later.createdAt,
     updatedAt: updated === 0 ? null : updated,
   }

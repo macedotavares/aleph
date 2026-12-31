@@ -181,6 +181,18 @@ describe('what the later heading holds itself joins the first', () => {
     })
   })
 
+  it('a field another workspace defined, by the name its property heading was written under (backlog #2368)', () => {
+    withIndex((load) => {
+      const outline = `** Properties\n${drawer(':KIND: properties')}*** [[id:${id(50)}][Shelf]]\n**** Oak\n`
+      const db = load(twice('', outline))
+      const day = thirdOfMay(db)
+      expect(db.prepare('SELECT key FROM block_properties WHERE block_id = ?').pluck().all(day)).toEqual(['Shelf'])
+      expect(valuesOf(db, day)).toEqual(['Oak'])
+      expect(Object.values(written(db)).join('\n')).not.toContain('prop@')
+      steady(load, db)
+    })
+  })
+
   it('beside what the first holds: both notes, both values, the first’s icon, cover, planning line and task', () => {
     withIndex((load) => {
       const files = twice(

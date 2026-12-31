@@ -24,8 +24,7 @@ import { AppError, type Ctx } from './context.js'
 import { namesColumn, normalizeNames } from './names.js'
 import { isInsideItself } from './placement-edits.js'
 import { stripOrgLinks } from './org-links.js'
-import { drawerFieldRow, fieldOfKey, groupDrawerValues, type FieldLookups } from './drawer-fields.js'
-import { pastedKeys } from './pasted-field-names.js'
+import { drawerFieldRow, drawerKeysHere, fieldOfKey, groupDrawerValues, type FieldLookups } from './drawer-fields.js'
 import { isEmptied } from './taken-rows.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
 import { readDrawerView, writeViewRow } from './views.js'
@@ -260,7 +259,7 @@ function writeFields(ctx: Ctx, blockId: string, block: FragmentNode['block'], ru
   )
   const canonicalTags = tags.map(canonicalTagName)
   // Keys first, so two lines that come to read alike are one field's.
-  for (const [key, parsedRaw] of groupDrawerValues(pastedKeys(lookups, block))) {
+  for (const [key, parsedRaw] of groupDrawerValues(drawerKeysHere(lookups, block))) {
     // Each value the line lists, as a load reads it.
     const values = parsedRaw.map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
     if (values.length === 0) continue
