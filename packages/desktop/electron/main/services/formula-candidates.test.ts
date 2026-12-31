@@ -104,6 +104,16 @@ async function opened(): Promise<Ctx> {
 const ids = (list: readonly FormulaCandidate[]) => list.map((c) => c.id)
 
 describe('the formula picker’s nodes', () => {
+  it('say which shared node holds each, and nothing of one no shared node holds', async () => {
+    const b = budget(ctx0())
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    db.prepare('INSERT INTO shared_blocks (block_id, node_id) VALUES (?, ?)').run(b.rent, b.rent)
+    const nodes = formulaCandidates(await opened(), self, 'r', NUMBER)
+    expect(nodes.find((c) => c.id === b.rent)?.sharedNode).toBe(b.rent)
+    expect(nodes.filter((c) => c.id !== b.rent && c.sharedNode !== undefined)).toEqual([])
+  })
+
   it('in a number place offer the list as its sum and its numbers by its word, and leave the prose row out', async () => {
     const b = budget(ctx0())
     const self = row(ctx0(), HOME, '', 'z6')

@@ -1,20 +1,24 @@
 // Leaving a shared node, stopping its sharing, and its owner's delete (docs/plans/shared-node.md, SN4 step 3;
-// docs/plans/network.md, rules 18 to 20), on each side: what the person who did it holds after, what the others hold,
-// and what the room's log says. Each is signed and kept on the computer until the relay takes it, so it holds through
+// docs/plans/network.md, rules 18 to 20; docs/plans/kept-copy.md), on each side: what the person who did it holds
+// after, what the others hold (a copy of their own), and what the room's log says. Each is signed and kept on the computer until the relay takes it, so it holds through
 // a line that is down and a start in between. The relay runs in this process, over a real socket. Every name and text
 // is invented.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openKeyWrap } from '@aleph/identity'
-import { HOME_BLOCK_ID, type KeyWrap } from '@aleph/shared'
+import { HOME_BLOCK_ID, present, type KeyWrap } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { bea, beaLaptop, cai } from '../../../../relay/src/test-support/parties.js'
-import { AT, startTestRelay } from '../../../../relay/src/test-support/relay.js'
+import { ana, anaDesktop, bea, beaLaptop, cai } from '../../../../relay/src/test-support/parties.js'
+import { AT, connect, startTestRelay } from '../../../../relay/src/test-support/relay.js'
 import { HANDLERS } from '../ipc/registry.js'
+import { createBlock } from '../services/block-edits.js'
+import { positionAfterLast } from '../services/positions.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { nodeDir } from './node-store.js'
-import { controlsOf, heldAs, live, membersOf, purposesOf as purposes, trio, type Scene } from './test-endings.js'
+import { copyIdOf } from './kept-copy-id.js'
+import { controlsOf, heldAs, keptCopyOf, live, membersOf, person as personOf, purposesOf as purposes, trio, type Scene } from './test-endings.js'
+import { acceptRequest, requestAt, testInstance } from './test-instance.js'
 import { FERRY, MAPS, PACK, TRIP, member, removeRoots, until, type Member } from './test-support.js'
 
 let scene: Scene
@@ -33,7 +37,7 @@ afterEach(async () => {
 })
 
 const purposesOf = (room: string): string[] => purposes(scene, room)
-const isFrozen = (one: Member): boolean => one.service.peek(TRIP) === null && heldAs(one)?.state === 'ended'
+const keeps = (one: Member): boolean => keptCopyOf(one) !== null
 const inTrash = (one: Member, id: string): boolean => one.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
 const sharedRows = (one: Member): string[] => one.db.prepare('SELECT block_id FROM shared_blocks ORDER BY block_id').pluck().all() as string[]
 const manifestOf = (one: Member): string => join(one.folder, '.aleph', 'shared', `${TRIP}.json`)
@@ -50,14 +54,15 @@ async function startedAgain(one: Member): Promise<Member> {
 }
 
 describe('Bea leaves the trip plan', () => {
-  it('keeps her copy as it is, tells the room with a leave her computer signed, and Ana’s Aleph starts a new key', async () => {
+  it('keeps a copy of her own, tells the room with a leave her computer signed, and Ana’s Aleph starts a new key', async () => {
     const { a, b, c } = await trio(scene)
     const room = live(a).room
     expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
     // Her side: at once, whatever the relay does.
-    expect(isFrozen(b)).toBe(true)
+    expect(keeps(b)).toBe(true)
     expect(existsSync(nodeDir(b.indexDir, TRIP))).toBe(false)
-    expect(b.text(FERRY)).toBe('Book the ferry')
+    const ferry = copyIdOf(room, 1, FERRY)
+    expect(b.text(ferry)).toBe('Book the ferry')
     // The others: two members, and a key Bea never held.
     await until('Ana and Cai read two members at epoch 1', () => [a, c].every((one) => membersOf(one) === 2 && live(one).writing()?.epoch === 1))
     await until('the relay took everything Ana signed', () => live(a).state.pending.length === 0)
@@ -78,65 +83,75 @@ describe('Bea leaves the trip plan', () => {
     expect(wraps.every((wrap) => wrap.wrap.to !== bea.key && wrap.wrap.to !== beaLaptop.key && openKeyWrap(wrap, bea.seed) === null)).toBe(true)
     a.window(TRIP).type(FERRY, 0, 'Early: ')
     await until('Cai reads Ana’s words', () => c.text(FERRY)?.startsWith('Early: ') === true)
-    expect(b.text(FERRY)).toBe('Book the ferry')
+    expect(b.text(ferry)).toBe('Book the ferry')
   })
 
   it('offline: the copy is kept at once, and the leave reaches the room after a start in between', async () => {
     const { a, b } = await trio(scene)
     b.offline()
     expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
-    expect(isFrozen(b)).toBe(true)
+    expect(keeps(b)).toBe(true)
     expect(membersOf(a)).toBe(3)
     b.online()
     const b2 = await startedAgain(b)
     await until('Ana reads that Bea left', () => membersOf(a) === 2)
-    expect(isFrozen(b2)).toBe(true)
+    expect(keeps(b2)).toBe(true)
     await until('Bea’s computer has nothing left to send', async () => (await b2.service.owed()) === 0)
   })
 
-  it('holds when Ana changed what Bea may do before the leave reached the room: Bea’s Aleph says it again for the grant that stands', async () => {
+  // A grant that changes a role names the grant it changes (docs/plans/kept-copy.md, step 3, second amendment), so the
+  // leave gives up the role change Ana signed before she heard of it: it holds at once, and is never said twice.
+  it('holds when Ana changed what Bea may do before the leave reached the room, with one leave and nothing said again', async () => {
     const { a, b, c } = await trio(scene)
     const room = live(a).room
     b.offline()
     expect(await a.service.network({ do: 'role', node: TRIP, person: bea.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
     await until('the relay took Ana’s word', () => live(a).state.pending.length === 0)
-    // Bea hasn't heard it. Her leave gives up grant 1, and Ana's later word about her is numbered 3: by the numbers she is in the room still.
+    // Bea hasn't heard it. Her leave gives up grant 1, and Ana's grant 3 names grant 1 as the one it changes.
+    const changed = controlsOf(scene, room).find((doc) => doc['purpose'] === 'member-grant' && doc['subject'] === bea.key && doc['changes'] !== undefined)
+    expect(changed).toMatchObject({ role: 'view', changes: 1 })
     expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
     a.window(TRIP).type(FERRY, 0, 'Early: ')
     await until('Ana’s words are in her index', () => a.text(FERRY)?.startsWith('Early: ') === true)
     b.online()
-    // Her Aleph reads the log whole, finds its leave stored after the grant that stands, and gives that one up too.
-    const leaves = (): unknown[] => controlsOf(scene, room).flatMap((doc) => (doc['leave'] === undefined ? [] : [(doc['leave'] as { grant: number }).grant]))
-    await until('the room holds a leave of each grant', () => leaves().join() === '1,3')
-    await until('Ana and Cai read two members', () => [a, c].every((one) => membersOf(one) === 2))
-    // The copy stayed as it was throughout: nothing Ana wrote after reached it.
-    expect(isFrozen(b)).toBe(true)
-    expect(b.text(FERRY)).toBe('Book the ferry')
     await until('Bea’s computer has nothing left to send', async () => (await b.service.owed()) === 0)
-    // A start later, the relay turns her computer away with the leave that holds, and nothing more is said.
+    // The one leave holds over grant 3 in the roster every computer reads, Ana's and Cai's and the relay's.
+    await until('Ana and Cai read two members', () => [a, c].every((one) => membersOf(one) === 2))
+    const leaves = (): unknown[] => controlsOf(scene, room).flatMap((doc) => (doc['leave'] === undefined ? [] : [(doc['leave'] as { grant: number }).grant]))
+    expect(leaves()).toEqual([1])
+    // Her copy stayed hers throughout: nothing Ana wrote after reached it.
+    const ferry = copyIdOf(room, 1, FERRY)
+    expect(keeps(b)).toBe(true)
+    expect(b.text(ferry)).toBe('Book the ferry')
+    // The relay turns a follow of hers away, and her computer, started again, says nothing more.
+    const line = await connect(scene.relay, beaLaptop)
+    line.send({ type: 'follow', room, control: 0, record: 0 })
+    const heard = await line.drain()
+    line.close()
+    expect(heard.at(-1)).toMatchObject({ type: 'error', code: 'not-allowed', room })
     const b2 = await startedAgain(b)
     await until('Bea’s computer is at rest', async () => (await b2.service.owed()) === 0)
-    expect(isFrozen(b2)).toBe(true)
-    expect(b2.text(FERRY)).toBe('Book the ferry')
-    expect(leaves().join()).toBe('1,3')
+    expect(keeps(b2)).toBe(true)
+    expect(b2.text(ferry)).toBe('Book the ferry')
+    expect(leaves()).toEqual([1])
   }, 20_000)
 
-  it('names Ana on the copy, and Bea’s delete of the copy sends it to the Trash as a node of her own', async () => {
+  it('tells her nothing, and leaves a copy that is an ordinary node of hers: her delete sends it to the Trash, and it comes back', async () => {
     const { a, b } = await trio(scene)
+    const room = live(a).room
     expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
-    expect((await b.service.state()).ended).toEqual([{ node: TRIP, title: 'Trip plan', owner: live(a).state.owner, ownerName: 'Ana Lima' }])
-    // The copy alone goes, by the same action the owner's delete takes. Stopping what isn't shared is nothing to do.
-    expect(await b.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: false, reason: 'not-found' })
-    expect(await b.service.network({ do: 'stop', node: TRIP, trash: true })).toEqual({ ok: true, node: TRIP })
-    expect(inTrash(b, TRIP)).toBe(true)
-    expect(heldAs(b)).toBeNull()
-    expect(sharedRows(b)).toEqual([])
     expect((await b.service.state()).ended).toEqual([])
+    // The node is no longer hers to stop, in either way.
+    expect(await b.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: false, reason: 'not-found' })
+    expect(await b.service.network({ do: 'stop', node: TRIP, trash: true })).toEqual({ ok: false, reason: 'not-found' })
+    const copy = present(keptCopyOf(b))
+    HANDLERS['trash_block']?.(b.ctx, { blockId: copy })
+    expect(inTrash(b, copy)).toBe(true)
+    expect(sharedRows(b)).toEqual([])
     await until('Ana reads that Bea left', () => membersOf(a) === 2)
-    // Out of the Trash it is a node of Bea's own, which takes her changes.
-    HANDLERS['restore_block']?.(b.ctx, { blockId: TRIP })
-    HANDLERS['update_block']?.(b.ctx, { id: FERRY, content: 'Book the late ferry', blockType: null })
-    expect(b.text(FERRY)).toBe('Book the late ferry')
+    HANDLERS['restore_block']?.(b.ctx, { blockId: copy })
+    HANDLERS['update_block']?.(b.ctx, { id: copyIdOf(room, 1, FERRY), content: 'Book the late ferry', blockType: null })
+    expect(b.text(copyIdOf(room, 1, FERRY))).toBe('Book the late ferry')
   })
 
   it('is not for the owner, who stops sharing the node', async () => {
@@ -147,7 +162,7 @@ describe('Bea leaves the trip plan', () => {
 })
 
 describe('Ana stops sharing the trip plan', () => {
-  it('makes it her own node again, where it was, and leaves Bea and Cai each a copy that stays as it is', async () => {
+  it('makes it her own node again, where it was, and leaves Bea and Cai each a copy of their own', async () => {
     const { a, b, c } = await trio(scene)
     const room = live(a).room
     a.saveFiles()
@@ -171,8 +186,8 @@ describe('Ana stops sharing the trip plan', () => {
     a.saveFiles()
     expect(readFileSync(join(a.folder, 'home.org'), 'utf8')).toContain('Book the late ferry')
     expect(a.sharedFile(TRIP)).toBe('')
-    // The others: a removal each, signed by the node's key, and a copy that stays.
-    await until('Bea and Cai each keep a copy', () => isFrozen(b) && isFrozen(c))
+    // The others: a removal each, signed by the node's key, and a copy of their own.
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
     expect(purposesOf(room).filter((purpose) => purpose === 'member-removal')).toHaveLength(2)
     // The node's key numbered them above the grants they take back (1 and 2), and started no epoch after: nothing is written in the room again.
     const numbered = controlsOf(scene, room).flatMap((doc) => (doc['purpose'] === 'member-removal' ? [[doc['subject'], doc['seq']]] : []))
@@ -181,32 +196,18 @@ describe('Ana stops sharing the trip plan', () => {
       [cai.key, 4],
     ])
     expect(purposesOf(room)).not.toContain('epoch')
-    expect(b.text(FERRY)).toBe('Book the ferry')
-    expect(c.text(MAPS)).toBe('The harbour map')
+    expect(b.text(copyIdOf(room, 1, FERRY))).toBe('Book the ferry')
+    expect(c.text(copyIdOf(room, 2, MAPS))).toBe('The harbour map')
     await until('Ana’s computer has nothing left to send', async () => (await a.service.owed()) === 0)
   })
 
-  it('tells Bea’s windows of her copy from the moment the node stops being live: no state they are sent leaves it out of both lists', async () => {
+  it('tells Bea’s windows once her copy is made, with the copy to open', async () => {
     const { a, b } = await trio(scene)
-    // What each state Bea's windows are sent says of the node: live, ended, or neither.
-    const said: Array<Promise<string>> = []
-    const push = b.events.push.bind(b.events)
-    b.events.push = (...events) => {
-      for (const event of events)
-        if (event.kind === 'changed')
-          said.push(
-            b.service.state().then(({ nodes, ended }) => {
-              if (nodes.some(({ node }) => node === TRIP)) return 'live'
-              return ended.some(({ node }) => node === TRIP) ? 'ended' : 'neither'
-            }),
-          )
-      return push(...events)
-    }
+    const room = live(a).room
     expect(await a.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
-    await until('Bea keeps a copy', () => isFrozen(b))
-    const states = await Promise.all(said)
-    expect(states).toContain('ended')
-    expect(states).not.toContain('neither')
+    await until('Bea keeps a copy', () => keeps(b))
+    expect(b.events.some((event) => event.kind === 'changed')).toBe(true)
+    expect((await b.service.state()).ended).toMatchObject([{ node: TRIP, title: 'Trip plan', copy: copyIdOf(room, 1, TRIP) }])
   })
 
   it('offline: her node is hers at once, and the removals reach the room after a start in between', async () => {
@@ -217,7 +218,7 @@ describe('Ana stops sharing the trip plan', () => {
     expect(await a.service.owed()).toBe(2)
     a.online()
     const a2 = await startedAgain(a)
-    await until('Bea and Cai each keep a copy', () => isFrozen(b) && isFrozen(c))
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
     await until('Ana’s computer has nothing left to send', async () => (await a2.service.owed()) === 0)
     expect(a2.service.peek(TRIP)).toBeNull()
   })
@@ -238,7 +239,7 @@ describe('Ana deletes the trip plan she shares', () => {
     expect(heldAs(a)).toBeNull()
     expect(sharedRows(a)).toEqual([])
     expect(a.service.peek(TRIP)).toBeNull()
-    await until('Bea and Cai each keep a copy', () => isFrozen(b) && isFrozen(c))
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
     HANDLERS['restore_block']?.(a.ctx, { blockId: TRIP })
     expect(inTrash(a, TRIP)).toBe(false)
     expect(a.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(TRIP)).toEqual([HOME_BLOCK_ID])
@@ -246,22 +247,38 @@ describe('Ana deletes the trip plan she shares', () => {
     expect(sharedNodeOf(a.db, FERRY)).toBeNull()
   })
 
-  it('shared again with the same people after an undo, reaches the copies they kept, which go live again', async () => {
-    const { a, b } = await trio(scene)
+  it('shared again after an undo, it reaches them as a new share: Bea’s copy is unchanged, and the node waits for her', async () => {
+    const instance = testInstance([
+      { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+      { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa' },
+    ])
+    // Both by the handles the instance names them by, so the second share reaches Bea's inbox.
+    const [a, b] = [personOf(scene, 'ana', { instance }), personOf(scene, 'bea', { instance })]
+    await Promise.all([a.service.settle(), b.service.settle()])
+    const found = await a.service.network({ do: 'find', typed: '@bea' })
+    if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
+    const share = { do: 'share', node: TRIP, person: bea.key, role: 'edit' } as const
+    expect(await a.service.network(share)).toEqual({ ok: true, node: TRIP })
+    expect(await acceptRequest(b, await requestAt(b))).toEqual({ ok: true, node: TRIP })
+    createBlock(b.ctx, `Packing: [[id:${TRIP}][Trip plan]]`, null, HOME_BLOCK_ID, positionAfterLast(b.db, HOME_BLOCK_ID))
+    const room = live(a).room
     expect(await a.service.network({ do: 'stop', node: TRIP, trash: true })).toMatchObject({ ok: true })
-    await until('Bea keeps a copy', () => isFrozen(b))
+    await until('Bea keeps a copy', () => keeps(b))
+    const copy = present(keptCopyOf(b))
     // What the window's undo does: the node out of the Trash, then shared with whom it was shared with.
     HANDLERS['restore_block']?.(a.ctx, { blockId: TRIP })
-    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
-    expect(await a.service.network({ do: 'share', node: TRIP, person: cai.key, role: 'view' })).toEqual({ ok: true, node: TRIP })
-    // The node names them at once, by the cards they wrote in it before: Ana's Share window needs no answer from them to say who they are.
-    const cards = a.service.peek(TRIP)?.document.members() ?? new Map<string, { profile: { name?: string } }>()
-    expect([bea.key, cai.key].map((key) => cards.get(key)?.profile.name)).toEqual(['Bea Sousa', 'Cai Reis'])
-    // Bea holds no handle here, so her Aleph keeps no line up for a copy: it asks at its next start.
-    const b2 = await startedAgain(b)
-    await until('Bea’s copy is live again', () => heldAs(b2)?.state === 'open' && b2.service.peek(TRIP)?.writing() !== null)
+    expect(await a.service.network(share)).toEqual({ ok: true, node: TRIP })
+    expect(live(a).room).not.toBe(room)
+    const request = await requestAt(b)
+    expect(request.node).toBe(TRIP)
+    expect(b.service.peek(TRIP)).toBeNull()
+    expect(keptCopyOf(b)).toBe(copy)
     a.window(TRIP).type(FERRY, 0, 'Early: ')
-    await until('Bea reads Ana’s words', () => b2.text(FERRY)?.startsWith('Early: ') === true)
+    expect(await acceptRequest(b, request)).toEqual({ ok: true, node: TRIP })
+    await until('Bea reads Ana’s words in the node', () => b.text(FERRY) === 'Early: Book the ferry')
+    expect(b.text(copy)).toBe('Trip plan')
+    const inCopy = b.db.prepare("SELECT count(*) FROM blocks WHERE content = 'Book the ferry'").pluck().get()
+    expect(inCopy).toBe(1)
   }, 30_000)
 
   it('cut short by a stop of the computer, after the removals were kept and before her index changed, is finished at the next start', async () => {
@@ -279,7 +296,7 @@ describe('Ana deletes the trip plan she shares', () => {
     expect(inTrash(a2, TRIP)).toBe(true)
     expect(a2.service.peek(TRIP)).toBeNull()
     expect(existsSync(nodeDir(a2.indexDir, TRIP))).toBe(false)
-    await until('Bea and Cai each keep a copy', () => isFrozen(b) && isFrozen(c))
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
     await until('Ana’s computer has nothing left to send or to finish', async () => (await a2.service.owed()) === 0)
     // And the start after that finds nothing to do.
     const a3 = await startedAgain(a2)

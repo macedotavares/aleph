@@ -6,6 +6,7 @@
 import { formulaOptionsOfNumbers, formulaRowShown, type KeptFormula } from '@aleph/shared'
 import { readLinkFormula } from './formula-ipc.js'
 import { formulaLook } from './formula-look.js'
+import { sharerOf } from './unshared-words.js'
 import { workspaceSettings } from './workspace-settings.js'
 
 /** A link to a node: what the tooltip asks about. */
@@ -27,6 +28,6 @@ export async function formulaLinkTip(link: HTMLElement): Promise<string | null> 
 /** A formula's value as its row shows it: `…` while pending, an error's token and words. */
 function valueShown(content: string, kept: KeptFormula): string {
   if ('pending' in kept) return '…'
-  const { shown } = formulaRowShown(content, kept.value, formulaOptionsOfNumbers(workspaceSettings().numbers))
+  const { shown } = formulaRowShown(content, kept.value, formulaOptionsOfNumbers(workspaceSettings().numbers), sharerOf(kept.value))
   return shown.error === undefined ? shown.text : `${shown.error.code} ${shown.error.words}`
 }

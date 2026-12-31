@@ -54,6 +54,8 @@ interface SuggestionRowProps {
   value?: string | undefined
   /** On the meta line in place of the path: what a formula picker's function or word does (FX3). */
   detail?: string | undefined
+  /** At the meta line's end: what the others in a shared node see of the node (`usePrivateHint`). */
+  note?: string | undefined
   /** What a screen reader says for `value`, when its text alone says too little (`…` while pending). */
   valueName?: string | undefined
 }
@@ -85,12 +87,12 @@ function marked(title: string, query: string, near: readonly string[]): ReactNod
  * whose highlight moves, or that narrows to fewer rows, draws its rows'
  * buttons and keeps their text.
  */
-export const SuggestionRow = memo(function SuggestionRow({ title: named, id, content, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName }: SuggestionRowProps) {
+export const SuggestionRow = memo(function SuggestionRow({ title: named, id, content, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName, note }: SuggestionRowProps) {
   const shown = useShownText()
   const icon = useNodeIcon(id, tags)
   const title = id === undefined ? named : shown(id, named, content)
   const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn, shown)
-  const hasMeta = tags.length > 0 || breadcrumb.length > 0
+  const hasMeta = tags.length > 0 || breadcrumb.length > 0 || note !== undefined
   const titleLine = (
     <span className="suggestion-row-title">
       {nodeIconMark(icon)}
@@ -125,6 +127,7 @@ export const SuggestionRow = memo(function SuggestionRow({ title: named, id, con
               {breadcrumb}
             </span>
           )}
+          {note !== undefined && <span className="suggestion-row-note">{note}</span>}
         </span>
       )}
     </span>

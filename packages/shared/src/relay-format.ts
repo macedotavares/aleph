@@ -72,6 +72,12 @@ const KEY_SIGNED: Readonly<Record<string, Rules>> = {
     numbered(doc, at, out)
     key(doc['subject'], field(at, 'subject'), out)
     oneOf(doc['role'], field(at, 'role'), ['edit', 'view'], out)
+    // A role change names the grant it replaces, numbered before it.
+    const changes = doc['changes']
+    if (changes === undefined) return
+    count(changes, field(at, 'changes'), out)
+    if (typeof changes === 'number' && typeof doc['seq'] === 'number' && changes >= doc['seq'])
+      out.push(`${field(at, 'changes')} is not below the grant's own seq`)
   },
   'member-removal': (doc, at, out) => {
     numbered(doc, at, out)

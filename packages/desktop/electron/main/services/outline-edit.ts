@@ -20,7 +20,6 @@ import { beginTaking, bringBack, takeAwayMade } from './take-away.js'
 import { convertToClone, keepingOwnWrappers, reifyPlacementToWrapper } from './clones.js'
 import { createPlacement, movePlacement } from './placement-edits.js'
 import { isTheirs } from '../db/shared-rows.js'
-import { standingOf } from './shared-guard.js'
 import { getChildrenOf, getChildUnder } from './child-rows.js'
 import { applyChildTags, childTagsUnder } from './tag-children.js'
 import { lineageOf } from './tag-lineage.js'
@@ -310,7 +309,7 @@ function applyTrash(ctx: Ctx, op: TrashOp): void {
   // member's place of a node someone else shared goes as Delete takes it in
   // the window, and the node stays in Network (1b.2, decision 13).
   if (deleteRendering(ctx, op.placementId).kind === 'trashed') return
-  if (isTheirs(ctx.db, op.blockId) && standingOf(ctx.db, op.blockId)?.state !== 'ended') return
+  if (isTheirs(ctx.db, op.blockId)) return
   throw AppError.invalidInput(`The row is held elsewhere, and stays: ${op.blockId}`)
 }
 

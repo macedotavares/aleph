@@ -744,6 +744,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                 results={mentionResults}
                 selectedIndex={selectedMentionIndex}
                 query={mentionQuery}
+                sharedNode={decoration.shared?.node}
                 onPick={(row) => {
                   void pickMention(row)
                 }}
@@ -755,6 +756,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             {selectionMention !== null && (
               <SelectionMentionAutocomplete
                 label={selectionMention.label}
+                sharedNode={decoration.shared?.node}
                 address={selectionAddress}
                 linkedHref={selectionMention.href ?? null}
                 onLinkAddress={linkSelectionToAddress}

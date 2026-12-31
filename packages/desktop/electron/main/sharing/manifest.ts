@@ -22,7 +22,8 @@
 //   state   `found`, the files or the workspace's document name the node and
 //           this computer holds no document of it; `open`, its document and
 //           keys are here; `ended`, it is no longer shared with this person,
-//           and its rows are a copy that stays as it is (rule 19).
+//           and this computer is making their copy of it, which takes
+//           milliseconds as a rule (docs/plans/kept-copy.md, decision 10).
 //   role    this person's role in the room, `edit` or `view`.
 //
 // Only the computer that writes the folder's files writes a manifest (D11):
@@ -35,7 +36,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID, sharedIdOf } from '@aleph/org'
-import { isRelayUrl, plainInline, type MemberRole, type PublicKeyHex, type SharedEnding, type SharedNodeManifest } from '@aleph/shared'
+import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
 import { setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
@@ -192,8 +193,10 @@ export interface FoundNode {
  * The shared nodes whose room the index names and whose document this
  * computer doesn't hold: the files hold the node, or the workspace's document
  * named it, on a person's other computer and on one set up from a recovery
- * sheet (D9, D11). One whose relay is no relay's address is left out. One
- * statement, and no file read.
+ * sheet (D9, D11). A node marked `ended` whose document this computer
+ * doesn't hold is among them: its room is asked once more, for the grants and
+ * the endings that name its copy (`join.ts`, `endings.ts`). One whose relay is
+ * no relay's address is left out. One statement, and no file read.
  */
 export function foundNodes(db: Database): FoundNode[] {
   const rows = statement(
@@ -204,7 +207,7 @@ export function foundNodes(db: Database): FoundNode[] {
   return rows.filter((row) => HEX_KEY.test(row.room) && isRelayUrl(row.relay))
 }
 
-/** The shared nodes the index holds, out of the Trash, whose document this computer doesn't hold and waits for: one statement, by the placements' index. A copy of a node no longer shared waits for none. */
+/** The shared nodes the index holds, out of the Trash, whose document this computer doesn't hold and waits for: one statement, by the placements' index. A node no longer shared waits for none. */
 export function awaitedNodes(db: Database): string[] {
   return statement(
     db,
@@ -255,41 +258,39 @@ export interface SharedNodeRow extends SharedRoom {
   state: 'found' | 'open'
 }
 
-/** The service's word on a shared node written to its rows, made when the index holds none. */
+/** The service's word on a shared node written to its rows, made when the index holds none. A node marked `ended` keeps its mark until its copy is made (`markEnded`). */
 export function setSharedNode(db: Database, row: SharedNodeRow): void {
   statement(
     db,
     `INSERT INTO shared_nodes (node_id, role, state) VALUES (@node, @role, @state)
      ON CONFLICT(node_id) DO UPDATE SET role = excluded.role, state = excluded.state
-     WHERE role IS NOT excluded.role OR state IS NOT excluded.state`,
+     WHERE state IS NOT 'ended' AND (role IS NOT excluded.role OR state IS NOT excluded.state)`,
   ).run({ node: row.node, role: row.role, state: row.state })
   // Whose the node is goes with its room, which a transaction keeps its read of (`setSharedRoom` forgets it).
   setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt, owner: row.owner, theirs: row.theirs })
 }
 
 /**
- * The shared node `nodeId` marked as no longer shared with this person (docs/plans/network.md, rule 19): its rows stay
- * in the index and in its file as a copy that takes no change (`../services/shared-guard.ts`). Its room stays too, so a
- * start asks the relay once whether the node is shared with them again (`foundNodes`).
+ * The shared node `nodeId` marked as no longer shared with this person, while this computer makes their copy of it
+ * (docs/plans/kept-copy.md, decision 10): every change to it is refused meanwhile (`../services/shared-guard.ts`), so
+ * nothing typed in that moment is lost, and a start finds the mark and finishes the copy (`endings.ts`). Its room
+ * stays in the index until then, since a computer that holds no document of it asks the relay with it.
  */
 export function markEnded(db: Database, nodeId: string): void {
-  statement(db, "UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(nodeId)
+  statement(
+    db,
+    "INSERT INTO shared_nodes (node_id, role, state) VALUES (?, 'view', 'ended') ON CONFLICT(node_id) DO UPDATE SET state = 'ended', role = 'view'",
+  ).run(nodeId)
 }
 
-/**
- * The copies the index holds of nodes no longer shared with this person, out of the Trash, each with its name as plain
- * text and who shared it. `keeping` names the copies being kept now, which the index doesn't mark yet (`Endings.list`).
- */
-export function endedNodes(db: Database, keeping: readonly string[] = []): SharedEnding[] {
-  const rows = statement(
-    db,
-    `SELECT n.node_id AS node, r.owner, b.content FROM shared_nodes n JOIN blocks b ON b.id = n.node_id
-     LEFT JOIN shared_rooms r ON r.node_id = n.node_id
-     WHERE (n.state = 'ended' OR n.node_id IN (SELECT value FROM json_each(?)))
-       AND n.node_id NOT IN (SELECT block_id FROM trash) ORDER BY n.node_id`,
-  ).all(JSON.stringify(keeping)) as Array<{ node: string; owner: string | null; content: string }>
-  return rows.map(({ node, owner, content }) => ({ node, owner, title: plainInline(content.split('\n')[0] ?? '').trim() }))
+/** The shared nodes the index marks `ended` (`markEnded`), whose copies this computer has still to finish. */
+export function endedIds(db: Database): string[] {
+  return statement(db, "SELECT node_id FROM shared_nodes WHERE state = 'ended' ORDER BY node_id", { pluck: true }).all() as string[]
 }
+
+/** Whether the index marks the shared node `nodeId` `ended`. */
+export const isEnded = (db: Database, nodeId: string): boolean =>
+  statement(db, "SELECT 1 FROM shared_nodes WHERE node_id = ? AND state = 'ended'").get(nodeId) !== undefined
 
 /** Who hears that another of the person's computers named a shared node's room in a workspace's index: the sharing service. */
 const takenListeners = new Set<(folder: string) => void>()

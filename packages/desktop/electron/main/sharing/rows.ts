@@ -8,8 +8,8 @@
 // its child list in order. A row placed under the node whose heading another
 // file writes (a clone of a node that lives elsewhere, a tagged row homed in
 // the Library) is a list entry marked `r`, with no record: the owner's index
-// shows it, and a member without the block sees nothing there until SN2
-// draws it. A value in a field is in no list, and its record waits for SN3.
+// shows it, and so does a member's that holds the block; one without it shows
+// nothing there yet (#2386). A value in a field is in no list, and its record waits for SN3.
 //
 // A row's text goes into the document only where it comes back from the
 // shared form exactly (`roundTrips`): a text that doesn't would be written
@@ -147,14 +147,38 @@ function fillStub(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, id: stri
   return updateBlock(ctx, id, document.rowContent(id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) }).content
 }
 
+/** A place the document lists of a block whose heading stands elsewhere. */
+interface LinkPlace {
+  parent: string
+  block: string
+  position: string
+}
+
+/**
+ * Each of `links` whose block the index holds, placed once every row is made, so that a row's own place stays its
+ * oldest, where its heading is written (backlog #2389). A place left out would read as one this person took away, at their next
+ * edit of the list. One of a node this index doesn't hold is another member's, and is passed over.
+ */
+function placeLinks(db: Database, links: readonly LinkPlace[]): void {
+  const place = statement(
+    db,
+    `INSERT INTO placements (id, block_id, parent_id, position, created_at)
+     SELECT @id, @block, @parent, @position, @now WHERE EXISTS (SELECT 1 FROM blocks WHERE id = @block)
+       AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = @block AND parent_id = @parent)`,
+  )
+  const now = clockNow()
+  for (const link of links) place.run({ ...link, id: randomUUID(), now })
+}
+
 /**
  * Makes a joined node's rows in the index from its document (D34): the node
  * as the last row of today's page, each row under it in its list's order,
  * then the node's home moved to the Shared node, which leaves a link line on
  * the day, and its room written with the move. The room says whose the node
  * is (`room.theirs`), so it goes in with its rows: no save between the two
- * finds a node of someone else's to write. A row the document marks `r`,
- * whose heading lives in another member's workspace, is passed over.
+ * finds a node of someone else's to write. A row the document marks `r` is a
+ * further place of one of the node's rows or of a node that lives elsewhere:
+ * it is placed last, where this index holds the block (`placeLinks`).
  *
  * A node shared by name lands under the Shared node alone (`how.today`
  * false; docs/plans/network.md, rule 13): it has no place until this person
@@ -191,16 +215,21 @@ export function* makeRowsSteps(
   const stub = holdsBlock(ctx.db, nodeId)
   if (stub) made.set(nodeId, fillStub(ctx, document, labelOf, nodeId))
   else made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...(named || !how.today ? sharedHomePlace(ctx, nodeId) : day()) }))
+  const links: LinkPlace[] = []
   // The map grows as the rows are made: each row's children follow the rows before it.
   for (const parent of made.keys()) {
     let last: string | null = null
     for (const entry of document.children(parent)) {
-      if (entry.r === 1 || !document.has(entry.b) || made.has(entry.b)) continue
       last = generateKeyBetween(last, null)
+      if (entry.r === 1 || !document.has(entry.b) || made.has(entry.b)) {
+        links.push({ parent, block: entry.b, position: last })
+        continue
+      }
       made.set(entry.b, makeRow(ctx, document, labelOf, { id: entry.b, parent, position: last }))
       yield made.size
     }
   }
+  placeLinks(ctx.db, links)
   // The move has no count of its own: each of its pauses says the rows are made. A stub the workspace's document homed
   // under the Shared node already, after an index built again from the files, is shared already: its rows join it.
   const move = stub && isSharedNode(ctx.db, nodeId) ? fillSharedBlocksSteps(ctx.db) : moveHomeToSharedSteps(ctx, nodeId, room)

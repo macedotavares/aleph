@@ -13,7 +13,7 @@ import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-supp
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { Connections } from '../connections.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
-import type { PreferenceStore } from '../preferences.js'
+import { preferenceStore } from '../preferences.js'
 import { EMPTY_WORKSPACE, FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, documentOf, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
@@ -72,16 +72,6 @@ function freePort(): Promise<number> {
   })
 }
 
-function preferences(): PreferenceStore {
-  let prefs = { connections: { mcp: false, api: false, token: null as string | null, claudeDesktopEntry: null as string | null } }
-  return {
-    get: () => prefs,
-    set: (patch: Partial<typeof prefs>) => {
-      prefs = { ...prefs, ...patch }
-    },
-  } as unknown as PreferenceStore
-}
-
 /** A tool's call by one of the two connections, answering the tool's text or the refusal's words. */
 type Call = (tool: string, args: Record<string, unknown>) => Promise<{ result?: string; error?: string }>
 
@@ -92,7 +82,7 @@ async function connect(b: Member): Promise<{ mcp: Call; api: Call }> {
   connections = new Connections({
     appDataDir: b.root,
     socketPath: socket,
-    preferences: preferences(),
+    preferences: preferenceStore(joinPath(b.root, 'app')),
     getCtx: () => b.ctx,
     windows: () => [],
     exePath: '/aleph',

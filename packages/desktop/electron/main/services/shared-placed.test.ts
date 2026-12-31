@@ -17,7 +17,7 @@ import { renderFiles } from '../org-sync/file-scope.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { updateBlock } from './block-edits.js'
-import { searchBlocks } from './block-search.js'
+import { recentBlocks, searchBlocks } from './block-search.js'
 import { getChildren } from './child-rows.js'
 import type { Ctx } from './context.js'
 import { getPinnedBlocks, pinBlock, unpinBlock } from './favorites.js'
@@ -96,6 +96,22 @@ describe('a node someone else shared, pinned and never placed', () => {
     expect(liveAmong(db, [TRIP, FERRY, MAPS])).toEqual(new Set())
     expect(searchBlocks(ctx, 'ferry').map(({ block }) => block.id)).toEqual([])
     expect(getPinnedBlocks(ctx).map(({ block }) => block.id)).toEqual([TRIP])
+  })
+
+  it('is found once it is placed, each of its rows with the shared node that holds it, and a row of the person’s own with none', () => {
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    const nodesOf = (query: string) => searchBlocks(ctx, query).map(({ block, sharedNode }) => [block.id, sharedNode])
+    expect(nodesOf('ferry')).toContainEqual([FERRY, TRIP])
+    expect(nodesOf('notes')).toContainEqual([NOTES, undefined])
+    expect(recentBlocks(ctx).find(({ block }) => block.id === FERRY)?.sharedNode).toBe(TRIP)
+  })
+
+  it('offers no node called “Shared”, which is the Network page', () => {
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    updateBlock(ctx, MAPS, 'Shared taxi', null)
+    db.prepare('UPDATE blocks SET updated_at = 9e12 WHERE id = ?').run(SHARED_BLOCK_ID)
+    expect(searchBlocks(ctx, 'shared').map(({ block }) => block.id)).toEqual([MAPS])
+    expect(recentBlocks(ctx).map(({ block }) => block.id)).not.toContain(SHARED_BLOCK_ID)
   })
 
   it('marks a pinned row and the Shared node’s row of a node someone else shared that isn’t placed, and neither once it is placed', () => {

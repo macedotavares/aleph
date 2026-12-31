@@ -96,10 +96,15 @@ export function makeRoomOpen(nodeSeed: Uint8Array, input: { owner: PublicKeyHex;
 /**
  * The node's key makes `person` a member who may `role` (D24). `seq` is the number the node's
  * key gives the statement: above every number its signer knows for the room (`nextSeq`). `at`
- * says when, for people to read, and orders nothing.
+ * says when, for people to read, and orders nothing. A grant that changes what a member may do
+ * names the grant that stood for them in `changes`; one that adds someone carries none.
  */
-export function makeMemberGrant(nodeSeed: Uint8Array, input: { person: PublicKeyHex; role: MemberRole; seq: number; at: number }): MemberGrant {
-  const doc: MemberGrant = signedByNode(nodeSeed, { purpose: MEMBER_GRANT_PURPOSE, seq: input.seq, subject: input.person, role: input.role }, input.at)
+export function makeMemberGrant(
+  nodeSeed: Uint8Array,
+  input: { person: PublicKeyHex; role: MemberRole; seq: number; at: number; changes?: number },
+): MemberGrant {
+  const fields = { purpose: MEMBER_GRANT_PURPOSE as typeof MEMBER_GRANT_PURPOSE, seq: input.seq, subject: input.person, role: input.role }
+  const doc: MemberGrant = signedByNode(nodeSeed, input.changes === undefined ? fields : { ...fields, changes: input.changes }, input.at)
   return checked('makeMemberGrant', doc, doc.issuer)
 }
 
@@ -300,13 +305,46 @@ function claimOf(doc: RoomControl): Claim | null {
   return doc.purpose === MEMBER_REMOVAL_PURPOSE ? { person: doc.subject, seq: doc.seq, stamp: doc.issued_at, role: null } : null
 }
 
+/** Each person's grants among `docs`, by number, with the number each one changes, null for a grant that adds them. */
+function grantsOf(docs: readonly RoomControl[]): Map<PublicKeyHex, Map<number, number | null>> {
+  const grants = new Map<PublicKeyHex, Map<number, number | null>>()
+  for (const doc of docs) {
+    if (!('purpose' in doc) || doc.purpose !== MEMBER_GRANT_PURPOSE) continue
+    let held = grants.get(doc.subject)
+    if (held === undefined) grants.set(doc.subject, (held = new Map<number, number | null>()))
+    held.set(doc.seq, doc.changes ?? null)
+  }
+  return grants
+}
+
+/**
+ * The number a leave of grant `grant` holds at: the highest of `grant` and of every grant of the same person whose
+ * chain of `changes` reaches it, at any depth, through grants of theirs. A link to a number that is no grant of theirs
+ * breaks the chain, so the grant past it counts as one that added them.
+ */
+function leaveReach(grants: ReadonlyMap<number, number | null> | undefined, grant: number): number {
+  if (grants?.has(grant) !== true) return grant
+  const chain = new Set([grant])
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const [seq, changes] of grants) {
+      if (changes === null || chain.has(seq) || !chain.has(changes)) continue
+      chain.add(seq)
+      grew = true
+    }
+  }
+  return Math.max(...chain)
+}
+
 /** What one document that passed `checkControl` changes in the standings, the epoch, the highest number and the accepting. */
-function applyControl(doc: RoomControl, standings: Map<PublicKeyHex, Standing>, tally: Tally): void {
+function applyControl(doc: RoomControl, standings: Map<PublicKeyHex, Standing>, tally: Tally, grants: Map<PublicKeyHex, Map<number, number | null>>): void {
   if ('accept' in doc) takingOf(tally, doc.accept.person).accepts.push(doc.accept.grant)
   if ('seq' in doc) tally.seq = Math.max(tally.seq, doc.seq)
   if ('epoch' in doc) tally.epoch = Math.max(tally.epoch, doc.epoch)
-  const claim = claimOf(doc)
-  if (claim === null) return
+  const read = claimOf(doc)
+  if (read === null) return
+  // A leave gives up the membership it was signed in: the grant it names and every grant that changes it.
+  const claim = 'leave' in doc ? { ...read, seq: leaveReach(grants.get(read.person), read.seq) } : read
   stand(standings, claim)
   const taking = takingOf(tally, claim.person)
   if (claim.role === null) taking.ended = Math.max(taking.ended, claim.seq)
@@ -318,9 +356,13 @@ function applyControl(doc: RoomControl, standings: Map<PublicKeyHex, Standing>, 
  * document is not an open of `room` that passes `checkControl`. The open makes its `subject` the
  * owner and a member with `edit`, at number 0. Then, for each person, of the grants, the
  * removals and the leaves that pass `checkControl` with `known.removals`, the highest number
- * holds: a grant's and a removal's `seq`, and the `grant` a leave names. At one number a removal
- * or a leave holds over a grant, and of two grants `view` holds over `edit`, so the answer is the
- * same in every order, and no time is compared. A member has accepted when an accept of theirs
+ * holds: a grant's and a removal's `seq`, and for a leave the highest number of the membership it
+ * gives up: the `grant` it names and every grant of the same person that changes that grant
+ * through `changes`, at any depth, following grants of theirs that pass their check (a grant past
+ * a missing link counts as one that added them, which a late leave never ends). At one number a
+ * removal or a leave holds over a grant, and of two grants `view` holds over `edit`. Every
+ * document is read before any claim is weighed, so the answer is the same in every order, and no
+ * time is compared. A member has accepted when an accept of theirs
  * that passes its check names a grant of theirs, above every removal and every leave of theirs;
  * the owner needs none. A document that fails its check, and a second open, change nothing.
  * The epoch is the highest an epoch document started, 0 for none, and `seq` the highest number a
@@ -336,10 +378,12 @@ export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known
   const standings = new Map<PublicKeyHex, Standing>()
   stand(standings, { person: owner, seq: open.seq, stamp: open.issued_at, role: 'edit' })
   const tally: Tally = { epoch: 0, seq: 0, takings: new Map() }
-  for (const doc of rest) {
+  const docs = rest.filter((doc): doc is RoomControl => {
     const check = checkControl(doc, room, known)
-    if (check.ok && check.purpose !== ROOM_OPEN_PURPOSE) applyControl(doc as RoomControl, standings, tally)
-  }
+    return check.ok && check.purpose !== ROOM_OPEN_PURPOSE
+  })
+  const grants = grantsOf(docs)
+  for (const doc of docs) applyControl(doc, standings, tally, grants)
   const members: RosterMember[] = []
   for (const [person, { role, seq, stamp }] of standings) {
     if (role !== null) members.push({ person, role, seq, since: stamp, accepted: person === owner || tookIt(tally, person) })

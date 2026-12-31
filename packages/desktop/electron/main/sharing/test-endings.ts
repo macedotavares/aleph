@@ -25,7 +25,7 @@ export interface Scene {
 }
 
 /** One person's computer, on the scene's relay. */
-function person(scene: Scene, who: Who, options: Partial<MemberOptions> = {}): Member {
+export function person(scene: Scene, who: Who, options: Partial<MemberOptions> = {}): Member {
   const made = member({
     actor: ACTORS[who](),
     relay: scene.relay.address,
@@ -87,3 +87,14 @@ export const purposesOf = (scene: Scene, room: string): string[] =>
     if (doc['wrap'] !== undefined) return 'wrap'
     return doc['accept'] === undefined ? 'member-leave' : 'member-accept'
   })
+
+/**
+ * The root of the copy `one` keeps of the trip plan once it ended for them (docs/plans/kept-copy.md): a node of
+ * their own named Trip plan under another id. Null while the node is live, marked or held in any way, and where
+ * they keep none.
+ */
+export function keptCopyOf(one: Member): string | null {
+  if (one.service.peek(TRIP) !== null || heldAs(one) !== null || one.text(TRIP) !== undefined) return null
+  const ids = one.db.prepare("SELECT id FROM blocks WHERE content = 'Trip plan' AND id NOT IN (SELECT block_id FROM shared_blocks)").pluck().all() as string[]
+  return ids.length === 1 ? (ids[0] ?? null) : null
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateOfId, datedIdOfHeading, dayBlockId, monthBlockId, newBlockId, timeOfId, yearBlockId, yearOfId } from './block-id.js'
+import { dateLabelOfId, dateOfId, datedIdOfHeading, dayBlockId, monthBlockId, newBlockId, timeOfId, yearBlockId, yearOfId } from './block-id.js'
 
 describe('block ids (EA12c)', () => {
   it('makes a UUIDv7 holding the time it is given', () => {
@@ -40,6 +40,14 @@ describe('block ids (EA12c)', () => {
     expect(yearOfId(dayBlockId(2026, 11, 5))).toBeNull()
     expect(timeOfId(dayBlockId(2026, 11, 5))).toBeNull()
     expect(dateOfId('00000000-0000-0000-0000-000000000003')).toBeNull()
+  })
+
+  it('gives a date its words from its id, and nothing for any other id or a date no calendar holds', () => {
+    expect(dateLabelOfId(dayBlockId(2027, 1, 15))).toBe('Friday, 15 January')
+    expect(dateLabelOfId(monthBlockId(2027, 1))).toBe('January 2027')
+    expect(dateLabelOfId(yearBlockId(2027))).toBe('2027')
+    expect(dateLabelOfId(dayBlockId(2027, 2, 30))).toBeNull()
+    expect(dateLabelOfId('019b5a10-0000-7000-8000-00000000b002')).toBeNull()
   })
 
   it("gives a month's or a day's heading the id its date gives it (docs/plans/leaner-files.md)", () => {

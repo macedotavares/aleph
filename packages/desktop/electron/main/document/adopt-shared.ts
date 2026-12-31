@@ -9,11 +9,18 @@
 // they stand. The sharing service follows the room once the take has landed (`session/devices.ts`, `roomsTaken`).
 //
 // A take un-shares a node the same way round (docs/plans/shared-node.md, SN4 step 3): the computer that stopped
-// sharing it, or sent a copy it kept to the Trash, deleted the room's row and wrote the node's records back into the
-// workspace's document. Here the node's home leaves the Shared node first (`moveHomeFromShared`), so its rows read
-// as the workspace's own before the take's records are read, and the take writes them as any row's. Left shared
-// here, this computer's translator took the records out of the document again, and every computer lost the rows.
-// The sharing service lets the node's document go once the take has landed (`../sharing/unshared.ts`).
+// sharing the person's own node deleted the room's row and wrote the node's records back into the workspace's
+// document. Here the node's home leaves the Shared node first (`moveHomeFromShared`), so its rows read as the
+// workspace's own before the take's records are read, and the take writes them as any row's. Left shared here, this
+// computer's translator took the records out of the document again, and every computer lost the rows. The sharing
+// service lets the node's document go once the take has landed (`../sharing/unshared.ts`).
+//
+// Someone else's node whose room a take deletes ended on another computer of the person's, which made their copy
+// of it (docs/plans/kept-copy.md, decision 11): the copy's rows come in the same take as new records, under ids of
+// their own. Here the node is marked `ended`, and its rows and its room's row stay in this index as they stand: the
+// take leaves the room's row alone (`Adopted.ended`), since a computer that holds no document of the node asks its
+// relay with it. The sharing service then points what only this computer holds at the copy and takes the node's
+// rows out (`../sharing/endings.ts`, `finishEnded`).
 
 import type { Database } from 'better-sqlite3'
 import { present, type DocumentEntry } from '@aleph/shared'
@@ -21,6 +28,7 @@ import { setSharedRoom, sharedRoomOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
 import { adoptSharedNode, moveHomeFromShared, type AdoptedRow } from '../services/shared-home.js'
+import { markEnded } from '../sharing/manifest.js'
 import type { DocumentSide } from './document-side.js'
 import { SETTINGS, type DocumentReader } from './reader.js'
 
@@ -33,17 +41,26 @@ export interface Adopted {
   settings: number
   /** The rows taken out of an adopted node: the workspace's own, for the take's filing. */
   unplaced: string[]
+  /** Someone else's nodes whose room the document dropped, marked `ended`: the take leaves their room's row in the index. */
+  ended: string[]
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
 /**
- * A node whose room the document no longer holds, and this index holds as shared, made the workspace's own again:
- * its home leaves the Shared node and its room's row goes, in the take's transaction. Whether it was.
+ * A node whose room the document no longer holds, and this index holds as shared: the person's own made the
+ * workspace's own again, its home leaving the Shared node and its room's row going, in the take's transaction, and
+ * someone else's marked `ended` with its rows and its room's row left as they stand. Which it was, false for neither.
  */
-function unshare(db: Database, side: DocumentSide, node: string): boolean {
-  if (side.settings(ROOMS, node).length > 0 || sharedRoomOf(db, node) === null) return false
-  return asSharing(db, () => moveHomeFromShared({ db, requestOrgSync: () => undefined }, node)) !== false
+function unshare(db: Database, side: DocumentSide, node: string): 'own' | 'theirs' | false {
+  if (side.settings(ROOMS, node).length > 0) return false
+  const room = sharedRoomOf(db, node)
+  if (room === null) return false
+  if (room.theirs) {
+    markEnded(db, node)
+    return 'theirs'
+  }
+  return asSharing(db, () => moveHomeFromShared({ db, requestOrgSync: () => undefined }, node)) !== false && 'own'
 }
 
 /**
@@ -74,7 +91,7 @@ function writeRoom(db: Database, side: DocumentSide, node: string): boolean {
  * its record out of the document on every computer.
  */
 export function adoptRooms(db: Database, side: DocumentSide, rooms: ReadonlySet<string> | undefined, now: number): Adopted {
-  const adopted: Adopted = { settings: 0, unplaced: [] }
+  const adopted: Adopted = { settings: 0, unplaced: [], ended: [] }
   if (rooms === undefined || rooms.size === 0) return adopted
   const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ?')
   const trash = statement(db, 'INSERT OR IGNORE INTO trash (block_id, trashed_at) VALUES (?, ?)')
@@ -88,7 +105,9 @@ export function adoptRooms(db: Database, side: DocumentSide, rooms: ReadonlySet<
     return 'trashed'
   }
   for (const node of rooms) {
-    if (unshare(db, side, node)) {
+    const unshared = unshare(db, side, node)
+    if (unshared === 'theirs') adopted.ended.push(node)
+    if (unshared !== false) {
       adopted.settings++
       continue
     }

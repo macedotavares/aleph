@@ -45,12 +45,14 @@ export type NetworkAction =
   | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
   /** Changes what someone in `node` may do, for its owner. */
   | { do: 'role'; node: string; person: PublicKeyHex; role: MemberRole }
-  /** Takes someone out of `node`, for its owner. They keep a copy as it is now, and later changes stop reaching them. */
+  /** Takes someone out of `node`, for its owner. They keep a copy of their own, and later changes stop reaching them. */
   | { do: 'remove'; node: string; person: PublicKeyHex }
-  /** Leaves `node`, for a member who isn't its owner. Their copy stays as it is now. */
+  /** Leaves `node`, for a member who isn't its owner. They keep a copy of their own where they placed it or wrote in it. */
   | { do: 'leave'; node: string }
+  /** The notice that `node` is no longer shared with this person was answered: it is told no more. */
+  | { do: 'told'; node: string }
   /**
-   * Stops sharing `node`, for its owner: everyone else keeps a copy as it is now, and the node is the owner's alone
+   * Stops sharing `node`, for its owner: everyone else keeps a copy of their own, and the node is the owner's alone
    * again. With `trash`, the node goes to the Trash in the same write: the owner's delete of a node they share
    * (docs/plans/network.md, rule 20).
    */
@@ -84,8 +86,8 @@ export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string; i
  * What the sharing service tells every window, whole, each time it changes:
  * the shared nodes this computer holds a document of, the requests to join
  * that wait for their owners, the nodes shared with this person that wait for
- * them, the people they know or blocked, and the copies kept of nodes no
- * longer shared with them. A window keeps the last one it was
+ * them, the people they know or blocked, and the notices of nodes no longer
+ * shared with them. A window keeps the last one it was
  * sent and asks for none of it. In a workspace where all of it is empty, no
  * window is sent one.
  */
@@ -94,6 +96,6 @@ export interface SharingState {
   joins: SharedJoin[]
   requests: NetworkRequest[]
   people: NetworkPerson[]
-  /** The copies this person keeps of nodes no longer shared with them. */
+  /** The notices of nodes no longer shared with this person, each held until they answer it. */
   ended: SharedEnding[]
 }

@@ -12,7 +12,7 @@
 // they meet is one day: the year, month and day in the last group, the day
 // `00` for a month.
 
-import { readDayHeading, readMonthHeading } from './calendar-names.js'
+import { calendarLabel, dayHeading, monthHeading, readDayHeading, readMonthHeading } from './calendar-names.js'
 import { now } from './clock.js'
 
 const hex = (b: number): string => b.toString(16).padStart(2, '0')
@@ -88,4 +88,22 @@ export function datedIdOfHeading(text: string): string | null {
   if (day !== null) return dayBlockId(day.y, day.m, day.d)
   const month = readMonthHeading(text)
   return month === null ? null : monthBlockId(month.y, month.m)
+}
+
+/**
+ * The words a link to a year, a month or a day takes, from the date its id
+ * holds: "2027", "January 2027", "Friday, 15 January", as the @ menu labels a
+ * day (the link draws another year's number itself). Null for any other id
+ * and for a date no calendar holds. Every workspace gives a date the same id,
+ * so a mention of one reads the same to everyone in a shared node, whether or
+ * not their calendar has made it yet.
+ */
+export function dateLabelOfId(id: string): string | null {
+  const year = yearOfId(id)
+  if (year !== null) return String(year)
+  const date = dateOfId(id)
+  if (date === null) return null
+  if (date.d === null) return calendarLabel('month', monthHeading(date.y, date.m), 'always')
+  const heading = dayHeading(date.y, date.m, date.d)
+  return datedIdOfHeading(heading) === id ? calendarLabel('day', heading, 'never') : null
 }

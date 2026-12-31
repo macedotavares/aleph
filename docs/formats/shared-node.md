@@ -97,7 +97,7 @@ is the device's proof and the body names the room.
 | Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                 | Says                                                       |
 | -------------- | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                        | This room is open, for this node, and this person owns it. |
-| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`                                                              | This person is a member, with this role.                   |
+| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`; for a role change, `changes`, the `seq` of the grant it replaces | This person is a member, with this role.                   |
 | Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                        | This person is no longer a member.                         |
 | Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                      | A new content key starts here.                             |
 | Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member           | This person leaves the room.                               |
@@ -188,10 +188,13 @@ documents numbered before it.
    no roster. Its `subject` is the owner, a member with `edit` at number 0. A second
    open changes nothing.
 2. Every grant, removal and leave that passes its check is a claim about one person at
-   one number: a grant's and a removal's `seq`, and a leave's `grant`. For each person,
-   the claim with the highest number holds.
+   one number: a grant's and a removal's `seq`, and for a leave the highest number of
+   the membership it gives up, which is its `grant` and every grant of the same person
+   whose chain of `changes` reaches that grant, at any depth, through grants of theirs
+   that pass their check. For each person, the claim with the highest number holds.
 3. At one number, a removal or a leave holds over a grant, and of two grants `view` holds
-   over `edit`. The roster is then the same in every order of the documents.
+   over `edit`. Every document is read before a claim is weighed, so the roster is the
+   same in every order of the documents.
 4. A person whose holding claim is a grant is a member, with its role, its number as
    `seq` and, as `since`, its `issued_at`. A person whose holding claim is a removal or
    a leave is not.
@@ -209,15 +212,18 @@ so a leave signed by a device that was removed afterwards no longer ends its per
 membership.
 
 **A leave names its grant** because a member's device can't take a number of the node's
-key. It gives up the membership that the statement numbered `grant` gave. A grant with
-a higher number, signed after the owner heard of the leave or before, makes the person
-a member again.
+key. It gives up the membership that the statement numbered `grant` gave.
 
-**A leave that crosses a grant is said again.** A leave signed before its device heard of a
-later grant gives up the grant before, and the person is a member still. Their Aleph reads
-the log whole, finds a leave of theirs stored after the grant that stands, and signs a
-leave for that grant. A grant the relay stored after the leave is the owner naming the
-person again, and asks for no second leave.
+**A grant that changes a role names the grant it changes.** When the owner changes what a
+member may do, the new grant carries `changes`: the `seq` of the grant that stood for that
+person, which is below its own `seq` (a reader refuses any other value as `malformed`). A
+grant that adds someone, by an invitation or a join, carries none. A leave signed before
+its device heard of a role change names the grant before, and still gives up the role
+change, since that grant names it: the leave holds as it arrives, in any order, and is
+never said twice. A grant with no `changes`, after a leave or a removal, is the owner
+naming the person again, and a leave that arrives late does not end it. A `changes` that
+names no grant of the same person breaks the chain, and its grant counts as one that
+adds them. A log written before `changes` existed reads as it did.
 
 **When a member judges their place.** A device that follows a room is sent the log in
 the relay's order, so someone removed and named again meets the removal before the
@@ -719,7 +725,7 @@ welcome, and a record sent twice is taken twice and reads the same.
 | A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                     |
-| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each removal about them and each leave of theirs after `control`. |
+| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each grant and each removal about them and each leave of theirs after `control`, in the log's order. |
 | `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave, an accept or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave, an accept or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                         |
 | `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                         |
 | `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -731,7 +737,7 @@ welcome, and a record sent twice is taken twice and reads the same.
 The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
 record when it was stored), `caught-up`, `record` (with `n`, `envelope`, `bytes` and `covers` for a
 checkpoint), `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A former member acts on the removal or the leave it is
-handed, which it checks as any control document, and never on `not-allowed` alone. An owner who stops sharing a node
+handed, and reads from the grants which of its stays ended, which it checks as any control document, and never on `not-allowed` alone. An owner who stops sharing a node
 puts a removal for every other member, each with the next number of the node's key, and no epoch after them: nothing
 is written in the room again. A device that left a room, or stopped sharing one, keeps the documents it signed until
 the relay answers each, and puts them with no follow. The relay sends `granted`, with the

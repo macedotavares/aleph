@@ -663,22 +663,29 @@ describe('the node’s own place in the member’s outline (D34)', () => {
   })
 
   // Any other node a `trash` would only detach stays, and the edit is refused: the window took its row away as trashed.
-  it('keeps a place the outline’s trash would only take away, of a row of the person’s own or of a copy no longer shared', () => {
+  it('keeps a place the outline’s trash would only take away, of a row of the person’s own', () => {
     fromBea('edit')
     HANDLERS['create_placement']?.(ctx, { blockId: NOTES, parentId: LIST, position: 'a0', isReference: false, placementId: 'p-notes' })
-    HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: LIST, position: 'a1', isReference: false, placementId: 'p-trip' })
-    db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
     const count = (): number => db.prepare('SELECT COUNT(*) FROM placements').pluck().get() as number
     const before = count()
-    const cases: Array<[string, string]> = [
-      [NOTES, placementOf(NOTES, HOME_BLOCK_ID)],
-      [TRIP, placementOf(TRIP, HOME_BLOCK_ID)],
-    ]
-    for (const [blockId, placementId] of cases) {
-      const { error } = attempt(() => HANDLERS['apply_outline_edit']?.(ctx, edit({ kind: 'trash', blockId, placementId, parentId: HOME_BLOCK_ID })))
-      expect([blockId, error?.includes('The row is held elsewhere, and stays')]).toEqual([blockId, true])
-    }
+    const { error } = attempt(() =>
+      HANDLERS['apply_outline_edit']?.(ctx, edit({ kind: 'trash', blockId: NOTES, placementId: placementOf(NOTES, HOME_BLOCK_ID), parentId: HOME_BLOCK_ID })),
+    )
+    expect(error?.includes('The row is held elsewhere, and stays')).toBe(true)
     expect(count()).toBe(before)
+  })
+
+  // A node marked ended is someone else's still, while its copy is made (docs/plans/kept-copy.md, step 3, change 8): the
+  // outline's trash is refused nothing, and changes nothing, since the guard keeps every place and row for the copy.
+  it('changes nothing of a node marked ended at the outline’s trash, and refuses nothing', () => {
+    fromBea('edit')
+    HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: LIST, position: 'a1', isReference: false, placementId: 'p-trip' })
+    db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
+    const [was, rows] = [sorted(), rowPlaces()]
+    const { error } = attempt(() => HANDLERS['apply_outline_edit']?.(ctx, trashEdit(placementOf(TRIP, HOME_BLOCK_ID))))
+    expect(error).toBeNull()
+    expect(sorted()).toEqual(was)
+    expect(rowPlaces()).toEqual(rows)
   })
 
   it.each([

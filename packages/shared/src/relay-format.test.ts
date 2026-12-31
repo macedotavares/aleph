@@ -97,6 +97,7 @@ const CLIENT: Array<[string, RelayClientMessage]> = [
   ['open', C.open],
   ['follow', C.follow],
   ['put-control with a grant', C.grant],
+  ['put-control with a grant that changes a role', { type: 'put-control', id: 2, room: ROOM, control: { ...GRANT, seq: 3, changes: 1 } }],
   ['put-control with a removal', C.removal],
   ['put-control with an epoch', C.epoch],
   ['put-control with a leave', C.leave],
@@ -160,6 +161,15 @@ const SERVER: Array<[string, RelayServerMessage]> = [
 ]
 
 describe('the shape of a relay message', () => {
+  it.each([
+    [{ ...GRANT, seq: 3, changes: 3 }, "control.changes is not below the grant's own seq"],
+    [{ ...GRANT, seq: 3, changes: 4 }, "control.changes is not below the grant's own seq"],
+    [{ ...GRANT, seq: 3, changes: -1 }, `control.changes is not an integer from 0 to ${String(Number.MAX_SAFE_INTEGER)}`],
+    [{ ...GRANT, seq: 3, changes: 1.5 }, `control.changes is not an integer from 0 to ${String(Number.MAX_SAFE_INTEGER)}`],
+  ])('refuses a grant whose `changes` is no grant numbered before it: %o', (control, problem) => {
+    expect(relayClientMessageProblems({ type: 'put-control', id: 2, room: ROOM, control })).toEqual([problem])
+  })
+
   it.each(CLIENT)('passes a member’s %s', (_name, message) => {
     expect(relayClientMessageProblems(message)).toEqual([])
   })

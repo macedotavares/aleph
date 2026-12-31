@@ -33,8 +33,12 @@
 // once, and again at each welcome as every followed room is. Its first
 // document makes the node live in the stage `joining` as a request's answer
 // does, and `landJoin` finds the rows in the index, which the files gave it.
-// A relay that refuses, because this person is no member of that room, is
-// asked again at the next welcome and no sooner.
+// A relay that refuses, because this person is no member of that room, first
+// hands over the grants that named them and what ended their time in it, which
+// are kept as they pass their check: with the refusal, the node ends here and
+// its copy takes the ids the grants name (`endings.ts`, docs/plans/kept-copy.md).
+// A refusal with no ending signed is asked again at the next welcome and no
+// sooner.
 //
 // A node shared with this person by name is followed the same way once they
 // accept it (`arrival.ts`): the invitation in their inbox names the room, its
@@ -53,13 +57,26 @@ import { existsSync } from 'node:fs'
 import type { Database } from 'better-sqlite3'
 import { join } from 'node:path'
 import { checkJoinAnswer } from '@aleph/identity'
-import type { JoinAnswer, JoinRequest, MemberLeave, MemberRemoval, PublicKeyHex, RoomControl, RoomOpen, SharedJoin, SignedProfile } from '@aleph/shared'
+import type {
+  JoinAnswer,
+  JoinRequest,
+  MemberGrant,
+  MemberLeave,
+  MemberRemoval,
+  PublicKeyHex,
+  RoomControl,
+  RoomOpen,
+  SharedJoin,
+  SignedProfile,
+} from '@aleph/shared'
 import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { controlOf } from './envelope.js'
+import { endsLast } from './kept-copy-id.js'
 import { INVITATION_MS } from './node-duties.js'
-import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type KeptJoin, type NodeState } from './node-store.js'
+import { isEnded } from './manifest.js'
+import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
 import type { LiveNode } from './node.js'
 import { nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
@@ -84,18 +101,24 @@ export interface JoinsHost {
   changed: () => void
   /**
    * The node `node`, which the folder's files hold and this computer keeps no document of, is no longer shared with
-   * this person: the relay refused its room and handed over what ended their time in it (`endings.ts`).
+   * this person: the relay refused its room `room` and handed over `controls`, the grants that named them and what
+   * ended their time in it, each checked (`endings.ts`).
    */
-  ended: (node: string) => void
+  ended: (node: string, room: PublicKeyHex, controls: HeardControl[]) => void
   /** The room an invitation named gave no node: its relay refused it, or its first document is another node's or another owner's. */
   refused: (room: PublicKeyHex) => void
 }
 
-/** A room followed with no request: its relay, its block, and for one an invitation named, who shares it. */
+/**
+ * A room followed with no request: its relay, its block, and for one an invitation named, who shares it. `heard`
+ * keeps the grants that named this person and what ended their time in the room, as the relay hands them over
+ * before it refuses the follow.
+ */
 interface Found {
   relay: string
   node: string
   owner?: PublicKeyHex
+  heard: HeardControl[]
 }
 
 /**
@@ -153,7 +176,7 @@ export class Joins {
    */
   find(node: string, room: PublicKeyHex, relay: string, owner?: PublicKeyHex): void {
     if (this.stopped || this.found.has(room) || this.host.follows(room)) return
-    this.found.set(room, { relay, node, ...(owner === undefined ? {} : { owner }) })
+    this.found.set(room, { relay, node, heard: [], ...(owner === undefined ? {} : { owner }) })
     const client = this.host.client(relay)
     client.start()
     client.follow(room, () => ({ control: 0, record: 0 }))
@@ -241,8 +264,7 @@ export class Joins {
       void this.turnedAway(event.room, event.answer)
       return null
     }
-    // A relay that lets this person into no room an invitation named: the owner took them out since, or the room is elsewhere.
-    if (event.type === 'error') return event.code === 'not-allowed' && this.invited(event.room) ? this.refuse(event.room, 'not-allowed') : null
+    if (event.type === 'error') return this.refused(event.room, event.code)
     if (event.type !== 'control') return null
     const { room } = event
     const kept = this.kept.find((held) => held.room === room)
@@ -251,19 +273,35 @@ export class Joins {
     if (relay === undefined) return null
     const check = controlOf(event.control, room, [])
     if (!check.ok) return null
-    // A found room whose first word is this person's removal or leave: the relay hands it over as it refuses the follow.
-    if (found !== undefined && this.endsHere(check.purpose, event.control)) return this.endFound(room, found)
+    // A found room whose first words are this person's grants and their removal or leave: the relay hands them over as it refuses the follow.
+    if (found !== undefined && this.aboutMe(check.purpose, event.control)) {
+      found.heard.push({ n: event.n, records: event.records, control: event.control })
+      // One an invitation named gives no node at its first ending; any other ends at the refusal, with every document heard.
+      return found.owner !== undefined && this.endsHere(check.purpose, event.control) ? this.refuse(room, 'ended') : null
+    }
     if (check.purpose !== 'room-open') return null
     const open = event.control as RoomOpen
     const wrong = found === undefined ? null : misfit(found, open)
     return wrong === null ? this.make(room, relay, open, found) : this.giveUp(room, found, wrong)
   }
 
-  /** The room a found node's files name is no longer this person's. One an invitation named gives no node; the copy of any other is marked. */
-  private endFound(room: PublicKeyHex, found: Found): null {
-    if (found.owner !== undefined) return this.refuse(room, 'ended')
-    this.found.delete(room)
-    this.host.ended(found.node)
+  /**
+   * The relay refused `room`. One an invitation named gives no node: the owner took this person out since, or the
+   * room is elsewhere. A found node's files name a room that is no longer this person's once the relay handed over
+   * a removal or a leave of theirs before the refusal, and no grant of a later number after it (`endsLast`): the
+   * node ends here, with the grants heard. A refusal with nothing signed ends nothing.
+   */
+  private refused(room: PublicKeyHex | undefined, code: string): null {
+    if (code !== 'not-allowed' || room === undefined) return null
+    if (this.invited(room)) return this.refuse(room, 'not-allowed')
+    const found = this.found.get(room)
+    if (found === undefined || found.owner !== undefined) return null
+    const { heard } = found
+    found.heard = []
+    // Only a last turn that ends their stay ends the node: an old removal the relay hands over with a later grant ends nothing.
+    if (!endsLast(heard, this.host.person, (control) => controlOf(control, room, []).ok)) return null
+    this.forget(room)
+    this.host.ended(found.node, room, heard)
     return null
   }
 
@@ -316,6 +354,11 @@ export class Joins {
   private endsHere(purpose: string, doc: RoomControl): boolean {
     if (purpose === 'member-removal') return (doc as MemberRemoval).subject === this.host.person
     return purpose === 'member-leave' && (doc as MemberLeave).leave.person === this.host.person
+  }
+
+  /** Whether the checked control `doc` begins or ends this person's time in its room: a grant of them, or an ending (`endsHere`). */
+  private aboutMe(purpose: string, doc: RoomControl): boolean {
+    return (purpose === 'member-grant' && (doc as MemberGrant).subject === this.host.person) || this.endsHere(purpose, doc)
   }
 
   /**
@@ -400,10 +443,11 @@ const roomOf = (state: NodeState, person: PublicKeyHex): SharedRoom => ({
  * Whether the index lost the rows of a node this computer opened: someone
  * else's node, which no file holds until it is placed (docs/plans/network.md,
  * rule 13), in an index built again from the files. Its rows are in its
- * document, and `landJoin` makes them again.
+ * document, and `landJoin` makes them again. Never for a node marked `ended`,
+ * whose rows go as its copy is made (`endings.ts`).
  */
 export function lostRows(db: Database, state: NodeState, person: PublicKeyHex): boolean {
-  return state.stage === 'open' && state.owner !== person && (!isSharedNode(db, state.node) || isStub(db, state.node))
+  return state.stage === 'open' && state.owner !== person && (!isSharedNode(db, state.node) || isStub(db, state.node)) && !isEnded(db, state.node)
 }
 
 /** Whether a landing makes the node's rows: the index holds no block of its id, or, where it lost the node's rows, the stub a load made for a link to the node. */
@@ -447,6 +491,8 @@ export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () 
     // Its places in the outline wait in the workspace's document for the block just made.
     if (awaited) host.placed()
   } else if (!isSharedNode(ctx.db, state.node)) {
+    // Another try meets the same block, so whoever accepted the node is answered now (`arrival.ts`).
+    node.landRefused = true
     host.note('join', 'block-exists')
     return false
   } else if (!(await settleHeld(node, ctx, wrap))) return false

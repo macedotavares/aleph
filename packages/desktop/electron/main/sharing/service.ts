@@ -35,12 +35,12 @@ import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { unsharedElsewhere } from './unshared.js'
-import { Endings } from './endings.js'
-import { sharedCopyOf, sharedRoomOf } from '../db/shared-rows.js'
+import { Endings, readNotices } from './endings.js'
+import { sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch } from './line-watch.js'
-import { adoptOwnNodes, awaitedNodes, endedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
+import { adoptOwnNodes, awaitedNodes, foundNodes, isEnded, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
@@ -114,7 +114,7 @@ const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T
 
 /** Whether the windows are shown anything of `attached`: a node, a request to join, or someone this person knows. A workspace with neither tells them nothing as it opens or closes. */
 const shows = (attached: Attached): boolean =>
-  attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0 || endedNodes(attached.db).length > 0
+  attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0 || readNotices(attached.indexDir).length > 0
 
 export class SharingService {
   private attached: Attached | null = null
@@ -200,7 +200,7 @@ export class SharingService {
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
     const attached = this.attached
     if (attached === null) return
-    await this.endings.letGo(ctx)
+    await this.endings.settle(ctx)
     this.settleManifests(attached)
     this.settleDevices(attached, actor)
     this.followFound(attached, ctx)
@@ -323,8 +323,8 @@ export class SharingService {
         changed: () => {
           this.deps.emit({ kind: 'changed' })
         },
-        ended: (node) => {
-          this.endings.found(node)
+        ended: (node, room, controls) => {
+          void this.endings.found(node, room, controls).then((done) => done || attached.found.delete(room))
         },
         refused: (room) => {
           inbox.refused(room)
@@ -335,7 +335,7 @@ export class SharingService {
     await this.endings.finish(ctx, indexDir)
     offerVersions(attached)
     // A node whose share runs now is no leftover of a stop: its share makes it live.
-    for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)
+    for (const id of keptNodes(indexDir)) if (!this.sharing.has(id) && !isEnded(ctx.db, id)) await this.openKept(ctx, attached, id)
     attached.joins.start()
     this.endings.start()
     inbox.start()
@@ -356,8 +356,8 @@ export class SharingService {
       wait: this.wait,
       nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
       joins: () => attached().joins,
-      kept: (node) => sharedRoomOf(attached().db, node) !== null,
-      copyOf: (node) => sharedCopyOf(attached().db, node),
+      roomOf: (node) => sharedCopyOf(attached().db, node),
+      discard: (node) => this.endings.takeOff(node, false),
       title: (node) => titleOf(attached().db, node),
       reached: (relay) => this.reached(relay),
       online: (relay) => this.clients.get(relay)?.client.online ?? false,
@@ -646,7 +646,7 @@ export class SharingService {
   }
 
   private route(relay: string, event: RelayEvent): void {
-    // A relay's word that this person was named in a room: a reason to read their inbox, or to follow a copy they keep (`inbox.ts`).
+    // A relay's word that this person was named in a room: a reason to read their inbox, or to follow a room the index holds (`inbox.ts`).
     if (event.type === 'granted') {
       this.attached?.inbox.granted(event, relay)
       return
@@ -890,7 +890,7 @@ export class SharingService {
     if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [], ended: [] }
     const { attached, ctx } = ready
     const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
-    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list(ctx) }
+    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list() }
   }
 
   /**

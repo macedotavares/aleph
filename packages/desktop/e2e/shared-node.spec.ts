@@ -219,6 +219,50 @@ test.describe('a shared node between two apps', () => {
     })
   })
 
+  test('a day Ana mentions reads as that day to Bea, whose Calendar hasn’t made it, and opens there', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      const year = new Date().getFullYear() + 2
+      await typeAt(a, FERRY, 'Book the ferry'.length, ` for @15 January ${String(year)}`)
+      const day = a.locator('.mention-autocomplete-item').filter({ hasText: '15 January' }).first()
+      await expect(day).toBeVisible()
+      // Everyone names a day alike, so the menu has nothing to say of who sees it.
+      await expect(day.locator('.suggestion-row-note')).toHaveCount(0)
+      await day.click()
+      for (const page of [a, b]) {
+        const pill = rowEditor(page, FERRY).locator('.inline-link')
+        await expect(pill).toHaveText(/^\w+day, 15 January$/, { timeout: 15_000 })
+        await expect(pill).toHaveAttribute('data-link-id', `00000000-0000-0000-0003-0000${String(year)}0115`)
+        await expect(pill).not.toHaveAttribute('data-private', '')
+        await expect(pill).not.toHaveAttribute('data-trashed', 'true')
+        expect(await pill.evaluate((el) => getComputedStyle(el, '::after').content)).toBe(`" ${String(year)}"`)
+      }
+      await agree(pair)
+      await rowEditor(b, FERRY).locator('.inline-link').click()
+      await expect(b.locator(`${MAIN} .section-title`).first()).toContainText('15 January')
+    })
+  })
+
+  test('a formula of Bea’s that reads a node of hers alone says so to Ana, and names Bea', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await typeAt(b, FERRY, 'Book the ferry'.length, ' {=@Garden')
+      const choice = b.locator('.formula-picker [role="option"]').filter({ hasText: 'Garden jobs' }).first()
+      await expect(choice).toBeVisible()
+      await expect(choice.locator('.suggestion-row-note')).toHaveText(`${ANA} sees: private node`)
+      await choice.click()
+      await b.keyboard.type('*2}', { delay: 40 })
+      const chip = rowEditor(a, FERRY).locator('[data-formula-key]')
+      await expect(chip).toHaveAttribute('data-formula-value', '#REF!', { timeout: 15_000 })
+      await expect(chip).toHaveAttribute('data-formula-words', `This formula reads a node ${BEA} hasn’t shared.`)
+      await expect(chip.locator('.inline-link')).toHaveAttribute('data-private', '')
+      // Bea's caret stands after the formula, wherever its result ends: the row was measured before it came.
+      const right = async (at: Locator) => at.evaluate((el) => el.getBoundingClientRect().right)
+      await expect.poll(async () => (await right(a.locator('.shared-caret-line'))) - (await right(chip))).toBeGreaterThan(-3)
+      await agree(pair)
+    })
+  })
+
   test('bold made by Ana while Bea types inside the same words holds Bea’s letters, in both apps', async () => {
     await withPair(async (pair) => {
       const { a, b } = pair
@@ -311,6 +355,8 @@ test.describe('a shared node between two apps', () => {
       await typeAt(b, FERRY, 'Book the ferry'.length, ' with @Ga')
       const choice = b.locator('.mention-autocomplete-item').filter({ hasText: 'Garden jobs' }).first()
       await choice.waitFor()
+      // The menu says what Ana will see of a node she doesn't have.
+      await expect(choice.locator('.suggestion-row-note')).toHaveText(`${ANA} sees: private node`)
       // While the menu is open the row sends none of its own text either: Ana has what Bea typed before it opened.
       await expect.poll(() => rowText(a, FERRY)).toMatch(/^Book the ferry with @?$/)
       await typeAt(a, FERRY, 0, 'Please ')
