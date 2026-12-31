@@ -867,6 +867,7 @@ export function useRowContent(
   const built = useRowBuilt({ block: liveBlock ?? item.block, editing: editingFrom !== null, readOnly, divRef, after: formula.cell, onOpenFields: openFields })
   const cellClass = [
     'block-title-cell',
+    ownsText && !isCodeKind && 'is-text', // Its lines run under the row's icon and box (#2363, outliner.css).
     inlineTags && 'has-inline-tags',
     drawsFormula && 'is-formula',
     formula.rest && 'is-formula-rest',

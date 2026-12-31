@@ -149,6 +149,9 @@ export function useDrawnCaret(): void {
         attributes: true,
         attributeFilter: ['data-slot', 'data-selected', 'data-formula-open', 'data-formula-value'],
       })
+      // A box or an icon that comes to the row or goes moves the first line alone, and no size changes (#2363).
+      const row = el.closest('.outline-item-row')
+      if (row) mutations.observe(row, { childList: true })
     }
 
     const forget = () => {
