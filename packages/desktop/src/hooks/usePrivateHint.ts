@@ -1,4 +1,4 @@
-// What the @ menu says of a node the others in a shared node don't have
+// What the @ menu and the formula picker say of a node the others in a shared node don't have
 // (docs/plans/network.md, rule 11): a mention of it there shows them a grey
 // "private node" pill, and never its name.
 
@@ -8,7 +8,7 @@ import { windowSharedNodes } from '../services/shared-nodes.js'
 import { othersOf, useSharedNode } from './useSharedNode.js'
 
 /** What the line says of a node found: undefined for one everyone in the shared node has. */
-type PrivateHint = (found: BlockWithPlacement | null) => string | undefined
+type PrivateHint = (found: Pick<BlockWithPlacement, 'sharedNode'> | null) => string | undefined
 
 /**
  * The hint for a row of the shared node `node`: "Bea Sousa sees: private

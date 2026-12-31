@@ -11,7 +11,7 @@
 
 import { rawAll, pluckGet } from './sql-rows.js'
 import { present, type Block, type Placement, type BlockWithPlacement, type ValueHolder } from '@aleph/shared'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { blockOfColumns, type Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { batchCountBlockMentions, batchUnlistedPlacements } from './complete-rows.js'
@@ -155,14 +155,16 @@ export function canonicalizeSearchHits(ctx: Ctx, hits: BlockWithPlacement[]): Bl
  * The hits the outline holds (`liveAmong`): the rows of a block in the
  * Trash go with it, though the Trash names it alone. Asked after clones
  * fold into their node, so a clone under a trashed block still finds its
- * node where it lives.
+ * node where it lives. The Shared node, which holds each shared node's home,
+ * is no part of it: its page is Network, and nobody made a node called
+ * "Shared" (backlog #2387).
  */
 export function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] {
   const live = liveAmong(
     ctx.db,
     items.map((i) => i.block.id),
   )
-  return items.filter((i) => live.has(i.block.id))
+  return items.filter((i) => live.has(i.block.id) && i.block.id !== SHARED_BLOCK_ID)
 }
 
 /** The #tags of each block among `ids`, in tag order, one IN-list query. */

@@ -17,6 +17,7 @@ import { formatPropertyName, formulaOptionsOfNumbers } from '@aleph/shared'
 import { PopupRow, PortaledAutocomplete } from './AutocompletePopups.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { EmptyState } from './EmptyState.js'
+import { usePrivateHint } from '../hooks/usePrivateHint.js'
 import { useSelectedInView } from '../hooks/useSelectedInView.js'
 import type { FormulaAssistHandle } from '../hooks/useFormulaAssist.js'
 import type { FormulaAssistPicker } from '../lib/formula-assist.js'
@@ -66,7 +67,8 @@ function emptyWords(picker: FormulaAssistPicker): string {
 }
 
 /** A row's title and what it shows beside it. */
-function RowText({ row, value }: { row: Row; value: { text?: string; name?: string } }) {
+/** `note`: what the others in the shared node the formula is in see of a node they don't have (`usePrivateHint`). */
+function RowText({ row, value, note }: { row: Row; value: { text?: string; name?: string }; note?: string | undefined }) {
   if (row.kind === 'field') return <SuggestionRow title={formatPropertyName(row.candidate.name)} value={value.text} valueName={value.name} />
   if (row.kind !== 'node') {
     return <SuggestionRow title={row.name} aside={row.kind === 'function' ? row.signature : undefined} detail={row.description} value={value.text} />
@@ -74,15 +76,15 @@ function RowText({ row, value }: { row: Row; value: { text?: string; name?: stri
   const c = row.candidate
   if (c.as === 'field') return <SuggestionRow title={formatPropertyName(c.label)} />
   const title = c.tag === true ? `#${c.label}` : c.as === 'sum' ? `SUM(${c.label})` : c.label
-  return <SuggestionRow title={title} tags={c.tags} ancestors={c.ancestors} value={value.text} valueName={value.name} />
+  return <SuggestionRow title={title} tags={c.tags} ancestors={c.ancestors} value={value.text} valueName={value.name} note={note} />
 }
 
-/** The picker under the word and the signature above the caret's line, for one formula editor. */
-export const FormulaAssistPopups = memo(function FormulaAssistPopups({ assist }: { assist: FormulaAssistHandle }) {
+/** The picker under the word and the signature above the caret's line, for one formula editor, in a row of the shared node `sharedNode` or of none. */
+export const FormulaAssistPopups = memo(function FormulaAssistPopups({ assist, sharedNode }: { assist: FormulaAssistHandle; sharedNode: string | undefined }) {
   return (
     <>
       <FormulaSignature assist={assist} />
-      <FormulaPicker assist={assist} />
+      <FormulaPicker assist={assist} sharedNode={sharedNode} />
     </>
   )
 })
@@ -114,8 +116,14 @@ function FormulaSignature({ assist }: { assist: FormulaAssistHandle }) {
   )
 }
 
+/** A node's note alone: a tag and a property are read by name, and travel by it. */
+function noteOf(row: Row, hint: ReturnType<typeof usePrivateHint>): string | undefined {
+  return row.kind === 'node' && groupOf(row) !== 'Tags' && groupOf(row) !== 'Properties' ? hint(row.candidate) : undefined
+}
+
 /** The list (2.5): functions and words, then nodes, then tags, then the near rows; or a node's properties (FX4 2.15). */
-function FormulaPicker({ assist }: { assist: FormulaAssistHandle }) {
+function FormulaPicker({ assist, sharedNode }: { assist: FormulaAssistHandle; sharedNode: string | undefined }) {
+  const hint = usePrivateHint(sharedNode)
   const picker = useSyncExternalStore(assist.subscribe, assist.getPicker)
   const gap = useSyncExternalStore(assist.subscribe, assist.getPickerGap)
   const numbers = useWorkspaceSetting('numbers')
@@ -155,7 +163,7 @@ function FormulaPicker({ assist }: { assist: FormulaAssistHandle }) {
                   assist.assist()?.hover(i)
                 }}
               >
-                <RowText row={row} value={value} />
+                <RowText row={row} value={value} note={noteOf(row, hint)} />
               </PopupRow>
             </Fragment>
           )

@@ -30,14 +30,16 @@ interface RowFormulaInput {
   divRef: RefObject<HTMLDivElement | null>
   /** The editor's picker and signature, null where the formula can't be edited; for a sentence, those of the formulas in it. */
   assist: FormulaAssistHandle | null
+  /** The shared node the row is in, whose others the picker speaks of. */
+  sharedNode?: string | undefined
 }
 
-export function useRowFormula({ item, isFormula, editing, readOnly, content, divRef, assist }: RowFormulaInput) {
+export function useRowFormula({ item, isFormula, editing, readOnly, content, divRef, assist, sharedNode }: RowFormulaInput) {
   const kept = useFormulaValue(isFormula ? item.block.id : null, item.facts?.formula)
   const look = isFormula ? formulaLook(content, kept) : 'value'
   const preview = useBuiltTextPreview(look === 'builds' && editing ? item.block.id : null, content)
   useLinkValues(divRef, isFormula && editing)
-  const popups = assist === null ? null : <FormulaAssistPopups assist={assist} />
+  const popups = assist === null ? null : <FormulaAssistPopups assist={assist} sharedNode={sharedNode} />
   // A row whose sentence holds a formula: the popups of the one open in it (FX5 2.24).
   if (!isFormula) return { cell: popups, rest: false }
   // A property's formula works out a value for each node, and has none of

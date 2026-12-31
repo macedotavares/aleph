@@ -106,6 +106,14 @@ describe('a node someone else shared, pinned and never placed', () => {
     expect(recentBlocks(ctx).find(({ block }) => block.id === FERRY)?.sharedNode).toBe(TRIP)
   })
 
+  it('offers no node called “Shared”, which is the Network page', () => {
+    createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
+    updateBlock(ctx, MAPS, 'Shared taxi', null)
+    db.prepare('UPDATE blocks SET updated_at = 9e12 WHERE id = ?').run(SHARED_BLOCK_ID)
+    expect(searchBlocks(ctx, 'shared').map(({ block }) => block.id)).toEqual([MAPS])
+    expect(recentBlocks(ctx).map(({ block }) => block.id)).not.toContain(SHARED_BLOCK_ID)
+  })
+
   it('marks a pinned row and the Shared node’s row of a node someone else shared that isn’t placed, and neither once it is placed', () => {
     pinBlock(ctx, NOTES)
     /** Each list's rows with their mark, by node: the pinned rows, the Shared node's, and a window of the Shared node. */

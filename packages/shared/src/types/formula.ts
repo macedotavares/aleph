@@ -472,6 +472,8 @@ export interface FormulaCandidate {
   readonly near?: true
   /** A tag, offered for the nodes that carry it, `rows` its count (FX4 2.15): the picker lists it under Tags. */
   readonly tag?: true
+  /** The shared node that holds it, by which the picker says who doesn't have it (backlog #2388). */
+  readonly sharedNode?: string
 }
 
 /** A formula body worked out for the picker and kept nowhere: its result, or a list too long to read for a preview (FX3 2.3). */
