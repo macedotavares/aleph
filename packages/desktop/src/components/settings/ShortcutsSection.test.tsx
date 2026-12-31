@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { effectiveKeys, resetKeymap } from '../../lib/keymap.js'
 import { IS_MAC } from '../../lib/keys.js'
@@ -14,6 +14,7 @@ const T = formatKeys('Mod+T')
 afterEach(() => {
   cleanup()
   resetKeymap()
+  vi.unstubAllGlobals()
 })
 
 const keysButton = (name: string) => screen.getByRole('button', { name: `${name} keys` })
@@ -68,6 +69,16 @@ describe('keys another action has', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use it here' }))
     expect(effectiveKeys('app.new-tab')).toBe('Mod+T')
     expect(effectiveKeys('row.add-tag')).toBeUndefined()
+  })
+
+  // Backlog #2347: stage 1's release has identity, and so Share…, without N4's Publish… entries.
+  it.each([false, true])('lists Publish’s entries only where publishing is offered: %s', (publishing) => {
+    vi.stubGlobal('aleph', { identity: true, publishing, captureKeyStatus: () => Promise.resolve({ keys: null, registered: false }) })
+    render(<ShortcutsSection />)
+    expect(keysButton('Share…')).toBeTruthy()
+    for (const name of ['Publish…', 'Publish changes…', 'Copy public link', 'Unpublish…']) {
+      expect(screen.queryByRole('button', { name: `${name} keys` }) !== null, name).toBe(publishing)
+    }
   })
 
   it('has no row for an action whose keys can’t be moved (Settings › About says them)', () => {

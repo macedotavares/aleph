@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { PublishedView } from '@aleph/shared'
 import { refreshPublished } from '../../services/published-data-service.js'
@@ -31,6 +31,15 @@ function rowWith(first: MarkFact) {
 }
 
 describe('usePublishedPresence', () => {
+  beforeEach(() => {
+    vi.stubGlobal('aleph', { publishing: true })
+  })
+
+  it('shows no mark where publishing isn’t offered, whatever the row’s fact', () => {
+    vi.stubGlobal('aleph', { identity: true })
+    expect(rowWith(DOMAIN).now()).toBeNull()
+  })
+
   it('shows the mark at rest on a row that mounts with it, and nothing on a row whose node is not published', () => {
     expect(rowWith(DOMAIN).now()).toMatchObject({ domain: DOMAIN, phase: 'rest' })
     expect(rowWith(undefined).now()).toBeNull()

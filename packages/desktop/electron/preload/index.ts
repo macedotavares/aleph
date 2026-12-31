@@ -30,6 +30,8 @@ const api = {
   clockOffset: offsetFromArgv(process.argv),
   /** Whether identity, and with it sharing, is on in this run: the main process passes `--aleph-identity` in the window's argv where it is (`main/identity/gate.ts`). */
   identity: process.argv.includes('--aleph-identity'),
+  /** Whether this run offers publishing, apart from identity: `--aleph-publishing` in the window's argv where it does (`main/published/gate.ts`). */
+  publishing: process.argv.includes('--aleph-publishing'),
 
   /**
    * Call a data-layer channel. `channel` is validated against the handler

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PublishAccount, PublishedEntry, PublishedList } from '@aleph/shared'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
-import { publishedCalls, usePublishedView } from '../../hooks/usePublished.js'
+import { publishedCalls, publishingAvailable, usePublishedView } from '../../hooks/usePublished.js'
 import { usePublishedList } from '../../hooks/usePublishedList.js'
 import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 import { failureLine as identityFailureLine } from '../../lib/identity-words.js'
@@ -14,7 +14,9 @@ import { TextInput } from '../buttons/TextInput.js'
 import { SettingsEmpty, SettingsGroup, SettingsRow } from './SettingsLayout.js'
 
 // What publishing adds to Settings › Identity (docs/plans/n4-publish.md, 4.12),
-// under "Your devices" where publishing is on: the display name, saved when its
+// under "Your devices" where the published layer is on. The display name shows
+// there, since sharing uses it too; "Publishing" and "Published nodes" only
+// where publishing is offered: the display name, saved when its
 // field is left; "Publishing", how to start, until something is published or
 // an account is made (the handle and instance are facts, in Settings › About,
 // backlog #2299); and "Published nodes", once a node is published, a page at a
@@ -158,8 +160,8 @@ function Groups({ name, accounts, onClose }: { name: string; accounts: readonly 
       <SettingsGroup>
         <NameRow name={name} />
       </SettingsGroup>
-      {list !== null && <StartGroup accounts={accounts} published={list.total} />}
-      {list !== null && list.total > 0 && <NodesGroup list={list} onMore={more} onOpen={open} />}
+      {publishingAvailable() && list !== null && <StartGroup accounts={accounts} published={list.total} />}
+      {publishingAvailable() && list !== null && list.total > 0 && <NodesGroup list={list} onMore={more} onOpen={open} />}
     </>
   )
 }

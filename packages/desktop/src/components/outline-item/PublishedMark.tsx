@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
-import { usePublishedState } from '../../hooks/usePublished.js'
+import { publishingAvailable, usePublishedState } from '../../hooks/usePublished.js'
 import { openPublish } from '../../lib/publish-open.js'
 import { MARK } from '../../lib/published-words.js'
 
@@ -72,7 +72,8 @@ export function usePublishedPresence(fact: MarkFact): MarkPresence | null {
   const onLeft = useCallback(() => {
     setHeld((h) => (h.fact === undefined ? { ...h, shown: null } : h))
   }, [])
-  return current.shown === null ? null : { ...current.shown, onLeft }
+  // A press opens publishing, so there is no mark where publishing isn't offered.
+  return current.shown === null || !publishingAvailable() ? null : { ...current.shown, onLeft }
 }
 
 interface PublishedMarkProps extends MarkPresence {

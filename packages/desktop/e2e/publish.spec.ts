@@ -20,7 +20,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { checkSignedBlock } from '@aleph/identity'
 import { TAGS_BLOCK_ID, present } from '@aleph/shared'
-import { identityOn } from '../electron/main/identity/gate.js'
+import { publishingOn } from '../electron/main/published/gate.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
 import { centreBelow, colourDistance, elementInk, mainColour, oklabLightness, pixelsIn, textInk, type Clip, type Rgb } from './ink.js'
@@ -194,7 +194,7 @@ test.describe('publishing a node', () => {
       await toNotebook(ws.page)
       // The view's first answer comes after the window paints: wait for it before reading the menu.
       await ws.page.waitForTimeout(1_000)
-      expect(await publishingEntries(ws.page)).toEqual(identityOn(appName, {}) ? ['Publish…'] : [])
+      expect(await publishingEntries(ws.page)).toEqual(publishingOn(appName, {}) ? ['Publish…'] : [])
     } finally {
       await ws.close()
     }

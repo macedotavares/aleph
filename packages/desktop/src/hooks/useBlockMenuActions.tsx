@@ -32,7 +32,7 @@ import { openShare } from '../lib/sharing-dialogs.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
 import { openPublish } from '../lib/publish-open.js'
-import { publishedCalls, usePublishedState, usePublishingOn } from './usePublished.js'
+import { publishedCalls, publishingAvailable, usePublishedState, usePublishingOn } from './usePublished.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -102,7 +102,7 @@ export interface BlockMenuActions {
    * Publishing (docs/plans/n4-publish.md, 4.12): "Publish…" on a node that
    * can be published and isn't; "Publish changes…" on a published node whose
    * notes changed since; "Copy public link" and "Unpublish…" on any published
-   * node. None while publishing is off.
+   * node. None where publishing isn't offered.
    */
   onPublish?: (() => void) | undefined
   onPublishChanges?: (() => void) | undefined
@@ -221,7 +221,7 @@ export function useBlockMenuActions(
   const canPin = !protectedBlock && blockId !== PROPERTIES_BLOCK_ID
   // A node that can be published (4.4): no anchor, tag, field's definition or container. The main process
   // refuses the rest as well, a node in the Trash among them. A published node keeps its entries whatever it became.
-  const publishingOn = usePublishingOn()
+  const publishingOn = usePublishingOn() && publishingAvailable()
   const publishedState = usePublishedState(blockId, published)
   const publishable =
     publishingOn &&

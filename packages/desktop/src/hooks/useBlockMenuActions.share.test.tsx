@@ -6,6 +6,7 @@ import { onPublishOpen, type PublishOpen } from '../lib/publish-open.js'
 import { closeSharingDialog } from '../lib/sharing-dialogs.js'
 import { followSharing } from '../services/shared-nodes.js'
 import { identityCalls } from './useIdentity.js'
+import { publishedCalls } from './usePublished.js'
 import { useBlockMenuActions, type BlockMenuOptions } from './useBlockMenuActions.js'
 import { refreshShareState, takesDelete } from './useShareState.js'
 
@@ -48,8 +49,12 @@ afterEach(() => {
 })
 
 /** A window where identity is on (or off, with `{ available: false }`), told at its load that one node is shared, which its reader edits or can only view. */
-async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit') {
+async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit', publishing = false) {
   vi.stubGlobal('aleph', {
+    publishing,
+    publishedState: () =>
+      Promise.resolve({ on: view.available, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], left: 0, progress: null }),
+    onPublishedChanged: () => () => {},
     ...(view.available ? { identity: true } : {}),
     identityState: () => Promise.resolve(view),
     onIdentityChanged: () => () => {},
@@ -60,12 +65,28 @@ async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' =
   })
   followSharing()
   await identityCalls.refresh()
+  await publishedCalls.state()
 }
 
 const share = (id: string, kind: string | null = null, opts: BlockMenuOptions = {}) =>
   renderHook(() => useBlockMenuActions(id, kind, opts)).result.current.share()
 
 describe('where Share… is offered', () => {
+  // Backlog #2347: stage 1's release has identity and no Publish…, while the published layer answers for Share's set-up.
+  it.each([
+    [false, []],
+    [true, ['onPublish']],
+  ] as const)('offers Share… either way, and Publish’s entries only where publishing is offered: %s', async (publishing, entries) => {
+    await identity(READY_VIEW, 'edit', publishing)
+    const node = renderHook(() => useBlockMenuActions(OUTSIDE, null, {})).result.current
+    const published = renderHook(() => useBlockMenuActions(OUTSIDE, null, { published: 'instance.test' })).result.current
+    expect(node.share()).toBeDefined()
+    const offered = (menu: typeof node) =>
+      (['onPublish', 'onPublishChanges', 'onCopyPublicLink', 'onUnpublish'] as const).filter((entry) => menu[entry] !== undefined)
+    expect(offered(node)).toEqual(entries)
+    expect(offered(published)).toEqual(publishing ? ['onCopyPublicLink', 'onUnpublish'] : [])
+  })
+
   it('is offered for a node, and opens the set-up that ends in its window', async () => {
     await identity()
     const run = share(OUTSIDE)

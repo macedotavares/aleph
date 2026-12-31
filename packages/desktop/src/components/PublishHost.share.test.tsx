@@ -106,6 +106,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// Backlog #2347: the toast for a published node moved to the Trash offers Unpublish…, so it is heard only where publishing is offered.
+describe('a published node moved to the Trash', () => {
+  it.each([false, true])('is listened for only where publishing is offered: %s', async (publishing) => {
+    stand({})
+    const heard = vi.fn(() => () => undefined)
+    Object.assign(window.aleph, { publishing, onPublishedLeft: heard })
+    render(<PublishHost />)
+    await settle()
+    expect(heard.mock.calls.length > 0).toBe(publishing)
+  })
+})
+
 describe('a first Share…', () => {
   it('opens the window at once for someone with a handle, and asks nothing', async () => {
     const calls = stand({ accounts: [ACCOUNT] })

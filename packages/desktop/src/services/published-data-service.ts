@@ -52,6 +52,12 @@ export function subscribePublished(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/**
+ * Whether this run offers publishing: every Publish… entry asks this, known from the window's start. It is apart
+ * from the view's `on`, which follows identity and which the Share window's set-up reads too.
+ */
+export const publishingAvailable = (): boolean => ipc.publishingOfferedHere()
+
 /** The view now. */
 export const publishedView = (): PublishedView => view
 

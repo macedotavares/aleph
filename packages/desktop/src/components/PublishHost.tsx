@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { identityCalls, useIdentity } from '../hooks/useIdentity.js'
-import { publishedCalls, usePublishedView } from '../hooks/usePublished.js'
+import { publishedCalls, publishingAvailable, usePublishedView } from '../hooks/usePublished.js'
 import { SHEET_ASK, SHEET_WARNING, failureLine as identityFailureLine } from '../lib/identity-words.js'
 import { openSettingsAt } from '../lib/open-settings.js'
 import { nextStep, targetDomain } from '../lib/publish-checks.js'
@@ -142,7 +142,8 @@ function tellStillPublished({ root, title }: { root: string; title: string }): v
 }
 
 export function PublishHost() {
-  useEffect(() => publishedCalls.onLeft(tellStillPublished), [])
+  // The toast's one action is Unpublish…, so it is said only where publishing is offered.
+  useEffect(() => (publishingAvailable() ? publishedCalls.onLeft(tellStillPublished) : undefined), [])
   const { open, stage, setStage, end, advance } = usePublishFlow()
   // Both views kept current while a step shows: the set-up's key and name, the dialog's signer.
   const identity = useIdentity()

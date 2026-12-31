@@ -34,6 +34,7 @@ import { defaultInstance } from './published/config.js'
 import { startPublished, stopPublished } from './published-ipc.js'
 import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
 import { identityWindowArgs } from './identity/gate.js'
+import { publishingWindowArgs } from './published/gate.js'
 import { systemSignals } from './system-signals.js'
 import { sharingOn } from './sharing/gate.js'
 import { startWritingMode } from './writing-mode.js'
@@ -350,8 +351,8 @@ const WEB_PREFERENCES = {
   nodeIntegration: false,
   sandbox: true,
   backgroundThrottling: !BACKGROUND,
-  // The app clock's offset, which the preload hands the window (./clock-start.ts), and whether identity is on.
-  additionalArguments: [clockOffsetArg(), ...identityWindowArgs(app.getName(), process.env)],
+  // The app clock's offset, which the preload hands the window (./clock-start.ts), and whether identity is on and publishing offered.
+  additionalArguments: [clockOffsetArg(), ...identityWindowArgs(app.getName(), process.env), ...publishingWindowArgs(app.getName(), process.env)],
 }
 
 /** The renderer, at `hash` when given: `capture` is the quick-capture window (W2), `window` a second window (W1). */

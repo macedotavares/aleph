@@ -15,6 +15,7 @@ import {
 import { captureKeyStatus } from '../../lib/ipc.js'
 import { useFeatures } from '../../lib/features.js'
 import { identityAvailable } from '../../hooks/useIdentity.js'
+import { publishingAvailable } from '../../hooks/usePublished.js'
 import { actionOff } from '../../lib/sections.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { Button } from '../buttons/Button.js'
@@ -44,6 +45,8 @@ const focusOnce = (el: HTMLElement | null) => { el?.focus({ preventScroll: true 
 const GROUPS = ACTION_GROUPS.filter((g) => ACTION_CATALOG.some((a) => a.group === g))
 /** The actions that need identity: without it nothing is shared. */
 const SHARING_ACTIONS = new Set(['row.share', 'app.join-shared'])
+/** Publishing's entries, listed only where publishing is offered. */
+const PUBLISH_ACTIONS = new Set(['row.publish', 'row.publish-changes', 'row.copy-public-link', 'row.unpublish'])
 const nameOf = (id: string) => catalogAction(id)?.name ?? id
 /** The line that says `keys` left the action `took`, or null when they left none. */
 const tookFrom = (keys: string | undefined, took: string | null) =>
@@ -69,6 +72,7 @@ export function ShortcutsSection() {
   const features = useFeatures()
   // Sharing's actions are offered where identity is on alone, as the Sharing page is.
   const sharingOn = identityAvailable()
+  const publishingOn = publishingAvailable()
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
@@ -178,7 +182,7 @@ export function ShortcutsSection() {
             ) : undefined
           }
         >
-          {ACTION_CATALOG.filter((a) => a.group === group && a.fixed !== true && !actionOff(a.id, features) && (sharingOn || !SHARING_ACTIONS.has(a.id))).map((a) => {
+          {ACTION_CATALOG.filter((a) => a.group === group && a.fixed !== true && !actionOff(a.id, features) && (sharingOn || !SHARING_ACTIONS.has(a.id)) && (publishingOn || !PUBLISH_ACTIONS.has(a.id))).map((a) => {
             const own = Object.hasOwn(keymap, a.id)
             const keys = effectiveKeys(a.id)
             const recording = recordingId === a.id

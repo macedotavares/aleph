@@ -14,6 +14,7 @@ interface Read {
   stats: { files: number; bytes: number; unused: []; held: null } | null
   published: PublishedView
   location: LocationState
+  publishing: boolean
 }
 const { read, published } = vi.hoisted(() => {
   const published = (on: boolean, accounts: PublishedView['accounts'] = []): PublishedView => ({
@@ -25,7 +26,7 @@ const { read, published } = vi.hoisted(() => {
     left: 0,
     progress: null,
   })
-  const read: Read = { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' } }
+  const read: Read = { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' }, publishing: true }
   return { read, published }
 })
 vi.mock('../../hooks/useWorkspaceDevices.js', () => ({ useWorkspaceDevices: () => read.devices }))
@@ -33,7 +34,7 @@ vi.mock('../../hooks/useWorkspaceSettings.js', () => ({
   useWorkspaceSettings: () => ({ settings: { timeZone: read.timeZone } as WorkspaceSettings, update: () => Promise.resolve() }),
 }))
 vi.mock('../../hooks/useAssetStorageStats.js', () => ({ useAssetStorageStats: () => ({ stats: read.stats, refresh: () => {} }) }))
-vi.mock('../../hooks/usePublished.js', () => ({ usePublishedView: () => read.published }))
+vi.mock('../../hooks/usePublished.js', () => ({ usePublishedView: () => read.published, publishingAvailable: () => read.publishing }))
 vi.mock('../../hooks/useSemanticSearch.js', () => ({ useSemanticStatus: () => null }))
 vi.mock('../../hooks/usePlaceReadings.js', async (actual) => ({
   ...(await actual<typeof import('../../hooks/usePlaceReadings.js')>()),
@@ -47,7 +48,7 @@ const titles = () => [...document.querySelectorAll('.settings-group-title')].map
 
 afterEach(() => {
   cleanup()
-  Object.assign(read, { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' } })
+  Object.assign(read, { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' }, publishing: true })
 })
 
 describe('Settings › About’s facts', () => {
@@ -65,6 +66,15 @@ describe('Settings › About’s facts', () => {
     expect(rows().slice(-2)).toEqual([`Settings${formatKeys('Mod+,')}`, `Select all${formatKeys('Mod+A')}`])
     // Nothing here is changed.
     expect(document.querySelectorAll('button, input, [role="switch"]')).toHaveLength(0)
+  })
+
+  // Backlog #2347: where publishing isn't offered the handle stays, for sharing, under no Publishing title.
+  it('shows the account with no Publishing title where publishing isn’t offered', () => {
+    read.publishing = false
+    read.published = published(true, [{ domain: 'notes.example', handle: 'ana', author: 'a'.repeat(64), registration: 'open' }])
+    render(<AboutFacts />)
+    expect(titles()).not.toContain('Publishing')
+    expect(rows().join('|')).toContain('Handle@ana@notes.example|Instancenotes.example')
   })
 
   it('leaves out what there is nothing to say of: no zone, no account, no reading, or a location the system keeps from Aleph', () => {

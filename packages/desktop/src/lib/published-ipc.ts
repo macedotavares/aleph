@@ -3,6 +3,7 @@
 // method of the same name. The answers are results with a reason, never
 // thrown errors, so a caller reads `ok` and goes on.
 
+import { bridgeOrNone } from './bridge-or-none.js'
 import type {
   InstanceLook,
   PublishAccount,
@@ -15,6 +16,9 @@ import type {
   ResignPlan,
   UnpublishPlan,
 } from '@aleph/shared'
+
+/** Whether this run offers publishing, as the main process handed it to the window at its start: asks nothing. False outside Electron. */
+export const publishingOfferedHere = (): boolean => bridgeOrNone()?.publishing === true
 
 export const publishedState = (): Promise<PublishedView> => window.aleph.publishedState()
 export const publishedLook = (address: string): Promise<PublishingResult<InstanceLook>> => window.aleph.publishedLook(address)
