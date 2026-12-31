@@ -83,6 +83,9 @@
   /* What asks for an edit is not part of the text. */
   .outline-item-add-row,
   .page-view-button,
+  .page-title-adds,
+  .overlay-surface.page-cover-tools,
+  .overlay-surface.page-cover-hint,
   .view-chip,
   .view-chip-clear,
   .hoist-title-tags,

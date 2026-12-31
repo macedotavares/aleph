@@ -220,10 +220,24 @@ for (const { name, node, rows, last } of AS_IT_OPENS) {
       await expect.poll(() => existsSync(late), { timeout: 30_000 }).toBe(true)
 
       const want = await pdfLines(late)
-      // The title heads the first page, and every row is on paper.
-      expect(want.find((line) => line.startsWith('1 ') && !/Change cover|Reposition|Remove/u.test(line))).toContain('Walk the ridge')
+      // The title heads the first page, no button's words are over it (backlog #2272), and every row is on paper.
+      expect(want.find((line) => line.startsWith('1 '))).toContain('Walk the ridge')
+      expect(want.join('\n')).not.toMatch(/Change cover|Reposition|Remove|Add cover|Add icon/u)
       expect(want.join('\n')).toContain(last)
       expect(await pdfLines(early)).toEqual(want)
+
+      // Nor do the buttons reach the paper while they show, as they do with the keyboard's focus on one.
+      if (node.includes(':COVER:')) {
+        await page.getByRole('button', { name: 'Change cover' }).focus()
+        await expect(page.locator('.page-cover-tools')).toHaveCSS('opacity', '1')
+        const held = join(out, 'held.pdf')
+        await exportPage(ws, held)
+        await expect.poll(() => existsSync(held), { timeout: 30_000 }).toBe(true)
+        expect(await pdfLines(held)).toEqual(want)
+        await page.emulateMedia({ media: 'print' })
+        for (const buttons of ['.page-cover-tools', '.page-title-adds']) await expect(page.locator(buttons)).toBeHidden()
+        await expect(page.locator('.page-cover-picture')).toBeVisible()
+      }
     } finally {
       await ws.close()
       rmSync(out, { recursive: true, force: true })
