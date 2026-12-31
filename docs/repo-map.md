@@ -23,7 +23,7 @@ Showing 50 of 1317, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
 - `Block` (interface) packages/shared/src/types/block.ts, 41 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 41 files
-- `newBlockId` (function) packages/shared/src/block-id.ts, 36 files
+- `newBlockId` (function) packages/shared/src/block-id.ts, 37 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 32 files
@@ -230,11 +230,11 @@ Showing 60 of 2608, most imported first.
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
+- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 13 files
-- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files

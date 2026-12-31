@@ -392,6 +392,75 @@ function arriveCopy(old: readonly string[]): void {
   insertTaken(db, { root: idOf(TRIP), tables })
 }
 
+describe('a row of another shared node that names the node', () => {
+  const GUIDE = '019b5a10-0000-7000-8000-00000000b006'
+
+  /** Holidays shared too, with Trip plan listed in it, and a row in it whose text, field, search and trail name rows of Trip plan. */
+  function shareHolidays(): { search: string; trail: string } {
+    createBlock(ctx, `Read of [[id:${FERRY}][Book the ferry]]`, null, HOLIDAYS, 'a9', { id: GUIDE })
+    addPropertyValue(ctx, { id: fieldRowId(GUIDE, price), blockId: GUIDE, propertyId: price }, 'Book the ferry', FERRY)
+    const [search, trail] = [searchNaming(FERRY), trailTo(FERRY)]
+    db.prepare('UPDATE placements SET parent_id = ? WHERE block_id IN (?, ?)').run(GUIDE, search, trail)
+    moveHomeToShared(ctx, HOLIDAYS, { ...THEIRS, room: 'ef'.repeat(32) })
+    expect(sharedOf(HOLIDAYS)).toEqual(expect.arrayContaining([GUIDE, search, trail]))
+    return { search, trail }
+  }
+
+  /** What Holidays' rows say, as everyone in it reads them. */
+  function expectAsItWas({ search, trail }: { search: string; trail: string }): void {
+    expect(contentOf(GUIDE)).toBe(`Read of [[id:${FERRY}][Book the ferry]]`)
+    expect(db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(search)).toContain(FERRY)
+    expect(db.prepare('SELECT to_id FROM block_trails WHERE block_id = ?').pluck().get(trail)).toBe(FERRY)
+    // The node is gone here, so the field holds the line that names it, in a block of Holidays'.
+    const value = db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().get(fieldRowId(GUIDE, price)) as string
+    expect(contentOf(value)).toBe(`[[id:${FERRY}]]`)
+    expect(sharedOf(HOLIDAYS)).toContain(value)
+  }
+
+  it('stays as it is when the person keeps a copy, which is filed in their Library when Trip plan stood there alone', () => {
+    const named = shareHolidays()
+    keep()
+    expectAsItWas(named)
+    expect(placesOf(idOf(TRIP))).toEqual([LIBRARY_BLOCK_ID])
+    expect(sharedOf(HOLIDAYS)).not.toContain(idOf(TRIP))
+    expect(contentOf(idOf(FERRY))).toBe('Book the ferry')
+  })
+
+  it('stays as it is when nothing is kept', () => {
+    const named = shareHolidays()
+    db.transaction(() => {
+      asSharing(db, () => {
+        dropSharedNode(ctx, TRIP)
+      })
+    })()
+    expect(contentOf(FERRY)).toBeUndefined()
+    expectAsItWas(named)
+  })
+
+  it('leaves files that a full load reads the field from again', () => {
+    const named = shareHolidays()
+    keep()
+    const { files } = renderFolder(db)
+    const again = mkdtempSync(join(tmpdir(), 'aleph-kept-copy-load-'))
+    const loaded = openDatabase(again)
+    try {
+      loadWorkspace(loaded, joinFolder(files).text, { zone: ZONE })
+      const value = loaded
+        .prepare(
+          'SELECT b.content FROM block_property_values v JOIN block_properties p ON p.id = v.property_id JOIN blocks b ON b.id = v.ref_block_id WHERE p.block_id = ?',
+        )
+        .pluck()
+        .get(GUIDE)
+      expect(value).toBe(`[[id:${FERRY}]]`)
+      expect(loaded.prepare('SELECT 1 FROM blocks WHERE id = ?').get(FERRY)).toBeUndefined()
+    } finally {
+      loaded.close()
+      rmSync(again, { recursive: true, force: true })
+    }
+    expectAsItWas(named)
+  })
+})
+
 describe('dropSharedNode', () => {
   it('leaves no row of the node, and touches no row outside it', () => {
     const old = sharedOf(TRIP)
