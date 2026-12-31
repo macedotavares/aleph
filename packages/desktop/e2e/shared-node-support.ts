@@ -13,6 +13,7 @@ import { present } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 import { startScratchInstance, type ScratchOptions } from '../test-support/scratch-instance.js'
+import { textInk } from './ink.js'
 import { editorOf, rowOf } from './rows.js'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
@@ -294,13 +295,15 @@ export interface PairOptions {
   /** What each copy's workspace holds as it starts: Ana's needs "Trip plan", which she shares. */
   anaTree?: string
   beaTree?: string
+  /** A handle Bea takes before she joins, so that what Ana shares with her again reaches her inbox. */
+  beaHandle?: string
 }
 
 /**
  * The relay and two copies: Ana's holds "Trip plan" and shares it, Bea's, with no handle, joins it from the link. Ana's window shows
  * her Notebook with the node unfolded, Bea's the node as its page, every shared row bound in both.
  */
-export async function sharedPair({ delayMs = 0, checkChanges = true, anaTree = ANA_TREE, beaTree = BEA_TREE }: PairOptions = {}): Promise<Pair> {
+export async function sharedPair({ delayMs = 0, checkChanges = true, anaTree = ANA_TREE, beaTree = BEA_TREE, beaHandle }: PairOptions = {}): Promise<Pair> {
   const relay = await startRelay({ delayMs })
   const opened: Workspace[] = []
   const close = async () => {
@@ -319,6 +322,7 @@ export async function sharedPair({ delayMs = 0, checkChanges = true, anaTree = A
     const wa = await launch(anaTree)
     const wb = await launch(beaTree)
     await takeHandle(wa.page, relay, 'ana')
+    if (beaHandle !== undefined) await takeHandle(wb.page, relay, beaHandle)
     const link = await shareTrip(wa.page)
     await closeShare(wa.page)
     await joinTrip(wb.page, link)
@@ -352,6 +356,29 @@ export async function withPair(body: (pair: Pair) => Promise<void>, options?: Pa
   } finally {
     await pair.close()
   }
+}
+
+// ---- what a window draws ---------------------------------------------------------
+
+/** The window in `theme`, its colours settled. */
+export async function setTheme(page: Page, theme: string): Promise<void> {
+  await page.evaluate((t) => {
+    document.documentElement.setAttribute('data-theme', t)
+  }, theme)
+  await page.waitForTimeout(250)
+}
+
+/**
+ * The toast saying `words`: its pill's height, and how far below the pill's middle the ink of its first `capital`
+ * stands, read from pixels once its rise is over.
+ */
+export async function toastLayout(page: Page, words: string, capital: string): Promise<{ height: number; off: number }> {
+  const pill = page.locator('.toast', { hasText: words })
+  await expect(pill).toBeVisible()
+  await page.waitForTimeout(300)
+  const box = present(await pill.boundingBox())
+  const ink = await textInk(page, pill, capital)
+  return { height: box.height, off: (ink.top + ink.bottom) / 2 - (box.y + box.height / 2) }
 }
 
 // ---- rows ------------------------------------------------------------------------

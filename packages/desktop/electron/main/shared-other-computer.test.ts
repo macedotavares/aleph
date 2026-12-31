@@ -477,10 +477,11 @@ describe('a node its owner stops sharing on one computer while another runs', ()
 
 describe('a node someone else shared, which ends for the person while two of their computers run', () => {
   /** Ana's two computers holding Bea's trip plan, joined on the desktop by a link and followed by the laptop, each with its document. */
-  async function joinedOnBoth(): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string }> {
+  async function joinedOnBoth(prepare: (owner: Member) => void = () => {}): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string }> {
     const { desktop, laptop } = await twoComputers(true, EMPTY_WORKSPACE + heading(3, 'Notes', NOTES))
     const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
     others.push(b)
+    prepare(b)
     expect(await b.service.share(TRIP)).toEqual({ ok: true })
     await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
     const invited = await b.service.invite(TRIP)
@@ -543,12 +544,39 @@ describe('a node someone else shared, which ends for the person while two of the
     }
   }, 120_000)
 
+  // A join places each list entry the document marks `r` whose block the person holds (`placeLinks`), and each computer
+  // gives that place an id of its own, so the places the two copies make from it have ids that differ too. The
+  // workspace's document keeps a place by its block, so the two still read as one. The owner here lists their "Notes"
+  // under the id Ana's own "Notes" has: a line to a node of hers in a node she can't place one into herself.
+  it('holds a node of her own that the node lists under the copy’s row once, where each computer’s join placed it', async () => {
+    const { desktop, laptop, b, room } = await joinedOnBoth((owner) => {
+      createPlacement(owner.ctx, NOTES, FERRY, positionAfterLast(owner.db, FERRY))
+    })
+    const placeOn = (one: Computer): unknown =>
+      ctxOf(one).db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(NOTES, FERRY)
+    for (const one of [desktop, laptop]) await until('her join placed her node in the shared node', () => placeOn(one) !== undefined)
+    expect(placeOn(desktop)).not.toBe(placeOn(laptop))
+    const ferry = copyIdOf(room, 1, FERRY)
+    present(sync).up = false
+    expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+    for (const one of [desktop, laptop]) await until('each made the copy apart', () => text(one, ferry) === 'Book the ferry' && sharedLeft(one) === 0)
+    for (const one of [desktop, laptop]) expect(under(one, ferry)).toEqual(['Notes for the trip'])
+    present(sync).up = true
+    // Each takes the other's log, past the folder's next polls.
+    await new Promise((done) => setTimeout(done, 12_000))
+    for (const one of [desktop, laptop]) {
+      expect(under(one, ferry)).toEqual(['Notes for the trip'])
+      expect(parents(one, NOTES).filter((parent) => parent === ferry)).toEqual([ferry])
+      expect(one.notes).toEqual([])
+    }
+  }, 120_000)
+
   it('left on one computer, makes the copy on both and tells her on neither', async () => {
     const { desktop, laptop, room } = await joinedOnBoth()
     const id = (old: string): string => copyIdOf(room, 1, old)
     // The folder's sync is held back, so the laptop learns of it from the relay's leave.
     present(sync).up = false
-    expect(await desktop.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(await desktop.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP, copy: id(TRIP) })
     await until('the laptop made the copy', () => text(laptop, id(TRIP)) === 'Trip plan' && sharedLeft(laptop) === 0 && laptop.service.peek(TRIP) === null)
     expect((await desktop.service.state()).ended).toEqual([])
     expect((await laptop.service.state()).ended).toEqual([])

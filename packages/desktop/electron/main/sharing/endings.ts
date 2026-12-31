@@ -104,6 +104,12 @@ interface Ending {
   tell: boolean
 }
 
+/** The id the copy of the node `id` takes for `me`, where the room's log names the stay that ended (`stayOf`); null where it names none. */
+function copyFor({ room, controls, holds }: Pick<Ending, 'room' | 'controls' | 'holds'>, me: PublicKeyHex, id: string): string | null {
+  const stay = stayOf(controls, me, holds)
+  return stay === null ? null : copyIdOf(room, stay, id)
+}
+
 const refused = (reason: NetworkFailure): NetworkAnswer => ({ ok: false, reason })
 
 const inNode = (node: LiveNode, person: PublicKeyHex): boolean => membersNow(node).some((member) => member.person === person)
@@ -249,9 +255,7 @@ export class Endings {
     const dir = this.host.indexDir()
     const { room, controls, holds, owner, ownerName } = ending
     if (dir === null || choseToLeave(controls, me, holds)) return
-    const stay = stayOf(controls, me, holds)
-    const copy = stay === null ? null : copyIdOf(room, stay, id)
-    addNotice(dir, { node: id, title, owner, copy, ...(ownerName === null ? {} : { ownerName }) })
+    addNotice(dir, { node: id, title, owner, copy: copyFor({ room, controls, holds }, me, id), ...(ownerName === null ? {} : { ownerName }) })
   }
 
   /** The copy of a node marked `ended` whose document is kept in `dir` while it doesn't run, made from its state and its document. */
@@ -356,7 +360,10 @@ export class Endings {
     return { ok: true, node: id }
   }
 
-  /** This person leaves the node: the leave is signed and kept for the relay, and they keep a copy as any ending gives one, untold. */
+  /**
+   * This person leaves the node: the leave is signed and kept for the relay, and they keep a copy as any ending gives
+   * one, untold. The answer names that copy, for the window that asked to go to.
+   */
   private async leave(id: string): Promise<NetworkAnswer> {
     const node = this.host.nodes().get(id)
     if (node?.state.stage !== 'open') return refused('not-found')
@@ -369,7 +376,16 @@ export class Endings {
       this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
     }
     await this.once(id, () => this.endLive(node, false))
-    return { ok: true, node: id }
+    return { ok: true, node: id, copy: this.keptCopy(node) }
+  }
+
+  /** The id of the copy this person keeps of `node` after its ending ran, or null where the index holds none. */
+  private keptCopy(node: LiveNode): string | null {
+    const ctx = this.host.ctx()
+    const { state, host } = node
+    const holds = (control: RoomControl): boolean => controlOf(control, state.room, host.removals()).ok
+    const copy = copyFor({ room: state.room, controls: state.controls, holds }, host.actor.person, node.id)
+    return ctx !== null && copy !== null && holdsBlock(ctx.db, copy) ? copy : null
   }
 
   /**

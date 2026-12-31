@@ -180,6 +180,29 @@ describe('someone a node is shared with', () => {
     ])
   })
 
+  it.each([
+    ['the node’s page goes to the copy the leave kept', [NODE], 'ab000000-0000-4000-a000-000000000002', [['ab000000-0000-4000-a000-000000000002', 'link']], []],
+    [
+      'a row’s page in it goes to that copy',
+      [NODE, 'ab000000-0000-4000-a000-000000000003'],
+      'ab000000-0000-4000-a000-000000000002',
+      [['ab000000-0000-4000-a000-000000000002', 'link']],
+      [],
+    ],
+    ['the node’s page goes to Network where nothing was kept', [NODE], null, [], [['network']]],
+    ['another page stays', ['ab000000-0000-4000-a000-000000000004'], 'ab000000-0000-4000-a000-000000000002', [], []],
+  ])('as they leave, %s', async (_name, hoistStack, copy, jumps, sections) => {
+    page.view = { type: 'block', rootId: hoistStack[0], blockId: hoistStack.at(-1), hoistStack, pathFrom: 0 }
+    const fake = await shared(BEA_PERSON, shareTrip)
+    fake.copy = copy
+    await press('Leave…')
+    await press('Leave')
+    expect(jumpToBlock.mock.calls).toEqual(jumps)
+    expect(navigateToSection.mock.calls).toEqual(sections)
+    page.view = { type: 'section', section: 'home' }
+    leavingByChoice(NODE, false)
+  })
+
   it('is not asked when they delete it: the refusal stays theirs to read', async () => {
     const fake = await shared(BEA_PERSON)
     expect(deleteGoesOn(refusal, NODE)).toBe(false)

@@ -4,11 +4,15 @@
 // her instance shows it within seconds (docs/formats/instance-api.md, Waiting for a change); and Cai, with nothing set up, joins by an
 // invitation link with a name alone, then takes his handle with his first Share…; and Network says when a person's own
 // instance can't be reached to read what was shared with them. Each test starts an instance that gives handles, keeps the inboxes and runs the
-// relay, and its copies (`network-support.ts`), and stops them after. Every name is invented.
+// relay, and its copies (`network-support.ts`), and stops them after. Then what Bea keeps and is told once a node shared by
+// handle ends for her (docs/plans/kept-copy.md, backlog #2345): a copy of her own where she placed it or wrote in it, a notice
+// held until she answers, also one for an ending while her Aleph was quit, and nothing where she only opened it; and a node
+// shared with her again arrives as a new share beside the copy (backlog #2346). Every name is invented.
 
 import { expect, test } from '@playwright/test'
+import type { Locator, Page } from 'playwright'
 import { present, type HandleAnswer } from '@aleph/shared'
-import { NARROW, buttonOf, countOf, dialogOf, firstShare, group, member, squeezedRows, widen, withStand } from './network-support.js'
+import { NARROW, buttonOf, countOf, dialogOf, firstShare, group, member, squeezedRows, widen, withStand, type Stand } from './network-support.js'
 import {
   ANA,
   ANA_TREE,
@@ -27,14 +31,164 @@ import {
   joined,
   keepClipboard,
   makeIdentity,
-  rowEditor,
   rowText,
+  setTheme,
   shareTrip,
   showTrip,
+  toastLayout,
   tripRow,
   typeAt,
 } from './shared-node-support.js'
-import { gotoSection } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
+import { gotoSection, workspaceText, type Workspace } from './workspace.js'
+
+/** Bea's own "Garden jobs", which her Notebook holds as it starts. */
+const GARDEN = '7b000000-0000-4000-8000-000000000001'
+const ENDED = 'Trip plan is no longer shared with you.'
+const ENDED_WITH_COPY = `${ENDED} Your copy is now your own node.`
+
+/**
+ * Two copies of the app whose people hold handles on the instance, whose relay opens rooms only for keys that hold one
+ * (`ALEPH_RELAY_OPEN=listed`): Ana shares "Trip plan" with Bea by hers, and Bea accepts it in Network, which leaves her
+ * on the node's page with every row bound and no place of it in her outline.
+ */
+async function sharedByHandle({ open }: Stand): Promise<{ anas: Workspace; beas: Workspace }> {
+  const anas = await open(ANA_TREE)
+  const beas = await open(BEA_TREE)
+  const [a, b] = [anas.page, beas.page]
+  await makeIdentity(a)
+  await makeIdentity(b)
+  await gotoSection(b, 'Notebook')
+  await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
+  await closeShare(b)
+  await showTrip(a)
+  await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+  await shareWithBea(a)
+  await gotoSection(b, 'Network')
+  await group(b, 'Requests').getByRole('button', { name: 'Accept', exact: true }).click({ timeout: 60_000 })
+  await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
+  await bound(b)
+  await bound(a)
+  return { anas, beas }
+}
+
+/**
+ * The test's key store starts each run locked, where the Mac's Keychain opens itself, and nothing is read of sharing
+ * until it opens. Unlocked by the bridge, so that no key and no press reaches the window, either of which would answer
+ * a notice.
+ */
+async function unlock(page: Page): Promise<void> {
+  const unlocked = await page.evaluate(
+    (passphrase) => (Reflect.get(globalThis, 'aleph') as { identityUnlock(p: string): Promise<unknown> }).identityUnlock(passphrase),
+    PASSPHRASE,
+  )
+  expect(unlocked).toMatchObject({ ok: true })
+}
+
+/** In Ana's open Share window, names Bea by her handle and presses Share, which closes it. */
+async function shareWithBea(a: Page): Promise<void> {
+  const field = dialogOf(a).getByLabel('Share with', { exact: true })
+  await field.fill('@bea')
+  await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
+  await field.press('Enter')
+  await buttonOf(a, 'Share').click()
+  await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
+}
+
+/** Ana opens the node's Share window from its row. */
+async function openShareWindow(a: Page): Promise<void> {
+  await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
+  await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+  await expect(dialogOf(a).locator('.confirm-title')).toHaveText('Share Trip plan')
+}
+
+/** Ana takes Bea out by the button on her line, which leaves the Share window open. */
+async function removeBea(a: Page): Promise<void> {
+  await openShareWindow(a)
+  await member(a, BEA)
+    .getByRole('button', { name: `Remove ${BEA}` })
+    .click()
+  await buttonOf(a, 'Remove').click()
+  await expect(a.getByText(`Removed ${BEA} from Trip plan`)).toBeVisible({ timeout: 15_000 })
+}
+
+/** The row of the page that reads `text`, which in a copy is under an id of its own. */
+const reading = (page: Page, text: string): Locator => page.locator(`${MAIN} .block-editor-input`).filter({ hasText: new RegExp(`^${text}$`) })
+
+/** The page is Bea's copy, an ordinary node of hers: titled as the node was, with no line under its title, and `ferry` hers to type in. */
+async function onTheCopy(page: Page, ferry: string): Promise<void> {
+  await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 15_000 })
+  await expect(page.locator(`${MAIN} .shared-page-line`)).toHaveCount(0)
+  await expect(reading(page, ferry)).toHaveAttribute('contenteditable', 'true')
+  expect(await reading(page, ferry).getAttribute('data-block-id')).not.toBe(FERRY)
+}
+
+/** From the node's title, Bea places it in her "Garden jobs" with Move to…. */
+async function placeInGarden(b: Page): Promise<void> {
+  await b.locator(`${MAIN} .hoist-title`).click({ button: 'right' })
+  await b.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
+  await expect(b.locator('.picker-search')).toBeFocused()
+  await b.keyboard.type('Garden')
+  await expect(b.locator('.picker-item .suggestion-row-title')).toHaveText(['Garden jobs'])
+  await b.keyboard.press('Enter')
+  // The toast offers to show the place, so it holds until answered: sent away here, or a later notice waits behind it.
+  const placed = b.locator('.toast', { hasText: 'Placed in Garden jobs' })
+  await expect(placed).toBeVisible()
+  await b.keyboard.press('Escape')
+  await expect(placed).toHaveCount(0)
+}
+
+/** Bea's Notebook with "Garden jobs" unfolded: the rows under it that read "Trip plan". */
+async function underGarden(b: Page): Promise<Locator> {
+  await gotoSection(b, 'Notebook')
+  const garden = b.locator(`${MAIN} .outline-item-row[data-row-block-id="${GARDEN}"]`).first()
+  await garden.waitFor()
+  const rows = b.locator(`${MAIN} .outline-item-row[data-parent-block-id="${GARDEN}"]`).filter({ hasText: 'Trip plan' })
+  if ((await rows.count()) === 0) await garden.locator('.outline-item-toggle').first().click()
+  return rows
+}
+
+/**
+ * Bea placed the node in "Garden jobs" and was taken out, so she keeps a copy there, which `trashed` sends to the Trash.
+ * Ana then shares the node with her again: it waits for her beside With me's other nodes, since she knows Ana now, and
+ * its button opens the node's page, with its own ids, while the copy stays where she left it (backlog #2346).
+ */
+async function sharedAgain(stand: Stand, trashed: boolean): Promise<void> {
+  const { anas, beas } = await sharedByHandle(stand)
+  const [a, b] = [anas.page, beas.page]
+  await placeInGarden(b)
+  // Back on the Notebook's own page, so their window is on no page of the node as they are taken out.
+  await b.locator(`${MAIN} .breadcrumb-bar .crumb`).first().click()
+  await expect(b.locator(`${MAIN} .hoist-title`)).toHaveCount(0)
+  await removeBea(a)
+  const told = b.locator('.toast', { hasText: ENDED_WITH_COPY })
+  await expect(told).toBeVisible({ timeout: 30_000 })
+  await b.keyboard.press('Escape')
+  await expect(told).toHaveCount(0)
+  const copy = await underGarden(b)
+  await expect(copy).toHaveCount(1)
+  const copyId = present(await copy.getAttribute('data-row-block-id'))
+  expect(copyId).not.toBe(TRIP)
+  if (trashed) {
+    await copy.locator('.block-editor-input').first().click({ button: 'right' })
+    await b.locator('.block-context-menu').getByText('Delete block', { exact: true }).click()
+    await expect(copy).toHaveCount(0)
+  }
+
+  await shareWithBea(a)
+  await gotoSection(b, 'Network')
+  const waiting = group(b, 'With me').locator('.network-request', { hasText: 'Trip plan' })
+  await waiting.getByRole('button', { name: 'Open', exact: true }).click({ timeout: 60_000 })
+  await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
+  await bound(b)
+  await expect(b.locator(`${MAIN} .shared-page-line`)).toContainText(`${ANA} · can edit`)
+
+  if (trashed) {
+    await gotoSection(b, 'Trash')
+    await expect(b.locator(`${MAIN} .outline-item-row[data-row-block-id="${copyId}"]`)).toHaveCount(1)
+    await expect(await underGarden(b)).toHaveCount(0)
+  } else await expect(await underGarden(b)).toHaveAttribute('data-row-block-id', copyId)
+}
 
 test.describe('sharing with a person', () => {
   test.describe.configure({ timeout: 300_000 })
@@ -168,44 +322,22 @@ test.describe('sharing with a person', () => {
     })
   })
 
-  test('Bea, taken out of a node shared by handle while she looks at another page, is told so until she answers, and her copy names Ana', async () => {
-    await withStand(async ({ open }) => {
-      const { page: a } = await open(ANA_TREE)
-      const { page: b } = await open(BEA_TREE)
-      await makeIdentity(a)
-      await makeIdentity(b)
-      // Both hold a handle on the instance, whose relay opens rooms only for keys that hold one (`ALEPH_RELAY_OPEN=listed`).
-      await gotoSection(b, 'Notebook')
-      await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
-      await closeShare(b)
-      await showTrip(a)
-      await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
-      const field = dialogOf(a).getByLabel('Share with', { exact: true })
-      await field.fill('@bea')
-      await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
-      await field.press('Enter')
-      await buttonOf(a, 'Share').click()
-      await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
-      await gotoSection(b, 'Network')
-      await group(b, 'Requests').getByRole('button', { name: 'Accept', exact: true }).click({ timeout: 60_000 })
-      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
-      await bound(b)
-      await bound(a)
+  test('Bea, taken out of a node shared by handle while she looks at another page, is told so until she answers, and Open shows the copy she keeps', async () => {
+    await withStand(async (stand) => {
+      const { anas, beas } = await sharedByHandle(stand)
+      const [a, b] = [anas.page, beas.page]
+      // She writes in it, so she keeps a copy of her own.
+      await typeAt(b, FERRY, 'Book the ferry'.length, ' on Friday')
+      await expect.poll(() => rowText(a, FERRY)).toBe('Book the ferry on Friday')
 
       // Bea looks at a page of her own, and Ana takes her out.
       await gotoSection(b, 'Notebook')
-      await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
-      await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
-      await member(a, BEA)
-        .getByRole('button', { name: `Remove ${BEA}` })
-        .click()
-      await buttonOf(a, 'Remove').click()
-      await expect(a.getByText(`Removed ${BEA} from Trip plan`)).toBeVisible({ timeout: 15_000 })
+      await removeBea(a)
       const removed = Date.now()
       await closeShare(a)
 
       // Her window says so within seconds, and goes on saying it past a toast's three seconds, until she answers it.
-      const told = b.locator('.toast', { hasText: 'Trip plan is no longer shared with you. Your copy stays as it is now.' })
+      const told = b.locator('.toast', { hasText: ENDED_WITH_COPY })
       await expect(told).toBeVisible({ timeout: 15_000 })
       console.log(`[removed] Bea's window said so ${String(Date.now() - removed)} ms after Ana's did`)
       await b.waitForTimeout(6000)
@@ -213,11 +345,88 @@ test.describe('sharing with a person', () => {
       await told.getByRole('button', { name: 'Open', exact: true }).click()
       await expect(told).toHaveCount(0, { timeout: 5000 })
 
-      // Open shows her copy, which names Ana under its title and takes no typing.
-      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 15_000 })
-      await expect(b.locator(`${MAIN} .shared-page-line`)).toHaveText(`${ANA} · No longer shared`)
-      await expect(b.locator(MAIN).getByText('Book the ferry', { exact: true })).toBeVisible()
-      await expect(rowEditor(b, FERRY)).toHaveAttribute('contenteditable', 'false')
+      // Open shows her copy, which names nobody under its title and takes her typing.
+      await onTheCopy(b, 'Book the ferry on Friday')
+      await reading(b, 'Book the ferry on Friday').click()
+      await b.keyboard.press(lineEndKey)
+      await b.keyboard.type(' early')
+      await expect(reading(b, 'Book the ferry on Friday early')).toHaveCount(1)
+      await expect.poll(() => rowText(a, FERRY)).toBe('Book the ferry on Friday')
+    })
+  })
+
+  test('Bea, taken out while her Aleph was quit, is told at its start, again at the next until she answers', async () => {
+    await withStand(async (stand) => {
+      const { anas, beas } = await sharedByHandle(stand)
+      const a = anas.page
+      await typeAt(beas.page, FERRY, 'Book the ferry'.length, ' on Friday')
+      await expect.poll(() => rowText(a, FERRY)).toBe('Book the ferry on Friday')
+
+      let b = await beas.relaunch(async () => {
+        await removeBea(a)
+        await closeShare(a)
+      })
+      await unlock(b)
+      await expect(b.locator('.toast', { hasText: ENDED_WITH_COPY })).toBeVisible({ timeout: 30_000 })
+
+      // Quit with the notice unanswered, it is there at the next start too.
+      b = await beas.relaunch()
+      await unlock(b)
+      const told = b.locator('.toast', { hasText: ENDED_WITH_COPY })
+      await expect(told).toBeVisible({ timeout: 15_000 })
+      await told.getByRole('button', { name: 'Open', exact: true }).click()
+      await onTheCopy(b, 'Book the ferry on Friday')
+    })
+  })
+
+  test('Bea, who only opened it, keeps nothing when Ana stops sharing it, and is told with no button', async () => {
+    await withStand(async (stand) => {
+      const { anas, beas } = await sharedByHandle(stand)
+      const [a, b] = [anas.page, beas.page]
+      await openShareWindow(a)
+      await dialogOf(a).getByRole('button', { name: 'Stop sharing…' }).click()
+      await dialogOf(a).getByRole('button', { name: 'Stop sharing', exact: true }).click()
+
+      // Ana's "Stopped sharing" toast is a plain one, which the notice with no button is measured against.
+      const plain: Array<{ height: number; off: number }> = []
+      for (const theme of ['light', 'dark']) {
+        await setTheme(a, theme)
+        plain.push(await toastLayout(a, 'Stopped sharing Trip plan', 'S'))
+      }
+      const told = b.locator('.toast', { hasText: ENDED })
+      await expect(told).toHaveText(ENDED, { timeout: 30_000 })
+      await expect(told.locator('button')).toHaveCount(0)
+      for (const [i, theme] of ['light', 'dark'].entries()) {
+        await setTheme(b, theme)
+        const pill = await toastLayout(b, ENDED, 'T')
+        const other = present(plain[i])
+        console.log(
+          `[ink] ${theme}: the notice with no button, its line ${pill.off.toFixed(2)} px off its pill's middle, ${String(pill.height)} px high; a plain toast ${other.off.toFixed(2)} px, ${String(other.height)} px high`,
+        )
+        expect(pill.height).toBe(other.height)
+        expect(Math.abs(pill.off), `the line against its pill, ${theme}: ${pill.off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+        expect(Math.abs(other.off), `a plain toast's line against its pill, ${theme}: ${other.off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+      }
+      await setTheme(b, 'light')
+
+      // Her page of the node goes to Network, which no longer lists it, and her Library holds no node of that name.
+      await expect(group(b, 'With me')).toBeVisible()
+      await expect(group(b, 'With me')).not.toContainText('Trip plan')
+      await gotoSection(b, 'Library')
+      await expect(b.locator(`${MAIN} .outline-item-row`, { hasText: 'Trip plan' })).toHaveCount(0)
+      expect(workspaceText(beas.dir)).not.toContain('Trip plan')
+    })
+  })
+
+  test('Bea, shared with again, opens the node beside the copy she keeps in her outline', async () => {
+    await withStand(async (stand) => {
+      await sharedAgain(stand, false)
+    })
+  })
+
+  test('Bea, shared with again, opens the node while the copy she keeps is in her Trash', async () => {
+    await withStand(async (stand) => {
+      await sharedAgain(stand, true)
     })
   })
 

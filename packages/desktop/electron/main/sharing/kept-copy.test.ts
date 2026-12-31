@@ -145,9 +145,16 @@ describe('Bea leaves the trip plan', () => {
     const { a, b } = await trio(scene)
     const room = live(a).room
     const { parent } = placeOf(b)
-    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP, copy: copyIdOf(room, BEA_STAY, TRIP) })
     await expectCopy(b, room, BEA_STAY, parent)
     expect((await b.service.state()).ended).toEqual([])
+  })
+
+  it('answers with no copy where she only opened it, so nothing is kept to go to', async () => {
+    const { b } = await trio(scene)
+    HANDLERS['remove_placement']?.(b.ctx, { placementId: placeOf(b).id })
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP, copy: null })
+    expect(keptCopyOf(b)).toBeNull()
   })
 })
 
@@ -300,7 +307,7 @@ describe('Bea’s other computer, which holds the folder’s files and no docume
     const { a, b } = await trio(scene)
     const room = live(a).room
     const d = desktopOf(b)
-    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP, copy: copyIdOf(room, BEA_STAY, TRIP) })
     const laptops = await expectCopy(b, room, BEA_STAY, null)
     await until('the relay took her leave', async () => (await b.service.owed()) === 0)
     await d.service.settle()

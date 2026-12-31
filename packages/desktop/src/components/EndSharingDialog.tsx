@@ -10,8 +10,8 @@ import { useEndSharing } from '../hooks/useEndSharing.js'
 import type { EndingAsked } from '../lib/sharing-dialogs.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 
-export function EndSharingDialog({ asked, onClose }: { asked: EndingAsked; onClose: () => void }) {
-  const ending = useEndSharing(asked, onClose)
+export function EndSharingDialog({ asked, onClose, onLeft }: { asked: EndingAsked; onClose: () => void; onLeft: (copy: string | null) => void }) {
+  const ending = useEndSharing(asked, onClose, onLeft)
   if (ending === null) return null
   const { words, busy } = ending
   return (

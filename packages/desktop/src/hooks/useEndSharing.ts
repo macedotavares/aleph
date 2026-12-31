@@ -32,8 +32,8 @@ export interface EndSharing {
   back: () => void
 }
 
-/** Null for a node that isn't shared as the question opens. */
-export function useEndSharing(asked: EndingAsked, onClose: () => void): EndSharing | null {
+/** Null for a node that isn't shared as the question opens. `onLeft` hears a leave that happened, with the copy this person keeps. */
+export function useEndSharing(asked: EndingAsked, onClose: () => void, onLeft: (copy: string | null) => void): EndSharing | null {
   // Read once, as the question opens: the node goes from the store as the answer lands.
   const [details] = useState<SharedNodeDetails | undefined>(() => windowSharedNodes().detailsOf(asked.node))
   const [busy, setBusy] = useState(false)
@@ -66,6 +66,7 @@ export function useEndSharing(asked: EndingAsked, onClose: () => void): EndShari
         asked.node,
       )
     showToast(words.done)
+    if (asked.how === 'leave') onLeft(answer.copy ?? null)
     if (asked.how === 'delete') asked.done?.()
     if (asked.how === 'remove') showShare(asked.node)
     else onClose()

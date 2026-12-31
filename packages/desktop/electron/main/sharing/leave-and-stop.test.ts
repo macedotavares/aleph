@@ -57,7 +57,7 @@ describe('Bea leaves the trip plan', () => {
   it('keeps a copy of her own, tells the room with a leave her computer signed, and Ana’s Aleph starts a new key', async () => {
     const { a, b, c } = await trio(scene)
     const room = live(a).room
-    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toMatchObject({ ok: true, node: TRIP })
     // Her side: at once, whatever the relay does.
     expect(keeps(b)).toBe(true)
     expect(existsSync(nodeDir(b.indexDir, TRIP))).toBe(false)
@@ -89,7 +89,7 @@ describe('Bea leaves the trip plan', () => {
   it('offline: the copy is kept at once, and the leave reaches the room after a start in between', async () => {
     const { a, b } = await trio(scene)
     b.offline()
-    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toMatchObject({ ok: true, node: TRIP })
     expect(keeps(b)).toBe(true)
     expect(membersOf(a)).toBe(3)
     b.online()
@@ -110,7 +110,7 @@ describe('Bea leaves the trip plan', () => {
     // Bea hasn't heard it. Her leave gives up grant 1, and Ana's grant 3 names grant 1 as the one it changes.
     const changed = controlsOf(scene, room).find((doc) => doc['purpose'] === 'member-grant' && doc['subject'] === bea.key && doc['changes'] !== undefined)
     expect(changed).toMatchObject({ role: 'view', changes: 1 })
-    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toMatchObject({ ok: true, node: TRIP })
     a.window(TRIP).type(FERRY, 0, 'Early: ')
     await until('Ana’s words are in her index', () => a.text(FERRY)?.startsWith('Early: ') === true)
     b.online()
@@ -139,7 +139,7 @@ describe('Bea leaves the trip plan', () => {
   it('tells her nothing, and leaves a copy that is an ordinary node of hers: her delete sends it to the Trash, and it comes back', async () => {
     const { a, b } = await trio(scene)
     const room = live(a).room
-    expect(await b.service.network({ do: 'leave', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toMatchObject({ ok: true, node: TRIP })
     expect((await b.service.state()).ended).toEqual([])
     // The node is no longer hers to stop, in either way.
     expect(await b.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: false, reason: 'not-found' })

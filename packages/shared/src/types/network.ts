@@ -77,10 +77,13 @@ export type NetworkFailure =
   | SharingFailure
 
 /**
- * A call's answer: the person a handle names, the node that was accepted, or that it was done. A look answers with
- * `inboxAway`, the instance its read of this person's inbox couldn't reach, while one couldn't.
+ * A call's answer: the person a handle names, the node that was accepted, or that it was done. A leave answers with
+ * `copy`, the id of the copy this person keeps, null where nothing was kept. A look answers with `inboxAway`, the
+ * instance its read of this person's inbox couldn't reach, while one couldn't.
  */
-export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string; inboxAway?: string } | { ok: false; reason: NetworkFailure }
+export type NetworkAnswer =
+  | { ok: true; person?: NetworkPerson; node?: string; copy?: string | null; inboxAway?: string }
+  | { ok: false; reason: NetworkFailure }
 
 /**
  * What the sharing service tells every window, whole, each time it changes:
