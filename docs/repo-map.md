@@ -22,7 +22,7 @@ Showing 50 of 1160, most imported first.
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
 - `Block` (interface) packages/shared/src/types/block.ts, 41 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 40 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 36 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 32 files
@@ -33,9 +33,9 @@ Showing 50 of 1160, most imported first.
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 28 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 26 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 25 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
@@ -212,7 +212,7 @@ Showing 60 of 2312, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2475, most imported first.
+Showing 60 of 2476, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 157 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
