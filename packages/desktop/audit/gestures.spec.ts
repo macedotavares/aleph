@@ -20,7 +20,7 @@ import { invokeIn, openSession, openUrl, saveRun } from './harness.js'
 import { caretReads, caretUnder, clickRow } from './caret.js'
 import { pageSteps, type StepFilter } from './page-steps.js'
 import { measureSharedGestures } from './shared-gestures.js'
-import { endEdit, takeAwayMade, undoOne } from './take-back.js'
+import { endEdit, heldNow, takeAwayMade, undoOne } from './take-back.js'
 import { findTargets } from './targets.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'run'
@@ -130,7 +130,7 @@ test('the gestures', async () => {
       },
     })
 
-    const beforeWriting = s.text() // Writing, on the day; its rows go after `restore it`, as FX2's do, so the paste meets the day a probe meets (#1911).
+    const beforeWriting = heldNow(s) // Writing, on the day; its rows go after `restore it`, as FX2's do, so the paste meets the day a probe meets (#1911).
     const onDay = async () => {
       await openUrl(s, `aleph://id/${t.day.id}`)
       await pause(s.page, 1500)
@@ -249,7 +249,7 @@ test('the gestures', async () => {
     // A large write of your own: its saves and the document's log after it (E25). Its rows and
     // FX2's stay on the day for FX2's steps, then go (`takeAwayMade`, backlog #1911).
     const fx2 = ['paste a thousand rows', 'type = on an empty line', 'type a formula', 'leave a formula', 'a number a formula reads, typed', 'a formula over a thousand rows', 'a number a formula over a thousand rows reads, typed']
-    const beforePaste = ONLY === null || fx2.some(name => ONLY.has(name)) ? s.text() : null
+    const beforePaste = ONLY === null || fx2.some(name => ONLY.has(name)) ? heldNow(s) : null
     await step('paste a thousand rows', async () => {
       const rows = Array.from({ length: 1000 }, (_, i) => `pasted row ${i + 1}`).join('\n')
       await s.app.evaluate(({ clipboard }, text) => clipboard.writeText(text), rows)

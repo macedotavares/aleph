@@ -1,8 +1,8 @@
 // What a row made under a block takes (P4, docs/plans/p4-instant-row-move.md):
 // the child tags of the block's tags (./tag-children.ts in the main
 // process), with the box, fields and Template rows they give, as a row made
-// there reads back (`made_under`), read ahead as the caret settles, beside
-// its rows, and as the pointer or the caret comes to a page's + row. Enter, a
+// there reads back (`made_under`), read ahead as the caret lands in a row,
+// and as the pointer or the caret comes to a page's + row. Enter, a
 // paste, a Duplicate and the + row make their rows there at the key, dressed
 // with it (`madeRow`); before its read, the main process's way.
 
@@ -19,7 +19,7 @@ export function madeUnderKnown(blockId: string): MadeUnder | null | undefined {
 
 /**
  * Read what a row made under each of `ids` takes, those not read yet: as the
- * caret settles (`caretSettledIn`), and as the pointer or the caret comes to
+ * caret lands in a row (`caretLandedIn`), and as the pointer or the caret comes to
  * a page's + row, for the row it makes (`usePageAdd`, backlog #1885).
  */
 export function readMadeUnder(ids: readonly string[]): void {
@@ -31,11 +31,11 @@ export function readMadeUnder(ids: readonly string[]): void {
   )
 }
 
-/** The caret's last settled row: its block and the block it is under, read again first when a tag change forgets the reads. */
+/** The caret's last row: its block and the block it is under, read again first when a tag change forgets the reads. */
 let caretRow: readonly string[] = []
 
-/** The caret settled in a row: what a row made under it, or beside it, takes is read, and the two are kept for the reread. */
-export function caretSettledIn(ids: readonly string[]): void {
+/** The caret landed in a row: what a row made under it, or beside it, takes is read, and the two are kept for the reread. */
+export function caretLandedIn(ids: readonly string[]): void {
   caretRow = ids
   readMadeUnder(ids)
 }
@@ -48,7 +48,7 @@ const REREAD = 16
  * changed, may change what a row made anywhere takes, and the reads go;
  * the caret's row and the block it is under are read again at once, then
  * the latest others, sixteen blocks in all, so the next Enter beside the
- * caret still paints at the key, where it would wait for the caret to settle
+ * caret still paints at the key, where it would wait for the caret to land
  * anew (the probe's paste after a tag, 2026-10-26). A change to the
  * block's fields, or to a tag or a Template's rows the read read, forgets
  * that read alone.

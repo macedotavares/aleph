@@ -336,7 +336,7 @@ export function installReload(s: SessionOpen): void {
         }
         const own = ours(paths)
         const held = joinFolder(own).text
-        const both = mergeOrg(baseText(base, own, staleRead), held, joinFolder(withBack(s.db, theirs, own, back)).text, {
+        const both = mergeOrg(baseText(base, own, staleRead), held, joinFolder(withBack(s.db, theirs, base, back)).text, {
           newId: () => newBlockId(),
           conflictNote: conflictNote(nowDate()),
         })
@@ -457,7 +457,7 @@ export function installReload(s: SessionOpen): void {
       // merge, as an unsaved edit does: the files keep the old one (EA15b part
       // 2c); so does a file that brings rows back, with them grafted (#2019), and one edited on an older version (#1855).
       const own = pending || holdersBehind || throughMerge ? renderFolder(s.db).files : null
-      const theirs = own === null ? withChanges(base, whole) : withBack(s.db, withChanges(base, whole), own, back)
+      const theirs = own === null ? withChanges(base, whole) : withBack(s.db, withChanges(base, whole), base, back)
       const lastText = joinFolder(base).text
       let content = joinFolder(theirs).text
       if (own !== null) {

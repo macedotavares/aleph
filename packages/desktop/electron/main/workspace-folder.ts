@@ -900,6 +900,16 @@ export class LastWritten {
     }
   }
 
+  /**
+   * Aleph's copy of `path` when its text has the blob id `blob`, the one
+   * the index records for the file: the folder's text as last recorded.
+   * Null with no copy, or another text (#167).
+   */
+  readMatching(path: string, blob: string): string | null {
+    const text = this.read(path)
+    return text !== null && blobId(text) === blob ? text : null
+  }
+
   /** What Aleph last wrote to each of `paths` it holds. */
   readAll(paths: Iterable<string>): Map<string, string> {
     const out = new Map<string, string>()
