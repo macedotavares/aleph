@@ -15,6 +15,13 @@
 import { sideRect } from './caret-lines.js'
 import { present } from '@aleph/shared'
 
+/**
+ * How long a caret stays solid after it last moved, before the breath
+ * starts on its fade (Miguel's pick, 2026-10-06: 600 ms, and the breath's own
+ * solid half second after it, read as a long pause).
+ */
+export const CARET_HOLD_MS = 350
+
 /** The caret's box: the boundary's x, and its band's top and height. */
 export interface CaretBox {
   x: number

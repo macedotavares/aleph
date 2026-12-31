@@ -24,10 +24,12 @@ import {
   agree,
   askToJoin,
   bothShow,
+  caretLook,
   closeShare,
   indexed,
   listen,
   openTrip,
+  ownCaret,
   pressEnter,
   reporting,
   rowEditor,
@@ -36,6 +38,7 @@ import {
   selected,
   selectIn,
   shareTrip,
+  stillCarets,
   tripRow,
   typeAt,
   unlockKey,
@@ -336,6 +339,7 @@ test.describe('a shared node between two apps', () => {
       const row = rowEditor(b, FERRY)
       for (const theme of THEMES) {
         await setTheme(b, theme)
+        await stillCarets(b)
         expectWithin('Ana’s caret against the "B" beside it', theme, centre(await elementInk(b, caret, 1)) - centre(await textInk(b, row, 'B')))
       }
       await setTheme(b, 'light')
@@ -344,7 +348,12 @@ test.describe('a shared node between two apps', () => {
       await selectIn(b, FERRY, 'Book'.length)
       const beas = a.locator(`${MAIN} .outline-item-row[data-row-block-id="${FERRY}"] .shared-caret`)
       await expect(beas).toHaveCount(1)
-      await beas.hover()
+      // The name comes for the pointer beside the caret, which takes no press itself.
+      await expect(beas).not.toHaveAttribute('data-flag', '', { timeout: 5000 })
+      const line = present(await beas.boundingBox())
+      await a.mouse.move(line.x + line.width / 2, line.y + line.height / 2)
+      await expect(beas).toHaveAttribute('data-flag', '')
+      await expect(beas.locator('.shared-flag')).toHaveCSS('opacity', '1')
       const flag = present(await beas.locator('.shared-flag').boundingBox())
       expect(flag.y, 'the name stands past its list’s edge').toBeLessThan(
         present(await beas.locator('xpath=ancestor::*[contains(@class,"outline-item-children")][1]').boundingBox()).y,
@@ -366,6 +375,45 @@ test.describe('a shared node between two apps', () => {
           theme,
           centre(await discLetterInk(a, disc)) - centre(await textInk(a, tripRow(a).locator('.block-editor-input').first(), 'T')),
         )
+      }
+      await setTheme(a, 'light')
+    })
+  })
+
+  // Bea's caret is Aleph's own in her colour (#2343): measured against Ana's own caret, at the same letter of the same row.
+  test('Bea’s caret has the look and the motion of Ana’s own, in Bea’s colour, and a press on it lands in the text', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      const at = 'Book'.length
+      const beas = a.locator(`${MAIN} .outline-item-row[data-row-block-id="${FERRY}"] .shared-caret`)
+      const own = a.locator('.drawn-caret')
+      for (const theme of THEMES) {
+        await setTheme(a, theme)
+        await selectIn(a, FERRY, at)
+        await expect(own).toBeVisible()
+        await stillCarets(a)
+        const mine = { look: await caretLook(own), box: present(await own.boundingBox()), ink: await elementInk(a, own, 1) }
+        // Ana goes to another row, and Bea puts her caret where Ana's was.
+        await selectIn(a, CALL, 0)
+        await selectIn(b, FERRY, at)
+        await expect(beas).toHaveCount(1)
+        await expect(beas).not.toHaveAttribute('data-flag', '', { timeout: 5000 })
+        await stillCarets(a)
+        const line = beas.locator('.shared-caret-line')
+        const hers = { look: await caretLook(line), box: present(await line.boundingBox()), ink: await elementInk(a, line, 1) }
+        const { colour: myColour, ...myLook } = mine.look
+        const { colour: herColour, ...herLook } = hers.look
+        expect(herLook, `${theme}: the shape and the breath`).toEqual(myLook)
+        expect(herColour, `${theme}: her colour`).not.toBe(myColour)
+        for (const side of ['x', 'y', 'width', 'height'] as const)
+          expect(Math.abs(hers.box[side] - mine.box[side]), `${theme}: ${side} of the box`).toBeLessThanOrEqual(0.5)
+        for (const edge of ['left', 'right', 'top', 'bottom'] as const)
+          expect(Math.abs(hers.ink[edge] - mine.ink[edge]), `${theme}: ${edge} of the ink`).toBeLessThanOrEqual(0.5)
+
+        // A press on her caret puts Ana's own there.
+        await a.mouse.click(hers.box.x + hers.box.width / 2, hers.box.y + hers.box.height / 2)
+        await expect.poll(() => ownCaret(a)).toEqual({ row: FERRY, at })
+        await b.locator(`${MAIN} .outline-item-row[data-row-block-id="${CALL}"] .block-editor-input`).click()
       }
       await setTheme(a, 'light')
     })

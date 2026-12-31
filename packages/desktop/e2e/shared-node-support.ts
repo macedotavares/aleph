@@ -538,6 +538,25 @@ export function drawnCaretAt(page: Page, id: string): Promise<number | null> {
   )
 }
 
+/** A caret's shape, colour and breath, as the window styles it: the user's own, or another member's line. */
+export const caretLook = (caret: Locator): Promise<Record<'width' | 'radius' | 'colour' | 'breath', string>> =>
+  caret.evaluate((el) => {
+    const { width, borderRadius, backgroundColor, animationName, animationDuration, animationIterationCount } = getComputedStyle(el)
+    return { width, radius: borderRadius, colour: backgroundColor, breath: `${animationName} ${animationDuration} ${animationIterationCount}` }
+  })
+
+/** Holds every caret now drawn solid, so its pixels can be read whatever its breath is at; a caret that moves breathes again. */
+export async function stillCarets(page: Page): Promise<void> {
+  await expect(page.locator('[data-caret-hold]')).toHaveCount(0)
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('.drawn-caret, .shared-caret-line'))
+      for (const breath of el.getAnimations()) {
+        breath.pause()
+        breath.currentTime = 0
+      }
+  })
+}
+
 /** `own`'s caret stands at `at` in row `id`, and `other` draws it there too, at the same letter. */
 export async function sameCaret(own: Page, other: Page, id: string, at: number): Promise<void> {
   await expect.poll(() => ownCaret(own), { message: 'the caret in its own window' }).toEqual({ row: id, at })
