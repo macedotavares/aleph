@@ -4,8 +4,13 @@
 // (backlog #1911). Each says in the run's output whether it took all of it
 // back, in counts, never the workspace's text.
 
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { present } from '@aleph/shared'
 import { invokeIn, type Session } from './harness.js'
+
+/** `TRASH_FILE` of `workspace-trash.ts`, named here so the runner never loads the index's modules. */
+const TRASH_FILE = 'trash.org'
 
 /** How many lines one text holds that the other lacks, counted both ways: 0 when they hold the same lines. */
 export function linesApart(a: string, b: string): number {
@@ -49,22 +54,47 @@ export async function endEdit(s: Session): Promise<void> {
   await s.quiet()
 }
 
+/** The trash file's text (`.aleph/trash.org`), or '' when there is none. */
+function trashText(s: Session): string {
+  try {
+    return readFileSync(path.join(s.dir, '.aleph', TRASH_FILE), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+/** The files' text and the trash file's, as `takeAwayMade` compares them. */
+export interface Held {
+  files: string
+  trash: string
+}
+
+/** What the workspace holds now, for a later `takeAwayMade`. */
+export function heldNow(s: Session): Held {
+  return { files: s.text(), trash: trashText(s) }
+}
+
 /**
- * Every block the files hold now and did not in `before` (their text then),
- * out of the workspace for good: trashed, then deleted from the trash, so the
- * trash file is as it was too.
+ * Every block the files or the trash hold now and did not in `before`, out of
+ * the workspace for good: trashed, then deleted from the trash, so the trash
+ * file is as it was too. A block a step sent to the trash counts: a merge's
+ * row left there keeps a place on the day, and a save that writes near it
+ * renders the trash again in every step after.
  */
-export async function takeAwayMade(s: Session, before: string, what: string): Promise<void> {
-  const had = idsIn(before)
-  const made = [...idsIn(s.text())].filter((id) => !had.has(id))
+export async function takeAwayMade(s: Session, before: Held, what: string): Promise<void> {
+  const had = new Set([...idsIn(before.files), ...idsIn(before.trash)])
+  const inFiles = [...idsIn(s.text())].filter((id) => !had.has(id))
+  const made = [...new Set([...inFiles, ...idsIn(trashText(s))])].filter((id) => !had.has(id))
   if (made.length === 0) return
-  await invokeIn(s.page, 'trash_blocks', { blockIds: made })
-  await s.quiet()
+  if (inFiles.length > 0) {
+    await invokeIn(s.page, 'trash_blocks', { blockIds: inFiles })
+    await s.quiet()
+  }
   await invokeIn(s.page, 'delete_for_good', { ids: made })
   await s.quiet()
-  const after = s.text()
-  const left = [...idsIn(after)].filter((id) => !had.has(id)).length
+  const after = heldNow(s)
+  const left = [...idsIn(after.files), ...idsIn(after.trash)].filter((id) => !had.has(id)).length
   console.log(
-    `${what}: ${String(made.length)} blocks made, ${left === 0 ? 'all taken away' : `${String(left)} still in the files`}; ${String(linesApart(after, before))} lines differ from before them`,
+    `${what}: ${String(made.length)} blocks made, ${String(made.length - inFiles.length)} of them in the trash, ${left === 0 ? 'all taken away' : `${String(left)} still held`}; ${String(linesApart(after.files, before.files))} lines of the files and ${String(linesApart(after.trash, before.trash))} of the trash differ from before them`,
   )
 }
