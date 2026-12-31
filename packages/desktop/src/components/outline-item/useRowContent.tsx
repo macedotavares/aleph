@@ -861,6 +861,7 @@ export function useRowContent(
     content: liveBlockContent,
     divRef,
     assist: formulaAssist,
+    sharedNode: decoration.shared?.node,
   })
   // A built row (backlog #31, D11): its parts around the editor, or its built text at rest, and a press on a read-only one opens its fields (#1521).
   const openFields = useCallback(() => {
