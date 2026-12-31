@@ -168,6 +168,7 @@ export function useRowShape(props: OutlineItemProps) {
               }
               node={liveBlock ?? item.block}
               notPlaced={item.notPlaced === true}
+              fact={item.facts?.formula}
               onOpen={openFromName}
             />
           ),

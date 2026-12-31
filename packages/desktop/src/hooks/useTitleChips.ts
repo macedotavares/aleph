@@ -9,6 +9,8 @@ import type { MouseEvent as ReactMouseEvent, RefObject } from 'react'
 import { figureKindOf } from '@aleph/shared'
 import { beginChipRename } from '../lib/chip-rename.js'
 import { setCursorBesideChip } from '../lib/editor-dom.js'
+import { centreOf } from '../lib/overlay-motion.js'
+import type { Point } from '../lib/zoom-pan.js'
 import { localDataService } from '../services/local-data-service.js'
 import { removeChip, useWebLinkPill } from './useWebLinkPill.js'
 
@@ -19,7 +21,7 @@ const fileChipAt = (target: EventTarget) => (target instanceof Element ? target.
 
 export function useTitleChips({ divRef, blockId, readOnly }: { divRef: RefObject<HTMLElement | null>; blockId: string; readOnly: boolean }) {
   // The image shown large, and its chip, which takes the selection back after.
-  const [image, setImage] = useState<{ path: string; label: string; chip: HTMLElement } | null>(null)
+  const [image, setImage] = useState<{ path: string; label: string; chip: HTMLElement; from: Point } | null>(null)
   const waiting = useRef<{ chip: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null)
 
   const open = useCallback(
@@ -30,7 +32,7 @@ export function useTitleChips({ divRef, blockId, readOnly }: { divRef: RefObject
         void localDataService.openAsset(path)
         return
       }
-      setImage({ path, label: chip.textContent, chip })
+      setImage({ path, label: chip.textContent, chip, from: centreOf(chip) })
       // The keys are the viewer's while it is up: none reaches the title under it.
       divRef.current?.blur()
     },

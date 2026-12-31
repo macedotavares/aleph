@@ -895,11 +895,7 @@ function OutlineItemRow(props: OutlineItemProps) {
       {tagDeleteDialog}
       {lightbox !== null && (
         <AttachmentLightbox
-          path={lightbox.path}
-          label={lightbox.label}
-          hostId={lightbox.hostId}
-          place={lightbox.place}
-          passage={lightbox.passage}
+          {...lightbox}
           // A clipping under this row shows at once, as a child made by
           // Shift+Enter does; under an ancestor, that row is open already.
           onClipped={lightbox.hostId === item.block.id ? () => ensureExpanded(effectiveCollapseKey) : undefined}

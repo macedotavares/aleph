@@ -10,6 +10,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { AttachmentFigure } from './AttachmentFigure.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
+import type { Point } from '../lib/zoom-pan.js'
 import { useHandOver } from '../hooks/useHandOver.js'
 
 /** A file name's stem and extension: `beach.png` → `beach`, `.png`. */
@@ -90,7 +91,7 @@ export function FileNodeTitle({ path }: { path: string }) {
 export function FileNodeBody({ blockId, path, label }: { blockId: string; path: string; label: string }) {
   const image = hasFigure(path)
   const [width, setWidth] = useState<number | null | undefined>(undefined)
-  const [lightbox, setLightbox] = useState(false)
+  const [lightbox, setLightbox] = useState<Point | null>(null)
   useEffect(() => {
     if (!image) return
     let cancelled = false
@@ -120,10 +121,10 @@ export function FileNodeBody({ blockId, path, label }: { blockId: string; path: 
         path={path}
         label={label}
         initialWidth={width}
-        onFullScreen={() => { setLightbox(true) }}
+        onFullScreen={(from) => { setLightbox(from) }}
         onWidthSaved={(_, w) => { setWidth(w) }}
       />
-      {lightbox && <AttachmentLightbox path={path} label={label} hostId={blockId} onClose={() => { setLightbox(false) }} />}
+      {lightbox !== null && <AttachmentLightbox path={path} label={label} hostId={blockId} from={lightbox} onClose={() => { setLightbox(null) }} />}
     </div>
   )
 }

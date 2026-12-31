@@ -22,6 +22,18 @@
   cursor: default;
 }
 
+/* The sheet grows from the press that opened it as the backdrop fades in,
+   and shrinks back towards it as the viewer's copy fades out, as every
+   overlay does (D29, D94; U4 Step 26). The viewer sets its origin from
+   the press (`popFrom`). */
+.attachment-lightbox--pdf .pdf-viewer {
+  animation: aleph-pop var(--motion-base) var(--ease-out);
+}
+
+.attachment-lightbox--pdf[data-leaving] .pdf-viewer {
+  animation: aleph-leave var(--motion-quick) var(--ease-out) forwards;
+}
+
 .pdf-viewer-toolbar {
   display: flex;
   align-items: center;

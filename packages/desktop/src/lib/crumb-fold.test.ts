@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crumbsToFold } from './crumb-fold.js'
+import { crumbsToFold, foldedOverflows } from './crumb-fold.js'
 
 const W = [80, 50, 60, 140, 160, 170, 160]
 
@@ -22,5 +22,22 @@ describe('crumbsToFold', () => {
 
   it('folds one crumb at least when it folds at all', () => {
     expect(crumbsToFold([80, 50, 60], 24, 2, 150)).toBe(1)
+  })
+})
+
+describe('foldedOverflows', () => {
+  it('is so only when the first, the … and the last are wider than the room', () => {
+    // 80 + 24 + 160, and two gaps.
+    expect(foldedOverflows(W, 5, 24, 2, 268)).toBe(false)
+    expect(foldedOverflows(W, 5, 24, 2, 267)).toBe(true)
+  })
+
+  it('counts no … on a path of two', () => {
+    expect(foldedOverflows([80, 50], 0, 24, 2, 132)).toBe(false)
+    expect(foldedOverflows([80, 50], 0, 24, 2, 131)).toBe(true)
+  })
+
+  it('leaves a path of one crumb alone', () => {
+    expect(foldedOverflows([80], 0, 24, 2, 10)).toBe(false)
   })
 })

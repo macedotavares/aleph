@@ -22,7 +22,7 @@ Showing 50 of 1316, most imported first.
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
 - `Block` (interface) packages/shared/src/types/block.ts, 41 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 40 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 41 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 36 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
@@ -36,10 +36,10 @@ Showing 50 of 1316, most imported first.
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 28 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 28 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `MemberRole` (type) packages/shared/src/types/shared-node.ts, 25 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 25 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
@@ -277,7 +277,7 @@ Showing 60 of 2592, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2690, most imported first.
+Showing 60 of 2696, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -302,11 +302,12 @@ Showing 60 of 2690, most imported first.
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 17 files
+- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
-- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 15 files
+- `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
@@ -332,10 +333,9 @@ Showing 60 of 2690, most imported first.
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
+- `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
-- `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 10 files
-- `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files

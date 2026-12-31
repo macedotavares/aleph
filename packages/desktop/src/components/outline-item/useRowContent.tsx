@@ -71,6 +71,7 @@ import { useRowFormula } from './useRowFormula'
 import { useRowBuilt } from './useRowBuilt.js'
 import { editorTextOf } from '../../lib/built-row.js'
 import { shownFormula } from '../../lib/formula-text.js'
+import type { Point } from '../../lib/zoom-pan.js'
 import { pressCardBlank } from '../LaidOutChildren.js'
 import { PublishedMark, usePublishedPresence } from './PublishedMark.js'
 
@@ -428,6 +429,7 @@ export function useRowContent(
     hostId: string
     place?: NoterPlace | undefined
     passage?: string | undefined
+    from?: Point | undefined
   } | null>(null)
   // A chip selects the way a pill does: arrows against it, two-step
   // delete, and the expanding click (the user's notes, 2026-10-04).
@@ -597,8 +599,8 @@ export function useRowContent(
         blockId={item.block.id}
         content={attachmentsContent}
         isOpen={figureOpen}
-        onOpenFullScreen={(path, label) => {
-          setLightbox({ path, label, hostId: item.block.id })
+        onOpenFullScreen={(path, label, from) => {
+          setLightbox({ path, label, hostId: item.block.id, from })
         }}
         onRemoveLink={removeLink}
         links={rowLinks.length > 0 ? { isOpen: linkCardOpen, onClose: toggleLinkCard, bare: bareSole } : undefined}
@@ -646,8 +648,8 @@ export function useRowContent(
         clipPlace={codeSource.clipPlace}
         clipDocument={codeSource.clipDocument}
         ancestorIds={ancestorIds}
-        onOpen={(hostId, path, label) => {
-          setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
+        onOpen={(hostId, path, label, from) => {
+          setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent, from })
         }}
       />
     ) : null
@@ -680,11 +682,13 @@ export function useRowContent(
         {pathLine}
       </>
     )
+  // Keep page's panel stays mounted on a row with a web link, so it closes as it opened (U4 Step 27).
+  const keepsPages = rowLinks.length > 0 || webPill.keeping !== null
   const underRowSlot =
-    attachmentSlot !== undefined || noteSlot !== undefined || webPill.keeping !== null ? (
+    attachmentSlot !== undefined || noteSlot !== undefined || keepsPages ? (
       <>
         {attachmentSlot}
-        {webPill.keeping !== null && <KeepPagePanel pill={webPill} />}
+        {keepsPages && <KeepPagePanel pill={webPill} />}
         {noteSlot}
       </>
     ) : undefined
@@ -845,8 +849,19 @@ export function useRowContent(
   // A pill row's widget stands in the text cell where the editor would, its
   // tags after it.
   const pillInCell = isPill && !isEditingPill
+  // A surface's own cell (the sidebar's name) stands in place of the text, so nothing that draws the text joins it (#2360).
+  const ownsText = decoration.contentCell === null
+  const drawsFormula = isFormula && ownsText
   // A formula's rest or its faint result, after the editor (FX2), and the cell's classes with it.
-  const formula = useRowFormula({ item, isFormula, editing: editingFrom !== null, readOnly, content: liveBlockContent, divRef, assist: formulaAssist })
+  const formula = useRowFormula({
+    item,
+    isFormula: drawsFormula,
+    editing: editingFrom !== null,
+    readOnly,
+    content: liveBlockContent,
+    divRef,
+    assist: formulaAssist,
+  })
   // A built row (backlog #31, D11): its parts around the editor, or its built text at rest, and a press on a read-only one opens its fields (#1521).
   const openFields = useCallback(() => {
     ensureExpanded(effectiveCollapseKey)
@@ -854,7 +869,13 @@ export function useRowContent(
   }, [ensureExpanded, effectiveCollapseKey, item.block.id, item.placement?.id])
   const liveBuilt = (liveBlock ?? item.block).built
   const built = useRowBuilt({ block: liveBlock ?? item.block, editing: editingFrom !== null, readOnly, divRef, after: formula.cell, onOpenFields: openFields })
-  const cellClass = ['block-title-cell', inlineTags && 'has-inline-tags', isFormula && 'is-formula', formula.rest && 'is-formula-rest', built.cellClass]
+  const cellClass = [
+    'block-title-cell',
+    inlineTags && 'has-inline-tags',
+    drawsFormula && 'is-formula',
+    formula.rest && 'is-formula-rest',
+    ownsText && built.cellClass,
+  ]
     .filter(Boolean)
     .join(' ')
   // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
@@ -869,7 +890,7 @@ export function useRowContent(
   // the formula being edited, puts the caret at the formula's end, as a press
   // right of a text row's words does (backlog #1574). The marquee takes a
   // press there as one on the text (`canvasHooks.ts`).
-  const cellTakesPress = inlineTags || isFormula
+  const cellTakesPress = inlineTags || drawsFormula
   const onTextCellMouseDown = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {
       if (!cellTakesPress || readOnly || e.defaultPrevented || e.button !== 0 || !(e.target instanceof Element)) return
@@ -914,7 +935,7 @@ export function useRowContent(
     badgeCount,
     blockNote,
     bulletGlyph,
-    cellProps: { className: cellClass, before: built.before },
+    cellProps: { className: cellClass, before: ownsText ? built.before : null },
     bulletTimesTitle,
     chipClickPending,
     clearChipSelection,
@@ -923,7 +944,7 @@ export function useRowContent(
     committedContent,
     detailsSlot,
     figureOpen,
-    formulaCell: built.cell,
+    formulaCell: ownsText ? built.cell : null,
     handleChipClipboard,
     handleChipKeyDown,
     handlePillDoubleClick,

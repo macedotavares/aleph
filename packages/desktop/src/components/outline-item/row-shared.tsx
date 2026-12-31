@@ -1,8 +1,8 @@
 // What every part of the row shares: its props and the small helpers and constants beside the component.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
-import { ANCHOR_BLOCK_IDS, catalogAction } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, FORMULA_KIND, catalogAction } from '@aleph/shared'
 import type { BlockWithPlacement } from '@aleph/shared'
-import type { BlockKind, Placement } from '@aleph/shared'
+import type { BlockKind, KeptFormula, Placement } from '@aleph/shared'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { RowContext, RowGestures } from '../../lib/row-gestures.js'
 import type { MenuExtra } from '../BlockContextMenu.js'
@@ -11,6 +11,9 @@ import { readActions } from '../../lib/action-registry.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { useShownText } from '../../hooks/useShownText.js'
 import { NOT_IN_OUTLINE } from '../../lib/network-words.js'
+import { useFormulaValue } from '../../hooks/useFormulaValue.js'
+import { formulaLook } from '../../lib/formula-look.js'
+import { formulaRestText, useFormulaOptions } from '../FormulaRest.js'
 
 /** The key a tag's Fields list's + row takes the caret under: a field's pick sends it there. */
 export const addFieldKey = (fieldsBlockId: string): string => `stop:add:${fieldsBlockId}`
@@ -218,16 +221,23 @@ export function SidebarName({
   label,
   node,
   notPlaced = false,
+  fact,
   onOpen,
 }: {
   label: string
-  node: { id: string; content: string }
+  node: { id: string; content: string; kind?: BlockKind | null | undefined }
   notPlaced?: boolean
+  /** What the list's read brought of the node's own formula. */
+  fact?: KeptFormula | undefined
   onOpen: (e: ReactMouseEvent) => void
 }) {
-  // A formula in the node's sentence shows its value (#1641).
+  // A formula in the node's sentence shows its value (#1641), and a formula its name and value, as at rest (#2360).
   const shownOf = useShownText()
-  const shown = shownOf(node.id, label, node.content).trim() || 'Untitled'
+  const options = useFormulaOptions()
+  const isFormula = node.kind === FORMULA_KIND
+  const kept = useFormulaValue(isFormula ? node.id : null, fact)
+  const hasValue = isFormula && formulaLook(node.content, kept) === 'value'
+  const shown = (hasValue ? formulaRestText(node.content, kept, options) : shownOf(node.id, label, node.content)).trim() || 'Untitled'
   return (
     <button
       type="button"

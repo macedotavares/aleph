@@ -7,7 +7,7 @@ import { useEntryNavigation } from '../hooks/useEntryNavigation.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { Button } from './buttons/Button.js'
 
-/** A button an entry carries after its row, acting on the entry's block. */
+/** A button an entry carries on the line over its row, acting on the entry's block. */
 export interface EntryAction {
   label: string
   title: string
@@ -20,15 +20,15 @@ interface ListedBlockEntryProps {
   selfIndex: number
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
-  // A small button after the row: "Link this" in Unlinked mentions, which
+  // A small button over the row: "Link this" in Unlinked mentions, which
   // converts the text mention in the entry's block into a real org link;
   // "Link" in Related, which copies a link to it (RB1).
   action?: EntryAction | undefined
-  // Words after the row that say why it is listed: the weekly review's "on 5 days".
+  // Words over the row that say why it is listed: the weekly review's "on 5 days".
   note?: string | undefined
   // A line over the row in its path's place: whose a node in Network is.
   about?: ReactNode
-  // Buttons at the end of that line, never beside the row's text: Share… in Network.
+  // Buttons at the end of the line over the row, never beside its text: Share… in Network.
   end?: ReactNode
   // The row can be dragged by its bullet, which also lets a press on it take
   // the caret: Network's rows, whose drop places the node.
@@ -64,12 +64,30 @@ function ListedBlockEntryRow({
   // shape, so we can narrow for the siblings prop without copying.
   const siblingItems: BlockWithPlacement[] = siblings
 
+  const path = showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />
+  const overRow = action !== undefined || note !== undefined || about !== undefined || end !== undefined
+
   return (
     <div className="references-entry">
-      {showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />}
-      {(about !== undefined || end !== undefined) && (
+      {/* Words and buttons never stand beside a node's text (#2214): they
+          take the line over the row, beside its path or in its place. */}
+      {!overRow ? path : (
         <div className="references-entry-about">
-          <span className="references-entry-about-words">{about}</span>
+          <div className="references-entry-about-words">
+            {path}
+            {note !== undefined && <span className="references-entry-note">{note}</span>}
+            {about !== undefined && <span className="references-entry-about-text">{about}</span>}
+          </div>
+          {action !== undefined && (
+            <Button
+              className="references-entry-link-button"
+              onMouseDown={(e) => { e.preventDefault() }}
+              onClick={() => { action.run(entry.block.id) }}
+              title={action.title}
+            >
+              {action.label}
+            </Button>
+          )}
           {end}
         </div>
       )}
@@ -95,18 +113,6 @@ function ListedBlockEntryRow({
           // its `Options` container and hid its settings rows — the same
           // half-a-subtree the properties pane was showing.
           decorationOverrides={{ ...listingRow({ editors: true }), draggable }}
-          rowExtrasAppend={action ? (
-            <Button
-              className="references-entry-link-button"
-              onMouseDown={(e) => { e.preventDefault() }}
-              onClick={() => { action.run(entry.block.id) }}
-              title={action.title}
-            >
-              {action.label}
-            </Button>
-          ) : note !== undefined ? (
-            <span className="references-entry-note">{note}</span>
-          ) : undefined}
         />
       </div>
     </div>

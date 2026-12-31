@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from './motion.js'
+import { centreOf } from './overlay-motion.js'
 
 // Where a dropped row starts its travel (U4 item D, design-system motion
 // rule 3). At the release, before anything moves, the drag measures how far
@@ -19,11 +20,6 @@ import { prefersReducedMotion } from './motion.js'
 const FRESH_MS = 1000
 
 let pending: { container: Element; ids: readonly string[]; dx: number; dy: number; at: number } | null = null
-
-function centreOf(el: Element): { x: number; y: number } {
-  const box = el.getBoundingClientRect()
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-}
 
 function rowOf(container: Element, placementId: string): HTMLElement | null {
   return container.querySelector<HTMLElement>(`.outline-item-row[data-placement-id="${CSS.escape(placementId)}"]`)

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
+import { centreOf } from '../../lib/overlay-motion.js'
 import { isQuickLookSpace, quickLookFile } from '../../lib/quick-look.js'
+import type { Point } from '../../lib/zoom-pan.js'
 import { AttachmentLightbox } from '../AttachmentLightbox.js'
 
 interface Looking {
@@ -11,6 +13,8 @@ interface Looking {
   hostId: string
   /** The key the row's children fold under: a passage clipped from a PDF shows there. */
   foldKey: string
+  /** The middle of the row's chip for the file, where the viewer grows from; none when the chip is out of the page. */
+  from: Point | undefined
 }
 
 /**
@@ -18,7 +22,7 @@ interface Looking {
  * image or a PDF, opens the first of them large, the lightbox or the PDF
  * viewer a click on its figure opens, and Space again closes it. Anything
  * else and Space does what it did. The selection stays, so Space opens it
- * once more.
+ * once more. It grows from the row's chip (D29).
  */
 export function useQuickLook(): React.ReactNode {
   const { selectedIds } = useSelectionContext()
@@ -41,7 +45,8 @@ export function useQuickLook(): React.ReactNode {
       if (file === null) return
       e.preventDefault()
       e.stopPropagation()
-      setLooking({ ...file, hostId, foldKey: row.collapseKey ?? row.key })
+      const chip = row.el.querySelector(`.file-chip[data-file-path="${CSS.escape(file.path)}"]`)
+      setLooking({ ...file, hostId, foldKey: row.collapseKey ?? row.key, from: chip === null ? undefined : centreOf(chip) })
     }
     window.addEventListener('keydown', onKey, true)
     return () => {
@@ -55,6 +60,7 @@ export function useQuickLook(): React.ReactNode {
       path={looking.path}
       label={looking.label}
       hostId={looking.hostId}
+      from={looking.from}
       onClipped={() => {
         ensureExpanded(looking.foldKey)
       }}

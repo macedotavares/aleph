@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
 import { chromeInset } from '../lib/chrome.js'
 import { popFrom } from '../lib/overlay-motion.js'
+import { lastPressTarget } from '../lib/last-input.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import type { LineIcon } from '../lib/line-icon.js'
 import { Icon } from './Icon.js'
@@ -15,10 +16,11 @@ import { Button } from './buttons/Button.js'
 // selection (`SelectionToolbar`), a web link's over its pill
 // (`LinkToolbar`, docs/plans/web-link-pill.md) and the rows' over a
 // selection of rows (`RowsToolbar`, docs/plans/rows-toolbar.md). It appears with the
-// overlays' pop. It leaves at once, since a press on its button or a key
-// already moved on, unless its owner says it fades (`fadesOut`): the rows'
-// toolbar does when its selection is let go (D148). Its buttons never take the focus, so what they act on
-// stays selected through a press.
+// overlays' pop. A click elsewhere lets it fade out as a menu does (D29). It
+// goes at once on a key or one of its buttons, since there the person already
+// moved on (D86). The rows' toolbar decides for itself (`fadesOut`, D148). Its
+// buttons never take the focus, so what they act on stays selected through a
+// press.
 
 // Between the anchor and the toolbar, and from the window's edges.
 const GAP = 8
@@ -36,6 +38,7 @@ export function FloatingToolbar({
   moveEvent,
   onGone,
   fadesOut,
+  anchorIsOwn,
   children,
 }: {
   anchor: ToolbarAnchor
@@ -47,10 +50,16 @@ export function FloatingToolbar({
   onGone?: () => void
   /**
    * Asked as it unmounts: whether it leaves as a menu does, its copy fading
-   * over `quick` (D29). Without it, it goes at once (D86), as the formatting
-   * and link toolbars do, where a key or a click already moved on.
+   * over `quick` (D29). Without it, the toolbar fades when a click elsewhere
+   * took it away and goes at once on a key or one of its buttons (D86).
    */
   fadesOut?: () => boolean
+  /**
+   * A press on the anchor's element is the toolbar's own, so it never counts
+   * as a click elsewhere: a link's pill, whose second press opens Edit link in
+   * the toolbar's place.
+   */
+  anchorIsOwn?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -58,7 +67,15 @@ export function FloatingToolbar({
   onGoneRef.current = onGone
   const fadesOutRef = useRef(fadesOut)
   fadesOutRef.current = fadesOut
-  useOverlayLeave(ref, () => fadesOutRef.current?.() === true)
+  const ownRef = useRef<Element | null>(null)
+  ownRef.current = anchorIsOwn === true ? anchor.contextElement : null
+  useOverlayLeave(ref, () => {
+    const owner = fadesOutRef.current
+    if (owner !== undefined) return owner()
+    // A click elsewhere: the last input was a press outside every toolbar (and outside its own anchor).
+    const at = lastPressTarget()
+    return at !== null && at.closest('.floating-toolbar') === null && ownRef.current?.contains(at) !== true
+  })
 
   useLayoutEffect(() => {
     const el = ref.current

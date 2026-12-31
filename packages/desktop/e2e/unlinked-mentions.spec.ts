@@ -23,8 +23,10 @@ test('Link this turns a plain mention of the page into a link', async () => {
     await expect(page.locator('.hoist-title')).toHaveText(['Marenor'])
     const unlinked = page.locator('.references-subsection', { hasText: 'Unlinked mentions' })
     await unlinked.locator('.disclosure-toggle, button').first().click()
-    const row = unlinked.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
-    await row.locator('.references-entry-link-button', { hasText: 'Link this' }).click()
+    await unlinked
+      .locator('.references-entry', { has: page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`) })
+      .locator('.references-entry-link-button', { hasText: 'Link this' })
+      .click()
     await expect.poll(() => workspaceText(ws.dir)).toContain(`Reunião com a [[id:${PAGE}][Marenor]] sobre a loja online`)
   } finally {
     await ws.close()
@@ -55,7 +57,10 @@ test('Link this that cannot link says so and changes nothing', async () => {
         return out
       })
     })
-    await row.locator('.references-entry-link-button', { hasText: 'Link this' }).click()
+    await unlinked
+      .locator('.references-entry', { has: page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`) })
+      .locator('.references-entry-link-button', { hasText: 'Link this' })
+      .click()
     await expect(page.locator('.toast')).toContainText('wasn’t linked')
     expect(workspaceText(ws.dir)).not.toContain(`[[id:${PAGE}]`)
   } finally {

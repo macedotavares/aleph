@@ -1231,8 +1231,8 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 /* A path's crumbs (`Crumbs.tsx`): the path above a hoisted page
    (`.breadcrumb-bar`), and in compact form a References entry's path. One
    line: crumbs that don't fit fold into the `…` after the first
-   (`lib/crumb-fold.ts`), and the row clips at its end when even the first,
-   the `…` and the last don't. */
+   (`lib/crumb-fold.ts`), and the last ends in its own `…` when even the
+   first, the `…` and the last don't (`data-tight`). */
 .crumbs {
   position: relative;
   display: flex;
@@ -1263,6 +1263,22 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .crumb-more-slot {
   display: flex;
   flex: none;
+}
+
+.crumbs[data-tight] > .crumb-slot:nth-last-child(1 of .crumb-slot) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.crumbs[data-tight] > .crumb-slot:nth-last-child(1 of .crumb-slot) .crumb-segment {
+  min-width: 0;
+}
+
+.crumbs[data-tight] > .crumb-slot:nth-last-child(1 of .crumb-slot) .crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A folded crumb, or the `…` while nothing folds: out of the flow and
@@ -1417,6 +1433,70 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   height: var(--trail-height);
 }
 
+/* A page's own buttons, Add icon, Add cover and View, stand at the right end
+   of its path's line, a day's View among them (#2214): the title has its
+   whole width. The path folds short of them until it is stuck, and takes the
+   line back once they have scrolled past. */
+.hoist-title-wrapper > .page-title-adds,
+.hoist-title-wrapper > .page-view-button,
+.sticky-trail ~ div > .section-title-wrapper > .page-view-button {
+  top: calc((var(--trail-height) + 32px) / -2);
+}
+
+/* They come before the title in the tab order, as the eye reads them. */
+.sticky-trail ~ div > .section-title-wrapper {
+  reading-flow: source-order;
+}
+
+.hoist-title-wrapper > .page-title-adds {
+  reading-order: -2;
+}
+
+.hoist-title-wrapper > .page-view-button,
+.sticky-trail ~ div > .section-title-wrapper > .page-view-button {
+  reading-order: -1;
+}
+
+.sticky-trail ~ div > .section-title-wrapper > .section-title {
+  max-width: none;
+}
+
+/* Until it is stuck the trail draws under what comes after it, so the buttons
+   at its end take the pointer. */
+.sticky-trail:not([data-stuck]):has(~ .hoist-title-wrapper > :is(.page-title-adds, .page-view-button), ~ div > .section-title-wrapper > .page-view-button) {
+  z-index: auto;
+}
+
+/* The pointer on the path's line shows them, as on the title. */
+.sticky-trail:not([data-stuck]):hover ~ .hoist-title-wrapper > :is(.page-title-adds, .page-view-button),
+.sticky-trail:not([data-stuck]):hover ~ div > .section-title-wrapper > .page-view-button {
+  opacity: 1;
+}
+
+/* A page with no path has the line for its buttons alone. Not on paper,
+   which prints no buttons. */
+@media screen {
+  .sticky-trail--floating:has(~ .hoist-title-wrapper > :is(.page-title-adds, .page-view-button)) {
+    height: var(--trail-height);
+  }
+}
+
+.sticky-trail:has(~ .hoist-title-wrapper > .page-view-button, ~ div > .section-title-wrapper > .page-view-button) {
+  --view-room: calc(32px + var(--space-1));
+}
+
+.sticky-trail:has(~ .hoist-title-wrapper > .page-title-adds > :only-child) {
+  --adds-room: calc(32px + var(--space-1));
+}
+
+.sticky-trail:has(~ .hoist-title-wrapper > .page-title-adds > :nth-child(2)) {
+  --adds-room: calc(64px + 2 * var(--space-1));
+}
+
+.sticky-trail:not([data-stuck]) > .crumbs {
+  margin-right: calc(var(--view-room, 0px) + var(--adds-room, 0px));
+}
+
 /* A crumb that names a place it can't open. Matches the regular crumb's
    typography but is muted and offers no hover affordance. */
 .crumb--static {
@@ -1547,6 +1627,18 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 
 .hoist-title-wrapper {
   position: relative;
+  /* For its buttons' `reading-order`; with none it is the order as written. */
+  reading-flow: source-order;
+}
+
+/* The title has the page's whole width, a word wider than it breaking beside
+   an icon too. */
+.hoist-title-wrapper > .hoist-title-morph {
+  max-width: 100%;
+}
+
+.hoist-title-morph > .hoist-title-run > .hoist-title {
+  min-width: 0;
 }
 
 .hoist-title,
@@ -2448,8 +2540,7 @@ code.inline-code {
 }
 
 .references-entry-note {
-  margin-left: var(--space-4);
-  align-self: center;
+  padding-left: 24px;
   white-space: nowrap;
   font-size: var(--type-caption-size);
   color: var(--ink-muted);
@@ -3265,7 +3356,9 @@ span.file-chip-thumb {
 }
 
 /* Show full screen (A2): the image over a frosted backdrop (D38), closed
-   by Esc or any click. Above every overlay surface. */
+   by Esc or any click. Above every overlay surface. It fades in over `base`,
+   and its copy out over `quick` (D29, U4 Step 26); the blur's radius never
+   animates. */
 .attachment-lightbox {
   position: fixed;
   inset: 0;
@@ -3276,6 +3369,7 @@ span.file-chip-thumb {
   background: var(--overlay-glass);
   backdrop-filter: var(--overlay-blur);
   -webkit-backdrop-filter: var(--overlay-blur);
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
   cursor: zoom-out;
 }
 
@@ -3292,6 +3386,17 @@ span.file-chip-thumb {
   box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
   user-select: none;
   -webkit-user-drag: none;
+}
+
+/* The picture grows from the press that opened it as the backdrop fades
+   in, and shrinks back towards it as the viewer's copy fades out (D29,
+   D130; U4 Step 26). Its origin is set from the press (`growFrom`). */
+.attachment-lightbox-image.is-placed {
+  animation: aleph-pop-placed var(--motion-base) var(--ease-out);
+}
+
+.attachment-lightbox[data-leaving] .attachment-lightbox-image {
+  animation: aleph-leave-placed var(--motion-quick) var(--ease-out) forwards;
 }
 
 /* A zoom step changes the picture's scale, which lands at once under reduced
@@ -6435,25 +6540,38 @@ span.file-chip-thumb {
   margin-bottom: calc(-1 * var(--space-2));
 }
 
-/* What a list says of an entry, where its path would stand: in the path's ink
-   and size, its words on the row's text edge. */
+/* What a list says of an entry, and its button, stand on the line over the
+   row, beside its path, so the row's text keeps its whole width (#2214).
+   The line takes the path's own pull towards the row. */
 .references-entry-about {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   column-gap: var(--space-4);
-  padding: 2px 0 0 24px;
   margin-bottom: calc(-1 * var(--space-1));
-  color: var(--ink-muted);
-  font-size: var(--type-caption-size);
 }
 
-/* The words wrap in their own room; the buttons after them keep the line's end. */
 .references-entry-about-words {
-  display: flex;
   flex: 1;
-  flex-wrap: wrap;
   min-width: 0;
-  column-gap: var(--space-3);
+}
+
+.references-entry-about .crumbs--compact {
+  padding-top: 0;
+  margin-bottom: 0;
+}
+
+.references-entry-link-button {
+  flex: none;
+}
+
+/* What Network says of a node, in its path's place: in the path's ink and
+   size, starting where the row's text does, and wrapping in its own room. */
+.references-entry-about-text {
+  display: block;
+  padding-left: 24px;
+  overflow-wrap: anywhere;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
 }
 
 .btn.references-load-more {
@@ -6467,17 +6585,6 @@ span.file-chip-thumb {
    `ShowMoreRows`): a line of its own, under the last row shown. */
 .outline-show-more {
   display: block;
-}
-
-/* "Link this" affordance for unlinked mentions. Threaded through
-   OutlineItem's rowExtrasAppend so it flows inline at the end of the row,
-   after the reference badge and tags — keeping the badge-first ordering
-   used everywhere else. */
-.references-entry-link-button {
-  margin-left: 6px;
-  /* Match the row's other inline extras (reference badge, tag pills) so
-     the button doesn't sit a few pixels above the baseline. */
-  align-self: center;
 }
 
 /* ---------------------------------------------------------------------------
@@ -7328,16 +7435,15 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
     text-decoration-color var(--motion-quick) var(--ease-out);
 }
 
-/* The hoisted title of a task: the box on the title's line. */
-.hoist-title-morph.has-task {
-  display: inline-flex;
-  align-items: flex-start;
-}
-
+/* The hoisted title of a task: the box on the title's first line, in the
+   line as its first word, so a wrapped title's lines start at its left edge
+   (#2221, below). Centred on that line, as the icon is: a fixed 9px set it
+   2.25px above the capitals' middle (read from the pixels, 2026-12-31). */
 .hoist-title-morph.has-task > .task-checkbox {
   width: 18px;
   height: 18px;
-  margin: 9px 10px 0 0;
+  margin: calc((var(--type-title-size) * var(--type-title-leading) - 18px) / 2) 10px 0 0;
+  vertical-align: top;
 }
 
 .hoist-title-morph.has-task > .task-checkbox .task-checkbox-check {
@@ -7450,14 +7556,15 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--ink);
 }
 
-/* The page title's View button (design-system D69): icon only, at the top
-   right of the title's first line, shown while the pointer is over the
-   title, while it has focus, and while its panel is open. The title keeps
-   clear of it. A dot in the accent says the list has a view. */
+/* The page title's View button (design-system D69): icon only, shown while
+   the pointer is over the title or its path's line, while it has focus, and
+   while its panel is open. A dot in the accent says the list has a view. It
+   stands on the path's line (the sticky trail's rules); Home's and the
+   Library's, with no line above them, at the top right of the title's first
+   line, which keeps clear of it. */
 .hoist-title-wrapper > .page-view-button,
 .section-title-wrapper > .page-view-button {
   position: absolute;
-  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
   right: 0;
   /* Sized as the window's chrome buttons: the glyph is the control. */
   width: 32px;
@@ -7484,14 +7591,17 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   opacity: 1;
 }
 
-.hoist-title-wrapper:has(> .page-view-button) > .hoist-title-morph,
 .section-title-wrapper:has(> .page-view-button) > .section-title {
   max-width: calc(100% - 32px - var(--space-3));
 }
 
+.section-title-wrapper > .page-view-button {
+  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
+}
+
 /* A clipping's page: the arrow to its place in the PDF follows the
-   passage's last word, as on its row it follows the passage, and the
-   corner keeps the View button every page has (TASKS.md, 2026-10-18). The
+   passage's last word, as on its row it follows the passage, and View stays
+   where every page has it (TASKS.md, 2026-10-18). The
    title flows inline for it, the morph keeping the title's 12px below.
    Shown at rest, as the row's arrow is: it is the page's one way to the
    PDF. */
@@ -8458,14 +8568,26 @@ button.day-heading-label:hover {
    toolbar or the row's menu (docs/plans/web-link-pill.md): a panel of the
    choices, the size, Keep; a line a part. */
 .web-embed-keep-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   margin-top: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
   font-size: var(--type-caption-size);
+}
+
+/* What the panel holds, as one child, so the panel's edge can ease to its
+   height between stages (`followHeight`, U4 Step 27). */
+.web-embed-keep-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Keep page's body under the row: the whole line, as `.web-embed` took it
+   before; it opens and closes as a disclosure does (U4 Step 27). */
+.web-embed-keep-body {
+  flex: 0 0 100%;
+  min-width: 0;
 }
 
 .web-embed-keep-part {
@@ -9112,15 +9234,37 @@ button.day-heading-label:hover {
    which opens the emoji panel, the size of the chrome's buttons, centred on
    the title's first line as View is, the emoji filling it. Where the page
    is not the user's to change, the same box with no button. */
-.hoist-title-morph:has(> .title-icon, > .title-icon-static) {
-  display: inline-flex;
-  align-items: flex-start;
-}
-
 .hoist-title-morph > .title-icon,
 .hoist-title-morph > .title-icon-static {
-  flex: none;
   margin: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2) var(--space-2) 0 calc(-1 * var(--space-1));
+  vertical-align: top;
+}
+
+/* A title with a task's box or an icon before it is one paragraph (#2221,
+   your note: "align them to the left with the icon and the tag"): the box
+   and the icon stand in its first line, and a wrapped line starts at the
+   title's left edge. The text flows inline as a clipping's does, the morph
+   keeping the title's 12px below. A built title's and a formula's run gives
+   up its box for the same flow. A code page's code stands under its icon as
+   it did. The morph holds no line break between them, so a first word wider
+   than the room beside them breaks there and they never stand on a line of
+   their own; the title wraps as it did. */
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox):not(:has(> .hoist-title-run > .hoist-title[data-code])) {
+  padding-bottom: 12px;
+  white-space: nowrap;
+}
+
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) > :not(.title-icon, .title-icon-static, .task-checkbox) {
+  white-space: normal;
+}
+
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) > .hoist-title-run {
+  display: contents;
+}
+
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) :is(.hoist-title:not([data-code]), .hoist-title-rest) {
+  display: inline;
+  margin: 0;
 }
 
 .title-icon-static {
@@ -9136,12 +9280,10 @@ button.day-heading-label:hover {
   font-size: calc(var(--type-title-size) * 0.9);
 }
 
-/* Add icon and Add cover, beside View at the title's top right (D69's
-   corner), each while the page has none: shown under the pointer as View
-   is, and kept while one has focus or its panel is open. */
+/* Add icon and Add cover, left of View (D69), each while the page has none:
+   shown as View is, and kept while one has focus or its panel is open. */
 .hoist-title-wrapper > .page-title-adds {
   position: absolute;
-  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
   right: calc(32px + var(--space-1));
   display: flex;
   gap: var(--space-1);
@@ -9156,14 +9298,6 @@ button.day-heading-label:hover {
 .hoist-title-wrapper:hover > .page-title-adds,
 .hoist-title-wrapper > .page-title-adds:has(:focus-visible, [aria-expanded='true']) {
   opacity: 1;
-}
-
-.hoist-title-wrapper:has(> .page-title-adds > :only-child) > .hoist-title-morph {
-  max-width: calc(100% - 64px - var(--space-1) - var(--space-3));
-}
-
-.hoist-title-wrapper:has(> .page-title-adds > :nth-child(2)) > .hoist-title-morph {
-  max-width: calc(100% - 96px - 2 * var(--space-1) - var(--space-3));
 }
 
 /* A page's cover (D164): a band at the page's top, flush against the title

@@ -48,6 +48,7 @@ import { AttachmentLightbox } from '../AttachmentLightbox.js'
 import { parseSoleFileLink, untitledLabel } from '../../lib/render-links.js'
 import { useCodeBlock } from '../../hooks/useCodeBlock.js'
 import { useSpellcheck } from '../../lib/spellcheck.js'
+import type { Point } from '../../lib/zoom-pan.js'
 import { useTitleTagMenu } from '../../hooks/useTitleTagMenu.js'
 import { useTitleEditor } from '../../hooks/useTitleEditor.js'
 import { useTitleKeys } from '../../hooks/useTitleKeys.js'
@@ -172,7 +173,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // title's top-right corner, as a code block's tools take it (TASKS.md,
   // 2026-10-18), and opens the viewer there with its passage.
   const clipping = block?.kind === QUOTE_KIND && noterPage(block.clipPlace) !== null
-  const [clipPdf, setClipPdf] = useState<{ path: string; label: string; hostId: string } | null>(null)
+  const [clipPdf, setClipPdf] = useState<{ path: string; label: string; hostId: string; from: Point } | null>(null)
   const codeLanguage = useCodeBlock(ref, isCode, block?.codeHeader ?? null, block?.content ?? '')
   // A tag, a field's definition and the containers under them list in the
   // schema's order: no View button, no "View…" (2026-10-11).
@@ -327,10 +328,13 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         // caret at the end, as a click past the end of a row does. The press
         // is the title's: the marquee, a document listener, would otherwise
         // take it for a press on whitespace and blur the title again.
-        // A clipping's title flows inline before its arrow, so a press right
-        // of one of its lines lands on the morph: the caret goes to the
-        // place nearest the press, as on the line itself.
-        const onMorph = clipping && e.target instanceof HTMLElement && e.target.classList.contains('hoist-title-morph')
+        // A title that flows inline (a clipping's before its arrow, one after
+        // an icon or a task's box) leaves the room right of a line to the
+        // morph: the caret goes to the place nearest the press, as on the
+        // line itself.
+        const onMorph =
+          e.target instanceof HTMLElement &&
+          e.target.matches('.hoist-title-morph:has(> .quote-page-mark--title, > .title-icon, > .title-icon-static, > .task-checkbox)')
         // A formula's title is one run of lines, its result after the editor: a press beside them is the title's too.
         const besideFormula = isFormula && e.target instanceof HTMLElement && e.target.matches('.hoist-title-morph, .hoist-title-run, .formula-result')
         if (e.target !== e.currentTarget && !onMorph && !besideFormula) return
@@ -467,14 +471,16 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             clipPlace={block?.clipPlace}
             clipDocument={block?.clipDocument}
             ancestorIds={ancestorIds}
-            onOpen={(hostId, path, label) => {
-              setClipPdf({ hostId, path, label })
+            onOpen={(hostId, path, label, from) => {
+              setClipPdf({ hostId, path, label, from })
             }}
           />
         )}
         {mark !== null && <PublishedMark blockId={blockId} {...mark} />}
       </BlockTitleText>
-      {chips.image !== null && <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} onClose={chips.closeImage} />}
+      {chips.image !== null && (
+        <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} from={chips.image.from} onClose={chips.closeImage} />
+      )}
       {clipPdf !== null && (
         <AttachmentLightbox
           path={clipPdf.path}
@@ -482,6 +488,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           hostId={clipPdf.hostId}
           place={noterPage(block?.clipPlace) ?? undefined}
           passage={block?.content}
+          from={clipPdf.from}
           onClose={() => {
             setClipPdf(null)
           }}
