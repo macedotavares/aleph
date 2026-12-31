@@ -10,6 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { sharedAmong, sharesAny } from '../db/shared-rows.js'
 import { rawAll } from './sql-rows.js'
 import { SEARCH_ROW_SELECT, inOutline, canonicalizeSearchHits, toSearchItem, decorateSearchItems } from './result-rows.js'
 import {
@@ -117,7 +118,21 @@ export function searchBlocks(ctx: Ctx, query: string, fit?: FormulaSlotShape): B
     const names = (aliases.get(item.block.id) ?? []).filter((name) => wordMatchOf(searchWords(name), typed) !== null)
     if (names.length > 0 && wordMatchOf(ownWords(item), typed) === null) item.matchedNames = names
   }
-  return items.length < PICKER_ROWS ? [...items, ...nearPickerRows(ctx, typed, items, PICKER_ROWS - items.length, fit)] : items
+  return withSharedNodes(db, items.length < PICKER_ROWS ? [...items, ...nearPickerRows(ctx, typed, items, PICKER_ROWS - items.length, fit)] : items)
+}
+
+/** `items`, each block a shared node holds with that node's id: one read, and none where nothing is shared. */
+function withSharedNodes(db: Database, items: BlockWithPlacement[]): BlockWithPlacement[] {
+  if (items.length === 0 || !sharesAny(db)) return items
+  const nodes = sharedAmong(
+    db,
+    items.map((item) => item.block.id),
+  )
+  for (const item of items) {
+    const node = nodes.get(item.block.id)
+    if (node !== undefined) item.sharedNode = node
+  }
+  return items
 }
 
 /** How many rows a picker lists. */
@@ -380,5 +395,5 @@ export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>)
   const items = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
     .filter((h) => !ANCHOR_BLOCK_IDS.has(h.block.id) && !isSchemaBlock(db, h.block.id) && !isCalendarBlock(db, h.block.id))
     .slice(0, limit)
-  return decorateSearchItems(ctx, items)
+  return withSharedNodes(db, decorateSearchItems(ctx, items))
 }

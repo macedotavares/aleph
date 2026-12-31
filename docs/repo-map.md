@@ -13,7 +13,7 @@ Showing 50 of 1316, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 301 files
 - `now` (function) packages/shared/src/clock.ts, 139 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 115 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 103 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 98 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
@@ -277,7 +277,7 @@ Showing 60 of 2592, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2699, most imported first.
+Showing 60 of 2700, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -305,8 +305,8 @@ Showing 60 of 2699, most imported first.
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 16 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 15 files
 - `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files

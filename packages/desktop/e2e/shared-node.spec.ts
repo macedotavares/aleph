@@ -311,6 +311,8 @@ test.describe('a shared node between two apps', () => {
       await typeAt(b, FERRY, 'Book the ferry'.length, ' with @Ga')
       const choice = b.locator('.mention-autocomplete-item').filter({ hasText: 'Garden jobs' }).first()
       await choice.waitFor()
+      // The menu says what Ana will see of a node she doesn't have.
+      await expect(choice.locator('.suggestion-row-note')).toHaveText(`${ANA} sees: private node`)
       // While the menu is open the row sends none of its own text either: Ana has what Bea typed before it opened.
       await expect.poll(() => rowText(a, FERRY)).toMatch(/^Book the ferry with @?$/)
       await typeAt(a, FERRY, 0, 'Please ')
