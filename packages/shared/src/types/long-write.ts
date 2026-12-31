@@ -20,9 +20,26 @@
  * it blocks as a write of your own does, and has no Cancel, since nobody
  * asked for it at that moment and a join rolled back would start again.
  * `attach`: files you picked, copied into `assets/`, which a sync service may
- * have to download first; it counts files, and blocks nothing.
+ * have to download first; it counts files, and blocks nothing. `keep`: the
+ * copy you keep of a shared node that is no longer shared with you, made as
+ * your own node with ids of its own (docs/plans/kept-copy.md, step 2); it
+ * blocks as a join does, and nobody asked for it at that moment either.
  */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build' | 'share' | 'join' | 'attach'
+export type LongWriteKind =
+  | 'add'
+  | 'delete'
+  | 'restore'
+  | 'move'
+  | 'untag'
+  | 'tag'
+  | 'change'
+  | 'outside'
+  | 'device'
+  | 'build'
+  | 'share'
+  | 'join'
+  | 'attach'
+  | 'keep'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {

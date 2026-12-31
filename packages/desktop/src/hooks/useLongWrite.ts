@@ -50,6 +50,12 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 // from (`Adding 1,200 of 10,000 nodes from a shared node…`, `Added 10,000
 // nodes from a shared node`). It has no Cancel, and one that couldn't finish
 // says Aleph tries again when it next opens, which it does.
+//
+// The copy you keep of a shared node that is no longer shared with you
+// (docs/plans/kept-copy.md, step 2), kind `keep`: the line says what it makes
+// (`Making your copy: 1,200 of 10,000 nodes…`, `Made your copy of 10,000
+// nodes`), and one that couldn't finish says Aleph tries again shortly, which
+// it does at its next look at the shared nodes.
 
 /** A write shows once it has run this long, with as long to go, ms. */
 const LONG_WRITE_SHOWS_MS = 300
@@ -60,7 +66,7 @@ const LONG_WRITE_BAR_MS = 5000
 /** The time left is said once more than this is to go, ms: a shorter wait needs no estimate. */
 const LONG_WRITE_LEFT_MS = 15_000
 
-type OwnKind = Exclude<LongWriteKind, 'outside' | 'device' | 'build' | 'join' | 'attach'>
+type OwnKind = Exclude<LongWriteKind, 'outside' | 'device' | 'build' | 'join' | 'attach' | 'keep'>
 
 /** What it is doing, while it runs. */
 const DOING: Record<OwnKind, string> = {
@@ -130,15 +136,23 @@ export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | '
   const count = countWords(done, total, 'nodes')
   const left = ran >= LONG_WRITE_BAR_MS ? longWriteLeft(ran, done, total) : 0
   const leftWords = left > LONG_WRITE_LEFT_MS ? `, ${timeLeft(left / 1000)}` : ''
-  // A reload of files changed outside Aleph: the nodes are being read in, and nothing here asked for it.
-  if (kind === 'outside') return `Reading ${count} changed outside Aleph${leftWords}…`
-  // A joined node's nodes, made here: the line says where they come from.
-  if (kind === 'join') return `Adding ${count} ${JOINED}${leftWords}…`
-  return `${DOING[kind]} ${count}${leftWords}…`
+  // A write nobody asked for at that moment says where its nodes come from, or what it makes of them.
+  const said = COUNTED[kind]
+  return said === undefined ? `${DOING[kind as OwnKind]} ${count}${leftWords}…` : `${said(count)}${leftWords}…`
 }
 
 /** Where a joined node's nodes come from. */
 const JOINED = 'from a shared node'
+
+/** How a write nobody asked for at that moment says its count: where its nodes come from, or what it makes of them. */
+const COUNTED: Partial<Record<LongWriteKind, (count: string) => string>> = {
+  // A reload of files changed outside Aleph: the nodes are being read in, and nothing here asked for it.
+  outside: (count) => `Reading ${count} changed outside Aleph`,
+  // A joined node's nodes, made here: the line says where they come from.
+  join: (count) => `Adding ${count} ${JOINED}`,
+  // The copy of a node no longer shared with you, made as your own.
+  keep: (count) => `Making your copy: ${count}`,
+}
 
 /** While this computer keeps what you write away from the files, waiting for the workspace's base (#1378). */
 export const DEVICE_HELD_TEXT = 'Keeping what you write on this computer until your other devices’ changes arrive…'
@@ -198,6 +212,11 @@ function endedText(kind: Exclude<LongWriteKind, 'device' | 'build' | 'attach'>, 
   if (kind === 'join') {
     const what = `${amount(total, 'nodes')} ${JOINED}`
     return failed ? `Couldn’t add ${what}. Nothing changed. Aleph tries again when it next opens.` : `Added ${what}`
+  }
+  // The copy of a node no longer shared with you: Aleph makes it again shortly, which the line says.
+  if (kind === 'keep') {
+    const what = `your copy of ${amount(total, 'nodes')}`
+    return failed ? `Couldn’t make ${what}. Nothing changed. Aleph tries again shortly.` : `Made ${what}`
   }
   // A share that failed before its nodes were read has no count to say.
   const what = kind === 'share' && total === 0 ? 'this node' : amount(total, 'nodes')

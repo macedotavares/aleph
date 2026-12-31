@@ -18,7 +18,7 @@ Showing 50 of 1316, most imported first.
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 98 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
 - `Block` (interface) packages/shared/src/types/block.ts, 41 files
@@ -74,7 +74,7 @@ Showing 3 of 3, most imported first.
 
 Showing 40 of 148, most imported first.
 
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 32 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 33 files
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 22 files
 - `joinFolder` (function) packages/org/src/folder.ts, 12 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
@@ -214,8 +214,8 @@ Showing 10 of 10, most imported first.
 
 Showing 60 of 2592, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 196 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 192 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 197 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 193 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 21 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
@@ -226,33 +226,33 @@ Showing 60 of 2592, most imported first.
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 17 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
+- `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
+- `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
+- `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
-- `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
-- `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 11 files
 - `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 10 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 10 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 10 files
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
-- `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
