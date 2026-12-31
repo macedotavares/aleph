@@ -244,6 +244,7 @@
   --warn: light-dark(#8a5a00, #e0b268);
   --warn-wash: light-dark(#fbf0dc, #33280f);
   --ok: light-dark(#1f6b4a, #62c39b);
+  --ok-wash: light-dark(#e3f2ea, #142e23);
 
   /* ── Tag colours ───────────────────────────────────────────────────────
      Twelve, IBM Carbon's categorical palette 01–12, light set here and the

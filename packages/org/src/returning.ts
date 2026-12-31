@@ -4,8 +4,9 @@
 // A version of a file Aleph wrote can come back: a sync service's late copy,
 // or a copy restored from a backup. The rows it holds that the index holds in
 // no live place come back, at their place in that file, and everything else
-// stays as Aleph has it. `withReturning` grafts their headings into Aleph's
-// render of the file; the reload by heading then reads the result.
+// stays as Aleph has it. `withReturning` grafts their headings into a text of
+// the file Aleph holds, its copy of its last write since #2348; the reload by
+// heading then reads the result as the files' side of its merge.
 //
 // Both texts are read by `scanHeadings`, so a heading is keyed as the writer's
 // cut keys it: its drawer's `:ID:`, a placement line's link, or a Calendar day
@@ -90,8 +91,20 @@ export function homeIdsNotIn(file: string, held: string): string[] {
  * in `file` the result holds under the same parent, or first. Its headings
  * take the new parent's level plus one, the top's being 0. Every line of
  * `held` stays as it is.
+ *
+ * `under` says which of the rows `held` writes a root may go under, the rows
+ * grafted before it aside. A caller whose `held` is an older text than the
+ * index (Aleph's copy of what it last wrote, #2348) passes the rows the index
+ * still holds live, so a root never goes under a row taken away since, which
+ * a merge would then bring back to hold it.
  */
-export function withReturning(held: string, file: string, back: ReadonlySet<string>, keepsLink: (id: string) => boolean): string {
+export function withReturning(
+  held: string,
+  file: string,
+  back: ReadonlySet<string>,
+  keepsLink: (id: string) => boolean,
+  under: (id: string) => boolean = () => true,
+): string {
   if (back.size === 0) return held
   const into = treeOf(held)
   const from = treeOf(file)
@@ -100,7 +113,7 @@ export function withReturning(held: string, file: string, back: ReadonlySet<stri
   // An empty render has no top of its own: the file's names the node it is for.
   if (held === '') into.top.text = from.top.text
   for (const root of roots.roots) {
-    const { parent, step } = placeOf(root, into)
+    const { parent, step } = placeOf(root, into, under)
     const graft = copied(root, parent.level + 1 - root.level, parent, roots.taken, into)
     parent.children.splice(anchorOf(step, parent), 0, graft)
   }
@@ -128,15 +141,16 @@ function graftRoots(from: Tree, into: Tree, back: ReadonlySet<string>, keepsLink
 
 /**
  * The node of the result a root goes under: its nearest ancestor in the file
- * the result writes in full, or the top. `step` is the heading of the file on
- * the way there that stands directly under it: the root, or the outermost of
- * its ancestors the result lacks, whose place the root takes.
+ * the result writes in full that `under` accepts, or that a graft put there,
+ * or the top. `step` is the heading of the file on the way there that stands
+ * directly under it: the root, or the outermost of its ancestors the result
+ * lacks, whose place the root takes.
  */
-function placeOf(root: Node, into: Tree): { parent: Node; step: Node } {
+function placeOf(root: Node, into: Tree, under: (id: string) => boolean): { parent: Node; step: Node } {
   let step = root
   for (let a = root.parent; a !== null && a.parent !== null; a = a.parent) {
     const held = a.full && a.id !== null ? into.homes.get(a.id) : undefined
-    if (held !== undefined) return { parent: held, step }
+    if (held !== undefined && (held.grafted || under(present(a.id)))) return { parent: held, step }
     step = a
   }
   return { parent: into.top, step }

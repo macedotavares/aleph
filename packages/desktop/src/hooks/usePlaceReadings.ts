@@ -6,7 +6,7 @@ import { LOCATION_SETTINGS, SYSTEM_NAME } from '../lib/platform.js'
 const EVERY_MS = 5 * 60_000
 
 /**
- * What the window knows of where the computer is, for Settings › Places:
+ * What the window knows of where the computer is, for Settings › Places and About:
  * nothing asked yet (`off`), a reading on its way, one found (with how far
  * off it may be, in meters), or none: the system's settings keep it from
  * Aleph (`denied`), or the system couldn't tell (`unavailable`).
@@ -26,7 +26,7 @@ function setState(next: LocationState): void {
   for (const listener of listeners) listener()
 }
 
-/** Settings › Places shows what the window knows of where the computer is. */
+/** Settings › Places and About show what the window knows of where the computer is. */
 export function useLocationState(): LocationState {
   return useSyncExternalStore(
     (listener) => {

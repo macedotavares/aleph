@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { folderNameFor, numbersFor, workspaceName, type NumbersSettings } from '@aleph/shared'
-import { useWorkspaceDevices } from '../../hooks/useWorkspaceDevices.js'
-import { deviceLine } from '../../lib/device-line.js'
-import { YOUR_COMPUTER } from '../../lib/platform.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { getWorkspaceStatus, renameWorkspace } from '../../lib/ipc.js'
 import { renameNotice } from '../../lib/rename-words.js'
@@ -13,7 +10,6 @@ import { EmojiPanel } from './EmojiPanel.js'
 import { Button } from '../buttons/Button.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
 import { SettingsFold, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
-import { SemanticIndexGroup } from './SemanticIndexGroup.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
@@ -27,25 +23,9 @@ import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 // match (#1694, docs/plans/rename-the-folder.md): the window starts over on
 // the same page with Settings open here, saying the folder was renamed
 // (#2216), or a line under the row says why the folder kept its name.
-// The emoji comes from Aleph's own panel (docs/plans/emoji-panel.md).
-
-/**
- * The devices that share the workspace (EA13c, docs/plans/ea13-devices-in-sync.md,
- * What you see, question 7): a row a device, read-only, this computer
- * first. Each row's text changes in place as its device's file does, with
- * no motion.
- */
-function DevicesGroup() {
-  const read = useWorkspaceDevices()
-  if (read === null) return null
-  return (
-    <SettingsGroup title="Devices" note="The computers and phones that share this workspace through its synced folder.">
-      {read.list.devices.map((d) => (
-        <SettingsRow key={d.id} label={d.name} description={deviceLine(d, read.list.thisComputer, read.now)} />
-      ))}
-    </SettingsGroup>
-  )
-}
+// The emoji comes from Aleph's own panel (docs/plans/emoji-panel.md). The
+// devices, the files' time zone and search by meaning's index are facts, so
+// Settings › About shows them (backlog #2299).
 
 /**
  * The marks numbers and formulas are read and shown with (FX2, docs/plans/fx2-formula-rows.md
@@ -246,21 +226,7 @@ export function WorkspaceSettingsSection({ onClose }: { onClose: () => void }) {
           />
         )}
       </SettingsGroup>
-      {/* The zone every time in the files is written in
-          (docs/plans/home-time-zone.md), read only: the open records it, and
-          changing it rewrites every file (a parked item of its own). */}
-      {settings.timeZone !== null && (
-        <SettingsGroup title="Time zone">
-          <SettingsRow label="Zone of the files" description={`Every time in this workspace’s files is written in this zone, wherever ${YOUR_COMPUTER} is.`}>
-            <span className="settings-item-value" data-testid="workspace-time-zone">
-              {settings.timeZone}
-            </span>
-          </SettingsRow>
-        </SettingsGroup>
-      )}
       <NumbersGroup numbers={settings.numbers} update={update} />
-      <DevicesGroup />
-      <SemanticIndexGroup />
       <TipsGroup onClose={onClose} />
     </SettingsPage>
   )

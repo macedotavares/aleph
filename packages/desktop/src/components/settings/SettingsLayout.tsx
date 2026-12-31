@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { CollapsibleBody } from '../CollapsibleBody.js'
 import { Icon } from '../Icon.js'
 import { EmptyState } from '../EmptyState.js'
+import type { SettingsStatus, StatusTone } from '../../lib/settings-status.js'
 
 /*
  * The Settings pane's layout (design-system D92). Every section is built
@@ -9,7 +10,7 @@ import { EmptyState } from '../EmptyState.js'
  *
  *   <SettingsPage lead?>
  *     <SettingsGroup title? note? actions?>
- *       <SettingsRow label description? stacked?>{control}</SettingsRow>
+ *       <SettingsRow label description? status? stacked?>{control}</SettingsRow>
  *       <SettingsFold open>{rows}</SettingsFold>  (rows a switch above shows)
  *       <SettingsEmpty>…</SettingsEmpty>          (a list with nothing in it)
  *     </SettingsGroup>
@@ -21,9 +22,18 @@ import { EmptyState } from '../EmptyState.js'
  * for the right (a colour pad) stacks under its label. Which control: a
  * yes-or-no is a `Switch`; two to four choices a `SegmentedControl`; more, a
  * picker; an action a `.btn`; removing the row's own thing an icon button
- * with a tooltip that names it. `settings-layout.test.ts` holds every
- * section to it.
+ * with a tooltip that names it. A row whose thing is in one of several
+ * states names it in `status`, a tag beside the label. `settings-layout.test.ts`
+ * holds every section to it.
  */
+
+/** A status tag's tone, as the chip (design-system D1) that draws it. */
+const STATUS_CHIP: Record<StatusTone, string> = {
+  success: 'chip--success',
+  attention: 'chip--warning',
+  error: 'chip--danger',
+  neutral: 'chip--muted',
+}
 
 /**
  * A section's page. Its name is the window's title, in the title bar over
@@ -77,6 +87,7 @@ export function SettingsRow({
   setting,
   standsInFor,
   warning = false,
+  status,
   children,
 }: {
   /** Left out where the group's title already names the row's one control. */
@@ -87,6 +98,8 @@ export function SettingsRow({
   standsInFor?: string | undefined
   /** Something to fix outside Aleph: on the warning wash, its label in the warning's ink with its icon. */
   warning?: boolean
+  /** The state its thing is in, as a tag beside the label (needs a label). */
+  status?: SettingsStatus | null | undefined
   /** What the setting does, under its label. */
   description?: ReactNode
   /** The control on a line of its own under the label, full width. */
@@ -96,6 +109,12 @@ export function SettingsRow({
 }) {
   // A row with a control alone has no text column, and its control starts at the column's edge.
   const bare = label === undefined && description === undefined
+  const name = (
+    <div className="settings-item-label">
+      {warning && <Icon name="warning" size={16} filled className="settings-item-warning-icon" />}
+      {label}
+    </div>
+  )
   return (
     <div
       className={`settings-item${stacked ? ' is-stacked' : ''}${warning ? ' is-warning' : ''}${bare ? ' is-bare' : ''}`}
@@ -104,10 +123,14 @@ export function SettingsRow({
     >
       {!bare && (
         <div className="settings-item-text">
-          <div className="settings-item-label">
-            {warning && <Icon name="warning" size={16} filled className="settings-item-warning-icon" />}
-            {label}
-          </div>
+          {status === undefined || status === null ? (
+            name
+          ) : (
+            <div className="settings-item-heading">
+              {name}
+              <span className={`chip ${STATUS_CHIP[status.tone]} settings-status`}>{status.label}</span>
+            </div>
+          )}
           {description !== undefined && <div className="settings-item-description">{description}</div>}
         </div>
       )}

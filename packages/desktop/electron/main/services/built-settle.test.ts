@@ -32,7 +32,7 @@ import { fieldRowId } from './tag-fields.js'
 import { firstFormulaChild } from './field-formula.js'
 import { buildsLeft, buildsOwed, buildsToStep, DRAIN_BUILDS, settleBuilds, stepBuilds } from './built-settle.js'
 import type { Ctx } from './context.js'
-import { runTool } from './connection-tools.js'
+import { applyStepOps, runTool } from './connection-tools.js'
 
 const textOf = (ctx: Ctx, row: string) => contentToPlainText(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row) as string)
 const lineOf = (ctx: Ctx, row: string) =>
@@ -348,6 +348,24 @@ describe('a built row through a connection (D9, rule §11)', () => {
       expect(await page()).toMatchObject({ text: 'Meet: Kickoff with the team', typed: 'Kickoff with the team' })
       // A row no tag builds gives no typed text.
       expect(JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id: PLAIN })).text)).not.toHaveProperty('typed')
+    })
+  })
+
+  it('keeps the links of its typed text when an app sends it back, and an edit’s undo gives the typed text it had (#2289)', async () => {
+    await withMeetings('="Meet: " & THIS', async (ctx) => {
+      const link = `[[id:${ADA}][Ada Brook]]`
+      const typed = `Kickoff with ${link}`
+      updateBlock(ctx, KICKOFF, typed, null)
+      settleBuilds(ctx.db)
+      const page = JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id: KICKOFF })).text) as { text: string; typed: string }
+      expect(page).toMatchObject({ text: 'Meet: Kickoff with Ada Brook', typed })
+      // Either text sent back as it was read changes nothing.
+      for (const text of [page.typed, page.text]) expect((await runTool(ctx, 'Claude', 'edit_node', { id: KICKOFF, text })).step).toBeUndefined()
+      expect(lineOf(ctx, KICKOFF)?.typed).toBe(typed)
+      const { step } = await runTool(ctx, 'Claude', 'edit_node', { id: KICKOFF, text: page.typed.replace('Kickoff', 'Review') })
+      expect(lineOf(ctx, KICKOFF)?.typed).toBe(`Review with ${link}`)
+      applyStepOps(ctx, step?.undo ?? [], null)
+      expect(lineOf(ctx, KICKOFF)?.typed).toBe(typed)
     })
   })
 })

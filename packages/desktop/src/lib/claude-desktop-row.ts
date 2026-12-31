@@ -1,6 +1,7 @@
 // What Settings › Connections' row for Claude Desktop says and offers in each
 // state (docs/plans/claude-desktop-setup.md, What the row says): its words,
-// whether it is a warning (something to fix outside Aleph), and its buttons.
+// the tag that names the state beside its label (backlog #2302), whether it
+// is a warning (something to fix outside Aleph), and its buttons.
 // The words follow docs/voice-and-words.md. They say that Set up changes
 // Claude's own settings file and keeps the rest of it, that Claude has to be
 // quit (closing its window isn't enough), and, for an entry gone, what may
@@ -8,9 +9,12 @@
 
 import { MONTH_NAMES, formatDayLabel, type ClaudeDesktop } from '@aleph/shared'
 import { FILE_MANAGER, SYSTEM_NAME, THIS_COMPUTER } from './platform.js'
+import type { SettingsStatus } from './settings-status.js'
 
 export interface ClaudeDesktopRow {
   description: string
+  /** The state, in the tag beside the label; null before Set up, where the button says it. */
+  status: SettingsStatus | null
   /** Something to fix outside Aleph: the row's warning wash and icon. */
   warning: boolean
   /** The button that writes Aleph's entry, by its label; null when the row offers none. */
@@ -44,7 +48,9 @@ const UNREADABLE = {
   refused: `${SYSTEM_NAME} won’t let Aleph read Claude’s settings file, so Aleph leaves it as it is. Check the file’s permissions in ${FILE_MANAGER}.`,
 } as const
 
-const row = (description: string, more: Partial<Omit<ClaudeDesktopRow, 'description'>> = {}): ClaudeDesktopRow => ({
+type StateRow = Omit<ClaudeDesktopRow, 'status'>
+
+const row = (description: string, more: Partial<Omit<StateRow, 'description'>> = {}): StateRow => ({
   description,
   warning: false,
   setUp: null,
@@ -54,7 +60,7 @@ const row = (description: string, more: Partial<Omit<ClaudeDesktopRow, 'descript
 })
 
 /** The row for the state Claude's file is in now. */
-function stateRow(cd: ClaudeDesktop, now: number): ClaudeDesktopRow {
+function stateRow(cd: ClaudeDesktop, now: number): StateRow {
   const { state } = cd
   switch (state.kind) {
     case 'not-set-up':
@@ -83,9 +89,46 @@ function stateRow(cd: ClaudeDesktop, now: number): ClaudeDesktopRow {
   }
 }
 
-/** What the row says and offers, a write that failed saying so in place of the state's words. */
-export function claudeDesktopRow(cd: ClaudeDesktop, now: number): ClaudeDesktopRow {
-  const base = stateRow(cd, now)
+const CANT_OPEN: SettingsStatus = { tone: 'error', label: 'Can’t open settings' }
+
+/** The tag of each state Claude's file can be in; the connection on. */
+const STATUS: Record<ClaudeDesktop['state']['kind'], SettingsStatus | null> = {
+  'not-set-up': null,
+  'set-up': { tone: 'attention', label: 'Waiting for Claude' },
+  waiting: { tone: 'attention', label: 'Restart Claude' },
+  connected: { tone: 'success', label: 'Connected' },
+  'out-of-date': { tone: 'attention', label: 'Needs update' },
+  'taken-out': { tone: 'attention', label: 'Removed' },
+  unreadable: CANT_OPEN,
+}
+
+/**
+ * The row's one tag: a file Aleph couldn't read or write first, then, with the
+ * connection off, "Off" for the entry still in Claude's file, then the state.
+ */
+function statusOf(cd: ClaudeDesktop, mcp: boolean): SettingsStatus | null {
+  if (cd.state.kind === 'unreadable' || cd.failed === 'refused') return CANT_OPEN
+  if (cd.failed === 'busy') return { tone: 'attention', label: 'Try again' }
+  if (!mcp && hasEntry(cd)) return { tone: 'neutral', label: 'Off' }
+  return STATUS[cd.state.kind]
+}
+
+/** What the row says and offers, `mcp` being whether AI apps may connect. */
+export function claudeDesktopRow(cd: ClaudeDesktop, now: number, mcp: boolean): ClaudeDesktopRow {
+  return { ...wordsRow(cd, now, mcp), status: statusOf(cd, mcp) }
+}
+
+/** An entry that needs nothing done to it, with AI apps switched off (backlog #2354). */
+const OFF = 'Aleph is in Claude’s settings, but Claude can’t reach it while AI apps are switched off. Turn on “Let AI apps connect” to let it.'
+
+/**
+ * The row's words and buttons: a write that failed says so in place of the
+ * state's words, and so does the connection being off, except over an entry
+ * out of date, whose words explain its Update button.
+ */
+function wordsRow(cd: ClaudeDesktop, now: number, mcp: boolean): StateRow {
+  const state = stateRow(cd, now)
+  const base = !mcp && hasEntry(cd) && cd.state.kind !== 'out-of-date' ? { ...state, description: OFF } : state
   if (cd.state.kind === 'unreadable' || cd.failed === null) return base
   if (cd.failed === 'busy')
     return {

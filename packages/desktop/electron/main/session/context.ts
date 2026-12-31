@@ -276,6 +276,7 @@ export interface SessionOpen {
   snapshotBuilds: SnapshotBuilds
   placesTexts: PlacesTexts
   activity: ActivityLog | null
+  /** The text a file the writer doesn't hold starts from (`session/services.ts`); null to render it whole. */
   renderedBase: (path: string) => string | null
   writer: OrgWriter
   verifying: boolean

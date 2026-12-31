@@ -578,6 +578,16 @@
   color: var(--warn);
 }
 
+.chip--success {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+.chip--danger {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
 /* Outline tone: for a chip that adds something rather than describing it. */
 .chip--outline {
   background: transparent;
@@ -2172,7 +2182,8 @@
 /* The wash is its own edge: no rule across its top, nor under it. */
 .settings-item.is-warning,
 .settings-item-fold .settings-item.is-warning,
-.settings-item.is-warning + .settings-item {
+.settings-item.is-warning + .settings-item,
+.settings-item-fold:has(> .settings-item.is-warning) + .settings-item {
   border-top-color: transparent;
 }
 .settings-item.is-warning .settings-item-label {
@@ -2215,6 +2226,20 @@
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-leading);
   color: var(--ink-muted);
+}
+
+/* A row's label with its status tag beside it (D92, #2302): the tag's centre
+   on the label's line, and under the label where the two don't fit. The tag is
+   a chip, and only its place is said here. */
+.settings-item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+.settings-status {
+  flex: none;
 }
 
 /* A wait's bar under its line (D145): search by meaning's build or check. */

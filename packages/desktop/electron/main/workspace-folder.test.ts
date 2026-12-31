@@ -138,6 +138,16 @@ describe("a copy marked as the writer's render", () => {
   })
 })
 
+describe('a copy read as the folder last held it (#167)', () => {
+  it('reads a copy whose text has the blob given, and none for another text or no copy', () => {
+    const copies = new LastWritten(join(dir, 'written'))
+    copies.write(new Map([['home.org', 'as the folder held it']]))
+    expect(copies.readMatching('home.org', blobId('as the folder held it'))).toBe('as the folder held it')
+    expect(copies.readMatching('home.org', blobId('another text'))).toBeNull()
+    expect(copies.readMatching('tags.org', blobId('as the folder held it'))).toBeNull()
+  })
+})
+
 describe('the files found changed, read as bytes and hashed once (E49)', () => {
   /** The folder's `home.org` written and recorded, as a save leaves it. */
   function recorded(text: string): Map<string, OrgFileRecord> {

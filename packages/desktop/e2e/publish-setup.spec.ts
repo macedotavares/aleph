@@ -359,12 +359,17 @@ test.describe('the publishing set-up', () => {
     try {
       await publishList(ws, instance)
       await openIdentity(page)
+      // The handle and the instance are facts, so About holds them (backlog #2299).
+      await expect(page.getByRole('region', { name: 'Publishing', exact: true })).toHaveCount(0)
+      await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'About' }).click()
       const account = page.getByRole('region', { name: 'Publishing', exact: true })
       await expect(account).toContainText(`@ana@${instance.domain}`)
+      await expect(account).toContainText(instance.domain)
+      await openIdentity(page)
       await expect(stateLine(page)).toHaveText('Public')
       // The title is in the type of every row's label.
       const typeOf = (words: Locator): Promise<string> => words.evaluate((el) => `${getComputedStyle(el).fontSize} ${getComputedStyle(el).lineHeight}`)
-      expect(await typeOf(listRow(page).locator('.publish-node-title'))).toBe(await typeOf(account.locator('.settings-item-label').first()))
+      expect(await typeOf(listRow(page).locator('.publish-node-title'))).toBe(await typeOf(page.locator('.settings-item-label', { hasText: 'Your key' })))
       const title = listRow(page).getByRole('button', { name: 'Reading list', exact: true })
       expect(Math.abs((await wordsLeft(title)) - (await wordsLeft(stateLine(page))))).toBeLessThanOrEqual(0.75)
 

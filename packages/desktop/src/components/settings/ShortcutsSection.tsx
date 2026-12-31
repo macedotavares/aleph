@@ -27,7 +27,8 @@ import { SYSTEM_NAME, THIS_COMPUTER } from '../../lib/platform.js'
 // the row (backlog #1735), and then the line under the title says which
 // action has none. Reset puts an action's default back, asking the same way
 // when another action has it since; Reset all puts back every one.
-// Settings', Select all's and the menu's own keys can't be moved.
+// Settings', Select all's and the menu's own keys can't be moved, so their
+// actions have no row here: Settings › About says their keys (backlog #2299).
 // Quick capture's keys work in every app (W2): they need Cmd, Ctrl or
 // Option, or are an F key, and its row says when macOS or another app holds
 // them. They are this Mac's, and every other action's keys the workspace's
@@ -172,7 +173,7 @@ export function ShortcutsSection() {
             ) : undefined
           }
         >
-          {ACTION_CATALOG.filter((a) => a.group === group && !actionOff(a.id, features)).map((a) => {
+          {ACTION_CATALOG.filter((a) => a.group === group && a.fixed !== true && !actionOff(a.id, features)).map((a) => {
             const own = Object.hasOwn(keymap, a.id)
             const keys = effectiveKeys(a.id)
             const recording = recordingId === a.id
@@ -218,8 +219,7 @@ export function ShortcutsSection() {
                   className={`shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
                   pressed={recording}
                   aria-label={`${a.name} keys`}
-                  disabled={a.fixed === true}
-                  title={a.fixed === true ? 'The app menu sets these keys, so they can’t change.' : 'Record keys'}
+                  title="Record keys"
                   onClick={() => { setAsk(null); setRecordingId(recording ? null : a.id) }}
                 >
                   {recording ? 'Type the keys…' : keys !== undefined ? formatKeys(keys) : 'None'}

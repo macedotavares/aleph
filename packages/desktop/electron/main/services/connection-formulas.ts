@@ -18,7 +18,6 @@ import { bodiesOf } from './formula-inline.js'
 import { snapshotList } from './formula-snapshot-reads.js'
 import { numbersFromIndex } from '../workspace-settings.js'
 import { typedWhileBuilding } from './built-rows.js'
-import { stripOrgLinks } from './org-links.js'
 
 /**
  * Where a formula goes, for the guide and for add_nodes: an app that keeps
@@ -62,10 +61,10 @@ export function formulaInList(ctx: Ctx, block: { id: string; kind?: string | nul
   return ctx.formulas?.late.has(block.id) === true ? { calculating: true } : formulaOf(ctx, block)
 }
 
-/** A row its tag builds: the text typed in it, its links as their names, as read_node gives a node's text. */
+/** A row its tag builds: the text typed in it, its links whole, as edit_node takes it. */
 function typedOf(ctx: Ctx, id: string): Record<string, unknown> {
   const typed = typedWhileBuilding(ctx.db, id)
-  return typed === null ? {} : { typed: stripOrgLinks(typed) }
+  return typed === null ? {} : { typed }
 }
 
 /**

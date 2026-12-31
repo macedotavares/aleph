@@ -1,5 +1,5 @@
 // The devices that share the workspace (EA13c, docs/plans/ea13-devices-in-sync.md,
-// What you see): Settings › Workspace lists them, read-only, from each
+// What you see): Settings › About lists them, read-only, from each
 // device's file in the folder's `.aleph/devices/`.
 
 import type { WorkspaceDevices } from '@aleph/shared'

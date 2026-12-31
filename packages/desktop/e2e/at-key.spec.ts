@@ -23,6 +23,9 @@ import {
   withPills,
 } from './at-key-frames.js'
 
+/** The page's window with what the case of an Enter straight after a click records. */
+type Timed = Window & { __landed?: number; __pressed?: number; __first?: string[] | null; __readOutline?: () => string[] }
+
 test.describe('a row gesture at its key', () => {
   test('Tab and Shift+Tab: the first frame shows the move, and nothing moves after', async () => {
     await withHome(async (page) => {
@@ -67,6 +70,57 @@ test.describe('a row gesture at its key', () => {
       expect(first.slice(at, at + 2)).toEqual(['Del', 'ta'])
       expect(after).toEqual(first)
     })
+  })
+
+  // Backlog #2349: what a row made beside the caret's takes is read the
+  // moment the caret lands, so an Enter pressed straight after the click
+  // that placed the caret makes its row at the key. Before, the read waited
+  // for the caret to settle (60 ms), and the row came in the second frame.
+  test('Enter within 20 ms of the click into a row makes its row in the first frame, the caret in it', async () => {
+    const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Kilo
+*** Lima
+*** Mike
+`)
+    try {
+      const page = ws.page
+      await gotoSection(page, 'Notebook')
+      const lima = editorOf(page, 'Lima')
+      const box = await lima.boundingBox()
+      if (box === null) throw new Error('Lima has no box')
+      await page.evaluate(`window.__readOutline = ${readCaret.toString()}`)
+      await page.evaluate(() => {
+        const w = window as Timed
+        w.__first = null
+        document.addEventListener('focusin', (e) => { w.__landed = e.timeStamp }, { capture: true, once: true })
+        const onKey = (e: KeyboardEvent) => {
+          if (e.key !== 'Enter') return
+          document.removeEventListener('keydown', onKey, true)
+          w.__pressed = e.timeStamp
+          requestAnimationFrame(() => {
+            w.__first = w.__readOutline?.() ?? null
+          })
+        }
+        document.addEventListener('keydown', onKey, true)
+      })
+      // The click lands past the text's end, so the caret stands at its end.
+      await lima.click({ position: { x: box.width - 4, y: box.height / 2 } })
+      await page.keyboard.press('Enter')
+      await expect.poll(() => page.evaluate(() => (window as Timed).__first ?? null)).not.toBeNull()
+      const { first, gap } = await page.evaluate(() => {
+        const w = window as Timed
+        return { first: w.__first ?? [], gap: (w.__pressed ?? 0) - (w.__landed ?? 0) }
+      })
+      console.log(`[enter] Enter ${gap.toFixed(1)} ms after the caret landed`)
+      expect(gap).toBeLessThan(20)
+      const at = first.findIndex((line) => line.trim().startsWith('Lima'))
+      expect(first.slice(at, at + 3).map((line) => line.trim())).toEqual(['Lima', '[caret 0 of 0]', 'Mike'])
+      await page.waitForTimeout(600)
+      expect(await page.evaluate(readCaret)).toEqual(first)
+    } finally {
+      await ws.close()
+    }
   })
 
   test('three Tabs pressed at once land three levels in', async () => {

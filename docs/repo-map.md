@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1160, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 290 files
+- `present` (function) packages/shared/src/present.ts, 291 files
 - `now` (function) packages/shared/src/clock.ts, 135 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
@@ -21,7 +21,7 @@ Showing 50 of 1160, most imported first.
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 47 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
-- `Block` (interface) packages/shared/src/types/block.ts, 40 files
+- `Block` (interface) packages/shared/src/types/block.ts, 41 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 36 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
@@ -147,7 +147,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2308, most imported first.
+Showing 60 of 2312, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 181 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 179 files
@@ -161,9 +161,9 @@ Showing 60 of 2308, most imported first.
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
-- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
+- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
@@ -212,9 +212,9 @@ Showing 60 of 2308, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2466, most imported first.
+Showing 60 of 2470, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 157 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 61 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
@@ -229,15 +229,15 @@ Showing 60 of 2466, most imported first.
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
+- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 17 files
-- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
+- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 17 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
-- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files

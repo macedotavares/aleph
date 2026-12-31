@@ -57,6 +57,23 @@ describe('withReturning', () => {
     expect(withReturning(held, deeper, back('r'), none)).toBe(TOP + h(1, 'a', 'Morning') + h(1, 'r', 'Fix the tap') + h(1, 'c', 'Evening'))
   })
 
+  it('puts a row at the place of a row `under` refuses, though the held text writes it, and under a row grafted before it', () => {
+    // `p` is still in the held text, an older copy, but taken away since: the row goes where `p` stood.
+    const file = TOP + h(1, 'g', 'Home tasks') + h(2, 'q', 'Hallway') + h(2, 'p', 'Kitchen') + h(3, 'r', 'Fix the tap') + h(2, 's', 'Bathroom')
+    const held = file.replace(h(3, 'r', 'Fix the tap'), '')
+    const notP = (id: string): boolean => id !== 'p'
+    expect(withReturning(held, file, back('r'), none, notP)).toBe(held.replace(h(2, 'p', 'Kitchen'), h(2, 'r', 'Fix the tap') + h(2, 'p', 'Kitchen')))
+    // Accepted, it is the row's parent, as with no `under` at all.
+    expect(withReturning(held, file, back('r'), none, () => true)).toBe(file)
+    expect(withReturning(held, file, back('r'), none)).toBe(file)
+
+    // A returning row under a live row that sits under another returning row goes under that one, grafted just before.
+    const nested = TOP + h(1, 'p', 'Errands') + h(2, 'r', 'Garden') + h(3, 'l', 'Mow the lawn') + h(4, 'c', 'Buy petrol')
+    expect(withReturning(TOP + h(1, 'p', 'Errands'), nested, back('r', 'c'), none, (id) => id === 'p')).toBe(
+      TOP + h(1, 'p', 'Errands') + h(2, 'r', 'Garden') + h(3, 'c', 'Buy petrol'),
+    )
+  })
+
   it('leaves a live row inside a returning subtree out, and puts its own returning row under the returning one', () => {
     // `l` lives elsewhere since; `c`, under it in the file, was deleted with `r`.
     const file = TOP + h(1, 'p', 'Errands') + h(2, 'r', 'Garden') + h(3, 'l', 'Mow the lawn') + h(4, 'c', 'Buy petrol') + h(3, 's', 'Water the plants')

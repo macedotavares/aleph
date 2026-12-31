@@ -18,9 +18,10 @@ import { YourPlaces } from './YourPlaces.js'
 // the places you name where you stand (Home, Work), each linking the notes
 // made inside it or recording nothing. Turning it on agrees to the lookup
 // that names a place, OpenStreetMap's, which your location reaches then.
-// While it's on, a row says what the window knows of where you are: when
-// the system keeps your location from Aleph, it says where to allow it,
-// with a button to that pane. Its words change in place, with no motion.
+// While it's on and the system keeps your location from Aleph, or can't
+// tell it, a row says where to allow it, with a button to that pane; it
+// grows in and out as a fold does (`SettingsFold`). How close the reading is
+// otherwise is a fact, so Settings › About says it (backlog #2299).
 // Under them, the Map's (docs/plans/map-section.md): whether it draws streets
 // and detail from the web, this computer's, asked at its first open; and what
 // this computer keeps of what it fetched, with a way to clear it.
@@ -54,13 +55,15 @@ export function PlacesSection({ initial }: { initial?: PlacesSettings | null | u
         {/* What's under the switch, only while it's on, growing in and out as a fold does (your Inbox of 2026-11-17, as Recent's count). */}
         <SettingsFold open={settings.on}>
           {/* The system keeping your location from Aleph is a warning (your Inbox of 2026-11-17). */}
-          <SettingsRow label="Where you are" description={locationWords(location)} warning={blocked}>
-            {blocked && LOCATION_SETTINGS !== null && (
-              <Button onClick={() => void openLocationSettings()}>
-                Open location settings
-              </Button>
-            )}
-          </SettingsRow>
+          <SettingsFold open={blocked}>
+            <SettingsRow label="Where you are" description={locationWords(location)} warning>
+              {LOCATION_SETTINGS !== null && (
+                <Button onClick={() => void openLocationSettings()}>
+                  Open location settings
+                </Button>
+              )}
+            </SettingsRow>
+          </SettingsFold>
           <SettingsRow label="How finely" description="Address is about 50 metres across, Neighbourhood about 1 kilometre, City about 10 kilometres.">
             <SegmentedControl segments={PRECISIONS} value={settings.precision} onChange={(precision) => void set({ precision })} label="How finely" />
           </SettingsRow>
@@ -100,11 +103,9 @@ function MapGroup() {
         <Switch checked={map.world === 'on'} onChange={(on) => void setMap({ world: on ? 'on' : 'off' })} label="Search places in the world" />
       </SettingsRow>
       <SettingsRow label="Kept on this computer" description={kept === null ? 'Counting…' : keptWords(kept)}>
-        {kept !== null && kept.pieces > 0 && (
-          <Button variant="ghost" iconOnly aria-label="Clear what the map keeps" title="Clear what the Map keeps, so it fetches each area again as you look" onClick={() => void clearMapKept().then(setKept)}>
-            <Icon name="delete" size={16} />
-          </Button>
-        )}
+        <Button variant="ghost" iconOnly disabled={kept === null || kept.pieces === 0} aria-label="Clear what the map keeps" title="Clear what the Map keeps, so it fetches each area again as you look" onClick={() => void clearMapKept().then(setKept)}>
+          <Icon name="delete" size={16} />
+        </Button>
       </SettingsRow>
     </SettingsGroup>
   )

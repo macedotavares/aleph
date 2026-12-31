@@ -9,7 +9,18 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { renderFolder } from './org-sync/sync.js'
-import { blobId, folderHash, leftOut, markIndexDirty, readOrgFileRecords, readOrgFileState, recordOrgFiles, unwrittenBlocks } from './org-file-state.js'
+import {
+  blobId,
+  folderHash,
+  leftOut,
+  markIndexDirty,
+  readOrgFileRecords,
+  readOrgFileState,
+  recordAhead,
+  recordedBlobNotHeldBack,
+  recordOrgFiles,
+  unwrittenBlocks,
+} from './org-file-state.js'
 import { getOrCreateDate } from './services/calendar-dates.js'
 import { trashBlock } from './services/trash.js'
 import { present } from '@aleph/shared'
@@ -64,6 +75,16 @@ describe('the record of the org files', () => {
         dirty: false,
         loadVersion: 'b',
       })
+    })
+  })
+
+  it('gives the blob a file is recorded with, and none for one held back or not recorded (#167)', () => {
+    withDb(db => {
+      const files = record(db)
+      expect(recordedBlobNotHeldBack(db, 'home.org')).toBe(blobId(present(files.get('home.org'))))
+      recordAhead(db, ['home.org'], { asked: [], left: [] })
+      expect(recordedBlobNotHeldBack(db, 'home.org')).toBeNull()
+      expect(recordedBlobNotHeldBack(db, 'library/2026-10.org')).toBeNull()
     })
   })
 

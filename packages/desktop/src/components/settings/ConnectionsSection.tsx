@@ -37,6 +37,7 @@ export function ConnectionsSection({ initial }: { initial?: ConnectionsState | n
         {claudeRow && (
           <ClaudeDesktopRow
             claude={claude}
+            mcp={state.mcp}
             writing={connections.writing}
             onSetUp={() => void connections.setUpClaude()}
             onRemove={() => void connections.removeClaude()}

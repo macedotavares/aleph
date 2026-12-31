@@ -1,4 +1,4 @@
-// What Settings › Workspace says of each device that shares the workspace
+// What Settings › About says of each device that shares the workspace
 // (EA13c, docs/plans/ea13-devices-in-sync.md, What you see): this computer
 // by the platform's word, another by whether it's open or when it was last
 // heard from, a day's silence as since when, named as the Calendar names a
