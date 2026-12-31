@@ -94,7 +94,8 @@ function pointIn(id: string): DocumentPoint {
 
 /** A node's document and state as this computer holds them, live or not, and who this computer acts for. */
 export interface HeldNode {
-  state: NodeState
+  /** Only what says whose a peer is: this computer's peers, the devices behind the others, and who each device is. */
+  state: Pick<NodeState, 'own' | 'peers' | 'persons'>
   document: SharedDocument
   actor: Pick<Actor, 'person' | 'devices'>
 }

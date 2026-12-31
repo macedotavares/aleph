@@ -4425,6 +4425,17 @@ span.file-chip-thumb {
   min-width: 0;
 }
 
+/* What the others in a shared node see of a node they don't have
+   (`usePrivateHint`), at the line's end: the path gives way to it first. */
+.suggestion-row-note {
+  margin-left: auto;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A formula picker's row (FX3, design-system D150): the title, then at the
    line's end what the row would bring, a value or a list's count and sum, in
    figures of one width, muted. The line is set on the text's baseline, so

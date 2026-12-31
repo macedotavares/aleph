@@ -432,7 +432,7 @@ describe('whether Bea wrote in a node of many rows', () => {
       beas.take(owners.snapshot())
       for (const id of ids.slice(0, 200)) beas.setTextFrom(id, `Checked: ${id}`, null)
       const actor = testActor(bea, beaDesktop, 'Bea Sousa')
-      const state = { own: { [beas.peer]: 0 }, peers: {} } as unknown as Parameters<typeof wroteIn>[0]['state']
+      const state = { own: { [beas.peer]: 0 }, peers: {} }
       const began = performance.now()
       const changes = beas.changes()
       const read = performance.now() - began

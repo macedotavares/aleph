@@ -23,7 +23,7 @@
 import { useHistoryInView } from '../../contexts/HistoryContext.js'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react'
-import type { MemberRole, SharedMember, SharedNodeView, TagColorName } from '@aleph/shared'
+import { dateOfId, nowDate, type MemberRole, type SharedMember, type SharedNodeView, type TagColorName } from '@aleph/shared'
 import { Icon } from '../Icon.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { CARET_HOLD_MS, chooseCaretBox, editorPlaces, type CaretBox } from '../../lib/drawn-caret.js'
@@ -209,10 +209,15 @@ function setTints(owner: object, ranges: ReadonlyMap<TagColorName, Range[]>): vo
   }
 }
 
-/** Draws each mention in `editor` of a node this workspace doesn't hold as a private one (D4): grey, no click, and why. */
-function markPrivate(editor: HTMLElement, reads: SharedRowReads, words: string): void {
+/**
+ * Draws each mention in `editor` of a node this workspace doesn't hold as a private one (D4): grey, no click, and why.
+ * A mention of a day of another year says the year after it, as a day the Calendar holds has it (`lib/day-years.ts`).
+ */
+function markMentions(editor: HTMLElement, reads: SharedRowReads, words: string): void {
   for (const pill of editor.querySelectorAll<HTMLElement>('.inline-link[data-link-id]')) {
     const id = pill.dataset['linkId'] ?? ''
+    const date = dateOfId(id)
+    if (date !== null && date.d !== null && date.y !== nowDate().getFullYear()) pill.dataset['year'] = String(date.y)
     if (reads.isPrivate(id)) {
       pill.dataset['private'] = ''
       // The tooltip layer moves a title it shows to `data-tip`: written once, it is left alone.
@@ -223,6 +228,9 @@ function markPrivate(editor: HTMLElement, reads: SharedRowReads, words: string):
     }
   }
 }
+
+/** What a formula in a sentence shows by an attribute, with no change to the text: its value, and whether it is open. */
+const SHOWN_BY = ['data-formula-value', 'class']
 
 /** The marks over the text of row `blockId`, in the shared node `node`: on the live page alone, since nobody types in a past version. */
 export function SharedRowMarks(props: { blockId: string; node: string } & Sources) {
@@ -237,7 +245,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
   const [stir, setStir] = useState(0)
   const moved = useRef(new Map<string, { at: string; until: number }>())
 
-  // What the marks read changes: the copy (a caret, a card, a label), the editor's text, or its width.
+  // What the marks read changes: the copy (a caret, a card, a label), the editor's text, what a formula in it shows, or its width.
   useEffect(() => {
     const again = () => {
       setStir((n) => n + 1)
@@ -245,7 +253,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
     const stop = reads.watch(again)
     const editor = editorOf(host.current, blockId)
     const observer = new MutationObserver(again)
-    if (editor !== null) observer.observe(editor, { childList: true, characterData: true, subtree: true })
+    if (editor !== null) observer.observe(editor, { childList: true, characterData: true, subtree: true, attributeFilter: SHOWN_BY })
     const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(again)
     if (editor !== null) resized?.observe(editor)
     return () => {
@@ -259,7 +267,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
     const editor = editorOf(host.current, blockId)
     const origin = host.current?.getBoundingClientRect()
     if (editor === null || origin === undefined || view === null) return
-    markPrivate(editor, reads, privateNodeWords(othersOf(view)))
+    markMentions(editor, reads, privateNodeWords(othersOf(view)))
     const now = Date.now()
     const next: DrawnCaret[] = []
     const ranges = new Map<TagColorName, Range[]>()

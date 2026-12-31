@@ -185,3 +185,9 @@
 .inline-link[data-private]:hover {
   border-bottom-color: var(--ink-ghost);
 }
+
+/* A mention of a day of another year that this Calendar may not have made:
+   the year after the day, as `lib/day-years.ts` draws it for one it has. */
+.inline-link[data-year]::after {
+  content: ' ' attr(data-year);
+}

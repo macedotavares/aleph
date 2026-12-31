@@ -31,7 +31,7 @@
 
 import { createHash } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import { PRIVATE_NODE_LABEL, type LabelOf } from '@aleph/shared'
+import { dateLabelOfId, PRIVATE_NODE_LABEL, type LabelOf } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { updateBlock } from '../services/block-edits.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -83,10 +83,12 @@ export function keepBuilt(document: SharedDocument, rows: ReadonlyArray<{ id: st
   recordWritten(document, texts)
 }
 
-/** A block's label as this index reads it, for a mention's text: the words a member without the block reads in its place (D4). */
+/** A block's label as this index reads it, for a mention's text: a date by its own words, and the words a member without the block reads in its place (D4). */
 export function labelsOf(db: Database): LabelOf {
   const read = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?')
   return (id) => {
+    const date = dateLabelOfId(id)
+    if (date !== null) return date
     const row = read.get(id) as { content: string; kind: string | null } | undefined
     return row === undefined ? PRIVATE_NODE_LABEL : blockLabel(row.content, row.kind)
   }

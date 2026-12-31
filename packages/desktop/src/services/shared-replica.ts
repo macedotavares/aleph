@@ -19,6 +19,7 @@
 // a presence store for the members' carets (D18).
 
 import {
+  dateLabelOfId,
   fromSharedText,
   labelOf,
   markChanges,
@@ -893,8 +894,10 @@ export function createSharedReplica(deps: ReplicaDeps): SharedReplica {
   return new Copies(deps)
 }
 
-/** A node's label for a mention, as the index gives it; null for a node it doesn't hold. */
+/** A node's label for a mention, as the index gives it; a date's own words, whether or not the index holds it; null for a node it doesn't hold. */
 async function indexLabel(id: string): Promise<string | null> {
+  const date = dateLabelOfId(id)
+  if (date !== null) return date
   try {
     const block = await rawLocalDataService.getBlock(id)
     return labelOf(block.content, block.kind, flattenOrgLabel)

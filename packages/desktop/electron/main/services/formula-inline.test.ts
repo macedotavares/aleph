@@ -391,6 +391,23 @@ describe('a formula in a sentence', () => {
     expect(keeper.valuesOf(ctx, [key])).toEqual({ [key]: num(1240) })
   })
 
+  it('says a node the index doesn’t hold isn’t shared, in a row of a shared node alone, and one in the Trash as ever', async () => {
+    const { ctx, keeper, step } = await session()
+    const { left, said, key } = sentence(ctx)
+    const body = `${link('019b5a10-0000-7000-8000-00000000fffe', 'private node')}*2`
+    const other = made(ctx, `they have {=${body}} left`, 'zt')
+    const otherKey = inlineCellKey(other, body)
+    db.prepare('INSERT INTO shared_blocks (block_id, node_id) VALUES (?, ?), (?, ?)').run(said, HOME, other, HOME)
+    trashBlock(ctx, left)
+    step()
+    expect(facts(ctx, other)).toEqual({ [otherKey]: { value: { kind: 'error', code: '#REF!', why: 'not-shared', node: HOME } } })
+    expect(facts(ctx, said)).toEqual({ [key]: { value: { kind: 'error', code: '#REF!', why: 'trashed' } } })
+    // Outside a shared node a link to a node gone reads as it did.
+    db.prepare('DELETE FROM shared_blocks').run()
+    expect(await fresh(other)).toEqual({ [otherKey]: { value: { kind: 'error', code: '#REF!', why: 'trashed' } } })
+    expect(keeper.valuesOf(ctx, [key])[key]).toMatchObject({ value: { kind: 'error', why: 'trashed' } })
+  })
+
   it('keeps its key and its cell through a rename of the node it links', async () => {
     const { ctx, keeper, step } = await session()
     const left = createBlock(ctx, '', null, HOME, 'zl').block.id

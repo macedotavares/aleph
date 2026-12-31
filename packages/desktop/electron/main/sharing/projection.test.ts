@@ -15,6 +15,7 @@ import { updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
+import { PRIVATE_NODE_LABEL } from '@aleph/shared'
 import { PROJECTION_WAIT_MS, Projection, labelsOf } from './projection.js'
 import { seedFromIndex } from './share.js'
 import { openSharedDocument, type SharedDocument } from './shared-document.js'
@@ -204,6 +205,9 @@ describe('the write from the document into the index', () => {
       s.projection.mark(s.takeOther())
       await s.projection.flush()
       expect(labelsOf(s.ctx.db)(NOTES)).toBe('Notes')
+      // A day reads as itself where the Calendar hasn't made it, and a node of someone else's as a private one.
+      expect(labelsOf(s.ctx.db)('00000000-0000-0000-0003-000020270115')).toBe('Friday, 15 January')
+      expect(labelsOf(s.ctx.db)('019b5a10-0000-7000-8000-00000000fffe')).toBe(PRIVATE_NODE_LABEL)
       expect(s.text(FERRY)).toBe(`Book the ferry, see [[id:${NOTES}][Notes]]`)
     })
   })

@@ -273,6 +273,8 @@ export interface BlockWithPlacement extends HeadingPlace {
   // that hold it, which the pickers show as its path. Set where `ancestors`
   // is.
   heldIn?: ValueHolder
+  // The shared node that holds the block, set by the pickers' reads.
+  sharedNode?: string
   // What the row draws besides, brought by its list's read (EA6), so the
   // row reads nothing for itself as it mounts. Absent on rows built
   // elsewhere, and on a long list's rows past its first

@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1316, most imported first.
+Showing 50 of 1317, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 301 files
 - `now` (function) packages/shared/src/clock.ts, 139 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 115 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 103 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 98 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
@@ -30,9 +30,9 @@ Showing 50 of 1316, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 32 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 31 files
+- `nowDate` (function) packages/shared/src/clock.ts, 31 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 30 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 30 files
-- `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
@@ -54,13 +54,13 @@ Showing 50 of 1316, most imported first.
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
+- `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 17 files
+- `ERRORS` (const) packages/shared/src/formula/values.ts, 16 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
-- `labelOf` (function) packages/shared/src/row-text.ts, 16 files
-- `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
-- `FormulaResult` (type) packages/shared/src/types/formula.ts, 15 files
+- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 16 files
 
 ## packages/look
 
@@ -212,9 +212,9 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2600, most imported first.
+Showing 60 of 2601, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 198 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 199 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 193 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 21 files
@@ -239,6 +239,7 @@ Showing 60 of 2600, most imported first.
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 12 files
+- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
@@ -248,7 +249,6 @@ Showing 60 of 2600, most imported first.
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
-- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 11 files
 - `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 10 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 10 files
 - `SharedDocument` (class) packages/desktop/electron/main/sharing/shared-document.ts, 10 files
@@ -277,7 +277,7 @@ Showing 60 of 2600, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2699, most imported first.
+Showing 60 of 2701, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -302,11 +302,11 @@ Showing 60 of 2699, most imported first.
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 17 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 17 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 15 files
 - `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
