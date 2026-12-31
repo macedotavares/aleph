@@ -27,6 +27,7 @@ import {
   joined,
   keepClipboard,
   makeIdentity,
+  rowEditor,
   rowText,
   shareTrip,
   showTrip,
@@ -164,6 +165,59 @@ test.describe('sharing with a person', () => {
       expect(Date.now() - shared, 'the dot shows within seconds').toBeLessThan(10_000)
       await b.getByRole('button', { name: /Show sidebar/ }).click()
       await expect(countOf(b)).toHaveText('1')
+    })
+  })
+
+  test('Bea, taken out of a node shared by handle while she looks at another page, is told so until she answers, and her copy names Ana', async () => {
+    await withStand(async ({ open }) => {
+      const { page: a } = await open(ANA_TREE)
+      const { page: b } = await open(BEA_TREE)
+      await makeIdentity(a)
+      await makeIdentity(b)
+      // Both hold a handle on the instance, whose relay opens rooms only for keys that hold one (`ALEPH_RELAY_OPEN=listed`).
+      await gotoSection(b, 'Notebook')
+      await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
+      await closeShare(b)
+      await showTrip(a)
+      await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+      const field = dialogOf(a).getByLabel('Share with', { exact: true })
+      await field.fill('@bea')
+      await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
+      await field.press('Enter')
+      await buttonOf(a, 'Share').click()
+      await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
+      await gotoSection(b, 'Network')
+      await group(b, 'Requests').getByRole('button', { name: 'Accept', exact: true }).click({ timeout: 60_000 })
+      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
+      await bound(b)
+      await bound(a)
+
+      // Bea looks at a page of her own, and Ana takes her out.
+      await gotoSection(b, 'Notebook')
+      await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
+      await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+      await member(a, BEA)
+        .getByRole('button', { name: `Remove ${BEA}` })
+        .click()
+      await buttonOf(a, 'Remove').click()
+      await expect(a.getByText(`Removed ${BEA} from Trip plan`)).toBeVisible({ timeout: 15_000 })
+      const removed = Date.now()
+      await closeShare(a)
+
+      // Her window says so within seconds, and goes on saying it past a toast's three seconds, until she answers it.
+      const told = b.locator('.toast', { hasText: 'Trip plan is no longer shared with you. Your copy stays as it is now.' })
+      await expect(told).toBeVisible({ timeout: 15_000 })
+      console.log(`[removed] Bea's window said so ${String(Date.now() - removed)} ms after Ana's did`)
+      await b.waitForTimeout(6000)
+      await expect(told).toBeVisible()
+      await told.getByRole('button', { name: 'Open', exact: true }).click()
+      await expect(told).toHaveCount(0, { timeout: 5000 })
+
+      // Open shows her copy, which names Ana under its title and takes no typing.
+      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 15_000 })
+      await expect(b.locator(`${MAIN} .shared-page-line`)).toHaveText(`${ANA} · No longer shared`)
+      await expect(b.locator(MAIN).getByText('Book the ferry', { exact: true })).toBeVisible()
+      await expect(rowEditor(b, FERRY)).toHaveAttribute('contenteditable', 'false')
     })
   })
 

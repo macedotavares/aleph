@@ -94,7 +94,7 @@ async function setTheme(page: Page, theme: string): Promise<void> {
 }
 const ENDED_TOAST = 'Trip plan is no longer shared with you. Your copy stays as it is now.'
 
-/** From now on, keeps whether the page showed the toast of a node no longer shared, however briefly: a toast holds three seconds. */
+/** From now on, keeps whether the page showed the toast of a node no longer shared, which another toast may replace before it is read. */
 async function watchForEnding(page: Page): Promise<void> {
   await page.evaluate((text) => {
     const look = (): void => {

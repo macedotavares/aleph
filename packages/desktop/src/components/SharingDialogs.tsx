@@ -29,7 +29,9 @@ export function SharingDialogs() {
   const { jumpToBlock } = useNavigationContext()
   useShareStateUpkeep(on)
   useViewOnlyNotice()
-  useEndedNotice()
+  useEndedNotice((node) => {
+    void jumpToBlock(node, 'link')
+  })
   useJoinLanding(on, (node) => {
     closeSharingDialog()
     void jumpToBlock(node, 'link')

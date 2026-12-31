@@ -4,8 +4,8 @@
 // it. What they wrote and hadn't sent stays with them (`unsentWords`). With the
 // caret anywhere else, the line under the node's title says what they may do.
 
-import { useEffect } from 'react'
-import { endedToast, viewOnlyNow } from '../lib/network-words.js'
+import { useEffect, useRef } from 'react'
+import { OPEN, endedToast, viewOnlyNow } from '../lib/network-words.js'
 import { showToast } from '../lib/toast.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
@@ -44,8 +44,16 @@ export function leavingByChoice(node: string, leaving = true): void {
  * The line someone reads when a node stops being shared with them while their Aleph runs (docs/plans/shared-node.md,
  * SN4 step 3): its owner took them out or stopped sharing it. One they left themselves says so in its own toast
  * (`components/EndSharingDialog.tsx`), and a copy the window finds at its start says nothing. Mounted once, by `SharingDialogs`.
+ *
+ * The news comes while they may be on another page or away from the window (backlog #2344), so the toast asks: its
+ * Open shows them the copy through `open`, and it holds until they press Open, a key or anywhere else in the window
+ * (`components/ToastLayer.tsx`).
  */
-export function useEndedNotice(): void {
+export function useEndedNotice(open: (node: string) => void): void {
+  const opens = useRef(open)
+  useEffect(() => {
+    opens.current = open
+  })
   useEffect(() => {
     const store = windowSharedNodes()
     let live = new Set(store.liveRoles().keys())
@@ -54,7 +62,15 @@ export function useEndedNotice(): void {
       live = new Set(store.liveRoles().keys())
       for (const node of was) {
         const ended = store.endedOf(node)
-        if (ended !== undefined && !leftByChoice.delete(node)) showToast(endedToast(ended.title))
+        if (ended === undefined || leftByChoice.delete(node)) continue
+        showToast(endedToast(ended.title), [
+          {
+            label: OPEN,
+            run: () => {
+              opens.current(node)
+            },
+          },
+        ])
       }
     })
   }, [])

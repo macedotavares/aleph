@@ -15,7 +15,8 @@ import type { LocalDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 
 const restoreBlock = vi.fn((_id: string) => Promise.resolve({ joinedInto: null }))
-vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock: () => Promise.resolve() }) }))
+const jumpToBlock = vi.hoisted(() => vi.fn((_id: string, _how?: string) => Promise.resolve()))
+vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock }) }))
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
     getBlock: (id: string) => Promise.resolve({ id, content: 'Trip plan', kind: null }),
@@ -183,7 +184,7 @@ describe('someone a node is shared with', () => {
     expect(asked(fake)).toEqual([])
   })
 
-  it('reads that it is no longer shared with them, once, and their copy is one they can view and send to the Trash', async () => {
+  it('reads that it is no longer shared with them, once, in a toast that holds until they answer or open their copy, which they can view and send to the Trash', async () => {
     const fake = await shared(BEA_PERSON)
     const store = windowSharedNodes()
     expect(store.roles().get(NODE)).toBe('edit')
@@ -193,6 +194,12 @@ describe('someone a node is shared with', () => {
       fake.emit()
     })
     expect(currentToast()?.text).toBe('Trip plan is no longer shared with you. Your copy stays as it is now.')
+    // It asks, so it holds until they answer it: they may be looking at another page, or away from the window.
+    expect(currentToast()?.actions.map(({ label }) => label)).toEqual(['Open'])
+    act(() => {
+      currentToast()?.actions[0]?.run()
+    })
+    expect(jumpToBlock).toHaveBeenCalledWith(NODE, 'link')
     expect(store.roles().get(NODE)).toBe('view')
     expect(store.liveRoles().has(NODE)).toBe(false)
     expect(store.endedOf(NODE)?.ownerName).toBe('Bea Sousa')
