@@ -46,10 +46,10 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
   const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? (() => false) })
   if (!read.ok) return { ...read, domain }
-  const { bodies, members, mentions, files } = read.value
+  const { bodies, members, mentions, files, apart, heldBack } = read.value
   const owner = { domain, author: on.author }
   const heldElsewhere = (id: string): boolean => rootsHolding(on.db, owner, id).some((other) => other !== root)
-  const { counts } = await compareInUnits(bodies, receipts, readMembers(on.db, root), heldElsewhere, on.removed ?? (() => false))
+  const { counts } = await compareInUnits(bodies, receipts, [...readMembers(on.db, root), ...heldBack], heldElsewhere, on.removed ?? (() => false))
   const row = readRoot(on.db, root)
   const within = rootsHolding(on.db, owner, root).find((other) => other !== root)
   const { account } = known
@@ -67,6 +67,7 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
       gone: counts.gone,
       mentions: named(mentions),
       files: named(files),
+      apart: named(apart),
       within: within === undefined ? null : { root: within, title: readRoot(on.db, within)?.title ?? '' },
       publishedAt: timeOf(row?.publishedAt ?? undefined),
       reachable: known.reachable,

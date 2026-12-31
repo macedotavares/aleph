@@ -13,8 +13,10 @@ import { CONTAINER_KINDS, PUBLISH_UNIT_MS, type PublicKeyHex, type PublishedBloc
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
-import { publishable } from '../services/published-mark.js'
+import { markOf, publishable } from '../services/published-mark.js'
 import { inLine } from '../services/write-line.js'
+import { apart } from './apart.js'
+import { nodeName } from './node-name.js'
 import { rowInput } from './row-input.js'
 import { nextUnit } from './units.js'
 
@@ -48,18 +50,26 @@ export interface NodeRead {
   mentions: string[]
   /** The labels of the links to files, which travel as text, in order, for the dialog. */
   files: string[]
+  /** The names of the shared nodes under it that stay with their own people (`apart.ts`), each once, in order, for the dialog. */
+  apart: string[]
+  /**
+   * The blocks of those shared nodes, down to any the person published by itself. None of them is sent. One the
+   * instance still lists went public before its node was shared, so a release takes it down.
+   */
+  heldBack: string[]
 }
 
-/** The rows under a parent that the walk takes: none of a container kind, none in the Trash, in the list's order. */
+/** The rows under a parent, before the shared ones are left out: none of a container kind, none in the Trash, in the list's order. */
 const ROWS_UNDER = `SELECT p.block_id FROM placements p JOIN blocks b ON b.id = p.block_id
   WHERE p.parent_id = ? AND (b.kind IS NULL OR b.kind NOT IN (${CONTAINER_KINDS.map(() => '?').join(', ')}))
     AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.block_id = p.block_id)
   ORDER BY p.position, p.rowid`
 
+/** Every row under block `id`, each once, in the list's order, those of a shared node apart among them. */
+const everyRowUnder = (db: Database, id: string): string[] => [...new Set(statement(db, ROWS_UNDER, { pluck: true }).all(id, ...CONTAINER_KINDS) as string[])]
+
 /** The rows the walk takes under block `id`, each once, in the list's order: a body's `children`, whichever walk reaches it. */
-export const rowsUnder = (db: Database, id: string): string[] => [
-  ...new Set(statement(db, ROWS_UNDER, { pluck: true }).all(id, ...CONTAINER_KINDS) as string[]),
-]
+export const rowsUnder = (db: Database, id: string): string[] => everyRowUnder(db, id).filter((row) => !apart(db, id, row))
 
 /** One read of a node: the walk, then the bodies, a step at a time. */
 class Reading {
@@ -71,9 +81,14 @@ class Reading {
   private readonly bodies: PublishedBlock[] = []
   private readonly mentions: string[] = []
   private readonly files: string[] = []
+  /** The shared nodes left out, each with its name. */
+  private readonly apart = new Map<string, string>()
+  /** The blocks of the nodes left out still to walk, and those walked. */
+  private readonly apartLeft: string[] = []
+  private readonly heldBack = new Set<string>()
 
   constructor(
-    root: string,
+    private readonly root: string,
     private readonly known: NodeKnown,
   ) {
     this.left = [root]
@@ -89,7 +104,14 @@ class Reading {
   }
 
   answer(): NodeRead {
-    return { bodies: this.bodies, members: this.members, mentions: this.mentions, files: this.files }
+    return {
+      bodies: this.bodies,
+      members: this.members,
+      mentions: this.mentions,
+      files: this.files,
+      apart: [...this.apart.values()],
+      heldBack: [...this.heldBack].filter((id) => !this.rows.has(id)),
+    }
   }
 
   /** One block walked, or once the walk is done, one body made. True when every body is made. */
@@ -99,11 +121,16 @@ class Reading {
       this.walk(ctx.db, next)
       return false
     }
+    const kept = this.apartLeft.pop()
+    if (kept !== undefined) {
+      this.holdBack(ctx.db, kept)
+      return false
+    }
     const id = this.members[this.bodies.length]
     if (id === undefined) return true
     const { input, labels, files } = rowInput(ctx, id, {
       author: this.known.author,
-      isPublic: this.isPublic,
+      isPublic: (target) => this.isPublic(ctx.db, target),
       children: this.rows.get(id) ?? [],
       publishedAt: this.known.publishedAt,
     })
@@ -116,7 +143,14 @@ class Reading {
   /** Block `id` walked, in the outline's order: its rows kept, and those not yet walked left to walk, the first next. */
   private walk(db: Database, id: string): void {
     if (this.rows.has(id)) return
-    const rows = rowsUnder(db, id)
+    const rows: string[] = []
+    for (const row of everyRowUnder(db, id)) {
+      if (!apart(db, id, row)) rows.push(row)
+      else if (!this.apart.has(row)) {
+        this.apart.set(row, nodeName(db, row, markOf(db, row)?.content ?? ''))
+        this.apartLeft.push(row)
+      }
+    }
     this.rows.set(id, rows)
     this.members.push(id)
     for (let i = rows.length - 1; i >= 0; i--) {
@@ -125,11 +159,20 @@ class Reading {
     }
   }
 
-  /** Whether the walk has reached block `id`: the read's own blocks so far. */
-  readonly walked = (id: string): boolean => this.rows.has(id)
+  /** Block `id` of a node left out: kept as one, and the rows under it left to walk. One the person published by itself is public in its own right, and ends the walk there. */
+  private holdBack(db: Database, id: string): void {
+    if (this.heldBack.has(id) || (markOf(db, id)?.domain ?? null) !== null) return
+    this.heldBack.add(id)
+    this.apartLeft.push(...everyRowUnder(db, id))
+  }
 
-  /** In the call's public set: one of the walk's blocks, which the walk has all of before the first body, or one the instance holds. */
-  private readonly isPublic = (id: string): boolean => this.rows.has(id) || this.known.isPublished(id)
+  /** Whether the read has reached block `id`, to send it or to leave it out: the read's own blocks so far. */
+  readonly walked = (id: string): boolean => this.rows.has(id) || this.heldBack.has(id)
+
+  /** In the call's public set: one of the walk's blocks, which the walk has all of before the first body, or one the instance holds that no shared node keeps apart. */
+  private isPublic(db: Database, id: string): boolean {
+    return this.rows.has(id) || (this.known.isPublished(id) && !apart(db, this.root, id))
+  }
 }
 
 /** What one unit came to. */
@@ -167,7 +210,8 @@ async function readOnce(getCtx: () => Ctx | null, root: string, known: NodeKnown
  * Node `root` and every node under it, read for publishing (4.4): the walk
  * follows the placements down from the node, in each parent's order, over
  * blocks that are not in the Trash, leaves out a row of a container kind and
- * what is under it, and visits a block once. Each block's body is made by
+ * what is under it, and a shared node with an audience of its own
+ * (`apart.ts`), and visits a block once. Each block's body is made by
  * `rowInput`, with the walk's blocks and the ones the instance holds as the
  * public set. Answers `not-publishable` for a node that can't be published,
  * `no-workspace` when the workspace closes, and `changed-while-reading` when

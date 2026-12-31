@@ -209,9 +209,11 @@ const opensIdLink = (text: string, j: number): boolean => text.startsWith('[[id:
  * no label, read as text everywhere and stay as written. A code block's text
  * holds no link, so its caller leaves it whole. `isPrivate` is asked once a
  * link, in order, with the words of its label, which a caller keeps to say
- * what became text.
+ * what became text. It may answer words of its own, which then stand in the
+ * label's place: publishing's, for a node whose name isn't the person's to
+ * tell.
  */
-export function withoutLinksTo(content: string, isPrivate: (id: string, label: string) => boolean): string {
+export function withoutLinksTo(content: string, isPrivate: (id: string, label: string) => boolean | string): string {
   return withoutLinks(content, '[[id:', opensIdLink, isPrivate)
 }
 
@@ -232,8 +234,13 @@ export function withoutFileLinks(content: string, seen: (label: string) => void)
   })
 }
 
-/** `content` with each link that `open` starts and `drop` answers true for turned into its label's words, read as `withoutLinksTo` says. */
-function withoutLinks(content: string, open: string, opens: (text: string, j: number) => boolean, drop: (target: string, label: string) => boolean): string {
+/** `content` with each link that `open` starts and `drop` answers true for turned into its label's words, or into the words it answers, read as `withoutLinksTo` says. */
+function withoutLinks(
+  content: string,
+  open: string,
+  opens: (text: string, j: number) => boolean,
+  drop: (target: string, label: string) => boolean | string,
+): string {
   let out = ''
   let copied = 0
   let closers: ((from: number) => number) | null = null
@@ -248,8 +255,9 @@ function withoutLinks(content: string, open: string, opens: (text: string, j: nu
       continue
     }
     const words = flattenOrgLabel(content.slice(targetEnd + 2, labelEnd))
-    if (drop(content.slice(at + open.length, targetEnd), words)) {
-      out += content.slice(copied, at) + escapeOrgLabel(words)
+    const dropped = drop(content.slice(at + open.length, targetEnd), words)
+    if (dropped !== false) {
+      out += content.slice(copied, at) + escapeOrgLabel(dropped === true ? words : dropped)
       copied = labelEnd + 2
       at = content.indexOf(open, copied)
     } else {

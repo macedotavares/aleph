@@ -18,6 +18,7 @@ import { readCard } from '../identity/profile.js'
 import { personOf, setUp, sharedWorld, type TestComputer } from '../identity/test-support.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
+import { moveHomeToShared } from '../services/shared-home.js'
 import { trashBlock } from '../services/trash.js'
 import { claim } from './account.js'
 import { clientFor, type PublishClient } from './client.js'
@@ -230,6 +231,39 @@ describe('publish', () => {
       expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1, gone: 1 } })
       expect(idsIn(w.writes.at(-1))).toEqual({ publish: [holder], unpublish: [out] })
       expect(await answers(w, [out, added, NOTES[4] ?? ''])).toEqual(['unpublished', 'ok', 'ok'])
+    })
+  })
+
+  // The second book and the three notes under it, shared after the list went public. A second computer's cache knows none of the node's rows.
+  const SECOND = present(BOOKS[1])
+  const SHARED = [SECOND, ...[NOTES[3], NOTES[4], NOTES[5]].map((id) => present(id))]
+  const noCache = async (w: World): Promise<void> => {
+    await setMembers(w.on.db, LIST, [])
+    w.on.db.prepare('DELETE FROM roots').run()
+  }
+
+  it.each([
+    ['the computer that published it', async () => {}],
+    ['a computer that never read it', noCache],
+  ])('takes down a node shared since, and its rows, at the next release from %s', async (_from, before) => {
+    await inWorld(open, async (w) => {
+      await send(w.on, LIST)
+      moveHomeToShared(w.ctx, SECOND)
+      await before(w)
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { gone: 4, fresh: 0 } })
+      expect(idsIn(w.writes.at(-1)).unpublish.sort()).toEqual([...SHARED].sort())
+      expect(await answers(w, SHARED)).toEqual(each('unpublished', 4))
+      expect(await answers(w, [LIST, present(BOOKS[0])])).toEqual(['ok', 'ok'])
+    })
+  })
+
+  it('takes down a node shared since when a computer that never read the list unpublishes it', async () => {
+    await inWorld(open, async (w) => {
+      await send(w.on, LIST)
+      moveHomeToShared(w.ctx, SECOND)
+      await noCache(w)
+      expect(await unpublish(w.on, LIST)).toMatchObject({ ok: true })
+      expect(await answers(w, ALL)).toEqual(each('unpublished', 40))
     })
   })
 

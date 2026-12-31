@@ -3,17 +3,20 @@
 // that names a node outside the call's public set turned into text, so that no
 // id of a private node leaves the computer, and every link to a file turned
 // into its label, so that no file's name or place in the folder does, until
-// files are published themselves (the roadmap's stage NF). Reads through the
-// workspace's `Ctx` and writes nothing.
+// files are published themselves (the roadmap's stage NF). A private node of
+// the person's own keeps its name as those words, and one that someone else
+// shared with them reads "private node" (docs/plans/network.md, rule 11).
+// Reads through the workspace's `Ctx` and writes nothing.
 
 import type { publishedBlock } from '@aleph/identity'
-import { CODE_KIND, displayTagName, withoutFileLinks, withoutLinksTo, type BlockProperty, type PublicKeyHex } from '@aleph/shared'
+import { CODE_KIND, PRIVATE_NODE_LABEL, displayTagName, withoutFileLinks, withoutLinksTo, type BlockProperty, type PublicKeyHex } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { getBlockProperties } from '../services/block-properties.js'
 import { AppError, type Ctx } from '../services/context.js'
 import { nodeLookOf } from '../services/node-looks.js'
 import { getBlockTags } from '../services/tag-blocks.js'
 import { shownAsText, shownLabel } from '../services/value-labels.js'
+import { someoneElses } from './apart.js'
 
 /** What `publishedBlock` makes a body from. */
 type BlockInput = Parameters<typeof publishedBlock>[0]
@@ -30,7 +33,7 @@ export interface RowKnown {
   publishedAt: number
 }
 
-/** A block's input, the labels of the links and values in it that became text, and those of its links to files, each in order, for the dialog. */
+/** A block's input, the labels of the links and values in it that became text (none for someone else's node, whose name isn't sent), and those of its links to files, each in order, for the dialog. */
 export interface RowInput {
   input: BlockInput
   labels: string[]
@@ -78,8 +81,9 @@ export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
   const row = statement(db, BLOCK_ROW).get(id) as BlockRow | undefined
   if (row === undefined) throw AppError.notFound(id)
   const labels: string[] = []
-  const isPrivate = (target: string, label: string): boolean => {
+  const isPrivate = (target: string, label: string): boolean | string => {
     if (known.isPublic(target)) return false
+    if (someoneElses(db, target)) return PRIVATE_NODE_LABEL
     labels.push(label)
     return true
   }
@@ -114,6 +118,9 @@ function tagsOf(ctx: Ctx, id: string): string[] {
   return [...new Set(getBlockTags(ctx, id).map((t) => displayTagName(t.tag)))]
 }
 
+/** A node's text as a value may show it, with someone else's node in it reading "private node": the name a value takes from it keeps no link to tell by. */
+const ownWords = (ctx: Ctx, content: string): string => withoutLinksTo(content, (target) => someoneElses(ctx.db, target) && PRIVATE_NODE_LABEL)
+
 /**
  * Each field's values as they travel. A value that names a node goes as that
  * node's text, as the value showed it and written as a row's text
@@ -134,8 +141,9 @@ function fieldsOf(
     name: field.key,
     values: field.values.map((value) => {
       const ref = value.refBlockId === '' ? null : value.refBlockId
+      if (ref !== null && !seen.isPublic(ref) && someoneElses(ctx.db, ref)) return { type: field.propertyType, raw: PRIVATE_NODE_LABEL, refBlockId: null }
       const node = ref === null ? undefined : (named.get(ref) as Named | undefined)
-      const raw = seen.asText(node === undefined ? value.value : shownAsText(value.value, node.content, node.kind))
+      const raw = seen.asText(node === undefined ? value.value : shownAsText(value.value, ownWords(ctx, node.content), node.kind))
       if (ref !== null && seen.isPublic(ref)) return { type: field.propertyType, raw, refBlockId: ref }
       if (node?.placed === 1 && field.propertyValuesMode !== 'fixed') seen.labels.push(shownLabel(value.value, ref, node.content, node.kind))
       return { type: field.propertyType, raw, refBlockId: null }

@@ -212,9 +212,9 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2592, most imported first.
+Showing 60 of 2594, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 197 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 198 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 193 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 21 files
@@ -239,6 +239,7 @@ Showing 60 of 2592, most imported first.
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 12 files
+- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
@@ -248,7 +249,6 @@ Showing 60 of 2592, most imported first.
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
-- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 11 files
 - `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 10 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 10 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 10 files

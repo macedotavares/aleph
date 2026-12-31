@@ -107,6 +107,8 @@ export interface PublishPlan {
   mentions: { count: number; labels: string[] }
   /** The links to files that travel as their labels, the files staying on the computer: the first three labels, each cut at 24 characters. */
   files: { count: number; labels: string[] }
+  /** The shared nodes under it, which stay with the people they're shared with: the first three names, each cut at 24 characters. */
+  apart: { count: number; labels: string[] }
   /** A published node this one sits under. */
   within: { root: string; title: string } | null
   publishedAt: number | null

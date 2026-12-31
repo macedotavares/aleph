@@ -24,6 +24,8 @@ import {
   withWorkspace,
 } from '../../../test-support/reading-list.js'
 import type { Ctx } from '../services/context.js'
+import { setPublished } from '../services/published-mark.js'
+import { moveHomeToShared } from '../services/shared-home.js'
 import { trashBlock } from '../services/trash.js'
 import { readNode, type NodeKnown, type NodeRead } from './plan.js'
 
@@ -140,6 +142,85 @@ describe('the walk', () => {
       db.prepare('UPDATE placements SET position = ? WHERE block_id = ? AND parent_id = ?').run(generateKeyBetween(null, first), BOOKS[11], LIST)
       const r = await read(ctx, LIST)
       expect(bodyOf(r, LIST).children).toEqual([BOOKS[11], ...BOOKS.slice(0, 11)])
+    })
+  })
+})
+
+describe('a shared node under the node', () => {
+  // The second book, with three notes under it: the second note mentions it, and the first book's Sequel names it.
+  const SECOND = present(BOOKS[1])
+  const UNDER_SECOND = [NOTES[3], NOTES[4], NOTES[5]].map((id) => present(id))
+  const room = (theirs: boolean) => ({
+    room: 'b2'.repeat(32),
+    relay: 'wss://relay.test',
+    openedAt: '2026-12-30T10:00:00Z',
+    owner: theirs ? 'c3'.repeat(32) : ANA,
+    theirs,
+  })
+  const everything = { isPublished: () => true }
+
+  it('**isn’t sent, nor is any row of it, and its name stays as plain words with no id, even where the instance holds it from before**', async () => {
+    await withWorkspace(READING_LIST, async (ctx) => {
+      moveHomeToShared(ctx, SECOND, room(false))
+      const r = await read(ctx, LIST, everything)
+      expect(r.members).toHaveLength(36)
+      for (const id of [SECOND, ...UNDER_SECOND]) {
+        expect(r.members).not.toContain(id)
+        for (const body of r.bodies) expect(canonicalJson(body), body.id).not.toContain(id)
+      }
+      expect(bodyOf(r, LIST).children).toEqual(BOOKS.filter((id) => id !== SECOND))
+      expect(bodyOf(r, NOTES[1] ?? '').content).toMatch(/^Read alongside A Map of Small Rivers and /)
+      expect(bodyOf(r, BOOKS[0] ?? '').properties?.find((p) => p.name === 'Sequel')?.values).toEqual([{ type: 'free', raw: 'A Map of Small Rivers' }])
+      expect(r.mentions.filter((label) => label === 'A Map of Small Rivers')).toHaveLength(2)
+      expect(r.apart).toEqual(['A Map of Small Rivers'])
+      expect([...r.heldBack].sort()).toEqual([SECOND, ...UNDER_SECOND].sort())
+    })
+  })
+
+  it('**keeps the name of a node someone else shared to itself**', async () => {
+    await withWorkspace(READING_LIST, async (ctx) => {
+      moveHomeToShared(ctx, SECOND, room(true))
+      const r = await read(ctx, LIST, everything)
+      for (const body of r.bodies) {
+        expect(canonicalJson(body), body.id).not.toContain('A Map of Small Rivers')
+        expect(canonicalJson(body), body.id).not.toContain(SECOND)
+      }
+      expect(bodyOf(r, NOTES[1] ?? '').content).toMatch(/^Read alongside private node and /)
+      expect(bodyOf(r, BOOKS[0] ?? '').properties?.find((p) => p.name === 'Sequel')?.values).toEqual([{ type: 'free', raw: 'private node' }])
+      expect(r.mentions).not.toContain('A Map of Small Rivers')
+      expect(r.apart).toEqual(['A Map of Small Rivers'])
+      for (const id of [SECOND, UNDER_SECOND[0] ?? '']) expect(await readNode(() => ctx, id, known)).toEqual({ ok: false, reason: 'not-publishable' })
+    })
+  })
+
+  it('keeps that name out of a value naming a node of one’s own whose text mentions it', async () => {
+    await withWorkspace(READING_LIST, async (ctx, db) => {
+      moveHomeToShared(ctx, SECOND, room(true))
+      db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(`Ilse, on [[id:${SECOND}][A Map of Small Rivers]]`, ILSE)
+      const r = await read(ctx, LIST)
+      const author = bodyOf(r, BOOKS[0] ?? '').properties?.find((p) => p.name === 'Author')
+      expect(canonicalJson(bodyOf(r, BOOKS[0] ?? ''))).not.toContain('A Map of Small Rivers')
+      expect(author?.values[0]?.raw).toMatch(/^Ilse/)
+    })
+  })
+
+  it('goes with the node when it is open to everyone itself', async () => {
+    await withWorkspace(READING_LIST, async (ctx) => {
+      moveHomeToShared(ctx, SECOND, room(false))
+      setPublished(ctx, SECOND, 'pub.alephweb.org')
+      const r = await read(ctx, LIST)
+      expect(r.members).toHaveLength(40)
+      expect(r.apart).toEqual([])
+      expect(r.heldBack).toEqual([])
+    })
+  })
+
+  it('can be published by itself, with its rows', async () => {
+    await withWorkspace(READING_LIST, async (ctx) => {
+      moveHomeToShared(ctx, SECOND, room(false))
+      const r = await read(ctx, SECOND)
+      expect(r.members).toEqual([SECOND, ...UNDER_SECOND])
+      expect(r.apart).toEqual([])
     })
   })
 })

@@ -137,6 +137,16 @@ export const DIALOG = {
         : `${digits(count)} files stay on this computer, so readers see only their labels`
     return `${lead}: ${inWords(labels, count)}.`
   },
+  /** The shared nodes under it, which aren't sent, or null with none. */
+  apart: (shared: { count: number; labels: readonly string[] }): string | null => {
+    const { count, labels } = shared
+    if (count === 0) return null
+    const lead =
+      count === 1
+        ? '1 node under it is shared separately, so readers won’t see it'
+        : `${digits(count)} nodes under it are shared separately, so readers won’t see them`
+    return `${lead}: ${inWords(labels, count)}.`
+  },
   within: (title: string): string =>
     `It’s already public as part of “${cutName(title)}”. Publishing it by itself keeps it public if “${cutName(title)}” is unpublished.`,
   /** What publishing the changes would do, a count of zero left out. Null with all three at zero. */

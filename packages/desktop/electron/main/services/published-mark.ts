@@ -7,6 +7,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DOMAIN, TAGS_BLOCK_ID, isPublishedId } from '@aleph/shared'
+import { isTheirs, sharedNodeOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
 
@@ -18,10 +19,11 @@ export function publishedDomain(raw: string | null): string | null {
 /**
  * Whether `id` names a node that can be published (4.4): any block but an anchor, a tag's block, a field's
  * definition, a block of a container kind, a block in the Trash, and a block whose `:ID:` N2's rule refuses (D24).
- * A day, a month and a year can be published.
+ * A day, a month and a year can be published. Someone else's shared node, and a row of it, is its owner's to publish
+ * (docs/plans/network.md, rule 3).
  */
 export function publishable(db: Database, id: string): boolean {
-  if (ANCHOR_BLOCK_IDS.has(id) || !isPublishedId(id)) return false
+  if (ANCHOR_BLOCK_IDS.has(id) || !isPublishedId(id) || isTheirs(db, sharedNodeOf(db, id) ?? id)) return false
   const kinds = CONTAINER_KINDS.map(() => '?').join(', ')
   return (
     statement(

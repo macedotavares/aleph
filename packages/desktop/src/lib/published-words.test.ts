@@ -111,6 +111,13 @@ describe('the sentences with counts', () => {
     expect(said(4, ['lease', 'the view', 'floor plan'])).toBe('4 files stay on this computer, so readers see only their labels: lease, the view and 2 more.')
   })
 
+  it('says which nodes under it are shared separately and left out', () => {
+    const said = (count: number, labels: string[]) => words.DIALOG.apart({ count, labels })
+    expect(said(0, [])).toBeNull()
+    expect(said(1, ['Trip'])).toBe('1 node under it is shared separately, so readers won’t see it: Trip.')
+    expect(said(4, ['Trip', 'Budget', 'Menu'])).toBe('4 nodes under it are shared separately, so readers won’t see them: Trip, Budget and 2 more.')
+  })
+
   it('writes what another published node keeps', () => {
     const kept = (n: number) => words.UNPUBLISH.kept({ nodes: 40, kept: n, keptBy: 'Books' })
     expect(kept(0)).toBeNull()
@@ -202,6 +209,7 @@ function everyString(): string[] {
     words.DIALOG.signedBy(null, 'ana', 'instance.test'),
     words.DIALOG.mentions({ count: 5, labels: ['Bea', 'Trip', 'Budget'] }) ?? '',
     words.DIALOG.files({ count: 4, labels: ['lease', 'the view', 'floor plan'] }) ?? '',
+    words.DIALOG.apart({ count: 2, labels: ['Trip', 'Budget'] }) ?? '',
     words.DIALOG.within('Books'),
     words.DIALOG.changes({ changed: 2, fresh: 2, gone: 2 }) ?? '',
     words.DIALOG.publishedOn(Date.UTC(2025, 11, 24, 12), Date.UTC(2026, 11, 26, 12)),

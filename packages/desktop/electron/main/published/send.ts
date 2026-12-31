@@ -398,7 +398,13 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
   const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? never })
   if (!read.ok) return { ok: false, reason: read.reason, refused: null }
-  const compared = await compareInUnits(read.value.bodies, receipts, readMembers(on.db, root), (id) => heldByAnother(on, root, id), on.removed ?? never)
+  const compared = await compareInUnits(
+    read.value.bodies,
+    receipts,
+    [...readMembers(on.db, root), ...read.value.heldBack],
+    (id) => heldByAnother(on, root, id),
+    on.removed ?? never,
+  )
   const at = callTime(on.clock(), a.floor, compared, receipts)
   const items = await itemsOf(root, compared, at, receipts)
   const card = a.card && receipts.size === 0 ? (on.card?.() ?? null) : null
@@ -489,7 +495,7 @@ export async function send(on: Sender, root: string, call: Call = {}): Promise<P
 export async function membersOf(on: Sender, root: string): Promise<string[]> {
   if (readRoot(on.db, root) !== null) return readMembers(on.db, root)
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished: never, publishedAt: on.clock(), touched: never })
-  return read.ok ? read.value.members : [root]
+  return read.ok ? [...read.value.members, ...read.value.heldBack] : [root]
 }
 
 /** One try of an unpublish: a request for each address the instance lists that no other published node holds, the node's last. */

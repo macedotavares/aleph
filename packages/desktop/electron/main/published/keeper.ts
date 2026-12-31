@@ -601,13 +601,13 @@ export class Keeper {
       }
       return null
     }
-    const went = this.membersOf.get(root) ?? []
+    const went = [...(this.membersOf.get(root) ?? []), ...read.value.heldBack]
     const receipts = await readReceiptsAt(this.o.db, owner, [...read.value.members, ...went])
     const differs = await this.differs(root, read.value.bodies, receipts, went, removed)
     return {
       state: differs ? 'changed' : 'in-step',
       title: nodeName(this.o.getCtx()?.db, root, read.value.bodies[0]?.content ?? ''),
-      held: read.value.members.filter((id) => receipts.has(id)),
+      held: [...read.value.members, ...read.value.heldBack].filter((id) => receipts.has(id)),
     }
   }
 

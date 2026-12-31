@@ -46,6 +46,7 @@ import { infoOf } from './account.js'
 import type { PublishClient } from './client.js'
 import type { DeviceKeyHolder } from './device-key.js'
 import { compareInUnits, stampedAt } from './diff.js'
+import { apart } from './apart.js'
 import { rowsUnder } from './plan.js'
 import { blockItem, packRequests, sendRequests, tombstoneItem, type Item } from './requests.js'
 import { rowInput } from './row-input.js'
@@ -161,7 +162,7 @@ const holds = (db: Database, id: string): boolean => statement(db, 'SELECT 1 FRO
  * The workspace's body of each listed block, in units of `PUBLISH_UNIT_MS`,
  * each at its turn in the write line, or null for a block it doesn't hold.
  * A link stays a link when its node is public: one the removed device
- * listed, or one the instance holds. A reload that replaced the index
+ * listed, or one the instance holds, unless a shared node keeps it apart. A reload that replaced the index
  * between two units starts the read again.
  */
 async function bodiesOf(r: Resigner, domain: string, listed: readonly BlockSummary[]): Promise<PublishingResult<Array<PublishedBlock | null>>> {
@@ -185,7 +186,8 @@ async function bodiesOf(r: Resigner, domain: string, listed: readonly BlockSumma
         for (let next = listed[out.length]; next !== undefined; next = listed[out.length]) {
           const { id } = next
           const children = holds(ctx.db, id) ? rowsUnder(ctx.db, id) : null
-          out.push(children === null ? null : publishedBlock(rowInput(ctx, id, { author: r.author, isPublic, children, publishedAt: now }).input))
+          const known = { author: r.author, isPublic: (target: string) => isPublic(target) && !apart(ctx.db, id, target), publishedAt: now }
+          out.push(children === null ? null : publishedBlock(rowInput(ctx, id, { ...known, children }).input))
           if (performance.now() >= until) break
         }
         return 'more'
