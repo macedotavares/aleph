@@ -16,6 +16,9 @@
 // (backlog #2299, the user's words: "*anything* a user can't change shouldn't
 // be cluttering the settings sections"). Move such a row to `AboutFacts.tsx`,
 // or make the fact the description of the control it explains.
+//
+// A row's state is its `status` (backlog #2302): a section says the tone and
+// the words, and SettingsLayout alone draws the tag.
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -31,6 +34,9 @@ const sections = readdirSync(DIR).filter((f) => f.endsWith('Section.tsx'))
  * among them (`SettingsFold`, test audit RA5).
  */
 const LAYOUT_CLASS = /className="[^"]*\bsettings-(page|group|item|empty|field|control-row|storage)(?![-\w]*(value|actions-gap))/
+
+/** A status tag's markup: its own class, or a chip in one of its tones. */
+const STATUS_TAG = /\bsettings-(status|item-heading)\b|\bchip--(success|warning|danger|muted)\b/
 
 const components = readdirSync(DIR).filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))
 const read = (file: string): string => readFileSync(join(DIR, file), 'utf8')
@@ -127,6 +133,19 @@ describe('Settings holds only what you can change; every fact is in About (backl
   it('finds no row without a control outside About', () => {
     const found = components.filter((f) => !about.has(f) && f !== 'SettingsLayout.tsx').flatMap((f) => rowsWithoutControl(f, read(f)))
     expect(found, 'A fact moves to AboutFacts.tsx; one that explains a control is that control’s description.').toEqual([])
+  })
+})
+
+describe('a settings row’s status tag (backlog #2302)', () => {
+  it('sees a tag a component draws for itself', () => {
+    expect('<span className="chip chip--success">Connected</span>').toMatch(STATUS_TAG)
+    expect('<span className="settings-status">Connected</span>').toMatch(STATUS_TAG)
+    expect('<SettingsRow status={row.status}>').not.toMatch(STATUS_TAG)
+  })
+
+  it('is drawn by SettingsLayout alone', () => {
+    expect(components.filter((file) => file !== 'SettingsLayout.tsx' && STATUS_TAG.test(read(file)))).toEqual([])
+    expect(read('SettingsLayout.tsx')).toMatch(STATUS_TAG)
   })
 })
 
