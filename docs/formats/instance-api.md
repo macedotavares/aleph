@@ -1046,15 +1046,15 @@ takes it back.
 A computer approved after an invitation was made has no wrap of its key. It
 shows nothing of that invitation, and the person's other computers open it.
 
-**A node the person keeps a copy of.** Someone taken out of a node, or who left
-it, keeps a copy. An invitation to that node asks them nothing, because they
-said yes to it before: their Aleph follows the room as it reads the invitation,
-the copy goes live again where they put it, and the invitation is deleted as
+**A node the person accepted on another computer.** That computer's log brings
+the node's room, so an invitation to it asks them nothing here: their Aleph
+follows the room as it reads the invitation, and the invitation is deleted as
 after an accept. A relay's `granted` for such a room is followed at once, with
-no read. Someone with no handle has no inbox, so a node shared with them once
-more reaches the copy they keep by that word of the relay, or when their Aleph
-next starts. Sharing a node with someone who has no handle and keeps no copy
-of it reaches nobody, and Aleph offers no such person in the Share window.
+no read. Someone taken out of a node, or who left it, holds no room for it, so
+sharing it with them once more is a request like the first one, beside the copy
+they keep, which has ids of its own (`docs/plans/kept-copy.md`). Sharing a node
+with someone who has no handle reaches nobody by the inbox, and Aleph offers no
+such person in the Share window.
 
 ### A barred key
 

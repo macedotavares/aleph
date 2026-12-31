@@ -734,8 +734,8 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(places()).toEqual([SHARED_BLOCK_ID])
   })
 
-  // A copy no longer shared is the person's own to keep or send to the Trash (rule 19), and nothing else holds its rows: its last
-  // place is refused here, which the window takes to the Trash as a node of theirs (`src/lib/shared-delete.ts`).
+  // A node marked ended is waiting for this person's copy to be made, which takes the places the node has
+  // (docs/plans/kept-copy.md), so its last place is refused until then.
   it('keeps the last place of a copy no longer shared, so its Delete sends it to the Trash and never loses it', () => {
     fromBea('edit')
     db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)

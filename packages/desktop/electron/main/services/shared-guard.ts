@@ -40,7 +40,7 @@ interface Db {
 /** What a refused gesture says: the toast's words, which the window matches (`src/lib/shared-lock.ts`). */
 export { SHARED_NOT_YET }
 
-/** Refuses a gesture on `ids`, in the words for what this person may do: a copy no longer shared with them says so, and someone who can only view is told that. */
+/** Refuses a gesture on `ids`, in the words for what this person may do: a node marked `ended` says that their copy is being made, and someone who can only view is told that. */
 function refuse(db: Database, ...ids: string[]): never {
   if (ids.some((id) => standingOf(db, id)?.state === 'ended')) throw AppError.invalidInput(SHARED_ENDED)
   throw AppError.invalidInput(ids.some((id) => sharedLockOf(db, id) === 'none') ? SHARED_VIEW_ONLY : SHARED_NOT_YET)
@@ -62,8 +62,8 @@ function refuseDelete(): never {
 /**
  * What changes the shared block `id` takes: `text`, a change to its text and
  * to the rows under it, for a member who can edit; `none`, for a member who
- * can view, and for a copy of a node no longer shared with this person. Null
- * for a block that isn't shared, which takes every change.
+ * can view, and for a node marked `ended`, while this person's copy of it is
+ * made. Null for a block that isn't shared, which takes every change.
  */
 export function sharedLockOf(db: Database, id: string): SharedLock | null {
   const held = standingOf(db, id)
@@ -366,8 +366,8 @@ export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string
     { pluck: true },
   ).get(blockId) as number
   const pin = parentId === FAVORITES_BLOCK_ID || parentId === LIBRARY_BLOCK_ID
-  // A node someone else shared stays in Network without a place. A copy no longer shared stays nowhere else: it is the
-  // person's own to keep or send to the Trash (rule 19), which the window does on this refusal.
+  // A node someone else shared stays in Network without a place. One marked `ended` keeps its last place while this
+  // person's copy of it is made, since the copy takes the places the node has (docs/plans/kept-copy.md).
   if (!pin && own <= 1 && (!isTheirs(db, blockId) || standingOf(db, blockId)?.state === 'ended')) refuseDelete()
 }
 

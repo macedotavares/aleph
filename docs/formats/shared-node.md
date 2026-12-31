@@ -834,9 +834,9 @@ Rebuild Index keeps it.
 | `theirs` | 1 when someone else shared the node with this person, and 0 when this person shares it. |
 
 `owner` and `theirs` (migration v77; `docs/plans/network-1-people.md`, 1b.1) are the same on
-every computer of the person. A copy the person keeps is followed only into its own room or a
-room its known owner opened (`ownsCopy`), and a node with `theirs` set reaches the person's
-files only while they place it. What is each computer's own stays in `shared_nodes`: its role
+every computer of the person. A room the row names is followed unasked, a room someone other than
+its known owner opened for the node's block brings nothing in (`againstHeld`), and a node with
+`theirs` set reaches the person's files only while they place it. What is each computer's own stays in `shared_nodes`: its role
 in the node and whether it holds the node's document.
 
 A node placed in the person's outline also has a manifest in the folder,
