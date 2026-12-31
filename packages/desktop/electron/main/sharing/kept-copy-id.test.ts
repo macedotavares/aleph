@@ -46,6 +46,22 @@ describe('the stay a copy belongs to', () => {
     expect(stay(grant(1), leave(1))).toBe(1)
   })
 
+  it('is the stay a leave ended, after a removal signed without hearing of it', () => {
+    expect(stay(grant(1), leave(1), removal(2))).toBe(1)
+  })
+
+  it('is the stay two removals ended', () => {
+    expect(stay(grant(1), removal(2), removal(3))).toBe(1)
+  })
+
+  it('counts an ending stored twice as one', () => {
+    for (const ending of [removal(2), leave(1)]) expect(stay(grant(1), ending, ending)).toBe(1)
+  })
+
+  it('is the second stay a leave ended', () => {
+    expect(stay(grant(1), removal(2), grant(3), leave(3))).toBe(3)
+  })
+
   it('is the same in whatever order the relay stored the documents', () => {
     expect(stay(removal(2), grant(3), grant(1))).toBe(3)
     expect(stay(leave(1), grant(1))).toBe(1)

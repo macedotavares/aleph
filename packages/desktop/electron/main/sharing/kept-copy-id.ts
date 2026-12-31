@@ -26,8 +26,9 @@ function turnOf(control: RoomControl, me: PublicKeyHex): Turn | null {
  * nothing. `holds` says whether a document passes its check; one that doesn't counts for nothing.
  *
  * The documents are read in the order of their numbers, whatever order the relay stored them in, with a removal or
- * a leave after the grant of its number. One that comes last is the ending of the stay; one with more after it
- * closes the stay before it.
+ * a leave after the grant of its number. Only a later grant starts a new stay: an ending by itself closes nothing,
+ * so several in a row (a leave and the removal of an owner who hadn't heard of it, two computers' removals, one
+ * document stored twice) end the one stay.
  */
 export function stayOf(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): number | null {
   const turns: Turn[] = []
@@ -37,10 +38,13 @@ export function stayOf(controls: readonly HeardControl[], me: PublicKeyHex, hold
   }
   turns.sort((a, b) => a.seq - b.seq || Number(a.ends) - Number(b.ends))
   let start: number | null = null
-  for (const [at, turn] of turns.entries()) {
-    if (!turn.ends) start ??= turn.seq
-    else if (at === turns.length - 1) return start
-    else start = null
+  let ended = false
+  for (const turn of turns) {
+    if (turn.ends) ended = true
+    else if (start === null || ended) {
+      start = turn.seq
+      ended = false
+    }
   }
   return start
 }
