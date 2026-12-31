@@ -1,0 +1,106 @@
+// The stay a kept copy belongs to and the ids its blocks take (docs/plans/kept-copy.md, step 1). Ana shares "Trip
+// plan" with Bea.
+
+import { describe, expect, it } from 'vitest'
+import { makeMemberGrant, makeMemberLeave, makeMemberRemoval, makeRoomOpen } from '@aleph/identity'
+import { startsSharedFile } from '@aleph/org'
+import { newBlockId, timeOfId, type RoomControl } from '@aleph/shared'
+import { ana, bea, beaLaptop, cai, tripPlan } from '../../../../relay/src/test-support/parties.js'
+import { copyIdOf, stayOf } from './kept-copy-id.js'
+import type { HeardControl } from './node-store.js'
+
+const AT = Date.parse('2026-12-31T10:00:00Z')
+const NODE = '019b5a10-0000-7000-8000-00000000d001'
+const ROOM = tripPlan.key
+const ROW = '019b5a10-0000-7000-8000-00000000d002'
+/** An id that holds no time, as Emacs's `org-id` makes one. */
+const PLAIN = '3f2b8c1e-9a4d-4e6b-b1c7-52d0a9e8f413'
+
+const open = makeRoomOpen(tripPlan.seed, { owner: ana.key, node: NODE, at: AT })
+const grant = (seq: number, role: 'edit' | 'view' = 'edit', person = bea.key) => makeMemberGrant(tripPlan.seed, { person, role, seq, at: AT + seq })
+const removal = (seq: number, person = bea.key) => makeMemberRemoval(tripPlan.seed, { person, seq, at: AT + seq })
+const leave = (named: number) => makeMemberLeave({ room: ROOM, grant: named, at: AT + named }, beaLaptop.seed, beaLaptop.proof)
+
+/** The room's log after its open, in the order the relay stored the documents. */
+const log = (...controls: RoomControl[]): HeardControl[] => [open, ...controls].map((control, at) => ({ n: at + 1, records: 0, control }))
+const stay = (...controls: RoomControl[]) => stayOf(log(...controls), bea.key, () => true)
+
+describe('the stay a copy belongs to', () => {
+  it('is the number of the one grant', () => {
+    expect(stay(grant(1))).toBe(1)
+  })
+
+  it('keeps its number through a change of role', () => {
+    expect(stay(grant(1), grant(2, 'view'))).toBe(1)
+  })
+
+  it('takes the second grant’s number for a person let in again', () => {
+    expect(stay(grant(1), removal(2), grant(3))).toBe(3)
+  })
+
+  it('is the stay a removal ended', () => {
+    expect(stay(grant(1), removal(2))).toBe(1)
+  })
+
+  it('is the stay a leave of its grant ended', () => {
+    expect(stay(grant(1), leave(1))).toBe(1)
+  })
+
+  it('is the same in whatever order the relay stored the documents', () => {
+    expect(stay(removal(2), grant(3), grant(1))).toBe(3)
+    expect(stay(leave(1), grant(1))).toBe(1)
+  })
+
+  it('reads this person’s documents alone', () => {
+    expect(stay(grant(1, 'edit', cai.key), grant(2), removal(3, cai.key))).toBe(2)
+  })
+
+  it('is null where the log grants them nothing', () => {
+    expect(stay()).toBeNull()
+    expect(stay(grant(1, 'edit', cai.key))).toBeNull()
+  })
+
+  it('counts nothing a rejected document says', () => {
+    const forged = removal(2)
+    expect(stayOf(log(grant(1), forged, grant(3)), bea.key, (control) => control !== forged)).toBe(1)
+    const unsigned = grant(1)
+    expect(stayOf(log(unsigned), bea.key, (control) => control !== unsigned)).toBeNull()
+  })
+})
+
+describe('the id of a copy', () => {
+  it('is the same on every call, and pinned', () => {
+    expect(copyIdOf(ROOM, 1, ROW)).toBe(copyIdOf(ROOM, 1, ROW))
+    // The ids two computers on different versions have to agree on.
+    const room = '0'.repeat(64)
+    expect(copyIdOf(room, 1, ROW)).toBe('019b5a10-0000-72d7-aa27-df14e10c66bf')
+    expect(copyIdOf(room, 1, PLAIN)).toBe('0fe30088-b8ea-44e0-ad12-89992c9224fd')
+  })
+
+  it('differs with the room, the stay and the old id', () => {
+    for (const id of [ROW, PLAIN]) {
+      const one = copyIdOf(ROOM, 1, id)
+      expect(one).not.toBe(id)
+      expect(copyIdOf(ana.key, 1, id)).not.toBe(one)
+      expect(copyIdOf(ROOM, 3, id)).not.toBe(one)
+    }
+    expect(copyIdOf(ROOM, 1, NODE)).not.toBe(copyIdOf(ROOM, 1, ROW))
+  })
+
+  it('keeps the time of a UUIDv7', () => {
+    const made = newBlockId(AT)
+    expect(timeOfId(copyIdOf(ROOM, 1, made))).toBe(AT)
+    expect(timeOfId(copyIdOf(ROOM, 1, made.toUpperCase()))).toBe(AT)
+  })
+
+  it('gives an id that holds no time none', () => {
+    expect(timeOfId(copyIdOf(ROOM, 1, PLAIN))).toBeNull()
+    expect(copyIdOf(ROOM, 1, PLAIN)).toMatch(/^.{8}-.{4}-4.{3}-[89ab].{3}-.{12}$/u)
+  })
+
+  it('can start a file in shared/', () => {
+    for (let stayAt = 1; stayAt <= 64; stayAt++) {
+      for (const id of [ROW, ROW.toUpperCase(), PLAIN, 'written-by-hand']) expect(startsSharedFile(copyIdOf(ROOM, stayAt, id))).toBe(true)
+    }
+  })
+})
