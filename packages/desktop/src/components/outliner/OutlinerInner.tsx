@@ -1,7 +1,7 @@
 import React, { Fragment, memo, useContext, useMemo } from 'react'
 import { LayoutGroupContext } from 'motion/react'
 import { FIELDS_KIND, type BlockWithPlacement, numberRule, present } from '@aleph/shared'
-import { ListFilterContext } from '../../contexts/ListFilterContext.js'
+import { ListContexts } from '../../contexts/ListPathContext.js'
 import { DocumentLayoutContext, rowDocument, type DocumentLayout } from '../../contexts/DocumentLayoutContext.js'
 import { ListLayoutContext, type ListLayout } from '../../contexts/ListLayoutContext.js'
 import { useNodeTabs, type TabsOfNode } from '../../hooks/useNodeTabs.js'
@@ -211,7 +211,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 
   return (
     <DrawnRowsProvider value={drawnRows}>
-      <ListFilterContext.Provider value={filtered}>
+      <ListContexts filter={filtered} path={hoistedBlockId}>
         <DocumentLayoutContext.Provider value={pageDocument}>
           {orphansOnly && filtered === null && items.length === 0 && (
             <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
@@ -275,7 +275,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
               <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow onNear={readAhead} />
             ))}
         </DocumentLayoutContext.Provider>
-      </ListFilterContext.Provider>
+      </ListContexts>
     </DrawnRowsProvider>
   )
 }

@@ -391,10 +391,10 @@ describe('useChildren and the one-commit bump', () => {
     expect(seen).not.toContain('before the edit')
   })
 
-  // U4, drift 5: every list on screen names itself in its read. One shown
-  // twice, once under a filtered list, is read under that list at a landing,
-  // as it was while its other copy named no list.
-  it('lands a list shown twice under the filtered list above one of its copies, whichever mounted last', async () => {
+  // U4, drift 5, and #1828: every list on screen names where it shows in its
+  // read. One shown twice names both places at a landing, and the main process
+  // takes the first that gives a filter.
+  it('lands a list shown twice naming both its places, whichever mounted last', async () => {
     const named: Array<string[][] | undefined> = []
     const fetchWindows = async (reads: ChildrenWindowRead[]): Promise<ListWindow[]> =>
       reads.map((read) => {
@@ -405,7 +405,7 @@ describe('useChildren and the one-commit bump', () => {
     const seen: string[] = []
     let bump: (t?: string[]) => void = () => {}
     function Probe() {
-      const under = useChildren('a', true, { within: 'page' })
+      const under = useChildren('a', true, { within: 'page/a' })
       const own = useChildren('a', true, { within: 'a' })
       bump = useDataVersion().bump
       seen.push(`${ids(under.items)}|${ids(own.items)}`)
@@ -416,7 +416,7 @@ describe('useChildren and the one-commit bump', () => {
     named.length = 0
     await act(async () => { bump(['children:a']) })
     await waitFor(() => { expect(named.length).toBeGreaterThan(0) })
-    // However many windows the landing reads, each names the filtered list, above its own.
-    expect([...new Set(named.map((within) => JSON.stringify(within)))]).toEqual([JSON.stringify([['page', 'a']])])
+    // However many windows the landing reads, each names both places, in either order.
+    for (const within of named) expect(new Set((within ?? []).map((place) => place.join('/')))).toEqual(new Set(['page/a', 'a']))
   })
 })

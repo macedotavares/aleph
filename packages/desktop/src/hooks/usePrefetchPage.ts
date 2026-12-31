@@ -53,7 +53,7 @@ async function readPage({ getVersion, primeChildren, readList }: Context, blockI
       // long list read whole here held every row of it in the page. It names
       // the page as the page's own read does, so the main process applies the
       // page's filter to both (U4, drift 5).
-      list ? heldRows.asOpened(() => readList(blockId, { within: blockId })) : Promise.resolve(null),
+      list ? heldRows.asOpened(() => readList(blockId, { within: [blockId] })) : Promise.resolve(null),
       localDataService.getBlockProperties(blockId),
       localDataService.getBlock(blockId),
       localDataService.getSearchQuery(blockId),

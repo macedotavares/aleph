@@ -9,7 +9,7 @@ import { NO_HELD, readsOf, type HeldList } from '../lib/held-list.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { historyScope } from '../lib/history-scope.js'
 import { sharedRead, type SharedReads } from '../lib/shared-read.js'
-import { placesFor } from '../lib/list-reads.js'
+import { listsOf, type ListPath } from '../lib/list-path.js'
 
 interface CachedChildren {
   parentId: string | null
@@ -26,8 +26,8 @@ interface CachedChildren {
 export interface ChildrenOptions {
   orphansOnly?: boolean
   whole?: boolean
-  /** The filtered list the rows show under: its filter's rows alone (docs/plans/view-filter.md). */
-  within?: string
+  /** Where the list shows on screen (`lib/list-path.ts`): the main process picks its filter from it (#1828). */
+  within?: ListPath
 }
 
 /**
@@ -50,7 +50,7 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
   const readOptions = useMemo(
     () =>
       orphansOnly || whole || within !== undefined
-        ? { ...(orphansOnly ? { orphansOnly } : {}), ...(whole ? { whole } : {}), ...(within !== undefined ? { within } : {}) }
+        ? { ...(orphansOnly ? { orphansOnly } : {}), ...(whole ? { whole } : {}), ...(within !== undefined ? { within: [within] } : {}) }
         : undefined,
     [orphansOnly, whole, within],
   )
@@ -142,10 +142,10 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
 }
 
 /** The rows `held` shows, read fresh where its windows stand: what the window's check compares. */
-async function readAgain(parentId: string | null, held: HeldList, orphansOnly: boolean, whole: boolean, within: string | undefined): Promise<BlockWithPlacement[]> {
+async function readAgain(parentId: string | null, held: HeldList, orphansOnly: boolean, whole: boolean, within: ListPath | undefined): Promise<BlockWithPlacement[]> {
   const reads = whole ? [{ at: { index: 0 }, count: Number.MAX_SAFE_INTEGER }] : readsOf(held, LIST_FIRST_WINDOW)
   const windows = await localDataService.readChildrenWindows(
-    reads.map((r) => ({ parentId, at: r.at, count: r.count, ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within: placesFor(parentId ?? 'null', within) } : {}) })),
+    reads.map((r) => ({ parentId, at: r.at, count: r.count, ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within: [listsOf(within)] } : {}) })),
   )
   return windows.flatMap((w) => w.rows)
 }

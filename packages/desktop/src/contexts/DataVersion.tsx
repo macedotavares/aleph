@@ -648,7 +648,7 @@ export function DataVersionProvider({
       const plan = keys.map((key) => {
         const held = mountedLists.current.has(key) ? shownRows.current.get(key) : undefined
         // A page not on screen yet, read as its own page reads it (U4, drift 5).
-        const opts = key === page && !mountedLists.current.has(key) ? { within: key } : optsOf(key)
+        const opts = key === page && !mountedLists.current.has(key) ? { within: [key] } : optsOf(key)
         return { key, reads: readsOfList(key, held, opts) }
       })
       const reads: ChildrenWindowRead[] = plan.flatMap(({ reads }) => reads)
@@ -671,6 +671,8 @@ export function DataVersionProvider({
       const fresh = [...new Set(batch.flatMap((held) => held.rows).map((row) => row.block.id))].filter((id) => !known.has(id))
       if (fresh.length === 0) break
       fresh.forEach((id) => known.add(id))
+      // Each fresh row's list read at the place it will mount at (#1828).
+      for (const row of batch.flatMap((held) => held.rows)) if (fresh.includes(row.block.id)) readOpts.current.lend(row.block.id, readOpts.current.placesUnder(row.placement.parentId ?? 'null', row.block.id))
       batch = await fetchGuarded(fresh, scope)
       batches.push({ keys: fresh, lists: batch, upTo: editSeq.current })
     }
@@ -1201,18 +1203,20 @@ export function DataVersionProvider({
    * caret's row is in it already (EA10, §4). A Tab under it then lands at
    * the key, the row last, and the list opens on its first rows and its end.
    */
-  const readLongAhead = useCallback((above: BlockWithPlacement | undefined, row: BlockWithPlacement | undefined) => {
+  const readLongAhead = useCallback((parentKey: string, above: BlockWithPlacement | undefined, row: BlockWithPlacement | undefined) => {
     const n = above?.facts?.children ?? 0
     if (above === undefined || row === undefined || n <= READ_AHEAD_CAP) return
     const key = above.block.id
     if (mountedLists.current.has(key) || above.block.view != null || heldList(key, row.block.id) !== undefined) return
     const version = getVersion(CHILDREN_PREFIX + key)
     let free: string | undefined
+    const places = readOpts.current.placesUnder(parentKey, key)
+    const opts = places === undefined ? {} : { within: places }
     void guardedRead([key], async () => {
       const [first, last, here] = await fetchRef.current([
-        { parentId: key, at: { index: 0 }, count: LIST_FIRST_WINDOW },
-        { parentId: key, at: { index: n - 1 }, count: 1 },
-        { parentId: key, at: { around: row.block.id, index: 0, block: true }, count: 1 },
+        readOf(key, { index: 0 }, LIST_FIRST_WINDOW, opts),
+        readOf(key, { index: n - 1 }, 1, opts),
+        readOf(key, { around: row.block.id, index: 0, block: true }, 1, opts),
       ])
       // Its last row read where the list ends, and the three at one length.
       if (present(last).start + present(last).rows.length !== present(last).length || present(first).length !== present(last).length || present(here).length !== present(last).length) return [NO_HELD]
@@ -1241,8 +1245,9 @@ export function DataVersionProvider({
       .map((row) => row.block.id)
     readUnwrapAhead(parentKey, list)
     readViewAhead(parentKey, list, at)
-    readLongAhead(list[at - 1], list[at])
+    readLongAhead(parentKey, list[at - 1], list[at])
     if (keys.length === 0) return
+    for (const key of keys) readOpts.current.lend(key, readOpts.current.placesUnder(parentKey, key))
     const versions = keys.map((key) => getVersion(CHILDREN_PREFIX + key))
     fetchGuarded(keys).then(
       (lists) => {
