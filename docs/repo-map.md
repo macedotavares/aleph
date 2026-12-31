@@ -14,7 +14,7 @@ Showing 50 of 1317, most imported first.
 - `present` (function) packages/shared/src/present.ts, 301 files
 - `now` (function) packages/shared/src/clock.ts, 139 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 115 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 103 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 104 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 98 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 59 files
@@ -250,6 +250,7 @@ Showing 60 of 2608, most imported first.
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
+- `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 11 files
 - `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 10 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 10 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 10 files
@@ -257,7 +258,6 @@ Showing 60 of 2608, most imported first.
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
-- `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 9 files

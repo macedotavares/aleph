@@ -426,6 +426,39 @@ describe('a row of another shared node that names the node', () => {
     expect(contentOf(idOf(FERRY))).toBe('Book the ferry')
   })
 
+  it('stays as it is from the Trash too, where it went from the other node, and comes back to it so', () => {
+    const named = shareHolidays()
+    trashBlock(ctx, GUIDE)
+    expect(sharedOf(HOLIDAYS)).not.toContain(GUIDE)
+    keep()
+    restoreBlock(ctx, GUIDE)
+    expect(placesOf(GUIDE)).toEqual([HOLIDAYS])
+    expectAsItWas(named)
+  })
+
+  it('stays as it is when it went to the Trash before the row above it did', () => {
+    const under = '019b5a10-0000-7000-8000-00000000b007'
+    const text = `Then [[id:${FERRY}][Book the ferry]]`
+    createBlock(ctx, 'After lunch', null, HOLIDAYS, 'b1', { id: GUIDE })
+    createBlock(ctx, text, null, GUIDE, 'a0', { id: under })
+    moveHomeToShared(ctx, HOLIDAYS, { ...THEIRS, room: 'ef'.repeat(32) })
+    trashBlock(ctx, under)
+    trashBlock(ctx, GUIDE)
+    keep()
+    restoreBlock(ctx, GUIDE)
+    restoreBlock(ctx, under)
+    expect(contentOf(under)).toBe(text)
+    expect(sharedOf(HOLIDAYS)).toContain(under)
+  })
+
+  it('is the person’s own in the Trash when it went from their outline', () => {
+    updateBlock(ctx, NOTES, `Notes on [[id:${FERRY}][Book the ferry]]`, null)
+    shareHolidays()
+    trashBlock(ctx, NOTES)
+    keep()
+    expect(contentOf(NOTES)).toBe(`Notes on [[id:${idOf(FERRY)}][Book the ferry]]`)
+  })
+
   it('stays as it is when nothing is kept', () => {
     const named = shareHolidays()
     db.transaction(() => {

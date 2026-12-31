@@ -6,8 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
+import { addPropertyValue } from '../services/block-properties.js'
 import { createPlacement } from '../services/placement-edits.js'
 import { positionAfterLast } from '../services/positions.js'
+import { createPropertyDefinition } from '../services/property-definitions.js'
+import { fieldRowId } from '../services/tag-fields.js'
 import {
   EMPTY_WORKSPACE,
   FERRY,
@@ -57,21 +60,39 @@ const under = (one: Member, parent: string): string[] =>
     .pluck()
     .all(parent) as string[]
 
-/** Ana's trip plan holds her Notes and a row that links to them; both nodes are shared with Bea. */
+/** Gives `one`'s "Book the ferry" a field that holds the node `held`, before the trip plan is shared. */
+function giveField(one: Member, held: string): void {
+  const next = createPropertyDefinition(one.ctx, 'Next', 'text', false).id
+  addPropertyValue(one.ctx, { id: fieldRowId(FERRY, next), blockId: FERRY, propertyId: next }, one.text(held) ?? '', held)
+}
+
+/** The nodes the fields of "Book the ferry" hold in a member's index. */
+const heldBy = (one: Member): string[] =>
+  one.db
+    .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties p ON p.id = v.property_id WHERE p.block_id = ?')
+    .pluck()
+    .all(FERRY) as string[]
+
+/** `one` shares `node`, and `other` joins it by a link and holds `row` of it. */
+async function shareWith(one: Member, other: Member, node: string, row: string): Promise<void> {
+  expect(await one.service.share(node)).toEqual({ ok: true })
+  await until('the relay holds the room', async () => (await one.service.nodes()).find((n) => n.node === node)?.opened === true)
+  const invited = await one.service.invite(node)
+  if (!invited.ok) throw new Error(invited.reason)
+  expect(await other.service.join(invited.link)).toEqual({ ok: true })
+  await until('the other holds it', () => other.text(row) !== undefined)
+  await until('both documents agree', () => documentOf(one, node) === documentOf(other, node))
+}
+
+/** Ana's trip plan holds her Notes and a row that links to them, whose field holds a row of theirs; both nodes are shared with Bea. */
 async function pair(): Promise<{ a: Member; b: Member }> {
   const a = person('ana', TRIP_WORKSPACE + heading(4, 'My own words', OWN))
   const b = person('bea', EMPTY_WORKSPACE)
   createPlacement(a.ctx, NOTES, PACK, positionAfterLast(a.db, PACK))
   updateBlock(a.ctx, FERRY, `Book the ferry, see [[id:${NOTES}][Notes]]`, null)
-  for (const node of [NOTES, TRIP]) {
-    expect(await a.service.share(node)).toEqual({ ok: true })
-    await until('the relay holds the room', async () => (await a.service.nodes()).find((n) => n.node === node)?.opened === true)
-    const invited = await a.service.invite(node)
-    if (!invited.ok) throw new Error(invited.reason)
-    expect(await b.service.join(invited.link)).toEqual({ ok: true })
-    await until('Bea holds it', () => b.text(node === TRIP ? MAPS : OWN) !== undefined)
-  }
-  await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP))
+  await shareWith(a, b, NOTES, OWN)
+  giveField(a, OWN)
+  await shareWith(a, b, TRIP, MAPS)
   await until('Bea sees Notes in the trip plan', () => under(b, PACK).includes(NOTES))
   return { a, b }
 }
@@ -102,15 +123,44 @@ describe('a node that stands in another shared node ends for Bea', () => {
     expect(documentOf(b, TRIP)).toBe(document)
     // Bea's next edit of that very list carries nothing of the ending either, nor does a restart.
     await tide(a, b)
+    // Nor does her edit of the row whose field holds a row of Notes: Ana's field holds it still.
+    b.window(TRIP).type(FERRY, 0, 'Early: ')
+    await until('Ana sees the edit', () => a.text(FERRY) === `Early: ${link ?? ''}`)
+    expect(heldBy(a)).toEqual([OWN])
     await b.service.stop()
     b.service = member({ actor: b.actor, relay: relay.address, text: '', clock: Date.now, roots, workspace: b }).service
     await b.service.settle()
     await until('the trip plan is open again', () => b.service.peek(TRIP)?.state.stage === 'open')
     await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP))
-    expect(a.text(FERRY)).toBe(link)
-    expect(b.text(FERRY)).toBe(link)
+    expect(a.text(FERRY)).toBe(`Early: ${link ?? ''}`)
+    // The same link, whose node Bea can't open now.
+    expect(b.text(FERRY)).toBe(`Early: Book the ferry, see [[id:${NOTES}][private node]]`)
+    expect(heldBy(a)).toEqual([OWN])
     expect(under(a, PACK)).toEqual([MAPS, NOTES, TIDE])
     expect(under(b, PACK)).toEqual([MAPS, TIDE])
     expect(documentOf(a, TRIP)).not.toContain(copy)
+  })
+
+  it('and the owner of the other node, who loses it, sends nothing of the field that held it', async () => {
+    const a = person('ana', TRIP_WORKSPACE.replace(heading(3, 'Notes', NOTES), ''))
+    const b = person('bea', EMPTY_WORKSPACE + heading(3, 'Notes', NOTES) + heading(4, 'My own words', OWN))
+    await shareWith(b, a, NOTES, OWN)
+    updateBlock(a.ctx, FERRY, `Book the ferry, see [[id:${NOTES}][Notes]]`, null)
+    giveField(a, OWN)
+    await shareWith(a, b, TRIP, MAPS)
+    const link = a.text(FERRY)
+    const document = documentOf(a, TRIP)
+    expect(await b.service.network({ do: 'remove', node: NOTES, person: ana.key })).toMatchObject({ ok: true })
+    await until('Ana lost Notes', () => a.text(NOTES) === undefined && a.service.peek(NOTES) === null)
+    await a.service.settle()
+    expect(documentOf(a, TRIP)).toBe(document)
+    // Her field holds the line that names the row she lost, and her edit of its row carries the text alone.
+    const [value] = heldBy(a)
+    expect(a.text(value ?? '')).toBe(`[[id:${OWN}]]`)
+    a.window(TRIP).type(FERRY, 0, 'Early: ')
+    await until('Bea sees the edit', () => b.text(FERRY) === `Early: ${link ?? ''}`)
+    await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP))
+    expect(documentOf(b, TRIP)).not.toContain(OWN)
+    expect(documentOf(b, TRIP)).not.toContain(value)
   })
 })
