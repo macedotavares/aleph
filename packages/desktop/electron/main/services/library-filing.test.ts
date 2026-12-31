@@ -31,6 +31,7 @@ import {
   sortLibrary,
 } from './library-filing.js'
 import { createPlacement, movePlacement, removePlacement } from './placement-edits.js'
+import { filedAlone, unfileInterim } from './library-interim.js'
 import { pinBlock, unpinBlock } from './favorites.js'
 import { getChildren } from './child-rows.js'
 import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
@@ -882,6 +883,25 @@ describe('the filing of the blocks a reload touched', () => {
       for (const _ of reconcileFilingInOrderSteps(ctx.db, ids, 2)) yields++
       expect(yields).toBe(Math.floor(n / 8) + Math.floor(n / 2))
       expect(everyTable(ctx)).toEqual(inOneGo)
+    })
+  })
+})
+
+describe('an entry filed in the interim, while the field that holds its node was on its way (#2120)', () => {
+  it('goes once a live field holds its node, and every other entry stays', () => {
+    withCtx((ctx) => {
+      // Value stands in the Library alone and Task's field holds it; no field holds Lonely; Person carries a tag; Alpha stands in Home.
+      expect(filedAlone(ctx.db, [VALUE, LONELY, PERSON, idOf(ctx, 'Alpha')])).toEqual([LONELY, VALUE])
+      expect(unfileInterim(ctx.db, [VALUE, LONELY, PERSON])).toEqual([LONELY])
+      expect([inLibrary(ctx, VALUE), inLibrary(ctx, LONELY), inLibrary(ctx, PERSON)]).toEqual([false, true, true])
+    })
+  })
+
+  it('stays while the one field that holds its node is on a row in the Trash', () => {
+    withCtx((ctx) => {
+      trashBlock(ctx, TASK)
+      expect(unfileInterim(ctx.db, [VALUE])).toEqual([VALUE])
+      expect(inLibrary(ctx, VALUE)).toBe(true)
     })
   })
 })
