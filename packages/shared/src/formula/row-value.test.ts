@@ -42,8 +42,9 @@ describe('rowValue', () => {
 })
 
 describe('text that opens no markup (backlog #1292)', () => {
-  // `rowValue` takes text made only of these as its own plain text: letters of
-  // three scripts, digits, each punctuation mark and the three spaces.
+  // Text made only of these is its own plain text, read in the quick shape
+  // (`quickPlainText`, backlog #1712): letters of three scripts, digits, each
+  // punctuation mark and the three spaces.
   const CHARS = ['a', 'Z', 'é', 'ß', 'α', 'Ω', 'ж', 'Я', '0', '9', '٣', ' ', '.', ',', ':', ';', '%', "'", '"', '(', ')', '-', '\u00a0', '\u202f']
   const PAIRS = ['--', '...', "''", '""', '()']
 

@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url'
 
 import { bundledGit } from '../electron/main/platform'
 import { checkGit } from './check-bundled-git'
+import { findDeveloperId } from './developer-id'
 import { readCandidate, remoteTagRefusal, sha256, writeCandidate } from './release-candidate'
 import { draftOf, draftRefusal, findRun, missingInstallers, publishedOf, runTitle, type Draft, type ListedRelease, type Run } from './release-draft'
 import { outsidePulls, releaseNotes, type PullRequest } from './release-notes'
@@ -68,13 +69,6 @@ function stop(sentence: string): never {
 
 const version = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version
 const tag = `v${version}`
-
-/** The Developer ID's name in the keychain, as codesign takes it, or null. */
-function identity(): string | null {
-  const found = tryOut('security', ['find-identity', '-v', '-p', 'codesigning'])
-  const line = found?.split('\n').find((l) => l.includes('Developer ID Application'))
-  return line?.match(/"([^"]+)"/)?.[1] ?? null
-}
 
 interface NotaryKey {
   APPLE_API_KEY: string
@@ -350,7 +344,7 @@ async function main(): Promise<void> {
     publish()
     return
   }
-  const id = identity()
+  const id = findDeveloperId()?.name ?? null
   const key = notaryKey()
   const missing = problems(id, key)
   if (missing.length > 0) {

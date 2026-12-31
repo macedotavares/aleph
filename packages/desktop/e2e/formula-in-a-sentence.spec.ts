@@ -579,9 +579,22 @@ test('a pick made in the middle of a word in a chip replaces the whole word (bac
     await page.keyboard.type('SUM')
     await expect(option(page, 'SUM')).toBeVisible()
     await page.keyboard.press('ArrowLeft')
-    // The list is now SU's: SUBSTITUTE comes first, and SUM one step down (#1995).
-    await expect(option(page, 'SUBSTITUTE')).toHaveAttribute('aria-selected', 'true')
+    // The list is now SU's, SUM first since the caret stands in it (#1998), and SUBSTITUTE one step down (#1995).
+    await expect(option(page, 'SUM')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('ArrowDown')
+    await expect(option(page, 'SUBSTITUTE')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => bodyText(page, LINE)).toBe('SUBSTITUTE(')
+  }, ASSIST)
+})
+
+test('Enter with the caret inside a function’s name keeps that name (backlog #1998)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SUM')
+    await expect(option(page, 'SUM')).toBeVisible()
+    await page.keyboard.press('ArrowLeft')
+    await expect(option(page, 'SUM')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
     await expect.poll(() => bodyText(page, LINE)).toBe('SUM(')
   }, ASSIST)

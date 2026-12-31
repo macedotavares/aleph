@@ -703,7 +703,6 @@ async function columned(blocks: number): Promise<Columned> {
 /** The backlog items of the lines that miss, each line held by a test of its own that fails until its item ships. */
 const OPEN = {
   referrer: 'macedotavares/aleph-backlog#1711',
-  reads: 'macedotavares/aleph-backlog#1712',
 }
 
 describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lists as values, meet their lines (pnpm test:perf formula-perf)', () => {
@@ -759,7 +758,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lis
       expect.soft(m?.referrerLongThread, 'the thread’s read a keystroke in one of the long list’s referrers posts').toBe(0)
     })
 
-    it(`a graph list of ${short} nodes is read again under 2 ms ${at} (open: ${OPEN.reads})`, () => {
+    it(`a graph list of ${short} nodes is read again under 2 ms ${at}`, () => {
       const m = graphs.get(blocks)
       expect(m).toBeDefined()
       expect.soft(m?.link.ms, `a link added to a node with ${short} referrers, the keeper’s take`).toBeLessThan(2)
@@ -767,7 +766,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lis
       expect.soft(m?.row.ms, `a row added under a DESCENDANTS list of ${short} rows`).toBeLessThan(2)
     })
 
-    it(`a list of ${longOf(blocks).toLocaleString('en')} nodes is read again on the thread in its time ${at} (open at 100,000 nodes: ${OPEN.reads})`, () => {
+    it(`a list of ${longOf(blocks).toLocaleString('en')} nodes is read again on the thread in its time ${at}`, () => {
       const m = graphs.get(blocks)
       expect(m).toBeDefined()
       // Posting the read is the main process's whole part: a millisecond at most.

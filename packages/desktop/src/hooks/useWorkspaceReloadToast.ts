@@ -11,11 +11,15 @@ import { localDataService } from '../services/local-data-service.js'
 import { showToast, type ToastAction } from '../lib/toast.js'
 import { unreadName, unreadReason } from '../lib/unread-words.js'
 
-/** The toast's words for a reload from the file (LR1, docs/plans/live-reload.md). */
+/**
+ * The toast's words for a reload from the file (LR1, docs/plans/live-reload.md), with a sentence of why nothing was
+ * removed when a file's edit began from a version History doesn't keep (#1855, docs/plans/outside-edit-merge.md).
+ */
 export function reloadToastText(reload: WorkspaceReload): string {
   const { headings, conflicts } = reload
   const updated = headings === 0 ? 'Updated from the file' : `Updated from the file: ${headings} heading${headings === 1 ? '' : 's'}`
-  return conflicts === 0 ? updated : `${updated}, ${conflicts} kept beside yours`
+  const counted = conflicts === 0 ? updated : `${updated}, ${conflicts} kept beside yours`
+  return reload.baseMissing ? `${counted}. The file was edited from an older version that History doesn’t keep, so no node was removed.` : counted
 }
 
 /** The toast's words for files in the folder the load leaves out (EA12a): each named, up to three. */

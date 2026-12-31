@@ -101,10 +101,7 @@ function readMonth(match: RegExpExecArray | null): { y: number; m: number } | nu
  */
 export function namedByLayout(path: string): boolean {
   return (
-    ANCHOR_FILES.some(([, p]) => p === path) ||
-    YEAR_FILE.test(path) ||
-    readMonth(MONTH_FILE.exec(path)) !== null ||
-    readMonth(LIBRARY_FILE.exec(path)) !== null
+    ANCHOR_FILES.some(([, p]) => p === path) || YEAR_FILE.test(path) || readMonth(MONTH_FILE.exec(path)) !== null || readMonth(LIBRARY_FILE.exec(path)) !== null
   )
 }
 
@@ -177,19 +174,29 @@ interface Top {
  */
 function readTop(top: string, title: string, anchorId: string | null): Top {
   const lines = top === '' ? [] : top.replace(/\n$/u, '').split('\n')
-  const open = lines.findIndex(l => l.trim() === ':PROPERTIES:')
+  const open = lines.findIndex((l) => l.trim() === ':PROPERTIES:')
   const close = open === -1 ? -1 : lines.findIndex((l, i) => i > open && l.trim() === ':END:')
   const line = (l: string) => `${l}\n`
   if (open === -1 || close === -1) {
-    const at = lines.findIndex(l => TITLE.test(l))
+    const at = lines.findIndex((l) => TITLE.test(l))
     const headline = at === -1 ? ` ${title}` : titleOf(present(lines[at]))
     const drawer = anchorId === null ? '' : `:PROPERTIES:\n:ID: ${anchorId}\n:END:\n`
-    const body = lines.filter((_, i) => i !== at).map(line).join('')
+    const body = lines
+      .filter((_, i) => i !== at)
+      .map(line)
+      .join('')
     return { preamble: '', own: `${headline}\n${drawer}${body}`, created: null }
   }
   const preamble = lines.slice(0, open).map(line).join('')
-  const drawer = lines.slice(open, close + 1).map(line).join('')
-  const created = lines.slice(open + 1, close).map(createdValue).find(v => v !== undefined) ?? null
+  const drawer = lines
+    .slice(open, close + 1)
+    .map(line)
+    .join('')
+  const created =
+    lines
+      .slice(open + 1, close)
+      .map(createdValue)
+      .find((v) => v !== undefined) ?? null
   let next = close + 1
   let headline = ` ${title}`
   if (next < lines.length && TITLE.test(present(lines[next]))) headline = titleOf(present(lines[next++]))
@@ -227,6 +234,11 @@ const HEADINGS = /^(?=\*+(?: |[^\S\n]*$))/gmu
 function cut(text: string): { top: string; body: string } {
   const at = text.search(HEADING)
   return at === -1 ? { top: text, body: '' } : { top: text.slice(0, at), body: text.slice(at) }
+}
+
+/** A text's lines before its first heading: the base of a merge whose true base History doesn't hold (#1855). */
+export function linesBeforeHeadings(text: string): string {
+  return cut(text).top
 }
 
 /** Every heading of `body` moved `depth` levels down. */
@@ -492,18 +504,18 @@ export function splitText(text: string, zone: string, now: number = clockNow()):
       continue
     }
     if (anchor.id === LIBRARY_BLOCK_ID) {
-      node(anchor, path, page => {
+      node(anchor, path, (page) => {
         subtree(page, anchor.level, file(libraryFile(page.created ?? now, zone)))
         return true
       })
     } else if (anchor.id === DAYS_BLOCK_ID) {
-      node(anchor, path, year => {
+      node(anchor, path, (year) => {
         const y = readYearHeading(year.text)
         if (y === null || files.has(yearFile(y))) return false
         node(
           year,
           yearFile(y),
-          month => {
+          (month) => {
             const m = readMonthHeading(month.text)
             if (m?.y !== y || files.has(monthFile(y, m.m))) return false
             node(month, monthFile(y, m.m))

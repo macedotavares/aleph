@@ -124,10 +124,29 @@ function linkOf(source: Source, atom: LevelAtom): LinkLike {
   return atom.kind === 'id' ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw }
 }
 
+/** A letter, a digit, a space or a punctuation mark that opens no markup: its own plain text. */
+const QUIET = '[\\p{L}\\p{N} .,:;%\'"()\\-\\u00a0\\u202f]'
+
+/**
+ * Text of those characters alone, with links of the form Aleph writes, an
+ * id and a label of the same characters: the shape most rows take, read in
+ * one pass, as `row-text-quick.test.ts` holds against the reader (backlog
+ * #1712, where a list of 1,000 such rows read again spent three quarters of
+ * its time in the reader).
+ */
+const QUICK = new RegExp(`^(?:${QUIET}|\\[\\[id:[0-9A-Za-z-]+\\]\\[${QUIET}+\\]\\])*$`, 'u')
+const QUICK_LINK = /\[\[id:[0-9A-Za-z-]+\]\[([^\]]*)\]\]/gu
+
+/** The plain text of a row's text in the quick shape, each link by its label; null for any other text, which the reader reads. */
+export function quickPlainText(content: string): string | null {
+  if (!QUICK.test(content)) return null
+  return content.includes('[') ? content.replace(QUICK_LINK, '$1') : content
+}
+
 function flattenLabel(content: string): string {
   // Content with a line break is a code block's (C3): it goes by its first
   // line with text, as written, since code holds no links.
-  return flattenLevel({ source: new Source(content), from: 0, to: content.length })
+  return quickPlainText(content) ?? flattenLevel({ source: new Source(content), from: 0, to: content.length })
 }
 
 /** A token as plain text: a link by its label, a formula in a sentence as its text (`inlineFormulaText`). */

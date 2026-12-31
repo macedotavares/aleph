@@ -307,7 +307,7 @@ describe('the tabs', () => {
 })
 
 describe('a reload that deleted a node', () => {
-  const reload: WorkspaceReload = { changed: [], headings: 1, conflicts: 0, places: [], at: 1, versioned: true }
+  const reload: WorkspaceReload = { changed: [], headings: 1, conflicts: 0, places: [], at: 1, versioned: true, baseMissing: false }
   const flush = () => act(async () => {
     await Promise.resolve()
     await Promise.resolve()

@@ -46,7 +46,7 @@ import {
   type LinkPiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { autoLinkHtml, backtickPieces, fileChipHtml, formulaTextHtml, piecesHtml, splitUrlSegments, webLinkHtml } from './render-links.js'
+import { autoLinkHtml, backtickPieces, codeAddresses, fileChipHtml, formulaTextHtml, piecesHtml, splitUrlSegments, webLinkHtml } from './render-links.js'
 import { appendFormulaChip, chipsAsValues, FORMULA_CHIP_CLASS, readFormulaChip, takesInlineFormulas, type BodyPiece, type FormulaReadPiece } from './inline-formula-dom.js'
 import { appendFieldChip, FIELD_CHIP_CLASS, formulaTextParts, holdsFormulaText, isFieldChip, writtenText } from './formula-field-dom.js'
 import { fileNodeOf } from './file-nodes.js'
@@ -1744,24 +1744,24 @@ export function linkSelection(el: HTMLElement, href: string): 'changed' | 'refus
   return 'changed'
 }
 
-/** The web links a selection in `el` touches, as text again, their styles kept. Refused when it touches none. */
+/** The web links a selection in `el` touches, as text again, their styles kept, and an address it reaches as code (#2292). Refused when it touches neither. */
 export function unlinkSelection(el: HTMLElement): 'changed' | 'refused' {
   const reading = readSelection(el, false)
   if (reading === null) return 'refused'
   const { read, s, e } = reading
   const units = charUnits(read.pieces)
-  const touched = (u: Unit) =>
-    u.kind === 'island' && u.piece.kind === 'web' && (s === e ? u.at <= s && s <= u.at + u.len : u.at < e && u.at + u.len > s)
-  if (!units.some(touched)) return 'refused'
+  const reaches = (at: number, len: number) => (s === e ? at <= s && s <= at + len : at < e && at + len > s)
+  const touched = (u: Unit) => u.kind === 'island' && u.piece.kind === 'web' && reaches(u.at, u.len)
   const out: Unit[] = units.flatMap((u): Unit[] =>
     touched(u) && u.kind === 'island'
       ? Array.from(pieceText(u.piece)).map((ch, i): Unit => ({ kind: 'char', ch, code: false, mark: '~', at: u.at + i, em: u.piece.em }))
       : [u],
   )
-  const { pieces } = piecesOfUnits(out, (u) => u.mark)
-  rebuildEditor(el, pieces)
+  const moved = codeAddresses(out, reaches)
+  if (moved === null && !units.some(touched)) return 'refused'
+  rebuildEditor(el, piecesOfUnits(out, (u) => u.mark).pieces)
   syncAutoLinks(el, null)
-  selectOffsets(el, s, e)
+  selectOffsets(el, moved?.(s) ?? s, moved?.(e) ?? e)
   return 'changed'
 }
 

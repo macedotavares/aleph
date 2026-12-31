@@ -11,11 +11,13 @@ import { type LabelsWritten, type RenderedOrg } from '../org-sync/org-writer.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { graphOwed } from '../services/graph-kept.js'
 import { inWindow, notifyGraphChanged } from '../ipc/graph-changed.js'
+import { mergeBases, staleBases } from '../outside-base.js'
 import {
   EncodedText,
   blobId,
   holdBack,
   markIndexDirty,
+  outsideMarkOf,
   readIndexZone,
   readOrgFileRecords,
   rebuildAtNextOpen,
@@ -31,6 +33,7 @@ import {
   unstage,
   withChanges,
   writeOrgFiles,
+  type FileMark,
   type FolderChanges,
   type StagedTexts,
 } from '../workspace-folder.js'
@@ -810,9 +813,10 @@ export function installSave(s: SessionOpen): void {
       if (s.dirty || s.writer.changed() || s.writer.ahead()) s.save()
       return
     }
-    const changed = s.dirty ? s.outside() : new Map<string, string | null>()
+    const marks = new Map<string, FileMark>()
+    const changed = s.dirty ? s.outside(undefined, undefined, undefined, marks) : new Map<string, string | null>()
     if (changed.size > 0) {
-      mergeAtClose(s, changed)
+      mergeAtClose(s, changed, marks)
       return
     }
     // A write path that forgot to signal still left its rows in the
@@ -825,9 +829,10 @@ export function installSave(s: SessionOpen): void {
     // nothing (#90): the merge takes its edit, as one met before it does.
     if (s.dirty) {
       s.cancel()
-      const met = s.outside()
+      const metMarks = new Map<string, FileMark>()
+      const met = s.outside(undefined, undefined, undefined, metMarks)
       if (met.size > 0) {
-        mergeAtClose(s, met)
+        mergeAtClose(s, met, metMarks)
         return
       }
     }
@@ -844,13 +849,16 @@ export function installSave(s: SessionOpen): void {
 /**
  * At quit and at a switch, with an edit pending and files changed outside
  * Aleph (`changed`): the two merge by heading, the merge is written, and the
- * next open rebuilds from it.
+ * next open rebuilds from it. A file whose mark (`marks`) names an older
+ * version merges with that version as its base (#1855).
  */
-function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>): void {
-  const base = s.last.readAll(readOrgFileRecords(s.db).keys())
+function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>, marks: ReadonlyMap<string, FileMark>): void {
+  const records = readOrgFileRecords(s.db)
+  const base = s.last.readAll(records.keys())
   const theirs = withChanges(base, changed)
   const full = renderFolder(s.db)
-  const merged = mergeOrg(joinFolder(base).text, joinFolder(full.files).text, joinFolder(theirs).text, {
+  const stale = staleBases(marks, records, (path) => outsideMarkOf(s.db, path))
+  const merged = mergeOrg(joinFolder(mergeBases(base, full.files, stale, s.versionText).texts).text, joinFolder(full.files).text, joinFolder(theirs).text, {
     newId: () => newBlockId(),
     conflictNote: conflictNote(nowDate()),
   })

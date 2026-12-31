@@ -57,8 +57,10 @@ import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
 import type { PreferenceStore } from './preferences.js'
 import { HISTORY_REPO, historyBundleDir, WorkspaceHistory } from './history/workspace-history.js'
+import { historyBlobText } from './history/blob-text.js'
+import { reloadAtOpen } from './outside-base.js'
 import { VersionIndexes } from './history/version-indexes.js'
-import { type SessionOpen, ORG_FLUSH_DEBOUNCE_MS, type StartSemanticIndex, type StartSearchRuns, type StartSnapshots, type StartPlaces, type ReloadListener, type OpenWorkspace } from './session/context.js'
+import { type SessionOpen, conflictNote, ORG_FLUSH_DEBOUNCE_MS, type StartSemanticIndex, type StartSearchRuns, type StartSnapshots, type StartPlaces, type ReloadListener, type OpenWorkspace } from './session/context.js'
 import { assetHold, assetsNewSince } from './session/asset-hold.js'
 import { installRole } from './session/role.js'
 import { installServices } from './session/services.js'
@@ -636,6 +638,12 @@ export function createWorkspaceSession(
       named: s.role.openNamed(s.anotherWrites),
       // A rebuild never runs here (#1420), but on what a job left: no open is handed over twice.
       handOver: jobs !== undefined && builtByJob === null,
+      // A file edited outside Aleph on an older version while it was closed merges with what Aleph wrote since (#1855).
+      older: (kept, marks, last, found, take) =>
+        reloadAtOpen(kept, { marks, last, found }, take, {
+          versionText: (blob) => (gitPath === null ? null : historyBlobText(gitPath, join(dir, HISTORY_REPO), blob)),
+          conflictNote: () => conflictNote(nowDate()),
+        }),
     })
     if (!opened.ok) {
       // What the open put into History is committed, and its repository left to the job.

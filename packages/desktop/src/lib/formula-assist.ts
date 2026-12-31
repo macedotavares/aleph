@@ -567,7 +567,9 @@ export class FormulaAssist {
   private pickerNow(was: FormulaAssistPicker | null): FormulaAssistPicker | null {
     const open = this.open
     if (open === null) return null
-    const words = open.at || open.slot === null ? [] : wordRows(open.query, open.slot, this.options().separator, this.title)
+    // The name the caret stands in comes first, its letters past the caret too (backlog #1998).
+    const whole = open.field === null ? this.text.slice(open.from, open.end) : open.query
+    const words = open.at || open.slot === null ? [] : wordRows(open.query, whole, open.slot, this.options().separator, this.title)
     const nodes = open.field === null ? inGroups(this.nodes).map(nodeRow) : this.fields.map(fieldRow)
     const rows = [...words, ...nodes]
     const field = open.field !== null
@@ -690,8 +692,8 @@ function askKey(open: Open): string {
   return `${open.at ? '@' : ''}${open.field === null && open.tags === true ? '#' : ''}${placeKey(open)}:${open.query}`
 }
 
-function wordRows(word: string, slot: FormulaSlotShape, separator: ';' | ',', title: boolean): FormulaAssistRow[] {
-  return wordCandidates(word, slot, title).map((c): FormulaAssistRow => {
+function wordRows(word: string, whole: string, slot: FormulaSlotShape, separator: ';' | ',', title: boolean): FormulaAssistRow[] {
+  return wordCandidates(word, slot, title, whole).map((c): FormulaAssistRow => {
     if (c.kind === 'word') {
       const description = title && c.name === 'THIS' ? FORMULA_TITLE_THIS_WORDS : FORMULA_WORD_WORDS[c.name as keyof typeof FORMULA_WORD_WORDS]
       return { kind: 'word', key: `w:${c.name}`, name: c.name, description }

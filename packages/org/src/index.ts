@@ -25,6 +25,7 @@ export { CutSet, CutTrace, HeadingCut, fileTopNode, restar, scanHeadings, type C
 export { readInPart, type PartOptions, type PartRead } from './part.js'
 export { homeIdsNotIn, withReturning } from './returning.js'
 export { WRITTEN_MARK_PREFIX, splitWrittenMark, splitWrittenMarkBytes, writtenMarkLine, type WrittenSplit } from './written-mark.js'
+export { linesBeforeHeadings } from './folder.js'
 export {
   formatTrashField,
   formatTrashPlace,
@@ -82,12 +83,7 @@ export { isQuoteBegin, isQuoteEnd, joinQuoteLines, quoteBlockLines } from './quo
 export { parseTaskKeyword, taskKeywordPrefix } from './task-keyword.js'
 export { createdOfId, formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
 export { indexToKey } from './position.js'
-export {
-  buildPropertySlugIndex,
-  propertyDrawerKey,
-  resolveDrawerKey,
-  slugifyPropertyName,
-} from './slugify.js'
+export { buildPropertySlugIndex, propertyDrawerKey, resolveDrawerKey, slugifyPropertyName } from './slugify.js'
 export {
   escapeOrgLabel,
   flattenOrgLabel,

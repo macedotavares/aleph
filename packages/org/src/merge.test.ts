@@ -491,3 +491,40 @@ describe('mergeOrg, a heading one side took away while the other wrote under it 
     )
   })
 })
+
+describe('mergeOrg against the version an edit outside Aleph started from, or a base that holds no row (backlog #1855)', () => {
+  const at = (level: number, title: string) => `${'*'.repeat(level)} ${title}\n${drawer(title.toLowerCase().replace(/ /gu, '-'))}`
+  const GARDEN = at(2, 'Garden') + at(3, 'Beds') + at(4, 'Prune the roses')
+  const base = `#+title: Aleph\n* Root\n${drawer('root')}${at(2, 'Before')}${GARDEN}${at(2, 'After')}`
+  /** What a base holds when History lacks the version: the text's lines before its first heading. */
+  const NO_ROW = '#+title: Aleph\n'
+  // Aleph added "Order seeds" two levels under Garden; the editor deleted Garden on its older copy.
+  const ours = base.replace(at(4, 'Prune the roses'), at(4, 'Prune the roses') + at(4, 'Order seeds'))
+  const theirs = base.replace(GARDEN, '')
+
+  it('brings back a heading the editor deleted two levels above a row Aleph added, whole, with the version as base', () => {
+    expect(merge(base, ours, theirs).text).toBe(ours)
+  })
+
+  it('keeps the heading and both its rows with a base that holds no row', () => {
+    expect(merge(NO_ROW, ours, theirs).text).toBe(ours)
+  })
+
+  it('removes no row of either side with a base that holds no row', () => {
+    const aleph = BASE.replace(`**** second entry\n${drawer('e2')}`, '').replace(drawer('e1'), `${drawer('e1')}**** typed in Aleph\n${drawer('mine')}`)
+    const file = BASE.replace(`**** what we said\n${drawer('said')}A note under it.\n`, '').replace('** Library', '*** written in Emacs\n** Library')
+    const out = merge(NO_ROW, aleph, file)
+    for (const row of ['**** first entry\n', '**** typed in Aleph\n', '**** second entry\n', '**** what we said\n', '*** written in Emacs\n'])
+      expect(out.text).toContain(row)
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps Aleph’s lines on a row whose text differs, with a base that holds no row, and the file’s beside them as one copy', () => {
+    const file = BASE.replace('**** first entry\n', '**** first entry, retyped in Emacs\n')
+    const out = merge(NO_ROW, BASE, file)
+    expect(out.conflicts).toEqual(['e1'])
+    expect(out.text.match(/^\*+ first entry$/gmu)).toHaveLength(1)
+    expect(out.text.match(/^\*+ first entry, retyped in Emacs$/gmu)).toHaveLength(1)
+    expect(out.text).toContain(`**** first entry\n${drawer('e1')}**** first entry, retyped in Emacs\n`)
+  })
+})

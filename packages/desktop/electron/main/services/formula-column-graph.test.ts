@@ -337,8 +337,8 @@ describe('a property’s formula that reads the graph with THIS', () => {
     const taken = stepCounted()
     expect(taken.result).toContain(each)
     expect(keeper.fact(each)).toEqual(text('0|0|9|10'))
-    // One statement finds the carrier above the row, and its list alone is read again: its three levels.
-    expect([rules(taken.sources), levelsRead(taken.sources)]).toEqual([1, 3])
+    // One statement finds the carrier above the row, and its list alone is read again: two levels, since the second says nothing stands under the deep row.
+    expect([rules(taken.sources), levelsRead(taken.sources)]).toEqual([1, 2])
     movePlacement(ctx, placementOf(deep, part) ?? '', b ?? '', 'b')
     step()
     expect(keeper.fact(each)).toEqual(text('0|0|2|17'))
