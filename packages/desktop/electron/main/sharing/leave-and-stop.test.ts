@@ -1,8 +1,9 @@
 // Leaving a shared node, stopping its sharing, and its owner's delete (docs/plans/shared-node.md, SN4 step 3;
 // docs/plans/network.md, rules 18 to 20; docs/plans/kept-copy.md), on each side: what the person who did it holds
 // after, what the others hold (a copy of their own), and what the room's log says. Each is signed and kept on the computer until the relay takes it, so it holds through
-// a line that is down and a start in between. The relay runs in this process, over a real socket. Every name and text
-// is invented.
+// a line that is down and a start in between. The owner's stop held while its Undo notice shows (#2361) reaches
+// nobody until the notice closes, and an Undo meanwhile changes nothing for them. The relay runs in this process,
+// over a real socket. Every name and text is invented.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,11 +16,14 @@ import { HANDLERS } from '../ipc/registry.js'
 import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
+import { Endings } from './endings.js'
+import { HELD_STOP_MS } from './held-stop.js'
 import { nodeDir } from './node-store.js'
 import { copyIdOf } from './kept-copy-id.js'
+import type { Wait } from './relay-client.js'
 import { controlsOf, heldAs, keptCopyOf, live, membersOf, person as personOf, purposesOf as purposes, trio, type Scene } from './test-endings.js'
-import { acceptRequest, requestAt, testInstance } from './test-instance.js'
-import { FERRY, MAPS, PACK, TRIP, member, removeRoots, until, type Member } from './test-support.js'
+import { acceptRequest, readInbox, requestAt, testInstance } from './test-instance.js'
+import { FERRY, MAPS, PACK, TRIP, member, quickWait, removeRoots, until, type Member } from './test-support.js'
 
 let scene: Scene
 
@@ -310,4 +314,154 @@ describe('Ana deletes the trip plan she shares', () => {
     expect(membersOf(a)).toBe(3)
     expect(inTrash(b, TRIP)).toBe(false)
   })
+})
+
+describe('Ana’s stop waits for its Undo notice to close (#2361)', () => {
+  /** A timer on which the notice holds until the test says it closed: every other wait passes in a fiftieth of its time. */
+  const noticeHolds: Wait = (ms, then) => (ms === HELD_STOP_MS ? () => undefined : quickWait(ms, then))
+  const holding = { wait: noticeHolds }
+  const removalsIn = (room: string): number => purposesOf(room).filter((purpose) => purpose === 'member-removal').length
+  /** Long enough for a stop that went to reach Bea, which takes well under a second here. */
+  const aMoment = () => new Promise((done) => setTimeout(done, 400))
+
+  it('changes nothing for Bea and Cai when Ana undoes inside it: their node stays live, and hers is shared again in its room', async () => {
+    const { a, b, c } = await trio(scene, holding)
+    const room = live(a).room
+    const [beas, cais] = [live(b), live(c)]
+    expect(await a.service.network({ do: 'stop', node: TRIP, trash: true, hold: true })).toEqual({ ok: true, node: TRIP })
+    // Ana's side at once: the node is in her Trash, and nothing of its sharing runs.
+    expect(inTrash(a, TRIP)).toBe(true)
+    expect(heldAs(a)).toBeNull()
+    expect(a.service.peek(TRIP)).toBeNull()
+    await aMoment()
+    expect(removalsIn(room)).toBe(0)
+    // What the window's undo does: the node out of the Trash, then the stop taken back.
+    HANDLERS['restore_block']?.(a.ctx, { blockId: TRIP })
+    expect(await a.service.network({ do: 'take-back-stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(live(a).room).toBe(room)
+    expect(heldAs(a)).toEqual({ state: 'open', role: 'edit' })
+    expect(sharedNodeOf(a.db, FERRY)).toBe(TRIP)
+    expect(inTrash(a, TRIP)).toBe(false)
+    await until('Ana reads three members again', () => membersOf(a) === 3)
+    a.window(TRIP).type(FERRY, 0, 'Early: ')
+    await until('Bea and Cai read Ana’s words in the node', () => [b, c].every((one) => one.text(FERRY) === 'Early: Book the ferry'))
+    // Nothing reached the room: the same node ran on Bea's and Cai's computers throughout, with no copy and no notice.
+    expect(removalsIn(room)).toBe(0)
+    expect([live(b), live(c)]).toEqual([beas, cais])
+    expect(keeps(b) || keeps(c)).toBe(false)
+    expect((await b.service.state()).ended).toEqual([])
+    await until('Ana’s computer has nothing left to send', async () => (await a.service.owed()) === 0)
+    // The notice that closes after the Undo lets nothing go.
+    expect(await a.service.network({ do: 'release-stop', node: TRIP })).toEqual({ ok: false, reason: 'not-found' })
+    await aMoment()
+    expect(removalsIn(room)).toBe(0)
+  }, 30_000)
+
+  it('sends the stop once the notice closes, and Bea and Cai each keep a copy', async () => {
+    const { a, b, c } = await trio(scene, holding)
+    const room = live(a).room
+    const beas = live(b)
+    expect(await a.service.network({ do: 'stop', node: TRIP, hold: true })).toEqual({ ok: true, node: TRIP })
+    expect(heldAs(a)).toBeNull()
+    // The node's files wait with the stop, for an Undo to make it live again from them.
+    expect(existsSync(nodeDir(a.indexDir, TRIP))).toBe(true)
+    await aMoment()
+    expect(removalsIn(room)).toBe(0)
+    expect(live(b)).toBe(beas)
+    expect(await a.service.network({ do: 'release-stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(existsSync(nodeDir(a.indexDir, TRIP))).toBe(false)
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
+    expect(removalsIn(room)).toBe(2)
+    await until('Ana’s computer has nothing left to send', async () => (await a.service.owed()) === 0)
+    // Too late for an Undo to take it back: the window's Undo shares the node anew.
+    expect(await a.service.network({ do: 'take-back-stop', node: TRIP })).toEqual({ ok: false, reason: 'not-found' })
+  }, 30_000)
+
+  it('sends the stop by itself once its time is long past, as for a window that closed without saying so', async () => {
+    const { a, b, c } = await trio(scene)
+    expect(await a.service.network({ do: 'stop', node: TRIP, hold: true })).toEqual({ ok: true, node: TRIP })
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
+    expect(existsSync(nodeDir(a.indexDir, TRIP))).toBe(false)
+    await until('Ana’s computer has nothing left to send', async () => (await a.service.owed()) === 0)
+  }, 30_000)
+
+  it('sends the stop when Ana quits inside the notice: the node’s files go at the quit, and the next start sends what waits', async () => {
+    const { a, b, c } = await trio(scene, holding)
+    const room = live(a).room
+    expect(await a.service.network({ do: 'stop', node: TRIP, trash: true, hold: true })).toEqual({ ok: true, node: TRIP })
+    await a.service.stop()
+    expect(existsSync(nodeDir(a.indexDir, TRIP))).toBe(false)
+    // Nothing is begun as the line closes, so nothing can reach the relay twice.
+    expect(removalsIn(room)).toBe(0)
+    const a2 = await startedAgain(a)
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
+    expect(removalsIn(room)).toBe(2)
+    expect(inTrash(a2, TRIP)).toBe(true)
+    expect(a2.service.peek(TRIP)).toBeNull()
+    await until('Ana’s computer has nothing left to send', async () => (await a2.service.owed()) === 0)
+  }, 30_000)
+
+  it('sends the stop at the next start after a crash inside the notice, which left it held', async () => {
+    const { a, b, c } = await trio(scene, holding)
+    const room = live(a).room
+    const beas = live(b)
+    expect(await a.service.network({ do: 'stop', node: TRIP, trash: true, hold: true })).toEqual({ ok: true, node: TRIP })
+    // A crash: Aleph ends without its quit's work.
+    const crash = vi.spyOn(Endings.prototype, 'letHeldGo').mockImplementation(() => undefined)
+    await a.service.stop()
+    crash.mockRestore()
+    expect(existsSync(nodeDir(a.indexDir, TRIP))).toBe(true)
+    await aMoment()
+    expect(removalsIn(room)).toBe(0)
+    expect(live(b)).toBe(beas)
+    const a2 = await startedAgain(a)
+    expect(existsSync(nodeDir(a2.indexDir, TRIP))).toBe(false)
+    expect(a2.service.peek(TRIP)).toBeNull()
+    expect(heldAs(a2)).toBeNull()
+    expect(inTrash(a2, TRIP)).toBe(true)
+    await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
+    expect(removalsIn(room)).toBe(2)
+    await until('Ana’s computer has nothing left to send', async () => (await a2.service.owed()) === 0)
+  }, 30_000)
+
+  it('leaves the invitation Bea hasn’t answered in her inbox through an Undo inside the notice, and she can still accept it', async () => {
+    const instance = testInstance([
+      { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+      { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa' },
+    ])
+    const [a, b] = [personOf(scene, 'ana', { instance, ...holding }), personOf(scene, 'bea', { instance })]
+    await Promise.all([a.service.settle(), b.service.settle()])
+    const found = await a.service.network({ do: 'find', typed: '@bea' })
+    if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
+    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    const request = await requestAt(b)
+    expect(await a.service.network({ do: 'stop', node: TRIP, hold: true })).toEqual({ ok: true, node: TRIP })
+    expect(await a.service.network({ do: 'take-back-stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    await a.service.inbox()
+    await aMoment()
+    expect(await readInbox(b)).toMatchObject([{ room: request.room }])
+    expect(await acceptRequest(b, await requestAt(b))).toEqual({ ok: true, node: TRIP })
+    await until('Bea reads the node', () => b.text(FERRY) === 'Book the ferry')
+  }, 30_000)
+
+  it('takes back the invitation Bea hasn’t answered once the held stop goes', async () => {
+    const instance = testInstance([
+      { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+      { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa' },
+    ])
+    const [a, b] = [personOf(scene, 'ana', { instance, ...holding }), personOf(scene, 'bea', { instance })]
+    await Promise.all([a.service.settle(), b.service.settle()])
+    const found = await a.service.network({ do: 'find', typed: '@bea' })
+    if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
+    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    await requestAt(b)
+    expect(await a.service.network({ do: 'stop', node: TRIP, hold: true })).toEqual({ ok: true, node: TRIP })
+    await a.service.inbox()
+    expect(await readInbox(b)).toHaveLength(1)
+    expect(await a.service.network({ do: 'release-stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    await until('the invitation left Bea’s inbox', async () => {
+      await a.service.inbox()
+      return (await readInbox(b)).length === 0
+    })
+  }, 30_000)
 })

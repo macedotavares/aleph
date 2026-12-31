@@ -13,7 +13,7 @@ import { asWindow, onChangeSet } from '../electron/main/ipc/graph-changed.js'
 import { writeFolderText } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { onRoomsTaken } from '../electron/main/sharing/manifest.js'
-import { webSocket, type RelaySocket } from '../electron/main/sharing/relay-client.js'
+import { webSocket, type RelaySocket, type Wait } from '../electron/main/sharing/relay-client.js'
 import { SharingService } from '../electron/main/sharing/service.js'
 import { nobody, quickWait, testActor } from '../electron/main/sharing/test-support.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../electron/main/workspace-session.js'
@@ -54,6 +54,8 @@ export interface Computers {
   git?: string
   /** The instance the person holds a handle on (`testInstance`), where a node shared with it is left in their inbox. Without it they hold none. */
   instance?: typeof fetch
+  /** The services' timer, in place of the one that passes every wait in a fiftieth of its time. */
+  wait?: Wait
 }
 
 export const ctxOf = (one: Computer): Ctx => present(one.session.getCtx())
@@ -142,7 +144,7 @@ export async function startComputer(
       sockets.add(socket)
       return socket
     },
-    wait: quickWait,
+    wait: all.wait ?? quickWait,
     log: (line) => notes.push(line),
     placed: () => {
       session.takeSoon()

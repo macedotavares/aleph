@@ -58,7 +58,7 @@ import {
 } from './node-store.js'
 import { LiveNode, type NodeHost } from './node.js'
 import { People } from './people.js'
-import { relayClient, welcomedWithin, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { relayClient, timer, welcomedWithin, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode } from './rows.js'
 import type { SharingDeps } from './service-deps.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
@@ -81,13 +81,6 @@ interface HeldClient {
   client: RelayClient
   limits: RelayLimits | null
   welcomed: Set<() => void>
-}
-
-const timer: Wait = (ms, then) => {
-  const handle = setTimeout(then, ms)
-  return () => {
-    clearTimeout(handle)
-  }
 }
 
 /** The open workspace, as the service holds on to it. */
@@ -134,13 +127,17 @@ export class SharingService {
   private readonly endings = new Endings({
     nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
     ctx: () => (this.deps.getCtx()?.indexDir === this.attached?.indexDir ? this.deps.getCtx() : null),
-    release: (node) => {
+    release: (node, how) => {
       if (this.attached?.nodes.delete(node.id) !== true) return false
-      // A node that goes from this computer takes back the invitations it left, and whoever waits for it is told.
-      this.attached.inbox.sender.letGo(node)
+      // A node that goes from this computer takes back the invitations it left (a held stop, once it goes), and whoever waits for it is told.
+      if (how !== 'held') this.attached.inbox.sender.letGo(node)
+      // One another computer made the person's own is followed again if its room comes back, as an Undo of a held stop brings it.
+      if (how === 'elsewhere') this.attached.found.delete(node.room)
       this.attached.inbox.moved(node.room)
       return true
     },
+    reopen: (ctx, id) => (this.attached === null ? Promise.resolve() : this.openKept(ctx, this.attached, id)),
+    sender: () => this.attached?.inbox.sender ?? null,
     unused: (relay) => {
       this.dropUnused(relay)
     },
@@ -570,6 +567,7 @@ export class SharingService {
   private async detach(index: boolean): Promise<void> {
     const attached = this.attached
     if (attached === null) return
+    this.endings.letHeldGo()
     this.attached = null
     this.cancelTouched?.()
     this.cancelTouched = null

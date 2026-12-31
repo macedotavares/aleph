@@ -161,7 +161,8 @@ function endingAction(action: Record<string, unknown>): string | null {
   const node = sharedNodeId(action['node'])
   if (node !== null || action['do'] === 'leave') return node
   if (action['do'] === 'remove') return sharingKey(action['person'], 'A person')
-  return action['trash'] === undefined || typeof action['trash'] === 'boolean' ? null : 'A node goes to the Trash or stays'
+  if (action['trash'] !== undefined && typeof action['trash'] !== 'boolean') return 'A node goes to the Trash or stays'
+  return action['hold'] === undefined || typeof action['hold'] === 'boolean' ? null : 'A stop waits for its notice or goes at once'
 }
 
 /** What names someone in a node, or changes what they may do there. */
@@ -188,6 +189,8 @@ function networkAction(value: unknown): string | null {
     case 'look':
       return null
     case 'told':
+    case 'release-stop':
+    case 'take-back-stop':
       return sharedNodeId(action['node'])
     case 'remove':
     case 'leave':

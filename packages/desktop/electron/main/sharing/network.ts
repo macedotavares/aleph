@@ -49,8 +49,11 @@ import { labelsOf } from './projection.js'
 /** This person's word on a node someone shared with them. */
 type Word = Extract<NetworkAction, { from: PublicKeyHex }>
 
-/** What ends someone's time in a node, or the node's sharing, and the answer to the notice that one ended. */
-export type EndingAction = Extract<NetworkAction, { do: 'remove' | 'leave' | 'stop' | 'told' }>
+/** What ends someone's time in a node, or the node's sharing, a held stop let go or taken back, and the answer to the notice that one ended. */
+export type EndingAction = Extract<NetworkAction, { do: 'remove' | 'leave' | 'stop' | 'release-stop' | 'take-back-stop' | 'told' }>
+
+const ENDINGS: ReadonlySet<NetworkAction['do']> = new Set(['remove', 'leave', 'stop', 'release-stop', 'take-back-stop', 'told'])
+const isEnding = (action: NetworkAction): action is EndingAction => ENDINGS.has(action.do)
 
 /** What the calls need of the service that holds the nodes. */
 export interface NetworkHost {
@@ -181,7 +184,7 @@ export class Network {
   private change(action: Exclude<NetworkAction, { do: 'find' | 'look' }>): NetworkAnswer | Promise<NetworkAnswer> {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
-    if (action.do === 'remove' || action.do === 'leave' || action.do === 'stop' || action.do === 'told') return this.end(action)
+    if (isEnding(action)) return this.end(action)
     if (action.do === 'unblock') return this.unblock(action.person)
     return action.do === 'accept' ? this.accept(action) : this.refuse(action, action.do)
   }

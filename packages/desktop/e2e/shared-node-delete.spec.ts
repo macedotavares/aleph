@@ -3,7 +3,8 @@
 // and said nothing. The owner's delete now asks who loses the node, stops sharing it and sends it to the Trash, and Undo brings it
 // back, shared. Stop sharing… in the Share window leaves the node the owner's own. Either way, and when the member is taken out or
 // leaves, a member who placed it or wrote in it keeps a copy that is an ordinary node of their own, under ids of its own, which
-// their page goes to, and they are told with Open (a leave they chose is told to nobody). A member's delete of the node takes only
+// their page goes to, and they are told with Open (a leave they chose is told to nobody). The owner's stop and delete reach the
+// member only once the notice that says it is done has closed, so an Undo while it shows changes nothing for her (#2361). A member's delete of the node takes only
 // their place away, and it stays in Network with their pin (rule 20; backlog #2251). A selection of the owner's that holds it among
 // other rows still rings and says why. The owner takes the member out by their line's button, and the member leaves from the Share
 // window. Two copies on a relay: Ana's shares "Trip plan" and Bea's joins it. Every name is invented.
@@ -232,6 +233,49 @@ test('the owner’s delete of a shared node asks, stops sharing it and sends it 
       await expect(waiting.getByRole('button', { name: 'Open', exact: true })).toBeVisible({ timeout: 30_000 })
       await gotoSection(b, 'Calendar')
       await onTheCopy(b, 'Book the ferry!')
+    },
+    { beaHandle: 'bea' },
+  )
+})
+
+test('the owner’s Undo while the delete’s notice shows changes nothing for the member: her node stays live, with no copy and no new share', async () => {
+  test.setTimeout(300_000)
+  await withPair(
+    async (pair) => {
+      const { a, b } = pair
+      await listenTo(a)
+      await watchForEnding(b)
+      await selectIn(a, TRIP, 0)
+      await a.keyboard.press('ControlOrMeta+Shift+Backspace')
+      await question(a).getByRole('button', { name: 'Delete and stop sharing' }).click()
+      const notice = a.getByText('Deleted Trip plan and stopped sharing it')
+      await expect(notice).toBeVisible({ timeout: 15_000 })
+      await expect(tripRow(a)).toHaveCount(0)
+
+      // Undo at once, while the notice shows: the node is back in Ana's outline, shared with Bea as it was.
+      await rowEditor(a, CAMPING).click()
+      await a.keyboard.press('ControlOrMeta+z')
+      await expect(tripRow(a)).toHaveCount(1, { timeout: 15_000 })
+      await showTrip(a)
+      await tripRow(a).locator('.block-editor-input').first().click({ button: 'right' })
+      await a.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+      await expect(question(a).locator('.confirm-title')).toHaveText('Share Trip plan')
+      await expect(question(a).locator('.share-person', { hasText: BEA })).toContainText('Can edit', { timeout: 15_000 })
+      await closeShare(a)
+      expect((await heard(a)).failures).toEqual([])
+
+      // Past the notice's time, and past the longest a held stop waits for its window, Bea's node is the same live node: what Ana
+      // types reaches its row, nothing told her it ended, and no share waits for her in Network.
+      await expect(notice).toHaveCount(0, { timeout: 15_000 })
+      await a.waitForTimeout(11_000)
+      await selectIn(a, FERRY, 'Book the ferry'.length)
+      await a.keyboard.type('!')
+      await bothShow(pair, FERRY, 'Book the ferry!')
+      expect(await sawEnding(b)).toBe(false)
+      await expect(b.locator(`${MAIN} .shared-page-line`)).toHaveCount(1)
+      await gotoSection(b, 'Network')
+      await expect(group(b, 'With me')).toContainText('Trip plan')
+      await expect(group(b, 'With me').locator('.network-request', { hasText: 'Trip plan' })).toHaveCount(0)
     },
     { beaHandle: 'bea' },
   )

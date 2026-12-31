@@ -39,12 +39,15 @@ import {
   TRIP_WORKSPACE,
   heading,
   member,
+  quickWait,
   removeRoots,
   testActor,
   type Member,
 } from './sharing/test-support.js'
+import { HELD_STOP_MS } from './sharing/held-stop.js'
 import { copyIdOf } from './sharing/kept-copy-id.js'
 import { nodeDir } from './sharing/node-store.js'
+import type { Wait } from './sharing/relay-client.js'
 import { testInstance } from './sharing/test-instance.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -73,6 +76,7 @@ afterEach(async () => {
   }
   for (const one of others.splice(0)) await one.close()
   instance = undefined
+  wait = undefined
   await relay.close()
   removeRoots(roots)
   rmSync(root, { recursive: true, force: true })
@@ -80,6 +84,8 @@ afterEach(async () => {
 
 /** The instance Ana and Bea hold handles on, for the test that shares by handle. */
 let instance: typeof fetch | undefined
+/** The computers' timer, for the test that holds a stop until it takes it back. */
+let wait: Wait | undefined
 const all = (): Computers => ({
   root,
   relay: relay.address,
@@ -88,6 +94,7 @@ const all = (): Computers => ({
   made: computers,
   listeners,
   ...(instance === undefined ? {} : { instance }),
+  ...(wait === undefined ? {} : { wait }),
 })
 
 /** A computer of Ana's over the copy of the folder in `dir`, signing as `device`. */
@@ -458,6 +465,25 @@ describe('a node its owner stops sharing on one computer while another runs', ()
     await until('the desktop reads the laptop’s words', () => text(desktop, PACK) === 'Pack the tide tables')
     expect(held(desktop)).toEqual(own)
     expect(again.notes).toEqual([])
+  }, 120_000)
+
+  it('taken back by an Undo inside its notice, after the laptop let the node go, is followed by the laptop again in its own room', async () => {
+    // The notice holds until the test takes the stop back: every other wait passes in a fiftieth of its time.
+    wait = (ms, then) => (ms === HELD_STOP_MS ? () => undefined : quickWait(ms, then))
+    const { desktop, laptop } = await shared()
+    const room = desktop.service.peek(TRIP)?.state.room ?? ''
+    expect(await desktop.service.network({ do: 'stop', node: TRIP, hold: true })).toMatchObject({ ok: true })
+    await until('the laptop holds the node as Ana’s own, and lets its document go', () => held(laptop).shared === 0 && !held(laptop).live)
+    expect(await desktop.service.network({ do: 'take-back-stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(desktop.service.peek(TRIP)?.state.room).toBe(room)
+    await until('the laptop’s index holds the shared node again', () => holdsShared(laptop))
+    await until('the laptop follows the same room, with the node’s key', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsNodeKey(laptop, room))
+    typeOn(desktop, FERRY, 'Book the early ferry')
+    await until('the laptop reads the desktop’s words', () => text(laptop, FERRY) === 'Book the early ferry')
+    for (const one of [desktop, laptop]) {
+      expect(held(one)).toMatchObject({ trashed: false, live: true, files: true })
+      expect(one.notes).toEqual([])
+    }
   }, 120_000)
 
   it('is in the Trash on both when the stop was a delete, with every row under it', async () => {

@@ -9,7 +9,9 @@
 // with a leave their own computer signs.
 //
 // A leave and a stop take effect on this computer at once, whatever the relay does. What the relay is owed is kept
-// in the outbox first (`outbox.ts`), so a line that is down, or a stop of Aleph in between, loses none of it.
+// in the outbox first (`outbox.ts`), so a line that is down, or a stop of Aleph in between, loses none of it. A stop
+// the window shows its Undo notice for is held there until the notice closes, and an Undo meanwhile takes it back
+// (`held-stop.ts`).
 //
 // Every ending of someone else's node goes one way here (`endHere`): whoever placed the node, pinned it, wrote in it
 // or links to it from their own notes keeps a copy that is an ordinary node of their own, editable at once, under
@@ -34,6 +36,8 @@ import { trashBlock } from '../services/trash.js'
 import { asSharing } from '../services/shared-guard.js'
 import { addNotice, dropNotice, readNotices } from './ended-notices.js'
 import { controlOf } from './envelope.js'
+import { HELD_STOP_MS, HeldStops } from './held-stop.js'
+import type { InboxSender } from './inbox-sender.js'
 import { choseToLeave, copyIdOf, stayOf } from './kept-copy-id.js'
 import { endedIds, isEnded, markEnded, removeManifest } from './manifest.js'
 import { membersNow, signedNext, type EndingAction } from './network.js'
@@ -41,7 +45,7 @@ import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeState, removeN
 import type { LiveNode } from './node.js'
 import { Outbox } from './outbox.js'
 import type { People } from './people.js'
-import type { RelayClient } from './relay-client.js'
+import { timer, type RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
 import { removeMembers } from './removal.js'
 import { holdsBlock } from './rows.js'
@@ -73,15 +77,23 @@ export interface EndingsHost {
   nodes: () => ReadonlyMap<string, LiveNode>
   /** The open workspace's context, null when the node's workspace is no longer the open one. */
   ctx: () => Ctx | null
-  /** Takes `node` out of the nodes the service holds, so nothing more reaches it. False when it was gone already. */
-  release: (node: LiveNode) => boolean
+  /**
+   * Takes `node` out of the nodes the service holds, so nothing more reaches it, and takes back the invitations it
+   * left: `held` keeps them for an Undo, and `elsewhere`, a node another computer made the person's own, is followed
+   * again should its room come back. False when it was gone already.
+   */
+  release: (node: LiveNode, how?: 'held' | 'elsewhere') => boolean
+  /** The node `id`, whose files this computer keeps, made live from them again (an Undo of a held stop). */
+  reopen: (ctx: Ctx, id: string) => Promise<void>
+  /** What leaves this person's invitations in other people's inboxes and takes them back, where a workspace is open. */
+  sender: () => InboxSender | null
   /** The line to `relay` is stopped when nothing else uses it. */
   unused: (relay: string) => void
   /** Tells the windows the index changed, and that what the service shows did. */
   changed: () => void
   note: (what: string, code: string) => void
   /** What the service was given of the app: the write as no window, the folder, whether this computer writes its files, who it acts for, from how many rows a write is a long one, and each change of the index. */
-  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles' | 'actor' | 'bigFrom' | 'onChange'>
+  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles' | 'actor' | 'bigFrom' | 'onChange' | 'clock' | 'wait'>
   /** The open workspace's folder in app data, and the line to a relay, for what the relay is still owed (`outbox.ts`). */
   indexDir: () => string | null
   client: (relay: string) => RelayClient
@@ -120,11 +132,27 @@ export class Endings {
 
   private readonly outbox: Outbox
 
+  /** The owner's stops held while the window shows their Undo notice. */
+  private readonly held: HeldStops
+
   /** Stops hearing the index's changes; null while no notice waits for its copy. */
   private unheard: (() => void) | null = null
 
   constructor(private readonly host: EndingsHost) {
     this.outbox = new Outbox(host)
+    this.held = new HeldStops({
+      outbox: this.outbox,
+      ctx: host.ctx,
+      indexDir: host.indexDir,
+      wait: () => host.deps().wait ?? timer,
+      write: (ctx, change) => this.write(ctx, change),
+      finish: (id, dir, send) => {
+        this.finishStop(id, dir, send)
+      },
+      reopen: host.reopen,
+      changed: host.changed,
+      note: host.note,
+    })
   }
 
   /** `run` for the node `id`, once at a time: false, and nothing run, while an ending of it runs already. */
@@ -348,7 +376,14 @@ export class Endings {
   act(action: EndingAction): Promise<NetworkAnswer> {
     if (action.do === 'remove') return this.remove(action)
     if (action.do === 'told') return Promise.resolve(this.told(action.node))
-    return action.do === 'leave' ? this.leave(action.node) : this.stop(action.node, action.trash === true)
+    if (action.do === 'release-stop') return Promise.resolve(this.held.release(action.node) ? { ok: true, node: action.node } : refused('not-found'))
+    if (action.do === 'take-back-stop') return this.takeBack(action.node)
+    return action.do === 'leave' ? this.leave(action.node) : this.stop(action.node, action.trash === true, action.hold === true)
+  }
+
+  /** The held stop of `id` taken back: the node is shared again in its own room. Refused where its stop went already. */
+  private async takeBack(id: string): Promise<NetworkAnswer> {
+    return (await this.held.takeBack(id)) ? { ok: true, node: id } : refused('not-found')
   }
 
   /** The notice of `id` answered in a window: it is told no more, in any window. */
@@ -391,8 +426,9 @@ export class Endings {
   /**
    * The owner stops sharing the node: a removal for everyone else is signed and kept for the relay, behind whatever
    * the node still had to send, and the node is the owner's own again. With `trash` it goes to the Trash in that write.
+   * With `hold`, what the relay is owed waits for the window's Undo notice, and the node's files wait with it (`held-stop.ts`).
    */
-  private async stop(id: string, trash: boolean): Promise<NetworkAnswer> {
+  private async stop(id: string, trash: boolean, hold: boolean): Promise<NetworkAnswer> {
     const { host } = this
     const node = host.nodes().get(id)
     if (node === undefined) return refused('not-found')
@@ -410,29 +446,51 @@ export class Endings {
       return Promise.resolve(node.state.opened ? [...node.state.pending, ...removals] : [])
     })
     // Nothing is kept for the relay of a node that went from this computer meanwhile.
-    if (owed === null || !host.release(node)) return refused('failed')
+    if (owed === null || !host.release(node, hold ? 'held' : undefined)) return refused('failed')
     for (const [person, card] of node.document.members()) host.people()?.keepCard(person, card)
     // Kept with the removals: a computer that stops before the lines below ran finishes them at its next start (`finish`).
-    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed, stop: { node: id, trash } })
+    const held = hold ? { held: (host.deps().clock ?? Date.now)() + HELD_STOP_MS } : {}
+    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed, stop: { node: id, trash }, ...held })
     // What the windows typed last reaches the index before the rows are the owner's own.
     await node.stop(true)
-    await this.makeOwn(ctx, id, trash, node.dir)
+    await this.makeOwn(ctx, id, trash, node.dir, hold)
+    if (hold) this.held.hold(id, HELD_STOP_MS)
     host.unused(node.state.relay)
     host.changed()
     return { ok: true, node: id }
   }
 
-  /** The node `id` made its owner's own on this computer, in one write of the index, and what the computer kept of its sharing removed. */
-  private async makeOwn(ctx: Ctx, id: string, trash: boolean, dir: string): Promise<void> {
+  /**
+   * The node `id` made its owner's own on this computer, in one write of the index, and what the computer kept of its
+   * sharing removed. A held stop keeps the node's files in `dir` until it goes, for an Undo to make the node live again.
+   */
+  private async makeOwn(ctx: Ctx, id: string, trash: boolean, dir: string, held = false): Promise<void> {
     await this.write(ctx, () => {
       // Done already where a stop was cut after this write: the node is no shared node, and stays where it is.
       if (moveHomeFromShared(ctx, id) !== false && trash) trashBlock(ctx, id)
     })
-    removeNodeFiles(dir)
     // Its manifest leaves the folder, where this computer writes the folder's files.
     const folder = this.host.deps().folder()
     if (folder !== null) removeManifest(folder, id, this.host.deps().writesFiles())
+    if (!held) this.finishStop(id, dir)
+  }
+
+  /**
+   * The last of a stop on this computer: the invitations the node's state still lists are taken back (those of a held
+   * stop, kept for an Undo), its files in `dir` go, and the outbox sends what the room is owed, unless `send` leaves
+   * that to the workspace's next open.
+   */
+  private finishStop(id: string, dir: string, send = true): void {
+    const state = readNodeState(dir)
+    if (state !== null) this.host.sender()?.letGoKept(state.room, state.inbox ?? [])
+    removeNodeFiles(dir)
     this.outbox.finished(id)
+    if (send) this.outbox.start()
+  }
+
+  /** Every held stop goes now, with its node's files: the workspace closes, or Aleph quits. */
+  letHeldGo(): void {
+    this.held.releaseAll()
   }
 
   /**
@@ -443,15 +501,15 @@ export class Endings {
   async letGo(ctx: Ctx): Promise<void> {
     const { host } = this
     const ended = [...host.nodes().values()].filter((node) => unsharedElsewhere(ctx.db, node.state, node.host.actor.person))
-    for (const node of ended) await this.takeOff(node, true)
+    for (const node of ended) await this.takeOff(node, true, 'elsewhere')
   }
 
   /**
    * `node` off this computer, its document and keys with it, and its room left unsaid. With `index`, what waits is
    * written into its rows first; without, for a node whose rows couldn't be made (`arrival.ts`), the index is untouched.
    */
-  async takeOff(node: LiveNode, index: boolean): Promise<void> {
-    if (!this.host.release(node)) return
+  async takeOff(node: LiveNode, index: boolean, how?: 'elsewhere'): Promise<void> {
+    if (!this.host.release(node, how)) return
     await node.stop(index)
     removeNodeFiles(node.dir)
     this.host.unused(node.state.relay)
@@ -460,7 +518,8 @@ export class Endings {
 
   /**
    * The stops a stop of this computer cut short, finished: at a start, before the nodes it keeps files for are
-   * opened, so one whose sharing was being stopped is never made live again.
+   * opened, so one whose sharing was being stopped is never made live again. A stop still held, which a crash left
+   * while its notice showed, goes now with the rest.
    */
   async finish(ctx: Ctx, indexDir: string): Promise<void> {
     for (const { node, trash } of this.outbox.stops()) await this.makeOwn(ctx, node, trash, nodeDir(indexDir, node))

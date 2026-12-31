@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { HOME_BLOCK_ID, SHARED_NODE_STAYS, type NodeMember, type SharedEnding } from '@aleph/shared'
+import { HOME_BLOCK_ID, SHARED_NODE_STAYS, present, type NodeMember, type SharedEnding } from '@aleph/shared'
 import { ANA_PERSON } from '../../test-support/identity-bridge.js'
 import { BEA_PERSON, NODE, button, dialog, fakeSharing, node, resetSharingWindow, settle, shareTrip, show, wait } from '../../test-support/sharing-window.js'
 import { leavingByChoice } from '../hooks/useViewOnlyNotice.js'
@@ -60,7 +60,7 @@ const press = async (name: string) => {
 }
 
 describe('the owner ends a node’s sharing from the Share window', () => {
-  it('stops sharing after a question that says who keeps a copy, and Undo shares it with them again', async () => {
+  it('stops sharing after a question that says who keeps a copy, and Undo while its toast shows takes the stop back', async () => {
     const fake = await shared(ANA_PERSON, shareTrip)
     await press('Stop sharing…')
     expect(screen.getByText('Stop sharing Trip plan?')).toBeTruthy()
@@ -69,15 +69,33 @@ describe('the owner ends a node’s sharing from the Share window', () => {
       'The node stays in your notes. Undo shares it again.',
     ])
     await press('Stop sharing')
-    expect(asked(fake)).toEqual([{ do: 'stop', node: NODE }])
+    // Held: the others hear of it once the toast has closed.
+    expect(asked(fake)).toEqual([{ do: 'stop', node: NODE, hold: true }])
     expect(currentToast()?.text).toBe('Stopped sharing Trip plan')
     expect(dialog()).toBeNull()
     await act(() => historyStore.undo())
-    expect(asked(fake).slice(1)).toEqual([
+    expect(asked(fake).slice(1)).toEqual([{ do: 'take-back-stop', node: NODE }])
+    expect(restoreBlock).not.toHaveBeenCalled()
+    // The toast that closes after the Undo lets nothing go.
+    act(() => {
+      dismissToast(present(currentToast()).id)
+    })
+    expect(asked(fake)).toHaveLength(2)
+  })
+
+  it('lets the stop go to the others once its toast closes, and Undo then shares the node with them anew', async () => {
+    const fake = await shared(ANA_PERSON, shareTrip)
+    await press('Stop sharing…')
+    await press('Stop sharing')
+    act(() => {
+      showToast('Link copied')
+    })
+    expect(asked(fake).slice(1)).toEqual([{ do: 'release-stop', node: NODE }])
+    await act(() => historyStore.undo())
+    expect(asked(fake).slice(2)).toEqual([
       { do: 'share', node: NODE, person: BEA_PERSON, role: 'edit' },
       { do: 'share', node: NODE, person: CAI_PERSON, role: 'view' },
     ])
-    expect(restoreBlock).not.toHaveBeenCalled()
   })
 
   it('goes back to the Share window from Cancel, and nothing was asked', async () => {
@@ -109,12 +127,12 @@ describe('the owner ends a node’s sharing from the Share window', () => {
     expect(currentToast()?.text).toBe('Only the node’s owner can do that.')
     fake.refuse = null
     await act(() => historyStore.undo())
-    expect(asked(fake)).toEqual([{ do: 'stop', node: NODE }])
+    expect(asked(fake)).toEqual([{ do: 'stop', node: NODE, hold: true }])
   })
 })
 
 describe('the owner deletes a node they share', () => {
-  it('is asked first, and the delete stops sharing it and sends it to the Trash; Undo brings it back and shares it again', async () => {
+  it('is asked first, and the delete stops sharing it and sends it to the Trash; Undo brings it back and takes the stop back', async () => {
     const fake = await shared()
     const done = vi.fn()
     act(() => {
@@ -127,18 +145,14 @@ describe('the owner deletes a node they share', () => {
       'The node goes to the Trash. Undo brings it back and shares it again.',
     ])
     await press('Delete and stop sharing')
-    expect(asked(fake)).toEqual([{ do: 'stop', node: NODE, trash: true }])
+    expect(asked(fake)).toEqual([{ do: 'stop', node: NODE, trash: true, hold: true }])
     expect(currentToast()?.text).toBe('Deleted Trip plan and stopped sharing it')
     expect(dialog()).toBeNull()
     // The surface that asked goes on as after any delete.
     expect(done).toHaveBeenCalledTimes(1)
     await act(() => historyStore.undo())
     expect(restoreBlock).toHaveBeenCalledWith(NODE)
-    expect(
-      asked(fake)
-        .slice(1)
-        .map((action) => (action as { do: string }).do),
-    ).toEqual(['share', 'share'])
+    expect(asked(fake).slice(1)).toEqual([{ do: 'take-back-stop', node: NODE }])
     await act(() => historyStore.redo())
     expect(asked(fake).at(-1)).toEqual({ do: 'stop', node: NODE, trash: true })
     // An undo the sharing service refuses says so: the node is back, and Share… is where to go.

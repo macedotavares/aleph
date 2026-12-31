@@ -1,10 +1,12 @@
 // What the question before a node's sharing ends reads and does (`components/EndSharingDialog.tsx`;
 // docs/plans/shared-node.md, SN4 step 3): its words, from who is in the node as the question opens, and the press that
 // asks the sharing service and leaves the owner's step in the undo history (`services/history/end-sharing-step.ts`).
-// A leave leaves no step: only the owner brings someone back.
+// A leave leaves no step: only the owner brings someone back. The owner's stop, and their delete, reach the others only
+// once the toast that says it is done has closed (`lib/held-stop.ts`), so an Undo while it shows changes nothing for them.
 
 import { useEffect, useState } from 'react'
 import type { NetworkAction, NetworkAnswer, NodeMember, SharedNodeDetails } from '@aleph/shared'
+import { holdStop } from '../lib/held-stop.js'
 import { endingFailure, endingWords, fullHandle } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showShare, type EndingAsked } from '../lib/sharing-dialogs.js'
@@ -20,7 +22,7 @@ function workOf(asked: EndingAsked, others: readonly NodeMember[]): { action: Ne
   const { node } = asked
   if (asked.how === 'remove') return { action: { do: 'remove', node, person: asked.person }, people: others.filter(({ person }) => person === asked.person) }
   if (asked.how === 'leave') return { action: { do: 'leave', node }, people: [] }
-  return { action: { do: 'stop', node, ...(asked.how === 'delete' ? { trash: true as const } : {}) }, people: others }
+  return { action: { do: 'stop', node, hold: true, ...(asked.how === 'delete' ? { trash: true as const } : {}) }, people: others }
 }
 
 export interface EndSharing {
@@ -65,7 +67,9 @@ export function useEndSharing(asked: EndingAsked, onClose: () => void, onLeft: (
         [{ kind: 'endSharing', node: asked.node, how: asked.how, people: people.map(({ person, role }) => ({ person, role })) }],
         asked.node,
       )
-    showToast(words.done)
+    // The toast is the stop's Undo notice: the others hear of the stop once it closes.
+    if (action.do === 'stop') showToast(words.done, [], { left: holdStop(asked.node) })
+    else showToast(words.done)
     if (asked.how === 'leave') onLeft(answer.copy ?? null)
     if (asked.how === 'delete') asked.done?.()
     if (asked.how === 'remove') showShare(asked.node)
