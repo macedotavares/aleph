@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1160, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 291 files
+- `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 135 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 99 files
@@ -147,14 +147,14 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2312, most imported first.
+Showing 60 of 2319, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 181 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 179 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 64 files
+- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
-- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 18 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
@@ -183,6 +183,7 @@ Showing 60 of 2312, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
+- `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 9 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 9 files
@@ -196,7 +197,6 @@ Showing 60 of 2312, most imported first.
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
-- `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 8 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files

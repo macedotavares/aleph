@@ -50,6 +50,7 @@ import type { Projection } from './store.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import { TakenBuiltRows } from './taken-built-rows.js'
 import { recordHash } from './translator.js'
+import { withWaitingValues, type WaitingValues } from './waiting-values.js'
 
 /** What an import changed in the document: the records, the child lists and the settings rows, by the block each belongs to. */
 export interface DocumentNames {
@@ -148,6 +149,8 @@ export class Applier {
   private readonly keys = new Map<string, ForeignKey[]>()
   /** What a `write` left out of the index, named in its one log line. */
   private left: string[] = []
+  /** The values a `write` left waiting for their block, by holder (#2128, `waiting-values.ts`). */
+  private late = new Map<string, string[]>()
 
   constructor(
     private readonly db: Database,
@@ -175,13 +178,16 @@ export class Applier {
     const side = this.side
     reader.begin()
     this.left = []
+    this.late = new Map()
 
     // The records that read differently, and those the document no longer keeps.
     const written = new Map<string, BlockRecord>()
     const unkept: string[] = []
     // What the document holds of each, its hash: its projection once the index has taken it.
     const kept = new Map<string, string | null>()
-    for (const id of names.records) {
+    // A holder whose value waits for a block this import names is read again with it (#2128).
+    const records = side.withAwaiting(names.records)
+    for (const id of records) {
       const doc = side.record(id)
       kept.set(id, doc === null ? null : recordHash(doc))
       const idx = reader.block(id)
@@ -338,6 +344,8 @@ export class Applier {
     if (this.left.length > 0) {
       console.warn(`[document] ${this.left.length} rows name a block or a field the index doesn't hold, left out of it (${this.left.slice(0, 5).join(', ')})`)
     }
+    // What waits is written down before the index commits the holders without it (#2128).
+    const waits = side.valuesWait(records, this.late)
     return {
       ...(later ? { sources, trashHeld } : {}),
       blocks: touched,
@@ -352,7 +360,7 @@ export class Applier {
       tables: [...names.settings.keys()],
       // A year, month or day kept in its place, whatever the document's list
       // said: the translator writes its record and its parent's list again.
-      unheld: [...new Set([...this.project(kept), ...stays])],
+      unheld: [...new Set([...this.project(kept, waits), ...stays])],
     }
   }
 
@@ -364,14 +372,17 @@ export class Applier {
    * its record. The records the index reads otherwise even now are the
    * translator's to write back: a day the merge left empty while each
    * device saw another row in it, or gave a row while the other emptied it.
+   * A holder whose value waits for its block reads with that value, so it is not counted.
    */
-  private project(kept: ReadonlyMap<string, string | null>): string[] {
+  private project(kept: ReadonlyMap<string, string | null>, waits: WaitingValues): string[] {
     const reader = this.reader
     reader.begin()
     const unheld: string[] = []
     const projections: Array<[string, Projection | null]> = []
+    const held = statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     for (const [id, hash] of kept) {
-      const rec = reader.block(id)
+      // A holder whose value waits reads with it, as its record holds it (#2128).
+      const rec = withWaitingValues(reader.block(id), waits.get(id), () => this.side.record(id), b => held.get(b) !== undefined)
       if ((rec === null ? null : recordHash(rec)) !== hash) unheld.push(id)
       projections.push([id, hash === null ? null : { hash, names: reader.names(id) }])
     }
@@ -579,7 +590,6 @@ export class Applier {
     const fields = [...rec.fields].sort(([, a], [, b]) => a.o - b.o)
     // A value written as its own line is dated as its holder, as a load dates it.
     const holderMade = minute((statement(db, 'SELECT created_at FROM blocks WHERE id = ?', { pluck: true }).get(id) as number | undefined) ?? now)
-    const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     for (const [field, { v }] of fields) {
       if (gone.has(field)) {
         this.left.push(`field ${id} ${field}`)
@@ -587,14 +597,8 @@ export class Applier {
       }
       const propertyId = field.startsWith('key:') ? null : field
       const key = propertyId === null ? field.slice(4) : ((defName.get(propertyId) as string | undefined) ?? propertyId)
-      // A value naming a block the index holds no row of is left out, as a
-      // delete of that block leaves its holder: one device took the node
-      // away for good as another edited the row holding it, and the merge
-      // kept the row with the value and no node (EA15b part 7). Its insert
-      // failed the foreign key, and no take landed after it. The record
-      // then reads otherwise than the index, and the translator writes the
-      // value out of it (`unheld`).
-      const values = v.map(value => this.indexValue(value, contentOf, holderMade)).filter(x => held.get(x.ref) !== undefined)
+      // A value naming a block the index holds no row of is left out of the index (`holds`).
+      const values = v.map(value => this.indexValue(value, contentOf, holderMade)).filter(x => this.holds(id, x.ref))
       if (values.length === 0) continue
       const source = propertyId !== null && tags.some(t => bound.get(t, propertyId) !== undefined) ? 'tag' : 'adhoc'
       const rowId = propertyId !== null ? fieldRowId(id, propertyId) : randomUUID()
@@ -616,6 +620,21 @@ export class Applier {
       })
     }
     return true
+  }
+
+  /**
+   * Whether the index holds `ref`, a value's block. One it lacks is left out. When the document deleted it for good,
+   * the translator writes the value out of the record: one device took the node away as another edited its holder
+   * (EA15b part 7). When the document never held it, its record is on its way in another bucket, and the value waits
+   * for it in the record (#2128, `waiting-values.ts`).
+   */
+  private holds(holder: string, ref: string): boolean {
+    if (statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true }).get(ref) !== undefined) return true
+    if (!this.side.deleted(ref)) {
+      this.late.set(holder, [...(this.late.get(holder) ?? []), ref])
+      this.left.push(`value ${holder} ${ref}`)
+    }
+    return false
   }
 
   /** A value as the index keeps it: its label and the block it names, a line's own made for it, dated `made`. */
