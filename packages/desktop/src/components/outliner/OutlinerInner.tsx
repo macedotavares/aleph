@@ -1,7 +1,7 @@
 import React, { Fragment, memo, useContext, useMemo } from 'react'
 import { LayoutGroupContext } from 'motion/react'
 import { FIELDS_KIND, type BlockWithPlacement, numberRule, present } from '@aleph/shared'
-import { ListContexts } from '../../contexts/ListPathContext.js'
+import { ListFilterContext, ListPathProvider } from '../../contexts/ListFilterContext.js'
 import { DocumentLayoutContext, rowDocument, type DocumentLayout } from '../../contexts/DocumentLayoutContext.js'
 import { ListLayoutContext, type ListLayout } from '../../contexts/ListLayoutContext.js'
 import { useNodeTabs, type TabsOfNode } from '../../hooks/useNodeTabs.js'
@@ -211,71 +211,73 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 
   return (
     <DrawnRowsProvider value={drawnRows}>
-      <ListContexts filter={filtered} path={hoistedBlockId}>
-        <DocumentLayoutContext.Provider value={pageDocument}>
-          {orphansOnly && filtered === null && items.length === 0 && (
-            <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
-          )}
-          {orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
-            <EmptyState className="outliner-empty">No orphans match the filter. Clear it to see them all.</EmptyState>
-          )}
-          {!orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
-            <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>
-          )}
-          {hoistedBlock?.kind === FIELDS_KIND && (
-            // Hoisted into a tag's Fields: the fields it inherits come first
-            // here too (T7).
-            <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
-          )}
-          {drawnAbove.length > 0 && (
-            // A long day's drawn Template rows, above its window: each row's siblings the drawn rows.
-            <>
-              <RowList rank={[RANK.drawn]} keys={drawnAbove.map((row) => row.placement.id)} />
-              {drawnAbove.map((row, at) => (
-                <Fragment key={row.placement.id}>{renderRow(row, at, drawnAbove[at - 1] ?? null, drawnAbove)}</Fragment>
+      <ListFilterContext.Provider value={filtered}>
+        <ListPathProvider value={hoistedBlockId}>
+          <DocumentLayoutContext.Provider value={pageDocument}>
+            {orphansOnly && filtered === null && items.length === 0 && (
+              <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
+            )}
+            {orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
+              <EmptyState className="outliner-empty">No orphans match the filter. Clear it to see them all.</EmptyState>
+            )}
+            {!orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
+              <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>
+            )}
+            {hoistedBlock?.kind === FIELDS_KIND && (
+              // Hoisted into a tag's Fields: the fields it inherits come first
+              // here too (T7).
+              <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
+            )}
+            {drawnAbove.length > 0 && (
+              // A long day's drawn Template rows, above its window: each row's siblings the drawn rows.
+              <>
+                <RowList rank={[RANK.drawn]} keys={drawnAbove.map((row) => row.placement.id)} />
+                {drawnAbove.map((row, at) => (
+                  <Fragment key={row.placement.id}>{renderRow(row, at, drawnAbove[at - 1] ?? null, drawnAbove)}</Fragment>
+                ))}
+              </>
+            )}
+            <LaidOutPage
+              nodeId={hoistedBlockId}
+              document={pageDocument}
+              layout={pageLayout}
+              tabs={tabs}
+              partial={partial}
+              windowed={windowed}
+              entries={entries}
+              lookups={lookups}
+              windowKeys={windowKeys}
+              windowBlockIds={windowBlockIds}
+              renderEntry={renderEntry}
+              renderHeld={renderHeld}
+              onShown={onShown}
+            />
+            {showAddRow &&
+              !tabbed &&
+              // Writing mode leaves the add row out once there is a row to type in (docs/plans/writing-mode.md).
+              !(writing && items.length > 0) &&
+              !isTagPage &&
+              // With no rows, the + is where the caret goes from the title: an
+              // arrow stop that takes the first keystroke.
+              (items.length === 0 ? (
+                <AddBlockRow
+                  onAdd={handleAppendChild}
+                  onType={typeFirstChild}
+                  arrowStop
+                  stopKey={addStopKey}
+                  {...(fieldsPage ? { focusKey: addStopKey } : {})}
+                  onAttachFiles={handleAttachFiles}
+                  makesRow
+                  onNear={readAhead}
+                />
+              ) : fieldsPage ? (
+                <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} focusKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
+              ) : (
+                <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow onNear={readAhead} />
               ))}
-            </>
-          )}
-          <LaidOutPage
-            nodeId={hoistedBlockId}
-            document={pageDocument}
-            layout={pageLayout}
-            tabs={tabs}
-            partial={partial}
-            windowed={windowed}
-            entries={entries}
-            lookups={lookups}
-            windowKeys={windowKeys}
-            windowBlockIds={windowBlockIds}
-            renderEntry={renderEntry}
-            renderHeld={renderHeld}
-            onShown={onShown}
-          />
-          {showAddRow &&
-            !tabbed &&
-            // Writing mode leaves the add row out once there is a row to type in (docs/plans/writing-mode.md).
-            !(writing && items.length > 0) &&
-            !isTagPage &&
-            // With no rows, the + is where the caret goes from the title: an
-            // arrow stop that takes the first keystroke.
-            (items.length === 0 ? (
-              <AddBlockRow
-                onAdd={handleAppendChild}
-                onType={typeFirstChild}
-                arrowStop
-                stopKey={addStopKey}
-                {...(fieldsPage ? { focusKey: addStopKey } : {})}
-                onAttachFiles={handleAttachFiles}
-                makesRow
-                onNear={readAhead}
-              />
-            ) : fieldsPage ? (
-              <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} focusKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
-            ) : (
-              <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow onNear={readAhead} />
-            ))}
-        </DocumentLayoutContext.Provider>
-      </ListContexts>
+          </DocumentLayoutContext.Provider>
+        </ListPathProvider>
+      </ListFilterContext.Provider>
     </DrawnRowsProvider>
   )
 }

@@ -8,7 +8,7 @@ import type { BlockWithPlacement } from '@aleph/shared'
 import type { CSSProperties, ReactNode } from 'react'
 import { isDrawnTemplate } from '../lib/tag-slots.js'
 import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
-import { ListContexts } from '../contexts/ListPathContext.js'
+import { ListFilterContext, ListPathProvider } from '../contexts/ListFilterContext.js'
 import { DrawnRowsProvider } from '../hooks/useDrawnTemplate.js'
 import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
 import { RowNumber } from './outline-item/RowNumber.js'
@@ -469,7 +469,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         }
 
   const row = (
-    <ListContexts filter={filterHere} path={structure.pathHere}>
+    <ListFilterContext.Provider value={filterHere}>
       <BlockRowShell
         {...(isSearchKind ? { itemRef: searchRegionRef } : {})}
         blockId={item.block.id}
@@ -945,10 +945,11 @@ function OutlineItemRow(props: OutlineItemProps) {
         }
         pill={menuPill}
       />
-    </ListContexts>
+    </ListFilterContext.Provider>
   )
+  const placed = <ListPathProvider value={structure.pathHere}>{row}</ListPathProvider>
   // A day's rows take the Template rows it draws from no block (docs/plans/calendar-tags.md, part 3).
-  return structure.drawsOwn ? <DrawnRowsProvider value={structure.drawnRows}>{row}</DrawnRowsProvider> : row
+  return structure.drawsOwn ? <DrawnRowsProvider value={structure.drawnRows}>{placed}</DrawnRowsProvider> : placed
 }
 
 // --- the row, memoized ----------------------------------------------------------
