@@ -5,6 +5,7 @@ import { normalizeAutoLinkUrl } from '../lib/render-links.js'
 import type { WebLinkPill } from '../hooks/useWebLinkPill.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { KeepPage } from './WebEmbed.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
 import { LinkToolbar } from './LinkToolbar.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 
@@ -63,13 +64,14 @@ export function WebLinkOverlays({
   )
 }
 
-/** Keep page's panel; the page it makes shows through its link (docs/plans/keep-page.md). Null while closed. */
+/** Keep page's panel; the page it makes shows through its link (docs/plans/keep-page.md). It opens and closes under its row as a disclosure does, over `base` (rule 2, U4 Step 27). */
 export function KeepPagePanel({ pill }: { pill: WebLinkPill }) {
   const { keeping } = pill
-  if (keeping === null) return null
   return (
-    <div className="web-embed" contentEditable={false}>
-      <KeepPage key={keeping.ask} url={keeping.url} title={keeping.title} onCancel={pill.closeKeep} onKept={pill.kept} />
-    </div>
+    <CollapsibleBody open={keeping !== null} enters className="web-embed-keep-body">
+      <div className="web-embed" contentEditable={false}>
+        {keeping !== null && <KeepPage key={keeping.ask} url={keeping.url} title={keeping.title} onCancel={pill.closeKeep} onKept={pill.kept} />}
+      </div>
+    </CollapsibleBody>
   )
 }

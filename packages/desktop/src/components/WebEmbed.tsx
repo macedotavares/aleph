@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview, present, now as clockNow } from '@aleph/shared'
 import { keepPage, keepPageEstimate, linkPreview, onKeepPageProgress, openUrl } from '../lib/ipc.js'
 import { historyStore } from '../services/history/index.js'
@@ -10,6 +10,7 @@ import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
 import { notePreviewSite } from '../lib/preview-sites.js'
 import { makeLinkPicture } from '../lib/link-pictures.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
+import { followHeight } from '../lib/follow-height.js'
 import { Button } from './buttons/Button.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
 
@@ -202,6 +203,11 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
   const [askArchive, setAskArchive] = useState(false)
   const { jumpToBlock } = useNavigationContext()
   const { bump } = useDataVersion()
+  // Between its stages the panel's edge eases to its new height over `base`
+  // while its words change at once (D128, U4 Step 27), so the rows below glide.
+  const boxRef = useRef<HTMLDivElement>(null)
+  const stackRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => followHeight(present(boxRef.current), present(stackRef.current)), [])
 
   useEffect(() => {
     if (stage !== 'choosing' || estimate !== null) return
@@ -248,85 +254,87 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
   }
 
   return (
-    <div className="web-embed-keep-panel" role="group" aria-label="Keep page">
-      {stage === 'choosing' && (
-        <>
-          {(Object.keys(PART_NAMES) as Array<keyof KeepParts>).map((part) => {
-            const words = part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : part === 'picture' ? 'A picture of the page' : 'A local copy of the page'
-            return (
-              <label key={part} className="web-embed-keep-part">
-                <TaskCheckbox className="web-embed-keep-check" state={parts[part] ? 'done' : 'todo'} label={words} onToggle={() => { toggle(part) }} />
-                {words}
-              </label>
-            )
-          })}
-          <div className="web-embed-keep-size">
-            {estimate === null ? 'Reading the page…' : `${estimate.words.toLocaleString()} words · ≈ ${sizeOf(estimate.bytes)}`}
-          </div>
-          {askArchive ? (
-            <div className="web-embed-keep-ask">
-              <span>Send this address to the Wayback Machine?</span>
-              <Button onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* why: asked again next time */ } void keep(true) }}>Send</Button>
-              <Button variant="ghost" onClick={() => { setAskArchive(false) }}>Don’t send</Button>
-            </div>
-          ) : (
-            <div className="web-embed-keep-actions">
-              <Button disabled={!parts.article && !parts.copy && !parts.picture && !parts.archive} onClick={() => void keep()}>Keep</Button>
-              <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-            </div>
-          )}
-        </>
-      )}
-      {/* The lines share their columns: every state starts where the longest name ends. */}
-      {(stage === 'keeping' || stage === 'kept' || Object.keys(lines).length > 0) && (
-        <div className="web-embed-keep-lines">
-          {(Object.keys(PART_NAMES) as Array<keyof KeepParts>)
-            .filter((part) => lines[part] !== undefined)
-            .map((part) => {
-              const line = present(lines[part])
-              const detail = 'detail' in line ? line.detail : undefined
+    <div ref={boxRef} className="web-embed-keep-panel" role="group" aria-label="Keep page">
+      <div ref={stackRef} className="web-embed-keep-stack">
+        {stage === 'choosing' && (
+          <>
+            {(Object.keys(PART_NAMES) as Array<keyof KeepParts>).map((part) => {
+              const words = part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : part === 'picture' ? 'A picture of the page' : 'A local copy of the page'
               return (
-                <div key={part} className={`web-embed-keep-line is-${line.state}`}>
-                  <span className="web-embed-keep-part-name">{PART_NAMES[part]}</span>
-                  <span className="web-embed-keep-state">
-                    {line.state === 'waiting' ? (
-                      'waiting'
-                    ) : line.state === 'working' ? (
-                      'running…'
-                    ) : line.state === 'done' && part === 'archive' && detail !== undefined && /^https?:\/\//.test(detail) ? (
-                      // The archived address opens, as the card's page does (your Inbox of 2026-11-17).
-                      <>
-                        done ·{' '}
-                        <Button variant="text" className="web-embed-keep-open" onClick={() => void openUrl(detail)} title={detail}>
-                          archived
-                        </Button>
-                      </>
-                    ) : line.state === 'done' ? (
-                      `done · ${detail ?? ''}`
-                    ) : (
-                      `failed · ${detail ?? 'no reason given'}`
-                    )}
-                  </span>
-                </div>
+                <label key={part} className="web-embed-keep-part">
+                  <TaskCheckbox className="web-embed-keep-check" state={parts[part] ? 'done' : 'todo'} label={words} onToggle={() => { toggle(part) }} />
+                  {words}
+                </label>
               )
             })}
-          {/* The page itself, made once every part has answered. */}
-          {(stage === 'keeping' || stage === 'kept') && (
-            <div className={`web-embed-keep-line ${stage === 'kept' && kept?.pageId != null ? 'is-done' : stage === 'kept' ? 'is-failed' : 'is-waiting'}`}>
-              <span className="web-embed-keep-part-name">Page</span>
-              <span className="web-embed-keep-state">
-                {stage === 'keeping' ? 'made when the parts are done' : kept?.pageId != null ? 'done · kept in the Library' : 'failed · nothing was kept'}
-              </span>
+            <div className="web-embed-keep-size">
+              {estimate === null ? 'Reading the page…' : `${estimate.words.toLocaleString()} words · ≈ ${sizeOf(estimate.bytes)}`}
             </div>
-          )}
-        </div>
-      )}
-      {stage === 'kept' && kept?.pageId != null && (
-        <div className="web-embed-keep-actions">
-          <Button variant="ghost" onClick={() => void jumpToBlock(present(kept.pageId), 'link')}>Open page</Button>
-          <Button variant="ghost" onClick={onCancel}>Done</Button>
-        </div>
-      )}
+            {askArchive ? (
+              <div className="web-embed-keep-ask">
+                <span>Send this address to the Wayback Machine?</span>
+                <Button onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* why: asked again next time */ } void keep(true) }}>Send</Button>
+                <Button variant="ghost" onClick={() => { setAskArchive(false) }}>Don’t send</Button>
+              </div>
+            ) : (
+              <div className="web-embed-keep-actions">
+                <Button disabled={!parts.article && !parts.copy && !parts.picture && !parts.archive} onClick={() => void keep()}>Keep</Button>
+                <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+              </div>
+            )}
+          </>
+        )}
+        {/* The lines share their columns: every state starts where the longest name ends. */}
+        {(stage === 'keeping' || stage === 'kept' || Object.keys(lines).length > 0) && (
+          <div className="web-embed-keep-lines">
+            {(Object.keys(PART_NAMES) as Array<keyof KeepParts>)
+              .filter((part) => lines[part] !== undefined)
+              .map((part) => {
+                const line = present(lines[part])
+                const detail = 'detail' in line ? line.detail : undefined
+                return (
+                  <div key={part} className={`web-embed-keep-line is-${line.state}`}>
+                    <span className="web-embed-keep-part-name">{PART_NAMES[part]}</span>
+                    <span className="web-embed-keep-state">
+                      {line.state === 'waiting' ? (
+                        'waiting'
+                      ) : line.state === 'working' ? (
+                        'running…'
+                      ) : line.state === 'done' && part === 'archive' && detail !== undefined && /^https?:\/\//.test(detail) ? (
+                        // The archived address opens, as the card's page does (your Inbox of 2026-11-17).
+                        <>
+                          done ·{' '}
+                          <Button variant="text" className="web-embed-keep-open" onClick={() => void openUrl(detail)} title={detail}>
+                            archived
+                          </Button>
+                        </>
+                      ) : line.state === 'done' ? (
+                        `done · ${detail ?? ''}`
+                      ) : (
+                        `failed · ${detail ?? 'no reason given'}`
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+            {/* The page itself, made once every part has answered. */}
+            {(stage === 'keeping' || stage === 'kept') && (
+              <div className={`web-embed-keep-line ${stage === 'kept' && kept?.pageId != null ? 'is-done' : stage === 'kept' ? 'is-failed' : 'is-waiting'}`}>
+                <span className="web-embed-keep-part-name">Page</span>
+                <span className="web-embed-keep-state">
+                  {stage === 'keeping' ? 'made when the parts are done' : kept?.pageId != null ? 'done · kept in the Library' : 'failed · nothing was kept'}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+        {stage === 'kept' && kept?.pageId != null && (
+          <div className="web-embed-keep-actions">
+            <Button variant="ghost" onClick={() => void jumpToBlock(present(kept.pageId), 'link')}>Open page</Button>
+            <Button variant="ghost" onClick={onCancel}>Done</Button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

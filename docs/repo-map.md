@@ -212,7 +212,7 @@ Showing 60 of 2312, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2474, most imported first.
+Showing 60 of 2475, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 157 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -235,10 +235,10 @@ Showing 60 of 2474, most imported first.
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 17 files
+- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 16 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
-- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
@@ -270,7 +270,7 @@ Showing 60 of 2474, most imported first.
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 10 files
+- `tokenMs` (function) packages/desktop/src/lib/css-tokens.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
-- `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files

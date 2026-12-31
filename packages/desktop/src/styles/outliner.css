@@ -8577,14 +8577,26 @@ button.day-heading-label:hover {
    toolbar or the row's menu (docs/plans/web-link-pill.md): a panel of the
    choices, the size, Keep; a line a part. */
 .web-embed-keep-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   margin-top: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
   font-size: var(--type-caption-size);
+}
+
+/* What the panel holds, as one child, so the panel's edge can ease to its
+   height between stages (`followHeight`, U4 Step 27). */
+.web-embed-keep-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Keep page's body under the row: the whole line, as `.web-embed` took it
+   before; it opens and closes as a disclosure does (U4 Step 27). */
+.web-embed-keep-body {
+  flex: 0 0 100%;
+  min-width: 0;
 }
 
 .web-embed-keep-part {

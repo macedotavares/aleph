@@ -676,11 +676,13 @@ export function useRowContent(
         {pathLine}
       </>
     )
+  // Keep page's panel stays mounted on a row with a web link, so it closes as it opened (U4 Step 27).
+  const keepsPages = rowLinks.length > 0 || webPill.keeping !== null
   const underRowSlot =
-    attachmentSlot !== undefined || noteSlot !== undefined || webPill.keeping !== null ? (
+    attachmentSlot !== undefined || noteSlot !== undefined || keepsPages ? (
       <>
         {attachmentSlot}
-        {webPill.keeping !== null && <KeepPagePanel pill={webPill} />}
+        {keepsPages && <KeepPagePanel pill={webPill} />}
         {noteSlot}
       </>
     ) : undefined
