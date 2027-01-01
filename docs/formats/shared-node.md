@@ -997,24 +997,26 @@ The copy of a node that ends takes its ids from the stay the room's row holds. A
 holds the row of a marked node and no document of it therefore makes the copy by itself, with no
 word from the relay.
 
-The document also carries `shared_taken_out` (migration v82; `docs/plans/moved-out-row.md`), which
-holds the rows the person moved out of a shared node. It is synced between the person's own
-computers and is never part of a node's document, so the other members don't see it. A Rebuild
-Index keeps it too. It is keyed by `node_id` and `block_id`:
+The document also carries `shared_taken_out` (migration v85; `docs/plans/moved-out-row.md` and
+`docs/plans/taken-out-marks.md`), which holds the rows the person moved out of a shared node. It is
+synced between the person's own computers and is never part of a node's document, so the other
+members don't see it. A Rebuild Index keeps it too. It is keyed by `node_id`, `block_id` and `id`:
 
-| Column     | What it holds                                                         |
-| ---------- | --------------------------------------------------------------------- |
-| `node_id`  | The shared node the row left.                                         |
-| `block_id` | The moved row's old id. The rows under it have no entry of their own. |
-| `taken_at` | When the move took the row out, in milliseconds.                      |
+| Column     | What it holds                                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `node_id`  | The shared node the row left.                                                                                                |
+| `block_id` | The moved row's old id. The rows under it have no entry of their own.                                                        |
+| `id`       | One take-out's entry. Each take-out of a row writes a new one.                                                               |
+| `taken_at` | When the move took the row out, in milliseconds.                                                                             |
+| `point`    | The node's document version after the drop, as Loro frontiers in JSON. It is empty until a computer of the person stamps it. |
 
 A row in the table means that the row with that id left that node on this person's computers, which
 gave it a new id. Each of them therefore deletes the later copies of the old row that the node's
 changes leave behind. When the node's document drops the row, the computer deletes it with the rows
 under it, and they go to no Trash. A row that a computer already sent to the Trash is deleted from
-the Trash for good. A node that brings the id back clears the entry, in the write that makes the row
-again or restores it from the Trash, and an Undo of the move clears it too. A restore from the Trash
-writes no entry.
+the Trash for good. An entry is stale, and a computer deletes it, when the node's document includes
+its `point` and holds a record of the row again, because the row then came back into the node after
+it left. An Undo of the move clears every entry of the row. A restore from the Trash writes no entry.
 
 `owner` and `theirs` (migration v77; `docs/plans/network-1-people.md`, 1b.1) are the same on
 every computer of the person. A room the row names is followed unasked, a room someone other than
