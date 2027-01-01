@@ -2,7 +2,9 @@
 // which reads the words beside it.
 
 import { CHECK, CHEVRON, GLOBE, GLYPHS, TAG_BOX, type GlyphName, type Shape } from '@aleph/look/glyphs'
+import type { PublishedBlock } from '@aleph/shared'
 import { html, type Html } from './html.js'
+import { colorsByTag, type Tints } from './tints.js'
 import * as words from './words.js'
 
 function shapeHtml(shape: Shape): Html {
@@ -31,9 +33,18 @@ const inText = (name: string, box: string, shapes: readonly Shape[]): Html =>
 export const globeHtml = inText('web-link-globe', '0 0 16 16', [{ el: 'path', d: GLOBE }])
 export const chevronHtml = inText('icon disclosure-toggle-icon', '0 0 12 12', [{ el: 'path', d: CHEVRON }])
 
-/** A tag's chip. The space before it is the gap between it and what it follows. */
-export const chipHtml = (tag: string): Html =>
-  html` <span class="block-tag">${inText('icon block-tag-icon', TAG_BOX, GLYPHS.tag)}<span class="block-tag-name">${tag}</span></span>`
+/** A tag's chip, in its colour when it has one. The space before it is the gap between it and what it follows. */
+const chipHtml = (tag: string, tint: string): Html =>
+  html` <span class="block-tag${tint}">${inText('icon block-tag-icon', TAG_BOX, GLYPHS.tag)}<span class="block-tag-name">${tag}</span></span>`
+
+/** The chips of a node's tags, in their order. */
+export function chipsHtml(block: PublishedBlock, tints: Tints): Html[] {
+  const colors = colorsByTag(block)
+  return (block.tags ?? []).map((tag) => {
+    const color = colors.get(tag)
+    return chipHtml(tag, color === undefined ? '' : tints.of([color]))
+  })
+}
 
 /** A task's box, or a yes or no property's, which a reader can't change. */
 export function boxHtml(done: boolean, says: { yes: string; no: string } = { yes: words.DONE, no: words.NOT_DONE }): Html {

@@ -7,10 +7,11 @@
 // summary lies on the bullet, and everything is open when the page is.
 
 import { CODE_KIND, QUOTE_KIND, type PublishedBlock, type SignedBlock } from '@aleph/shared'
-import { boxHtml, chipHtml, glyphHtml } from './glyph.js'
+import { boxHtml, chipsHtml, glyphHtml } from './glyph.js'
 import { html, type Html } from './html.js'
-import { inlineHtml } from './inline.js'
-import { propertiesHtml, type Link } from './properties.js'
+import { inlineHtml, type Link } from './inline.js'
+import { propertiesHtml } from './properties.js'
+import { rowColors, type Tints } from './tints.js'
 import * as words from './words.js'
 
 /** A row at one of its places, with the rows drawn under it there. */
@@ -37,6 +38,7 @@ export interface Placed {
 export interface Drawing {
   repeated: ReadonlySet<string>
   link: Link
+  tints: Tints
   /** The address of a row's own page, when some of what is under it is published and isn't drawn. */
   more: (row: PlacedRow) => string | null
 }
@@ -97,10 +99,10 @@ function textHtml(block: PublishedBlock, count: string | null, link: Link): Html
   return block.kind === QUOTE_KIND ? html`<blockquote class="block-editor-input">${text}</blockquote>` : html`<span class="block-editor-input">${text}</span>`
 }
 
-function bulletHtml({ kind, id }: PublishedBlock, repeated: ReadonlySet<string>): Html {
+function bulletHtml({ kind, id }: PublishedBlock, repeated: ReadonlySet<string>, tinted: string): Html {
   const line = kind === 'search' || kind === 'formula'
   const glyph = glyphHtml(line ? kind : repeated.has(id) ? 'diamond' : 'dot')
-  return html`<span class="outline-item-toggle"><span class="outline-item-bullet${line ? ' is-line' : ''}">${glyph}</span></span>`
+  return html`<span class="outline-item-toggle${tinted}"><span class="outline-item-bullet${line ? ' is-line' : ''}">${glyph}</span></span>`
 }
 
 /** What a row's task and kind add to its class. */
@@ -114,14 +116,17 @@ export const marksOf = ({ task, kind }: PublishedBlock): string =>
 
 export function rowHtml(placed: PlacedRow, drawing: Drawing): Html {
   const { block, under, count } = placed
-  const { repeated, link } = drawing
+  const { repeated, link, tints } = drawing
+  const tint = tints.of(rowColors(block))
+  /** What the bullet and the disc behind it add to their class. */
+  const tinted = tint === '' ? '' : ` tag-tinted${tint}`
   const { tags = [], icon, task, note, properties = [] } = block
   const row = html`<div class="outline-item-row${marksOf(block)}">
-    ${bulletHtml(block, repeated)}${task === undefined ? '' : boxHtml(task === 'done')}${icon === undefined
+    ${bulletHtml(block, repeated, tinted)}${task === undefined ? '' : boxHtml(task === 'done')}${icon === undefined
       ? ''
       : html`<span class="node-icon node-icon--row">${icon}</span>`}
     <div class="block-title-cell${block.kind === CODE_KIND ? '' : ' is-text'}${tags.length === 0 ? '' : ' has-inline-tags'}">
-      ${textHtml(block, count, link)}${tags.length === 0 ? '' : html`<span class="block-tags-inline">${tags.map(chipHtml)}</span>`}
+      ${textHtml(block, count, link)}${tags.length === 0 ? '' : html`<span class="block-tags-inline">${chipsHtml(block, tints)}</span>`}
     </div>
     ${note === undefined ? '' : html`<p class="block-note block-note--row">${note}</p>`}
   </div>`
@@ -137,7 +142,7 @@ export function rowHtml(placed: PlacedRow, drawing: Drawing): Html {
     properties.length === 0 && list === ''
       ? ''
       : html`<details open>
-          <summary aria-label="${words.under(words.cutText(block.content))}"></summary>
+          <summary${tinted === '' ? '' : html` class="${tinted.trim()}"`} aria-label="${words.under(words.cutText(block.content))}"></summary>
           ${propertiesHtml(properties, link)}${list}
         </details>`
   return html`<li class="outline-item">${row}${held}</li>`

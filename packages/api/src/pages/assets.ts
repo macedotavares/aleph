@@ -8,7 +8,7 @@ const built = await buildAssets()
 export const { stylesheet, preload } = built
 
 /** A name with a fingerprint in it never means other bytes, so a browser may keep the file. */
-const KEPT = 'public, max-age=31536000, immutable'
+export const KEPT = 'public, max-age=31536000, immutable'
 
 const answers = new Map(
   built.files.map(({ path, type, bytes }): [string, PageAnswer] => [

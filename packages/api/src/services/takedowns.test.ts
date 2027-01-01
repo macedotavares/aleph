@@ -44,7 +44,7 @@ describe('a node taken down', () => {
   it('leaves the other node that holds its row, without the row and without a link to it', () => {
     down()
     expect(inTree('other')).toEqual(['other'])
-    expect(on.tree.publishedAmong(ana.key, ['node', 'row', 'other'])).toEqual(new Set(['other']))
+    expect([...on.tree.publishedAmong(ana.key, ['node', 'row', 'other']).keys()]).toEqual(['other'])
   })
 
   it('stays in its author’s list, marked, and out of the list of releases', () => {

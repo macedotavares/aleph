@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { inlineHtml, linkedAddress, outwardLink } from './inline.js'
 
 const published = new Set(['shelf'])
-const written = (content: string): string => String(inlineHtml(content, (id) => (published.has(id) ? `/@ana/${id}` : null)))
+const written = (content: string): string => String(inlineHtml(content, (id) => (published.has(id) ? { path: `/@ana/${id}`, tint: '' } : null)))
 
 const REL = 'rel="noopener noreferrer nofollow ugc"'
 

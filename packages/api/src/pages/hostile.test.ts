@@ -171,6 +171,39 @@ describe('a stranger’s text on a page', () => {
     }
   })
 
+  it('can’t be a colour in the address of a page’s sheet', async () => {
+    const node = await instance.client.writeBlocks({
+      body: {
+        publish: [
+          signBlock(
+            publishedBlock({
+              id: 'tinted',
+              author: ana.key,
+              content: PLAIN,
+              tags: [PLAIN],
+              tagColors: [{ name: PLAIN, color: 'green' }],
+              createdAt: day(1),
+              updatedAt: day(1),
+              publishedAt: day(12),
+            }),
+            anaDesktop.seed,
+            anaDesktop.proof,
+          ),
+        ],
+      },
+    })
+    expect(node.ok).toBe(true)
+    const sheet = (await get('/@ana/tinted')).page.links.find((href) => href.includes('/tints-')) ?? ''
+    expect((await get(sheet)).status).toBe(200)
+    const many = (count: number, between: string) => Array.from({ length: count }, () => 'green').join(between)
+    for (const colors of [...HOSTILE, 'GREEN', '3A7BD5', many(65, ','), many(9, '-'), 'a\r\nset-cookie: b']) {
+      const answer = await get(sheet.replace('green', encodeURIComponent(colors)))
+      expect(answer.status, colors).toBe(404)
+      expect(answer.headers.get('set-cookie')).toBeNull()
+    }
+    expect((await get(sheet.replace(/tints-.{8}/, 'tints-00000000'))).status).toBe(404)
+  })
+
   it('adds nothing from an address either, in a page or a header', async () => {
     await instance.client.claimHandle({ params: { name: 'anna' }, body: claimOf('anna', { at: day(11) }) })
     const states = ['/@anna/', '/@ana/', '/@']

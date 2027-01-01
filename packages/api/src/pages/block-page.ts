@@ -10,11 +10,12 @@ import { documentIn } from '../services/documents.js'
 import type { makeHandles } from '../services/handles.js'
 import type { InstanceSettings } from '../services/settings.js'
 import { assetAt, preload, stylesheet } from './assets.js'
-import { boxHtml, chipHtml } from './glyph.js'
+import { boxHtml, chipsHtml } from './glyph.js'
 import { html, type Html } from './html.js'
-import { inlineHtml, outwardLink } from './inline.js'
-import { propertiesHtml, type Link } from './properties.js'
+import { inlineHtml, outwardLink, type Link } from './inline.js'
+import { propertiesHtml } from './properties.js'
 import { marksOf, placeRows, rowHtml, type PlacedRow } from './row.js'
+import { makeTints, rowColors, tintsAt, type Tints } from './tints.js'
 import * as words from './words.js'
 
 /** How many nodes a page shows, the most a tree gives. The rest are on the pages its links lead to. */
@@ -24,7 +25,11 @@ const FURTHEST = 1_000_000
 /** A page with more rows than this lets the browser skip the ones out of view. */
 const LONG = 200
 
-/** Nothing loads but the stylesheet, nothing runs and no other site frames the page. */
+/** The links to other nodes that take their node's colour, and the largest node read for it: reading one costs a parse. */
+const MOST_TINTED_LINKS = 1000
+const MOST_LINKED_BYTES = 65_536
+
+/** Nothing loads but the stylesheets, nothing runs and no other site frames the page. */
 const POLICY = "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 interface Services {
@@ -103,7 +108,7 @@ function linkedIds(blocks: readonly SignedBlock[]): string[] {
 }
 
 /** The node itself, over its rows: the title in the element of its kind, its note, its tags and its Properties. */
-function headHtml(block: PublishedBlock, link: Link): Html {
+function headHtml(block: PublishedBlock, link: Link, tints: Tints): Html {
   const { icon, task, note, tags = [], properties = [] } = block
   const header = block.code_header === undefined ? '' : html` data-header="${block.code_header}"`
   const title =
@@ -116,7 +121,7 @@ function headHtml(block: PublishedBlock, link: Link): Html {
   const sign = icon === undefined ? '' : html`<span class="title-icon-static"><span class="node-icon node-icon--title">${icon}</span></span>`
   return html`<div class="hoist-title-morph${marksOf(block)}">${box}${sign}${title}</div>
     ${note === undefined ? '' : html`<p class="block-note block-note--title">${note}</p>`}
-    ${tags.length === 0 ? '' : html`<div class="hoist-title-tags">${tags.map(chipHtml)}</div>`} ${propertiesHtml(properties, link)}`
+    ${tags.length === 0 ? '' : html`<div class="hoist-title-tags">${chipsHtml(block, tints)}</div>`} ${propertiesHtml(properties, link)}`
 }
 
 const titleOf = (content: string, fallback: string): string => {
@@ -166,17 +171,39 @@ function previewHtml(title: string, domain: string, description: string): Html {
     ${description === '' ? '' : described}`
 }
 
+/** The links of a page: to a block's own page when it is published, in the colour of its tags. */
+function linksOf(published: ReadonlyMap<string, Uint8Array>, name: string, tints: Tints): Link {
+  const met = new Map<string, ReturnType<Link>>()
+  const linked: Link = (id) => {
+    const document = published.get(id)
+    if (document === undefined) return null
+    const read = met.size < MOST_TINTED_LINKS && document.byteLength <= MOST_LINKED_BYTES
+    // The neutral colour lends a link none, as in the app (D52 of docs/design-system.md).
+    const colors = read ? rowColors((documentIn(document) as SignedBlock).block).filter((color) => color !== 'neutral') : []
+    const tint = tints.of(colors)
+    return { path: pathOf(name, id), tint: tint === '' ? '' : ` tag-tinted${tint}` }
+  }
+  return (id) => {
+    const known = met.get(id)
+    if (known !== undefined) return known
+    const link = linked(id)
+    met.set(id, link)
+    return link
+  }
+}
+
 function foundPage({ services, domain }: Context, found: Found): PageAnswer {
   const { node, blocks, from, author } = found
   const placed = placeRows(blocks, { most: MOST_NODES, from })
   const published = services.tree.publishedAmong(author.author, [...linkedIds(blocks), ...leftUnder(placed.rows)])
-  const link: Link = (id) => (published.has(id) ? pathOf(author.current, id) : null)
+  const tints = makeTints()
+  const link = linksOf(published, author.current, tints)
   const json = `/v1/blocks/${author.author}/${encodeURIComponent(node.block.id)}`
   const path = pathOf(author.current, node.block.id)
   const more = ({ block, left }: PlacedRow) => (left.some((id) => published.has(id)) ? pathOf(author.current, block.id) : null)
-  const rows = placed.rows.map((row) => rowHtml(row, { repeated: placed.repeated, link, more }))
+  const rows = placed.rows.map((row) => rowHtml(row, { repeated: placed.repeated, link, tints, more }))
   const body = html`<article>
-      ${headHtml(node.block, link)}
+      ${headHtml(node.block, link, tints)}
       ${rows.length === 0
         ? ''
         : html`<ul class="outline${placed.drawn > LONG ? ' is-long' : ''}">
@@ -189,7 +216,10 @@ function foundPage({ services, domain }: Context, found: Found): PageAnswer {
       <p><a rel="alternate" type="application/json" href="${json}">${words.AS_JSON}</a></p>
     </footer>`
   const title = titleOf(node.block.content, words.handleOf(author.current, domain))
-  const head = html`<link rel="alternate" type="application/json" href="${json}" /> ${from === 0 ? '' : html`<link rel="canonical" href="${path}" />`}
+  // Every colour is known by now, since the rows are drawn.
+  const sheet = tints.address()
+  const head = html`${sheet === null ? '' : html`<link rel="stylesheet" href="${sheet}" />`}<link rel="alternate" type="application/json" href="${json}" />
+    ${from === 0 ? '' : html`<link rel="canonical" href="${path}" />`}
     ${previewHtml(title, domain, words.preview(node.block.note, placed.rows[0]?.block.content))}`
   const headers = { 'content-security-policy': POLICY, link: `<${json}>; rel="alternate"; type="application/json"` }
   return { status: 200, headers, body: documentOf(title, head, body) }
@@ -227,7 +257,7 @@ export function makePages(services: Services, { domain }: Pick<InstanceSettings,
   const context: Context = { services, domain }
   /** The page at a path, or null where there is none. */
   const answer: Pages = (path, query) => {
-    if (path.startsWith('/assets/')) return assetAt(path)
+    if (path.startsWith('/assets/')) return assetAt(path) ?? tintsAt(path)
     const [, name, id] = /^\/@([^/]+)\/([^/]+)$/.exec(path) ?? []
     return name === undefined || id === undefined ? null : page(context, decoded(name), decoded(id), startOf(query))
   }

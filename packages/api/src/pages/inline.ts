@@ -27,7 +27,18 @@ export function outwardLink(address: string, label: string): Html | string {
   return html`<a class="web-link" rel="noopener noreferrer nofollow ugc" href="${href}">${globe}<span class="web-link-label">${label}</span></a>`
 }
 
-function bare(piece: LinkPiece, link: (id: string) => string | null): Html | string {
+/** Where a link to a published block leads, and what its colour adds to the link's class. */
+export interface Linked {
+  path: string
+  tint: string
+}
+/** The page of a block that is published here, else null. */
+export type Link = (id: string) => Linked | null
+
+/** A link to a published block's page, in the colour of its tags. */
+export const nodeLink = ({ path, tint }: Linked, label: string): Html => html`<a class="inline-link${tint}" href="${path}">${label}</a>`
+
+function bare(piece: LinkPiece, link: Link): Html | string {
   switch (piece.kind) {
     case 'text':
       return piece.text
@@ -40,8 +51,8 @@ function bare(piece: LinkPiece, link: (id: string) => string | null): Html | str
     case 'web':
       return outwardLink(piece.href, piece.label)
     case 'link': {
-      const path = link(piece.id)
-      return path === null ? piece.label : html`<a class="inline-link" href="${path}">${piece.label}</a>`
+      const linked = link(piece.id)
+      return linked === null ? piece.label : nodeLink(linked, piece.label)
     }
   }
 }
@@ -54,8 +65,8 @@ const EMPHASIS: Record<Emphasis, (inner: Html | string) => Html> = {
   highlight: (inner) => html`<mark>${inner}</mark>`,
 }
 
-/** `content` as markup. `link` answers the path of a block's page when the block is published here, else null. */
-export function inlineHtml(content: string, link: (id: string) => string | null): Html {
+/** `content` as markup, its links to blocks as `link` answers them. */
+export function inlineHtml(content: string, link: Link): Html {
   const pieces = linkPieces(content).map((piece) => piece.em.reduceRight((inner, em) => EMPHASIS[em](inner), bare(piece, link)))
   return html`${pieces}`
 }

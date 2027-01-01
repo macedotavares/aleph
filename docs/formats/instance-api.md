@@ -1299,12 +1299,23 @@ a limit that the operator lowered can always unpublish and leave.
 and the faces the page names. Such a file's name holds a fingerprint of what is in
 it, so its `cache-control` lets a browser keep it for a year. `HEAD` answers the same
 headers, and a `POST` or a `PUT` to either answers 404.
+
+A page that shows a tag's colour names a second stylesheet,
+`/assets/tints-{form}/{sets}.css`. `{form}` is eight hex digits that change when the
+way a colour is written does, and `{sets}` are the colours in use, split by commas:
+each is a word of the palette or six hex digits, and the colours of a row with
+several tags are joined by hyphens, such as `3a7bd5,green,green-purple`. The
+instance writes the sheet from the address alone, and the same year's cache holds
+for it. An address with more than 64 sets, with more than 8 colours in one, with a
+colour it doesn't know or with another form answers 404. What a page holds past
+those bounds is drawn with no colour.
+
 The page shows the block and up to 1,000 nodes of its tree, with its properties,
 each node's icon, task box, tags, one-line note and code header where the block
 has them, and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
 2026." The name comes from the card when the instance holds one it can serve, and
 the handle is always shown, because a page is where a stranger arrives. The page
-runs no script and loads nothing but its stylesheet and its faces. Its `link`
+runs no script and loads nothing but its stylesheets and its faces. Its `link`
 header and a `<link rel="alternate">` name the block's JSON.
 
 | State                                     | Status | What the page says                                                                    |

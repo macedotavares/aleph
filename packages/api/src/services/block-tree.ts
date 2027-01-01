@@ -52,11 +52,11 @@ function gather(store: Store, signers: Signers, root: { author: PublicKeyHex; id
 
 export function makeBlockTree(store: Store, signers: Signers) {
   return {
-    /** Those of `ids` that are published under `author` and can be served, for the links of a page. */
-    publishedAmong(author: PublicKeyHex, ids: readonly string[]): Set<string> {
+    /** Those of `ids` that are published under `author` and can be served, each with its document, for the links of a page. */
+    publishedAmong(author: PublicKeyHex, ids: readonly string[]): Map<string, Uint8Array> {
       const down = store.takenDownAmong(author, ids)
       const served = store.blocksIn(author, ids).filter((row) => row.state === 'published' && !down.has(row.id) && !signers.isRemoved(row.signer, row.device))
-      return new Set(served.map((row) => row.id))
+      return new Map(served.map((row) => [row.id, row.document]))
     },
     /** The block at an address with those under it, at most `limit` documents, its first `from` rows passed over. The block itself is refused as a read refuses it. */
     tree(author: PublicKeyHex, id: string, limit = DEFAULT_LIMIT, from = 0): ServiceResult<Tree> {

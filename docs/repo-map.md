@@ -66,16 +66,16 @@ Showing 50 of 1334, most imported first.
 
 Showing 10 of 13, most imported first.
 
-- `tagTintVar` (function) packages/look/src/tints.ts, 10 files
-- `tagInkVar` (function) packages/look/src/tints.ts, 4 files
+- `tagTintVar` (function) packages/look/src/tints.ts, 11 files
+- `tagInkVar` (function) packages/look/src/tints.ts, 5 files
+- `blendTagTints` (function) packages/look/src/tints.ts, 4 files
 - `GLYPHS` (const) packages/look/src/glyphs.ts, 3 files
-- `blendTagTints` (function) packages/look/src/tints.ts, 3 files
 - `GlyphName` (type) packages/look/src/glyphs.ts, 2 files
 - `Shape` (type) packages/look/src/glyphs.ts, 2 files
 - `TAG_BOX` (const) packages/look/src/glyphs.ts, 2 files
+- `haloGradient` (function) packages/look/src/tints.ts, 2 files
 - `CHECK` (const) packages/look/src/glyphs.ts, 1 file
 - `CHEVRON` (const) packages/look/src/glyphs.ts, 1 file
-- `CUSTOM_CHROMA` (const) packages/look/src/tints.ts, 1 file
 
 ## packages/org
 
@@ -154,7 +154,7 @@ Showing 25 of 158, most imported first.
 
 ## packages/api
 
-Showing 15 of 96, most imported first.
+Showing 15 of 103, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 11 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 10 files
@@ -168,9 +168,9 @@ Showing 15 of 96, most imported first.
 - `Signers` (type) packages/api/src/services/signers.ts, 5 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 5 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 4 files
+- `PageAnswer` (interface) packages/api/src/http/respond.ts, 4 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 4 files
 - `storable` (function) packages/api/src/services/documents.ts, 4 files
-- `PageAnswer` (interface) packages/api/src/http/respond.ts, 3 files
 
 ## packages/relay
 

@@ -118,7 +118,7 @@ p.block-note--title {
   height: 16px;
   border-radius: 50%;
   corner-shape: round;
-  background: var(--bullet-rest, var(--ink-ghost));
+  background: var(--halo-fill, var(--bullet-rest, var(--ink-ghost)));
   opacity: 0;
   transition: opacity var(--motion-quick) var(--ease-out);
 }
@@ -132,6 +132,14 @@ p.block-note--title {
   .outline-item:not(.block-properties-item) > details:not([open]) > summary:hover::before {
     opacity: 0.42;
   }
+}
+/* The disc of a tagged row, and a link to a tagged node, in the tags' colours (tints.ts). */
+summary.tag-tinted {
+  --halo-l: var(--ink-ghost-l);
+  --bullet-rest: oklch(from var(--tag-tint, var(--accent)) var(--halo-l) c h);
+}
+.inline-link.tag-tinted {
+  --link-tint: var(--tag-tint);
 }
 /* The guide beside a row's own wrapped lines and note, which the app keys on its own child list. */
 .outline-item:has(> details[open]) > .outline-item-row::before {

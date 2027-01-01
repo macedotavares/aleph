@@ -5,15 +5,13 @@ import { contentToPlainText, dateBlockLabel, fieldValueLabel, type PublishedProp
 import { GLYPHS, type GlyphName } from '@aleph/look/glyphs'
 import { boxHtml, chevronHtml, glyphHtml } from './glyph.js'
 import { html, type Html } from './html.js'
-import { inlineHtml } from './inline.js'
+import { inlineHtml, nodeLink, type Link } from './inline.js'
 import * as words from './words.js'
-
-export type Link = (id: string) => string | null
 
 /** A value that is a published node links to its page. Any other is read as a block's text is. */
 function valueHtml(value: PublishedValue, link: Link): Html | string {
-  const path = value.refBlockId === undefined ? null : link(value.refBlockId)
-  if (path !== null) return html`<a class="inline-link" href="${path}">${contentToPlainText(value.raw)}</a>`
+  const linked = value.refBlockId === undefined ? null : link(value.refBlockId)
+  if (linked !== null) return nodeLink(linked, contentToPlainText(value.raw))
   if (value.type === 'boolean') return boxHtml(value.raw.trim() === 'true', { yes: words.YES, no: words.NO })
   // A property with no type of its own holds a date as its file does, `<2026-10-08 Thu>`, which the app shows in words too.
   return value.type === 'date' ? fieldValueLabel('date', value.raw) : (dateBlockLabel(value.raw) ?? inlineHtml(value.raw, link))

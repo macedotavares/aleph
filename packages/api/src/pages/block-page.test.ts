@@ -267,6 +267,50 @@ describe('a published node', () => {
     expect(await metas('/@ana/nothing-here')).toEqual([])
   })
 
+  it('draws the tags, the bullets, the folded discs and the links in their tags’ colours, from a second sheet', async () => {
+    const green = { name: 'stay', color: 'green' }
+    const mixed = { name: 'quiet', color: '#3a7bd5' }
+    await publish(
+      partedBlock('coast-trip', 'Coast trip', {
+        children: ['cabin', 'see-cabin'],
+        tags: ['stay', 'plain'],
+        tagColors: [green],
+        properties: [{ name: 'Sleep at', values: [{ type: 'free', raw: 'Cabin', refBlockId: 'cabin' }] }],
+      }),
+      partedBlock('cabin', 'Cabin', { children: ['key'], tags: ['stay', 'quiet'], tagColors: [green, mixed] }),
+      partedBlock('key', 'Key under the mat'),
+      partedBlock('see-cabin', 'See [[id:cabin][the cabin]] and [[id:draft][the draft]]'),
+      partedBlock('draft', 'Draft', { tags: ['idea'], tagColors: [{ name: 'idea', color: 'neutral' }] }),
+    )
+    const { body, headers } = await get('/@ana/coast-trip')
+    expect(headers.get('content-security-policy')).toBe(POLICY)
+    expect(body).not.toContain(' style=')
+    const page = body.replace(GLYPH, '')
+    expect(page).toContain(
+      '<span class="block-tag tint-green"><span class="block-tag-name">stay</span></span><span class="block-tag"><span class="block-tag-name">plain',
+    )
+    expect(page).toContain('<span class="block-tag tint-3a7bd5"><span class="block-tag-name">quiet')
+    expect(page).toContain('<span class="outline-item-toggle tag-tinted tint-green-3a7bd5"><span class="outline-item-bullet">')
+    expect(page).toContain('<summary class="tag-tinted tint-green-3a7bd5" aria-label="Under Cabin">')
+    // A value and a link take the colour of the node they lead to, and neutral lends a link none.
+    const link = '<a class="inline-link tag-tinted tint-green-3a7bd5" href="/@ana/cabin">'
+    expect(page).toContain(`${link}Cabin</a>`)
+    expect(page).toContain(`See ${link}the cabin</a> and <a class="inline-link" href="/@ana/draft">the draft</a>`)
+    const [, second = ''] = [...body.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(([, href]) => href)
+    expect(second).toMatch(/\/3a7bd5,green,green-3a7bd5\.css$/)
+    const sheet = await get(second)
+    expect(sheet).toMatchObject({ status: 200 })
+    expect(sheet.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    expect(sheet.body.match(/\.tint-/g)).toHaveLength(3)
+  })
+
+  it('links one sheet, and no colour, for a node whose tags have none', async () => {
+    await publish(partedBlock('plain-tag', 'Plain', { tags: ['stay'], children: ['plain-row'] }), partedBlock('plain-row', 'Row', { tags: ['stay'] }))
+    const { body } = await get('/@ana/plain-tag')
+    expect(body.match(/rel="stylesheet"/g)).toHaveLength(1)
+    expect(body).not.toMatch(/tint/)
+  })
+
   it('answers a HEAD request with no body, and its stylesheet as CSS', async () => {
     expect(await get('/@ana/shelf', { method: 'HEAD' })).toMatchObject({ status: 200, body: '' })
     const { body } = await get('/@ana/shelf')
