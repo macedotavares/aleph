@@ -18,7 +18,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { updateBlock } from './block-edits.js'
 import { recentBlocks, searchBlocks } from './block-search.js'
-import { getChildren } from './child-rows.js'
+import { getChildren, getChildUnder } from './child-rows.js'
 import type { Ctx } from './context.js'
 import { getPinnedBlocks, pinBlock, unpinBlock } from './favorites.js'
 import { liveAmong } from './library-filing.js'
@@ -123,16 +123,23 @@ describe('a node someone else shared, pinned and never placed', () => {
 
   it('marks a pinned row and the Shared node’s row of a node someone else shared that isn’t placed, and neither once it is placed', () => {
     pinBlock(ctx, NOTES)
-    /** Each list's rows with their mark, by node: the pinned rows, the Shared node's, and a window of the Shared node. */
+    /**
+     * Each list's rows with their mark, by node: the pinned rows, the Shared node's, a window of the Shared node, and the
+     * Shared node's row read alone, as a window reads a row whose facts changed (`readRows` in DataVersion.tsx).
+     */
     const marks = () =>
-      [getPinnedBlocks(ctx), getChildren(ctx, SHARED_BLOCK_ID), readChildrenWindow(ctx, { parentId: SHARED_BLOCK_ID, at: { index: 0 }, count: 10 }).rows].map(
-        (rows) => rows.map((row) => [row.block.id, row.notPlaced === true]),
-      )
+      [
+        getPinnedBlocks(ctx),
+        getChildren(ctx, SHARED_BLOCK_ID),
+        readChildrenWindow(ctx, { parentId: SHARED_BLOCK_ID, at: { index: 0 }, count: 10 }).rows,
+        [getChildUnder(ctx, SHARED_BLOCK_ID, TRIP)].flatMap((row) => (row === null ? [] : [row])),
+      ].map((rows) => rows.map((row) => [row.block.id, row.notPlaced === true]))
     expect(marks()).toEqual([
       [
         [TRIP, true],
         [NOTES, false],
       ],
+      [[TRIP, true]],
       [[TRIP, true]],
       [[TRIP, true]],
     ])
@@ -142,6 +149,7 @@ describe('a node someone else shared, pinned and never placed', () => {
         [TRIP, false],
         [NOTES, false],
       ],
+      [[TRIP, false]],
       [[TRIP, false]],
       [[TRIP, false]],
     ])

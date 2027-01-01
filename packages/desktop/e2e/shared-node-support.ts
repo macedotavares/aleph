@@ -5,11 +5,12 @@
 // row. `shared-node.spec.ts`, `shared-node-measure.spec.ts` and `shared-demo.ts` use it.
 // Every name and every row is invented.
 
-import { statSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
+import { joinedToast } from '../src/lib/sharing-words.js'
 import { invokeIn } from '../test-support/in-app.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 import { startScratchInstance, type ScratchOptions } from '../test-support/scratch-instance.js'
@@ -241,31 +242,77 @@ export async function fillJoin(page: Page, link: string, name: string | null): P
   await dialogOf(page).getByPlaceholder('Paste an invitation link…').fill(link)
 }
 
-/** Bea joins by `link`: the toast, and "Trip plan" open as her page with every row bound. */
+/** Bea joins by `link`: the toast, and "Trip plan" open as her page with every row bound, in Network alone. */
 export async function joinTrip(page: Page, link: string, name: string | null = BEA): Promise<void> {
   await askToJoin(page, link, name)
   await joined(page)
 }
 
-/** The join landed: its toast, and "Trip plan" open as the page with every row bound. */
+/**
+ * The join landed: its toast, which says the node is in Network, and "Trip plan" open as the page with every row bound.
+ * A node joined by its link stands in no place of the person's outline until they place it (docs/plans/network.md, rule 13).
+ */
 export async function joined(page: Page): Promise<void> {
-  await expect(page.getByText(`Trip plan is on today’s page, shared with ${ANA}`)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(joinedToast('Trip plan', ANA))).toBeVisible({ timeout: 45_000 })
   await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
   await bound(page)
 }
 
 /**
- * Bea's page for "Trip plan" after a relaunch: the page she last had open, or the node's row on today's page
- * opened by its bullet. Every row bound.
+ * Bea's page for "Trip plan" after a relaunch: the page she last had open, or the node's row in Network opened by its
+ * bullet. Every row bound.
  */
 export async function openTrip(page: Page): Promise<void> {
   const title = page.locator(`${MAIN} .hoist-title`)
   if (!((await title.count()) === 1 && (await title.innerText()).startsWith('Trip plan'))) {
-    await gotoSection(page, 'Calendar')
-    await tripRow(page).locator('.outline-item-bullet').first().dblclick()
+    await gotoSection(page, 'Network')
+    await page
+      .getByRole('region', { name: 'With me', exact: true })
+      .locator(`.outline-item-row[data-row-block-id="${TRIP}"] .outline-item-bullet`)
+      .first()
+      .dblclick()
     await expect(title).toHaveText(['Trip plan'])
   }
   await bound(page)
+}
+
+/**
+ * The Notebook at its root. The section opens on the page last walked to in it, which is the node's page once Bea
+ * joined from there, so its title is walked out of.
+ */
+export async function notebookRoot(page: Page): Promise<void> {
+  await gotoSection(page, 'Notebook')
+  const title = page.locator(`${MAIN} .hoist-title`)
+  for (let steps = 0; steps < 6 && (await title.count()) > 0; steps++) {
+    await page.keyboard.press('ControlOrMeta+Shift+.')
+    await page.waitForTimeout(150)
+  }
+  await expect(title).toHaveCount(0)
+}
+
+/** Bea's own "Garden jobs", which `BEA_TREE` holds. */
+export const GARDEN = '7b000000-0000-4000-8000-000000000001'
+
+/**
+ * Bea places "Trip plan" in her outline, under her "Garden jobs", by Move to… in the node's title, as a person does
+ * (docs/plans/network-1-people.md, 1b.2): the node lands in Network alone, and her files hold it only once it is placed.
+ * Her page stays on the node, and the toast that says where it went is sent away.
+ */
+export async function placeTrip(pair: Pair): Promise<void> {
+  const { b } = pair
+  await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
+  await b.locator(`${MAIN} .hoist-title`).click({ button: 'right' })
+  await b.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
+  await expect(b.locator('.picker-search')).toBeFocused()
+  await b.keyboard.type('Garden')
+  await expect(b.locator('.picker-item .suggestion-row-title')).toHaveText(['Garden jobs'])
+  await b.keyboard.press('Enter')
+  await expect(b.locator('.picker-popover')).toHaveCount(0)
+  const said = b.locator('.toast', { hasText: 'Placed in Garden jobs' })
+  await expect(said).toBeVisible()
+  await b.keyboard.press('Escape')
+  await expect(said).toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(() => existsSync(join(pair.wb.dir, 'shared', `${TRIP}.org`)), { timeout: 15_000 }).toBe(true)
 }
 
 /** Every shared row's editor is bound to the window's copy of the node. */
@@ -297,13 +344,23 @@ export interface PairOptions {
   beaTree?: string
   /** A handle Bea takes before she joins, so that what Ana shares with her again reaches her inbox. */
   beaHandle?: string
+  /** Bea places the node under her "Garden jobs" once she has joined (`placeTrip`), for a case that needs it in her files. */
+  placed?: boolean
 }
 
 /**
  * The relay and two copies: Ana's holds "Trip plan" and shares it, Bea's, with no handle, joins it from the link. Ana's window shows
- * her Notebook with the node unfolded, Bea's the node as its page, every shared row bound in both.
+ * her Notebook with the node unfolded, Bea's the node as its page, every shared row bound in both. Bea's node stands in Network
+ * alone, in none of her files, unless `placed` has her place it.
  */
-export async function sharedPair({ delayMs = 0, checkChanges = true, anaTree = ANA_TREE, beaTree = BEA_TREE, beaHandle }: PairOptions = {}): Promise<Pair> {
+export async function sharedPair({
+  delayMs = 0,
+  checkChanges = true,
+  anaTree = ANA_TREE,
+  beaTree = BEA_TREE,
+  beaHandle,
+  placed = false,
+}: PairOptions = {}): Promise<Pair> {
   const relay = await startRelay({ delayMs })
   const opened: Workspace[] = []
   const close = async () => {
@@ -328,7 +385,7 @@ export async function sharedPair({ delayMs = 0, checkChanges = true, anaTree = A
     await joinTrip(wb.page, link)
     await showTrip(wa.page)
     await bound(wa.page)
-    return {
+    const pair: Pair = {
       get a() {
         return wa.page
       },
@@ -342,6 +399,8 @@ export async function sharedPair({ delayMs = 0, checkChanges = true, anaTree = A
       third: launch,
       close,
     }
+    if (placed) await placeTrip(pair)
+    return pair
   } catch (e) {
     await close().catch(() => undefined)
     throw e

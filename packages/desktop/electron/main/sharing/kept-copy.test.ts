@@ -71,7 +71,7 @@ function refusalOf(run: () => unknown): string | null {
   }
 }
 
-/** Bea's place of the trip plan in her outline, which her join gave it on today's page. */
+/** Bea's place of the trip plan in her outline, which she gave it once she joined (`trio`). */
 const placeOf = (one: Member): { id: string; parent: string } =>
   present(
     one.db.prepare('SELECT id, parent_id AS parent FROM placements WHERE block_id = ? AND parent_id != ?').get(TRIP, SHARED_BLOCK_ID) as
@@ -253,6 +253,8 @@ describe('Bea shared with again after a removal', () => {
     if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
     expect(await b.service.join(invited.link)).toEqual({ ok: true })
     await until('Bea holds the node live again', () => b.service.peek(TRIP)?.state.stage === 'open' && b.text(FERRY) === 'Book the ferry')
+    // It lands in Network alone again (docs/plans/network.md, rule 13): she places it, so she keeps a copy once more.
+    b.place(TRIP)
     const stay = present(
       live(a)
         .roster()

@@ -10,9 +10,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SHARED_BLOCK_ID } from '@aleph/org'
+import { HOME_BLOCK_ID } from '@aleph/shared'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
-import { getOrCreateToday } from '../services/calendar-dates.js'
 import {
   EMPTY_WORKSPACE,
   FERRY,
@@ -71,15 +71,17 @@ describe('two members of one shared node', () => {
     const invited = await a.service.invite(TRIP)
     if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
 
-    // Bea joins by the link: the node lands last on her page for today, with its three rows.
+    // Bea joins by the link: the node lands under the Shared node alone, in no place, with its three rows
+    // (docs/plans/network.md, rule 13). She places it on her Home, so her files hold it.
     expect(await b.service.join(invited.link)).toEqual({ ok: true })
     await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
     expect(texts(b)).toEqual(['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map'])
-    const today = getOrCreateToday(b.ctx).dayId
-    const places = b.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id').pluck().all(TRIP)
-    expect(places.sort()).toEqual([SHARED_BLOCK_ID, today].sort())
-    expect(b.db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position DESC LIMIT 1').pluck().get(today)).toBe(TRIP)
+    const places = () => b.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id').pluck().all(TRIP)
+    expect(places()).toEqual([SHARED_BLOCK_ID])
+    expect(b.sharedFile(TRIP)).toBe('')
     expect(await b.service.joins()).toEqual([])
+    b.place(TRIP)
+    expect(places()).toEqual([HOME_BLOCK_ID, SHARED_BLOCK_ID].sort())
     await until('both see two members', async () => (await a.service.nodes())[0]?.members.length === 2 && (await b.service.nodes())[0]?.members.length === 2)
     expect((await b.service.nodes())[0]).toMatchObject({ owner: ana.key, role: 'edit', you: bea.key })
 

@@ -128,6 +128,8 @@ async function walk(seed: number): Promise<void> {
     actAs(name)
     expect(await joiner.service.join(invited.link)).toEqual({ ok: true })
     await until(`${name}’s index holds the node`, () => joiner.text(MAPS) !== undefined)
+    // It lands in Network alone (docs/plans/network.md, rule 13): placed, it is in the joiner's files, which the walk compares.
+    joiner.place(TRIP)
   }
   await until('the three hold one document', () => documentOf(a, TRIP) === documentOf(b, TRIP) && documentOf(b, TRIP) === documentOf(c, TRIP))
 
