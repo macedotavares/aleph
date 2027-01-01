@@ -90,8 +90,13 @@ export function asSharing<T>(db: Database, run: () => T): T {
 
 const lifted = (db: Database): boolean => (passing.get(db) ?? 0) > 0
 
-/** Whether the sharing service's own writes run on `db` now (`asSharing`). */
-export const sharingLifted = lifted
+/**
+ * Whether the guard is lifted on `db`: a write of the sharing service's own is running (`asSharing`). A row that
+ * leaves a shared node in such a write keeps its ids (docs/plans/moved-out-row.md, decision 12).
+ */
+export function isLifted(db: Database): boolean {
+  return lifted(db)
+}
 
 /**
  * Those of `ids` no shared node holds, in their order: the rows a change to a

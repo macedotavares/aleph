@@ -1,16 +1,13 @@
-// A pasted invitation link opens the join (#2303, the core of #2167): the
-// link carries what joins its node, so it is a secret, and no paste writes any
-// of it into a row, a title, a note or a value. The paste opens the Join
-// window with the link in its field, as a link opened from outside the app
-// does, and the surface it landed on stays as it was. Every editor a person
-// pastes into asks `takeInvitationPaste` first, so each behaves alike.
-//
-// `guardInvitations` does the same for the whole window (#2413): a paste into
-// any field (a tag picker, a rename field, search, the palette) and a drop of
-// text holding a link anywhere open Join and land nothing. The Join window's
+// A pasted or dropped invitation link opens the join (#2303, #2413, the core
+// of #2167): the link carries what joins its node, so it is a secret, and no
+// paste or drop writes any of it. `guardInvitations` listens to the whole
+// window before any surface reads the event, so a row, a title, a note, a
+// value, a tag picker, a rename field, search and the palette behave alike:
+// the Join window opens with the link in its field, as a link opened from
+// outside the app does, and the surface stays as it was. The Join window's
 // own field, marked `data-takes-invitation`, takes a link as any field takes
 // text. The main process refuses a write holding a link besides
-// (`electron/main/services/invitation-guard.ts`), so a surface this misses
+// (`electron/main/services/invitation-guard.ts`), so a path this misses
 // still writes none.
 
 import { invitationIn, TEXT_CLIPBOARD_MIME } from '@aleph/shared'

@@ -16,7 +16,7 @@
 import type { Database } from 'better-sqlite3'
 import { INVITATION_NOT_WRITTEN, invitationTagFormsIn, invitationsIn } from '@aleph/shared'
 import { AppError } from './context.js'
-import { sharingLifted } from './shared-guard.js'
+import { isLifted } from './shared-guard.js'
 
 const quiet = new WeakMap<Database, number>()
 
@@ -38,7 +38,7 @@ export function notByHand<T>(db: Database, run: () => T): T {
  */
 export function assertNoNewInvitation(db: Database, text: string, stored: () => string | null | undefined = () => null): void {
   const links = [...invitationsIn(text), ...invitationTagFormsIn(text)]
-  if (links.length === 0 || sharingLifted(db) || (quiet.get(db) ?? 0) > 0) return
+  if (links.length === 0 || isLifted(db) || (quiet.get(db) ?? 0) > 0) return
   const held = stored() ?? ''
   if (links.some((link) => !held.includes(link))) throw AppError.invalidInput(INVITATION_NOT_WRITTEN)
 }
