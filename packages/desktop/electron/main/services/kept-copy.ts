@@ -22,6 +22,7 @@ import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
+import { joined, joinsOf } from './joined-copies.js'
 import { fileIfOrphaned, fileUnplacedRows, liveAmong, reconcileLibraryFiling } from './library-filing.js'
 import { deleteSteps, keepNamed, reIdSteps, sharedRows, type Progress } from './re-id.js'
 import { trashedUnder } from './taken-out.js'
@@ -71,7 +72,7 @@ const FROM_OUTSIDE = `CASE l.source_kind WHEN 'value' THEN EXISTS (
  * (`fileCopy`). `rows` false is for a computer whose copy's rows arrived already from another computer of the
  * person's (the plan's decision 11): it makes none of the node's rows, and points what it alone still holds at the
  * copy. A row in its Trash whose copy didn't arrive is made still: the Trash can differ between two computers until
- * their logs meet.
+ * their logs meet. The rows made name the person's copies of the nodes that ended before this one (`joined-copies.ts`).
  *
  * Yields how many of the node's rows are done after every 500 (a row is half done once its old row went and done
  * once its copy is made), the rows in the Trash counted in with them. Throws, so the caller's write rolls back whole,
@@ -83,9 +84,13 @@ export function* keepCopySteps(ctx: Ctx, node: string, idOf: (id: string) => str
   const others = new Set(sharedRows(db, node))
   const trashed = trashedUnder(db, blocks).filter((id) => !others.has(id))
   const all = [...blocks, ...trashed]
+  const joins = joinsOf(db, all)
+  const makes = rows ? all : trashed.filter((id) => !inIndex(db, idOf(id)))
   const steps = reIdSteps(ctx, all, idOf, () => sharedRows(db, node), {
     root: node,
-    make: rows ? true : trashed.filter((id) => !inIndex(db, idOf(id))),
+    make: makes.filter((id) => !joins.lines.has(id)),
+    amend: (taken) => joined(db, taken, joins),
+    known: joins.copies,
     // The node's home, and the lists of other shared nodes.
     not: (apart) => new Set([SHARED_BLOCK_ID, ...apart]),
     drop: (progress) => dropSteps(db, node, all, progress),
@@ -95,6 +100,7 @@ export function* keepCopySteps(ctx: Ctx, node: string, idOf: (id: string) => str
     const step = steps.next()
     if (step.done === true) {
       fileCopy(ctx, step.value.get(node) ?? node)
+      reconcileLibraryFiling(ctx, ...joins.places.flatMap(({ block_id: id }) => joins.copies.get(String(id)) ?? []))
       return
     }
     // Told as a share of the node's rows, the total the caller gives a long write (`rowsOf` in `../sharing/endings.ts`).
@@ -125,8 +131,27 @@ export function dropSharedNode(ctx: Ctx, node: string): void {
 
 /** The node's rows `rows` deleted with what they own and their Trash rows (`deleteSteps`), then its room. */
 function* dropSteps(db: Database, node: string, rows: readonly string[], progress: Progress): Generator<number, void, void> {
-  keepNamed(db, JSON.stringify(rows), JSON.stringify(sharedRows(db, node)))
+  const ids = JSON.stringify(rows)
+  const others = JSON.stringify(sharedRows(db, node))
+  keepNamed(db, ids, others)
+  leavePrivate(db, ids, others)
   yield* deleteSteps(db, rows, progress)
   statement(db, 'DELETE FROM shared_nodes WHERE node_id = ?').run(node)
   statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(node)
+}
+
+/**
+ * The places the node's rows `ids` have in the lists of other shared nodes' rows (`others`, both as JSON) kept as
+ * private places there, in the write that deletes them: that node's document still lists them, and its next
+ * projection finds them as it would have made them. The private places in the node's own lists go with it.
+ */
+function leavePrivate(db: Database, ids: string, others: string): void {
+  statement(db, 'DELETE FROM private_places WHERE parent_id IN (SELECT value FROM json_each(?))').run(ids)
+  statement(
+    db,
+    `INSERT OR IGNORE INTO private_places (parent_id, block_id, position)
+     SELECT p.parent_id, p.block_id, p.position FROM json_each(@ids) j CROSS JOIN placements p ON p.block_id = j.value
+      WHERE p.parent_id IN (SELECT value FROM json_each(@others)) AND p.block_id NOT IN (SELECT block_id FROM trash)
+      ORDER BY p.position, p.rowid`,
+  ).run({ ids, others })
 }

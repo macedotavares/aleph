@@ -18,12 +18,15 @@ import {
   type PublicKeyHex,
   type RecordRefusal,
   type RelayErrorCode,
+  type RelayMarks,
+  type RelayPlace,
+  type RoomControl,
   type Roster,
   type SignedChange,
   type SignerProof,
 } from '@aleph/shared'
 import type { RelayConfig } from './config.js'
-import type { RelayStore, RoomRow } from './store.js'
+import type { RelayStore, RoomRow, Stored } from './store.js'
 
 /** What an instance the relay is attached to tells it: who holds a name there, and the removals of a person's devices it keeps. */
 export interface RelayInstance {
@@ -39,6 +42,8 @@ export interface RoomContext {
   instance?: RelayInstance
   /** Each room's roster at its last control document, worked out again when a document is added. Nothing a restart loses. */
   rosters: Map<PublicKeyHex, { controls: number; roster: Roster | null }>
+  /** The rooms this run found a device ahead of, each logged once. */
+  wentBack: Set<PublicKeyHex>
 }
 
 export interface Refusal {
@@ -100,7 +105,7 @@ const isMember = (roster: Roster | null, person: PublicKeyHex): boolean => roste
  * caller's person as its owner, who may open rooms here (`open`, `ALEPH_RELAY_KEYS`, or a name
  * on the instance), and who holds fewer rooms than the limit.
  */
-export function openRoom(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<{ n: number }> {
+export function openRoom(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<Stored> {
   const check = checkControl(doc, room, { removals: [] })
   if (!check.ok || check.purpose !== 'room-open') return refuse(BAD_DOCUMENT, 'The room’s first document must be an open its key signed.')
   const owner = (doc as { subject: PublicKeyHex; node: string }).subject
@@ -112,11 +117,11 @@ export function openRoom(ctx: RoomContext, caller: Caller, room: PublicKeyHex, d
   if (store.room(room) !== undefined) return refuse('room-exists', 'A room of that name is open already.')
   if (store.roomsOf(owner) >= config.limits.rooms) return refuse('too-many-rooms', `One owner opens at most ${config.limits.rooms} rooms here.`)
   const at = stampOf(ctx.clock())
-  const n = store.transaction(() => {
+  const stored = store.transaction(() => {
     store.addRoom(room, owner, (doc as { node: string }).node, at)
     return store.putControl(room, bytesOf(doc), at)
   })
-  return { ok: true, n }
+  return { ok: true, ...stored }
 }
 
 /** Whether the caller may follow `room`: a device whose person is on the roster, the owner among them. */
@@ -134,9 +139,39 @@ export function roomGranted(ctx: RoomContext, person: PublicKeyHex, room: Public
   return row !== undefined && row.owner !== person && isMember(rosterNow(ctx, row), person) ? row : null
 }
 
-/** Every room whose owner named `person` a member, which a device of theirs hears of after its welcome. */
-export const roomsGranted = (ctx: RoomContext, person: PublicKeyHex): RoomRow[] =>
-  ctx.store.roomsWrappedFor(person).flatMap((room) => roomGranted(ctx, person, room) ?? [])
+/** The rooms `person` opened that someone else is in. One they stopped sharing is among them only where this relay lost the ending. */
+const roomsShared = (ctx: RoomContext, person: PublicKeyHex): RoomRow[] =>
+  ctx.store.roomsOwnedBy(person).filter((row) => (rosterNow(ctx, row)?.members.length ?? 0) > 1)
+
+/** Every room whose owner named `person` a member, and every one of their own that has another member: a device of theirs hears of each after its welcome. */
+export const roomsGranted = (ctx: RoomContext, person: PublicKeyHex): RoomRow[] => [
+  ...ctx.store.roomsWrappedFor(person).flatMap((room) => roomGranted(ctx, person, room) ?? []),
+  ...roomsShared(ctx, person),
+]
+
+/** The last control document and the last record of `row`'s room, as `caught-up` names them. */
+export function lastOf(ctx: RoomContext, row: RoomRow): { control: RelayPlace; record: RelayPlace } {
+  const { room, controls, records } = row
+  return {
+    control: { n: controls, mark: ctx.store.controlMark(room, controls) ?? null },
+    record: { n: records, mark: ctx.store.recordMark(room, records) },
+  }
+}
+
+/**
+ * Whether a device that heard up to these numbers is ahead of this relay, which was then put back to an older copy: it
+ * names a number the room hasn't reached, or holds another mark at one the room has. A record the checkpoint dropped
+ * has no mark left, so a device that stopped there compares what the checkpoint holds with its own changes.
+ */
+export function isAhead(ctx: RoomContext, row: RoomRow, heard: { control: number; record: number; marks: RelayMarks }): boolean {
+  const { store } = ctx
+  const apart = (n: number, last: number, mark: string | null, held: string | null | undefined): boolean =>
+    n > last || (n > 0 && mark !== null && typeof held === 'string' && held !== mark)
+  return (
+    apart(heard.control, row.controls, heard.marks.control, store.controlMark(row.room, heard.control)) ||
+    apart(heard.record, row.records, heard.marks.record, store.recordMark(row.room, heard.record))
+  )
+}
 
 /** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave, accept or wrap. */
 function mayPutControl(caller: Caller, row: RoomRow, roster: Roster | null, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): Refusal | null {
@@ -153,8 +188,7 @@ function wrapNoteOf(doc: unknown): { epoch: number; recipient: PublicKeyHex; kin
 }
 
 /** Where a control document stands in its room's log, and whether it stood there before this put. */
-interface PutControl {
-  n: number
+interface PutControl extends Stored {
   records: number
   purpose: ControlPurpose
   again: boolean
@@ -181,7 +215,7 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   if (refused !== null) return refused
   const bytes = bytesOf(doc)
   const held = ctx.store.controlHeld(room, bytes)
-  if (held !== undefined) return { ok: true, n: held.n, records: held.records, purpose: check.purpose, again: true }
+  if (held !== undefined) return { ok: true, ...held, purpose: check.purpose, again: true }
   const { limits } = ctx.config
   const subject = (doc as { subject?: PublicKeyHex }).subject
   if (check.purpose === 'member-grant' && subject !== undefined && !isMember(roster, subject) && (roster?.members.length ?? 0) >= limits.members) {
@@ -193,11 +227,83 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   }
   if (row.bytes + bytes.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
   const { store } = ctx
-  const n = store.transaction(() => {
+  const stored = store.transaction(() => {
     if (check.purpose === 'member-grant' && subject !== undefined) store.dropKnock(room, subject)
     return store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(doc))
   })
-  return { ok: true, n, records: row.records, purpose: check.purpose, again: false }
+  return { ok: true, ...stored, records: row.records, purpose: check.purpose, again: false }
+}
+
+/** A document `putBack` stored, as the room's followers are sent it. */
+export interface TakenBack extends Stored {
+  records: number
+  purpose: ControlPurpose
+  control: RoomControl
+}
+
+/**
+ * Whether the room takes back a document that passed its check and that its log lacks. Its signature says who decided it,
+ * so whoever holds it may bring it. An epoch is the one after the room's own, a wrap or an accept counts from a member
+ * alone, and a room is opened by its own message.
+ */
+function takesBack(roster: Roster | null, doc: unknown, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): boolean {
+  if (check.purpose === 'room-open') return false
+  if (check.purpose === 'epoch') return (doc as { epoch: number }).epoch === (roster?.epoch ?? 0) + 1
+  if (check.purpose === 'wrap' || check.purpose === 'member-accept') return check.person !== null && isMember(roster, check.person)
+  return true
+}
+
+/** Undoes a write that `putBack` began, and carries its refusal out of the transaction. */
+class PutBackRefused extends Error {
+  constructor(readonly refusal: Refusal) {
+    super(refusal.message)
+  }
+}
+
+/**
+ * Takes back control documents the relay lost when it was put back to an older copy (docs/plans/relay-went-back.md):
+ * each in turn that passes its check, that the log lacks by its bytes and that `takesBack` allows, whoever signed it and
+ * whoever brings it. The rest are passed over. The caller is a member once these are counted, because their own grant
+ * may be among what was lost, and the room's bytes hold: else nothing is stored.
+ */
+export function putBack(
+  ctx: RoomContext,
+  caller: Caller,
+  room: PublicKeyHex,
+  docs: readonly RoomControl[],
+): Ruled<{ n: number; mark: null; taken: TakenBack[] }> {
+  const found = roomOf(ctx, room)
+  if (!found.ok) return found
+  const { store, config } = ctx
+  const rowNow = (): RoomRow => store.room(room) ?? found.row
+  // Worked out again only after a document that can move it: most of a log is wraps, which ask for it and never do.
+  let roster = rosterNow(ctx, found.row)
+  const takeOne = (control: RoomControl): TakenBack[] => {
+    const check = checkControl(control, room, { removals: removalsFor(ctx, [signerPerson(control)]) })
+    if (!check.ok) return []
+    const bytes = bytesOf(control)
+    const row = rowNow()
+    if (store.controlHeld(room, bytes) !== undefined || !takesBack(roster, control, check)) return []
+    if (row.bytes + bytes.length > config.limits.room) throw new PutBackRefused(refuse('room-full', `A room holds at most ${config.limits.room} bytes here.`))
+    const stored = store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(control))
+    if (check.purpose !== 'wrap' && check.purpose !== 'member-accept') roster = rosterNow(ctx, rowNow())
+    return [{ ...stored, records: row.records, purpose: check.purpose, control }]
+  }
+  try {
+    const taken = store.transaction(() => {
+      const all = docs.flatMap(takeOne)
+      if (!isMember(roster, caller.person)) throw new PutBackRefused(refuse(NOT_ALLOWED, 'Only a member’s device puts back what the room lost.'))
+      // A request to join that the copy brought back waits for nothing where its person is a member again.
+      for (const { person } of store.knocks(room)) if (isMember(roster, person)) store.dropKnock(room, person)
+      return all
+    })
+    return { ok: true, n: 0, mark: null, taken }
+  } catch (error) {
+    // What the log held for a moment is undone, and the roster worked out from it goes with it.
+    ctx.rosters.delete(room)
+    if (error instanceof PutBackRefused) return error.refusal
+    throw error
+  }
 }
 
 /** The relay's code for a record's refusal: a member's own reasons under the relay's names (`types/relay.ts`). */
@@ -214,12 +320,17 @@ export interface PutRecord {
   envelope: SignedChange
   bytes: string
   covers?: number
+  covers_mark?: string | null
 }
 
-/** Refuses a checkpoint whose `covers` reaches past the room's records or behind its checkpoint, which would lose what lies between. */
-function coversRefusal(ctx: RoomContext, row: RoomRow, covers: number): Refusal | null {
-  const held = ctx.store.checkpoint(row.room)?.covers ?? 0
-  return covers > row.records || covers < held ? refuse('bad-covers', `A checkpoint here covers from record ${held} to record ${row.records}.`) : null
+/** Refuses a checkpoint whose `covers` reaches past the room's records, that covers another record than the room's of that number, or that was written without the checkpoint it would replace: each would lose what it doesn't hold. */
+function coversRefusal(ctx: RoomContext, row: RoomRow, covers: number, mark: string | null): Refusal | null {
+  const held = ctx.store.checkpoint(row.room)?.n ?? 0
+  const stored = ctx.store.recordMark(row.room, covers)
+  const another = mark !== null && stored !== null && mark !== stored
+  return covers > row.records || covers < held || another
+    ? refuse('bad-covers', `A checkpoint here covers from record ${held} to record ${row.records}.`)
+    : null
 }
 
 /**
@@ -227,7 +338,7 @@ function coversRefusal(ctx: RoomContext, row: RoomRow, covers: number): Refusal 
  * its kind, whose author has `edit` at the roster's epoch (`checkRecord`). A checkpoint drops
  * the records it covers and the checkpoint before it, in the same write.
  */
-export function putRecord(ctx: RoomContext, caller: Caller, put: PutRecord): Ruled<{ n: number }> {
+export function putRecord(ctx: RoomContext, caller: Caller, put: PutRecord): Ruled<Stored> {
   const found = roomOf(ctx, put.room)
   if (!found.ok) return found
   const { row } = found
@@ -242,7 +353,7 @@ export function putRecord(ctx: RoomContext, caller: Caller, put: PutRecord): Rul
   const check = checkRecord(put.envelope, sealed, { removals: removalsFor(ctx, [caller.person]), roster })
   if (!check.ok) return refuse(recordCode(check.reason), `The record's check refused it (${check.reason}).`)
   const covers = put.covers ?? 0
-  const badCovers = checkpoint ? coversRefusal(ctx, row, covers) : null
+  const badCovers = checkpoint ? coversRefusal(ctx, row, covers, put.covers_mark ?? null) : null
   if (badCovers !== null) return badCovers
   const envelope = bytesOf(put.envelope)
   const { store } = ctx
@@ -250,8 +361,8 @@ export function putRecord(ctx: RoomContext, caller: Caller, put: PutRecord): Rul
   if (row.bytes - freed + envelope.length + sealed.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
   const record = { author: check.author, device: check.device, epoch: check.epoch, envelope, sealed }
   const at = stampOf(ctx.clock())
-  const n = store.transaction(() => (checkpoint ? store.putCheckpoint(row.room, record, covers, at) : store.putRecord(row.room, record, at)))
-  return { ok: true, n }
+  const stored = store.transaction(() => (checkpoint ? store.putCheckpoint(row.room, record, covers, at) : store.putRecord(row.room, record, at)))
+  return { ok: true, ...stored }
 }
 
 /** The owner's answer kept for `person` in `room`, while it is younger than an invitation's life. */
@@ -367,7 +478,7 @@ export function ownerWrapsFor(ctx: RoomContext, caller: Caller, room: PublicKeyH
 
 /** The documents of the room's control log after `from`, as stored. */
 export const controlsAfter = (ctx: RoomContext, room: PublicKeyHex, from: number) =>
-  ctx.store.controls(room, from).map((control) => ({ n: control.n, records: control.records, control: parse(control.document) }))
+  ctx.store.controls(room, from).map((control) => ({ n: control.n, mark: control.mark, records: control.records, control: parse(control.document) }))
 
 /**
  * The documents after `from` that began and ended `person`'s time in `room`, in the log's order: each grant and each

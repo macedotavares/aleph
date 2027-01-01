@@ -87,7 +87,7 @@ describe('the rows a node was shared with, cut for the relay', () => {
     const spans = spansOf(seed, document.peer)
     expect(seed.checkpoint(document)).toBeNull()
     spans.forEach((span, i) => {
-      seed.acked(span.end, i + 1, { records: i + 1, bytes: 100 * (i + 1) })
+      seed.acked(span.end, { n: i + 1, mark: null }, { records: i + 1, bytes: 100 * (i + 1) })
     })
     const first = present(seed.checkpoint(document))
     expect(first.covers).toBe(cut.spans)
@@ -107,7 +107,7 @@ describe('the rows a node was shared with, cut for the relay', () => {
     const seed = new KeptSeed(dir)
     const spans = spansOf(seed, document.peer)
     // Another record took a number before the last span: the snapshot would not cover it.
-    seed.acked(present(spans.at(-1)).end, cut.spans + 1, { records: cut.spans + 1, bytes: 0 })
+    seed.acked(present(spans.at(-1)).end, { n: cut.spans + 1, mark: null }, { records: cut.spans + 1, bytes: 0 })
     expect(seed.checkpoint(document)).toBeNull()
     expect(existsSync(join(dir, 'seed'))).toBe(false)
   })
@@ -115,7 +115,7 @@ describe('the rows a node was shared with, cut for the relay', () => {
   it('gives no checkpoint for a document that doesn’t hold the cut’s operations', () => {
     const { dir, document, cut } = built()
     const seed = new KeptSeed(dir)
-    for (const [i, span] of spansOf(seed, document.peer).entries()) seed.acked(span.end, i + 1, { records: i + 1, bytes: 0 })
+    for (const [i, span] of spansOf(seed, document.peer).entries()) seed.acked(span.end, { n: i + 1, mark: null }, { records: i + 1, bytes: 0 })
     const other = openSharedDocument(join(dir, 'other.db'))
     open.push(other)
     expect(seed.checkpoint(other)).toBeNull()

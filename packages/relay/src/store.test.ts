@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { migrateRelay, RELAY_DB_VERSION } from './db/migrations/index.js'
 import { openRelayStore } from './store.js'
 import { ana as anaPerson, anaDesktop, anaLaptop, beaLaptop, tripPlan } from './test-support/parties.js'
-import { connect, grantOf, nextId, openOf, ownerWrapOf, recordOf, startTestRelay } from './test-support/relay.js'
+import { followOf, connect, grantOf, nextId, openOf, ownerWrapOf, recordOf, startTestRelay } from './test-support/relay.js'
 
 const room = tripPlan.key
 const PACKAGE = path.resolve(import.meta.dirname, '..')
@@ -36,14 +36,14 @@ describe('the relay on disk', () => {
     const ana = await connect(first, anaDesktop)
     await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })
     for (const text of ['Book the ferry', 'Pack the maps']) await ana.ask(recordOf(anaDesktop, new TextEncoder().encode(text)))
-    ana.send({ type: 'follow', room, control: 0, record: 0 })
+    ana.send(followOf(0, 0))
     const before = await ana.drain()
     ana.close()
     await first.close()
 
     const second = await startTestRelay({ file })
     const again = await connect(second, anaDesktop)
-    again.send({ type: 'follow', room, control: 0, record: 0 })
+    again.send(followOf(0, 0))
     const after = await again.drain()
     expect(records(after)).toHaveLength(2)
     expect(records(after)).toEqual(records(before))
@@ -88,7 +88,7 @@ describe('the relay on disk', () => {
 
     const second = await startTestRelay({ file })
     const laptop = await connect(second, anaLaptop)
-    laptop.send({ type: 'follow', room, control: 0, record: 0 })
+    laptop.send(followOf(0, 0))
     expect((await laptop.drain()).flatMap((m) => (m.type === 'owner-wrap' ? [m.wrap] : []))).toEqual([forAna.wrap, forLaptop.wrap])
     laptop.close()
     await second.close()
@@ -101,8 +101,8 @@ describe('the relay on disk', () => {
     await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })
     await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaLaptop.person, 'edit') })
     const bea = await connect(relay, beaLaptop)
-    ana.send({ type: 'follow', room, control: 2, record: 0 })
-    bea.send({ type: 'follow', room, control: 2, record: 0 })
+    ana.send(followOf(2, 0))
+    bea.send(followOf(2, 0))
     await ana.drain()
     await bea.drain()
     const marker = Buffer.from('presence of a caret in the row Book the ferry').toString('base64')
@@ -176,5 +176,25 @@ describe('relay.db’s migrations', () => {
     expect(() => {
       migrateRelay(other)
     }).toThrow("not a relay's")
+  })
+
+  it('give each row of a file from before the marks a mark of its own, and leave what it holds', () => {
+    const db = new DatabaseSync(':memory:')
+    migrateRelay(db, 4)
+    db.exec(`INSERT INTO rooms (room, owner, node, opened_at, controls, records) VALUES ('trip', 'ana', 'plan', 'then', 2, 3);
+      INSERT INTO control (room, n, records, document, received_at) VALUES ('trip', 1, 0, x'01', 'then'), ('trip', 2, 0, x'02', 'then');
+      INSERT INTO records (room, n, author, device, epoch, envelope, sealed, received_at) VALUES ('trip', 3, 'ana', 'desktop', 0, x'03', x'04', 'then');
+      INSERT INTO checkpoints (room, n, covers, author, device, epoch, envelope, sealed, received_at) VALUES ('trip', 2, 1, 'ana', 'desktop', 0, x'05', x'06', 'then')`)
+    migrateRelay(db)
+    const marks = ['control', 'records', 'checkpoints'].flatMap((table) =>
+      db
+        .prepare(`SELECT mark FROM ${table} ORDER BY n`)
+        .all()
+        .map((row) => String(row['mark'])),
+    )
+    expect(marks).toHaveLength(4)
+    expect(new Set(marks).size).toBe(4)
+    for (const mark of marks) expect(mark).toMatch(/^[0-9a-f]{32}$/)
+    expect(db.prepare('SELECT covers_mark FROM checkpoints').get()).toEqual({ covers_mark: null })
   })
 })

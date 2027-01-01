@@ -37,6 +37,18 @@ CREATE TABLE owner_wraps (
   (db) => {
     db.exec("CREATE INDEX wraps_person ON wraps(recipient, room) WHERE kind = 'person';")
   },
+  // 5: a random mark beside each number, by which a device knows this store from an older copy of it (backlog #2417). Rows that stand get one each.
+  (db) => {
+    db.exec(`
+ALTER TABLE control ADD COLUMN mark TEXT NOT NULL DEFAULT '';
+ALTER TABLE records ADD COLUMN mark TEXT NOT NULL DEFAULT '';
+ALTER TABLE checkpoints ADD COLUMN mark TEXT NOT NULL DEFAULT '';
+ALTER TABLE checkpoints ADD COLUMN covers_mark TEXT;
+UPDATE control SET mark = lower(hex(randomblob(16)));
+UPDATE records SET mark = lower(hex(randomblob(16)));
+UPDATE checkpoints SET mark = lower(hex(randomblob(16)));
+`)
+  },
 ]
 
 /** The version `relay.db` has once every change has run. */
@@ -60,9 +72,9 @@ function step(db: DatabaseSync, next: number, change: (db: DatabaseSync) => void
 /**
  * Brings `db` to `RELAY_DB_VERSION`: an empty file gets the baseline, and a lower version the
  * changes it misses. Throws for a file another program made, which holds tables at version 0,
- * and for a version a newer relay wrote.
+ * and for a version a newer relay wrote. `to` stops at an earlier version, for a test of a file from then.
  */
-export function migrateRelay(db: DatabaseSync): void {
+export function migrateRelay(db: DatabaseSync, to = RELAY_DB_VERSION): void {
   if (versionOf(db) === 0) {
     if (db.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get() !== undefined) throw new Error("The file holds a database that is not a relay's.")
     step(db, BASELINE_VERSION, () => {
@@ -71,7 +83,7 @@ export function migrateRelay(db: DatabaseSync): void {
   }
   const version = versionOf(db)
   if (version > RELAY_DB_VERSION) throw new Error(`relay.db is at version ${version}, which a newer relay wrote. This one reads up to ${RELAY_DB_VERSION}.`)
-  MIGRATIONS.slice(version - BASELINE_VERSION).forEach((change, i) => {
+  MIGRATIONS.slice(version - BASELINE_VERSION, to - BASELINE_VERSION).forEach((change, i) => {
     step(db, version + i + 1, change)
   })
 }

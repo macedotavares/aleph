@@ -52,7 +52,7 @@ function textOf(data: RawData, isBinary: boolean): string | null {
  * a 404. `close` ends every connection; the server and the store stay the caller's to close.
  */
 export function attachRelay(server: Server, { store, clock, log, config, address, instance, wait = timer }: Options): { close: () => Promise<void> } {
-  const ctx: RoomContext = { store, config, clock, rosters: new Map(), ...(instance === undefined ? {} : { instance }) }
+  const ctx: RoomContext = { store, config, clock, rosters: new Map(), wentBack: new Set(), ...(instance === undefined ? {} : { instance }) }
   const sessions = new Set<Session>()
   const send = (socket: WebSocket, message: RelayServerMessage): void => {
     if (socket.readyState !== 1) return

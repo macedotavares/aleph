@@ -4,12 +4,18 @@
 // copy is the same: the three documents, the three windows, the three
 // indexes and the three `shared/` files.
 //
+// A second walk puts the relay back to an older copy of its database in one move of 20 or so
+// (docs/plans/relay-went-back.md): the computers bring it what it lost, and the end is the same.
+//
 // The walk's moves come from its seed, and so does everything the app draws
 // (`withSeededSources`), so a seed makes the same moves at every run. The
 // relay is step 4's over real sockets on this computer, so the order in which
 // records arrive is the network's: a seed that fails names the moves, and the
 // order that failed them may take more than one run to meet again.
 
+import { copyFileSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop, cai, caiLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
@@ -102,8 +108,35 @@ async function breathe(pick: (below: number) => number): Promise<void> {
   if (pick(8) === 0) await new Promise((resolve) => setTimeout(resolve, 1 + pick(12)))
 }
 
-async function walk(seed: number): Promise<void> {
-  const started = await startTestRelay()
+/** A file for a relay, in a folder of its own. */
+function relayFile(): string {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-walk-relay-'))
+  roots.push(root)
+  return join(root, 'relay.db')
+}
+
+/** An operator's moves: the relay's database copied, or the relay started again on the copy made last. What they did, or null for none. */
+function operator(pick: (below: number) => number): () => Promise<string | null> {
+  let copy: string | null = null
+  return async () => {
+    const move = pick(40)
+    if (move > 3 || relay === null) return null
+    if (move > 1 || copy === null) {
+      copy = relayFile()
+      await relay.store.copyTo(copy)
+      return 'the relay is copied'
+    }
+    const { port } = relay
+    await relay.close()
+    const file = relayFile()
+    copyFileSync(copy, file)
+    relay = await startTestRelay({ port, file })
+    return 'the relay goes back to the copy'
+  }
+}
+
+async function walk(seed: number, goesBack = false): Promise<void> {
+  const started = await startTestRelay({ file: relayFile() })
   relay = started
   const make = (name: string, actor: ReturnType<typeof testActor>, text: string): Member => {
     actAs(name)
@@ -140,11 +173,14 @@ async function walk(seed: number): Promise<void> {
   ]
   const pick = chooser(seed)
   const moves: string[] = []
+  const operate = goesBack ? operator(pick) : () => Promise.resolve(null)
   for (let n = 0; n < STEPS; n++) {
     const who = walkers[pick(walkers.length)] ?? walkers[0]
     if (who === undefined) break
     actAs(who.name)
     moves.push(step(who, pick))
+    const operated = await operate()
+    if (operated !== null) moves.push(operated)
     await breathe(pick)
   }
 
@@ -187,6 +223,14 @@ describe('three members of one shared node, walked from a seed', () => {
     'seed %i: 200 steps of typing, erasing, formatting and going offline end with every copy the same',
     async (seed) => {
       await expect(withSeededSources(seed, () => walk(seed))).resolves.toBeUndefined()
+    },
+    120_000,
+  )
+
+  it.each([4, 5, 6, 7, 8, 9])(
+    'seed %i: the same with the relay put back to an older copy now and then',
+    async (seed) => {
+      await expect(withSeededSources(seed, () => walk(seed, true))).resolves.toBeUndefined()
     },
     120_000,
   )

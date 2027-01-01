@@ -253,7 +253,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // And again with migration v83 (docs/plans/private-rows.md, step 2): `private_places`, a shared node's places for nodes
 // this person doesn't have. The corpus holds no shared node, so it is empty, and a kept index migrated to v83 holds
 // what a load builds.
-const RECORDED = { version: 69, digest: '1e863b5094267f90' }
+// And again with migration v84 (#2427): `labels_waiting`, the labels that wait for a rename to rest. No load of the
+// files fills it: a rename's typing and the projection's writes do. So it is empty, and a kept index migrated to v84
+// holds what a load builds.
+const RECORDED = { version: 69, digest: 'e903893d534d429b' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
@@ -282,17 +285,16 @@ const COUNTED_AT_READ = new Set(['day_rows', 'day_rows_pending'])
  * decides, with a minted id.
  */
 function tables(db: Database, known: ReadonlySet<string>, from: number, to: number): Record<string, string[]> {
-  const virtual = new Set(
-    (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'").pluck().all() as string[]),
+  const virtual = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'").pluck().all() as string[])
+  const shadow = (name: string) => [...virtual].some((v) => name.startsWith(`${v}_`))
+  const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all() as string[]).filter(
+    (n) => !virtual.has(n) && !shadow(n) && !COUNTED_AT_READ.has(n),
   )
-  const shadow = (name: string) => [...virtual].some(v => name.startsWith(`${v}_`))
-  const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all() as string[])
-    .filter(n => !virtual.has(n) && !shadow(n) && !COUNTED_AT_READ.has(n))
   const out: Record<string, string[]> = {}
   for (const name of names) {
     const rows = db.prepare(`SELECT * FROM "${name}"`).all() as Array<Record<string, unknown>>
     out[name] = rows
-      .map(row => {
+      .map((row) => {
         const idTime = typeof row['id'] === 'string' ? createdOfId(row['id']) : null
         const minted = typeof row['id'] === 'string' && UUID.test(row['id']) && !known.has(present(row['id'].match(UUID))[0])
         UUID.lastIndex = 0
@@ -301,7 +303,7 @@ function tables(db: Database, known: ReadonlySet<string>, from: number, to: numb
             Object.entries(row).map(([k, v]) => {
               // A graph node's group of places is its id's (EA14d, part 5).
               if (k === 'grp' && minted) return [k, '<its id>']
-              if (typeof v === 'string') return [k, v.replace(UUID, id => (known.has(id) ? id : '<minted>'))]
+              if (typeof v === 'string') return [k, v.replace(UUID, (id) => (known.has(id) ? id : '<minted>'))]
               if (typeof v === 'number' && v === idTime) return [k, '<its id>']
               if (typeof v === 'number' && v >= 1e12) return [k, v >= from && v <= to ? '<now>' : wallClock(v)]
               return [k, v]
@@ -321,7 +323,7 @@ describe('the load version', () => {
     const files = readOrgTexts(folder, listWholeFolder(folder).keys())
     const text = joinFolder(files).text
     const trash = readFileSync(join(corpus, 'trash.org'), 'utf8')
-    const known = new Set([...text.matchAll(UUID), ...trash.matchAll(UUID)].map(m => m[0]))
+    const known = new Set([...text.matchAll(UUID), ...trash.matchAll(UUID)].map((m) => m[0]))
     const dir = mkdtempSync(join(tmpdir(), 'aleph-load-version-'))
     try {
       const db = openDatabase(dir)
@@ -332,7 +334,9 @@ describe('the load version', () => {
         // A load that builds nothing would hold any version.
         expect(present(all['blocks']).length).toBeGreaterThan(50)
         const digest = createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16)
-        const counts = Object.entries(all).filter(([, rows]) => rows.length > 0).map(([t, rows]) => `${t} ${rows.length}`)
+        const counts = Object.entries(all)
+          .filter(([, rows]) => rows.length > 0)
+          .map(([t, rows]) => `${t} ${rows.length}`)
         expect(
           { version: LOAD_VERSION, digest },
           `what a load of corpus/ builds is not what version ${RECORDED.version} recorded: raise LOAD_VERSION in ` +

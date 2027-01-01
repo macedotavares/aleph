@@ -7,7 +7,7 @@
 import { makeEpoch, makeMemberGrant, makeMemberLeave, makeMemberRemoval } from '@aleph/identity'
 import { afterEach, describe, expect, it } from 'vitest'
 import { anaDesktop, bea as beaPerson, beaLaptop, caiLaptop, tripPlan } from './test-support/parties.js'
-import { AT, connect, grantOf, nextId, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
+import { followOf, AT, connect, grantOf, nextId, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
 
 const room = tripPlan.key
 let relay: TestRelay
@@ -42,7 +42,7 @@ describe('a former member who asks to follow', () => {
     const ana = await roomWithBea()
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removalOf(2) })).toMatchObject({ type: 'ack', n: 3 })
     const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 2, record: 1 })
+    bea.send(followOf(2, 1))
     const heard = await bea.drain()
     expect(heard.map((m) => m.type)).toEqual(['control', 'error'])
     expect(heard[0]).toMatchObject({ type: 'control', room, n: 3, control: { purpose: 'member-removal', subject: beaPerson.key } })
@@ -52,13 +52,13 @@ describe('a former member who asks to follow', () => {
   it('is handed their own leave, and nothing the room said of anyone else', async () => {
     const ana = await roomWithBea()
     const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 2, record: 1 })
+    bea.send(followOf(2, 1))
     await bea.next('caught-up')
     const leave = makeMemberLeave({ room, grant: 1, at: AT + 10 * 60_000 }, beaLaptop.seed, beaLaptop.proof)
     expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: leave })).toMatchObject({ type: 'ack', n: 3 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(caiLaptop.person, 'view', 2) })).toMatchObject({ type: 'ack', n: 4 })
     await bea.drain()
-    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    bea.send(followOf(0, 0))
     const heard = await bea.drain()
     expect(heard.map((m) => m.type)).toEqual(['control', 'control', 'error'])
     expect(heard[0]).toMatchObject({ n: 2, control: { purpose: 'member-grant', subject: beaPerson.key } })
@@ -74,7 +74,7 @@ describe('a former member who asks to follow', () => {
     ] as const)
       expect(await ana.ask({ type: 'put-control', id: nextId(), room, control })).toMatchObject({ type: 'ack', n })
     const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    bea.send(followOf(0, 0))
     const heard = await bea.drain()
     expect(heard.map((m) => m.type)).toEqual(['control', 'control', 'control', 'error'])
     expect(heard.slice(0, 3).map((m) => ('n' in m ? m.n : null))).toEqual([2, 4, 5])
@@ -90,9 +90,9 @@ describe('a former member who asks to follow', () => {
     ] as const)
       expect(await ana.ask({ type: 'put-control', id: nextId(), room, control })).toMatchObject({ type: 'ack', n })
     const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    bea.send(followOf(0, 0))
     const heard = await bea.drain()
-    expect(heard.map((m) => ('control' in m ? `${String(m.n)} ${(m.control as { purpose: string }).purpose}` : m.type))).toEqual([
+    expect(heard.map((m) => (m.type === 'control' ? `${String(m.n)} ${(m.control as { purpose: string }).purpose}` : m.type))).toEqual([
       '2 member-grant',
       '3 member-removal',
       '4 member-grant',
@@ -108,14 +108,14 @@ describe('a former member who asks to follow', () => {
     const changes = makeMemberGrant(tripPlan.seed, { person: beaPerson.key, role: 'view', seq: 2, at: AT + 2 * 60_000, changes: 1 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: changes })).toMatchObject({ type: 'ack', n: 3 })
     const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    bea.send(followOf(0, 0))
     await bea.next('caught-up')
     const leave = makeMemberLeave({ room, grant: 1, at: AT + 10 * 60_000 }, beaLaptop.seed, beaLaptop.proof)
     expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: leave })).toMatchObject({ type: 'ack', n: 4 })
     await bea.drain()
-    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    bea.send(followOf(0, 0))
     const heard = await bea.drain()
-    expect(heard.map((m) => ('control' in m ? `${String(m.n)} ${(m.control as { purpose?: string }).purpose ?? 'member-leave'}` : m.type))).toEqual([
+    expect(heard.map((m) => (m.type === 'control' ? `${String(m.n)} ${(m.control as { purpose?: string }).purpose ?? 'member-leave'}` : m.type))).toEqual([
       '2 member-grant',
       '3 member-grant',
       '4 member-leave',
@@ -128,10 +128,10 @@ describe('a former member who asks to follow', () => {
     const ana = await roomWithBea()
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removalOf(2) })).toMatchObject({ type: 'ack', n: 3 })
     const bea = await device(beaLaptop)
-    bea.send({ type: 'follow', room, control: 3, record: 1 })
+    bea.send(followOf(3, 1))
     expect((await bea.drain()).map((m) => m.type)).toEqual(['error'])
     const cai = await device(caiLaptop)
-    cai.send({ type: 'follow', room, control: 0, record: 0 })
+    cai.send(followOf(0, 0))
     // Bea's grant and removal are hers alone: someone the room never named is handed neither.
     expect((await cai.drain()).map((m) => m.type)).toEqual(['error'])
   })

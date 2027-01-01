@@ -44,9 +44,10 @@ import type { InboxSender } from './inbox-sender.js'
 import { choseToLeave, copyIdOf, stayOf } from './kept-copy-id.js'
 import { endedIds, isEnded, markEnded, removeManifest, roomsTaken } from './manifest.js'
 import { membersNow, signedNext, type EndingAction } from './network.js'
+import { knownControls } from './mend.js'
 import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeState, removeNodeFiles, type HeardControl } from './node-store.js'
 import type { LiveNode } from './node.js'
-import { Outbox } from './outbox.js'
+import { endsTime, Outbox } from './outbox.js'
 import type { People } from './people.js'
 import { timer, type RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
@@ -331,7 +332,7 @@ export class Endings {
     }
     const holds = (control: RoomControl): boolean => controlOf(control, state.room, node.host.removals()).ok
     // Read before anything deletes the room's row.
-    const ending = { room: state.room, stay: heldStay(ctx.db, node.id, state.room) ?? node.stay(), controls: state.controls, holds, tell }
+    const ending = { room: state.room, stay: heldStay(ctx.db, node.id, state.room) ?? node.stay(), controls: node.log, holds, tell }
     await this.markStay(ctx, node.id, ending, node.host.actor.person)
     // Asked before the document closes, of what the windows sent before the node was let go.
     let wrote = false
@@ -357,7 +358,7 @@ export class Endings {
     const ownerName = ownerNameIn(node.document, state.owner)
     await node.stop(false)
     removeNodeFiles(node.dir)
-    const done = await this.endHere(ctx, node.id, { room: state.room, stay, controls: state.controls, holds, wrote: null, owner: state.owner, ownerName, tell })
+    const done = await this.endHere(ctx, node.id, { room: state.room, stay, controls: node.log, holds, wrote: null, owner: state.owner, ownerName, tell })
     this.host.unused(state.relay)
     this.host.changed()
     return done
@@ -367,7 +368,8 @@ export class Endings {
   private goneWhole(node: LiveNode, tell: boolean, title: string): void {
     removeNodeFiles(node.dir)
     if (!tell) return
-    const { room, controls, owner } = node.state
+    const { room, owner } = node.state
+    const controls = node.log
     const holds = (control: RoomControl): boolean => controlOf(control, room, node.host.removals()).ok
     const me = node.host.actor.person
     // A node that never landed has no room's row: the stay is read from its log.
@@ -414,8 +416,8 @@ export class Endings {
       done = await this.endHere(ctx, id, {
         room: state.room,
         // Read before anything deletes the room's row; a row gone already leaves the stay the log names.
-        stay: heldStay(ctx.db, id, state.room) ?? stayOf(state.controls, actor.person, holds) ?? 0,
-        controls: state.controls,
+        stay: heldStay(ctx.db, id, state.room) ?? stayOf(knownControls(state), actor.person, holds) ?? 0,
+        controls: knownControls(state),
         holds,
         wrote: () => wroteIn({ state, document, actor }),
         owner: state.owner,
@@ -572,7 +574,9 @@ export class Endings {
     for (const [person, card] of node.document.members()) host.people()?.keepCard(person, card)
     // Kept with the removals: a computer that stops before the lines below ran finishes them at its next start (`finish`).
     const held = hold ? { held: (host.deps().clock ?? Date.now)() + HELD_STOP_MS } : {}
-    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed, stop: { node: id, trash }, ...held })
+    // The endings the room's log holds are kept with them: no computer of the owner's holds that log any more.
+    const said = node.log.flatMap(({ control }) => (endsTime(control) ? [{ control, mark: null }] : []))
+    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed, said, stop: { node: id, trash }, ...held })
     // What the windows typed last reaches the index before the rows are the owner's own.
     await node.stop(true)
     await this.makeOwn(ctx, id, trash, node.dir, hold)
@@ -701,6 +705,19 @@ export class Endings {
   /** Sends what a stop of Aleph left waiting, once a workspace is open. */
   start(): void {
     this.outbox.start()
+    this.outbox.listen()
+  }
+
+  /**
+   * `relay` names this person in `room`. Whether that is news to follow up (`Inbox.granted`): a relay put back to an
+   * older copy of its database says it too of a room they left or stopped sharing since, and is told so again
+   * (docs/plans/relay-went-back.md). A node that is live here asks for its room again, where the relay had refused it.
+   */
+  async named({ room, owner }: { room: PublicKeyHex; owner: PublicKeyHex }, relay: string, me: PublicKeyHex): Promise<boolean> {
+    const live = [...this.host.nodes().values()].find((node) => node.room === room)
+    live?.named()
+    const lost = live === undefined && (await this.outbox.sayAgain(relay, room))
+    return !lost && owner !== me
   }
 
   /** Whether something waits for `relay`. */

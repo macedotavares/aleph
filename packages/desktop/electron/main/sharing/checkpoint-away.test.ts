@@ -19,7 +19,7 @@ import { testActor } from './test-support.js'
 const NODE = '019b5a10-0000-7000-8000-00000000c010'
 const ROW = '019b5a10-0000-7000-8000-00000000c011'
 const CREATED = Date.parse('2026-09-30T12:00:00Z')
-const COVERED = { covers: 12, since: { records: 5000, bytes: 64_000 } }
+const COVERED = { covers: 12, mark: null, since: { records: 5000, bytes: 64_000 } }
 const roots: string[] = []
 const open: SharedDocument[] = []
 

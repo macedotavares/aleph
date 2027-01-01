@@ -48,7 +48,7 @@ function placeHere(node: LiveNode): { place: Place; stay: number | null } | null
   // A node still joining with no row has no held stay yet: its landing records the stay the log names.
   if (held === null && state.stage === 'open') return null
   const holds = (control: RoomControl): boolean => controlOf(control, state.room, host.removals()).ok
-  const now = lastStay(state.controls, host.actor.person, holds)
+  const now = lastStay(node.log, host.actor.person, holds)
   const accepted = roster.members.find((member) => member.person === host.actor.person)?.accepted === true
   return { place: placeOf(held, now, accepted), stay: now.stay }
 }
