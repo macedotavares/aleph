@@ -261,7 +261,7 @@ describe('a rename of a node someone else shared, as its document brings it (#22
     db.prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?').pluck().get(holder) as string
   const textOf = (id: string): string => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
 
-  it('relabels the person’s own mention, trail and values of it, and no row of the node and none of its names', () => {
+  it('relabels the person’s own mention, trail and values of it, and the mention in the node’s row, and none of its names', () => {
     // The Notes' field names the node by its name, so its label follows, stored empty; the Packing's is its own.
     expect([stored(NOTES), stored(PACKING)]).toEqual(['', RENAMED])
     const aliases = db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(TRIP)
@@ -276,10 +276,15 @@ describe('a rename of a node someone else shared, as its document brings it (#22
     expect(writtenLabel(db, valueId(NOTES))).toBe(RENAMED)
     // The Packing's label of its own is the new name now, so it follows from here on.
     expect(stored(PACKING)).toBe('')
-    // The node's row that names it, and the node's other names, are the members' and stay as they were.
-    expect(textOf(FERRY)).toBe(`Book the ferry for ${link('Trip plan')}`)
+    // The node's row that names it reads the new name too: its document holds the mention as the node's id alone,
+    // which each computer labels from its own index (#2420). The node's other names are the members' and stay as they were.
+    expect(textOf(FERRY)).toBe(`Book the ferry for ${link(RENAMED)}`)
     expect(db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(TRIP)).toBe(aliases)
     expect(present(receipt).names).toBeNull()
-    expect(present(receipt).texts.map((t) => t.id)).toEqual([NOTES])
+    expect(
+      present(receipt)
+        .texts.map((t) => t.id)
+        .sort(),
+    ).toEqual([FERRY, NOTES].sort())
   })
 })

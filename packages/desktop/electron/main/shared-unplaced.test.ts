@@ -28,6 +28,7 @@ import { asWindow } from './ipc/graph-changed.js'
 import { renderFiles } from './org-sync/file-scope.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/block-edits.js'
+import { settleLabels } from './services/labels.js'
 import { searchBlocks } from './services/block-search.js'
 import { liveAmong } from './services/library-filing.js'
 import { pinBlock } from './services/favorites.js'
@@ -558,26 +559,56 @@ describe('a node someone else shared, renamed by them (#2281)', () => {
     await until('the node’s file holds the new title', () => fileText(dirs[0], sharedFile(TRIP)).includes(`${RENAMED}\n`))
     for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
   }, 120_000)
+})
 
-  it('changes no row of a shared node and none of the node’s other names, and sends nothing back to Bea', async () => {
-    // Bea's node names itself in one of its rows, and she gave it the other name she then renames it to. A row of
-    // her own links to it too.
-    const mentioning = `Pack the maps for ${TITLED}`
+/**
+ * A mention of the node inside a row of it reads the node's name on each computer: the node's document holds it as
+ * a pill, the node's id alone, which each member's Aleph labels from its own index (`@aleph/shared`'s
+ * `shared-text.ts`). So however the rename arrives, every index relabels it, the files of whoever placed the node
+ * follow, and the document takes no edit for it (#2420).
+ */
+describe('a mention inside a row of a shared node, when the node is renamed (#2420)', () => {
+  const mentioning = `Pack the maps for ${TITLED}`
+  const followed = `Pack the maps for ${RENAMED_LINK}`
+  const aliases = (db: ReturnType<typeof ctxOf>['db']): string | null =>
+    db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(TRIP) as string | null
+
+  /** Bea's node names itself in one of its rows, and has the other name it is renamed to; a row of her own links to it. Ana links to it and places it. */
+  async function mentioned(): Promise<Scene> {
     const top = heading(3, 'Trip plan', TRIP)
     const trip = TRIP_WORKSPACE.replace(top, top.replace(':END:', `:ALIASES: "${RENAMED}"\n:END:`))
       .replace(heading(4, 'Pack the maps', PACK), heading(4, mentioning, PACK))
       .replace(heading(3, 'Notes', NOTES), heading(3, `Notes ${TITLED}`, NOTES))
-    const { desktop, laptop, dirs, b } = await accepted(trip)
-    await until('the laptop holds the node too', () => text(laptop, MAPS) === TEXTS[3] && text(laptop, PACK)?.includes(TRIP) === true)
+    const scene = await accepted(trip)
+    const { desktop, laptop, dirs, b } = scene
+    await until('the laptop holds the node too', () => text(laptop, MAPS) === TEXTS[3] && text(laptop, PACK) === mentioning)
     typeOn(desktop, NOTES, `${OWN} ${TITLED}`)
-    await until('the laptop holds Ana’s link', () => text(laptop, NOTES) === `${OWN} ${TITLED}`)
-    const aliases = (db: ReturnType<typeof ctxOf>['db']): string | null =>
-      db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(TRIP) as string | null
-    const ours = [desktop, laptop].map((one) => ({ pack: text(one, PACK), names: aliases(ctxOf(one).db) }))
-    const beas = { pack: b.text(PACK), names: aliases(b.db) }
-    expect(beas).toEqual({ pack: mentioning, names: JSON.stringify([RENAMED]) })
+    place(desktop)
+    await desktop.service.settle()
+    await until('the desktop’s files hold the node whole', () => folderHoldsNode(dirs[0]))
+    await until('the laptop holds Ana’s link and the place', () => text(laptop, NOTES) === `${OWN} ${TITLED}` && placesOf(laptop, TRIP).includes(NOTES))
+    expect({ pack: b.text(PACK), names: aliases(b.db) }).toEqual({ pack: mentioning, names: JSON.stringify([RENAMED]) })
     for (const one of [desktop, laptop]) await one.service.settle()
     await b.service.settle()
+    return scene
+  }
+
+  /** The mention reads the new name in Ana's two indexes and Bea's, in the node's file Ana's desktop writes, and in Bea's. */
+  async function followsEverywhere({ desktop, laptop, dirs, b }: Scene): Promise<void> {
+    await until('every index relabelled the mention', () => text(desktop, PACK) === followed && text(laptop, PACK) === followed && b.text(PACK) === followed)
+    for (const one of [desktop, laptop]) await one.service.settle()
+    await b.service.settle()
+    desktop.session.flush()
+    for (const one of [desktop, laptop]) expect(text(one, PACK)).toBe(followed)
+    expect(b.text(PACK)).toBe(followed)
+    await until('the desktop wrote the node’s file', () => fileText(dirs[0], sharedFile(TRIP)).includes(followed))
+    expect(b.sharedFile(TRIP)).toContain(followed)
+  }
+
+  it('follows when the rename comes through another member’s document, which takes no edit for it', async () => {
+    const scene = await mentioned()
+    const { desktop, laptop, dirs, b } = scene
+    const ours = [desktop, laptop].map((one) => aliases(ctxOf(one).db))
     const document = present(b.service.peek(TRIP)).document
     const before = document.counters()
 
@@ -586,13 +617,32 @@ describe('a node someone else shared, renamed by them (#2281)', () => {
     await relabelledOnBoth(desktop, laptop, dirs[0])
     // Bea's own row follows her rename, made in her window, as Ana's do.
     await until('Bea’s own link follows', () => b.text(NOTES) === `Notes ${RENAMED_LINK}`)
-    await b.service.settle()
-    // The row of the node that names it, and the node's other names, are as they were, on every computer.
-    expect([desktop, laptop].map((one) => ({ pack: text(one, PACK), names: aliases(ctxOf(one).db) }))).toEqual(ours)
-    expect({ pack: b.text(PACK), names: aliases(b.db) }).toEqual(beas)
-    // Bea's document gained her window's rename and nothing from Ana's computers.
+    await followsEverywhere(scene)
+    // The node's other names are as they were, on every computer.
+    expect([desktop, laptop].map((one) => aliases(ctxOf(one).db))).toEqual(ours)
+    expect(aliases(b.db)).toBe(JSON.stringify([RENAMED]))
+    // Bea's document gained her window's rename and nothing from the relabels.
     const after = document.counters()
     expect([...after].filter(([peer, counter]) => before.get(peer) !== counter).map(([peer]) => peer)).toEqual([window.doc.peerIdStr])
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+
+  it('follows when the rename is made through the title editor on one computer, and the document takes only the rename', async () => {
+    const scene = await mentioned()
+    const { desktop, laptop, dirs, b } = scene
+    const document = present(b.service.peek(TRIP)).document
+    const at = document.point()
+
+    // Ana renames the node on her desktop, as the node page's title editor does: a typing save, then the edit's end.
+    asWindow(1, () => {
+      updateBlock(ctxOf(desktop), TRIP, RENAMED, null, { labels: 'later' })
+      settleLabels(ctxOf(desktop), TRIP)
+    })
+    await until('Bea holds the new title', () => b.text(TRIP) === RENAMED)
+    await relabelledOnBoth(desktop, laptop, dirs[0])
+    await followsEverywhere(scene)
+    // The rename is the one row whose text the document changed.
+    expect(document.changedSince(at)).toEqual([TRIP])
     for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
   }, 120_000)
 })
