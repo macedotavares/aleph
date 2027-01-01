@@ -13,39 +13,16 @@
 // it. So an ending leaves its list, text, fields and trails as they are, naming the node that ended (backlog #2397).
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, newBlockId } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
-import { settleSharedAt } from '../org-sync/shared-blocks.js'
 import type { Ctx } from './context.js'
 import { fileIfOrphaned, fileUnplacedRows, liveAmong, reconcileLibraryFiling } from './library-filing.js'
-import { stripOrgLinks } from './org-links.js'
-import { deleteSteps, IN, reIdSteps, type Progress } from './re-id.js'
-import { settleTrashHeld } from './trash-held.js'
+import { deleteSteps, keepNamed, reIdSteps, sharedRows, type Progress } from './re-id.js'
 
 /** The blocks of the shared node `node`: its own block and every row its file writes. */
 function blocksOf(db: Database, node: string): string[] {
   return statement(db, 'SELECT block_id FROM shared_blocks WHERE node_id = ?', { pluck: true }).all(node) as string[]
-}
-
-/**
- * The rows of every other shared node than `node`, which an ending leaves as they are: the rows its file writes, and
- * those sent to the Trash from a place in it, with what hangs under them, which a restore puts back there. A row filed
- * in the Library is its person's own wherever it stands (docs/plans/network.md, rule 9).
- */
-function rowsOfOthers(db: Database, node: string): string[] {
-  return statement(
-    db,
-    `WITH RECURSIVE theirs(id) AS (
-       SELECT block_id FROM shared_blocks WHERE node_id != @node
-       UNION SELECT p.block_id FROM theirs JOIN placements p ON p.parent_id = theirs.id JOIN trash t ON t.block_id = p.block_id
-        WHERE p.id = (SELECT q.id FROM placements q WHERE q.block_id = p.block_id ORDER BY q.created_at, q.rowid LIMIT 1)
-          AND NOT EXISTS (SELECT 1 FROM placements f WHERE f.block_id = p.block_id AND f.parent_id = @library)
-       UNION SELECT t.block_id FROM theirs JOIN block_properties bp ON bp.block_id = theirs.id
-         JOIN block_property_values v ON v.property_id = bp.id JOIN trash t ON t.block_id = v.ref_block_id AND t.root_id IS NOT NULL)
-     SELECT id FROM theirs`,
-    { pluck: true },
-  ).all({ node, library: LIBRARY_BLOCK_ID }) as string[]
 }
 
 /**
@@ -94,13 +71,13 @@ const FROM_OUTSIDE = `CASE l.source_kind WHEN 'value' THEN EXISTS (
 export function* keepCopySteps(ctx: Ctx, node: string, idOf: (id: string) => string, rows: boolean): Generator<number, void, void> {
   const { db } = ctx
   const blocks = blocksOf(db, node)
-  const map = yield* reIdSteps(ctx, blocks, idOf, () => rowsOfOthers(db, node), {
+  const map = yield* reIdSteps(ctx, blocks, idOf, () => sharedRows(db, node), {
     root: node,
     make: rows,
     // The node's home, and the lists of other shared nodes.
     not: (others) => new Set([SHARED_BLOCK_ID, ...others]),
     drop: (progress) => dropSteps(db, node, blocks, progress),
-    what: 'The kept copy',
+    errors: { named: 'The kept copy left a row naming the shared node.', fewer: 'The kept copy holds fewer rows than the shared node.' },
   })
   fileCopy(ctx, map.get(node) ?? node)
 }
@@ -128,33 +105,8 @@ export function dropSharedNode(ctx: Ctx, node: string): void {
 
 /** The node's rows deleted with what they own and their Trash rows (`deleteSteps`), then its room. */
 function* dropSteps(db: Database, node: string, blocks: readonly string[], progress: Progress): Generator<number, void, void> {
-  keepNamed(db, JSON.stringify(blocks), JSON.stringify(rowsOfOthers(db, node)))
+  keepNamed(db, JSON.stringify(blocks), JSON.stringify(sharedRows(db, node)))
   yield* deleteSteps(db, blocks, progress)
   statement(db, 'DELETE FROM shared_nodes WHERE node_id = ?').run(node)
   statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(node)
-}
-
-/**
- * The fields of another shared node's rows that hold a row of the node as their node, which its delete would empty:
- * each holds the line `[[id:…]]` in a block of its own, as a load reads a value whose node is nowhere
- * (`../org-sync/bare-value-links.ts`). The field still names the node, and reads as any link to one they can't open.
- */
-function keepNamed(db: Database, ids: string, others: string): void {
-  const held = statement(
-    db,
-    `SELECT v.id, v.ref_block_id, bp.block_id, b.created_at FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
-       JOIN blocks b ON b.id = bp.block_id
-      WHERE v.ref_block_id ${IN} AND bp.block_id ${IN}`,
-  )
-    .raw()
-    .all(ids, others) as Array<[string, string, string, number]>
-  for (const [value, ref, holder, at] of held) {
-    const block = newBlockId(at)
-    const line = `[[id:${ref}]]`
-    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(block, line, at, at)
-    statement(db, 'UPDATE block_property_values SET value = ?, ref_block_id = ? WHERE id = ?').run(stripOrgLinks(line), block, value)
-    settleSharedAt(db, block, [holder])
-  }
-  // A field of a row in the Trash: its new block is the Trash's with it.
-  if (held.length > 0) settleTrashHeld(db)
 }

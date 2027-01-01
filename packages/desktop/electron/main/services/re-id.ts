@@ -11,14 +11,21 @@
 // (`ref_block_id`); a row made at it (`made_at`); a trail's two ends; what a Trash entry of theirs keeps of what its
 // going changed; a place or a pin of it, and a row of theirs placed under it (rows they sent to the Trash, clones of
 // their own nodes). Every id the rows take is derived from the old one, a place's and a value's too.
+//
+// Both callers leave the shared nodes' rows as they are (`sharedRows`), and a field there that held a renumbered row
+// keeps naming its old id (`keepNamed`), because what a shared node says reaches everyone in it (backlog #2397).
 
 import type { Database } from 'better-sqlite3'
+import { LIBRARY_BLOCK_ID, newBlockId } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { quoteIdent } from '../db/sql.js'
 import { statement } from '../db/statements.js'
+import { settleSharedAt } from '../org-sync/shared-blocks.js'
 import type { Ctx } from './context.js'
+import { stripOrgLinks } from './org-links.js'
 import { fieldRowId } from './tag-fields.js'
 import { deleteTaken, insertTaken, readTaken, type Row, type TakenRows } from './taken-rows.js'
+import { settleTrashHeld } from './trash-held.js'
 
 /** The rows a slice of the write takes before it may pause. */
 const EVERY = 500
@@ -51,8 +58,10 @@ interface ReIdParts {
   not: (apart: readonly string[]) => ReadonlySet<unknown>
   /** What takes the old rows out, where the caller has more to do than `deleteSteps`. */
   drop?: (progress: Progress) => Generator<number, void, void>
-  /** What the write is called in the errors of its check. */
-  what: string
+  /** Ids the caller knows already, each the old id and its new one: they stand over the ones `idOf` derives. */
+  known?: ReadonlyMap<string, string>
+  /** What the errors of its check say: a row left naming an old id, and fewer rows made than went. */
+  errors: { named: string; fewer: string }
 }
 
 /**
@@ -74,7 +83,7 @@ export function* reIdSteps(
   parts: ReIdParts,
 ): Generator<number, ReadonlyMap<string, string>, void> {
   const { db } = ctx
-  const map = new Map(rows.map((id) => [id, idOf(id)]))
+  const map = new Map(rows.map((id) => [id, parts.known?.get(id) ?? idOf(id)]))
   const ids = JSON.stringify(rows)
   const taken = parts.make ? readTaken(db, parts.root, rows) : null
   const others = apart()
@@ -83,7 +92,8 @@ export function* reIdSteps(
   const around = readAround(db, ids, skipped)
   const fields = pointNotes(db, ids, skipped, rewriterOf(map))
   // Every row made takes an id derived from its old one: a block's, a place's, a field's and a value's.
-  const rewrite = rewriterOf(new Map([...map, ...ownIdsOf([...(taken?.tables ?? []), ['placements', [...around.above, ...around.below]]], map, idOf)]))
+  const own = ownIdsOf([...(taken?.tables ?? []), ['placements', [...around.above, ...around.below]]], map, idOf)
+  const rewrite = rewriterOf(new Map([...map, ...own, ...(parts.known ?? [])]))
   const progress = { done: 0, step: parts.make ? 0.5 : 1 }
   yield* parts.drop?.(progress) ?? deleteSteps(db, rows, progress)
   if (taken !== null) yield* insertSteps(db, taken, parts.not(others), rewrite, progress)
@@ -92,7 +102,7 @@ export function* reIdSteps(
   const holds = statement(db, 'UPDATE block_property_values SET ref_block_id = ? WHERE id = ?')
   for (const [value, ref] of fields) holds.run(map.get(ref) ?? ref, value)
   ctx.requestOrgSync()
-  checkReId(db, ids, JSON.stringify(apart()), parts.make ? [...map.values()] : null, parts.what)
+  checkReId(db, ids, JSON.stringify(apart()), parts.make ? [...map.values()] : null, parts.errors)
   return map
 }
 
@@ -107,6 +117,53 @@ export function* deleteSteps(db: Database, rows: readonly string[], progress: Pr
   statement(db, `DELETE FROM trash WHERE block_id ${IN}`).run(JSON.stringify(rows))
 }
 
+/**
+ * The rows of the shared nodes, which a write of the person's own leaves as they are (backlog #2397): the rows each
+ * node's file writes, and those sent to the Trash from a place in one, with what hangs under them, which a restore
+ * puts back there. A row filed in the Library is its person's own wherever it stands (docs/plans/network.md, rule 9).
+ * `leaveOut` is a node whose rows are left out of the answer: the one the kept copy is made of.
+ */
+export function sharedRows(db: Database, leaveOut: string | null = null): string[] {
+  return statement(
+    db,
+    `WITH RECURSIVE theirs(id) AS (
+       SELECT block_id FROM shared_blocks WHERE node_id IS NOT @node
+       UNION SELECT p.block_id FROM theirs JOIN placements p ON p.parent_id = theirs.id JOIN trash t ON t.block_id = p.block_id
+        WHERE p.id = (SELECT q.id FROM placements q WHERE q.block_id = p.block_id ORDER BY q.created_at, q.rowid LIMIT 1)
+          AND NOT EXISTS (SELECT 1 FROM placements f WHERE f.block_id = p.block_id AND f.parent_id = @library)
+       UNION SELECT t.block_id FROM theirs JOIN block_properties bp ON bp.block_id = theirs.id
+         JOIN block_property_values v ON v.property_id = bp.id JOIN trash t ON t.block_id = v.ref_block_id AND t.root_id IS NOT NULL)
+     SELECT id FROM theirs`,
+    { pluck: true },
+  ).all({ node: leaveOut, library: LIBRARY_BLOCK_ID }) as string[]
+}
+
+/**
+ * The fields of a shared node's rows (`others`, as JSON) that hold one of the blocks `ids` as their node, which the
+ * blocks' delete would empty: each holds the line `[[id:…]]` in a block of its own, as a load reads a value whose
+ * node is nowhere (`../org-sync/bare-value-links.ts`). The field still names the old block, and reads as any link to
+ * one the person can't open.
+ */
+export function keepNamed(db: Database, ids: string, others: string): void {
+  const held = statement(
+    db,
+    `SELECT v.id, v.ref_block_id, bp.block_id, b.created_at FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+       JOIN blocks b ON b.id = bp.block_id
+      WHERE v.ref_block_id ${IN} AND bp.block_id ${IN}`,
+  )
+    .raw()
+    .all(ids, others) as Array<[string, string, string, number]>
+  for (const [value, ref, holder, at] of held) {
+    const block = newBlockId(at)
+    const line = `[[id:${ref}]]`
+    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(block, line, at, at)
+    statement(db, 'UPDATE block_property_values SET value = ?, ref_block_id = ? WHERE id = ?').run(stripOrgLinks(line), block, value)
+    settleSharedAt(db, block, [holder])
+  }
+  // A field of a row in the Trash: its new block is the Trash's with it.
+  if (held.length > 0) settleTrashHeld(db)
+}
+
 /** The tables whose rows have an id of their own beside their block's. */
 const OWN_IDS = new Set(['placements', 'block_properties', 'block_property_values'])
 
@@ -116,7 +173,11 @@ const OWN_IDS = new Set(['placements', 'block_properties', 'block_property_value
  * field's row takes the id its row reads it under after the renumbering (`fieldRowId`), as a load and the
  * workspace's document give it, so it reads alike after a rebuild too.
  */
-function ownIdsOf(tables: ReadonlyArray<readonly [string, Row[]]>, map: ReadonlyMap<string, string>, idOf: (id: string) => string): Array<[string, string]> {
+export function ownIdsOf(
+  tables: ReadonlyArray<readonly [string, Row[]]>,
+  map: ReadonlyMap<string, string>,
+  idOf: (id: string) => string,
+): Array<[string, string]> {
   const out: Array<[string, string]> = []
   for (const [table, rows] of tables) {
     if (!OWN_IDS.has(table)) continue
@@ -239,7 +300,7 @@ function placeAround(db: Database, around: Around, rewrite: Rewrite): void {
 }
 
 /** Throws when a row, a place, or a link or a trail of the person's own still names one of the old blocks, or when the new rows `made` are not all in the index. */
-function checkReId(db: Database, ids: string, others: string, made: readonly string[] | null, what: string): void {
+function checkReId(db: Database, ids: string, others: string, made: readonly string[] | null, errors: ReIdParts['errors']): void {
   const left = statement(
     db,
     `SELECT EXISTS (SELECT 1 FROM blocks WHERE id ${IN}) OR EXISTS (SELECT 1 FROM placements WHERE block_id ${IN})
@@ -248,14 +309,14 @@ function checkReId(db: Database, ids: string, others: string, made: readonly str
          OR EXISTS (SELECT 1 FROM block_trails WHERE (from_id ${IN} OR to_id ${IN}) AND block_id NOT ${IN})`,
     { pluck: true },
   ).get(ids, ids, ids, ids, others, others, ids, ids, others)
-  if (left === 1) throw new Error(`${what} left a row naming the shared node.`)
+  if (left === 1) throw new Error(errors.named)
   if (made === null) return
   const count = statement(db, `SELECT COUNT(*) FROM blocks WHERE id ${IN}`, { pluck: true }).get(JSON.stringify(made)) as number
-  if (count !== made.length) throw new Error(`${what} holds fewer rows than the shared node.`)
+  if (count !== made.length) throw new Error(errors.fewer)
 }
 
 /** How the ids of the renumbered blocks are rewritten: a whole id, a text that holds ids, and a row read from the index. */
-interface Rewrite {
+export interface Rewrite {
   id: (id: string) => string
   text: (text: string) => string
   row: (row: Row) => Row
@@ -285,7 +346,7 @@ const ID_COLUMNS = new Set([
  * it that isn't UUID-shaped is swapped where a text holds it exactly as a link's target or a JSON string, and
  * where a column holding an id holds it whole, so a word of the same letters in a row's text stays as it is.
  */
-function rewriterOf(map: ReadonlyMap<string, string>): Rewrite {
+export function rewriterOf(map: ReadonlyMap<string, string>): Rewrite {
   const others = [...map.keys()].filter((id) => !WHOLE_UUID.test(id))
   const escaped = others.map((id) => id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')
   const exact = others.length === 0 ? null : new RegExp(`(?<=\\[\\[(?:id|ref):|")(?:${escaped})(?=\\]|")`, 'gu')

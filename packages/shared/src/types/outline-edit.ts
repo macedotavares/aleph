@@ -11,6 +11,7 @@ import type { RowFacts } from './row-facts.js'
 import type { SearchQuery } from './search.js'
 import type { SetFieldReceipt, SetFieldRequest } from './selection-writes.js'
 import type { TaskFieldSnapshot } from './task-fields.js'
+import type { RelinkedFromTrash, TrashValueFrom } from './trash.js'
 
 /**
  * What a rename's relabel changed (docs/plans/clones-pills-links.md, item 7),
@@ -64,6 +65,11 @@ export interface TakenOut {
   others: Array<readonly [string, string]>
   /** A wrapper the move left empty and turned into its node's clone, as a plain move's receipt names it. */
   unwrapped: Unwrapped | null
+  /**
+   * The places of the old rows under a row left in the node, which no new row takes: a restored row's place under
+   * its parent in the Trash. The take-back puts them back as they were.
+   */
+  dropped?: Placement[]
 }
 
 /** A placement moved, from where the window found it to where it goes. */
@@ -346,6 +352,16 @@ export interface RestoredBlock {
   joinedInto: string | null
   /** The row's place in its shared node was gone, so it came back under ids of its own. */
   takenOut?: TakenOut
+}
+
+/**
+ * What the Trash's Restore did: a tag's join, the links it put back, and the row and field a value's entry came from.
+ * It lives beside `RestoredBlock`, whose take-out it carries too, since `trash.ts` importing this file would close a
+ * cycle of imports through `block.ts`.
+ */
+export interface RestoredFromTrash extends RestoredBlock {
+  relinked: RelinkedFromTrash | null
+  from: TrashValueFrom | null
 }
 
 /**

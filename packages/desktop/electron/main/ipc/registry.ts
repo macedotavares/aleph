@@ -34,6 +34,7 @@ import {
   isSharedVersionId,
   type SetFieldRequest,
   type TagTextBy,
+  type TakenOut,
   type TrashValueFrom,
 } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
@@ -59,6 +60,7 @@ import * as mentionLinks from '../services/mention-links.js'
 import * as dayRows from '../services/day-rows.js'
 import * as takeAway from '../services/take-away.js'
 import * as trashRelink from '../services/trash-relink.js'
+import * as takenOut from '../services/taken-out.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as clones from '../services/clones.js'
@@ -446,6 +448,8 @@ const UNCHECKED: Record<string, Handler> = {
         ...(typeof x['unfill'] === 'string' ? { unfill: x['unfill'] } : {}),
       },
       x['asRecorded'] === true,
+      // An undo's move back of a row a take-out gave new ids (docs/plans/moved-out-row.md).
+      a<TakenOut | undefined>(x, 'takeBack'),
     ),
   remove_placement: (c, x) => {
     placementEdits.removePlacement(c, a(x, 'placementId'))
@@ -498,8 +502,11 @@ const UNCHECKED: Record<string, Handler> = {
   get_pinned_blocks: (c) => favorites.getPinnedBlocks(c),
 
   // --- trash ----------------------------------------------------------------
+  // With `takeBack`, the undo of a restore that took a row out of a shared node: its old id goes back to the Trash.
   trash_block: (c, x) => {
-    trash.trashBlock(c, a(x, 'blockId'))
+    takenOut.withTakeBack(c, a(x, 'takeBack'), a(x, 'blockId'), (blockId) => {
+      trash.trashBlock(c, blockId)
+    })
   },
   // From the trash, or made again from what an undo took away (take-away.ts).
   restore_block: (c, x) => takeAway.bringBack(c, a(x, 'blockId')),
@@ -507,10 +514,12 @@ const UNCHECKED: Record<string, Handler> = {
   // made plain, and its undo (docs/plans/restore-puts-links-back.md).
   restore_from_trash: (c, x) => trashRelink.restoreFromTrash(c, a(x, 'blockId')),
   unrestore_from_trash: (c, x) => {
-    trashRelink.unrestoreFromTrash(c, {
-      blockId: a(x, 'blockId'),
-      relinked: a<RelinkedFromTrash | null | undefined>(x, 'relinked') ?? null,
-      from: a<TrashValueFrom | null | undefined>(x, 'from') ?? null,
+    takenOut.withTakeBack(c, a(x, 'takeBack'), a(x, 'blockId'), (blockId) => {
+      trashRelink.unrestoreFromTrash(c, {
+        blockId,
+        relinked: a<RelinkedFromTrash | null | undefined>(x, 'relinked') ?? null,
+        from: a<TrashValueFrom | null | undefined>(x, 'from') ?? null,
+      })
     })
   },
   take_away_made: (c, x) => {
