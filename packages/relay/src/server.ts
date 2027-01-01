@@ -10,6 +10,7 @@ import type { RelayInstance, RoomContext } from './rooms.js'
 import { startSession, type Hub, type Line, type Session } from './session.js'
 import type { RelayStore } from './store.js'
 
+export { answerBackUps, askForBackUp, copyDatabase, copyOf } from './backup.js'
 export { readStandalone, relayAddressOf, relayConfigOf, type RelayConfig } from './config.js'
 export { workspaceHolding } from './data-folder.js'
 export type { RelayInstance } from './rooms.js'

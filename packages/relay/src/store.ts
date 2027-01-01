@@ -8,6 +8,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
 import type { PublicKeyHex } from '@aleph/shared'
+import { copyDatabase } from './backup.js'
 import { workspaceHolding } from './data-folder.js'
 import { migrateRelay } from './db/migrations/index.js'
 
@@ -277,6 +278,8 @@ export function openRelayStore(file: string) {
     },
     /** The names of the tables, for the test that presence is kept in none. */
     tables: () => (rowsOf(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")) as Array<{ name: string }>).map((row) => row.name),
+    /** Copies the database to `to` while the relay goes on reading and writing (`backup.ts`). */
+    copyTo: (to: string) => copyDatabase(db, to),
     close(): void {
       db.close()
     },
