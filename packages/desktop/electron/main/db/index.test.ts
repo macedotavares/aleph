@@ -20,6 +20,7 @@ import { v80 } from './migrations/v80.js'
 import { v81 } from './migrations/v81.js'
 import { v82 } from './migrations/v82.js'
 import { v83 } from './migrations/v83.js'
+import { v84 } from './migrations/v84.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -326,6 +327,28 @@ describe('v83, the private places', () => {
       expect(db.prepare('SELECT parent_id, position FROM private_places ORDER BY parent_id').all()).toEqual([
         { parent_id: 'pack', position: 'a0' },
         { parent_id: 'trip', position: 'a1' },
+      ])
+      db.close()
+    })
+  })
+})
+
+// The labels that wait for a rename to end (#2427): v84 makes the table, one wait a block, of one of the two scopes.
+describe('v84, the labels that wait for a rename to end', () => {
+  it('makes the table empty, and keeps one wait a block, in scope `all` or `own`', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE labels_waiting')
+      db.transaction(() => {
+        v84(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM labels_waiting').pluck().get()).toBe(0)
+      const wait = db.prepare('INSERT OR REPLACE INTO labels_waiting (id, from_text, scope, up_to) VALUES (?, ?, ?, ?)')
+      wait.run('b1', 'Trip plan', 'all', null)
+      wait.run('b1', 'Trip plan', 'own', 'Trip plan, May')
+      expect(() => wait.run('b2', 'Trip plan', 'everyone', null)).toThrow(/CHECK constraint/)
+      expect(db.prepare('SELECT id, from_text, scope, up_to FROM labels_waiting').all()).toEqual([
+        { id: 'b1', from_text: 'Trip plan', scope: 'own', up_to: 'Trip plan, May' },
       ])
       db.close()
     })
