@@ -291,6 +291,14 @@ describe('other writes', () => {
     expect(ran).toEqual([])
   })
 
+  // docs/plans/moved-out-row.md: a row whose place in its shared node is gone comes back under ids of its own.
+  it('a row restored under ids of its own keeps the take-out in its step, for its undo', async () => {
+    const takenOut = { node: 'trip', root: ['b', 'b2'], place: ['p', 'p2'], blocks: [['b', 'b2']], places: [['p', 'p2']], others: [], unwrapped: null }
+    answers('restoreFromTrash', { joinedInto: null, relinked: null, from: null, takenOut })
+    await service.restoreFromTrash('b')
+    expect(last()).toEqual([{ kind: 'restoreFromTrash', blockId: 'b', takenOut }, 'b'])
+  })
+
   it('a paste records its receipt only when a row landed; a Duplicate always does', async () => {
     answers('pasteRows', { rows: [{ blockId: 'r' }], receipt: 'receipt' })
     answers('duplicateRows', { rows: [], receipt: 'copy' })

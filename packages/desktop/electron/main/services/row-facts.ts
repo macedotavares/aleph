@@ -14,6 +14,7 @@ import { CODE_KIND, FORMULA_KIND, repeatOrgDates, type KeptFormula, type RowFact
 import type { Ctx } from './context.js'
 import { placesAt, type PlaceCount } from './clone-rule.js'
 import { statement } from '../db/statements.js'
+import { anyPrivate, privateCountSql } from './private-places.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { schemaList } from './views.js'
 import { listRows } from './list-rows.js'
@@ -206,27 +207,38 @@ export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, strin
  * the blocks with dates a row's read doesn't bring (`dated`): a planning
  * line, or a repeat done.
  */
+type OriginFacts = Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published' | 'privates'>
+
 /**
  * Where each block came from, where it has any of it: its origin, the app
  * that changed it since your last edit (F6), and the place it was made in
  * (docs/plans/where-made.md). And the instance it is published on, when its
- * drawer names a domain (docs/plans/n4-publish.md, 4.3).
+ * drawer names a domain (docs/plans/n4-publish.md, 4.3). And the private
+ * nodes its list keeps a place for (docs/plans/private-rows.md), counted in
+ * the same read, which names the shared tables only where the index holds one.
  */
-function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published'>> {
-  const out = new Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published'>>()
+const originSql = (privates: string): string =>
+  `SELECT id, origin, changed_by, made_at, published, ${privates} AS privates FROM blocks
+      WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL OR made_at IS NOT NULL OR published IS NOT NULL OR privates > 0)`
+
+const ORIGINS = originSql('0')
+const ORIGINS_AND_PRIVATES = originSql(privateCountSql('blocks.id'))
+
+function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, OriginFacts> {
+  const out = new Map<string, OriginFacts>()
   if (blockIds.length === 0) return out
-  for (const [id, origin, changedBy, madeAt, marked] of statement(
+  for (const [id, origin, changedBy, madeAt, marked, privates] of statement(
     ctx.db,
-    `SELECT id, origin, changed_by, made_at, published FROM blocks
-      WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL OR made_at IS NOT NULL OR published IS NOT NULL)`,
+    anyPrivate(ctx.db) ? ORIGINS_AND_PRIVATES : ORIGINS,
     { raw: true },
-  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, string | null, string | null]>) {
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, string | null, string | null, number]>) {
     const published = publishedDomain(marked)
     out.set(id, {
       ...(origin !== null && origin !== '' ? { origin } : {}),
       ...(changedBy !== null && changedBy !== '' ? { changedBy } : {}),
       ...(madeAt !== null ? { madeAt } : {}),
       ...(published !== null ? { published } : {}),
+      ...(privates > 0 ? { privates } : {}),
     })
   }
   return out

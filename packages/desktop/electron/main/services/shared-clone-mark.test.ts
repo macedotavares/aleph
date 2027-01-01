@@ -41,6 +41,7 @@ import { updateBlock } from './block-edits.js'
 import { getPlaceCount } from './block-reads.js'
 import { getChildren } from './child-rows.js'
 import { batchPlaceCounts } from './clone-rule.js'
+import { runTool } from './connection-tools.js'
 import { isClonePlacement, isListedClonePlacement, linkRowCloneOf, otherPlaces } from './complete-rows.js'
 import type { Ctx } from './context.js'
 import { createPlacement, removePlacement } from './placement-edits.js'
@@ -169,6 +170,13 @@ describe('a node with one place of the person’s, and one in a node someone els
     const row = rowOf(PACKING, BAGS)
     expect([row.isClone, row.facts?.places, isClonePlacement(ctx, row.placement.id)]).toEqual([true, 2, true])
     expect(linkRowCloneOf(ctx, LINKED, STOVE)).toBe(STOVE)
+  })
+
+  it('tells a connection the places the person sees', async () => {
+    const places = async (): Promise<number> => (JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id: PACKING })).text) as { places: number }).places
+    expect(await places()).toBe(1)
+    place()
+    expect(await places()).toBe(2)
   })
 
   it('draws a link alone on a row as a link while the node’s one other place is out of the person’s outline', () => {

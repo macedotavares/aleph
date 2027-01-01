@@ -28,13 +28,14 @@
 import { checkSignedProfile, makeMemberRemoval } from '@aleph/identity'
 import { plainInline, type NetworkAnswer, type NetworkFailure, type PublicKeyHex, type RoomControl, type SharedEnding } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { endStay, heldStay, holdStay, roomFromStays, sharedRoomOf, stayEnding, type SharedRoom } from '../db/shared-rows.js'
+import { endStay, heldStay, holdStay, roomFromStays, sharedRoomOf, stayEnding, takenOutTrash, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { existingBlocks } from '../services/block-reads.js'
 import type { Ctx } from '../services/context.js'
 import { dropSharedNode, keepCopySteps, keptByIndex } from '../services/kept-copy.js'
 import { moveHomeFromShared } from '../services/shared-home.js'
 import { trashBlock } from '../services/trash.js'
+import { deleteForGood } from '../services/trash-view.js'
 import { asSharing } from '../services/shared-guard.js'
 import { addNotice, dropNotice, readNotices } from './ended-notices.js'
 import { controlOf } from './envelope.js'
@@ -241,10 +242,28 @@ export class Endings {
     return null
   }
 
-  /** What a settle does of the endings: the copies a mark waits on finished (`finishEnded`), then the nodes another computer made its owner's own let go (`letGo`). */
+  /**
+   * What a settle does of the endings: the rows the person moved out of a node on another computer taken out of the
+   * Trash (`dropTakenOut`), the copies a mark waits on finished (`finishEnded`), then the nodes another computer made
+   * its owner's own let go (`letGo`).
+   */
   async settle(ctx: Ctx): Promise<void> {
+    await this.dropTakenOut(ctx)
     await this.finishEnded(ctx)
     await this.letGo(ctx)
+  }
+
+  /**
+   * The rows a mark in `shared_taken_out` names that this index holds in the Trash at their root, deleted for good
+   * with the rows held under them (docs/plans/moved-out-row.md, 6.6): the node's document dropped such a row before
+   * the workspace's document brought the mark, and the node's applier sent it to the Trash, here or on another of the
+   * person's computers, whose log brought the Trash entry. A workspace with none reads one statement.
+   */
+  private async dropTakenOut(ctx: Ctx): Promise<void> {
+    if (takenOutTrash(ctx.db).length === 0) return
+    await this.write(ctx, () => {
+      deleteForGood(ctx, takenOutTrash(ctx.db))
+    })
   }
 
   /**

@@ -18,6 +18,12 @@ export interface RowFacts {
   /** Its rows that are tasks, and the done ones among them: the count the row draws ("2/5"). */
   tasks: { done: number; total: number }
   /**
+   * How many private nodes its list in a shared node keeps a place for
+   * (docs/plans/private-rows.md), which `children` leaves out. Present only
+   * above zero: its bullet opens on them.
+   */
+  privates?: number
+  /**
    * Its fields, for its bullet: `held` when one holds a value, `shown` when
    * it has fields and none holds one (a tag's empty fields), `none`.
    */

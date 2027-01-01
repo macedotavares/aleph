@@ -13,7 +13,7 @@
 // `list-window.test.ts` holds every window to the same slice of the whole
 // read, over the writer's random walk.
 
-import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type HeldRows, type HeldRun, type ListAt, type ListPlacing, type ListWindow, present, viewPlaces, withHeldRows } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type HeldRows, type HeldRun, type ListAt, type ListPlacing, type ListWindow, present, type PrivateRowPlace, viewPlaces, withHeldRows } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import type { Ctx, KeptOrder } from './context.js'
 import { statement } from '../db/statements.js'
@@ -23,6 +23,7 @@ import { childRowsIn, countChildRows, countChildRowsUpTo, type ChildRowsWindow }
 import { keptWithHeld, placingOf, positionsAround, runsIn, shownWithHeld } from './list-held.js'
 import { blocksAhead, countsHeadings, placeHeadings } from './list-headings.js'
 import { finishRows } from './complete-rows.js'
+import { anyPrivate, privateUnder } from './private-places.js'
 import { attachRowFacts } from './row-facts.js'
 import { attachViews, getBlockView, placeInView, placeWindowInView, viewExtras } from './views.js'
 
@@ -64,11 +65,13 @@ export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRe
 
 /** Several lists' windows, cut from the index as it is now: an order not kept is sorted here. */
 export function readChildrenWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[], held: readonly HeldRows[] = []): ListWindow[] {
-  return reads.map((read) => readChildrenWindow(ctx, read, held))
+  // Asked once a call, so a workspace that shares nothing pays one tiny read for all its lists.
+  const privates = anyPrivate(ctx.db)
+  return reads.map((read) => readChildrenWindow(ctx, read, held, privates))
 }
 
 /** A window of a node's rows, in the order its list shows them, with the list's length. */
-export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead, held: readonly HeldRows[] = []): ListWindow {
+export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead, held: readonly HeldRows[] = [], anyPrivates = anyPrivate(ctx.db)): ListWindow {
   const { db } = ctx
   const { parentId } = read
   const count = Math.max(0, Math.floor(read.count))
@@ -79,6 +82,7 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead, held: rea
   const filter = filterScope(ctx, filtered)
   const placing = placingOf(view, ordered, filter)
   const runs = runsIn(held, parentId, placing)
+  const privates = anyPrivates ? privatesShown(ordered, filtered) : null
   const shows = library === null ? undefined : (block: string) => library.shows(block)
   const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, present(parentId), view, orphansOnly(read), shows) ?? null) : null
   if (kept !== null) {
@@ -86,7 +90,7 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead, held: rea
     const window = fromKept(ctx, present(parentId), present(view), order, { at: read.at, count })
     finishWindow(ctx, parentId, window.rows)
     if (countsHeadings(view)) placeHeadings(ctx, window.rows, () => order.blocks(groupStartOf(order, view, window.start), window.start))
-    return answered(ctx, read, window, placing)
+    return withPrivates(ctx, read, answered(ctx, read, window, placing), privates)
   }
   const base = onlyIds(ctx, read, library, shows)
   const shownIn = filter === null ? null : shownWithHeld(ctx, filter, held)
@@ -96,7 +100,58 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead, held: rea
   finishWindow(ctx, parentId, window.rows)
   countShown(window.rows, shownIn)
   if (countsHeadings(view)) placeHeadings(ctx, window.rows, window.before, shownIn)
-  return answered(ctx, read, window, placing)
+  return withPrivates(ctx, read, answered(ctx, read, window, placing), privates)
+}
+
+/** How a list shows the private places it keeps: among its rows, after the last where a view orders it, or none under a filter. */
+type PrivatesShown = 'placed' | 'last' | 'none'
+
+function privatesShown(ordered: boolean, filtered: string | null): PrivatesShown {
+  if (filtered !== null) return 'none'
+  return ordered ? 'last' : 'placed'
+}
+
+/**
+ * An answered window with its list's private places (`ListWindow.privates`,
+ * docs/plans/private-rows.md): each goes with the row it follows, so a list
+ * held in part draws it beside that row whatever else it holds. Their
+ * positions join `hidden`, shown or not, so a row made in the window takes
+ * none of them: in a list a view orders, all of them.
+ */
+function withPrivates(ctx: Ctx, read: ChildrenWindowRead, window: ListWindow, shown: PrivatesShown | null): ListWindow {
+  if (shown === null || read.parentId === null) return window
+  const all = privateUnder(ctx.db, read.parentId).map((p) => ({ id: p.block_id, position: p.position }))
+  const { start, rows, length } = window
+  if (all.length === 0 || (rows.length === 0 && length > 0)) return window
+  const ends = start + rows.length >= length
+  const beside = shown === 'last' ? all : besideRows(ctx, read.parentId, window, all)
+  const privates = shown === 'none' || (shown === 'last' && !ends) ? [] : beside
+  const hidden = [...new Set([...(window.hidden ?? []), ...beside.map((p) => p.position)])].sort()
+  return { ...window, hidden, ...(privates.length === 0 ? {} : { privates }) }
+}
+
+/** The position of the next row a list shows past `position`, under a parent: where the private places beside the row there end. */
+function nextPosition(ctx: Ctx, parentId: string, position: string): string | null {
+  const next = statement(
+    ctx.db,
+    `SELECT p.position FROM placements p JOIN blocks b ON b.id = p.block_id
+      WHERE p.parent_id = ? AND p.position > ? AND p.block_id NOT IN (SELECT block_id FROM trash)
+        AND (b.task_state IS NOT 'done' OR NOT EXISTS (SELECT 1 FROM block_views v WHERE v.block_id = p.parent_id AND v.hide_done = 1))
+      ORDER BY p.position LIMIT 1`,
+    { pluck: true },
+  ).get(parentId, position) as string | undefined
+  return next ?? null
+}
+
+/** Those of `all` that follow a row of the window, up to the list's next row, and those ahead of its first where it starts the list. */
+function besideRows(ctx: Ctx, parentId: string, { start, rows, length }: ListWindow, all: PrivateRowPlace[]): PrivateRowPlace[] {
+  const first = rows[0]
+  const last = rows[rows.length - 1]
+  const from = start === 0 || first === undefined ? all : all.filter((p) => p.position >= first.placement.position)
+  if (last === undefined || start + rows.length >= length) return from
+  if (!from.some((p) => p.position >= last.placement.position)) return from
+  const next = nextPosition(ctx, parentId, last.placement.position)
+  return next === null ? from : from.filter((p) => p.position < next)
 }
 
 /** A window as it is answered: what places the list's rows, and the positions beside them in the file where a view orders it. */
@@ -113,10 +168,14 @@ function groupStartOf(kept: KeptOrder, view: BlockView | null, start: number): n
   return view?.groupPropertyId == null ? 0 : kept.groupStart(start)
 }
 
-/** A row's count is of its rows the filter shows: its bullet says what opening it shows. */
+/** A row's count is of its rows the filter shows, which are never private nodes: its bullet says what opening it shows. */
 function countShown(rows: BlockWithPlacement[], shownIn: ReadonlyMap<string, readonly string[]> | null): void {
   if (shownIn === null) return
-  for (const row of rows) if (row.facts !== undefined) row.facts = { ...row.facts, children: shownIn.get(row.block.id)?.length ?? 0 }
+  for (const row of rows) {
+    if (row.facts === undefined) continue
+    const { privates: _left, ...facts } = row.facts
+    row.facts = { ...facts, children: shownIn.get(row.block.id)?.length ?? 0 }
+  }
 }
 
 /**

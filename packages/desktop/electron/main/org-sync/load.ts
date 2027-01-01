@@ -67,7 +67,7 @@ import { quoteIdent } from '../db/sql.js'
 import { keepBareValueAsText } from './bare-value-links.js'
 import { keepEntryOrder } from './place-order.js'
 import { amongIds, amongParam } from './among.js'
-import { fillSharedBlocks } from './shared-blocks.js'
+import { settleSharedAtLoad } from './private-lines.js'
 
 export interface LoadOptions {
   /**
@@ -226,7 +226,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
       'tag_tasks',
       'tag_clippings',
       'tag_children',
-      'tag_text_formulas', 'built_rows', 'builds_owed',
+      'tag_text_formulas', 'built_rows', 'builds_owed', 'private_places',
       'placements',
       'blocks',
       'org_preamble',
@@ -1347,7 +1347,7 @@ function runRepairPasses(
   //      sync after this load writes it to the file. Idempotent: a tag with
   //      a colour keeps it.
   ensureTagColors(db)
-  fillSharedBlocks(db) // 3c: before 4, which copies no row into a shared node, and 5, which makes no node for a link one holds (./shared-blocks.ts)
+  settleSharedAtLoad(db) // 3c: before 4, which copies no row into a shared node, and 5, which makes no node for a link one holds (./private-lines.ts)
   // 4. Broadcast each tag's template. Catches drift from direct org edits and
   //    brings blocks tagged before the template existed up to date.
   //    A tag no block carries still broadcasts when a tag that extends it
@@ -1414,7 +1414,7 @@ function runRepairPasses(
 
   // 16. What the trash holds, after the places the passes changed (EA4).
   settleTrashHeld(db)
-  fillSharedBlocks(db) // 17: again, as the passes left the places
+  settleSharedAtLoad(db) // 17: again, as the passes left the places
 }
 
 /** `:MADE_AT:`'s place, from its link (`[[id:…]]`, labelled or not), or null. */

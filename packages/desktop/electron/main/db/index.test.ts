@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
-import { setSharedRoom, type SharedRoom } from './shared-rows.js'
+import { isTakenOut, markTakenOut, setSharedRoom, takenOutTrash, unmarkTakenOut, type SharedRoom } from './shared-rows.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
 import { v74 } from './migrations/v74.js'
@@ -18,6 +18,8 @@ import { v78 } from './migrations/v78.js'
 import { v79 } from './migrations/v79.js'
 import { v80 } from './migrations/v80.js'
 import { v81 } from './migrations/v81.js'
+import { v82 } from './migrations/v82.js'
+import { v83 } from './migrations/v83.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -250,6 +252,80 @@ describe('v81, the stays a person holds and those that ended', () => {
       expect(db.prepare('SELECT stay, by_choice FROM shared_stays_ended ORDER BY stay').all()).toEqual([
         { stay: 1, by_choice: 1 },
         { stay: 3, by_choice: 0 },
+      ])
+      db.close()
+    })
+  })
+})
+
+// The rows a person moved out of a shared node (docs/plans/moved-out-row.md, step 2): v82 makes the table, keyed by the
+// node and the moved row's old id.
+describe('v82, the rows moved out of a shared node', () => {
+  it('makes the table empty', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_taken_out')
+      db.transaction(() => {
+        v82(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM shared_taken_out').pluck().get()).toBe(0)
+      db.close()
+    })
+  })
+
+  it('keeps one mark for each node and row, says which node it names, names those the Trash holds at their root, and takes one away', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      markTakenOut(db, 'n1', 'ferry', 1)
+      markTakenOut(db, 'n1', 'ferry', 2)
+      markTakenOut(db, 'n1', 'maps', 3)
+      markTakenOut(db, 'n2', 'pack', 4)
+      expect(db.prepare('SELECT node_id, block_id, taken_at FROM shared_taken_out ORDER BY node_id, block_id').all()).toEqual([
+        { node_id: 'n1', block_id: 'ferry', taken_at: 2 },
+        { node_id: 'n1', block_id: 'maps', taken_at: 3 },
+        { node_id: 'n2', block_id: 'pack', taken_at: 4 },
+      ])
+      // A mark is read by its node and its row: the pack is marked for the second node alone.
+      expect([isTakenOut(db, 'n1', 'ferry'), isTakenOut(db, 'n2', 'pack'), isTakenOut(db, 'n1', 'pack'), isTakenOut(db, 'n1', 'call')]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ])
+      // The ferry is in the Trash at its root, the maps are held under it, and the pack isn't there.
+      const trash = db.prepare('INSERT INTO trash (block_id, trashed_at, root_id) VALUES (?, 0, ?)')
+      trash.run('ferry', null)
+      trash.run('maps', 'ferry')
+      expect(takenOutTrash(db)).toEqual(['ferry'])
+      unmarkTakenOut(db, 'n1', 'ferry')
+      expect([isTakenOut(db, 'n1', 'ferry'), isTakenOut(db, 'n1', 'maps')]).toEqual([false, true])
+      expect(takenOutTrash(db)).toEqual([])
+      db.close()
+    })
+  })
+})
+
+// The places a shared node keeps for nodes this person doesn't have (docs/plans/private-rows.md, step 2): v83 makes the
+// table, one row for each parent and node, with an index by position and one by node.
+describe('v83, the private places', () => {
+  it('makes the table empty, with its two indexes, and keeps one place for each parent and node', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE private_places')
+      db.transaction(() => {
+        v83(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM private_places').pluck().get()).toBe(0)
+      expect(
+        db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'private_places' AND sql IS NOT NULL ORDER BY name").pluck().all(),
+      ).toEqual(['idx_private_places_block', 'idx_private_places_position'])
+      const put = db.prepare('INSERT OR REPLACE INTO private_places (parent_id, block_id, position) VALUES (?, ?, ?)')
+      put.run('trip', 'camping', 'a0')
+      put.run('trip', 'camping', 'a1')
+      put.run('pack', 'camping', 'a0')
+      expect(db.prepare('SELECT parent_id, position FROM private_places ORDER BY parent_id').all()).toEqual([
+        { parent_id: 'pack', position: 'a0' },
+        { parent_id: 'trip', position: 'a1' },
       ])
       db.close()
     })

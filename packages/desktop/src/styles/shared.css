@@ -186,6 +186,15 @@
   border-bottom-color: var(--ink-ghost);
 }
 
+/* A node a shared list keeps a place for and this person doesn't have: a row
+   in the ink a mention of one takes, beside a bullet at rest, with nothing
+   to press. Every state changes at once (motion rule 1). */
+.private-row-text {
+  color: var(--ink-muted);
+  cursor: default;
+  user-select: none;
+}
+
 /* A mention of a day of another year that this Calendar may not have made:
    the year after the day, as `lib/day-years.ts` draws it for one it has. */
 .inline-link[data-year]::after {

@@ -5,6 +5,7 @@ import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-w
 import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
 import { applyEndSharing } from './end-sharing-step.js'
 import { applySharedText } from './shared-text-step.js'
+import { afterDelete, afterReplay, undoMoveOp } from './taken-out-step.js'
 
 type Dir = 'undo' | 'redo'
 type Rebase = (blockId: string, content: string) => void
@@ -76,6 +77,11 @@ async function kindAndTextAgain(svc: LocalDataService, cmd: UpdateCmd, dir: Dir)
   if (dir === 'redo') cmd.labels = textOpLabels(answer.receipts[0])
 }
 
+/** An optional last argument, sent only when there is one: a take-out's take-back (docs/plans/moved-out-row.md). */
+function lastArg<T>(value: T | undefined): [] | [T] {
+  return value === undefined ? [] : [value]
+}
+
 /** A value as a call that may have no result reads it, where the types promise one. */
 function orNone<T>(value: T | null | undefined): T | null | undefined {
   return value
@@ -120,24 +126,29 @@ const HANDLERS: Handlers = {
     }
   },
   trashBlock: async (svc, cmd, dir) => {
+    // A delete whose undo brought its row back under ids of its own goes to the Trash again with them taken back (`afterDelete`).
     if (dir === 'undo') {
-      await svc.restoreBlock(cmd.blockId)
-    } else {
-      await svc.trashBlock(cmd.blockId)
+      afterDelete(cmd, dir, orNone(await svc.restoreBlock(cmd.blockId))?.takenOut)
+      return
     }
+    await svc.trashBlock(cmd.takenOut?.root[1] ?? cmd.blockId, ...lastArg(cmd.takenOut))
+    afterDelete(cmd, dir, null)
   },
   endSharing: (svc, cmd, dir) => applyEndSharing(svc, cmd, dir),
   restoreFromTrash: async (svc, cmd, dir, rebase) => {
+    // A Restore that gave the row ids of its own goes back with them taken back first (docs/plans/moved-out-row.md).
+    const back = dir === 'undo' ? cmd.takenOut : undefined
     if (cmd.relinked === undefined && cmd.from === undefined) {
-      if (dir === 'undo') await svc.trashBlock(cmd.blockId)
-      else await svc.restoreBlock(cmd.blockId)
+      if (dir === 'undo') await svc.trashBlock(cmd.blockId, ...lastArg(back))
+      afterReplay(cmd, dir, dir === 'undo' ? null : orNone(await svc.restoreBlock(cmd.blockId))?.takenOut)
       return
     }
     // The Trash's Restore that put links back or named a value's row and
     // field (docs/plans/restore-puts-links-back.md): its undo takes them out
     // again, and its redo restores afresh and keeps the new receipt.
     if (dir === 'undo') {
-      await svc.unrestoreFromTrash({ blockId: cmd.blockId, relinked: cmd.relinked ?? null, from: cmd.from ?? null })
+      await svc.unrestoreFromTrash({ blockId: cmd.blockId, relinked: cmd.relinked ?? null, from: cmd.from ?? null }, ...lastArg(back))
+      afterReplay(cmd, dir, null)
       mirrorBlockTexts(
         (cmd.relinked?.mentions ?? []).map((m) => ({ id: m.blockId, content: m.plain })),
         rebase,
@@ -145,6 +156,7 @@ const HANDLERS: Handlers = {
       return
     }
     const r = await svc.restoreFromTrash(cmd.blockId)
+    afterReplay(cmd, dir, r.takenOut)
     if (r.relinked !== null) cmd.relinked = r.relinked
     else delete cmd.relinked
     if (r.from !== null) cmd.from = r.from
@@ -183,7 +195,20 @@ const HANDLERS: Handlers = {
     // wrapper the move turned back into its node's clone is a command of
     // the step's own, so the replay turns none (`asRecorded`).
     const fill = cmd.fill === undefined ? {} : dir === 'undo' ? { unfill: cmd.fill } : { fill: cmd.fill }
-    await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary, fill, true)
+    // A move that took its row out of a shared node goes back under the row's new ids, the take-out taken back
+    // first; its redo gives the row the same new ids, kept for the next undo (docs/plans/moved-out-row.md).
+    const back = dir === 'undo' ? undoMoveOp(cmd) : null
+    const placed = await svc.movePlacement(
+      back?.placementId ?? cmd.placementId,
+      parent,
+      pos,
+      undoingPromotion,
+      restoringLibrary,
+      fill,
+      true,
+      ...lastArg(back?.takeBack),
+    )
+    afterReplay(cmd, dir, orNone(placed)?.takenOut)
   },
   addTag: async (svc, cmd, dir) => {
     if (dir === 'undo') {

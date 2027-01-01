@@ -6,6 +6,7 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/or
 import { present } from '@aleph/shared'
 import { NO_PLACE, theirsBlocks } from '../db/shared-rows.js'
 import { unplacedNodes } from '../services/shared-placed.js'
+import { privateNodes } from './private-reads.js'
 
 /**
  * The blocks of the nodes someone else shared with this person, for one render: where each such block's heading goes,
@@ -43,11 +44,20 @@ function freshTheirs(db: Database): Theirs {
   }
 }
 
-/** What a render reads of the nodes someone else shared: whose each block is, and whether the writer takes a place. */
+/** What a render reads of shared nodes: whose each block is, whether the writer takes a place, and which nodes this person lacks. */
 export interface RenderReads {
   theirs: Theirs
   /** Whether the writer takes a place (`writtenPlace`), with the unplaced nodes it read kept. */
   written: (place: PlaceRow) => boolean
+  /** The nodes a shared node's list holds a private place for, read at the first ask (`./private-reads.ts`). */
+  privates: () => ReadonlySet<string>
+}
+
+/** A render's own reads of the index `db`, each made at its first ask. */
+function freshReads(db: Database): RenderReads {
+  const theirs = freshTheirs(db)
+  let privates: ReadonlySet<string> | null = null
+  return { theirs, written: writtenPlace(db, theirs), privates: () => (privates ??= privateNodes(db)) }
 }
 
 /** The reads every walk of the save under way takes, by index (`oneSave`). */
@@ -62,8 +72,7 @@ const saves = new WeakMap<Database, RenderReads>()
  */
 export function oneSave<T>(db: Database, fn: () => T): T {
   if (saves.has(db)) return fn()
-  const theirs = freshTheirs(db)
-  saves.set(db, { theirs, written: writtenPlace(db, theirs) })
+  saves.set(db, freshReads(db))
   try {
     return fn()
   } finally {
@@ -73,10 +82,7 @@ export function oneSave<T>(db: Database, fn: () => T): T {
 
 /** The reads of the save under way (`oneSave`), or a render's own outside one. */
 export function renderReads(db: Database): RenderReads {
-  const kept = saves.get(db)
-  if (kept !== undefined) return kept
-  const theirs = freshTheirs(db)
-  return { theirs, written: writtenPlace(db, theirs) }
+  return saves.get(db) ?? freshReads(db)
 }
 
 /**

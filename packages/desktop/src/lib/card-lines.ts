@@ -15,8 +15,8 @@ export function cardColumns(width: number, min = CARD_MIN_PX, gap = CARD_GAP_PX)
   return Math.max(1, Math.floor((width + gap) / (min + gap)))
 }
 
-/** What a line is made of: a row, a card, or a group's head. */
-type Entry = { kind: 'row' } | { kind: 'group' }
+/** What a line is made of: a row, a card, or a group's head. A private node is neither: a list laid out as cards is given none. */
+type Entry = Pick<ViewEntry, 'kind'>
 type Row<E extends Entry> = Extract<E, { kind: 'row' }>
 type Head<E extends Entry> = Extract<E, { kind: 'group' }>
 

@@ -35,6 +35,7 @@ import { isNameHeldOnHolders } from './properties-anchor.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 import { now as clockNow } from '@aleph/shared/clock'
 import { askShared, assertSharedRowGoes, assertSharedRowReturns, withoutShared } from './shared-guard.js'
+import { restoreTakesOut, takeOut } from './taken-out.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   assertSharedRowGoes(ctx, blockId)
@@ -145,12 +146,21 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 }
 
 export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
+  // A take-out and the restore are one write, whoever calls.
+  if (!ctx.db.inTransaction) return ctx.db.transaction(() => restoreBlock(ctx, blockId))()
   assertSharedRowReturns(ctx, blockId)
   // An empty row a delete took away for good comes back first: it is in no trash.
   if (bringBackEmptied(ctx, blockId, 'deleted')) return { joinedInto: null }
-  const trashedAt = statement(ctx.db, 'SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL', { pluck: true })
-    .get(blockId) as number | undefined
-  if (trashedAt === undefined) throw AppError.notFound(blockId)
+  // With its time, whether a place of it stands under a row in the Trash, in the one read.
+  const entry = statement(
+    ctx.db,
+    `SELECT trashed_at AS at, EXISTS (SELECT 1 FROM placements p JOIN trash u ON u.block_id = p.parent_id WHERE p.block_id = @id) AS orphan
+       FROM trash WHERE block_id = @id AND root_id IS NULL`,
+  ).get({ id: blockId }) as { at: number; orphan: number } | undefined
+  if (entry === undefined) throw AppError.notFound(blockId)
+  const trashedAt = entry.at
+  // Its place in its shared node gone, the row may become the person's own under ids of its own (./taken-out.ts): read before it comes back.
+  const plan = entry.orphan === 1 ? restoreTakesOut(ctx.db, blockId) : null
   statement(ctx.db, 'DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(blockId)
   // The rows it held come back with it, before anything below asks what is
   // live: a clone under one of them was filed as if it stood in one place
@@ -201,9 +211,11 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
     const fields = getTagContainer(ctx, blockId, FIELDS_KIND)
     if (fields !== null) reconcileTagFields(ctx, fields)
   }
+  // Only a row that came back live leaves the node: one that went back to its parent in the Trash is still the node's.
+  const takenOut = plan === null || isBlockTrashed(ctx, blockId) ? null : takeOut(ctx, plan, null)
 
   ctx.requestOrgSync()
-  return { joinedInto: null }
+  return takenOut === null ? { joinedInto: null } : { joinedInto: null, takenOut }
 }
 
 /**

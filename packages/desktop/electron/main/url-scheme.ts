@@ -14,7 +14,8 @@
 // aleph://join?… is an invitation to a shared node (shared-node-link.ts;
 // docs/plans/shared-node.md, D32). It goes to the front window too, which
 // offers to join, and it is a secret: nothing here logs a link. Where sharing
-// is off the link is dropped.
+// is off the link is dropped. The same link pasted in quick capture, which
+// draws no Join window, takes this path too (`openPastedInvitation`, #2414).
 
 import { app, type BrowserWindow } from 'electron'
 import { isReleaseName } from './channel.js'
@@ -22,9 +23,9 @@ import { parseBlockUrl, parseInviteLink, URL_SCHEME } from '@aleph/shared'
 
 let pending: string | null = null
 
-/** What a link needs of a window: whether it can hear yet, and a way to be sent the link. */
+/** What a link needs of a window: whether its page can hear yet, whatever a frame inside it still loads (backlog #2429), and a way to be sent the link. */
 interface UrlWindow {
-  webContents: { isLoading: () => boolean; send: (channel: string, ...args: unknown[]) => void }
+  webContents: { isLoadingMainFrame: () => boolean; send: (channel: string, ...args: unknown[]) => void }
 }
 
 export interface UrlSchemeHost<W extends UrlWindow = BrowserWindow> {
@@ -61,13 +62,39 @@ export function openUrl<W extends UrlWindow>(url: string, host: UrlSchemeHost<W>
   const blockId = parseBlockUrl(url)
   if (blockId === null && !(host.joins() && parseInviteLink(url) !== null)) return
   const win = host.frontWindow()
-  if (win === undefined || win.webContents.isLoading()) {
+  if (win === undefined || win.webContents.isLoadingMainFrame()) {
     pending = url
     return
   }
   host.reveal(win)
   if (blockId !== null) win.webContents.send('aleph:open-block', blockId)
   else win.webContents.send(JOIN_LINK_CHANNEL, url)
+}
+
+/** What a link pasted in quick capture needs besides (#2414): its panel never brought Aleph forward, and every window may be shut. */
+export interface PastedLinkHost<W extends UrlWindow = BrowserWindow> extends UrlSchemeHost<W> {
+  /** Whether a workspace is open: a window draws no Join window until then. */
+  opened: () => boolean
+  /** Makes a window, which takes the kept link as it mounts. */
+  openWindow: () => void
+  /** Puts Aleph in front of the other apps. */
+  activate: () => void
+}
+
+/**
+ * An invitation pasted in quick capture: the front window offers to join, as
+ * with one from outside, or the link is kept in memory for the window that
+ * will. False where nothing takes it: sharing is off, or it is no invitation.
+ */
+export function openPastedInvitation<W extends UrlWindow>(url: string, host: PastedLinkHost<W>): boolean {
+  if (!host.joins() || parseInviteLink(url) === null) return false
+  const win = host.frontWindow()
+  if (host.opened()) openUrl(url, host)
+  else pending = url
+  if (win === undefined) host.openWindow()
+  else if (!host.opened()) host.reveal(win)
+  host.activate()
+  return true
 }
 
 /** The link kept for a window, once. */

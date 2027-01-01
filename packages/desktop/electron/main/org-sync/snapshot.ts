@@ -855,7 +855,7 @@ export class SnapshotWriter {
         writeSnapshotStopped(this.session.folder, stopped)
         return
       }
-      const snapshot = buildSnapshot(ctx, loadSerializeData(ctx.db))
+      const snapshot = buildSnapshot(ctx, loadSerializeData(ctx.db, false))
       if (snapshot === null) return
       this.keptResults()
       const filters = this.filters ?? new Map<string, SnapshotFilter>()

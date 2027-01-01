@@ -31,12 +31,13 @@ import { DocumentReader } from '../document/reader.js'
 import { Repairs } from '../document/repairs.js'
 import { Translator } from '../document/translator.js'
 import type { Ctx } from '../services/context.js'
+import { anyPrivate, settleArrived } from '../services/private-places.js'
 import { asSharing } from '../services/shared-guard.js'
 import { nextTask, recordWritten, type ProjectionHost } from './projection.js'
 import type { RowRecord, SharedDocument } from './shared-document.js'
-import { keepRefused, refusedOf, refuses, type Refused } from './refused.js'
+import { fileLines, keepRefused, refusedOf, refuses, type Refused } from './refused.js'
 import { SharedLists, type ListsWrote } from './shared-lists.js'
-import { ofNode, placesOf, rowsUnder, SharedReading } from './shared-reading.js'
+import { ofNode, placesOf, privatesApart, rowsUnder, SharedReading } from './shared-reading.js'
 
 /** How long a check of a node's lists runs before the event loop turns, ms. */
 const CHECK_MS = 8
@@ -77,15 +78,27 @@ interface Engine {
   repairs: Repairs
 }
 
+/** What `compared` found of one list. */
+interface Compared {
+  differs: boolean
+  lost: string[]
+  refused: boolean
+  privates: boolean
+}
+
 /**
  * How a list of the node's rows reads in the index against the document: alike, or otherwise (`differs`), which the
  * index writes into the document; and the rows the document holds a record of that the index doesn't hold (`lost`, a
- * Rebuild Index from files that lacked them), which the document writes into the index. A line to a block of another
- * member's is left out, and so is a row this computer refuses (`refused.ts`), which `refused` says the list holds.
+ * Rebuild Index from files that lacked them), which the document writes into the index. A row this computer refuses
+ * (`refused.ts`) is left out, and `refused` says the list holds one. Which private places a list has is the document's
+ * to say: one that only either side has is left out, and `privates` says the document writes the list into the index.
  */
-function compared(db: Database, node: string, parent: string, document: SharedDocument): { differs: boolean; lost: string[]; refused: boolean } {
+function compared(db: Database, node: string, parent: string, document: SharedDocument): Compared {
   const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
-  const here = placesOf(db, node, parent).map((place) => place.block)
+  const listed = new Set(document.children(parent).map((entry) => entry.b))
+  const places = placesOf(db, node, parent).filter((place) => place.private !== true || listed.has(place.block))
+  const here = places.map((place) => place.block)
+  const kept = new Set(places.filter((place) => place.private === true).map((place) => place.block))
   const seen = new Set<string>()
   const there: string[] = []
   const lost: string[] = []
@@ -94,10 +107,28 @@ function compared(db: Database, node: string, parent: string, document: SharedDo
     if (seen.has(entry.b)) continue
     seen.add(entry.b)
     if (refuses(db, node, entry)) refused = true
-    else if (held.get(entry.b) !== undefined) there.push(entry.b)
+    else if (held.get(entry.b) !== undefined || kept.has(entry.b)) there.push(entry.b)
     else if (entry.r !== 1 && document.has(entry.b)) lost.push(entry.b)
   }
-  return { differs: here.length !== there.length || here.some((b, i) => b !== there[i]), lost, refused }
+  return { differs: here.length !== there.length || here.some((b, i) => b !== there[i]), lost, refused, privates: privatesApart(db, document, parent) }
+}
+
+/** What a check of every list found: the lists that differ, the ones the document writes into the index, the rows the index lost, and whether a list holds a refused row or other private places. */
+interface Found {
+  differing: Set<string>
+  missing: DocumentNames
+  lost: Set<string>
+  refused: boolean
+  privates: boolean
+}
+
+/** What `compared` found of `parent`'s list, added to what the check has found. */
+function noteCompared(found: Found, parent: string, how: Compared): void {
+  if (how.differs) found.differing.add(parent)
+  for (const b of how.lost) found.lost.add(b)
+  found.refused ||= how.refused
+  found.privates ||= how.privates
+  if (how.differs || how.lost.length > 0 || how.refused || how.privates) found.missing.lists.add(parent)
 }
 
 /** The record of a take the index hasn't taken, as the node's store keeps it. */
@@ -159,8 +190,8 @@ export class Rows {
     this.cancel?.()
     this.cancel = null
     await this.inTurn(() => {
-      this.translate()
-      return this.freed() && this.land(noNames())
+      const wrote = this.translate()
+      return (this.freed() && this.land(noNames())) || wrote
     })
   }
 
@@ -172,10 +203,10 @@ export class Rows {
    */
   async take(importing: () => boolean): Promise<void> {
     await this.inTurn(() => {
-      this.translate()
+      const wrote = this.translate()
       const at = this.host.document.point()
-      if (!importing()) return false
-      return this.land(this.host.document.namesSince(at))
+      if (!importing()) return wrote
+      return this.land(this.host.document.namesSince(at)) || wrote
     })
   }
 
@@ -204,13 +235,47 @@ export class Rows {
     return this.engine
   }
 
-  /** The lists the index changed, written into the document; what that wrote goes to the windows and the relay. */
-  private translate(): void {
+  /**
+   * The nodes this person lacked that have a home by now, given their places in the shared lists
+   * (docs/plans/private-rows.md), and filed in the Library as a node with a second place is. Whether any was.
+   */
+  private arrived(): boolean {
+    const ctx = this.host.ctx()
+    if (!anyPrivate(ctx.db)) return false
+    const arrived = ctx.db.transaction(() =>
+      asSharing(ctx.db, () =>
+        this.host.passing(() => {
+          const ids = settleArrived(ctx.db)
+          fileLines(ctx, ids)
+          return ids
+        }),
+      ),
+    )()
+    if (arrived.length > 0) ctx.requestOrgSync()
+    return arrived.length > 0
+  }
+
+  /**
+   * The lists the index changed, written into the document; what that wrote goes to the windows and the relay. A list
+   * whose private places the index changed is the document's there, and is written into the index after. Whether the
+   * index was written.
+   */
+  private translate(): boolean {
+    const arrived = this.arrived()
     for (const id of this.host.touched()) this.named.add(id)
-    if (this.named.size === 0) return
-    const changes = new Map([['list', new Set(this.named)]])
+    if (this.named.size === 0) return arrived
+    const lists = new Set(this.named)
     this.named.clear()
-    if (!this.host.writes()) return
+    if (this.host.writes()) this.write(lists)
+    const { db } = this.host.ctx()
+    const apart = [...lists].filter((parent) => ofNode(db, this.host.node, parent) && privatesApart(db, this.host.document, parent))
+    if (apart.length === 0) return arrived
+    return this.land({ ...noNames(), lists: new Set(apart) }) || arrived
+  }
+
+  /** `lists` as the index holds them, written into the document by the translator. */
+  private write(lists: ReadonlySet<string>): void {
+    const changes = new Map([['list', new Set(lists)]])
     const { document } = this.host
     const engine = this.engineOf(this.host.ctx().db)
     const before = document.version()
@@ -238,7 +303,7 @@ export class Rows {
       document.setMeta(TAKING, JSON.stringify({ lists: [...names.lists], inserted: [...names.inserted] }))
     })
     const before = document.version()
-    const wrote = this.write(this.host.ctx(), names)
+    const wrote = this.writeIndex(this.host.ctx(), names)
     if (wrote.texts.length > 0) recordWritten(document, wrote.texts, false)
     if (wrote.shown.length > 0) this.host.texts(wrote.shown)
     // A row that left the node goes from the document with the rows under it, as this computer's own operation.
@@ -266,19 +331,24 @@ export class Rows {
   }
 
   /** The applier's writes and the repairs', each pass of the applier in its own transaction. */
-  private write(ctx: Ctx, names: DocumentNames): ListsWrote {
+  private writeIndex(ctx: Ctx, names: DocumentNames): ListsWrote {
     const { db } = ctx
     const { applier, lists, repairs } = this.engineOf(db)
     const now = this.host.clock()
     const waits = new Set<string>()
+    const awaited = new Set<string>()
     const apply = (more: DocumentNames): boolean => {
       if (more.lists.size === 0) return false
       const applied = asSharing(db, () => this.host.passing(() => applier.applyLists(more, now)))
       for (const parent of more.lists) waits.delete(parent)
       for (const parent of applied.waiting) waits.add(parent)
+      for (const b of applied.awaited) awaited.add(b)
       return true
     }
     apply(names)
+    // A list written before the one that makes a row of it, for another place of that row: written again once the row is made.
+    const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?')
+    if ([...awaited].some((b) => held.get(b) !== undefined)) apply({ ...noNames(), lists: new Set(waits) })
     if (this.host.writes()) this.repair(repairs, names, apply)
     this.waits = new Set([...[...this.waits].filter((parent) => !names.lists.has(parent)), ...waits])
     return lists.taken()
@@ -312,6 +382,7 @@ export class Rows {
     this.host.refused(this.refused)
     const taking = takingOf(document)
     if (taking !== null || this.waits.size > 0) await this.inTurn(() => this.land(taking ?? noNames()))
+    if (anyPrivate(this.host.ctx().db)) await this.inTurn(() => this.arrived())
     const db = (): Database => this.host.ctx().db
     const parents = new Set<string>([node, ...document.parents()])
     const held = statement(db(), 'SELECT DISTINCT p.parent_id FROM placements p JOIN shared_blocks s ON s.block_id = p.parent_id WHERE s.node_id = ?', {
@@ -320,7 +391,7 @@ export class Rows {
     for (const id of held) parents.add(id)
     const read = await this.compareAll(parents)
     if (read === null) return
-    const { differing, missing, lost, refused } = read
+    const { differing, missing, lost, refused, privates } = read
     const writes = this.host.writes()
     this.lost = lost
     // The refused rows are named before the index's own lists go into the document, which keeps their entries.
@@ -330,7 +401,7 @@ export class Rows {
         this.mark(differing)
         await this.settle()
       }
-      if (!writes || lost.size > 0 || refused) await this.inTurn(() => this.land(missing))
+      if (!writes || lost.size > 0 || refused || privates) await this.inTurn(() => this.land(missing))
     } finally {
       this.lost = new Set()
     }
@@ -354,26 +425,19 @@ export class Rows {
    * who views, every one that differs), and the rows the index lost. Null
    * once the node stopped.
    */
-  private async compareAll(parents: Iterable<string>): Promise<{ differing: Set<string>; missing: DocumentNames; lost: Set<string>; refused: boolean } | null> {
+  private async compareAll(parents: Iterable<string>): Promise<Found | null> {
     const { document, node } = this.host
-    const differing = new Set<string>()
-    const missing = noNames()
-    const lost = new Set<string>()
-    let refused = false
+    const found: Found = { differing: new Set(), missing: noNames(), lost: new Set(), refused: false, privates: false }
     let began = performance.now()
     for (const parent of parents) {
-      const db = this.host.ctx().db
-      const how = ofNode(db, node, parent) ? compared(db, node, parent, document) : { differs: false, lost: [], refused: false }
-      if (how.differs) differing.add(parent)
-      for (const b of how.lost) lost.add(b)
-      if (how.refused) refused = true
-      if (how.differs || how.lost.length > 0 || how.refused) missing.lists.add(parent)
+      const { db } = this.host.ctx()
+      if (ofNode(db, node, parent)) noteCompared(found, parent, compared(db, node, parent, document))
       if (performance.now() - began < CHECK_MS) continue
       await nextTask()
       if (this.stopped) return null
       began = performance.now()
     }
-    return { differing, missing, lost, refused }
+    return found
   }
 
   /** The last translate, then no more. */

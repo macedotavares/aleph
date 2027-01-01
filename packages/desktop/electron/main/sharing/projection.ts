@@ -13,9 +13,13 @@
 // `PASS_MS` and leaves the rest for the next turn: a member's change of
 // thousands of rows held the main process 0.9 ms a row in one turn.
 //
-// A row renamed relabels the person's own mentions, values and trails of it
-// (#2281), and nothing inside a shared node's rows or of the row itself: those
-// are the members' text. It does so once, when the row's text rests (#2421):
+// A row renamed relabels the person's own values and trails of it (#2281),
+// and nothing of the row itself or of a shared node's rows' values and
+// trails: those are the members' text. Its mentions follow in every row, a
+// shared node's too: the document holds a mention as a pill, the node's id
+// alone, labelled on each computer from its own index (`rowContent`), so the
+// label is this computer's reading of the name and sends the room no edit
+// (#2420). It does so once, when the row's text rests (#2421):
 // a member typing a new name with pauses makes a pass at each, and a relabel
 // at each would rewrite the person's rows with every partial name, and take a
 // label of theirs that equals one as following the name. So a pass's write
@@ -259,7 +263,7 @@ export class Projection {
       // A row this index doesn't hold as the node's (structure is SN2's) has nowhere to take the text.
       if (content === null || held === undefined || shared.get(id) === undefined) return null
       if (held.content === content) return content
-      // The person's own links to the row follow its new name once its text rests (#2421); the row and the rows of shared nodes are the members' (#2281).
+      // The links to the row follow its new name once its text rests (#2421): mentions in every row (#2420), values and trails in the person's own (#2281).
       const now = ownLabelsWait(ctx.db, id, held.content, () =>
         ctx.db.transaction(() => updateBlock(ctx, id, content, held.type, { labels: 'keep' }).content)(),
       )

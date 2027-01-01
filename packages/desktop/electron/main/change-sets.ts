@@ -230,6 +230,7 @@ const WATCHED: readonly Watch[] = [
     ],
     delete: [{ kind: 'placed', id: 'old.block_id', when: NO_OTHER_PLACE('old') }],
   },
+  { table: 'private_places', names: r => [{ kind: 'list', id: `${r}.parent_id` }] },
   {
     table: 'trash',
     names: r => [{ kind: 'trash', id: `${r}.block_id` }],

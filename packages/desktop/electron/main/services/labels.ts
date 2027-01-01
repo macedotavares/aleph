@@ -42,10 +42,15 @@ interface Change {
 }
 
 /**
- * Whose rows a relabel writes. `own`: the person's own alone, none of a
- * shared node's rows (`shared_blocks`), which are its members' text and
- * travel through its document, for a rename that reached this computer from
- * that document (`sharing/projection.ts`).
+ * Whose values and trails a relabel writes, and whether the node's other
+ * names follow. `own`: the person's own alone, none of a shared node's rows
+ * (`shared_blocks`), which are its members' text and travel through its
+ * document, and none of the node's names, for a rename that reached this
+ * computer from that document (`sharing/projection.ts`). A mention follows in
+ * every row in both: inside a shared node's row the document holds it as a
+ * pill, the node's id alone, which each member's Aleph labels from its own
+ * index (`@aleph/shared`'s `shared-text.ts`, D4), so its label is this
+ * computer's reading of the name and no member's text (#2420).
  */
 type RelabelScope = 'all' | 'own'
 
@@ -57,9 +62,11 @@ const holders = (scope: RelabelScope, column: string): string => (scope === 'own
  * A link with any other label is left alone: the match misses it. Returns
  * each text it changed. The rows keep their edit time: the rename edited
  * the node alone, and the document keeps a label that follows as the link
- * alone, so a rename is one change between devices (EA13, question 9).
+ * alone, so a rename is one change between devices (EA13, question 9). A
+ * shared node's row follows too: its document keeps the mention as a pill by
+ * id, so the new label sends no edit to its room (#2420).
  */
-export function rewriteMentionLabels(db: Database, id: string, from: string, to: string, scope: RelabelScope = 'all'): Change[] {
+export function rewriteMentionLabels(db: Database, id: string, from: string, to: string): Change[] {
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
@@ -71,7 +78,7 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
       WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
         AND b.id NOT IN (SELECT block_id FROM trash)
         AND ${notCode('b')}
-        AND b.id != ?${holders(scope, 'b.id')}`,
+        AND b.id != ?`,
   ).all(id, id) as Array<{ id: string; content: string }>
   const update = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
   const touched: Change[] = []
@@ -187,22 +194,24 @@ export function relabelRename(db: Database, id: string, from: NamedText, to: Nam
 
 /**
  * A rename that reached this computer from a shared node's document
- * (`sharing/projection.ts`, #2281): `relabelRename` in the person's own rows
- * alone, the node's names left as they are. The node and the rows of shared
- * nodes are the members' text, and travel through their documents.
+ * (`sharing/projection.ts`, #2281): `relabelRename` with the values and
+ * trails of the person's own rows alone, the node's names left as they are.
+ * The node and the rows of shared nodes are the members' text, and travel
+ * through their documents; a mention in any row follows, as it does in
+ * `relabelRename`, since a shared row's document labels it on each computer (#2420).
  */
 export function relabelOwnRows(db: Database, id: string, from: NamedText, to: NamedText, now: number): RelabelReceipt | null {
   return relabel(db, id, { from, to }, now, 'own')
 }
 
-/** The relabel `relabelRename` and `relabelOwnRows` make, in the rows `scope` names; the node's other names follow in scope `all` alone. */
+/** The relabel `relabelRename` and `relabelOwnRows` make: mentions in every row, values and trails in the rows `scope` names; the node's other names follow in scope `all` alone. */
 function relabel(db: Database, id: string, { from, to }: { from: NamedText; to: NamedText }, now: number, scope: RelabelScope): RelabelReceipt | null {
   if (from.content === to.content && from.kind === to.kind) return null
   const values = followLabels(db, id, to, now, scope)
   // A rewrite from an empty name changes nothing.
   const old = from.content !== '' ? blockLabel(from.content, from.kind) : ''
   const main = blockLabel(to.content, to.kind)
-  const texts = rewriteMentionLabels(db, id, old, main, scope)
+  const texts = rewriteMentionLabels(db, id, old, main)
   const trails = trailLabels(db, id, { from: old, to: main }, now, scope)
   const namesChange = scope === 'all' ? followMainName(db, id, old, main) : null
   if (texts.length === 0 && values.length === 0 && trails.length === 0 && namesChange === null) return null
