@@ -12,7 +12,7 @@ const tablesOf = (db: DatabaseSync) =>
     .map((row) => row['name'])
 
 describe('the instance’s migrations', () => {
-  it('give a new database the eleven tables, at the version of this build', () => {
+  it('give a new database the thirteen tables, at the version of this build', () => {
     const db = new DatabaseSync(':memory:')
     runMigrations(db)
     expect(DATABASE_VERSION).toBe(BASELINE_VERSION + MIGRATIONS.length)
@@ -29,6 +29,8 @@ describe('the instance’s migrations', () => {
       'profiles',
       'removals',
       'requests_seen',
+      'takedowns',
+      'taken_down',
     ])
   })
 
@@ -41,6 +43,19 @@ describe('the instance’s migrations', () => {
     expect(versionOf(db)).toBe(DATABASE_VERSION)
     expect(tablesOf(db)).toContain('inbox')
     expect(db.prepare('SELECT count(*) AS rows FROM authors').get()?.['rows']).toBe(1)
+  })
+
+  it('let a takedown go with every address it covers, and keep the other’s', () => {
+    const db = new DatabaseSync(':memory:')
+    db.exec('PRAGMA foreign_keys = ON')
+    runMigrations(db)
+    db.exec(`
+      INSERT INTO authors (author, registered_at) VALUES ('ana', '2026-12-23T10:15:00Z');
+      INSERT INTO takedowns (author, node, taken_down_at, reason) VALUES ('ana', 'trip', '2027-01-01T10:00:00Z', 'a'), ('ana', 'ferry', '2027-01-01T11:00:00Z', 'b');
+      INSERT INTO taken_down (author, id, node) VALUES ('ana', 'trip', 'trip'), ('ana', 'ferry', 'trip'), ('ana', 'ferry', 'ferry');
+      DELETE FROM takedowns WHERE node = 'trip';
+    `)
+    expect(db.prepare('SELECT id, node FROM taken_down').all()).toEqual([{ id: 'ferry', node: 'ferry' }])
   })
 
   it('change nothing when they run again', () => {

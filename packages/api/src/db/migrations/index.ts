@@ -68,7 +68,7 @@ CREATE INDEX inbox_waits_until ON inbox_waits(until);
 `)
 }
 
-export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases]
+export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases, addTakedowns]
 
 /** The version a database has once every migration has run. */
 export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length
@@ -94,6 +94,33 @@ CREATE TABLE node_releases (
   received_at  TEXT NOT NULL,
   PRIMARY KEY (author, id)
 ) STRICT;
+`)
+}
+
+/**
+ * Version 5, the operator's takedowns (docs/plans/takedown.md): each node taken down, with the reason
+ * its author is told and the operator's own note, and every address it covers, so that the nodes under
+ * it go with it. An author who leaves and comes back finds them still held.
+ */
+function addTakedowns(db: DatabaseSync): void {
+  db.exec(`
+CREATE TABLE takedowns (
+  author        TEXT NOT NULL REFERENCES authors(author),
+  node          TEXT NOT NULL,
+  taken_down_at TEXT NOT NULL,
+  reason        TEXT NOT NULL,
+  note          TEXT,
+  PRIMARY KEY (author, node)
+) STRICT;
+
+CREATE TABLE taken_down (
+  author TEXT NOT NULL,
+  id     TEXT NOT NULL,
+  node   TEXT NOT NULL,
+  PRIMARY KEY (author, id, node),
+  FOREIGN KEY (author, node) REFERENCES takedowns(author, node) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX taken_down_node ON taken_down(author, node);
 `)
 }
 
