@@ -658,8 +658,9 @@ export function fileInLibrary(db: Database, blockId: string): Placement {
   return placement
 }
 
+/** The rule's entry for a node. A link can name one this workspace doesn't hold, and nothing is filed for it (backlog #2426). */
 function addLibraryPlacement(db: Database, blockId: string): void {
-  fileInLibrary(db, blockId)
+  if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) !== undefined) fileInLibrary(db, blockId)
 }
 
 export function removeLibraryPlacement(db: Database, blockId: string): void {

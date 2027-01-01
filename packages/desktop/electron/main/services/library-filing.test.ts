@@ -30,6 +30,7 @@ import {
   refileInLibrarySteps,
   sortLibrary,
 } from './library-filing.js'
+import { positionAfterLast } from './positions.js'
 import { createPlacement, movePlacement, removePlacement } from './placement-edits.js'
 import { filedAlone, unfileInterim } from './library-interim.js'
 import { pinBlock, unpinBlock } from './favorites.js'
@@ -240,6 +241,34 @@ describe('the filing table', () => {
       const made = createLinkTarget(ctx, 'Brand new')
       expect(made.placement.parentId).toBe(LIBRARY)
       expect(libraryContents(ctx).at(-1)).toBe('Brand new')
+    })
+  })
+})
+
+// macedotavares/aleph-backlog#2426: the filing wrote a place for a block that doesn't exist, which refused the whole write.
+describe('a row that is only a link to a node the workspace doesn’t hold', () => {
+  const GONE = 'ee000000-0000-4000-a000-0000000000ff'
+  const LINK = `[[id:${GONE}][Gone away]]`
+
+  it('saves as written, typed into a row or made with it, and files nothing', () => {
+    withCtx((ctx) => {
+      const before = libraryContents(ctx)
+      updateBlock(ctx, idOf(ctx, 'Alpha'), LINK, null)
+      createBlock(ctx, LINK, null, HOME, positionAfterLast(ctx.db, HOME))
+      expect(getChildren(ctx, HOME).filter((c) => c.block.content === LINK)).toHaveLength(2)
+      expect(libraryContents(ctx)).toEqual(before)
+      expect(withoutPropertyDrawers(serializeWorkspace(ctx.db))).toContain(LINK)
+    })
+  })
+
+  it('can be written over, sent to the Trash and brought back', () => {
+    withCtx((ctx) => {
+      const alpha = idOf(ctx, 'Alpha')
+      updateBlock(ctx, alpha, LINK, null)
+      trashBlock(ctx, alpha)
+      restoreBlock(ctx, alpha)
+      updateBlock(ctx, alpha, 'Alpha again', null)
+      expect(getBlock(ctx, alpha).content).toBe('Alpha again')
     })
   })
 })
