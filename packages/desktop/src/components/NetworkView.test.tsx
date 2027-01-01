@@ -277,10 +277,18 @@ describe('Network', () => {
     expect(screen.queryByText(line)).toBeNull()
   })
 
+  it('says to update Aleph when your own instance speaks a later protocol', async () => {
+    answer = { ok: true, inboxAway: { domain: 'aleph.example', newer: true } }
+    render(<NetworkView />)
+    await wait(0)
+    const line = 'Your instance at aleph.example needs a newer version of Aleph. Update Aleph on this computer to see the nodes people share with you.'
+    expect(screen.getByText(line).getAttribute('role')).toBe('status')
+  })
+
   it('says when your own instance can’t be reached to read what was shared with you, and takes the line back at the next read that reaches it', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     try {
-      answer = { ok: true, inboxAway: 'aleph.example' }
+      answer = { ok: true, inboxAway: { domain: 'aleph.example', newer: false } }
       render(<NetworkView />)
       await wait(0)
       const line = 'Aleph can’t reach your instance at aleph.example. Nodes people share with you show here once it can.'
@@ -329,7 +337,7 @@ describe('Network', () => {
         await act(() => identityCalls.refresh().then(changed))
       }
       await identityCalls.refresh()
-      answer = { ok: true, inboxAway: 'aleph.example' }
+      answer = { ok: true, inboxAway: { domain: 'aleph.example', newer: false } }
       render(<NetworkView />)
       await wait(0)
       const line =

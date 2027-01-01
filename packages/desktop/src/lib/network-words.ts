@@ -2,7 +2,7 @@
 // network.md, rules 21, 22 and 25), in one place so the windows and the tests
 // read them alike.
 
-import type { MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, RelayApart, SharedEnding, SharedNodeDetails } from '@aleph/shared'
+import type { InboxAway, MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, RelayApart, SharedEnding, SharedNodeDetails } from '@aleph/shared'
 import { cutName, namesInWords } from './name-words.js'
 import { EVERYONE } from './published-words.js'
 import { apartLine, relayHost, shareFailure } from './sharing-words.js'
@@ -141,8 +141,11 @@ export const relayAwayLine = (relay: string): string =>
 /** Network's line while the relay and this Aleph share no version of their messages. */
 export const relayApartLine = (relay: string, apart: RelayApart): string => `${apartLine(relay, apart)} What you write goes out after that.`
 
-/** Network's line while the person's own instance is out of reach, where nodes shared with them wait unseen. */
-export const inboxAwayLine = (domain: string): string => `Aleph can’t reach your instance at ${domain}. Nodes people share with you show here once it can.`
+/** Network's line while the person's inbox can't be read at their own instance, where nodes shared with them wait unseen. */
+export const inboxAwayLine = ({ domain, newer }: InboxAway): string =>
+  newer
+    ? `Your instance at ${domain} needs a newer version of Aleph. Update Aleph on this computer to see the nodes people share with you.`
+    : `Aleph can’t reach your instance at ${domain}. Nodes people share with you show here once it can.`
 
 /** Network's line while this computer waits for another to approve it, when nothing shared with the person can arrive here. */
 export const APPROVAL_WAITING_LINE =
