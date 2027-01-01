@@ -85,6 +85,7 @@ const DERIVED: Record<string, string> = {
   index_zone: "the zone the index's times were read in",
   labels_behind: 'a queue of labels to follow their node',
   labels_behind_names: 'a queue of labels to follow their node',
+  labels_waiting: "a queue of labels waiting for a rename to rest, this computer's own, kept through a crash and a rebuild (local-state.ts)",
   list_rows: "the lists' counts, derived from placements",
   org_file_state: "the load's record of each file",
   org_files: "the writer's copy of each file",
