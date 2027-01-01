@@ -94,9 +94,9 @@ Each person's Aleph also keeps one request open at `/v1/people/<key>/inbox/wait`
 
 With `ALEPH_RELAY=on`, the instance also carries shared nodes: the Aleph app of each person a node is shared with connects to `wss://` and the instance's domain at `/v1/relay`, and the relay passes each change on to the others. Every change is sealed before it leaves a person's computer, so the relay stores numbered pieces it can't read. It checks who may send them, and every app checks each piece again. It keeps the latest checkpoint of each shared node and the changes after it, in its own file, `relay.db`, beside `instance.db`. What people's carets show while they type passes through it and is never stored.
 
-Your proxy has to pass WebSocket upgrades on to the instance, which Caddy does by itself. Back up `relay.db` as you back up `instance.db`.
+Your proxy has to pass WebSocket upgrades on to the instance, which Caddy does by itself. The relay holds `relay.db` alone while it runs, so another program that opens the file is told it is locked. Backing it up, below, copies it with the instance's own order.
 
-The relay also runs alone, without an instance, from `packages/relay` with `node_modules/.bin/tsx src/index.ts`. It then reads the same `ALEPH_RELAY_*` variables, `PORT` (default `3002`), `HOST`, `ALEPH_DATA_DIR` for its folder and `ALEPH_PUBLIC_ORIGIN` for the address people reach it at, and opens rooms only for `ALEPH_RELAY_KEYS` unless `ALEPH_RELAY_OPEN` is `open`. One data folder serves one relay: a second one started on it refuses to start.
+The relay also runs alone, without an instance, from `packages/relay` with `node_modules/.bin/tsx src/index.ts`. It then reads the same `ALEPH_RELAY_*` variables, `PORT` (default `3002`), `HOST`, `ALEPH_DATA_DIR` for its folder and `ALEPH_PUBLIC_ORIGIN` for the address people reach it at, and opens rooms only for `ALEPH_RELAY_KEYS` unless `ALEPH_RELAY_OPEN` is `open`. With `back-up` after the command, it asks the relay that runs on that folder for a copy of `relay.db`. One data folder serves one relay: a second one started on it refuses to start.
 
 ## Where the data lives
 
@@ -106,23 +106,31 @@ With Compose, the folder is `/data` inside the container and a volume called `in
 
 ## Backing it up
 
-There are two ways to get a sound copy. A plain copy of a running instance's file can hold a half-written state, so use one of these.
+The instance keeps two databases: `instance.db`, and `relay.db` when the relay is on. A plain copy of a running instance's files can hold a half-written state, so use one of these two ways.
 
-**Stop the instance and copy the file.**
+**Ask the instance for a copy while it runs.** The first command writes a sound copy of each database into the folder `backup` inside the data folder, and the second takes them out of the container:
+
+```
+docker compose exec -T instance node instance.mjs back-up
+docker compose cp instance:/data/backup/. ./aleph-backup
+```
+
+Each run replaces the copies of the run before, so give what you keep a date of its own. The data folder needs room for a second copy of both files. When a database can't be copied, the command says why and ends with an error, and the earlier copy of that database stays, so have your script stop there. People can go on using the instance meanwhile.
+
+**Stop the instance and copy the files.** Leave out the line for `relay.db` if the relay was never on.
 
 ```
 docker compose stop instance
 docker compose cp instance:/data/instance.db ./instance.db
+docker compose cp instance:/data/relay.db ./relay.db
 docker compose start instance
 ```
 
-**Use SQLite's `.backup` command while the instance runs.** It needs the `sqlite3` program on the server, and it reads the file inside the volume, which usually takes `sudo`.
+### Restoring a copy
 
-```
-sudo sqlite3 "$(docker volume inspect -f '{{ .Mountpoint }}' aleph_instance_data)/instance.db" ".backup instance-backup.db"
-```
+Stop the instance and put each copy back in the data folder under its own name, `instance.db` or `relay.db`. Remove any file beside it with the same name and `-wal` or `-shm` at its end, and make sure the container's user (`node`, id 1000) can write the files. Then start the instance.
 
-To restore a copy, stop the instance and put the copy back as `instance.db` in the data folder. Remove any `instance.db-wal` and `instance.db-shm` beside it, and make sure the container's user (`node`, id 1000) can write the file.
+Go back to a copy of `relay.db` only when the file itself is lost or damaged. Each app remembers how far into a shared node's changes it has read, and the relay counts on from where the copy ends. An app that had read further than the copy can therefore miss the changes people make after the restore, and nothing tells them. The copy also knows nothing of a removal made after it, so the relay lets that person follow the shared node again.
 
 ## Updating
 
