@@ -53,6 +53,7 @@ import { rowsUnder } from './plan.js'
 import { releasesOf, sameRelease } from './releases.js'
 import { blockItem, packRequests, releaseItem, sendRequests, tombstoneItem, type Item } from './requests.js'
 import { rowInput } from './row-input.js'
+import { tagColorsByName } from '../services/tag-colors.js'
 import { nodeName } from './node-name.js'
 import { type Call } from './send.js'
 import { holdsPublished, type Receipt } from './store.js'
@@ -179,6 +180,7 @@ async function bodiesOf(r: Resigner, domain: string, listed: readonly BlockSumma
   for (let read = 0; read <= AGAIN; read++) {
     const out: Array<PublishedBlock | null> = []
     let db: Database | null = null
+    let colors: ReadonlyMap<string, string> | null = null
     let replaced = false
     while (out.length < listed.length && !replaced) {
       const open = r.getCtx()
@@ -188,11 +190,12 @@ async function bodiesOf(r: Resigner, domain: string, listed: readonly BlockSumma
         if (ctx === null) return 'gone'
         if (db !== null && ctx.db !== db) return 'again'
         db = ctx.db
+        colors ??= tagColorsByName(ctx.db)
         const until = performance.now() + PUBLISH_UNIT_MS
         for (let next = listed[out.length]; next !== undefined; next = listed[out.length]) {
           const { id } = next
           const children = holds(ctx.db, id) ? rowsUnder(ctx.db, id) : null
-          const known = { author: r.author, isPublic: (target: string) => isPublic(target) && !apart(ctx.db, id, target), publishedAt: now }
+          const known = { author: r.author, isPublic: (target: string) => isPublic(target) && !apart(ctx.db, id, target), colors, publishedAt: now }
           out.push(children === null ? null : publishedBlock(rowInput(ctx, id, { ...known, children }).input))
           if (performance.now() >= until) break
         }

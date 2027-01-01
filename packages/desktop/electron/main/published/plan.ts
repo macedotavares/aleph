@@ -16,6 +16,7 @@ import type { Ctx } from '../services/context.js'
 import { markOf, publishable } from '../services/published-mark.js'
 import { inLine } from '../services/write-line.js'
 import { apart } from './apart.js'
+import { tagColorsByName } from '../services/tag-colors.js'
 import { nodeName } from './node-name.js'
 import { rowInput } from './row-input.js'
 import { nextUnit } from './units.js'
@@ -86,6 +87,8 @@ class Reading {
   /** The blocks of the nodes left out still to walk, and those walked. */
   private readonly apartLeft: string[] = []
   private readonly heldBack = new Set<string>()
+  /** The tags' colours, read once, before the first body. */
+  private colors: ReadonlyMap<string, string> | null = null
 
   constructor(
     private readonly root: string,
@@ -128,10 +131,12 @@ class Reading {
     }
     const id = this.members[this.bodies.length]
     if (id === undefined) return true
+    this.colors ??= tagColorsByName(ctx.db)
     const { input, labels, files } = rowInput(ctx, id, {
       author: this.known.author,
       isPublic: (target) => this.isPublic(ctx.db, target),
       children: this.rows.get(id) ?? [],
+      colors: this.colors,
       publishedAt: this.known.publishedAt,
     })
     this.bodies.push(publishedBlock(input))

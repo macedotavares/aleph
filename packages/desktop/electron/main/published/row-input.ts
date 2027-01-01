@@ -17,6 +17,7 @@ import { nodeLookOf } from '../services/node-looks.js'
 import { getBlockTags } from '../services/tag-blocks.js'
 import { shownAsText, shownLabel } from '../services/value-labels.js'
 import { someoneElses } from './apart.js'
+import { calendarLevelOf } from './node-name.js'
 
 /** What `publishedBlock` makes a body from. */
 type BlockInput = Parameters<typeof publishedBlock>[0]
@@ -29,6 +30,8 @@ export interface RowKnown {
   isPublic: (id: string) => boolean
   /** The walk's rows under the block, in the list's order, each once. */
   children: readonly string[]
+  /** The colour of each tag that has one, by the name the workspace keeps it under. */
+  colors: ReadonlyMap<string, string>
   /** The call's time, or the receipt's when the call only compares or signs again, in Unix milliseconds. */
   publishedAt: number
 }
@@ -73,8 +76,8 @@ type PublishedFields = NonNullable<BlockInput['properties']>
  * no link in code. Each field that holds values goes by its name, each value
  * as its type and its text, naming its node (`refBlockId`) only when that node
  * is public. The row's five further parts come from their columns, the tags
- * by name as their chips show them, and the icon only on a node that takes
- * one. Throws `AppError.notFound` when the block isn't there.
+ * by name as their chips show them, each with its colour, and the icon only on
+ * a node that takes one. A year, a month or a day of the Calendar says which it is. Throws `AppError.notFound` when the block isn't there.
  */
 export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
   const { db } = ctx
@@ -103,7 +106,8 @@ export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
     properties,
     note: row.note,
     task: row.task_state,
-    tags: tagsOf(ctx, id),
+    ...tagsOf(ctx, id, known.colors),
+    calendar: row.kind === null ? calendarLevelOf(db, id, row.content) : null,
     icon: nodeLookOf(db, id, { icon: row.icon, cover: null }).icon ?? null,
     codeHeader: row.code_header,
     createdAt: row.created_at,
@@ -113,9 +117,18 @@ export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
   return { input, labels, files }
 }
 
-/** The block's tags by the names their chips show, in the chips' order, each once. */
-function tagsOf(ctx: Ctx, id: string): string[] {
-  return [...new Set(getBlockTags(ctx, id).map((t) => displayTagName(t.tag)))]
+/**
+ * The block's tags by the names their chips show, in the chips' order, each
+ * once, and the colours of those that have one. Where two tags show one name,
+ * the first is the one that goes.
+ */
+function tagsOf(ctx: Ctx, id: string, colors: RowKnown['colors']): Required<Pick<BlockInput, 'tags' | 'tagColors'>> {
+  const shown = new Map<string, string | undefined>()
+  for (const { tag } of getBlockTags(ctx, id)) {
+    const name = displayTagName(tag)
+    if (!shown.has(name)) shown.set(name, colors.get(tag))
+  }
+  return { tags: [...shown.keys()], tagColors: [...shown].flatMap(([name, color]) => (color === undefined ? [] : [{ name, color }])) }
 }
 
 /** A node's text as a value may show it, with someone else's node in it reading "private node": the name a value takes from it keeps no link to tell by. */

@@ -274,6 +274,7 @@ describe('a day', () => {
       const r = await read(ctx, DAY)
       expect(r.members).toEqual([DAY, DAY_ROW])
       for (const body of r.bodies) expect(publishedBlockProblems(body), body.id).toEqual([])
+      expect(bodyOf(r, DAY)).toMatchObject({ calendar: 'day', content: '2026-12-24 Thursday' })
       // The book it mentions isn't under the day, so it travels as its label.
       expect(bodyOf(r, DAY_ROW).content).toBe('Finished The Salt Road')
     })

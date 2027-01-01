@@ -5,14 +5,16 @@
 
 import { describe, expect, it } from 'vitest'
 import { publishedBlock } from '@aleph/identity'
-import { BEA, BOOKS, CARD, EARLIER, ILSE, LIST, NOTES, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
+import { monthBlockId, yearBlockId } from '@aleph/shared'
+import { BEA, BOOKS, CARD, DAY, EARLIER, ILSE, LIST, NOTES, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
 import type { Ctx } from '../services/context.js'
+import { setTagColor, tagColorsByName } from '../services/tag-colors.js'
 import { rowInput, type RowKnown } from './row-input.js'
 
 const ANA = 'a1'.repeat(32)
 /** The reading list's own blocks and the node the instance holds are public; nothing else is. */
 const inList = new Set<string>([LIST, ...BOOKS, ...NOTES, EARLIER])
-const known: RowKnown = { author: ANA, isPublic: (id) => inList.has(id), children: [], publishedAt: Date.UTC(2026, 11, 25, 9) }
+const known: RowKnown = { author: ANA, isPublic: (id) => inList.has(id), children: [], colors: new Map(), publishedAt: Date.UTC(2026, 11, 25, 9) }
 
 const bodyOf = (ctx: Ctx, id: string) => publishedBlock(rowInput(ctx, id, known).input)
 const contentOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
@@ -44,6 +46,40 @@ describe('one block’s input', () => {
     await withWorkspace(READING_LIST, (ctx) => {
       const note = bodyOf(ctx, NOTES[8] ?? '')
       for (const part of ['note', 'task', 'tags', 'icon', 'code_header']) expect(note, part).not.toHaveProperty(part)
+    })
+  })
+
+  it('carries the colour of each tag that has one, under the name its chip shows', async () => {
+    await withWorkspace(READING_LIST, (ctx, db) => {
+      const colored = (colors: RowKnown['colors'], id = BOOKS[0] ?? '') => publishedBlock(rowInput(ctx, id, { ...known, colors }).input).tag_colors
+      const all = new Map([
+        ['book', 'green'],
+        ['science_fiction', '#3a7bd5'],
+      ])
+      expect(colored(all)).toEqual([
+        { name: 'book', color: 'green' },
+        { name: 'science fiction', color: '#3a7bd5' },
+      ])
+      expect(colored(new Map([['science_fiction', 'red']]))).toEqual([{ name: 'science fiction', color: 'red' }])
+      expect(colored(new Map())).toBeUndefined()
+      expect(colored(all, NOTES[8])).toBeUndefined()
+      const tag = db.prepare("SELECT id FROM blocks WHERE content = 'science_fiction'").pluck().get() as string
+      setTagColor(ctx, tag, '#3a7bd5')
+      expect(tagColorsByName(db).get('science_fiction')).toBe('#3a7bd5')
+    })
+  })
+
+  it('says which of the Calendar’s rows is a year, a month and a day, and nothing of a row elsewhere that reads like one', async () => {
+    await withWorkspace(READING_LIST, (ctx, db) => {
+      const levels = [yearBlockId(2026), monthBlockId(2026, 12), DAY].map((id) => bodyOf(ctx, id))
+      expect(levels.map(({ calendar, content }) => [calendar, content])).toEqual([
+        ['year', '2026'],
+        ['month', '2026-12 December'],
+        ['day', '2026-12-24 Thursday'],
+      ])
+      const note = NOTES[8] ?? ''
+      db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('2026-12-24 Thursday', note)
+      expect(bodyOf(ctx, note)).not.toHaveProperty('calendar')
     })
   })
 

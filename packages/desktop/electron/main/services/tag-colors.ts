@@ -120,6 +120,11 @@ export function listTagIcons(db: Database): Map<string, string> {
   return new Map([...tagIcons(db, liveTags(db))].map(([tag, { icon }]) => [tag, icon]))
 }
 
+/** The colour of each live tag that has one, by the tag's name, for the rows a person publishes. */
+export function tagColorsByName(db: Database): Map<string, TagColorValue> {
+  return new Map(liveTags(db).flatMap(({ name, color }) => (color === null ? [] : [[name, color] as const])))
+}
+
 /** Every live tag's colour, by name and id, in placement order, whether a formula builds its rows' text, and the icon it gives its nodes. A pure read. */
 export function listTagColors(ctx: Ctx): TagColor[] {
   const tags = liveTags(ctx.db)
