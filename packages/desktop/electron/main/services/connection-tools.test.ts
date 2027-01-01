@@ -4,7 +4,7 @@
 // with the step a window keeps: its undo puts the workspace back, its redo
 // makes the change again.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -174,6 +174,9 @@ describe('a connection', () => {
   })
 
   it('puts nodes on a day by its date, making the day, and refuses a date that is none', async () => {
+    // A day of another year is named with its year, so the clock goes to the fixture's.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 2, 12))
     const { read: onDay } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: '2026-09-30', nodes: [{ text: 'On the last of September' }] })
     expect(parents(present(onDay.made[0]).id)).toEqual([DAY])
     const { read: newDay } = await call<{ parent: { id: string; text: string }; made: Array<{ id: string }> }>('add_nodes', {
@@ -187,6 +190,7 @@ describe('a connection', () => {
       '“2026-02-30” is no date in the Calendar: write YYYY-MM-DD.',
     )
     expect(blocks()).toBe(before)
+    vi.useRealTimers()
   })
 
   it('makes a task with properties, a node value and child nodes, all undone and redone as one', async () => {
@@ -232,6 +236,9 @@ describe('a connection', () => {
   })
 
   it('reads a task, its properties, the nodes a row mentions, its places, and an empty day without making it', async () => {
+    // A day of another year is named with its year, so the clock goes to the fixture's.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 1, 12))
     const { read: write } = await call<{ task: string; properties: Record<string, unknown[]> }>('read_node', { id: WRITE })
     expect(write.task).toBe('open')
     expect(write.properties['status']).toEqual(['Todo'])
@@ -243,6 +250,7 @@ describe('a connection', () => {
     const { read: empty } = await call<{ date: string; rows: unknown[] }>('read_node', { id: '2026-12-01' })
     expect(empty).toEqual({ date: '2026-12-01', text: 'Tuesday, 1 December', rows: [] })
     expect(blocks()).toBe(before)
+    vi.useRealTimers()
   })
 
   it('lists a node’s places, its mentions and the properties holding it', async () => {

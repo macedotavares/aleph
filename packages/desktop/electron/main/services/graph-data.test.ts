@@ -5,7 +5,7 @@
 // the container and every bound property as nodes. And a day node was
 // labelled with its number alone.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -86,10 +86,14 @@ describe('the graph', () => {
   })
 
   it('names a day node the way every other surface does', () => {
+    // A day of another year is named with its year, so the clock goes to the fixture's.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 28, 9))
     withCtx(SOURCE, ctx => {
       const day = readGraph(ctx).nodes.find(n => n.id === DAY)
       expect(day?.label).toBe('Friday, 25 September')
     })
+    vi.useRealTimers()
   })
 
   // TASKS.md, filed 2026-09-29: saved positions of deleted blocks were never
