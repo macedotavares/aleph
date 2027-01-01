@@ -13,6 +13,13 @@
 // `PASS_MS` and leaves the rest for the next turn: a member's change of
 // thousands of rows held the main process 0.9 ms a row in one turn.
 //
+// A row renamed relabels the person's own mentions, values and trails of it
+// in the same write (`relabelOwnRows`, #2281), and nothing inside
+// a shared node's rows or of the row itself: those are the members' text.
+// Each of the person's computers relabels its own index. The workspace's
+// document keeps a label that follows its node as the link alone
+// (`document/reader.ts`), so the relabel is no change between them.
+//
 // At each row's write the text the index took and a hash of it are kept
 // beside the document (`setWritten`), once the index holds the pass. They are
 // what D42 reads: an edit made by another path is merged from that text, in a
@@ -31,11 +38,12 @@
 
 import { createHash } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import { dateLabelOfId, PRIVATE_NODE_LABEL, type LabelOf } from '@aleph/shared'
+import { dateLabelOfId, now as clockNow, PRIVATE_NODE_LABEL, type LabelOf } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { updateBlock } from '../services/block-edits.js'
 import { blockLabel } from '../services/code-blocks.js'
 import type { Ctx } from '../services/context.js'
+import { relabelOwnRows } from '../services/labels.js'
 import { asSharing } from '../services/shared-guard.js'
 import type { Wait } from './relay-client.js'
 import type { DocumentPoint, SharedDocument } from './shared-document.js'
@@ -190,7 +198,7 @@ export class Projection {
     const { document, passing } = this.host
     const ctx = this.host.ctx()
     const labelOf = labelsOf(ctx.db)
-    const stored = statement(ctx.db, 'SELECT content, type FROM blocks WHERE id = ?')
+    const stored = statement(ctx.db, 'SELECT content, type, kind FROM blocks WHERE id = ?')
     const shared = statement(ctx.db, 'SELECT 1 FROM shared_blocks WHERE block_id = ?')
     const at = document.point()
     const began = performance.now()
@@ -200,11 +208,16 @@ export class Projection {
     /** The document's text of a row written where the index differs: the text the index holds then, or null for a row with nowhere to take it. */
     const row = (id: string): string | null => {
       const content = document.rowContent(id, labelOf)
-      const held = stored.get(id) as { content: string; type: string | null } | undefined
+      const held = stored.get(id) as { content: string; type: string | null; kind: string | null } | undefined
       // A row this index doesn't hold as the node's (structure is SN2's) has nowhere to take the text.
       if (content === null || held === undefined || shared.get(id) === undefined) return null
       if (held.content === content) return content
-      const now = ctx.db.transaction(() => updateBlock(ctx, id, content, held.type, { labels: 'keep' }).content)()
+      const now = ctx.db.transaction(() => {
+        const taken = updateBlock(ctx, id, content, held.type, { labels: 'keep' }).content
+        // The person's own links to the row follow its new name, in the same write: the row and the rows of shared nodes are the members' (#2281).
+        relabelOwnRows(ctx.db, id, held, { content: taken, kind: held.kind }, clockNow())
+        return taken
+      })()
       wrote++
       return now
     }

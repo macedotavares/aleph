@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 1321, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
-- `now` (function) packages/shared/src/clock.ts, 139 files
+- `now` (function) packages/shared/src/clock.ts, 140 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 115 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 106 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 98 files
@@ -147,7 +147,7 @@ Showing 25 of 155, most imported first.
 
 ## packages/api
 
-Showing 15 of 66, most imported first.
+Showing 15 of 67, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 10 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 9 files
@@ -156,23 +156,26 @@ Showing 15 of 66, most imported first.
 - `Services` (interface) packages/api/src/routers/types.ts, 6 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 6 files
 - `refuse` (const) packages/api/src/services/result.ts, 6 files
+- `InstanceConfig` (interface) packages/api/src/config.ts, 5 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 5 files
 - `Signers` (type) packages/api/src/services/signers.ts, 5 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 4 files
 - `storable` (function) packages/api/src/services/documents.ts, 4 files
 - `Html` (class) packages/api/src/pages/html.ts, 3 files
-- `InstanceConfig` (interface) packages/api/src/config.ts, 3 files
 - `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
 - `currentOf` (const) packages/api/src/services/handles.ts, 3 files
 
 ## packages/relay
 
-Showing 15 of 39, most imported first.
+Showing 15 of 44, most imported first.
 
 - `RelayConfig` (interface) packages/relay/src/config.ts, 3 files
 - `RelayStore` (type) packages/relay/src/store.ts, 3 files
 - `RoomContext` (interface) packages/relay/src/rooms.ts, 2 files
+- `answerBackUps` (function) packages/relay/src/backup.ts, 2 files
+- `askForBackUp` (function) packages/relay/src/backup.ts, 2 files
 - `attachRelay` (function) packages/relay/src/server.ts, 2 files
+- `copyDatabase` (function) packages/relay/src/backup.ts, 2 files
 - `openRelayStore` (function) packages/relay/src/store.ts, 2 files
 - `relayAddressOf` (const) packages/relay/src/config.ts, 2 files
 - `workspaceHolding` (function) packages/relay/src/data-folder.ts, 2 files
@@ -181,9 +184,6 @@ Showing 15 of 39, most imported first.
 - `Caller` (interface) packages/relay/src/rooms.ts, 1 file
 - `Hub` (interface) packages/relay/src/session.ts, 1 file
 - `Line` (interface) packages/relay/src/session.ts, 1 file
-- `Refusal` (interface) packages/relay/src/rooms.ts, 1 file
-- `RelayInstance` (interface) packages/relay/src/rooms.ts, 1 file
-- `RoomRow` (interface) packages/relay/src/store.ts, 1 file
 
 ## packages/embeddings
 
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2639, most imported first.
+Showing 60 of 2640, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 201 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files

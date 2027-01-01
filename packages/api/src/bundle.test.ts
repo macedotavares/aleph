@@ -4,10 +4,11 @@
 
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as pause } from 'node:timers/promises'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
@@ -60,27 +61,37 @@ afterAll(async () => {
 })
 
 it(
-  'starts from the one file and says which domain it serves',
+  'starts from the one file, says which domain it serves, and copies both its databases while it runs',
   async () => {
     const port = await freePort()
     const origin = `http://127.0.0.1:${port}`
     let printed = ''
-    running = spawn(process.execPath, [bundle], {
-      cwd: folder,
-      env: {
-        PORT: String(port),
-        HOST: '127.0.0.1',
-        ALEPH_PUBLIC_ORIGIN: `http://localhost:${port}`,
-        ALEPH_DATA_DIR: path.join(folder, 'data'),
-        ALEPH_SOURCE_URL: 'https://example.org/source',
-      },
-    })
+    const env = {
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      ALEPH_PUBLIC_ORIGIN: `http://localhost:${port}`,
+      ALEPH_DATA_DIR: path.join(folder, 'data'),
+      ALEPH_SOURCE_URL: 'https://example.org/source',
+      ALEPH_RELAY: 'on',
+    }
+    running = spawn(process.execPath, [bundle], { cwd: folder, env })
     for (const stream of [running.stdout, running.stderr]) stream?.on('data', (text: Buffer) => (printed += text.toString()))
 
     await healthy(origin, () => printed)
     const answer = await fetch(`${origin}/v1/instance`)
 
     expect(await answer.json()).toMatchObject({ domain: `localhost:${port}` })
+
+    const order = spawnSync(process.execPath, [bundle, 'back-up'], { cwd: folder, env, encoding: 'utf8', timeout: START_MS })
+    expect(order.stderr).toBe('')
+    expect(order.status).toBe(0)
+    const copies = path.join(folder, 'data', 'backup')
+    expect(readdirSync(copies).sort()).toEqual(['instance.db', 'relay.db'])
+    for (const [name, table] of Object.entries({ 'instance.db': 'blocks', 'relay.db': 'rooms' })) {
+      const copy = new DatabaseSync(path.join(copies, name), { readOnly: true })
+      expect(copy.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).toContainEqual({ name: table })
+      copy.close()
+    }
     await stop()
   },
   2 * START_MS,
