@@ -50,12 +50,17 @@ export const YES = 'Yes'
 export const NO = 'No'
 
 const TITLE_CHARS = 70
+const PREVIEW_CHARS = 160
 
 /** A text as a title says it: plain, and cut by code points, so that no character is halved. The first slice bounds the work. */
-export const cutText = (content: string): string =>
-  Array.from(contentToPlainText(content).slice(0, TITLE_CHARS * 2))
-    .slice(0, TITLE_CHARS)
+export const cutText = (content: string, most = TITLE_CHARS): string =>
+  Array.from(contentToPlainText(content).slice(0, most * 2))
+    .slice(0, most)
     .join('')
 
 /** What a screen reader calls the control that folds what is under a row. */
 export const under = (text: string): string => `Under ${text}`
+
+/** What a chat app shows under a link's title: the node's note, or else its first row's text, on one line. */
+export const preview = (note: string | undefined, firstRow: string | undefined): string =>
+  (note === undefined ? cutText(firstRow ?? '', PREVIEW_CHARS) : Array.from(note).slice(0, PREVIEW_CHARS).join('')).replace(/\s+/g, ' ').trim()

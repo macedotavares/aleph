@@ -31,7 +31,7 @@ const ELEMENTS =
     ' ',
   )
 const ATTRIBUTES =
-  'lang charset name content rel href type class data-header aria-label role aria-hidden open data-code viewBox width height d fill stroke stroke-linecap transform cx cy r x y rx as crossorigin'.split(
+  'lang charset name content rel href type class data-header aria-label role aria-hidden open data-code viewBox width height d fill stroke stroke-linecap transform cx cy r x y rx as crossorigin property'.split(
     ' ',
   )
 
@@ -43,18 +43,22 @@ interface Read {
   links: string[]
   /** The values of the `data-header` attributes, the one place a row's text is an attribute. */
   headers: string[]
+  /** What the head's `<meta>` say of the node: its title, then its note twice. */
+  metas: string[]
   /** The names on the tags' chips. */
   tags: string[]
   text: string
 }
 
 function read(page: string): Read {
-  const found: Read = { shape: [], links: [], headers: [], tags: [], text: '' }
+  const found: Read = { shape: [], links: [], headers: [], metas: [], tags: [], text: '' }
   const visit = (node: DefaultTreeAdapterMap['node']): void => {
     if ('tagName' in node) {
       found.shape.push(`${node.tagName}[${node.attrs.map((attr) => attr.name).join()}]`)
       found.links.push(...node.attrs.filter((attr) => attr.name === 'href').map((attr) => attr.value))
       found.headers.push(...node.attrs.filter((attr) => attr.name === 'data-header').map((attr) => attr.value))
+      const of = (name: string) => node.attrs.find((attr) => attr.name === name)?.value
+      if (/^(og:title|og:description|description)$/.test(of('property') ?? of('name') ?? '')) found.metas.push(of('content') ?? '')
     }
     if ('tagName' in node && node.attrs.some((attr) => attr.value === 'block-tag-name'))
       found.tags.push(node.childNodes.map((child) => ('value' in child ? child.value : '')).join(''))
@@ -159,6 +163,8 @@ describe('a stranger’s text on a page', () => {
       expect(node.page.tags).toEqual([shown, shown])
       for (const part of [shown, iconOf(text).replaceAll('\u0000', '')]) expect(node.page.text.split(part).length, text).toBeGreaterThan(2)
       expect(node.page.headers).toEqual([text.replaceAll('\u0000', '\uFFFD')])
+      const described = text.replaceAll('\u0000', '\uFFFD').replace(/\s+/g, ' ').trim()
+      expect(node.page.metas.slice(1), text).toEqual([described, described])
       const marks = await get(`/@ana/marks-${at}`)
       expect(marks.status).toBe(200)
       expectOwnMarkupOnly(marks.page)

@@ -157,6 +157,15 @@ function pagesHtml(path: string, from: number, next: number | null): Html | '' {
   return html`<p class="rows-pages">${next === null ? '' : link(`${path}?from=${next}`, words.NEXT_ROWS)} ${from === 0 ? '' : link(path, words.FIRST_ROWS)}</p>`
 }
 
+/** What a chat app or a search engine shows of a link to the page. It names no picture, since a page has none. */
+function previewHtml(title: string, domain: string, description: string): Html {
+  const described = html`<meta name="description" content="${description}" /><meta property="og:description" content="${description}" />`
+  return html`<meta property="og:title" content="${title}" />
+    <meta property="og:site_name" content="${domain}" />
+    <meta property="og:type" content="article" />
+    ${description === '' ? '' : described}`
+}
+
 function foundPage({ services, domain }: Context, found: Found): PageAnswer {
   const { node, blocks, from, author } = found
   const placed = placeRows(blocks, { most: MOST_NODES, from })
@@ -179,8 +188,9 @@ function foundPage({ services, domain }: Context, found: Found): PageAnswer {
       <p>${words.publishedBy(authorOf(author, domain), node.block.published_at)}</p>
       <p><a rel="alternate" type="application/json" href="${json}">${words.AS_JSON}</a></p>
     </footer>`
-  const head = html`<link rel="alternate" type="application/json" href="${json}" />${from === 0 ? '' : html`<link rel="canonical" href="${path}" />`}`
   const title = titleOf(node.block.content, words.handleOf(author.current, domain))
+  const head = html`<link rel="alternate" type="application/json" href="${json}" /> ${from === 0 ? '' : html`<link rel="canonical" href="${path}" />`}
+    ${previewHtml(title, domain, words.preview(node.block.note, placed.rows[0]?.block.content))}`
   const headers = { 'content-security-policy': POLICY, link: `<${json}>; rel="alternate"; type="application/json"` }
   return { status: 200, headers, body: documentOf(title, head, body) }
 }

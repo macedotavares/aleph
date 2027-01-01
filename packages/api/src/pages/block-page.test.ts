@@ -239,6 +239,34 @@ describe('a published node', () => {
     expect(rowsOf((await get('/@ana/places?from=3')).body)).toEqual(['head-4', ...many])
   })
 
+  it('tells a chat app the title, the site and the note, or the first row’s words when it has no note', async () => {
+    const metas = async (path: string) =>
+      [...(await get(path)).body.matchAll(/<meta (?:name|property)="(og:[a-z_]+|description)" content="([^"]*)" \/>/g)].map(([, name, says]) => [name, says])
+    const long = 'word '.repeat(60)
+    await publish(
+      blockOf('bare', { content: 'Bare' }),
+      blockOf('rowed', { content: 'With *rows*', children: ['lead'] }),
+      blockOf('lead', { content: `*First* ${long}` }),
+      partedBlock('noted', 'Noted', { note: 'Borrowed from Bea', children: ['lead'] }),
+    )
+    const head = (title: string) => [
+      ['og:title', title],
+      ['og:site_name', 'aleph.example'],
+      ['og:type', 'article'],
+    ]
+    const both = (says: string) => [
+      ['description', says],
+      ['og:description', says],
+    ]
+    expect(await metas('/@ana/bare')).toEqual(head('Bare'))
+    expect(await metas('/@ana/noted')).toEqual([...head('Noted'), ...both('Borrowed from Bea')])
+    const rowed = await metas('/@ana/rowed')
+    expect(rowed.slice(0, 3)).toEqual(head('With rows'))
+    expect(rowed[3]?.[1]).toMatch(/^First word word/)
+    expect(rowed[3]?.[1]?.length).toBeLessThanOrEqual(160)
+    expect(await metas('/@ana/nothing-here')).toEqual([])
+  })
+
   it('answers a HEAD request with no body, and its stylesheet as CSS', async () => {
     expect(await get('/@ana/shelf', { method: 'HEAD' })).toMatchObject({ status: 200, body: '' })
     const { body } = await get('/@ana/shelf')
