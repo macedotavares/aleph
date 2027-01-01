@@ -205,6 +205,20 @@ describe('a row moved out of a shared node', () => {
     expect(tablesNaming([MAP])).toEqual([])
   })
 
+  it('is taken back out of another shared node by an undo, under its old ids, with no second take-out', () => {
+    shareWeekend(null)
+    const at = db.prepare('SELECT position FROM placements WHERE block_id = ?').pluck().get(FERRY) as string
+    const t = present(movePlacement(ctx, placeOf(FERRY, TRIP), TIMES, positionAfterLast(db, TIMES)).takenOut)
+    const back = movePlacement(ctx, t.place[1], TRIP, at, false, false, undefined, t)
+    expect(back.blockId).toBe(FERRY)
+    expect(back.takenOut).toBeUndefined()
+    expect(childrenOf(TRIP)).toEqual([FERRY, PACK])
+    expect(childrenOf(FERRY)).toEqual([MAP])
+    expect(childrenOf(TIMES)).toEqual([])
+    expect(sharedOf(WEEKEND)).not.toContain(FERRY)
+    expect(marks()).toEqual([])
+  })
+
   it('makes the same ids from the same start, and other ids once the row came back into the node another way', () => {
     const made = (): Record<string, string[]> => {
       let rows: Record<string, string[]> = {}

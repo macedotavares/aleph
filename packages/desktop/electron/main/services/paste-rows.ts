@@ -224,12 +224,19 @@ export function undoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<
 /** A row a cut moved, put back where the cut left it, and trashed if it isn't already. */
 function undoRestoredRow(ctx: Ctx, receipt: PasteReceipt, row: PasteReceipt['restored'][number]): void {
   const { db } = ctx
-  if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
-  if (placementExists(db, row.placementId)) {
+  const { takenOut } = row
+  if (receipt.fill !== undefined) unfillOnMove(ctx, idNow(row), receipt.fill)
+  if (takenOut !== undefined) {
+    // Moved out of its shared node, the row took ids of its own: they are taken back as the move goes back (./taken-out.ts).
+    if (placementExists(db, takenOut.place[1])) movePlacement(ctx, takenOut.place[1], row.fromParentId, row.fromPosition, false, false, 'keep', takenOut)
+  } else if (placementExists(db, row.placementId)) {
     movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition, false, false, 'keep')
   }
-  if (!isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
+  if (blockExists(db, row.blockId) && !isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
 }
+
+/** The id a cut's row stands under now: the one its move out of a shared node gave it, or its own. */
+const idNow = (row: PasteReceipt['restored'][number]): string => row.takenOut?.root[1] ?? row.blockId
 
 /** A placement the paste made, taken away. */
 function undoPlacedRow(ctx: Ctx, receipt: PasteReceipt, row: PasteReceipt['placed'][number]): void {
@@ -279,7 +286,7 @@ export function redoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<
     }
     // The fill the paste made, written again with the same ids.
     if (receipt.fill !== undefined) {
-      for (const row of receipt.restored) fillOnMove(ctx, row.blockId, row.toParentId, receipt.fill)
+      for (const row of receipt.restored) fillOnMove(ctx, idNow(row), row.toParentId, receipt.fill)
       for (const row of placed) fillOnMove(ctx, row.blockId, row.parentId, receipt.fill)
     }
     return { ...receipt, placed }
@@ -498,7 +505,7 @@ function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteR
   // tags filled its own as they came. One token for the paste: its undo
   // takes those values away, its redo writes them again.
   const token = randomUUID()
-  for (const row of [...receipt.restored.map((r) => r.blockId), ...receipt.placed.map((r) => r.blockId)]) {
+  for (const row of [...receipt.restored.map(idNow), ...receipt.placed.map((r) => r.blockId)]) {
     if (fillOnMove(ctx, row, parentId, token).length > 0) receipt.fill = token
   }
   yield done
@@ -542,7 +549,9 @@ function bringBack(
     restoreBlock(ctx, source.blockId)
     // A cut is a delete, which turned the wrapper the row left as it went:
     // brought back to move, the row was no live row of it (`unwrapEmptied`).
-    movePlacement(ctx, source.placementId, parentId, key, false, false, 'keep')
+    // Moved out of a shared node, it takes ids of its own (./taken-out.ts): the receipt keeps the old ones, which
+    // its redo moves again to the same new ids, and the take-out, which its undo takes back.
+    const moved = movePlacement(ctx, source.placementId, parentId, key, false, false, 'keep')
     receipt.restored.push({
       blockId: source.blockId,
       placementId: source.placementId,
@@ -550,9 +559,10 @@ function bringBack(
       fromPosition: placement.position,
       toParentId: parentId,
       toPosition: key,
+      ...(moved.takenOut === undefined ? {} : { takenOut: moved.takenOut }),
     })
-    run.touched.push(source.blockId)
-    return { placementId: source.placementId, blockId: source.blockId }
+    run.touched.push(moved.blockId)
+    return { placementId: moved.id, blockId: moved.blockId }
   }
   const detached = cut && !trashed && placement === undefined
   if ((detached || asClone) && !trashed) {

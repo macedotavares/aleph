@@ -279,7 +279,8 @@ export function movePlacement(
     )()
   }
   if (takeBack !== undefined) takeBackRows(ctx, takeBack)
-  return moveOf(ctx, takeBack?.place[0] ?? placementId, { requestedParentId, requestedPosition }, { undoingPromotion, restoringLibrary, wrapper })
+  const flags = { undoingPromotion, restoringLibrary, wrapper, takingBack: takeBack !== undefined }
+  return moveOf(ctx, takeBack?.place[0] ?? placementId, { requestedParentId, requestedPosition }, flags)
 }
 
 /** `movePlacement` once any take-back is done. */
@@ -287,7 +288,12 @@ function moveOf(
   ctx: Ctx,
   placementId: string,
   { requestedParentId, requestedPosition }: { requestedParentId: string | null; requestedPosition: string },
-  { undoingPromotion, restoringLibrary, wrapper }: { undoingPromotion: boolean; restoringLibrary: boolean; wrapper: 'keep' | undefined },
+  {
+    undoingPromotion,
+    restoringLibrary,
+    wrapper,
+    takingBack,
+  }: { undoingPromotion: boolean; restoringLibrary: boolean; wrapper: 'keep' | undefined; takingBack: boolean },
 ): MovedPlacement {
   // Both ends matter: dragging a definition OUT of a Fields container
   // unbinds it, dragging one IN binds it, and reordering inside one changes
@@ -308,7 +314,7 @@ function moveOf(
   // A shared node's rows stay where they are, and no row moves into one (./shared-guard.ts).
   assertSharedPlaceMoves(ctx, before.block_id, before.parent_id, newParentId)
   // A row that leaves its shared node takes ids of its own once the move is written (./taken-out.ts).
-  const plan = moveTakesOut(ctx.db, placementId, before.block_id, newParentId)
+  const plan = takeOutOfMove(ctx, takingBack, placementId, before.block_id, newParentId)
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)
@@ -346,6 +352,13 @@ function moveOf(
 
   return takingOut(ctx, plan, moved)
 }
+
+/**
+ * The take-out the move of `placementId` will run, read before it writes. A take-back's move takes nothing out: rows
+ * taken back out of another shared node go home under their old ids.
+ */
+const takeOutOfMove = (ctx: Ctx, takingBack: boolean, placementId: string, blockId: string, newParentId: string | null): TakeOutPlan | null =>
+  takingBack ? null : moveTakesOut(ctx.db, placementId, blockId, newParentId)
 
 /** The move, with its row taken out of its shared node under ids of its own when it left one, as its place answers then. */
 function takingOut(ctx: Ctx, plan: TakeOutPlan | null, moved: MovedPlacement): MovedPlacement {

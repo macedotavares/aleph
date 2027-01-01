@@ -9,8 +9,6 @@
 
 import { bareKeyDefinition, calendarLabel,
   DAYS_BLOCK_ID,
-  FAVORITES_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
   dayHeading,
   monthHeading,
   newBlockId,
@@ -55,7 +53,7 @@ import { setTaskState } from './task-state.js'
 import { applyOp, placementOf } from './workspace-ops.js'
 import { formulaFromText, kindOfTyped } from './typed-formula.js'
 import { placedLine, placeLinkRow } from './link-row-places.js'
-import { soleLinkTarget } from './canonical.js'
+import { movedNode, swappedBack } from './connection-move.js'
 import { computedForApp, FORMULA_PLACE, formulaInList, formulaOf, formulaValueForApp, inlineFormulasOf, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
 
 /** A tool as the MCP lists it: its name, its title, what it does, its arguments' schema, and what it touches. */
@@ -820,32 +818,12 @@ function editNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
 }
 
 function moveNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
-  const db = ctx.db
   const id = idRef(ctx, str(x, 'id'))
   const to = nodeRef(ctx, str(x, 'to'))
   const from = opt(x, 'from')
-  const place = placementOf(db, id, from === undefined ? null : idRefOrDay(ctx, from))
-  const was = db.prepare('SELECT parent_id, position FROM placements WHERE id = ?').get(place) as { parent_id: string; position: string }
-  const before = db
-    .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND position < ? ORDER BY position DESC LIMIT 1')
-    .pluck()
-    .get(was.parent_id, was.position) as string | undefined
+  const place = placementOf(ctx.db, id, from === undefined ? null : idRefOrDay(ctx, from))
   const at = x['at'] === 'first' ? 'first' : 'last'
-  const redo: WorkspaceOp[] = [{ op: 'move', id, from: was.parent_id, to, at }]
-  const undo: WorkspaceOp[] = [{ op: 'move', id, from: to, to: was.parent_id, at: before === undefined ? 'first' : { after: before } }]
-  // A wrapper the move empties turns into its node's clone (`unwrapEmptied`): the undo takes the clone away and brings the wrapper back first.
-  const stood = db.prepare('SELECT b.content, p.parent_id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.id = ? AND p.parent_id NOT IN (?, ?)').get(was.parent_id, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as { content: string; parent_id: string } | undefined
-  const answer = write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, { redo, undo })
-  const node = stood === undefined ? null : soleLinkTarget(stood.content.trim())
-  if (node !== null && stood !== undefined && db.prepare('SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(was.parent_id) === undefined) {
-    answer.step.undo = [...swappedBack(node, stood.parent_id, was.parent_id), ...undo]
-  }
-  return answer
-}
-
-/** A row swapped for a place of `node` under `parent`, made again: the place taken away, the row brought back. */
-function swappedBack(node: string, parent: string, row: string): WorkspaceOp[] {
-  return [{ op: 'remove', id: node, from: parent }, { op: 'bring-back', id: row }]
+  return movedNode(ctx, { id, place, to, at }, (ops) => write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, ops))
 }
 
 function deleteNode(ctx: Ctx, app: string, x: Args): ToolAnswer {

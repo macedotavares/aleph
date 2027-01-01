@@ -212,10 +212,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2687, most imported first.
+Showing 60 of 2689, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 206 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 198 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 199 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 70 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
