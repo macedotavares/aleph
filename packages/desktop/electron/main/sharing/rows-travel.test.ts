@@ -289,14 +289,25 @@ describe('rows made, moved and taken away in a shared node', () => {
     await agree(a, b)
     expect(sharedRows(a)).toEqual([TRIP, FERRY, PACK, MAPS, NOTES, TIDE].sort())
 
-    // Bea moves the maps out, to her own page for today: she keeps the row and the row under it, and Ana finds both in her Trash.
+    // Bea moves the maps out, to her own page for today: she keeps the row and the row under it under ids of their
+    // own (docs/plans/moved-out-row.md), and Ana finds both in her Trash under the old ones.
     const own = getOrCreateToday(b.ctx).dayId
-    movePlacement(b.ctx, placeOf(b, PACK), own, positionAfterLast(b.db, own))
+    const moved = movePlacement(b.ctx, placeOf(b, PACK), own, positionAfterLast(b.db, own))
+    const pack = moved.takenOut?.root[1]
+    const maps = moved.takenOut?.blocks.find(([old]) => old === MAPS)?.[1]
+    if (pack === undefined || maps === undefined) throw new Error('the move took nothing out')
+    expect([pack, maps]).not.toContain(PACK)
+    expect([pack, maps]).not.toContain(MAPS)
     await until('Ana’s index holds the maps in her Trash', () => inTrash(a, PACK))
     expect(under(a, TRIP)).toEqual(['Book the ferry', 'Notes'])
     expect(under(b, TRIP)).toEqual(['Book the ferry', 'Notes'])
-    expect(under(b, PACK)).toEqual(['The harbour map'])
-    expect(inTrash(b, PACK)).toBe(false)
+    expect(under(b, own).at(-1)).toBe('Pack the maps')
+    expect(b.text(pack)).toBe('Pack the maps')
+    expect(under(b, pack)).toEqual(['The harbour map'])
+    expect(b.text(maps)).toBe('The harbour map')
+    for (const old of [PACK, MAPS]) expect(b.text(old)).toBeUndefined()
+    expect(inTrash(a, MAPS)).toBe(true)
+    for (const one of [a, b]) for (const old of [PACK, MAPS]) expect(one.service.peek(TRIP)?.document.has(old)).toBe(false)
     await agree(a, b)
     expect(sharedRows(b)).toEqual([TRIP, FERRY, NOTES, TIDE].sort())
     expect((JSON.parse(documentOf(a, TRIP)) as { rows: unknown[] }).rows).toHaveLength(4)
