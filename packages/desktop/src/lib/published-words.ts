@@ -7,7 +7,7 @@
 // string says publish. The components draw them. An instance's domain is
 // never written here: it comes from the answer.
 
-import type { InstanceLimits, PublishFailure } from '@aleph/shared'
+import type { InstanceLimits, PublishedEntry, PublishFailure, TakenDown } from '@aleph/shared'
 import { cutName } from './name-words.js'
 import { digits } from './status-words.js'
 import { formatBytes } from './byte-size.js'
@@ -50,6 +50,9 @@ export const MARK = {
   inStep: 'Everyone can view this',
   changed: 'Everyone can view this. Readers don’t have your latest changes yet.',
   release: 'Release changes…',
+  /** On a node the instance's operator took down, where Release changes… would be. */
+  takenDown: 'Taken down…',
+  takenDownBy: (domain: string): string => `Taken down by ${domain}. Nobody can open it there.`,
 }
 
 /** "@ana@instance.test". */
@@ -96,6 +99,15 @@ export function shortAddress(address: string): string {
   const id = bare.slice(slash + 1)
   return id.length > 8 ? `${bare.slice(0, slash + 1)}${id.slice(0, 4)}…` : bare
 }
+
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** A node the instance's operator took down (docs/plans/takedown.md), as its author's Share window tells it. */
+export const takenDownLines = ({ domain, at, reason }: TakenDown): string[] => [
+  `${domain} took this node down${at === null ? '' : ` on ${DAY.format(at)}`}, so nobody can open it there.`,
+  `Its operator wrote: “${reason}”`,
+  'You can’t release it again until they let it back. Your notes stay as they are.',
+]
 
 export const EVERYONE = {
   heading: 'Everyone else',
@@ -177,6 +189,11 @@ export const TAKE_DOWN = {
   /** The same in the Share window, where the choice waits for its button. */
   press: (all: number): string =>
     all <= 1 ? `Press Done and this node ${takesDown(all)}` : `Press Done and this node and ${under(all - 1)} ${takesDown(all)}`,
+  /** For a node that can't be opened already: what is left to take away. */
+  pressDown: (domain: string): string =>
+    `Press Done and ${domain} no longer keeps this node. It stays taken down there, so you can’t make it public again until its operator lets it back. Your notes stay as they are.`,
+  bodyDown: (domain: string): string =>
+    `${domain} took it down, so nobody can open it now. Stop sharing and ${domain} no longer keeps it either. Your notes stay as they are.`,
   /** What another public node keeps public, or null when it keeps nothing. */
   kept: ({ nodes: all, kept, keptBy }: { nodes: number; kept: number; keptBy: string | null }): string | null => {
     if (kept === 0 || keptBy === null) return null
@@ -194,24 +211,36 @@ export const SETTINGS_WORDS = {
   handle: 'Handle',
   instance: 'Instance',
   list: 'Public nodes',
-  /** The line under a public node's title. */
-  state: {
-    'in-step': CAN_VIEW,
-    unknown: CAN_VIEW,
-    changed: 'Everyone can view. Readers don’t have your latest changes yet.',
-    'in-trash': 'In the Trash, and still public',
-    gone: 'No longer in this workspace, and still public',
-    unmarked: 'Still public. Its mark is gone from your notes.',
-  },
 }
 
-/** Over a node in Network's By me that everyone can view: how its readers stand. */
-export const BY_ME_LINE: Record<'in-step' | 'unknown' | 'changed' | 'unmarked', string> = {
-  'in-step': 'Everyone can view · Readers have your latest version',
+const UNMARKED = 'Still public. Its mark is gone from your notes.'
+type Standing = Pick<PublishedEntry, 'state' | 'takenDown' | 'domain'>
+
+/** How a node that the instance's operator took down stands, wherever it is listed. */
+function downLine({ state, domain }: Standing): string {
+  if (state === 'in-trash') return `In the Trash, and taken down by ${domain}`
+  if (state === 'gone') return `No longer in this workspace, and taken down by ${domain}`
+  return `Taken down by ${domain}`
+}
+
+const STATE: Record<PublishedEntry['state'], string> = {
+  'in-step': CAN_VIEW,
   unknown: CAN_VIEW,
-  // Its row says Release changes….
-  changed: CAN_VIEW,
-  unmarked: 'Still public. Its mark is gone from your notes.',
+  'taken-down': CAN_VIEW,
+  changed: 'Everyone can view. Readers don’t have your latest changes yet.',
+  'in-trash': 'In the Trash, and still public',
+  gone: 'No longer in this workspace, and still public',
+  unmarked: UNMARKED,
+}
+
+/** The line under a public node's title in Settings, and of one that left the notes in Network. */
+export const stateLine = (node: Standing): string => (node.takenDown ? downLine(node) : STATE[node.state])
+
+/** Over a node in Network's By me that everyone can view: how its readers stand. While they are behind, its row says Release changes…. */
+export function byMeLine(node: Standing): string {
+  if (node.takenDown) return downLine(node)
+  if (node.state === 'in-step') return 'Everyone can view · Readers have your latest version'
+  return node.state === 'unmarked' ? UNMARKED : CAN_VIEW
 }
 
 export const REMOVE = {
@@ -307,6 +336,10 @@ const FAILURES: Record<PublishFailure, (told: Told) => string | null> = {
   'bad-address': () => 'That isn’t an address Aleph can use. Type one like example.org.',
   'not-an-instance': notAnInstance,
   'bad-answer': notAnInstance,
+  'taken-down': ({ Where, title }) =>
+    title === undefined
+      ? `${Where} took this node down, so it can’t be released until its operator lets it back.`
+      : `${Where} took “${cutName(title)}” down, so a node that holds it can’t be released. Move it out, then try again.`,
   'newer-protocol': newer,
   'unknown-version': newer,
   unreachable,

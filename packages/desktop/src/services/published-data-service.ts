@@ -12,7 +12,7 @@ import { setDisplayName } from './identity-service.js'
 // first answer publishing is off, so no publishing entry shows for a frame it
 // may not keep.
 
-let view: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], left: 0, progress: null }
+let view: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }
 const listeners = new Set<() => void>()
 
 function take(next: PublishedView): void {

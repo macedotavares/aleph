@@ -65,22 +65,26 @@ it(
     const port = await freePort()
     const origin = `http://127.0.0.1:${port}`
     let printed = ''
-    running = spawn(process.execPath, [bundle], {
-      cwd: folder,
-      env: {
-        PORT: String(port),
-        HOST: '127.0.0.1',
-        ALEPH_PUBLIC_ORIGIN: `http://localhost:${port}`,
-        ALEPH_DATA_DIR: path.join(folder, 'data'),
-        ALEPH_SOURCE_URL: 'https://example.org/source',
-      },
-    })
+    const env = {
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      ALEPH_PUBLIC_ORIGIN: `http://localhost:${port}`,
+      ALEPH_DATA_DIR: path.join(folder, 'data'),
+      ALEPH_SOURCE_URL: 'https://example.org/source',
+    }
+    running = spawn(process.execPath, [bundle], { cwd: folder, env })
     for (const stream of [running.stdout, running.stderr]) stream?.on('data', (text: Buffer) => (printed += text.toString()))
 
     await healthy(origin, () => printed)
     const answer = await fetch(`${origin}/v1/instance`)
 
     expect(await answer.json()).toMatchObject({ domain: `localhost:${port}` })
+
+    // The operator's orders, given to the same file while the instance runs.
+    const order = (...words: string[]) => spawnSync(process.execPath, [bundle, ...words], { cwd: folder, env, encoding: 'utf8', timeout: START_MS })
+    expect(order('takedowns')).toMatchObject({ status: 0, stdout: 'Nothing is down.\n' })
+    const refused = order('takedown', `http://localhost:${port}/@ana/node`, '--reason', 'It lists where people live.')
+    expect(refused).toMatchObject({ status: 1, stderr: `Nobody on localhost:${port} goes by @ana.\n` })
     await stop()
   },
   2 * START_MS,

@@ -19,9 +19,10 @@ export function usePublishedView(): PublishedView {
  * fact, the instance its mark names. The snapshot is this row's answer alone,
  * so a change of the view renders again only the rows whose answer moved.
  */
-export function usePublishedState(blockId: string, published: string | undefined): 'none' | 'in-step' | 'changed' {
+export function usePublishedState(blockId: string, published: string | undefined): 'none' | 'in-step' | 'changed' | 'taken-down' {
   return useSyncExternalStore(subscribePublished, () => {
     if (published === undefined) return 'none'
+    if (publishedView().takenDown.includes(blockId)) return 'taken-down'
     return publishedView().changed.includes(blockId) ? 'changed' : 'in-step'
   })
 }

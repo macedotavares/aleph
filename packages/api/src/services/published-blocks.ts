@@ -31,6 +31,7 @@ import { quotaOf } from './quota.js'
 import { accept, refuse, type ServiceResult } from './result.js'
 import type { InstanceSettings } from './settings.js'
 import type { Signers } from './signers.js'
+import { takenDown } from './takedowns.js'
 
 interface Services {
   store: Store
@@ -254,6 +255,10 @@ function applyNodeRelease(store: Store, item: JudgedIn<'releases'>, receivedAt: 
   return null
 }
 
+/** The refusal of a later version of a block the operator took down, or of its release. Taking one away is never refused. */
+const heldDown = (store: Store, item: Judged): ServiceResult<never> | null =>
+  item.list === 'publish' || item.list === 'releases' ? takenDown(store, item.author, item.id) : null
+
 /** Applies one judged document to what is held, puts its result in `answer`, and answers why it can't be applied. */
 function applyItem(store: Store, item: Judged, receivedAt: string, answer: WriteBlocksAnswer): Unapplied | null {
   const { author, signedAt, fingerprint, signer, device, document } = item
@@ -305,6 +310,8 @@ function applyWrite(services: Services, judged: readonly Judged[], at: number): 
   // request where it is larger than the block, and the statement of a computer first seen with it.
   const exempt = new Map<PublicKeyHex, number>()
   for (const item of judged) {
+    const down = heldDown(store, item)
+    if (down?.ok === false) return refuse(down.error.code, { ...down.error, item: item.where })
     const block = takenAway(store, item)
     const code = applyItem(store, item, receivedAt, answer)
     if (code !== null) return refuse(code, { item: item.where })
@@ -335,6 +342,8 @@ function authorGone(store: Store, author: PublicKeyHex): ServiceResult<never> | 
 export function servableBlock(store: Store, author: PublicKeyHex, id: string): ServiceResult<HeldBlock> {
   const gone = authorGone(store, author)
   if (gone !== null) return gone
+  const down = takenDown(store, author, id)
+  if (down !== null) return down
   const held = store.blockAt(author, id)
   if (held === undefined) return refuse('not-found')
   if (held.state === 'unpublished') return refuse('unpublished', { tombstone: documentIn(held.document) as SignedTombstone })
@@ -356,7 +365,7 @@ function updatedAtOf(store: Store, author: PublicKeyHex, id: string): string {
   return (documentIn(held.document) as SignedBlock).block.updated_at
 }
 
-/** A page of an author's published blocks by id, `withheld` marked on those a removed computer signed. */
+/** A page of an author's published blocks by id, marked where they aren't served: `withheld` on those a removed computer signed, and `taken_down`. */
 function listBlocks({ store, signers }: Services, author: PublicKeyHex, query: ListQuery): ServiceResult<BlockListAnswer> {
   const gone = authorGone(store, author)
   if (gone !== null) return gone
@@ -364,7 +373,7 @@ function listBlocks({ store, signers }: Services, author: PublicKeyHex, query: L
   // One row more than the page holds says whether there is a next page.
   const rows = store.listPublished(author, query.after, limit + 1, query.device)
   const page = rows.slice(0, limit)
-  const blocks = page.map(({ id, fingerprint, signedAt, signer, device }) => ({
+  const blocks = page.map(({ id, fingerprint, signedAt, signer, device, takenDown: node }) => ({
     id,
     fingerprint,
     published_at: signedAt,
@@ -372,6 +381,7 @@ function listBlocks({ store, signers }: Services, author: PublicKeyHex, query: L
     signer,
     device,
     ...(signers.isRemoved(signer, device) ? { withheld: true as const } : {}),
+    ...(node === null ? {} : { taken_down: node }),
   }))
   const more = rows.length > limit ? page.at(-1)?.id : undefined
   return accept({ blocks, ...(more === undefined ? {} : { more }) })

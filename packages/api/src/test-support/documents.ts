@@ -36,6 +36,7 @@ import { makeInbox } from '../services/inbox.js'
 import { makePublishedBlocks } from '../services/published-blocks.js'
 import type { InstanceSettings } from '../services/settings.js'
 import { makeSigners } from '../services/signers.js'
+import { makeTakedowns } from '../services/takedowns.js'
 import { AT, day, DOMAIN, settings } from './instance.js'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, beasGrant, bookshops, caiLaptop, type Device, type Party } from './parties.js'
 
@@ -49,6 +50,7 @@ export function newInstance(limits: Partial<InstanceLimits> = {}, store = makeSt
     names: makeHandles(store, signers, config),
     blocks: makePublishedBlocks(store, signers, config),
     tree: makeBlockTree(store, signers),
+    takedowns: makeTakedowns(store),
     inbox: makeInbox(store, signers, config),
   }
 }

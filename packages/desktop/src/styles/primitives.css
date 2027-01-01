@@ -1076,7 +1076,8 @@
 /* The published mark (docs/plans/n4-publish.md, 4.12): the globe on a node
    you published, a small ghost button in the secondary ink at the reference
    count's rest opacity, full under the pointer. The filled globe in the
-   accent, at full strength, says the notes changed since it was published;
+   accent, at full strength, says the notes changed since it was published,
+   and a crossed-out one at full strength that the operator took it down;
    between the two looks its colour and opacity tween over `quick` (motion
    rule 5). On a row already shown it arrives over `base` and leaves over
    `quick`, each a fade (rule 4), which reduced motion keeps at `quick`
@@ -1095,7 +1096,7 @@
 .section-title-wrapper:hover > .btn.published-mark,
 .btn.published-mark:hover,
 .btn.published-mark:focus-visible,
-.btn.published-mark.is-changed {
+.btn.published-mark:is(.is-changed, .is-down) {
   opacity: 1;
 }
 

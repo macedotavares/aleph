@@ -174,6 +174,8 @@ function answers(): void {
   expectTypeOf<Read<S['writeBlocksBody']>>().toEqualTypeOf<Known<instance.WriteBlocksBody>>()
   expectTypeOf<Read<S['writeBlocksAnswer']>>().toEqualTypeOf<Known<instance.WriteBlocksAnswer>>()
   expectTypeOf<Read<S['blockSummary']>>().toEqualTypeOf<Known<instance.BlockSummary>>()
+  expectTypeOf<Read<S['takedown']>>().toEqualTypeOf<Known<instance.Takedown>>()
+  expectTypeOf<Read<S['takedownListAnswer']>>().toEqualTypeOf<Known<instance.TakedownListAnswer>>()
   expectTypeOf<Read<S['blockListAnswer']>>().toEqualTypeOf<Known<instance.BlockListAnswer>>()
   expectTypeOf<Read<S['treeAnswer']>>().toEqualTypeOf<Known<instance.TreeAnswer>>()
   expectTypeOf<Read<S['claimAnswer']>>().toEqualTypeOf<Known<instance.ClaimAnswer>>()
@@ -214,8 +216,8 @@ describe('the types of the schemas', () => {
     nodeReleaseTypes()
     answers()
     inboxTypes()
-    // 47 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    // 49 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
     const { components } = openApiDocument() as { components: { schemas: object } }
-    expect(Object.keys(components.schemas)).toHaveLength(49)
+    expect(Object.keys(components.schemas)).toHaveLength(51)
   })
 })

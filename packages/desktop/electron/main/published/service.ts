@@ -39,7 +39,7 @@ import { publishPlan, unpublishPlan } from './dialog.js'
 import { publishedList } from './list.js'
 import { resign, resignPlan, type Resigner } from './resign.js'
 import { send, unpublish, type Call, type Sender } from './send.js'
-import { holdsPublished, readRoot, readRoots } from './store.js'
+import { holdsPublished, readRoot, readRoots, takedownOf } from './store.js'
 import { folderOf, PublishedWorkspace } from './workspace.js'
 
 /** The least time between two tellings of the view while a call reports its progress. */
@@ -125,6 +125,7 @@ export class PublishedService {
       accounts: person === null ? [] : this.accounts.all(person),
       name: local.kind === 'identity' ? (readCard(this.o.dir, local.state.person, local.known.removals)?.profile.name ?? null) : null,
       changed: at?.keeper.changed() ?? [],
+      takenDown: at?.keeper.takenDown() ?? [],
       left: at?.keeper.left().length ?? 0,
       progress: this.progress,
     }
@@ -279,7 +280,11 @@ export class PublishedService {
     const ground = this.ground()
     if (!ground.ok) return undefined
     const { at, person } = ground.value
-    return this.usedBy(at, person).find((domain) => holdsPublished(at.db, { domain, author: person }, root)) ?? null
+    const open = (domain: string): boolean => {
+      const owner = { domain, author: person }
+      return holdsPublished(at.db, owner, root) && takedownOf(at.db, owner, root) === null
+    }
+    return this.usedBy(at, person).find(open) ?? null
   }
 
   /** The same once every instance the person uses was read again. Undefined where one can't be read, or where `said` is none this computer knows. */

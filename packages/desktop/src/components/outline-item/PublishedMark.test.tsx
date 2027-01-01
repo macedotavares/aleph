@@ -104,13 +104,25 @@ function animationEnds(el: Element): void {
 }
 
 /** The publishing view the main process answers, with the nodes changed since they were published. */
-async function viewWith(changed: string[]): Promise<void> {
-  const view: PublishedView = { on: true, defaultInstance: DOMAIN, accounts: [], name: null, changed, left: 0, progress: null }
+async function viewWith(changed: string[], takenDown: string[] = []): Promise<void> {
+  const view: PublishedView = { on: true, defaultInstance: DOMAIN, accounts: [], name: null, changed, takenDown, left: 0, progress: null }
   vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {}, onSharingChanged: () => () => {} })
   await act(() => refreshPublished())
 }
 
 describe('PublishedMark', () => {
+  it('crossed out, says who took the node down, and still opens its Share window', async () => {
+    await viewWith([], [NODE])
+    const heard: PublishOpen[] = []
+    const stop = onPublishOpen((open) => heard.push(open))
+    render(<PublishedMark blockId={NODE} domain={DOMAIN} phase="rest" onLeft={() => {}} />)
+    const mark = screen.getByRole('button', { name: `Taken down by ${DOMAIN}. Nobody can open it there.` })
+    expect(mark.className).toContain('is-down')
+    fireEvent.click(mark)
+    stop()
+    expect(heard).toEqual([{ blockId: NODE, at: 'share', domain: DOMAIN }])
+  })
+
   it('says everyone can view the node, in step, and a press opens its Share window with its instance', async () => {
     await viewWith([])
     const heard: PublishOpen[] = []

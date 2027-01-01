@@ -17,6 +17,7 @@ import { currentOf, makeHandles } from './services/handles.js'
 import { makeInbox } from './services/inbox.js'
 import { makePublishedBlocks } from './services/published-blocks.js'
 import { makeSigners } from './services/signers.js'
+import { makeTakedowns } from './services/takedowns.js'
 
 /** How long a sender has to send the whole of a request. */
 const REQUEST_TIMEOUT_MS = 30_000
@@ -79,6 +80,7 @@ export async function startInstance(options: Options): Promise<{ origin: string;
     names: makeHandles(store, signers, settings),
     blocks: makePublishedBlocks(store, signers, settings),
     tree: makeBlockTree(store, signers),
+    takedowns: makeTakedowns(store),
     inbox: makeInbox(store, signers, settings),
     clock,
   }

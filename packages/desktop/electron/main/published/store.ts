@@ -22,15 +22,16 @@ import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import type { PublicKeyHex, RootState } from '@aleph/shared'
+import type { PublicKeyHex, RootState, Takedown } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { migrateByUserVersion } from '../db/user-version.js'
 import { v01 } from './store-v01.js'
+import { v02 } from './store-v02.js'
 import { eachInUnits, writeInUnits } from './units.js'
 
 const PUBLISHED_DB_FILENAME = 'published.db'
 
-const MIGRATIONS: Array<(db: Db) => void> = [v01]
+const MIGRATIONS: Array<(db: Db) => void> = [v01, v02]
 
 /** Open (creating if needed) the publishing cache in the index folder `dir`. */
 export function openPublishedDb(dir: string): Db {
@@ -59,9 +60,12 @@ export interface Receipt {
   updatedAt: string
   device: PublicKeyHex
   withheld: boolean
+  /** The node whose takedown covers it (docs/plans/takedown.md), or null. */
+  takenDown: string | null
 }
 
-const RECEIPT = 'SELECT id, fingerprint, published_at AS publishedAt, updated_at AS updatedAt, device, withheld FROM receipts WHERE domain = ? AND author = ?'
+const RECEIPT =
+  'SELECT id, fingerprint, published_at AS publishedAt, updated_at AS updatedAt, device, withheld, taken_down AS takenDown FROM receipts WHERE domain = ? AND author = ?'
 type ReceiptRow = Omit<Receipt, 'withheld'> & { withheld: number }
 /** How many rows, or ids, one statement of a read in units takes. */
 const PAGE = 1000
@@ -135,10 +139,10 @@ export function putReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): Pr
 async function putAll(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
   const put = statement(
     db,
-    'INSERT OR REPLACE INTO receipts (domain, author, id, fingerprint, published_at, updated_at, device, withheld) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT OR REPLACE INTO receipts (domain, author, id, fingerprint, published_at, updated_at, device, withheld, taken_down) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
   await writeInUnits(db, receipts, (r) => {
-    put.run(of.domain, of.author, r.id, r.fingerprint, r.publishedAt, r.updatedAt, r.device, r.withheld ? 1 : 0)
+    put.run(of.domain, of.author, r.id, r.fingerprint, r.publishedAt, r.updatedAt, r.device, r.withheld ? 1 : 0, r.takenDown)
   })
 }
 
@@ -159,6 +163,26 @@ export function replaceReceipts(db: Db, of: Owner, receipts: readonly Receipt[])
       kept.filter((id) => !listed.has(id)),
     )
   })
+}
+
+/** Makes `takedowns` the whole of what is kept for this owner: what the operator took down, as the instance lists it. */
+export function replaceTakedowns(db: Db, of: Owner, takedowns: readonly Takedown[]): void {
+  const put = statement(db, 'INSERT INTO takedowns (domain, author, node, taken_down_at, reason) VALUES (?, ?, ?, ?, ?)')
+  db.transaction(() => {
+    statement(db, 'DELETE FROM takedowns WHERE domain = ? AND author = ?').run(of.domain, of.author)
+    for (const one of takedowns) put.run(of.domain, of.author, one.node, one.taken_down_at, one.reason)
+  })()
+}
+
+/** The takedown that covers `id`: of the node itself, public or not, or of the one its receipt says it went with. Null with none. */
+export function takedownOf(db: Db, of: Owner, id: string): Takedown | null {
+  const row = statement(
+    db,
+    `SELECT node, taken_down_at, reason FROM takedowns WHERE domain = @domain AND author = @author
+       AND node IN (@id, (SELECT taken_down FROM receipts WHERE domain = @domain AND author = @author AND id = @id))
+     ORDER BY node = @id DESC LIMIT 1`,
+  ).get({ domain: of.domain, author: of.author, id })
+  return (row as Takedown | undefined) ?? null
 }
 
 /** Drops the receipts at `ids`, in units. */

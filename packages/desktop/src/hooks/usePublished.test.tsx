@@ -13,7 +13,16 @@ afterEach(() => {
 
 describe('usePublishedView', () => {
   it('holds the view the main process answered, asked for through the calls', async () => {
-    const view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null }
+    const view: PublishedView = {
+      on: true,
+      defaultInstance: 'instance.test',
+      accounts: [],
+      name: 'Ana Lima',
+      changed: [],
+      takenDown: [],
+      left: 0,
+      progress: null,
+    }
     vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {} })
     const hook = renderHook(() => usePublishedView())
     await act(() => publishedCalls.state())
@@ -23,7 +32,7 @@ describe('usePublishedView', () => {
 
 describe('usePublishedState', () => {
   it('answers none, in step or changed, and renders again only when its own answer moves', async () => {
-    let view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], left: 0, progress: null }
+    let view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }
     vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {} })
     let renders = 0
     const unmarked = renderHook(() => usePublishedState('a', undefined))

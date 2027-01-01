@@ -101,6 +101,8 @@ interface ContractCase extends Request {
   env?: Record<string, string>
   /** Brings a new instance to where the request is answered so. */
   prepare?: Step
+  /** The operator's order given after `prepare`, on an instance whose database is a file. */
+  order?: string[]
   /** A request the client has no way to make, sent as it stands and not given back to it. */
   raw?: { method?: string; type?: string; body?: string }
 }
@@ -242,11 +244,15 @@ function requestCases<R extends { sig: string; signer: Device['proof'] }>(make: 
   ]
 }
 
+/** The operator's order that takes Ana's node down. */
+const down = ['takedown', `https://${DOMAIN}/@ana/node`, '--reason', 'It lists where people live.']
+
 /** The reads of one block, or of its tree, which refuse alike. */
 const blockReads: ContractCase[] = [
   { params: nodePath, prepare: after(claimAs(), publish(node, row)) },
   { code: 'unpublished', params: nodePath, prepare: after(claimAs(), publish(node), write({ unpublish: [tombstoneOf('node', { at: day(14) })] })) },
   { code: 'withheld', params: nodePath, prepare: after(claimAs(), publish(blockOf('node', { by: anaLaptop })), remove(anaLaptop)) },
+  { code: 'taken-down', params: nodePath, prepare: after(claimAs(), publish(node)), order: down },
   { code: 'released', params: nodePath, prepare: after(claimAs(), publish(node), leave) },
 ]
 
@@ -296,6 +302,10 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
     { params: anaPath, query: { limit: '1' }, prepare: after(claimAs(), publish(node), released) },
     { code: 'released', params: anaPath, prepare: after(claimAs(), leave) },
   ],
+  listTakedowns: [
+    { params: anaPath, prepare: after(claimAs(), publish(node)), order: down },
+    { params: anaPath, prepare: claimAs() },
+  ],
   readRelease: releaseReads,
   leave: [
     leaving(release, { prepare: claimAs() }),
@@ -323,6 +333,7 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
     writing({ publish: [node, row] }, { code: 'over-quota', env: { ALEPH_MAX_BLOCKS_PER_AUTHOR: '1' }, prepare: claimAs() }),
     writing({ publish: [blockOf('node', { at: day(11) })] }, { code: 'stale', prepare: after(claimAs(), publish(node)) }),
     writing({ publish: [blockOf('node', { content: 'Another list' })] }, { code: 'conflict', prepare: after(claimAs(), publish(node)) }),
+    writing({ publish: [blockOf('node', { at: day(14) })] }, { code: 'taken-down', prepare: after(claimAs(), publish(node)), order: down }),
     // Codes every route can answer, each once.
     writing({}, { code: 'malformed' }),
     writing({ publish: [node] }, { code: 'too-large', env: { ALEPH_MAX_REQUEST_BYTES: '100' } }),
@@ -419,10 +430,11 @@ async function throughClient(origin: string, name: RouteName, request: Request, 
 }
 
 /** One case, on an instance of its own. */
-async function run(name: RouteName, { code, env, prepare, raw, ...request }: ContractCase): Promise<void> {
-  const instance = await startTestInstance(env)
+async function run(name: RouteName, { code, env, prepare, order, raw, ...request }: ContractCase): Promise<void> {
+  const instance = await startTestInstance(env, { onDisk: order !== undefined })
   try {
     await prepare?.(instance.client)
+    if (order !== undefined) instance.order(...order)
     const { path, method, operation } = operationOf(name)
     const url = urlOf(instance.origin, path, request)
     const body = raw?.body ?? (request.body === undefined ? undefined : JSON.stringify(request.body))

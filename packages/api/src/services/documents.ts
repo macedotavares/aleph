@@ -2,7 +2,7 @@
 // time is held to.
 
 import { canonicalJson, timeOf } from '@aleph/identity'
-import { CLOCK_SKEW_MS } from '@aleph/shared'
+import { CLOCK_SKEW_MS, type SignedBlock } from '@aleph/shared'
 import { accept, refuse, type ServiceResult } from './result.js'
 
 /** The bytes a document is stored as and served as: the canonical JSON of the whole value, as it was verified. */
@@ -28,3 +28,16 @@ export const documentIn = (bytes: Uint8Array): unknown => JSON.parse(new TextDec
 
 /** Whether `stamp` is more than the allowed skew after `at`, the clock's time in milliseconds. A text that is no time counts as ahead. */
 export const aheadOfClock = (stamp: string, at: number): boolean => (timeOf(stamp) ?? Number.POSITIVE_INFINITY) > at + CLOCK_SKEW_MS
+
+/** The rows that the blocks of one level list, in their order, each once and none already met. */
+export function rowsUnder(level: readonly Uint8Array[], met: Set<string>): string[] {
+  const ids: string[] = []
+  for (const document of level) {
+    for (const id of (documentIn(document) as SignedBlock).block.children ?? []) {
+      if (met.has(id)) continue
+      met.add(id)
+      ids.push(id)
+    }
+  }
+  return ids
+}

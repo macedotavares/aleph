@@ -107,7 +107,7 @@ beforeEach(async () => {
       return Promise.resolve({ entries: open.entries, total: open.entries.length })
     },
     publishedState: () =>
-      Promise.resolve({ on: true, defaultInstance: 'aleph.example', accounts: [], name: null, changed: open.changed, left: 0, progress: null }),
+      Promise.resolve({ on: true, defaultInstance: 'aleph.example', accounts: [], name: null, changed: open.changed, takenDown: [], left: 0, progress: null }),
     onPublishedChanged: () => () => undefined,
     identityState: () => Promise.resolve(READY_VIEW),
     onIdentityChanged: () => () => undefined,
@@ -393,6 +393,7 @@ describe('By me, with the nodes everyone can view', () => {
     domain: 'aleph.example',
     address: null,
     state,
+    takenDown: state === 'taken-down',
     publishedAt: null,
   })
 
@@ -411,6 +412,15 @@ describe('By me, with the nodes everyone can view', () => {
     // The two nobody is named in have their homes elsewhere than under the Shared node.
     expect(rows.map((row) => row.dataset['elsewhere'])).toEqual(['true', 'false', 'true', 'false'])
     expect(open.asked).toBe(1)
+  })
+
+  it('says who took a node down, one that left the notes among them', async () => {
+    open.entries = [entry(1, 'Trip plan', 'taken-down'), { ...entry(2, 'Apples', 'in-trash'), takenDown: true }]
+    render(<NetworkView />)
+    await wait(0)
+    const byMe = screen.getByRole('region', { name: 'By me' })
+    expect(within(byMe).getByTestId('row').textContent).toBe('Trip plan Taken down by aleph.exampleShare…')
+    expect(byMe.textContent).toContain('In the Trash, and taken down by aleph.example')
   })
 
   it('keeps one that left the notes, with the question that takes it down', async () => {

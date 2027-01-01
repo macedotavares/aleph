@@ -33,8 +33,8 @@ domain is `aleph.example`, with its clock at `2026-12-24T12:00:00Z`.
 
 ## The routes
 
-There are twenty-one JSON routes and two that answer a browser. The public
-description of the twenty-one is [instance-api.json](instance-api.json), an OpenAPI
+There are twenty-two JSON routes and two that answer a browser. The public
+description of the twenty-two is [instance-api.json](instance-api.json), an OpenAPI
 3.1 document that the instance also serves at `/v1/openapi.json`. It is made
 from the schemas in the code, and a test fails when the committed copy differs.
 Some rules can't be said in JSON Schema (a name's rules, that a number is an
@@ -58,6 +58,7 @@ query member the route doesn't know is ignored. A route that takes a body needs
 | `readAuthor`       | `GET /v1/authors/{author}`                              | Tells what the instance holds about an author.                                           |
 | `listBlocks`       | `GET /v1/authors/{author}/blocks?after=&limit=&device=` | Lists an author's published blocks.                                                      |
 | `listReleases`     | `GET /v1/authors/{author}/releases?after=&limit=`       | Lists the latest release of each of an author's nodes.                                   |
+| `listTakedowns`    | `GET /v1/authors/{author}/takedowns`                    | Lists the nodes of an author's that the operator took down.                              |
 | `leave`            | `POST /v1/authors/{author}/release`                     | Removes an author's blocks and releases their names.                                     |
 | `writeBlocks`      | `POST /v1/blocks`                                       | Publishes and unpublishes blocks, and stores release records and a card.                 |
 | `readBlock`        | `GET /v1/blocks/{author}/{id}`                          | Serves a block as it was signed.                                                         |
@@ -179,8 +180,9 @@ at most 1,000 entries. `more` holds the last id when there are more, and the
 next request passes it as `after`. `device` keeps only what that computer
 signed. Each entry gives the held body's own `published_at` and `updated_at`, so
 a client can rebuild that body and compare fingerprints without fetching it.
-Unpublished addresses are left out, and a withheld block is listed with
-`withheld: true`.
+Unpublished addresses are left out. A withheld block is listed with
+`withheld: true`, and one the operator took down with `taken_down`, the id of the
+node it went with, so that its author can still unpublish it.
 
 ```
 GET /v1/authors/<ana>/blocks?limit=1
@@ -198,8 +200,23 @@ The latest release of each of the author's nodes, in the order of the ids, paged
 by `after`, `limit` and `more` as `listBlocks` is. Each entry says what its record
 says, who signed it, and `withheld: true` when the computer that signed it was
 removed. A block that went public under a released node has no record of its own.
+A node the operator took down is left out.
 An instance from before the records answers `not-found`, and it ignores `releases`
 in a write.
+
+### `listTakedowns`
+
+The nodes of an author's that the instance's operator took down, in the order of
+their ids, each with the time and the reason the operator wrote to the author. A
+node that went down with the one above it isn't listed by itself. Anyone can ask,
+because a read carries no signature, so a reason says nothing that is for the
+author alone. An instance from before the takedowns answers `not-found`.
+
+```
+GET /v1/authors/<ana>/takedowns
+200 {"takedowns":[{"node":"<row>","taken_down_at":"2027-01-01T10:00:00Z",
+       "reason":"It lists where people live."}]}
+```
 
 ### `readRelease`
 
@@ -222,7 +239,8 @@ GET /v1/blocks/<ana>/<row>
 The answer holds the block and the published blocks under it, level by level,
 following each block's `children` within the same author. Each block appears
 once, so a block that lists itself, or two that list each other, end. A row that
-isn't held, is unpublished or is withheld is left out with everything under it.
+isn't held, is unpublished, is withheld or was taken down is left out with
+everything under it.
 `limit` is a number from 1 to 9999, 200 when it is absent and at most 1,000.
 `truncated` is true when the limit left out a row that would have been served.
 
@@ -580,7 +598,9 @@ release can arrive while the first phase runs, so the transaction first asks
 again whether each signer's computer is removed (`removed`) and whether each
 author still has a name (`not-registered`). Each item then meets what is held.
 An author who left has a **floor**, the `released_at` of their release, and
-anything signed at or before it is `stale`, the card included.
+anything signed at or before it is `stale`, the card included. A block or a release
+record at an address that a takedown covers is `taken-down`, whatever is held
+there. A request to unpublish one is applied as any other is.
 
 | What arrives              | What is held at the address                                                | Result                                          |
 | ------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -725,6 +745,20 @@ A claim of a name and a request to unpublish stay in force when their computer
 is removed later, because undoing either by itself would surprise the author. The
 author renames with a later claim, or publishes the block again with a later
 time.
+
+## Takedowns
+
+The instance's operator can take a node down, with a command on the server
+([SELF-HOSTING.md](../../packages/api/SELF-HOSTING.md), Taking a node down). The
+takedown covers the node and every node its published blocks list under it at that
+moment, level by level. Each of those addresses answers `taken-down` with the
+takedown, on every read of a block, a tree or a release record and on the page. A
+covered node that another published node holds too is left out of that node's tree.
+
+The instance keeps the documents, and refuses a later version of any of them until
+the operator lets the node back. It then serves each again as it was signed, less
+what the author unpublished meanwhile. A node that two takedowns cover waits for
+both, and is refused with the earlier one. A takedown outlives its author's leaving.
 
 ## The inbox
 
@@ -1172,7 +1206,7 @@ message is one English sentence for a developer. An app shows its own words,
 chosen by the code. `item` is present when a write of several documents fails on
 one of them, and names the list and the place in it
 (`{ "list": "publish", "index": 0 }`), or `{ "list": "profile" }` for the card.
-`withheld` comes with `removal`, `unpublished` with `tombstone` and `released`
+`taken-down` comes with `takedown`, `withheld` with `removal`, `unpublished` with `tombstone` and `released`
 with `release`, so a reader can verify why.
 
 | Status | Code                     | Message                                                                                                     |
@@ -1190,6 +1224,7 @@ with `release`, so a reader can verify why.
 | 403    | `wrong-author`           | Only a device of the author's own key may sign this.                                                        |
 | 403    | `wrong-person`           | The device that signed this belongs to another person than the document needs.                              |
 | 403    | `barred`                 | This instance's operator has barred the sender's key.                                                       |
+| 403    | `taken-down`             | This instance's operator took the block down.                                                               |
 | 403    | `inbox-full`             | The inbox holds the most invitations it may.                                                                |
 | 403    | `not-registered`         | The author or person has no name on this instance.                                                          |
 | 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                                 |
@@ -1277,6 +1312,7 @@ runs no script and loads nothing but its stylesheet. Its `link` header and a
 | A former name                             | 301    | It redirects to the same id under the current name.                                   |
 | Unpublished                               | 410    | When it was unpublished.                                                              |
 | Withheld                                  | 409    | That the node can't be shown until its author publishes it again.                     |
+| Taken down                                | 403    | That the people who run the instance took it down, and when. It doesn't say why.      |
 | No such node, or a name in the wrong form | 404    | That there is no published node at the address.                                       |
 | No such name                              | 404    | That nobody on the domain goes by that name.                                          |
 | The author left                           | 410    | That the name is no longer on the domain, and where they moved when the release says. |
@@ -1329,9 +1365,7 @@ older than 17.0, or on a Node older than 24.
 ## Not yet
 
 - **Publishing in release builds.** The desktop publishes in the builds that have
-  identity. Opening it in a release build waits for the tools an operator needs
-  before strangers use an instance, such as taking a block down, and for a limit
-  on the rate of requests.
+  identity. Opening it in a release build waits for a limit on the rate of requests.
 - **The page's design**, which is a piece of work of its own.
 - **Moving to another instance, leaving one and changing a handle in the app.**
   The routes above accept all three, and the app offers none of them yet.

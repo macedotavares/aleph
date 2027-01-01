@@ -86,7 +86,7 @@ function sortBody(out: Compared, body: PublishedBlock, receipts: ReadonlyMap<str
   if (fingerprintOf(asHeld) !== held.fingerprint) {
     out.send.push(body)
     out.counts.changed += 1
-  } else if (held.withheld || removed(held.device)) {
+  } else if (held.takenDown === null && (held.withheld || removed(held.device))) {
     out.resign.push(asHeld)
     out.counts.resign += 1
   } else out.counts.same += 1

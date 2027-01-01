@@ -178,7 +178,9 @@ describe('the store’s blocks', () => {
   it('are listed with what a summary holds, from one device when it is named', () => {
     store.putBlock(block('one'))
     store.putBlock(block('two', { device: PHONE }))
-    expect(store.listPublished(ANA, undefined, 100, PHONE)).toEqual([{ id: 'two', fingerprint: 'e'.repeat(64), signedAt: AT, signer: ANA, device: PHONE }])
+    expect(store.listPublished(ANA, undefined, 100, PHONE)).toEqual([
+      { id: 'two', fingerprint: 'e'.repeat(64), signedAt: AT, signer: ANA, device: PHONE, takenDown: null },
+    ])
   })
 
   it('are deleted for one author, who is told how many there were', () => {

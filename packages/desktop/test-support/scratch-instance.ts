@@ -36,6 +36,8 @@ export interface ScratchInstance {
   /** The folder that holds its databases. */
   data: string
   pid(): number | undefined
+  /** Gives one of the operator's orders, as the command on the server does, and answers what it printed. Throws for one that is refused. */
+  order(...words: string[]): string
   /** Stops the instance and starts it again on the same port and data, with other options. */
   restart(options: ScratchOptions): Promise<void>
   /** Stops the instance and keeps its data and its port, for a test of an instance that doesn't answer: `restart` starts it again. */
@@ -88,10 +90,10 @@ async function end(child: ChildProcess): Promise<void> {
   await ended
 }
 
-/** Starts the bundle and waits for `/health`, failing with what the instance printed when it never answers. */
-async function run(folder: string, data: string, port: number, options: ScratchOptions): Promise<ChildProcess> {
+/** The variables an instance is started with, and its operator's orders are given with. */
+function envOf(data: string, port: number, options: ScratchOptions): Record<string, string> {
   const origin = `http://localhost:${port}`
-  const env: Record<string, string> = {
+  return {
     PORT: String(port),
     HOST: '127.0.0.1',
     ALEPH_PUBLIC_ORIGIN: origin,
@@ -105,6 +107,12 @@ async function run(folder: string, data: string, port: number, options: ScratchO
     ALEPH_RELAY: options.relay === true ? 'on' : 'off',
     ALEPH_RELAY_DELAY_MS: String(options.relayDelayMs ?? ''),
   }
+}
+
+/** Starts the bundle and waits for `/health`, failing with what the instance printed when it never answers. */
+async function run(folder: string, data: string, port: number, options: ScratchOptions): Promise<ChildProcess> {
+  const origin = `http://localhost:${port}`
+  const env = envOf(data, port, options)
   const child = spawn(process.execPath, [path.join(folder, 'instance.mjs')], { cwd: folder, env })
   let printed = ''
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text: Buffer) => (printed += text.toString()))
@@ -143,6 +151,7 @@ export async function startScratchInstance(options: ScratchOptions = {}): Promis
     origin: `http://localhost:${port}`,
     data,
     pid: () => child.pid,
+    order: (...words) => execFileSync(process.execPath, [path.join(folder, 'instance.mjs'), ...words], { env: envOf(data, port, options), encoding: 'utf8' }),
     async restart(next): Promise<void> {
       await end(child)
       if (next.wipe === true) {

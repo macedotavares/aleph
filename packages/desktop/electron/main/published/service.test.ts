@@ -8,15 +8,31 @@ import { dirname } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { generateKeyBetween, monthBlockId, yearBlockId, type ChangeSet } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { DAY, HOME, LIST, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
+import { BOOKS, DAY, HOME, LIST, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { setUp, sharedWorld, type TestComputer } from '../identity/test-support.js'
 import type { Ctx } from '../services/context.js'
-import { createBlock } from '../services/block-edits.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
 import { setPublished } from '../services/published-mark.js'
+import { trashBlock } from '../services/trash.js'
 import { PublishedService, type PublishedOptions } from './service.js'
 
 const WINDOW = 7
+const EMPTY_SET: ChangeSet = {
+  seq: 1,
+  from: [],
+  blocks: [],
+  lists: [],
+  places: [],
+  tags: [],
+  tagNames: [],
+  fields: [],
+  refs: [],
+  queries: [],
+  results: [],
+  related: [],
+  globals: [],
+}
 
 let instance: ScratchInstance
 /** An instance that takes 15 items a write, so the node's 40 blocks are three writes. */
@@ -272,6 +288,89 @@ describe('the publishing service', () => {
       w.open.ctx = w.ctx
       w.hear(null)
       expect(w.service.list(0, 20)).toMatchObject({ total: 1 })
+    })
+  })
+})
+
+describe('a node the operator took down', () => {
+  const WHY = ['--reason', 'It lists where people live.']
+  const pageOf = (w: World, id: string) => `${instance.origin}/@${w.handle}/${id}`
+
+  it('is told to its author with the reason, goes nowhere by a release, and is public again once let back', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      expect(await w.service.send(LIST, WINDOW)).toMatchObject({ ok: true })
+      expect(w.service.publicOn(LIST)).toBe(instance.domain)
+      const sent = w.writes.length
+
+      instance.order('takedown', pageOf(w, LIST), ...WHY, '--note', 'Told of it by mail.')
+      const takenDown = { domain: instance.domain, at: expect.any(Number) as number, reason: 'It lists where people live.' }
+      expect(await w.service.plan(LIST)).toMatchObject({ ok: true, value: { state: 'taken-down', takenDown } })
+      await vi.waitFor(() => {
+        expect(w.service.state()).toMatchObject({ takenDown: [LIST], changed: [] })
+      })
+      expect(w.service.list(0, 20).entries).toMatchObject([{ root: LIST, state: 'taken-down', takenDown: true }])
+      // The people in the node are told that not everyone can view it, by what this answers.
+      expect(w.service.publicOn(LIST)).toBeNull()
+      updateBlock(w.ctx, LIST, 'Books to read', null, { at: Date.now() + 60_000 })
+      expect(await w.service.send(LIST, WINDOW)).toEqual({ ok: false, reason: 'taken-down', domain: instance.domain })
+      expect(w.writes).toHaveLength(sent)
+
+      instance.order('let-back', pageOf(w, LIST))
+      expect(await w.service.plan(LIST)).toMatchObject({ ok: true, value: { state: 'changed', takenDown: null } })
+      await vi.waitFor(() => {
+        expect(w.service.state()).toMatchObject({ takenDown: [], changed: [LIST] })
+      })
+      expect(w.service.publicOn(LIST)).toBe(instance.domain)
+      expect(await w.service.send(LIST, WINDOW)).toMatchObject({ ok: true })
+    })
+  })
+
+  it('can be taken back by its author, and can’t be made public again until it is let back', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      await w.service.send(LIST, WINDOW)
+      instance.order('takedown', pageOf(w, LIST), ...WHY)
+      await w.service.plan(LIST)
+      expect(await w.service.unpublishPlan(LIST)).toMatchObject({ ok: true, value: { takenDownBy: instance.domain } })
+      expect(await w.service.unpublish(LIST, WINDOW)).toMatchObject({ ok: true, value: { removed: 40 } })
+      expect(markOf(w.db)).toBeNull()
+      expect(await w.service.plan(LIST)).toMatchObject({ ok: true, value: { state: 'taken-down' } })
+      expect(await w.service.send(LIST, WINDOW)).toMatchObject({ ok: false, reason: 'taken-down' })
+
+      instance.order('let-back', pageOf(w, LIST))
+      expect((await fetch(pageOf(w, LIST))).status).toBe(410)
+      expect(await w.service.send(LIST, WINDOW)).toMatchObject({ ok: true })
+    })
+  })
+
+  it('under another public node, stays out of that node’s page, and a release that changes it names it', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      await w.service.send(LIST, WINDOW)
+      const [book = ''] = BOOKS
+      instance.order('takedown', pageOf(w, book), ...WHY)
+      expect(await w.service.plan(LIST)).toMatchObject({ ok: true, value: { state: 'in-step', takenDown: null } })
+      updateBlock(w.ctx, book, 'Winter Orchard', null, { at: Date.now() + 60_000 })
+      expect(await w.service.send(LIST, WINDOW)).toEqual({ ok: false, reason: 'taken-down', domain: instance.domain, title: 'Winter Orchard' })
+    })
+  })
+
+  it('moved to the Trash, isn’t told to the window as still public', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      await w.service.send(LIST, WINDOW)
+      instance.order('takedown', pageOf(w, LIST), ...WHY)
+      await w.service.plan(LIST)
+      await vi.waitFor(() => {
+        expect(w.service.state().takenDown).toEqual([LIST])
+      })
+      const left = vi.fn()
+      w.service.onLeft(left)
+      trashBlock(w.ctx, LIST)
+      w.hear({ ...EMPTY_SET, blocks: [LIST], from: [WINDOW] })
+      expect(left).not.toHaveBeenCalled()
+      expect(w.service.list(0, 20).entries).toMatchObject([{ state: 'in-trash', takenDown: true }])
     })
   })
 })

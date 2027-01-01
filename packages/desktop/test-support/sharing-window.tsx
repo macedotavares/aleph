@@ -118,7 +118,8 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
       }),
     onPublishedChanged: () => () => {},
     publishedPlan: () => Promise.resolve(fake.plan === null ? { ok: false, reason: 'not-publishable' } : { ok: true, value: fake.plan }),
-    publishedUnpublishPlan: () => Promise.resolve({ ok: true, value: { root: NODE, title: 'Trip plan', nodes: fake.plan?.nodes ?? 1, kept: 0, keptBy: null } }),
+    publishedUnpublishPlan: () =>
+      Promise.resolve({ ok: true, value: { root: NODE, title: 'Trip plan', nodes: fake.plan?.nodes ?? 1, kept: 0, keptBy: null, takenDownBy: null } }),
     publishedSend: (id: string, quiet: boolean) => {
       call('send', id, quiet)
       if (fake.sends.ok && fake.plan !== null) fake.plan = { ...fake.plan, state: 'in-step', changed: 0, fresh: 0, gone: 0 }

@@ -21,6 +21,10 @@ export const unpublished = (unpublishedAt: string): string => `This node is no l
 export const WITHHELD =
   'This node can’t be shown at the moment. It was published from a computer its author has since removed from their devices, and it will be back when they publish it again.'
 
+/** Whoever reads it isn't told why: the reason is written to the author. */
+export const takenDown = (domain: string, takenDownAt: string): string =>
+  `This node isn’t available. The people who run ${domain} took it down on ${dayOf(takenDownAt)}.`
+
 export const NO_NODE = 'There’s no published node at this address.'
 
 export const noName = (name: string, domain: string): string => `Nobody on ${domain} goes by @${name}.`

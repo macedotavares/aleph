@@ -22,6 +22,7 @@ const { read, published } = vi.hoisted(() => {
     accounts,
     name: null,
     changed: [],
+    takenDown: [],
     left: 0,
     progress: null,
   })

@@ -52,6 +52,7 @@ import { nextUnit } from './units.js'
 import {
   holdsPublished,
   markChanged,
+  type Owner,
   putRoot,
   readJournal,
   readMembers,
@@ -59,10 +60,10 @@ import {
   readReceiptsAt,
   readRoot,
   readRoots,
+  type Receipt,
   setFirstMembers,
   settleRoot,
-  type Owner,
-  type Receipt,
+  takedownOf,
 } from './store.js'
 
 /** How long writing pauses before the nodes it marked are read (4.6). */
@@ -216,6 +217,11 @@ export class Keeper {
   /** The published nodes whose notes differ from the public copy (`PublishedView.changed`). */
   changed(): string[] {
     return [...this.roots].filter(([, kept]) => kept.left === null && kept.state === 'changed').map(([root]) => root)
+  }
+
+  /** The published nodes the instance's operator took down (`PublishedView.takenDown`). */
+  takenDown(): string[] {
+    return [...this.roots].filter(([, kept]) => kept.left === null && kept.state === 'taken-down').map(([root]) => root)
   }
 
   /** The nodes still public whose block left the notes, each with how (D14): what `PublishedView.left` counts and Settings lists. */
@@ -378,7 +384,8 @@ export class Keeper {
       const was = kept.left
       if (left !== 'in-trash' && was !== 'in-trash') continue
       this.leave(id, kept, left)
-      if (was !== 'in-trash' && mark !== null && set.from.length > 0) this.o.left?.({ root: id, title: nodeName(ctx.db, id, mark.content) }, set.from)
+      if (was !== 'in-trash' && mark !== null && set.from.length > 0 && kept.state !== 'taken-down')
+        this.o.left?.({ root: id, title: nodeName(ctx.db, id, mark.content) }, set.from)
     }
   }
 
@@ -603,9 +610,11 @@ export class Keeper {
     }
     const went = [...(this.membersOf.get(root) ?? []), ...read.value.heldBack]
     const receipts = await readReceiptsAt(this.o.db, owner, [...read.value.members, ...went])
-    const differs = await this.differs(root, read.value.bodies, receipts, went, removed)
+    // What nobody can open and no release can change is neither in step nor behind.
+    const down = takedownOf(this.o.db, owner, root) !== null
+    const differs = !down && (await this.differs(root, read.value.bodies, receipts, went, removed))
     return {
-      state: differs ? 'changed' : 'in-step',
+      state: down ? 'taken-down' : differs ? 'changed' : 'in-step',
       title: nodeName(this.o.getCtx()?.db, root, read.value.bodies[0]?.content ?? ''),
       held: [...read.value.members, ...read.value.heldBack].filter((id) => receipts.has(id)),
     }

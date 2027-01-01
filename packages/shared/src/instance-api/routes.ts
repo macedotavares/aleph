@@ -32,6 +32,7 @@ import {
   signedHandleClaim,
   signedHandleRelease,
   signedNodeRelease,
+  takedownListAnswer,
   treeAnswer,
   wellKnownAnswer,
   writeBlocksAnswer,
@@ -108,7 +109,7 @@ const INBOX_REQUEST = [
 const mark = z.string().regex(/^(0|[1-9][0-9]{0,15})$/)
 
 /** What a read of one block or its tree refuses with. */
-const BLOCK_ERRORS = ['unpublished', 'withheld', 'released'] as const
+const BLOCK_ERRORS = ['unpublished', 'withheld', 'taken-down', 'released'] as const
 
 export const INSTANCE_ROUTES = {
   health: { method: 'GET', path: '/health', summary: 'Answers that the instance is running.', ok: { status: 200, answer: healthAnswer }, errors: [] },
@@ -191,6 +192,14 @@ export const INSTANCE_ROUTES = {
     ok: { status: 200, answer: nodeReleaseListAnswer },
     errors: ['released'],
   },
+  listTakedowns: {
+    method: 'GET',
+    path: '/v1/authors/{author}/takedowns',
+    summary: "Lists the nodes of an author's that the instance's operator took down, with the reasons.",
+    params: author,
+    ok: { status: 200, answer: takedownListAnswer },
+    errors: [],
+  },
   leave: {
     method: 'POST',
     path: '/v1/authors/{author}/release',
@@ -208,7 +217,7 @@ export const INSTANCE_ROUTES = {
     body: writeBlocksBody,
     signed: true,
     ok: { status: 200, answer: writeBlocksAnswer },
-    errors: ['unknown-version', ...ACTS_FOR, EARLY, 'not-registered', OVER_QUOTA, 'stale', 'conflict'],
+    errors: ['unknown-version', ...ACTS_FOR, EARLY, 'not-registered', OVER_QUOTA, 'taken-down', 'stale', 'conflict'],
   },
   readBlock: {
     method: 'GET',

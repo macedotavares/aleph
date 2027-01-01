@@ -167,6 +167,9 @@
       "16": ["regular", "filled"],
       "20": ["regular"]
     },
+    "globe_prohibited": {
+      "16": ["regular"]
+    },
     "highlight": {
       "16": ["regular"]
     },

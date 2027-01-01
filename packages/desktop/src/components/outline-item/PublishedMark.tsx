@@ -13,7 +13,8 @@ import { openShare } from '../../lib/sharing-dialogs.js'
 // the node's facts name the instance it is published on. It sits on the
 // row's first line, centred from `--row-first-line-center` as the reference
 // count is, in the secondary ink at the count's rest opacity; the accent's
-// filled globe says the notes changed since. A press opens the Share
+// filled globe says the notes changed since, and a crossed-out one that the
+// instance's operator took the node down. A press opens the Share
 // window on the node.
 //
 // Its motion (design-system, Motion): it arrives over `base` when the node is
@@ -104,8 +105,9 @@ export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkP
   // The view's answer for the node, changed or in step; a leaving mark asks with the instance it had.
   const state = usePublishedState(blockId, domain)
   const changed = state === 'changed'
-  const label = changed ? MARK.changed : MARK.inStep
-  const look = `published-mark${changed ? ' is-changed' : ''}${PHASE_CLASS[phase]}`
+  const down = state === 'taken-down'
+  const label = down ? MARK.takenDownBy(domain) : changed ? MARK.changed : MARK.inStep
+  const look = `published-mark${changed ? ' is-changed' : ''}${down ? ' is-down' : ''}${PHASE_CLASS[phase]}`
   return (
     <Button
       variant="ghost"
@@ -128,7 +130,7 @@ export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkP
         if (phase === 'leave' && e.target === e.currentTarget) onLeft()
       }}
     >
-      <Icon name="globe" size={16} filled={changed} />
+      {down ? <Icon name="globe_prohibited" size={16} /> : <Icon name="globe" size={16} filled={changed} />}
     </Button>
   )
 }

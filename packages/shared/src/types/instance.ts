@@ -114,6 +114,7 @@ export type InstanceErrorCode =
   | 'conflict'
   | 'name-taken'
   | 'withheld'
+  | 'taken-down'
   | 'unpublished'
   | 'released'
   | 'not-found'
@@ -138,11 +139,29 @@ export interface InstanceError {
   item?: { list: 'publish' | 'unpublish' | 'releases'; index: number } | { list: 'profile' }
   /** With `withheld`: the removal of the device that signed. */
   removal?: DeviceRemoval
+  /** With `taken-down`: the takedown that covers the block. */
+  takedown?: Takedown
   /** With `unpublished`: the request that unpublished the block. */
   tombstone?: SignedTombstone
   /** With `released`: the request by which the author left. */
   release?: SignedHandleRelease
 }
+/**
+ * A node the instance's operator took down, and every node under it with it: nobody is served
+ * them, and no later version of them is taken until the operator lets the node back.
+ */
+export interface Takedown {
+  /** The id of the node that was taken down, which a node under it is refused with too. */
+  node: string
+  taken_down_at: string
+  /** What the operator wrote to the author. Anyone can read it. */
+  reason: string
+}
+/** What an operator took down of one author's, by the node's id. */
+export interface TakedownListAnswer {
+  takedowns: Takedown[]
+}
+
 /** The body of every answer that isn't a success. */
 export interface ErrorAnswer {
   error: InstanceError
@@ -209,6 +228,8 @@ export interface BlockSummary {
   device: PublicKeyHex
   /** Present when the device that signed was removed, so the block isn't served. */
   withheld?: true
+  /** Present when the operator took the block down, so it isn't served: the id of the node it went with. */
+  taken_down?: string
 }
 /** A page of an author's blocks, in the order of their ids. `more` is the last id when there are more. */
 export interface BlockListAnswer {

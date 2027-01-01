@@ -223,7 +223,8 @@ function foundPage({ services, domain }: Context, { node, blocks, truncated, aut
 }
 
 /** The tree's refusal as the state of the node's address. */
-function refused(error: Omit<InstanceError, 'message'>): PageAnswer {
+function refused(error: Omit<InstanceError, 'message'>, domain: string): PageAnswer {
+  if (error.code === 'taken-down' && error.takedown !== undefined) return state(403, words.takenDown(domain, error.takedown.taken_down_at))
   if (error.code === 'unpublished' && error.tombstone !== undefined) return state(410, words.unpublished(error.tombstone.tombstone.unpublished_at))
   return error.code === 'withheld' ? state(409, words.WITHHELD) : noNode()
 }
@@ -236,7 +237,7 @@ function page(context: Context, name: string, id: string): PageAnswer {
   if (!author.ok) return author.error.code === 'released' ? left(name, domain, author.error) : state(404, words.noName(name, domain))
   if (author.value.current !== name) return moved(name, author.value.current, id, domain)
   const found = services.tree.tree(author.value.author, id, MOST_NODES)
-  if (!found.ok) return refused(found.error)
+  if (!found.ok) return refused(found.error, domain)
   const blocks = found.value.documents.map((document) => documentIn(document) as SignedBlock)
   const [node] = blocks
   return node === undefined ? noNode() : foundPage(context, { node, blocks, truncated: found.value.truncated, author: author.value })

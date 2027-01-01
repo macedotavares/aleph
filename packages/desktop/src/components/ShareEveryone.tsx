@@ -7,16 +7,17 @@
 //   waiting     how many nodes become public, where, signed by whom, and what readers don't get
 //   in step     the address, Copy link, Open in browser, and that readers have the latest
 //   behind      what is new, changed and gone, with Release changes and Release quietly
+//   taken down  who took it down and when, what its operator wrote, and that it waits for them
 //   going out   "Releasing 12 of 40 nodes…" and the bar; the window's Stop ends it
 //   refused     the line of the refusal, under any of these
 //
 // Motion: a line that arrives after the window fades in over `quick`, as the
 // window's other lines do (`.share-line`); nothing else moves.
 
-import type { PublishPlan } from '@aleph/shared'
+import type { PublishPlan, UnpublishPlan } from '@aleph/shared'
 import type { ShareEveryone as Everyone } from '../hooks/useShareEveryone.js'
 import { publishedCalls } from '../hooks/usePublished.js'
-import { BUTTONS, EVERYONE, TAKE_DOWN } from '../lib/published-words.js'
+import { BUTTONS, EVERYONE, TAKE_DOWN, takenDownLines } from '../lib/published-words.js'
 import { Button } from './buttons/Button.js'
 import { Select } from './buttons/Select.js'
 import { CopyButton } from './InstanceSetup.js'
@@ -121,13 +122,17 @@ function GoingOut({ everyone, plan }: { everyone: Everyone; plan: PublishPlan })
   )
 }
 
+const closingLines = (closing: UnpublishPlan): Array<string | null> =>
+  closing.takenDownBy === null ? [TAKE_DOWN.press(closing.nodes), TAKE_DOWN.kept(closing)] : [TAKE_DOWN.pressDown(closing.takenDownBy)]
+
 function Detail({ everyone, disabled }: { everyone: Everyone; disabled: boolean }) {
   const { open, pending, plan, closing, busy, failure } = everyone
   if (!open) {
     if (!pending) return null
-    return <Lines of={closing === null ? [failure === null ? EVERYONE.reading : null] : [TAKE_DOWN.press(closing.nodes), TAKE_DOWN.kept(closing)]} />
+    return <Lines of={closing === null ? [failure === null ? EVERYONE.reading : null] : closingLines(closing)} />
   }
   if (plan === null) return failure === null ? <Lines of={[EVERYONE.reading]} /> : null
+  if (plan.takenDown !== null) return <Lines of={takenDownLines(plan.takenDown)} />
   if (busy) return <GoingOut everyone={everyone} plan={plan} />
   if (!pending) return <Released everyone={everyone} plan={plan} disabled={disabled} />
   return <Lines of={[...opening(plan, everyone.view.name), ...leftOut(plan), plan.within === null ? null : EVERYONE.within(plan.within.title)]} />

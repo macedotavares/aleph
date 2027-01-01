@@ -41,6 +41,7 @@ const receipt = (id: string, more: Partial<Receipt> = {}): Receipt => ({
   updatedAt: '2026-03-17T09:00:00Z',
   device: 'd'.repeat(64),
   withheld: false,
+  takenDown: null,
   ...more,
 })
 const list: Root = { ...ANA, root: 'list', title: 'Reading list', state: 'in-step', publishedAt: '2026-03-18T10:00:00Z', checkedAt: 7 }
@@ -203,7 +204,7 @@ describe('published.db', () => {
 
     db = openPublishedDb(dir)
 
-    expect(db.pragma('user_version', { simple: true })).toBe(1)
+    expect(db.pragma('user_version', { simple: true })).toBe(2)
     expect(readRoot(db, 'list')).toEqual(list)
   })
 })

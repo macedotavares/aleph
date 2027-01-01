@@ -6,7 +6,7 @@ import { usePublishedList } from '../../hooks/usePublishedList.js'
 import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 import { failureLine as identityFailureLine } from '../../lib/identity-words.js'
 import { openPublish } from '../../lib/publish-open.js'
-import { BUTTONS, NAME_RULE, SETTINGS_WORDS, failureLine } from '../../lib/published-words.js'
+import { BUTTONS, NAME_RULE, SETTINGS_WORDS, failureLine, stateLine } from '../../lib/published-words.js'
 import { openShare } from '../../lib/sharing-dialogs.js'
 import { showToast } from '../../lib/toast.js'
 import { RefusalLine } from '../InstanceSetup.js'
@@ -117,7 +117,7 @@ function NodeRow({ node, onOpen }: { node: PublishedEntry; onOpen: (root: string
           title
         )
       }
-      description={SETTINGS_WORDS.state[node.state]}
+      description={stateLine(node)}
     >
       {node.state === 'unmarked' && <Button onClick={() => void keepPublic(node.root)}>{BUTTONS.keepPublic}</Button>}
       <Button

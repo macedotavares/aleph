@@ -21,7 +21,16 @@ afterEach(() => {
 const ROOT = 'af000000-0000-4000-a000-000000000001'
 
 async function groups(states: Array<PublishedEntry['state']>): Promise<void> {
-  const view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null }
+  const view: PublishedView = {
+    on: true,
+    defaultInstance: 'instance.test',
+    accounts: [],
+    name: 'Ana Lima',
+    changed: [],
+    takenDown: [],
+    left: 0,
+    progress: null,
+  }
   const entries = states.map((state) => ({ root: ROOT, title: 'Reading list', domain: 'instance.test', state }))
   vi.stubGlobal('aleph', {
     publishedState: () => Promise.resolve(view),

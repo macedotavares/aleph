@@ -48,7 +48,7 @@ import {
   withMeLine,
 } from '../lib/network-words.js'
 import { openPublish } from '../lib/publish-open.js'
-import { BUTTONS, BY_ME_LINE, SETTINGS_WORDS } from '../lib/published-words.js'
+import { BUTTONS, byMeLine, stateLine } from '../lib/published-words.js'
 import { openShare } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -126,7 +126,7 @@ function Blocked({ page }: { page: NetworkPage }) {
 
 /** Over a node in By me that everyone can view. While readers are behind, its row says Release changes…. */
 function openLine({ open }: MyNode): string | undefined {
-  return open === null || open.state === 'in-trash' || open.state === 'gone' ? undefined : BY_ME_LINE[open.state]
+  return open === null || open.state === 'in-trash' || open.state === 'gone' ? undefined : byMeLine(open)
 }
 
 /** The nodes that left the notes and are still public, each with the question that takes it down. */
@@ -134,16 +134,16 @@ function LeftPublic({ nodes }: { nodes: readonly PublishedEntry[] }) {
   if (nodes.length === 0) return null
   return (
     <ul className="network-list">
-      {nodes.map(({ root, title, state, domain }) => (
-        <li key={root} className="network-row">
+      {nodes.map((node) => (
+        <li key={node.root} className="network-row">
           <div className="network-row-words">
-            <span className="network-title">{title === '' ? 'Untitled' : title}</span>
-            <span className="network-about">{SETTINGS_WORDS.state[state]}</span>
+            <span className="network-title">{node.title === '' ? 'Untitled' : node.title}</span>
+            <span className="network-about">{stateLine(node)}</span>
           </div>
           <Button
             variant="text"
             onClick={() => {
-              openPublish(root, 'take-down', { domain })
+              openPublish(node.root, 'take-down', { domain: node.domain })
             }}
           >
             {BUTTONS.takeDownAsk}

@@ -40,7 +40,7 @@ export interface PublishedStart {
 
 const OFF: PublishingResult<never> = { ok: false, reason: 'off' }
 const FAILED: PublishingResult<never> = { ok: false, reason: 'internal' }
-const OFF_VIEW: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], left: 0, progress: null }
+const OFF_VIEW: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }
 
 interface Running {
   service: Promise<PublishedService | null>

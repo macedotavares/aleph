@@ -48,6 +48,8 @@ interface BlockRow extends NewBlock {
 /** One published block of a list, without its document. */
 interface ListedBlock extends Pick<BlockSummary, 'id' | 'fingerprint' | 'signer' | 'device'> {
   signedAt: string
+  /** The node whose takedown covers it, the earliest with more than one; null with none. */
+  takenDown: string | null
 }
 
 /**
@@ -121,6 +123,10 @@ function nameStatements(db: DatabaseSync) {
   }
 }
 
+/** The node of the earliest takedown that covers a row of `blocks`, or null. */
+const FIRST_COVER = `(SELECT t.node FROM taken_down c JOIN takedowns t ON t.author = c.author AND t.node = c.node
+  WHERE c.author = blocks.author AND c.id = blocks.id ORDER BY t.taken_down_at, t.node LIMIT 1)`
+
 function blockStatements(db: DatabaseSync) {
   const columns = 'author, id, state, signed_at AS signedAt, fingerprint, signer, device, bytes, document, received_at AS receivedAt'
   const read = db.prepare(`SELECT ${columns} FROM blocks WHERE author = ? AND id = ?`)
@@ -133,7 +139,7 @@ function blockStatements(db: DatabaseSync) {
        received_at = excluded.received_at`,
   )
   const list = db.prepare(
-    `SELECT id, fingerprint, signed_at AS signedAt, signer, device FROM blocks
+    `SELECT id, fingerprint, signed_at AS signedAt, signer, device, ${FIRST_COVER} AS takenDown FROM blocks
      WHERE author = ? AND id > ? AND state = 'published' AND (? IS NULL OR device = ?) ORDER BY id LIMIT ?`,
   )
   const remove = db.prepare('DELETE FROM blocks WHERE author = ?')
@@ -181,7 +187,10 @@ function nodeReleaseStatements(db: DatabaseSync) {
        fingerprint = excluded.fingerprint, signer = excluded.signer, device = excluded.device, document = excluded.document,
        received_at = excluded.received_at`,
   )
-  const list = db.prepare(`SELECT ${said} FROM node_releases WHERE author = ? AND id > ? ORDER BY id LIMIT ?`)
+  const list = db.prepare(
+    `SELECT ${said} FROM node_releases WHERE author = ? AND id > ?
+       AND NOT EXISTS (SELECT 1 FROM taken_down c WHERE c.author = node_releases.author AND c.id = node_releases.id) ORDER BY id LIMIT ?`,
+  )
   const remove = db.prepare('DELETE FROM node_releases WHERE author = ? AND id = ?')
   const removeAll = db.prepare('DELETE FROM node_releases WHERE author = ?')
   return {
@@ -191,7 +200,7 @@ function nodeReleaseStatements(db: DatabaseSync) {
       const { author, id, number, announcedAt, signedAt, fingerprint, signer, device, document, receivedAt } = row
       put.run(author, id, number, announcedAt, signedAt, fingerprint, signer, device, document, receivedAt)
     },
-    /** A page of at most `limit` of the author's records whose ids follow `after`, in the order of the ids, without their documents. */
+    /** A page of at most `limit` of the author's records whose ids follow `after`, in the order of the ids, without their documents. A node taken down is left out. */
     listNodeReleases: (author: string, after: string | undefined, limit: number) =>
       rowsOf(list, author, after ?? '', limit) as Array<Omit<NodeReleaseRow, 'author' | 'document' | 'receivedAt'>>,
     deleteNodeRelease(author: string, id: string): void {
@@ -200,6 +209,48 @@ function nodeReleaseStatements(db: DatabaseSync) {
     deleteNodeReleasesOf(author: string): void {
       removeAll.run(author)
     },
+  }
+}
+
+/** A node the operator took down: when, why as its author is told, and the operator's own note. */
+interface TakedownRow {
+  author: PublicKeyHex
+  node: string
+  takenDownAt: string
+  reason: string
+  note: string | null
+}
+
+function takedownStatements(db: DatabaseSync) {
+  const columns = 't.author, t.node, t.taken_down_at AS takenDownAt, t.reason, t.note'
+  const put = db.prepare(
+    `INSERT INTO takedowns (author, node, taken_down_at, reason, note) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (author, node) DO UPDATE SET taken_down_at = excluded.taken_down_at, reason = excluded.reason, note = excluded.note`,
+  )
+  const cover = db.prepare('INSERT INTO taken_down (author, id, node) SELECT ?, value, ? FROM json_each(?) WHERE true ON CONFLICT DO NOTHING')
+  const remove = db.prepare('DELETE FROM takedowns WHERE author = ? AND node = ?')
+  const covering = db.prepare(
+    `SELECT ${columns} FROM taken_down c JOIN takedowns t ON t.author = c.author AND t.node = c.node
+     WHERE c.author = ? AND c.id = ? ORDER BY t.taken_down_at, t.node LIMIT 1`,
+  )
+  const among = db.prepare('SELECT DISTINCT id FROM taken_down WHERE author = ? AND id IN (SELECT value FROM json_each(?))')
+  const ofAuthor = db.prepare(`SELECT ${columns} FROM takedowns t WHERE t.author = ? ORDER BY t.node`)
+  const all = db.prepare(`SELECT ${columns} FROM takedowns t ORDER BY t.taken_down_at, t.author, t.node`)
+  return {
+    /** Keeps a takedown, over the one the node had, with the addresses it covers beside any it covered before. */
+    putTakedown(row: TakedownRow, ids: readonly string[]): void {
+      put.run(row.author, row.node, row.takenDownAt, row.reason, row.note)
+      cover.run(row.author, row.node, JSON.stringify(ids))
+    },
+    /** Deletes a node's takedown with every address it covers. Answers whether there was one. */
+    deleteTakedown: (author: string, node: string) => Number(remove.run(author, node).changes) > 0,
+    /** The earliest takedown that covers an address. */
+    takedownAt: (author: string, id: string) => covering.get(author, id) as TakedownRow | undefined,
+    /** Those of `ids` that a takedown covers. */
+    takenDownAmong: (author: string, ids: readonly string[]) =>
+      new Set((rowsOf(among, author, JSON.stringify(ids)) as Array<{ id: string }>).map((row) => row.id)),
+    takedownsOf: (author: string) => rowsOf(ofAuthor, author) as TakedownRow[],
+    allTakedowns: () => rowsOf(all) as TakedownRow[],
   }
 }
 
@@ -357,6 +408,7 @@ export function makeStore(db: DatabaseSync) {
     ...nameStatements(db),
     ...blockStatements(db),
     ...nodeReleaseStatements(db),
+    ...takedownStatements(db),
     ...deviceStatements(db),
     ...profileStatements(db),
     ...inboxStatements(db),

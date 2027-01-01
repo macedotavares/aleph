@@ -71,6 +71,22 @@ A variable set to nothing counts as not set. With Compose, `docker-compose.yml` 
 
 If you lower a limit below what an author already holds, that author can still unpublish and leave.
 
+## Taking a node down
+
+If someone publishes a node that has no place on your instance, take it down by the address of its page. Run these where your `docker-compose.yml` is, while the instance runs:
+
+```sh
+docker compose exec instance node instance.mjs takedown https://aleph.example/@name/id --reason "Why, for its author" --note "Anything for yourself"
+docker compose exec instance node instance.mjs takedowns
+docker compose exec instance node instance.mjs let-back https://aleph.example/@name/id
+```
+
+The node goes at once, with every node under it. Its page then says that the people who run your instance took it down, and on which day. Its author sees the same in Aleph with your reason, and can't publish it again until you let it back. The instance's API answers the reason to anyone who asks, so write nothing in it that is for the author alone. The note stays in your database, and `takedowns` shows it to you.
+
+`let-back` puts the node on its address again as it was last published. A node that also sat under another public node goes from there too, and comes back with this one.
+
+The author can still publish something else, or the same text as a new node. To stop an author altogether, there is no command yet.
+
 ## The inbox
 
 Everyone who holds a name on your instance has an inbox there. When someone shares a node with one of them, the sender's Aleph leaves an invitation in that inbox, and the person's Aleph reads it and shows the request. The sender can be on any instance or on none, so anyone on the internet can leave an invitation. The instance can read who sent it and for which shared node. The title and the rest are sealed for the person it's for.

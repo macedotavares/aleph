@@ -152,7 +152,8 @@ async function listedBy(client: PublishClient, author: PublicKeyHex, device: Pub
   do {
     const page = await client.listBlocks({ params: { author }, query: { limit: LIST_PAGE, device, ...(after === undefined ? {} : { after }) } })
     if (!page.ok) return no(page.code, client.domain)
-    out.push(...page.value.blocks)
+    // One the operator took down takes no signature until it is let back. It is withheld then, and a release signs it again.
+    for (const block of page.value.blocks) if (block.taken_down === undefined) out.push(block)
     const next = page.value.more
     // A page that doesn't move past the last would be read for ever.
     if (next !== undefined && after !== undefined && next <= after) return no('bad-answer', client.domain)
@@ -210,7 +211,7 @@ async function bodiesOf(r: Resigner, domain: string, listed: readonly BlockSumma
 function receiptsOf(listed: readonly BlockSummary[]): Map<string, Receipt> {
   const out = new Map<string, Receipt>()
   for (const { id, fingerprint, published_at: publishedAt, updated_at: updatedAt, device, withheld } of listed) {
-    out.set(id, { id, fingerprint, publishedAt, updatedAt, device, withheld: withheld === true })
+    out.set(id, { id, fingerprint, publishedAt, updatedAt, device, withheld: withheld === true, takenDown: null })
   }
   return out
 }

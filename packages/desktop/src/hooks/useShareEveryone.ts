@@ -152,7 +152,7 @@ export function useShareEveryone(nodeId: string, onNeedsHandle: (domain: string 
     closing: shuts ? closing : null,
     progress: view.progress?.root === nodeId ? view.progress : null,
     busy,
-    canCommit: !busy && (open ? plan !== null : closing !== null),
+    canCommit: !busy && (open ? plan !== null && plan.takenDown === null : closing !== null),
     commit,
     release: (quiet) => {
       void run(() => publishedCalls.send(nodeId, quiet)).then(() => readPlan())

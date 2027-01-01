@@ -30,6 +30,7 @@ import {
   type InstanceLimits,
   type NodeReleaseSummary,
   type PublicKeyHex,
+  type Takedown,
   type PublishFailure,
   type PublishingResult,
   type PublishProgress,
@@ -50,6 +51,8 @@ import {
   dropJournal,
   dropReceipts,
   dropRoot,
+  type JournalEntry,
+  type Owner,
   putReceipts,
   putRoot,
   readJournal,
@@ -57,14 +60,14 @@ import {
   readReceipts,
   readReceiptsAt,
   readRoot,
+  type Receipt,
   replaceReceipts,
+  replaceTakedowns,
   rootsHolding,
   setJournalIds,
   setMembers,
   startJournal,
-  type JournalEntry,
-  type Owner,
-  type Receipt,
+  takedownOf,
 } from './store.js'
 import { eachInUnits } from './units.js'
 
@@ -188,7 +191,15 @@ const receiptOf = (block: BlockSummary): Receipt => ({
   updatedAt: block.updated_at,
   device: block.device,
   withheld: block.withheld === true,
+  takenDown: block.taken_down ?? null,
 })
+
+/** What the instance's operator took down of the person's. An instance from before the takedowns has no such list, and holds none. */
+async function takedownsOf(on: Sender): Promise<PublishingResult<Takedown[]>> {
+  const down = await on.client.listTakedowns({ params: { author: on.author } })
+  if (down.ok) return { ok: true, value: down.value.takedowns }
+  return down.code === 'not-found' ? { ok: true, value: [] } : { ok: false, reason: down.code, domain: on.client.domain }
+}
 
 /** What the instance lists for the person, read whole into `receipts`, a page of 1,000 at a time. A `not-found` is an account the instance no longer has. */
 async function readList(on: Sender): Promise<PublishingResult> {
@@ -205,7 +216,10 @@ async function readList(on: Sender): Promise<PublishingResult> {
     if (next !== undefined && after !== undefined && next <= after) return { ok: false, reason: 'bad-answer', domain }
     after = next
   } while (after !== undefined)
+  const down = await takedownsOf(on)
+  if (!down.ok) return down
   await replaceReceipts(on.db, ownerOf(on), receipts)
+  replaceTakedowns(on.db, ownerOf(on), down.value)
   return DONE
 }
 
@@ -387,6 +401,7 @@ async function keep(
         updatedAt: item.body.updated_at,
         device: done.device,
         withheld: false,
+        takenDown: null,
       })
   }
   journal.open()
@@ -468,8 +483,9 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
   return { ok: true, value: { fresh, changed, resigned: resign, gone, requests: requests.length, publishedAt } }
 }
 
-/** The title of the block a `too-large` refusal names, or of the node `root` when it names none, as the notes hold it now. */
-function titleRefused(on: Sender, root: string, refused: Refused | null): string | undefined {
+/** The title a refusal's line names: of the block a `too-large` names, or of the node `root` when it names none, and of a block under `root` that was taken down. */
+function titleRefused(on: Sender, root: string, { reason, refused }: { reason: PublishFailure; refused: Refused | null }): string | undefined {
+  if (reason !== 'too-large' && (reason !== 'taken-down' || refused === null || refused.id === root)) return undefined
   const ctx = on.getCtx()
   const id = refused?.id ?? root
   const content = ctx === null ? undefined : markOf(ctx.db, id)?.content
@@ -479,7 +495,8 @@ function titleRefused(on: Sender, root: string, refused: Refused | null): string
 /**
  * A call's end. A failure first takes back at once what the call stored (D12),
  * and is told with the instance's domain, with its block limit and the title of
- * what was too large for `too-large`, and as `partial` when the instance kept
+ * what was too large for `too-large`, with the title of a block under the node that
+ * was taken down, and as `partial` when the instance kept
  * part of the call because taking it back failed too.
  */
 async function closed<T>(
@@ -493,7 +510,7 @@ async function closed<T>(
   const held = journal.held()
   const settled = held === null ? DONE : await settle(on, held, limits, journal.at)
   const partial = held !== null && held.ids.length > 0 && !settled.ok
-  const title = tried.reason === 'too-large' ? titleRefused(on, root, 'refused' in tried ? tried.refused : null) : undefined
+  const title = titleRefused(on, root, { reason: tried.reason, refused: 'refused' in tried ? tried.refused : null })
   return {
     ok: false,
     reason: tried.reason,
@@ -516,6 +533,7 @@ export async function send(on: Sender, root: string, call: Call = {}): Promise<P
   const { limits } = info.value
   const refreshed = await refreshReceipts(on, limits)
   if (!refreshed.ok) return refreshed
+  if (takedownOf(on.db, ownerOf(on), root) !== null) return { ok: false, reason: 'taken-down', domain: on.client.domain }
   const journal = new CallJournal(on, root, 'publish')
   const first = await attempt(on, root, { limits, journal, call, floor: 0, card: true })
   if (first.ok || !isRace(first.reason)) return closed(on, root, first, journal, limits)

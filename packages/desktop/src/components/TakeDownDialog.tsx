@@ -58,14 +58,15 @@ export function TakeDownDialog({ blockId, onClose }: { blockId: string; onClose:
   const titleNow = useTitleNow(blockId)
   const { plan, line, busy, takeDown } = useTakeDown(blockId, onClose)
   const title = plan?.title ?? titleNow
-  const kept = plan === null ? null : TAKE_DOWN.kept(plan)
+  const down = plan?.takenDownBy ?? null
+  const kept = plan === null || down !== null ? null : TAKE_DOWN.kept(plan)
   return (
     <ConfirmDialog
       destructive
       title={TAKE_DOWN.title(title)}
       body={
         <StepFade step={plan === null ? 'reading' : 'ready'}>
-          {plan === null ? line === null && <p>{EVERYONE.reading}</p> : <p>{TAKE_DOWN.body(plan.nodes)}</p>}
+          {plan === null ? line === null && <p>{EVERYONE.reading}</p> : <p>{down === null ? TAKE_DOWN.body(plan.nodes) : TAKE_DOWN.bodyDown(down)}</p>}
           {kept !== null && <p>{kept}</p>}
           <RefusalLine text={line} />
         </StepFade>

@@ -54,6 +54,8 @@ export interface Relay {
   /** The instance's domain, where people take their handles. */
   domain: string
   pid: () => number | undefined
+  /** Gives one of the operator's orders on the server, and answers what it printed. */
+  order: (...words: string[]) => string
   /** The folder that holds its databases, `relay.db` one of them. */
   dir: string
   /** The size of the relay's database and its write-ahead log, in bytes. */
@@ -81,6 +83,7 @@ export async function startRelay({ delayMs = 0 }: { delayMs?: number } = {}): Pr
     url: `ws://${instance.domain}/v1/relay`,
     domain: instance.domain,
     pid: () => instance.pid(),
+    order: (...words) => instance.order(...words),
     dir: instance.data,
     bytes: () => size('relay.db') + size('relay.db-wal'),
     halt: () => instance.halt(),

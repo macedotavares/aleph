@@ -975,6 +975,105 @@
         }
       }
     },
+    "/v1/authors/{author}/takedowns": {
+      "get": {
+        "operationId": "listTakedowns",
+        "summary": "Lists the nodes of an author's that the instance's operator took down, with the reasons.",
+        "parameters": [
+          {
+            "name": "author",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakedownListAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, with one of these codes: `malformed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused, with one of these codes: `not-found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Refused, with one of these codes: `method-not-allowed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused, with one of these codes: `too-large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused, with one of these codes: `unsupported-media-type`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Refused, with one of these codes: `internal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused, with one of these codes: `unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/authors/{author}/release": {
       "post": {
         "operationId": "leave",
@@ -1150,7 +1249,7 @@
             }
           },
           "403": {
-            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `no-grant`, `bad-grant`, `not-registered`, `over-quota`.",
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `no-grant`, `bad-grant`, `not-registered`, `over-quota`, `taken-down`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1279,6 +1378,16 @@
           },
           "400": {
             "description": "Refused, with one of these codes: `malformed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused, with one of these codes: `taken-down`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1424,6 +1533,16 @@
               }
             }
           },
+          "403": {
+            "description": "Refused, with one of these codes: `taken-down`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Refused, with one of these codes: `not-found`.",
             "content": {
@@ -1544,6 +1663,16 @@
           },
           "400": {
             "description": "Refused, with one of these codes: `malformed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused, with one of these codes: `taken-down`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3118,6 +3247,7 @@
               "wrong-author",
               "wrong-person",
               "barred",
+              "taken-down",
               "inbox-full",
               "not-registered",
               "registration-closed",
@@ -3177,6 +3307,9 @@
           },
           "removal": {
             "$ref": "#/components/schemas/DeviceRemoval"
+          },
+          "takedown": {
+            "$ref": "#/components/schemas/Takedown"
           },
           "tombstone": {
             "$ref": "#/components/schemas/SignedTombstone"
@@ -3366,6 +3499,39 @@
         "additionalProperties": {},
         "description": "One result for each item of a write, in the request's order."
       },
+      "Takedown": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string",
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
+          },
+          "taken_down_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["node", "taken_down_at", "reason"],
+        "additionalProperties": {},
+        "description": "A node the instance's operator took down, when, and what they wrote to its author. The nodes under it went with it."
+      },
+      "TakedownListAnswer": {
+        "type": "object",
+        "properties": {
+          "takedowns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Takedown"
+            }
+          }
+        },
+        "required": ["takedowns"],
+        "additionalProperties": {},
+        "description": "The nodes of an author's that the operator took down, in the order of their ids."
+      },
       "BlockSummary": {
         "type": "object",
         "properties": {
@@ -3396,6 +3562,10 @@
           "withheld": {
             "type": "boolean",
             "const": true
+          },
+          "taken_down": {
+            "type": "string",
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           }
         },
         "required": ["id", "fingerprint", "published_at", "updated_at", "signer", "device"],

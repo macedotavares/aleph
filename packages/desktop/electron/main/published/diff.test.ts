@@ -21,7 +21,15 @@ const body = (id: string, content: string, at = NOW): PublishedBlock =>
 /** What the instance lists for `stored`, the body as it was signed at `EARLIER` by `device`. */
 function receiptOf(stored: PublishedBlock, device = DESK, withheld = false): Receipt {
   const asSigned = stampedAt(stored, stampOf(EARLIER))
-  return { id: stored.id, fingerprint: fingerprintOf(asSigned), publishedAt: asSigned.published_at, updatedAt: asSigned.updated_at, device, withheld }
+  return {
+    id: stored.id,
+    fingerprint: fingerprintOf(asSigned),
+    publishedAt: asSigned.published_at,
+    updatedAt: asSigned.updated_at,
+    device,
+    withheld,
+    takenDown: null,
+  }
 }
 
 const receipts = (...list: Receipt[]): Map<string, Receipt> => new Map(list.map((r) => [r.id, r]))

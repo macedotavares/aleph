@@ -6,7 +6,7 @@ import type { PublishedView } from '@aleph/shared'
 // `published:changed` and after a call that changes it. The bridge is a fake;
 // module state is fresh in each test.
 
-const OFF: PublishedView = { on: false, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], left: 0, progress: null }
+const OFF: PublishedView = { on: false, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }
 const ON: PublishedView = { ...OFF, on: true, changed: ['a'] }
 
 let answer: PublishedView

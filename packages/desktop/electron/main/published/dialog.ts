@@ -4,13 +4,22 @@
 // public. Both read the notes and the cache, and send nothing.
 
 import { timeOf } from '@aleph/identity'
-import { addressOf, type LeftState, type PublishAccount, type PublishingResult, type PublishPlan, type RootState, type UnpublishPlan } from '@aleph/shared'
+import {
+  addressOf,
+  type LeftState,
+  type PublishAccount,
+  type PublishingResult,
+  type PublishPlan,
+  type RootState,
+  type TakenDown,
+  type UnpublishPlan,
+} from '@aleph/shared'
 import { markOf } from '../services/published-mark.js'
 import { compareInUnits } from './diff.js'
 import { nodeName } from './node-name.js'
 import { readNode } from './plan.js'
 import { membersOf, type Sender } from './send.js'
-import { readMembers, readReceipts, readReceiptsAt, readRoot, rootsHolding } from './store.js'
+import { readMembers, readReceipts, readReceiptsAt, readRoot, rootsHolding, takedownOf, type Owner } from './store.js'
 import { eachInUnits } from './units.js'
 
 /** The mentions and files the dialog names, and how long each label may be. */
@@ -39,6 +48,12 @@ function stateOf(published: boolean, differs: boolean, known: Known): PublishPla
   return known.kept === 'changed' ? 'changed' : 'unknown'
 }
 
+/** The takedown that covers node `root` on the call's instance, as the window tells it. */
+function takenDownHere(on: Sender, owner: Owner, root: string): TakenDown | null {
+  const held = takedownOf(on.db, owner, root)
+  return held === null ? null : { domain: owner.domain, at: timeOf(held.taken_down_at), reason: held.reason }
+}
+
 /** What a publish of node `root` would send, read and compared with what the cache holds of the instance. */
 export async function publishPlan(on: Sender, root: string, known: Known): Promise<PublishingResult<PublishPlan>> {
   const { domain } = on.client
@@ -53,12 +68,14 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
   const row = readRoot(on.db, root)
   const within = rootsHolding(on.db, owner, root).find((other) => other !== root)
   const { account } = known
+  const takenDown = takenDownHere(on, owner, root)
   return {
     ok: true,
     value: {
       root,
       title: nodeName(on.getCtx()?.db, root, bodies[0]?.content ?? ''),
-      state: stateOf(row !== null, counts.fresh + counts.changed + counts.resign + counts.gone > 0, known),
+      takenDown,
+      state: takenDown !== null ? 'taken-down' : stateOf(row !== null, counts.fresh + counts.changed + counts.resign + counts.gone > 0, known),
       account,
       address: account === null ? null : addressOf(account.domain, account.handle, root),
       nodes: members.length,
@@ -95,6 +112,13 @@ export async function unpublishPlan(on: Sender, root: string): Promise<Publishin
   const title = row?.title ?? nodeName(ctx?.db, root, (ctx === null ? null : markOf(ctx.db, root))?.content ?? '')
   return {
     ok: true,
-    value: { root, title, nodes: members.length, kept: keeping, keptBy: keeper === undefined ? null : (readRoot(on.db, keeper)?.title ?? '') },
+    value: {
+      root,
+      title,
+      nodes: members.length,
+      kept: keeping,
+      keptBy: keeper === undefined ? null : (readRoot(on.db, keeper)?.title ?? ''),
+      takenDownBy: takedownOf(on.db, { domain, author: on.author }, root) === null ? null : domain,
+    },
   }
 }

@@ -66,6 +66,8 @@ import {
   type WellKnownAnswer,
   type WriteBlocksAnswer,
   type WriteBlocksBody,
+  type Takedown,
+  type TakedownListAnswer,
 } from '../types/instance.js'
 import {
   GRANT_PURPOSE,
@@ -264,12 +266,15 @@ export const inboxDeleteRequest = describes<InboxDeleteRequest>()(
 const errorCode = z.enum(Object.keys(ERROR_STATUS) as InstanceErrorCode[])
 const item = z.union([z.looseObject({ list: z.enum(['publish', 'unpublish', 'releases']), index: count }), z.looseObject({ list: z.literal('profile') })])
 
+export const takedown = describes<Takedown>()(z.looseObject({ node: blockId, taken_down_at: time, reason: z.string() }))
+export const takedownListAnswer = describes<TakedownListAnswer>()(z.looseObject({ takedowns: z.array(takedown) }))
 export const instanceError = describes<InstanceError>()(
   z.looseObject({
     code: errorCode,
     message: z.string(),
     item: item.exactOptional(),
     removal: deviceRemoval.exactOptional(),
+    takedown: takedown.exactOptional(),
     tombstone: signedTombstone.exactOptional(),
     release: signedHandleRelease.exactOptional(),
   }),
@@ -331,6 +336,7 @@ export const blockSummary = describes<BlockSummary>()(
     signer: publicKey,
     device: publicKey,
     withheld: z.literal(true).exactOptional(),
+    taken_down: blockId.exactOptional(),
   }),
 )
 export const blockListAnswer = describes<BlockListAnswer>()(z.looseObject({ blocks: z.array(blockSummary), more: blockId.exactOptional() }))
@@ -457,6 +463,8 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
     "A write: blocks to publish, requests to unpublish, release records and the author's card, stored together or not at all. It holds 1 to 1,000 items.",
   ],
   [writeBlocksAnswer, 'WriteBlocksAnswer', "One result for each item of a write, in the request's order."],
+  [takedown, 'Takedown', "A node the instance's operator took down, when, and what they wrote to its author. The nodes under it went with it."],
+  [takedownListAnswer, 'TakedownListAnswer', "The nodes of an author's that the operator took down, in the order of their ids."],
   [blockSummary, 'BlockSummary', "One published block in an author's list, without its body."],
   [blockListAnswer, 'BlockListAnswer', "A page of an author's blocks, in the order of their ids. more is the last id when there are more."],
   [nodeReleaseSummary, 'NodeReleaseSummary', "The latest release of one node in an author's list: what its record says, and who signed it."],

@@ -58,6 +58,7 @@ const REASONS: Record<PublishFailure, true> = {
   conflict: true,
   'name-taken': true,
   withheld: true,
+  'taken-down': true,
   unpublished: true,
   released: true,
   'not-found': true,

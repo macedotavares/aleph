@@ -264,6 +264,18 @@ describe('Remove signs again', () => {
     })
   }, 60_000)
 
+  it('leaves what the operator took down, so the computer can still be removed, and the node is withheld once it is let back', async () => {
+    await inWorld(READING_LIST, async (w) => {
+      const account = await w.reader.readAuthor({ params: { author: w.person } })
+      const page = `${instance.origin}/@${account.ok ? (account.value.name ?? '') : ''}/${LIST}`
+      instance.order('takedown', page, '--reason', 'It lists where people live.')
+      expect(await w.desk.resignPlan(w.laptop)).toMatchObject({ ok: true, value: { signed: 0, matching: 0 } })
+      expect(await w.desk.resign(w.laptop, { changed: 'unpublish', elsewhere: 'leave' }, false)).toMatchObject({ ok: true, value: { resigned: 0 } })
+      instance.order('let-back', page)
+      expect((await fetch(page)).status).toBe(409)
+    })
+  })
+
   it('makes the card the removed device signed again, and the instance answers the new one', async () => {
     await inWorld(LAPTOP.same, async (w) => {
       const author = await w.reader.readAuthor({ params: { author: w.person } })

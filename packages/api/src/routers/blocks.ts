@@ -12,7 +12,7 @@ function treeBytes(documents: readonly Uint8Array[], truncated: boolean): Uint8A
   return Buffer.concat([Buffer.from('{"blocks":['), ...listed, Buffer.from(`],"truncated":${String(truncated)}}`)])
 }
 
-export function blockHandlers({ blocks, tree, clock }: Services) {
+export function blockHandlers({ blocks, tree, takedowns, clock }: Services) {
   return {
     writeBlocks: ({ body }: RouteRequest) => blocks.write(body, clock()),
     readBlock: ({ params }: RouteRequest) => {
@@ -30,6 +30,7 @@ export function blockHandlers({ blocks, tree, clock }: Services) {
       return blocks.readRelease(author, id)
     },
     listReleases: ({ params, query }: RouteRequest) => blocks.listReleases((params as BlockAddress).author, query),
+    listTakedowns: ({ params }: RouteRequest) => takedowns.list((params as BlockAddress).author),
     listBlocks: ({ params, query }: RouteRequest) => blocks.list((params as BlockAddress).author, query),
   }
 }

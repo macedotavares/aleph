@@ -51,8 +51,15 @@ export interface PublishAccount {
   author: PublicKeyHex
   registration: 'open' | 'listed'
 }
-/** Whether a published node's public copy matches the notes. `unknown` is a node not read yet. */
-export type RootState = 'in-step' | 'changed' | 'unknown'
+/** Whether a published node's public copy matches the notes. `unknown` is a node not read yet, and `taken-down` one the instance's operator took down, which nobody can open there. */
+export type RootState = 'in-step' | 'changed' | 'unknown' | 'taken-down'
+/** What an instance's operator took down of this person's, as its author is told. */
+export interface TakenDown {
+  domain: string
+  /** In Unix milliseconds. */
+  at: number | null
+  reason: string
+}
 /** Why a node that is still public is no longer marked in the notes (D14). */
 export type LeftState = 'in-trash' | 'gone' | 'unmarked'
 /** How far a publishing call has got, for the dialog's bar. */
@@ -74,6 +81,8 @@ export interface PublishedView {
   name: string | null
   /** The published nodes whose notes differ from the public copy. */
   changed: string[]
+  /** The published nodes the instance's operator took down. */
+  takenDown: string[]
   /** How many nodes are still public although their mark is gone (D14). */
   left: number
   progress: PublishProgress | null
@@ -92,6 +101,8 @@ export interface PublishPlan {
   root: string
   title: string
   state: 'new' | RootState
+  /** The takedown that covers the node, public here or not; null with none. */
+  takenDown: TakenDown | null
   account: PublishAccount | null
   /** `https://pub.alephweb.org/@ana/<id>`, once there is an account. */
   address: string | null
@@ -123,6 +134,8 @@ export interface UnpublishPlan {
   nodes: number
   kept: number
   keptBy: string | null
+  /** The instance whose operator took the node down already, or null. */
+  takenDownBy: string | null
 }
 /** One row of Settings' list of published nodes. */
 export interface PublishedEntry {
@@ -131,6 +144,8 @@ export interface PublishedEntry {
   domain: string
   address: string | null
   state: RootState | LeftState
+  /** Whether the instance's operator took it down, which a node that left the notes can be too. */
+  takenDown: boolean
   publishedAt: number | null
 }
 /** A page of Settings' list, with how many rows the whole list has. */

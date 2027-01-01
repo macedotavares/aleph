@@ -32,6 +32,7 @@ const plan = (over: Partial<PublishPlan> = {}): PublishPlan => ({
   root: NODE,
   title: 'Trip plan',
   state: 'new',
+  takenDown: null,
   account: { domain: 'aleph.example', handle: 'ana', author: ANA_PERSON, registration: 'open' },
   address: ADDRESS,
   nodes: 4,
@@ -61,6 +62,32 @@ const press = async (name: string) => {
 const text = () => screen.getByRole('alertdialog').textContent
 
 describe('Everyone else', () => {
+  it('tells its owner who took the node down, when and why, and offers no release and no address', async () => {
+    Object.assign(notes, { published: 'aleph.example' })
+    const fake = fakeSharing()
+    fake.plan = plan({
+      state: 'taken-down',
+      changed: 2,
+      takenDown: { domain: 'aleph.example', at: Date.parse('2027-01-01T10:00:00Z'), reason: 'It lists where people live.' },
+    })
+    await show(shareTrip)
+    expect(text()).toContain('aleph.example took this node down on 1 January 2027, so nobody can open it there.')
+    expect(text()).toContain('Its operator wrote: “It lists where people live.”')
+    expect(text()).toContain('You can’t release it again until they let it back. Your notes stay as they are.')
+    expect(text()).not.toContain(ADDRESS)
+    expect(screen.queryByRole('button', { name: 'Release changes' })).toBeNull()
+  })
+
+  it('can’t make public a node that is down already, and says so before the press', async () => {
+    const fake = fakeSharing()
+    fake.plan = plan({ state: 'taken-down', takenDown: { domain: 'aleph.example', at: null, reason: 'It lists where people live.' } })
+    await show(shareTrip)
+    await choose('everyone')
+    expect(text()).toContain('aleph.example took this node down, so nobody can open it there.')
+    expect(button('Share').hasAttribute('disabled')).toBe(true)
+    expect(fake.calls).toEqual([])
+  })
+
   it('is No one for a node that is the person’s alone, and reads nothing of it', async () => {
     const fake = fakeSharing()
     await show(shareTrip)

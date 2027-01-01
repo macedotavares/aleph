@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1328, most imported first.
+Showing 50 of 1332, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 106 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 99 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 100 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 50 files
@@ -54,9 +54,9 @@ Showing 50 of 1328, most imported first.
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
+- `stampOf` (function) packages/shared/src/stamp.ts, 18 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
-- `stampOf` (function) packages/shared/src/stamp.ts, 17 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 16 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
@@ -147,21 +147,21 @@ Showing 25 of 158, most imported first.
 
 ## packages/api
 
-Showing 15 of 66, most imported first.
+Showing 15 of 72, most imported first.
 
-- `accept` (const) packages/api/src/services/result.ts, 10 files
-- `ServiceResult` (type) packages/api/src/services/result.ts, 9 files
-- `Store` (type) packages/api/src/db/store.ts, 7 files
+- `accept` (const) packages/api/src/services/result.ts, 11 files
+- `ServiceResult` (type) packages/api/src/services/result.ts, 10 files
+- `Store` (type) packages/api/src/db/store.ts, 9 files
+- `refuse` (const) packages/api/src/services/result.ts, 7 files
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 6 files
 - `Services` (interface) packages/api/src/routers/types.ts, 6 files
-- `documentIn` (const) packages/api/src/services/documents.ts, 6 files
-- `refuse` (const) packages/api/src/services/result.ts, 6 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 5 files
 - `Signers` (type) packages/api/src/services/signers.ts, 5 files
+- `documentIn` (const) packages/api/src/services/documents.ts, 5 files
+- `InstanceConfig` (interface) packages/api/src/config.ts, 4 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 4 files
 - `storable` (function) packages/api/src/services/documents.ts, 4 files
 - `Html` (class) packages/api/src/pages/html.ts, 3 files
-- `InstanceConfig` (interface) packages/api/src/config.ts, 3 files
 - `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
 - `currentOf` (const) packages/api/src/services/handles.ts, 3 files
 
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2648, most imported first.
+Showing 60 of 2651, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 202 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
@@ -277,7 +277,7 @@ Showing 60 of 2648, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2732, most imported first.
+Showing 60 of 2734, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 163 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files
