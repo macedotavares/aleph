@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   formatRepeater,
   repeaterOf,
@@ -28,6 +28,15 @@ const TABLE: Array<[string, string]> = [
   ['2026-10-08T22:00/2026-10-09T01:00', '<2026-10-08 Thu 22:00>--<2026-10-09 Fri 01:00>'],
   ['2026-10-08/2026-10-10', '<2026-10-08 Thu>--<2026-10-10 Sat>'],
 ]
+
+// A day of another year is named with its year, so the clock stays in the fixtures'.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 9, 1, 12))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('a Date value', () => {
   it.each(TABLE)('%s is %s in the file, both ways', (value, org) => {

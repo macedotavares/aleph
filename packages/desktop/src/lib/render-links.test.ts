@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AUTO_LINK_HINT,
   contentToPlainText,
@@ -260,10 +260,14 @@ describe('file links', () => {
 
 describe("blockTitleText for a Date value's block", () => {
   it('reads the stamp as the cell shows it', () => {
+    // A day of another year is named with its year, so the clock goes to the fixture's.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 1, 12))
     expect(blockTitleText({ content: '<2026-10-08 Thu>', kind: null })).toBe('Thursday, 8 October')
     expect(blockTitleText({ content: '<2026-10-08 Thu 14:00-15:30>' })).toBe('Thursday, 8 October, 14:00–15:30')
     // A stamp among text is text, as before.
     expect(blockTitleText({ content: 'Call <2026-10-08 Thu>', kind: null })).toBe('Call <2026-10-08 Thu>')
+    vi.useRealTimers()
   })
 })
 

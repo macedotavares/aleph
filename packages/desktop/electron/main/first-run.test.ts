@@ -2,7 +2,7 @@
 // renders whole, loads under Home and today, and survives Aleph's own write;
 // and the tips put back into a workspace from Settings (#72).
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +17,15 @@ import { pasteRows } from './services/paste-rows.js'
 
 const TODAY = new Date(2026, 9, 12, 9, 30)
 const DAY = '1f000000-0000-4000-a000-0000000000d1'
+
+// A day of another year is named with its year, so the clock stays at TODAY.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(TODAY)
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-first-run-'))

@@ -4,7 +4,7 @@
 // values of the fields it shows; done tasks hidden; a search node's results
 // with their paths.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -126,6 +126,9 @@ describe("a list's view", () => {
   })
 
   it('heads a group by a date as its field reads it and by a yes/no as Yes or No (#1793)', () => {
+    // A day of another year is named with its year, so the clock goes to the fixture's.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 24, 12))
     const DUE = 'vw000000-0000-4000-a000-000000000051'
     const URGENT = 'vw000000-0000-4000-a000-000000000052'
     const rows =
@@ -144,6 +147,7 @@ describe("a list's view", () => {
     }
     expect(heads('due')).toEqual(expect.arrayContaining(['Thursday, 24 December', 'Friday, 25 December']))
     expect(heads('urgent')).toEqual(expect.arrayContaining(['Yes', 'No']))
+    vi.useRealTimers()
   })
 
   it('cleared, leaves the drawer and the list as they were', () => {

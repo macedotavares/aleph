@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FILE_FORMULA_OPTIONS, formulaOptionsFor } from './formula/canonical.js'
 import { inlineFormulaSamples } from './formula/inline-samples.js'
 import { formulaStoredText } from './formula/stored.js'
@@ -87,7 +87,11 @@ describe('a row’s text, read', () => {
 
   it('as a title: a code block by its first line, a date as its cell shows it, an empty search by its kind', () => {
     expect(blockTitleText({ content: 'echo one\necho two', kind: 'code' })).toBe('echo one')
+    // A day of another year is named with its year, so the clock goes to the fixture's.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 1, 12))
     expect(blockTitleText({ content: '<2026-10-08 Thu>', kind: null })).toBe('Thursday, 8 October')
+    vi.useRealTimers()
     expect(blockTitleText({ content: '', kind: 'search' })).toBe('Untitled search')
     expect(blockTitleText({ content: `With *[[id:${ANA}][Ana]]*`, kind: null })).toBe('With Ana')
   })
