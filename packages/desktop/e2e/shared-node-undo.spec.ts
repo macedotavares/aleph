@@ -134,18 +134,23 @@ test.describe('undo in a shared node between two apps', () => {
     })
   })
 
-  test('Ana’s undo of that Shift+Tab puts the row back in Trip plan for both under its old id, and her redo takes it out under the same new one', async () => {
+  test('Ana’s undo of that Shift+Tab puts the row back in Trip plan for both under its old id, and her redo takes it out under the same new one, the caret going with the row each time', async () => {
     await withPair(async (pair) => {
       const { a, b } = pair
-      await selectIn(a, CALL, 'Call the harbour office'.length)
+      const end = 'Call the harbour office'.length
+      await selectIn(a, CALL, end)
       await a.keyboard.press('Shift+Tab')
       const own = await takenOutRow(a)
+      await expect.poll(() => ownCaret(a)).toEqual({ row: own, at: end })
       await expect.poll(() => inTrash(b), { timeout: 15_000 }).toContain(CALL)
       await a.keyboard.press('ControlOrMeta+z')
       await bothHold([a, b], TRIP, [FERRY, PACK, CALL])
       await expect.poll(() => under(a, NOTEBOOK)).toEqual([TRIP, CAMPING])
+      // The caret stays in the row it was in, now under its old id, at the offset it had.
+      await expect.poll(() => ownCaret(a)).toEqual({ row: CALL, at: end })
       await a.keyboard.press('ControlOrMeta+Shift+z')
       await expect.poll(() => under(a, NOTEBOOK), { timeout: 15_000 }).toEqual([TRIP, own, CAMPING])
+      await expect.poll(() => ownCaret(a)).toEqual({ row: own, at: end })
       await expect.poll(() => inTrash(b), { timeout: 15_000 }).toContain(CALL)
     })
   })
