@@ -53,8 +53,8 @@ const CHANGES_ITS_PLACE = new Set(['bring-back', 'wrap', 'pin'])
 
 /**
  * The entries a row inside a shared node offers to someone who can edit it (SN2 step 5): Move to… moves the row as a
- * drag does, inside the node, out of it or into another place, and Duplicate asks the main process, which says in the
- * toast's words why a shared node doesn't take it yet. Someone who can only view isn't offered them.
+ * drag does, inside the node, out of it or into another place, and Duplicate makes the copy in the node, which reaches
+ * the other members (#2393). Someone who can only view isn't offered them.
  */
 const FOR_AN_EDITOR = new Set(['move-to', 'duplicate'])
 
