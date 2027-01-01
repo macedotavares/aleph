@@ -1,12 +1,13 @@
 // A row moved out of a shared node on one of the person's computers, as their other computer learns of it
-// (docs/plans/moved-out-row.md, section 6.6, cases 14, 15, 16 and
-// the two-computer half of 19). Bea shares a trip plan, and Ana holds it on
-// her desktop and her laptop: two sessions over two copies of one folder with a sync service between them, each with
-// its own app data and its own sharing service, and one relay over a real socket.
+// (docs/plans/moved-out-row.md, section 6.6, cases 14, 15, 16 and the two-computer half of 19), and the same row once
+// the node takes its old id back. Bea shares a trip plan, and Ana holds it on her desktop and her laptop: two sessions
+// over two copies of one folder with a sync service between them, each with its own app data and its own sharing
+// service, and one relay over a real socket.
 //
 // When Ana moves a row out on the desktop, the laptop hears of it twice: the node's document drops the row, and the
 // workspace's document brings the new rows with the mark in `shared_taken_out`. Whichever comes first, the laptop
-// ends with the new ids, nothing of the old ones, and nothing in its Trash.
+// ends with the new ids, nothing of the old ones, and nothing in its Trash. When Bea restores the row into the plan,
+// the mark goes from both, so what Bea does to the row after reaches Ana's computers as any row's change does.
 //
 // Every name and every row is invented.
 
@@ -171,6 +172,49 @@ async function holdsTheMoveOnly(one: Computer, t: TakenOut): Promise<void> {
   expect(one.notes).toEqual([])
 }
 
+/** The place of `id` in Bea's index. */
+const placeOfIn = (b: Member, id: string): string => b.db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(id) as string
+
+/** Whether Bea's index holds `id` in its Trash. */
+const inBeasTrash = (b: Member, id: string): boolean => b.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+
+/**
+ * Bea restores the maps Ana moved out of the trip plan on her desktop, and both of Ana's computers hold them back in
+ * the plan under their old ids, beside Ana's copy, with no mark left: the node took the old ids back. With `apart`,
+ * the laptop is away from the relay while Bea restores them.
+ */
+async function restoredByBea(desktop: Computer, laptop: Computer, b: Member, t: TakenOut, apart = false): Promise<void> {
+  await until('Bea holds the maps in her Trash', () => inBeasTrash(b, PACK), 30_000)
+  if (apart) laptop.offline()
+  restoreBlock(b.ctx, PACK)
+  if (apart) {
+    // The laptop can't reach the relay, so its mark can only go by the desktop's delete, which the folder carries.
+    await until('the laptop lost its mark by the desktop’s log', () => marked(laptop).length === 0, 30_000)
+    expect(under(laptop, TRIP)).toEqual(['Book the ferry'])
+    laptop.online()
+  }
+  for (const one of [desktop, laptop]) {
+    await until(
+      'the computer holds the maps back in the plan, and no mark',
+      () => under(one, TRIP).length === 2 && text(one, MAPS) === 'The harbour map' && marked(one).length === 0,
+      30_000,
+    )
+    expect(under(one, TRIP)).toEqual(['Book the ferry', 'Pack the maps'])
+    expect(under(one, t.root[1])).toEqual(['The harbour map'])
+    expect(trashed(one)).toBe(0)
+  }
+}
+
+/** Both of Ana's computers hold the maps Bea took out of the plan in their Trash, under their old ids, and no mark. */
+async function inBothTrashes(desktop: Computer, laptop: Computer): Promise<void> {
+  for (const one of [desktop, laptop]) {
+    await until('the computer holds the maps in its Trash', () => inTrash(one, PACK) && inTrash(one, MAPS), 30_000)
+    expect(under(one, TRIP)).toEqual(['Book the ferry'])
+    expect(text(one, PACK)).toBe('Pack the maps')
+    expect(marked(one)).toEqual([])
+  }
+}
+
 describe('a row moved out of a shared node on one of the person’s computers', () => {
   it('reaches the other when the node’s document comes first: the row it sent to its Trash goes for good once the mark arrives', async () => {
     const { desktop, laptop, b } = await joinedOnBoth()
@@ -258,6 +302,74 @@ describe('a row moved out of a shared node on one of the person’s computers', 
     const redone = moveMapsOut(desktop)
     expect(redone.blocks).toEqual(t.blocks)
     for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+  }, 120_000)
+
+  // A mark says Ana's copy of an id left the node. When the node's document brings the id back, the mark goes, so a
+  // later delete or move out by Bea reaches Ana's computers as any row's does.
+  it('restored into the node by its owner after the move, and then deleted by her, is in the Trash of both and restores', async () => {
+    const { desktop, laptop, b } = await joinedOnBoth()
+    const t = moveMapsOut(desktop)
+    for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+    await restoredByBea(desktop, laptop, b, t, true)
+    trashBlock(b.ctx, PACK)
+    await inBothTrashes(desktop, laptop)
+    // Ana's own copy stays where she put it.
+    for (const one of [desktop, laptop]) expect(under(one, NOTES)).toEqual(['Pack the maps'])
+    asWindow(1, () => restoreBlock(ctxOf(desktop), PACK))
+    await until('Bea holds the maps back in the plan', () => !inBeasTrash(b, PACK) && b.text(PACK) === 'Pack the maps', 30_000)
+    for (const one of [desktop, laptop]) {
+      await until('the computer holds the maps back in the plan', () => under(one, TRIP).length === 2 && trashed(one) === 0, 30_000)
+      expect(under(one, TRIP)).toEqual(['Book the ferry', 'Pack the maps'])
+      expect(under(one, PACK)).toEqual(['The harbour map'])
+      expect(marked(one)).toEqual([])
+      expect(one.notes).toEqual([])
+    }
+  }, 120_000)
+
+  it('restored into the node by its owner after the move, and then moved out by her, is in the Trash of both', async () => {
+    const { desktop, laptop, b } = await joinedOnBoth()
+    const t = moveMapsOut(desktop)
+    for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+    await restoredByBea(desktop, laptop, b, t)
+    movePlacement(b.ctx, placeOfIn(b, PACK), NOTES, positionAfterLast(b.db, NOTES))
+    expect(b.text(PACK)).toBeUndefined()
+    await inBothTrashes(desktop, laptop)
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+
+  it('restored into the node by its owner after the move, and moved out again, takes other ids and leaves both computers clean', async () => {
+    const { desktop, laptop, b } = await joinedOnBoth()
+    const t = moveMapsOut(desktop)
+    for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+    await restoredByBea(desktop, laptop, b, t)
+    // Each computer deleted the mark as the node brought the row back, and each delete crosses to the other past the
+    // folder's next polls. A move out before it crosses writes the mark again beside a delete from the other computer,
+    // and the delete can win there: both computers then keep the old row in their Trash.
+    await new Promise((done) => setTimeout(done, 12_000))
+    const again = moveMapsOut(desktop)
+    // The counter: the first copy's ids are in the index, so the second take-out derives others.
+    const firsts = new Set(t.blocks.flatMap((pair) => pair))
+    for (const [old, now] of again.blocks) {
+      expect(firsts.has(old)).toBe(true)
+      expect(firsts.has(now)).toBe(false)
+    }
+    const [pack, maps] = [present(again.blocks[0])[1], present(again.blocks[1])[1]]
+    for (const one of [laptop, desktop]) {
+      await until(
+        'the computer holds both copies and nothing of the old ids',
+        () => text(one, pack) === 'Pack the maps' && text(one, PACK) === undefined && text(one, MAPS) === undefined && trashed(one) === 0,
+        30_000,
+      )
+      expect(under(one, NOTES)).toEqual(['Pack the maps', 'Pack the maps'])
+      expect(under(one, pack)).toEqual(['The harbour map'])
+      expect(text(one, maps)).toBe('The harbour map')
+      expect(under(one, TRIP)).toEqual(['Book the ferry'])
+      expect(namedIn(one, [PACK, MAPS])).toEqual([])
+      expect(marked(one)).toEqual([[TRIP, PACK]])
+      expect(fillSharedBlocks(ctxOf(one).db)).toEqual({ joined: [], left: [] })
+      expect(one.notes).toEqual([])
+    }
+    await until('Bea holds the maps in her Trash again', () => inBeasTrash(b, PACK), 30_000)
   }, 120_000)
 
   // Step 6 of docs/plans/moved-out-row.md builds this: the kept copy gives a row sent to the Trash from the node a
