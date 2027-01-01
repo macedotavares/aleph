@@ -11,7 +11,7 @@
 // at 26%, a tag's ring the full tint.
 
 import type { TagColorValue } from '@aleph/shared'
-import { tagInkVar, tagTintVar } from './tag-tint.js'
+import { tagInkVar, tagTintVar } from '@aleph/look/tints'
 
 interface TintPaints {
   /** The full tint: a tag's ring, and every lit colour. */

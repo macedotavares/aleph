@@ -266,7 +266,7 @@ describe('a chip', () => {
     })
 
     it(`holds it for a colour of your own, at every hue, ${theme}`, () => {
-      // Its tint sits at the lightness `CUSTOM_LIGHTNESS` gives (tag-tint.ts), its name at the token's.
+      // Its tint sits at the lightness `CUSTOM_LIGHTNESS` gives (`tints.ts` in packages/look), its name at the token's.
       // Its wash over the lightest ground leaves least room under Increase Contrast, so that floor is 6.5.
       for (const [mode, tokens, floor] of [
         ['rest', base, 4.5],

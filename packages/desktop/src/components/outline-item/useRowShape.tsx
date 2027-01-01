@@ -36,7 +36,7 @@ import { ringRowBell } from '../../lib/row-bell.js'
 import { useTags } from '../../hooks/useTags.js'
 import { useTagWave } from '../../hooks/useTagWave.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
-import { blendTagTints, tagTintVar } from '../../lib/tag-tint.js'
+import { blendTagTints, tagTintVar } from '@aleph/look/tints'
 import type { OutlineItemProps } from './row-shared'
 import { SidebarName } from './row-shared'
 

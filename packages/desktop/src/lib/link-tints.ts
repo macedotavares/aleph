@@ -12,7 +12,7 @@
 
 import type { TagColorValue } from '@aleph/shared'
 import type { LinkTags } from './link-tags.js'
-import { blendTagTints, tagTintVar } from './tag-tint.js'
+import { blendTagTints, tagTintVar } from '@aleph/look/tints'
 
 /** The tag colour that lends a link none: the neutral (design-system D52, revised 2026-10-11). */
 const LINK_UNTINTED: TagColorValue = 'neutral'

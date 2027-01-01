@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { onTagAdded } from '../services/tag-added-signal.js'
 import { playTagWave } from '../lib/tag-wave.js'
-import { tagTintVar } from '../lib/tag-tint.js'
+import { tagTintVar } from '@aleph/look/tints'
 import { useTagColors } from './useTagColors.js'
 
 /** A tag made by this very add has no colour in the map until the map's

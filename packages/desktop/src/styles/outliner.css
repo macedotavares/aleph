@@ -200,11 +200,6 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-.outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line {
-  --bullet-rest: oklch(from var(--tag-tint, var(--accent)) var(--ink-faint-l) c h);
-  --bullet-active: oklch(from var(--tag-tint, var(--accent)) var(--ink-muted-l) c h);
-}
-
 /* The active step: the pointer over the bullet, or the row holding focus,
    which marks itself in the gutter and paints no background (D32). A block
    bullet only (`data-glyph`), so the add row's + keeps its own focus style. */

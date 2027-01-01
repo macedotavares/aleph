@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { isCustomTagColor, present } from '@aleph/shared'
 import { rgbToOklch } from './appearance-color.js'
-import { blendTagTints, haloGradient, ownTagColor, ownTagHueStrength, ownTagInk, tagTintVar } from './tag-tint.js'
+import { blendTagTints, haloGradient, tagTintVar } from '@aleph/look/tints'
+import { ownTagColor, ownTagHueStrength, ownTagInk } from './tag-tint.js'
 
 describe('tagTintVar', () => {
   it('names one of the twelve by its token', () => {

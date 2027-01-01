@@ -8,7 +8,8 @@
     "./tokens.css": "./src/tokens.css",
     "./faces.css": "./src/faces.css",
     "./outline.css": "./src/outline.css",
-    "./glyphs": "./src/glyphs.ts"
+    "./glyphs": "./src/glyphs.ts",
+    "./tints": "./src/tints.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

@@ -3,7 +3,7 @@ import { displayTagName , type TagColorValue } from '@aleph/shared'
 import { Icon } from './Icon.js'
 import { TagIcon } from './BulletShape.js'
 import { useTagColors } from '../hooks/useTagColors.js'
-import { tagInkVar, tagTintVar } from '../lib/tag-tint.js'
+import { tagInkVar, tagTintVar } from '@aleph/look/tints'
 
 interface TagChipProps {
   tag: string

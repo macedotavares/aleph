@@ -1,7 +1,7 @@
 import type { CSSProperties, RefObject } from 'react'
 import { displayTagName, type TagColorValue } from '@aleph/shared'
 import type { TooltipState } from '../../hooks/useGraphPointerCards.js'
-import { tagInkVar, tagTintVar } from '../../lib/tag-tint.js'
+import { tagInkVar, tagTintVar } from '@aleph/look/tints'
 import { TagIcon } from '../BulletShape.js'
 import { TagChip } from '../TagChip.js'
 

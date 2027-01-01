@@ -149,7 +149,7 @@
    rests in `--ink-ghost` and stands in `--ink-faint`; a line glyph (the
    tag, the magnifier, the field icons), 1px strokes beside solid shapes,
    draws one ink step up: `--ink-faint`, `--ink-muted`. Tinted
-   (`--tag-tint`, the tag's colour or a blend of several in oklab, which
+   (`--tag-tint`, the tag's colour or a blend of several in oklch, which
    `BlockBullet` sets on the toggle from the row's tags or its template's;
    unset, every rule falls back to the accent), a glyph takes the same
    steps: each step's lightness (`--ink-*-l`, the inks' own), the tint's
@@ -166,6 +166,10 @@
   --bullet-rest: var(--ink-faint);
   --bullet-active: var(--ink-muted);
   color: var(--bullet-rest);
+}
+.outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line {
+  --bullet-rest: oklch(from var(--tag-tint, var(--accent)) var(--ink-faint-l) c h);
+  --bullet-active: oklch(from var(--tag-tint, var(--accent)) var(--ink-muted-l) c h);
 }
 
 .block-editor-input {

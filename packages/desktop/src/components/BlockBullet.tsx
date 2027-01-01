@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
 import { BulletShape } from './BulletShape.js'
-import { haloGradient } from '../lib/tag-tint.js'
+import { haloGradient } from '@aleph/look/tints'
 import type { OpenKeys } from '../hooks/useOpenElsewhere.js'
 
 interface BlockBulletProps {

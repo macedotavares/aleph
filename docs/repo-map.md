@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1334, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 303 files
+- `present` (function) packages/shared/src/present.ts, 302 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 106 files
@@ -64,15 +64,18 @@ Showing 50 of 1334, most imported first.
 
 ## packages/look
 
-Showing 7 of 7, most imported first.
+Showing 10 of 13, most imported first.
 
+- `tagTintVar` (function) packages/look/src/tints.ts, 10 files
+- `tagInkVar` (function) packages/look/src/tints.ts, 4 files
 - `GLYPHS` (const) packages/look/src/glyphs.ts, 3 files
+- `blendTagTints` (function) packages/look/src/tints.ts, 3 files
 - `GlyphName` (type) packages/look/src/glyphs.ts, 2 files
 - `Shape` (type) packages/look/src/glyphs.ts, 2 files
 - `TAG_BOX` (const) packages/look/src/glyphs.ts, 2 files
 - `CHECK` (const) packages/look/src/glyphs.ts, 1 file
 - `CHEVRON` (const) packages/look/src/glyphs.ts, 1 file
-- `GLOBE` (const) packages/look/src/glyphs.ts, 1 file
+- `CUSTOM_CHROMA` (const) packages/look/src/tints.ts, 1 file
 
 ## packages/org
 
@@ -281,7 +284,7 @@ Showing 60 of 2650, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2736, most imported first.
+Showing 60 of 2732, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 163 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files

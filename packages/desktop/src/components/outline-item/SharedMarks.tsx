@@ -28,7 +28,7 @@ import { Icon } from '../Icon.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { CARET_HOLD_MS, chooseCaretBox, editorPlaces, type CaretBox } from '../../lib/drawn-caret.js'
 import { sharedRange } from '../../lib/shared-offsets.js'
-import { tagTintVar } from '../../lib/tag-tint.js'
+import { tagTintVar } from '@aleph/look/tints'
 import {
   othersOf,
   privateNodeWords,

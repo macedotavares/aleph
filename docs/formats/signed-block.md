@@ -114,9 +114,9 @@ The lengths of `note`, of each tag, of `icon` and of `code_header` count Unicode
 code points, as a name's length does, so an emoji outside the basic plane counts
 once. A line break is any of U+000A to U+000D, U+0085, U+2028 and U+2029. White
 space is every character with Unicode's `White_Space` property, from the same
-Unicode 17.0 table the name's rules read. These five
-fields, and `tag_colors` and `calendar` later, joined the format after its first version as optional fields, so a
-block without them has the bytes and the fingerprint it had before.
+Unicode 17.0 table the name's rules read. These five fields, and `tag_colors`
+and `calendar` after them, joined the format after its first version as optional
+fields, so a block without them has the bytes and the fingerprint it had before.
 
 No id is `.` or `..`, in `id`, in `children` or in `refBlockId`. An instance
 serves a block at an address that ends in its id, and a URL reads either one,
