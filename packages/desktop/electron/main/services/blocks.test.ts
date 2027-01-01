@@ -20,9 +20,7 @@ import { spliceFirstWholeWord } from './mention-links.js'
 
 describe('rewriteFilterField', () => {
   it('rewrites a property key node', () => {
-    const v: unknown = JSON.parse(
-      '{"kind":"property","key":"RATING","op":"gte","values":[]}',
-    )
+    const v: unknown = JSON.parse('{"kind":"property","key":"RATING","op":"gte","values":[]}')
     expect(rewriteFilterField(v, 'property', 'key', 'RATING', 'Score')).toBe(true)
     expect((v as Record<string, unknown>)['key']).toBe('Score')
   })
@@ -30,9 +28,7 @@ describe('rewriteFilterField', () => {
   it('property rename does not touch a same-named tag', () => {
     // A tag and a property can share a name; renaming one must not
     // rewrite the other.
-    const v: unknown = JSON.parse(
-      '{"kind":"all","children":[{"kind":"tag","tag":"status"},{"kind":"property","key":"status","op":"exists","values":[]}]}',
-    )
+    const v: unknown = JSON.parse('{"kind":"all","children":[{"kind":"tag","tag":"status"},{"kind":"property","key":"status","op":"exists","values":[]}]}')
     expect(rewriteFilterField(v, 'property', 'key', 'status', 'state')).toBe(true)
     const children = (v as { children: Array<Record<string, unknown>> }).children
     expect(children[0]?.['tag']).toBe('status')
@@ -52,9 +48,7 @@ describe('rewriteFilterField', () => {
   })
 
   it('rewrites nested in an all group', () => {
-    const v: unknown = JSON.parse(
-      '{"kind":"all","children":[{"kind":"tag","tag":"old"},{"kind":"tag","tag":"keep"}]}',
-    )
+    const v: unknown = JSON.parse('{"kind":"all","children":[{"kind":"tag","tag":"old"},{"kind":"tag","tag":"keep"}]}')
     expect(rewriteFilterField(v, 'tag', 'tag', 'old', 'new')).toBe(true)
     const children = (v as { children: Array<Record<string, unknown>> }).children
     expect(children[0]?.['tag']).toBe('new')
@@ -65,9 +59,7 @@ describe('rewriteFilterField', () => {
     // A `kind: "property"` node may legitimately have a `tag`-named
     // sub-key in some user-authored shape. Only `kind == "tag"` is
     // rewritten.
-    const v: unknown = JSON.parse(
-      '{"kind":"property","propertyId":"x","tag":"old","values":[]}',
-    )
+    const v: unknown = JSON.parse('{"kind":"property","propertyId":"x","tag":"old","values":[]}')
     expect(rewriteFilterField(v, 'tag', 'tag', 'old', 'new')).toBe(false)
     expect((v as Record<string, unknown>)['tag']).toBe('old')
   })
@@ -92,9 +84,7 @@ describe('spliceFirstWholeWord', () => {
   it('skips an existing link with the same target', () => {
     const s = 'before [[id:abc-123][Calvino]] middle Calvino after'
     const out = spliceFirstWholeWord(s, 'Calvino', 'abc-123')
-    expect(out).toBe(
-      'before [[id:abc-123][Calvino]] middle [[id:abc-123][Calvino]] after',
-    )
+    expect(out).toBe('before [[id:abc-123][Calvino]] middle [[id:abc-123][Calvino]] after')
   })
 
   it('ignores a substring match', () => {
@@ -159,26 +149,15 @@ describe('propertyValueSuggestions', () => {
   }
 
   function addBlock(conn: Db, id: string, content: string, updatedAt: number): void {
-    conn
-      .prepare(
-        'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-      )
-      .run(id, content, updatedAt, updatedAt)
+    conn.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(id, content, updatedAt, updatedAt)
   }
 
   /** A node placed in the Library: a value with a place of its own. */
   function placeInLibrary(conn: Db, id: string, blockId: string): void {
-    conn
-      .prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, 'a0', 0)")
-      .run(id, blockId, LIBRARY_BLOCK_ID)
+    conn.prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, 'a0', 0)").run(id, blockId, LIBRARY_BLOCK_ID)
   }
 
-  function addBlockProperty(
-    conn: Db,
-    id: string,
-    blockId: string,
-    propertyDefId: string,
-  ): void {
+  function addBlockProperty(conn: Db, id: string, blockId: string, propertyDefId: string): void {
     conn
       .prepare(
         `INSERT INTO block_properties (id, block_id, key, property_id, value, source, created_at, updated_at)
@@ -187,12 +166,7 @@ describe('propertyValueSuggestions', () => {
       .run(id, blockId, propertyDefId)
   }
 
-  function addPropertyValue(
-    conn: Db,
-    id: string,
-    propertyId: string,
-    refBlockId: string,
-  ): void {
+  function addPropertyValue(conn: Db, id: string, propertyId: string, refBlockId: string): void {
     const position = positions.get(propertyId) ?? 0
     positions.set(propertyId, position + 1)
     conn
@@ -370,7 +344,7 @@ describe('propertyValueSuggestions', () => {
     addPropertyValue(db, 'v-placed', 'bp-a', 'placed')
 
     const results = propertyValueSuggestions(ctxFor(db), 'prop-author', '', null)
-    expect(results.map(r => r.id)).toEqual(['placed'])
+    expect(results.map((r) => r.id)).toEqual(['placed'])
   })
 })
 
@@ -384,7 +358,8 @@ describe('reorderPropertyValues', () => {
 
   // Just the table and the index that made a swap fail: the real schema's
   // UNIQUE (property_id, position). A reorder also stamps the node holding the
-  // field as edited, so the field and node tables exist, empty.
+  // field as edited, so the field and node tables exist, empty, and it asks the
+  // shared-node guard first, so the two tables the guard reads exist, empty too.
   function seedValues(ids: string[]): Db {
     const conn = new Database(':memory:')
     conn.exec(
@@ -400,7 +375,9 @@ describe('reorderPropertyValues', () => {
              CREATE UNIQUE INDEX uq_block_property_values_property_position
                 ON block_property_values(property_id, position);
              CREATE TABLE block_properties (id TEXT PRIMARY KEY, block_id TEXT NOT NULL);
-             CREATE TABLE blocks (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL DEFAULT 0);`,
+             CREATE TABLE blocks (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE shared_blocks (block_id TEXT PRIMARY KEY, node_id TEXT NOT NULL);
+             CREATE TABLE shared_rooms (node_id TEXT PRIMARY KEY, theirs INTEGER NOT NULL DEFAULT 0);`,
     )
     const insert = conn.prepare(
       `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
@@ -411,9 +388,7 @@ describe('reorderPropertyValues', () => {
   }
 
   function order(conn: Db): string[] {
-    return (conn
-      .prepare("SELECT id FROM block_property_values WHERE property_id = 'bp' ORDER BY position")
-      .all() as Array<{ id: string }>).map(r => r.id)
+    return (conn.prepare("SELECT id FROM block_property_values WHERE property_id = 'bp' ORDER BY position").all() as Array<{ id: string }>).map((r) => r.id)
   }
 
   it('swaps two neighbours without tripping the position index', () => {
