@@ -82,7 +82,9 @@ interface StayRows {
 interface TakenOutRow {
   node_id: string
   block_id: string
+  id: string
   taken_at: number
+  point: string | null
 }
 
 /** A shared node's room, as `shared_rooms` holds it, with whose the node is. */
@@ -186,17 +188,17 @@ function keepStays(db: Database, stays: StayRows): void {
   for (const r of stays.ended) ended.run(r.node_id, r.room, r.stay, r.by_choice)
 }
 
-/** The rows moved out of a shared node, when the index is one that keeps them (migration v82). */
+/** The rows moved out of a shared node, when the index is one that keeps them (migration v82, in v85's shape). */
 function readTakenOutIfAny(db: Database): TakenOutRow[] {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_taken_out'").pluck().get() !== undefined
-  return has ? (db.prepare('SELECT node_id, block_id, taken_at FROM shared_taken_out').all() as TakenOutRow[]) : []
+  return has ? (db.prepare('SELECT node_id, block_id, id, taken_at, point FROM shared_taken_out').all() as TakenOutRow[]) : []
 }
 
 /** `rows` written into `db`, in place of what it holds. */
 function keepTakenOut(db: Database, rows: readonly TakenOutRow[]): void {
   db.prepare('DELETE FROM shared_taken_out').run()
-  const taken = db.prepare('INSERT INTO shared_taken_out (node_id, block_id, taken_at) VALUES (?, ?, ?)')
-  for (const r of rows) taken.run(r.node_id, r.block_id, r.taken_at)
+  const taken = db.prepare('INSERT INTO shared_taken_out (node_id, block_id, id, taken_at, point) VALUES (?, ?, ?, ?, ?)')
+  for (const r of rows) taken.run(r.node_id, r.block_id, r.id, r.taken_at, r.point)
 }
 
 /** The files an index held back, when it is one that keeps them (EA13b). */

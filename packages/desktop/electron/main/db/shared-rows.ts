@@ -22,6 +22,7 @@
 // file writes the table. `setSharedRoom` calls it too, since a room's row
 // says whose its node is.
 
+import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from './statements.js'
@@ -344,29 +345,52 @@ export function roomFromStays(db: Database, nodeId: string): boolean {
 /**
  * The row `block` marked as moved out of the shared node `node` by this person (`shared_taken_out`,
  * docs/plans/moved-out-row.md, section 6.3): it took ids of its own, and the old ones leave their computers. The
- * workspace's document carries the mark, which is how their other computers hear of it. A mark that stands takes the
- * new time.
+ * workspace's document carries the mark, which is how their other computers hear of it. Each call is a new entry, with
+ * no point yet (docs/plans/taken-out-marks.md).
  */
 export function markTakenOut(db: Database, node: string, block: string, at: number): void {
-  statement(db, 'INSERT OR REPLACE INTO shared_taken_out (node_id, block_id, taken_at) VALUES (?, ?, ?)').run(node, block, at)
+  statement(db, 'INSERT INTO shared_taken_out (node_id, block_id, id, taken_at, point) VALUES (?, ?, ?, ?, NULL)').run(node, block, randomUUID(), at)
 }
 
-/** The mark that `block` was moved out of `node` taken away: only the take-back of that move does it. */
+/** Every mark that `block` was moved out of `node` taken away, of which a row can hold several: only the take-back of that move does it. */
 export function unmarkTakenOut(db: Database, node: string, block: string): void {
   statement(db, 'DELETE FROM shared_taken_out WHERE node_id = ? AND block_id = ?').run(node, block)
 }
 
 /**
- * Whether a mark says the person moved the row `block` out of the shared node `node`: read by the table's key, since
- * the node's applier asks it of each row that leaves the node (`../sharing/shared-lists.ts`, `letGo`).
+ * Whether a mark says the person moved the row `block` out of the shared node `node`, which may hold several: read by
+ * the table's key, since the node's applier asks it of each row that leaves the node (`../sharing/shared-lists.ts`,
+ * `letGo`).
  */
 export function isTakenOut(db: Database, node: string, block: string): boolean {
   return statement(db, 'SELECT 1 FROM shared_taken_out WHERE node_id = ? AND block_id = ?').get(node, block) !== undefined
 }
 
-/** The rows moved out of a node that the index still holds in the Trash, each at its root there. */
+/** The rows moved out of a node that the index still holds in the Trash, each at its root there and named once, however many marks it holds. */
 export function takenOutTrash(db: Database): string[] {
   return statement(db, 'SELECT DISTINCT o.block_id FROM shared_taken_out o JOIN trash t ON t.block_id = o.block_id WHERE t.root_id IS NULL', {
     pluck: true,
   }).all() as string[]
+}
+
+/**
+ * The marks of `node` there is something to ask about: each with no point, and each stamped one whose row is in `rows`
+ * (every stamped one when `rows` is null).
+ */
+export function marksOf(db: Database, node: string, rows: readonly string[] | null): Array<{ id: string; block_id: string; point: string | null }> {
+  return statement(
+    db,
+    `SELECT id, block_id, point FROM shared_taken_out
+     WHERE node_id = @node AND (point IS NULL OR @rows IS NULL OR block_id IN (SELECT value FROM json_each(@rows)))`,
+  ).all({ node, rows: rows === null ? null : JSON.stringify(rows) }) as Array<{ id: string; block_id: string; point: string | null }>
+}
+
+/** `point`, the version of the node's document that holds the drop, written into one mark. */
+export function stampMark(db: Database, node: string, block: string, id: string, point: string): void {
+  statement(db, 'UPDATE shared_taken_out SET point = ? WHERE node_id = ? AND block_id = ? AND id = ?').run(point, node, block, id)
+}
+
+/** One mark taken away, and no other of its row. */
+export function dropMark(db: Database, node: string, block: string, id: string): void {
+  statement(db, 'DELETE FROM shared_taken_out WHERE node_id = ? AND block_id = ? AND id = ?').run(node, block, id)
 }

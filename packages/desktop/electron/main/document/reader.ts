@@ -118,10 +118,11 @@ export const SETTINGS: readonly SettingsTable[] = [
   // row (`shared_rooms`) is each computer's own, which a take writes from these (`adopt-shared.ts`).
   { table: 'shared_stays', key: ['node_id', 'room', 'stay'], owner: 'node_id' },
   { table: 'shared_stays_ended', key: ['node_id', 'room', 'stay'], owner: 'node_id' },
-  // The rows the person moved out of a shared node, by the node and the row's old id (docs/plans/moved-out-row.md, 6.4).
-  // The node's document goes to every member and says nothing of what this person kept, so their other computers learn
+  // The rows the person moved out of a shared node, by the node, the row's old id and the take-out's own id
+  // (docs/plans/moved-out-row.md, 6.4; docs/plans/taken-out-marks.md): each take-out is an entry of its own, so a delete
+  // of an earlier mark never meets a later one. The node's document goes to every member and says nothing of what this person kept, so their other computers learn
   // here that the old ids are to leave them.
-  { table: 'shared_taken_out', key: ['node_id', 'block_id'], owner: 'node_id' },
+  { table: 'shared_taken_out', key: ['node_id', 'block_id', 'id'], owner: 'node_id' },
 ]
 
 /** The tables by name. */
