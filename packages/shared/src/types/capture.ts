@@ -2,6 +2,7 @@ import type { TaskState } from './block.js'
 import type { CalendarDate } from '../calendar-names.js'
 import { dayString, parseDateValue } from '../date-value.js'
 import { present } from '../present'
+import { invitationsIn, invitationTagFormsIn } from '../shared-node-link.js'
 
 /**
  * Quick capture (W2, docs/plans/tabs-and-windows.md): a global key opens a
@@ -52,6 +53,18 @@ export function newCaptureDraft(id: string, now: number): CaptureDraft {
 /** Whether the draft holds nothing to land: no text, note, tag or checkbox. */
 export function isBlankDraft(d: CaptureDraft): boolean {
   return d.content.trim() === '' && d.note.trim() === '' && d.tags.length === 0 && d.task === null
+}
+
+const withoutInvitations = (text: string): string => invitationsIn(text).reduce((left, link) => left.replaceAll(link, ''), text)
+
+/**
+ * The draft as its file holds it: an invitation link is a secret, so it is
+ * left out of the text, the note and the tags (backlog #2430). The window's
+ * own draft keeps what was typed.
+ */
+export function draftToSave(d: CaptureDraft): CaptureDraft {
+  const tags = d.tags.filter((tag) => invitationsIn(tag).length === 0 && invitationTagFormsIn(tag).length === 0)
+  return { ...d, content: withoutInvitations(d.content), note: withoutInvitations(d.note), tags }
 }
 
 /** Whether `v` is a draft, as the saved file is read back. */

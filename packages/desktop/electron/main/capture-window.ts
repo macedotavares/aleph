@@ -20,6 +20,7 @@ import {
   acceleratorOf,
   CAPTURE_BOX_WIDTH,
   CAPTURE_SHADOW_ROOM,
+  draftToSave,
   isBlankDraft,
   isCaptureDraft,
   QUICK_CAPTURE_ACTION,
@@ -249,12 +250,13 @@ function readDraft(): CaptureDraft | null {
   }
 }
 
-/** Keep the draft; a blank one, or none (landed, thrown away), removes the file. */
+/** Keep the draft, any invitation link left out of it; a blank one, or none (landed, thrown away), removes the file. */
 function writeDraft(draft: unknown): void {
   const file = deps?.draftFile() ?? null
   if (file === null) return
   try {
-    if (isCaptureDraft(draft) && !isBlankDraft(draft)) writeFileSync(file, `${JSON.stringify(draft)}\n`, 'utf8')
+    const saved = isCaptureDraft(draft) ? draftToSave(draft) : null
+    if (saved !== null && !isBlankDraft(saved)) writeFileSync(file, `${JSON.stringify(saved)}\n`, 'utf8')
     else rmSync(file, { force: true })
   } catch (err) {
     console.error('[capture] the draft was not saved', err)
