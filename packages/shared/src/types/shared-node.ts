@@ -1,6 +1,6 @@
 import type { RelayApart } from '../relay-protocol.js'
 import type { PublicKeyHex, SignatureHex, SignerProof, Statement } from './identity.js'
-import type { ChangeRefusal, SignedProfile } from './published.js'
+import type { ChangeRefusal, DigestHex, SignedProfile } from './published.js'
 import type { TagColorName } from './tag-color.js'
 
 // A shared node (docs/plans/shared-node.md): a node and everything under it,
@@ -100,15 +100,24 @@ export interface EpochDoc {
   sig: SignatureHex // by the node's key
 }
 
-/** Who can open a node beside its members, narrowest first: nobody, or everyone, who read its public page. */
-export const NODE_AUDIENCES = ['people', 'everyone'] as const
+/**
+ * Who can open a node beside its members, narrowest first: nobody, whoever has the link, to read its last release or
+ * to edit it live, or everyone, who read its public page.
+ */
+export const NODE_AUDIENCES = ['people', 'link-view', 'link-edit', 'everyone'] as const
 export type NodeAudience = (typeof NODE_AUDIENCES)[number]
+
+/** A node's private link as the room's documents name it: its number, from 1 and raised by each reset, and the public half of the key pair its secret gives. */
+export interface NodeLink {
+  number: number
+  public: PublicKeyHex
+}
 
 /**
  * The node's key says who can open the node beside its members (docs/plans/network.md, rule 4), so that everyone in
- * it knows. Of two, the higher `seq` holds, and at one number the narrower audience does. `domain` is the instance
- * that serves the public page, there exactly when `audience` is `everyone`. The handle the page's address carries is
- * left out: the log is kept for good, and a relay reads no handle in it after the page was taken down.
+ * it knows. Audiences stand in one line: each takes a `turn` above the one it comes `after`, 0 for the first, and the
+ * relay takes the next one alone, so a computer that was behind can't undo what another said. The highest turn holds.
+ * Each begins an opening, named by its turn, and ends the one before.
  */
 export interface NodeAudienceDoc {
   v: 1
@@ -117,10 +126,76 @@ export interface NodeAudienceDoc {
   issuer: PublicKeyHex
   /** The number the node's key gave this statement, from 1. */
   seq: number
+  turn: number
+  /** The turn of the audience that held when this one was signed, 0 for none. */
+  after: number
   audience: NodeAudience
+  /** The people who came by a link of an earlier opening and stay, in the order of their keys. */
+  keeps: PublicKeyHex[]
+  /**
+   * The instance that serves the public page, there exactly when `audience` is `everyone`. The handle the page's
+   * address carries is left out: the log is kept for good, and a relay reads no handle in it after the page was taken down.
+   */
   domain?: string
+  /** There exactly when `audience` is `link-view` or `link-edit`. */
+  link?: NodeLink
   issued_at: string // '2026-12-23T10:15:00Z'
   sig: SignatureHex // by the node's key
+}
+
+/** The purpose of the statement in which the node's key says what its link opens now. */
+export const LINK_ANSWER_PURPOSE = 'link-answer'
+/** The purpose a link's own key signs a join under, which shows that whoever joins has the link. */
+export const LINK_JOIN_KEY_PURPOSE = 'link-join-key'
+/** The purpose a link's own key signs a request to read the room's log under. */
+export const LINK_READ_PURPOSE = 'link-read'
+/** The purpose a device signs its person's join by a link under. */
+export const LINK_JOIN_PURPOSE = 'link-join'
+
+/** What a link opens: nothing, the live node, or its last release. */
+export const LINK_OPENS = ['nothing', 'live', 'release'] as const
+
+interface LinkAnswerCommon {
+  v: 1
+  purpose: 'link-answer'
+  issuer: PublicKeyHex
+  seq: number
+  /** The turn of the audience this answers for. */
+  turn: number
+  /** The SHA-256 of that audience's canonical JSON, its signature with it. */
+  audience: DigestHex
+  issued_at: string
+  sig: SignatureHex
+}
+/**
+ * What the node's link opens, for whoever has it: the instance holds it at the link's address and the log holds it
+ * too. It counts only for the audience it names, so it changes who can open nothing, and it names nobody who came by
+ * the link, since anyone with the address reads it. `box` is a key of 32 bytes sealed for the link (60 bytes, as base64).
+ */
+export type LinkAnswer =
+  | (LinkAnswerCommon & { opens: 'nothing' })
+  /** `box` holds the content key of `epoch`, and `relay` is the address of the relay that carries the room. */
+  | (LinkAnswerCommon & { opens: 'live'; link: NodeLink; relay: string; epoch: number; box: string })
+  /** `box` holds the key of the node's release number `release`, whose sealed bytes have the SHA-256 `digest`. */
+  | (LinkAnswerCommon & { opens: 'release'; link: NodeLink; release: number; digest: DigestHex; box: string })
+
+/** The body of a join by a link: `person` comes into `room` by the opening `turn`. */
+export interface LinkJoinBody {
+  v: 1
+  room: PublicKeyHex
+  turn: number
+  person: PublicKeyHex
+  joined_at: string // '2026-12-23T10:15:00Z'
+}
+/**
+ * A join by a link as it travels, with two signatures of one body. The link's key shows that the person has the link,
+ * and their device that they want in: without the second, anyone with the link could bring someone else in.
+ */
+export interface LinkJoin {
+  join: LinkJoinBody
+  link_sig: SignatureHex // by the link's key, purpose 'link-join-key'
+  sig: SignatureHex // by a device of join.person, purpose 'link-join'
+  signer: SignerProof
 }
 
 /**
@@ -257,21 +332,41 @@ export type OwnerWrapRefusal = 'malformed' | 'wrong-room' | 'bad-signature'
 export type OwnerWrapCheck = { ok: true; to: PublicKeyHex; kind: 'person' | 'device' } | { ok: false; reason: OwnerWrapRefusal }
 
 /** The documents a room's control log holds, which the relay numbers and every member checks. A request to join travels apart, as a knock. */
-export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | MemberAccept | EpochDoc | NodeAudienceDoc | KeyWrap
+export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | MemberAccept | EpochDoc | NodeAudienceDoc | LinkAnswer | LinkJoin | KeyWrap
 
 /** A member as a room's control documents leave them. */
 export interface RosterMember {
   person: PublicKeyHex
   role: MemberRole
-  /** The number of the grant that stands, which a leave of theirs names; 0, the room's open, for the owner. */
+  /**
+   * The number of the grant that stands, which a leave of theirs names; 0, the room's open, for the owner, and for
+   * someone who came by the link the number of the audience they came by.
+   */
   seq: number
-  /** When the grant that stands was issued; the room's open for the owner. */
+  /** When the grant that stands was issued, or they joined by the link; the room's open for the owner. */
   since: string
   /**
    * Whether they took the node: an accept of theirs names a grant of theirs in the log, above every removal and
    * every leave of theirs. Always true for the owner, who needs none.
    */
   accepted: boolean
+  /** They came by the link, and the owner hasn't named them. */
+  by_link?: true
+  /** The owner named them with `view`, and everyone with the link may edit now, so they may too. */
+  raised?: true
+}
+/** Who can open a room's node beside its members, as the audience that holds says. */
+export interface RosterAudience {
+  turn: number
+  seq: number
+  /** What holds: `people` for an audience whose link a reset has ended, whatever it says. */
+  audience: NodeAudience
+  /** The SHA-256 of the audience's canonical JSON, which a link's answer names. */
+  digest: DigestHex
+  keeps: PublicKeyHex[]
+  link?: NodeLink
+  /** The highest link number in the log, 0 for none: a reset takes the next. */
+  last_link: number
 }
 /** Who a room's members are, read from its control documents (D24): the owner first, then by the number of the grant that stands. */
 export interface Roster {
@@ -286,20 +381,32 @@ export interface Roster {
   members: RosterMember[]
   /** The instance that serves the node's public page, where the owner's last word is that everyone can view it; absent where only its people can open it. */
   everyone?: { domain: string }
+  /** Who can open the node beside its members, absent while the log says nothing of it. */
+  audience?: RosterAudience
 }
 
-/** The purposes of a room's control documents: five the node's key signs, three a member's device signs. */
-export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'node-audience' | 'member-leave' | 'member-accept' | 'wrap'
+/** The purposes of a room's control documents: six the node's key signs, four a device signs. */
+export type ControlPurpose =
+  | 'room-open'
+  | 'member-grant'
+  | 'member-removal'
+  | 'epoch'
+  | 'node-audience'
+  | 'link-answer'
+  | 'member-leave'
+  | 'member-accept'
+  | 'link-join'
+  | 'wrap'
 
 /**
  * Why a control document was refused: its shape (`malformed`), another room
  * than the one asked about (`wrong-room`), its signature, its device's proof
- * (N1's reasons), or a leave or an accept signed for another person (`wrong-person`).
+ * (N1's reasons), or a leave, an accept or a join by a link signed for another person (`wrong-person`).
  */
 export type ControlRefusal = 'malformed' | 'wrong-room' | 'bad-statement' | 'wrong-device' | 'bad-signature' | 'removed' | 'wrong-person'
 /**
  * The answer of a control document's check. `person` and `device` name who
- * signed a leave, an accept or a wrap, and are null for what the node's key signs.
+ * signed a leave, an accept, a join by a link or a wrap, and are null for what the node's key signs.
  */
 export type ControlCheck =
   | { ok: true; purpose: ControlPurpose; person: PublicKeyHex | null; device: PublicKeyHex | null }

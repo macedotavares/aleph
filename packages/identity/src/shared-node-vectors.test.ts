@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { parseLinkPart } from '@aleph/shared'
 import type {
   ControlRefusal,
   HelloRefusal,
@@ -16,17 +17,9 @@ import { describe, expect, it } from 'vitest'
 import { boxKeyOf, boxSeedOf } from './box.js'
 import { checkInboxInvitation, openInboxInvitation } from './inbox.js'
 import { openChange } from './sealed-change.js'
-import {
-  checkControl,
-  checkJoinAnswer,
-  checkJoinRequest,
-  checkOwnerWrap,
-  checkRelayHello,
-  joinAnswerCard,
-  openKeyWrap,
-  openOwnerWrap,
-  rosterOf,
-} from './shared-node.js'
+import { checkControl, checkJoinAnswer, checkJoinRequest, checkOwnerWrap, checkRelayHello, joinAnswerCard, openKeyWrap, openOwnerWrap } from './shared-node.js'
+import { isRoomOf, linkAnswerOf, linkKeysOf, linkPartOf, nodeLinkOf, openLinkBox } from './node-link.js'
+import { rosterOf } from './roster.js'
 import { buildSharedNodeVectors, type SharedNodeVectors } from './shared-node-vector-build.js'
 
 const FIXTURE = resolve(import.meta.dirname, '../../shared/fixtures/shared-node-vectors.json')
@@ -58,10 +51,12 @@ describe('the committed shared-node vectors', () => {
     expect(committed).toEqual(buildSharedNodeVectors())
   })
 
-  it('hold 8 conversion, 28 document, 29 roster, 5 wrap, 9 join, 6 answer, 12 record, 5 hello, 10 owner wrap and 25 invitation cases, each with a name of its own', () => {
+  it('hold 8 conversion, 40 document, 41 roster, 2 link, 6 link answer, 5 wrap, 9 join, 6 answer, 12 record, 5 hello, 10 owner wrap and 25 invitation cases, each with a name of its own', () => {
     const groups = [
       committed.documents,
       committed.rosters,
+      committed.links,
+      committed.link_answers,
       committed.wraps,
       committed.joins,
       committed.answers,
@@ -70,7 +65,7 @@ describe('the committed shared-node vectors', () => {
       committed.owner_wraps,
       committed.invitations,
     ]
-    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 28, 29, 5, 9, 6, 12, 5, 10, 25])
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 40, 41, 2, 6, 5, 9, 6, 12, 5, 10, 25])
     const names = groups.flat().map((vector) => vector.name)
     expect(new Set(names).size).toBe(names.length)
   })
@@ -161,6 +156,27 @@ describe('each case, against this code', () => {
 
   it.each(committed.rosters.map((vector) => [vector.name, vector] as const))('reads the roster %s', (_name, vector) => {
     expect(rosterOf(vector.room, vector.controls, { removals: vector.removals })).toEqual(vector.expect)
+  })
+
+  it.each(committed.links.map((vector) => [vector.name, vector] as const))('works out and reads %s', (_name, { number, part, public: key }) => {
+    const room = committed.parties['bookshops']?.public ?? ''
+    expect([linkPartOf(seedOf('bookshops'), number), nodeLinkOf(seedOf('bookshops'), number)]).toEqual([part, { number, public: key }])
+    const read = parseLinkPart(part)
+    expect(read !== null && isRoomOf(read, room) && !isRoomOf(read, committed.parties['ana']?.public ?? '')).toBe(true)
+  })
+
+  it.each(committed.link_answers.map((vector) => [vector.name, vector] as const))('reads what a link opens, %s', (_name, vector) => {
+    const roster = rosterOf(committed.parties['bookshops']?.public ?? '', vector.controls, { removals: [] })
+    const answer = roster === null ? null : linkAnswerOf(roster, vector.controls)
+    expect(answer?.seq ?? null).toBe(vector.expect)
+    if (vector.box_text === undefined || answer === null || answer.opens === 'nothing') return
+    const part = parseLinkPart(committed.links[0]?.part ?? '')
+    const keys = part === null ? null : linkKeysOf(part.secret, answer.issuer)
+    expect(hexOf(openLinkBox((keys ?? { live: bytesOf(''), release: bytesOf('') })[answer.opens], answer.box) ?? new Uint8Array())).toBe(
+      hexOf(bytesOf(vector.box_text)),
+    )
+    // A box of one kind opens under no other key of the link's.
+    expect(openLinkBox((keys ?? { live: bytesOf(''), release: bytesOf('') })[answer.opens === 'live' ? 'release' : 'live'], answer.box)).toBeNull()
   })
 
   it.each(committed.wraps.map((vector) => [vector.name, vector] as const))('opens the wrap %s', (_name, vector) => {

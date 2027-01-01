@@ -20,6 +20,7 @@ import {
   type RelayErrorCode,
   type RelayMarks,
   type RelayPlace,
+  type NodeAudienceDoc,
   type RoomControl,
   type Roster,
   type SignedChange,
@@ -173,9 +174,20 @@ export function isAhead(ctx: RoomContext, row: RoomRow, heard: { control: number
   )
 }
 
+/** Whether a document lets someone in by a link. None is taken before the relay holds the rules for them (docs/plans/network-2-links.md, 2b, step 2). */
+const ofLink = (purpose: ControlPurpose, doc: unknown): boolean =>
+  purpose === 'link-answer' || purpose === 'link-join' || (purpose === 'node-audience' && (doc as NodeAudienceDoc).link !== undefined)
+
 /** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave, accept or wrap. */
-function mayPutControl(caller: Caller, row: RoomRow, roster: Roster | null, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): Refusal | null {
+function mayPutControl(
+  caller: Caller,
+  row: RoomRow,
+  roster: Roster | null,
+  doc: unknown,
+  check: { purpose: ControlPurpose; person: PublicKeyHex | null },
+): Refusal | null {
   if (check.purpose === 'room-open') return refuse(BAD_DOCUMENT, 'A room is opened once.')
+  if (ofLink(check.purpose, doc)) return refuse(BAD_DOCUMENT, 'This relay opens no node by a link yet.')
   if (check.person === null) return caller.person === row.owner ? null : refuse(NOT_ALLOWED, 'Only the owner’s devices put what the room’s key signs.')
   if (check.person !== caller.person) return refuse(NOT_ALLOWED, 'A device puts only the leaves, accepts and wraps its own person signed.')
   return isMember(roster, check.person) ? null : refuse(NOT_ALLOWED, 'Only a member leaves a room, accepts it or wraps its key.')
@@ -211,7 +223,7 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
       ? refuse('malformed', 'The document is no control document of this room.')
       : refuse(BAD_DOCUMENT, `The document's check refused it (${check.reason}).`)
   const roster = rosterNow(ctx, row)
-  const refused = mayPutControl(caller, row, roster, check)
+  const refused = mayPutControl(caller, row, roster, doc, check)
   if (refused !== null) return refused
   const bytes = bytesOf(doc)
   const held = ctx.store.controlHeld(room, bytes)
@@ -247,7 +259,7 @@ export interface TakenBack extends Stored {
  * alone, and a room is opened by its own message.
  */
 function takesBack(roster: Roster | null, doc: unknown, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): boolean {
-  if (check.purpose === 'room-open') return false
+  if (check.purpose === 'room-open' || ofLink(check.purpose, doc)) return false
   if (check.purpose === 'epoch') return (doc as { epoch: number }).epoch === (roster?.epoch ?? 0) + 1
   if (check.purpose === 'wrap' || check.purpose === 'member-accept') return check.person !== null && isMember(roster, check.person)
   return true

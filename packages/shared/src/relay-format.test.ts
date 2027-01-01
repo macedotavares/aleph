@@ -39,7 +39,10 @@ const AUDIENCE: NodeAudienceDoc = {
   purpose: 'node-audience',
   issuer: ROOM,
   seq: 4,
+  turn: 2,
+  after: 1,
   audience: 'everyone',
+  keeps: [],
   domain: 'aleph.example',
   issued_at: AT,
   sig: SIG,
@@ -203,7 +206,7 @@ describe('the shape of a relay message', () => {
 
   it('never takes a join answer for a control document, nor a control document for an answer', () => {
     expect(relayClientMessageProblems({ type: 'put-control', id: 2, room: ROOM, control: ANSWER })).toEqual([
-      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience',
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience, link-answer',
     ])
     expect(relayClientMessageProblems({ type: 'turn-away', id: 2, room: ROOM, answer: GRANT })).toEqual(['answer.purpose is not one of join-answer'])
     expect(relayClientMessageProblems(changed(C.turnAway, 'answer.answer', 'maybe'))).toEqual(['answer.answer is not one of used, ended'])
@@ -212,7 +215,7 @@ describe('the shape of a relay message', () => {
 
   it('never takes an owner wrap for a control document or an answer, and holds its box to 92 bytes', () => {
     expect(relayClientMessageProblems({ type: 'put-control', id: 2, room: ROOM, control: OWNER_WRAP })).toEqual([
-      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience',
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience, link-answer',
     ])
     expect(relayClientMessageProblems({ type: 'turn-away', id: 2, room: ROOM, answer: OWNER_WRAP })).toEqual(['answer.purpose is not one of join-answer'])
     expect(relayClientMessageProblems({ type: 'put-owner-wrap', id: 2, room: ROOM, wrap: GRANT })).toEqual(['wrap.purpose is not one of owner-wrap'])
@@ -247,9 +250,15 @@ describe('the shape of a relay message', () => {
       C.grant,
       'control.purpose',
       'publish-grant',
-      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience',
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience, link-answer',
     ],
-    ['an audience of no name this version knows', C.audience, 'control.audience', 'friends', 'control.audience is not one of people, everyone'],
+    [
+      'an audience of no name this version knows',
+      C.audience,
+      'control.audience',
+      'friends',
+      'control.audience is not one of people, link-view, link-edit, everyone',
+    ],
     ['everyone with no instance', C.audience, 'control.domain', undefined, "control.domain is not an instance's domain"],
     ['an instance with its people alone', C.audience, 'control.audience', 'people', 'control.domain is given where no public page stands'],
     ['a grant of another role', C.grant, 'control.role', 'owner', 'control.role is not one of edit, view'],

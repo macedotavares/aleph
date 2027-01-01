@@ -10,8 +10,8 @@ holds the keys, the statements, the removals and the signing rule, and
 [signed-block.md](signed-block.md), which holds the canonical form and a change's
 envelope.
 
-The first implementation is `packages/identity` (`box.ts`, `shared-node.ts`,
-`sealed-change.ts`, `inbox.ts`), which this document calls the reference code. The types are in
+The first implementation is `packages/identity` (`box.ts`, `shared-node.ts`, `roster.ts`,
+`node-link.ts`, `sealed-change.ts`, `inbox.ts`), which this document calls the reference code. The types are in
 `packages/shared/src/types/shared-node.ts`, `types/relay.ts` and `types/inbox.ts`, and the shape checks
 that need no key are in `packages/shared/src/relay-format.ts` and `inbox-format.ts`, with the cutting of a long
 message in `relay-parts.ts`. The relay that carries
@@ -86,24 +86,26 @@ names its device from the hello of the connection it came on.
 
 ## The room's control log
 
-A room's control log holds eight kinds of document, numbered by the relay in the order it
-stored them. Five are statements of the node's key, with
+A room's control log holds ten kinds of document, numbered by the relay in the order it
+stored them. Six are statements of the node's key, with
 `{ v, purpose, issuer, seq, …, issued_at, sig }`, where `issuer` is the node's key, `seq`
 the number that key gave the statement (The numbers of the node's key, below) and `sig`
 its signature, under the signing rule of [identity.md](identity.md), of every field but
-`sig`. Three are signed by a member's device, as `{ <body>, sig, signer }`, where `signer`
+`sig`. Four are signed by a person's device, as `{ <body>, sig, signer }`, where `signer`
 is the device's proof and the body names the room.
 
-| Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                         | Says                                                       |
-| -------------- | ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                                | This room is open, for this node, and this person owns it. |
-| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`; for a role change, `changes`, the `seq` of the grant it replaces    | This person is a member, with this role.                   |
-| Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                                | This person is no longer a member.                         |
-| Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                              | A new content key starts here.                             |
-| Audience       | `node-audience`  | the node's key                                               | `seq`, from 1; `audience`, `people` or `everyone`; with `everyone`, `domain`, the instance that serves the public page (no `subject`) | This is who can open the node beside its members.          |
-| Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member                   | This person leaves the room.                               |
-| Accept         | `member-accept`  | a device of the person accepting                             | `accept: { v, room, person, grant, accepted_at }`, where `grant` is the number of the grant they accept                               | This person took the node they were named in.              |
-| Wrap           | `wrap`           | the owner's device, or any member's that holds the key (D26) | `wrap: { v, room, to, kind, epoch, box }`, where `kind` is `person` or `device` and `box` is the box above in standard base64         | Here is epoch `epoch`'s content key, for the key `to`.     |
+| Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                                                                                                                                                       | Says                                                       |
+| -------------- | ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                                                                                                                                                              | This room is open, for this node, and this person owns it. |
+| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`; for a role change, `changes`, the `seq` of the grant it replaces                                                                                                                                  | This person is a member, with this role.                   |
+| Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                                                                                                                                                              | This person is no longer a member.                         |
+| Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                                                                                                                                                            | A new content key starts here.                             |
+| Audience       | `node-audience`  | the node's key                                               | `seq`, from 1; `turn`, `after` and `keeps` (The audience, below); `audience`, one of `people`, `link-view`, `link-edit` and `everyone`; with `everyone`, `domain`, the instance that serves the public page; with a link, `link: { number, public }` (no `subject`) | This is who can open the node beside its members.          |
+| Link answer    | `link-answer`    | the node's key                                               | `seq`, from 1; `turn` and `audience`, the audience it answers for; `opens`, one of `nothing`, `live` and `release`, with the members each one has (The link's answer, below) (no `subject`)                                                                         | This is what the link opens.                               |
+| Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member                                                                                                                                                 | This person leaves the room.                               |
+| Accept         | `member-accept`  | a device of the person accepting                             | `accept: { v, room, person, grant, accepted_at }`, where `grant` is the number of the grant they accept                                                                                                                                                             | This person took the node they were named in.              |
+| Link join      | `link-join`      | a device of the person joining, and the link's key           | `join: { v, room, turn, person, joined_at }`, where `turn` is the audience it joins by; beside `sig` and `signer`, `link_sig` (Joining by the link, below)                                                                                                          | This person has the link and comes in by it.               |
+| Wrap           | `wrap`           | the owner's device, or any member's that holds the key (D26) | `wrap: { v, room, to, kind, epoch, box }`, where `kind` is `person` or `device` and `box` is the box above in standard base64                                                                                                                                       | Here is epoch `epoch`'s content key, for the key `to`.     |
 
 The node's key signed this grant, which makes Bea a member who can edit:
 
@@ -121,12 +123,12 @@ The node's key signed this grant, which makes Bea a member who can edit:
 ```
 
 A device never signs under `room-open`, `member-grant`, `member-removal`, `epoch`, `node-audience`,
-`join-answer` (the answer to a request to join, below) or `owner-wrap` (the node's key for
+`link-answer`, `join-answer` (the answer to a request to join, below) or `owner-wrap` (the node's key for
 its owner, below), and a reader refuses a device's
-signature under any of them, as it refuses one under the person's purposes. A device signs `member-leave`, `member-accept`, `wrap`, `join-request`,
+signature under any of them, as it refuses one under the person's purposes. A device signs `member-leave`, `member-accept`, `link-join`, `wrap`, `join-request`,
 `inbox-invitation` (An invitation in an inbox, below) and
-`relay-hello`. The HMAC of a request to join is made for `join-request-proof`, which is
-reserved too.
+`relay-hello`. The HMAC of a request to join is made for `join-request-proof`, and a link's key
+signs a join under `link-join-key`. Both are reserved too.
 
 ### The numbers of the node's key
 
@@ -136,7 +138,7 @@ orders them: of two statements about one person, the one with the higher number 
 are whole seconds, so two role changes made in one second had no order, and a clock
 that ran ahead on one of the owner's computers outranked the others.
 
-- **The room's open is number 0.** Every grant, removal, epoch and audience carries an integer
+- **The room's open is number 0.** Every grant, removal, epoch, audience and link answer carries an integer
   from 1 to 2^53 − 1.
 - **The next number** is one above the highest the signing computer knows for the room:
   the numbers in the log it has heard and those of the statements it signed that still
@@ -148,12 +150,12 @@ that ran ahead on one of the owner's computers outranked the others.
 
 What a reader does with a number it didn't expect:
 
-| The statement                                                             | What a reader does                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| It has no `seq`, or one that is no integer from 0 to 2^53 − 1             | Refuses it as `malformed`. It changes no roster and no epoch, and a relay doesn't store it. Nobody outside development made a room before the numbers, so no reader carries a rule for an unnumbered log.                                                                                                                                                                                                      |
-| It is an open with another number than 0, or another statement numbered 0 | Refuses it as `malformed`, the same way.                                                                                                                                                                                                                                                                                                                                                                       |
-| It repeats a number the log holds already                                 | Takes both. Two of the owner's computers that each sign before hearing the other give two statements one number. Statements about different people, and an epoch, don't meet. Of two audiences the narrower holds. About one person, the roster's rule for one number decides: a removal holds over a grant, and `view` over `edit`. Every reader then gets the same roster, in whatever order the two arrive. |
-| It leaves a gap after the number before it                                | Nothing. A statement the relay refused leaves a gap, and numbers only order.                                                                                                                                                                                                                                                                                                                                   |
+| The statement                                                             | What a reader does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| It has no `seq`, or one that is no integer from 0 to 2^53 − 1             | Refuses it as `malformed`. It changes no roster and no epoch, and a relay doesn't store it. Nobody outside development made a room before the numbers, so no reader carries a rule for an unnumbered log.                                                                                                                                                                                                                                                                                                                      |
+| It is an open with another number than 0, or another statement numbered 0 | Refuses it as `malformed`, the same way.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| It repeats a number the log holds already                                 | Takes both. Two of the owner's computers that each sign before hearing the other give two statements one number. Statements about different people, and an epoch, don't meet. Two audiences are ordered by their turns, and of two link answers the one that opens `nothing` holds, then the one whose signature is lower as text. About one person, the roster's rule for one number decides: a removal holds over a grant, and `view` over `edit`. Every reader then gets the same roster, in whatever order the two arrive. |
+| It leaves a gap after the number before it                                | Nothing. A statement the relay refused leaves a gap, and numbers only order.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 A relay checks a number's form and never its place. It decides nothing about what is
 true (D39), and a member reads the same roster from any relay that hands over the same
@@ -170,14 +172,16 @@ knows. It runs in this order, and the first step that fails gives the answer.
    about (`wrong-room`).
 3. For a document of the node's key, the signature verifies under the room's key for the
    document's purpose (`bad-signature`).
-4. For a leave, an accept or a wrap, the device's signature is checked against its proof as in step
+4. For a leave, an accept, a join or a wrap, the device's signature is checked against its proof as in step
    4 of a block's check in [signed-block.md](signed-block.md), with the purpose
-   `member-leave`, `member-accept` or `wrap` (`bad-statement`, `wrong-device`, `bad-signature`,
-   `removed`), and a leave's or an accept's `person` is the person who vouches for the device
+   `member-leave`, `member-accept`, `link-join` or `wrap` (`bad-statement`, `wrong-device`, `bad-signature`,
+   `removed`), and a leave's, an accept's or a join's `person` is the person who vouches for the device
    (`wrong-person`).
 
-A document that passes answers with its purpose and, for a leave, an accept or a wrap, the person
+A document that passes answers with its purpose and, for a leave, an accept, a join or a wrap, the person
 and the device that signed it. Whether that person is a member is the roster's to say.
+So is whether a join's `link_sig` verifies, because the link's public key is in the audience the join
+names.
 
 ## The roster (D24)
 
@@ -206,13 +210,22 @@ documents numbered before it.
 6. The epoch is the highest an epoch document started, or 0.
 7. The roster's own `seq` is the highest number among the statements of the node's key
    that passed their check, which is what the owner's next statement is numbered above.
-8. Who can open the node beside its members is the audience with the highest number. At
-   one number the narrower holds, `people` over `everyone`, and of two that name
-   different instances the lower name. The roster has `everyone`, with the `domain`, where
-   that audience is `everyone`, and nothing where it is `people` or the log holds none.
+8. Who can open the node beside its members is what the audience that holds says (The
+   audience, below). The roster has it as `audience`, with its `turn`, its `seq`, the
+   `digest` of the signed audience, its `keeps`, its `link` where a link opens the node, and
+   `last_link`, the highest link number of any audience in the log. It also has `everyone`,
+   with the `domain`, where the audience is `everyone`. It has neither while the log holds no
+   audience.
+9. A person with no grant that stands is a member by a join that counts (Joining by the link,
+   below): with `edit`, at the `seq` of the audience the join names, `since` its `joined_at`,
+   `accepted`, and `by_link`.
+10. While the audience that holds is `link-edit`, a member whose grant says `view` reads as
+    `edit`, with `raised`. Their number stays, and they read as `view` again once that
+    audience no longer holds.
 
 The members are listed owner first, then by `seq`, then by key. A device removal makes
-every signature of its device count for nothing, a leave's and an accept's among them,
+every signature of its device count for nothing, a leave's and an accept's among them (a
+join is the exception, below),
 so a leave signed by a device that was removed afterwards no longer ends its person's
 membership.
 
@@ -236,7 +249,8 @@ Aleph signs it once the instance holds the public page, and again once the page 
 names the instance and no handle, because the log is kept for good and a page taken down
 should leave no name with the relay. A member's Aleph makes the page's address from the
 owner's own claim of a handle on that instance and the node's id, and shows none while it
-knows no such claim. An audience changes no membership and no content key. A relay or a
+knows no such claim. An audience changes no content key, and
+ends no membership but that of someone who came by a link and isn't among its `keeps`. A relay or a
 reader from before it refuses the document as `malformed` and reads the rest of the log.
 
 **When a member judges their place.** A device that follows a room is sent the log in
@@ -305,6 +319,113 @@ it was given.
   as it takes a leave.
 - **What a relay learns.** That this person's Aleph took the node, and when. It already
   saw their device follow the room.
+
+## The link
+
+A node can be opened by anyone who has its link, to view it or to edit it. In the examples
+Ana owns the node, and Cai comes by the link. What the relay and the instance do with these
+documents isn't built (Not yet, at the end): today's relay refuses every document that opens a
+node by a link.
+
+### The link and its keys
+
+The link is `https://<instance>/@<handle>/<node>#<part>`. What follows the `#` is never sent
+to the instance. It is 66 characters, the base64url without padding of 49 bytes:
+
+| Bytes    | What they are                                              |
+| -------- | ---------------------------------------------------------- |
+| 1        | The version, 1                                             |
+| 2 to 33  | The link's secret                                          |
+| 34 to 49 | The first 16 bytes of the SHA-256 of the node's public key |
+
+Whoever opens a link refuses every document of a room whose key doesn't match those last 16
+bytes, before reading anything else in it. Each part reads in one way alone: a text that
+decodes to these bytes and isn't what they encode to is refused.
+
+**The secret** is HKDF-SHA256 of the node's 32-byte seed, with the room's 32 bytes as salt, the
+UTF-8 of `aleph-link-v1` followed by the link's number in four bytes, big-endian, as info, and a
+length of 32 bytes. Links are numbered from 1, and a reset takes the next number. So every
+computer of the owner's that holds the node's key can make the link again. Three keys come from
+the secret by HKDF-SHA256, with the room's 32 bytes as salt and a length of 32 bytes:
+
+| Info                    | What it gives                                              |
+| ----------------------- | ---------------------------------------------------------- |
+| `aleph-link-key-v1`     | The seed of the link's ed25519 key pair, which signs joins |
+| `aleph-link-live-v1`    | The key that seals the room's content key for the link     |
+| `aleph-link-release-v1` | The key that seals a release's key for the link            |
+
+A box for a link is the seal above of 32 bytes under the second key or the third: 12 + 32 + 16 =
+60 bytes, in standard base64.
+
+### The audience
+
+An audience is a `node-audience`. The audiences of a room stand in one line.
+
+- **`turn`** is its place in the line, from 1, and **`after`** the turn of the audience before
+  it, 0 for the first, which is below `turn`. The owner's Aleph makes the turn one above the
+  highest it knows.
+- **The highest turn holds.** Each audience begins an opening, named by its turn, and ends the
+  one before.
+- **At one turn** the narrower holds: `people`, then `link-view`, `link-edit` and `everyone`.
+  Of two as narrow, the one with the higher link number holds, then the one whose signature is
+  lower as text. Two audiences at one turn come only from a relay that lies or was put back to
+  an older copy.
+- **A reset stays done.** An audience whose link number is below the highest at its own turn or
+  an earlier one counts as `people`, with its own `keeps`. The audiences that don't hold at
+  their turn are counted in that highest number too. Later turns aren't.
+- **`keeps`** lists the person keys of those who came by a link and stay, each once.
+- **`link`** is the link's `number` and its `public` key. `link-view` and `link-edit` have it,
+  and the other two don't.
+
+An audience with no `turn`, `after` or `keeps` is `malformed`. Nobody outside development made
+one.
+
+### The link's answer
+
+A `link-answer` carries what the link opens. `turn` is that of the audience it answers for, and
+`audience` the SHA-256 of that audience's canonical JSON with its signature, as 64 lowercase hex
+characters.
+
+| `opens`   | Members beside it                                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nothing` | None. It closes the link.                                                                                                                  |
+| `live`    | `link`; `relay`, the address of the relay that carries the room; `epoch`; `box`, that epoch's content key sealed for the link              |
+| `release` | `link`; `release`, the release's number; `digest`, the SHA-256 of the release's sealed bytes; `box`, the release's key sealed for the link |
+
+An answer counts when its `turn` and its `audience` are those of the audience that holds. One
+that opens `live` also needs that audience to be `link-edit`, its `link` to be that audience's
+and its `epoch` to be the room's. One that opens `release` needs `link-view` and that audience's
+`link`. Of several that count, the highest `seq` holds. An answer changes no roster but its
+`seq`, starts no epoch, and names nobody who came by the link, since anyone with the address
+can read it.
+
+### Joining by the link
+
+A `link-join` has two signatures of its body. `link_sig` is the link's key's, under
+`link-join-key`, and shows that the person has the link. `sig` is their device's, under
+`link-join`, with its proof in `signer`, and shows that they want in.
+
+A join is **valid** when both signatures pass and the audience that holds at its `turn` is
+`link-edit` with the link that signed. It **counts** when it is valid and
+
+- every audience that holds at a later turn has its person in `keeps`, and
+- the `seq` of the audience it names is above every removal and every leave of theirs.
+
+Of two that count, the one of the lower turn stands. Of two valid joins of one person at one
+turn, the earlier `joined_at` is shown as `since`, which decides nothing else.
+
+- **A late join gives nothing.** One that arrives after the link closed is kept out by the
+  audience that closed it, wherever the relay places it in the log.
+- **Ending it.** A removal numbered above the join's number ends it, and so does a leave whose
+  `grant` is that number. The same opening never brings the person back.
+- **Naming someone who joined.** The grant's `changes` is the join's number. A valid join stands
+  in the chain of `changes` as a grant does, and as the person's accept, also after its opening
+  ended. So their stay goes on and they are asked nothing. A grant without `changes`, after a
+  join that ended, adds them again and waits for their accept.
+- **A computer removed later.** A join stays valid when the device that signed it is removed
+  afterwards, because its person would otherwise lose the node with an old computer and couldn't
+  sign again after a reset. The check of a document on its own still refuses it (`removed`), which
+  is what a relay goes by when it is asked to store one.
 
 ## A record
 
@@ -1052,18 +1173,20 @@ invitations' secrets. The boxes and seals were made with fixed nonces and one-ti
 and each invitation of an inbox with a fixed key of its own. The file holds none of
 them: the seed of the party that opens a case is all a reader needs.
 
-| Member        | What a second implementation does with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`. The cases hold an accept, a grant with no number, an open numbered 1 and a grant numbered 0.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none: each member's `role`, `seq`, `since` and `accepted`, and the roster's own `seq`. The cases hold two statements of one second, a number repeated, a lower number signed at a later time, someone removed and named again (the roster a member judges after `caught-up`), a leave and the grant after it, and each rule of an accept, and an audience said, taken back, said twice at one number and forged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `owner_wraps` | Runs the owner wrap's check on `wrap` for `room`, and compares the verdict and, for a case that passes, `to`. Then, whatever the verdict, opens its box with the seed of the party `opener` for `aleph-owner-wrap-v1`, and expects the seed of the party `bookshops` where `opens` is true and nothing where it is false: a box made for another key, one that holds other bytes, and one made for `aleph-wrap-v1` all give nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `invitations` | Runs the invitation's check on `invitation` for the inbox of the party `inbox`, with `removals`, and compares the verdict and, for a case that passes, `from`, `handle`, `domain` and `room`. Then, for a case that passes, opens it with the seed of the party `opener` and compares the verdict with `opens` and, where that is `ok`, the opened `relay`, `node`, `role`, `title`, `cut` and `card_name`. Bea's laptop (`bea-laptop`) is her second computer, which holds its own key and none of Bea's. The cases hold an invitation that Bea's seed opens and her laptop's seed opens too, one made before the laptop was approved (`no-wrap` for the laptop), Cai's seed (`no-wrap`), 17 wraps and 18, two wraps for one key, no wrap for Bea's own key, wraps made as a content key's are, a wrap that names Bea's key over a box made for Cai's, a title of 235 characters that a reader cleans and cuts, a box of exactly 4,096 bytes and one of 4,097, a relay's address that carries a query, and a card that isn't the sender's. |
+| Member         | What a second implementation does with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conversions`  | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `documents`    | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`. The cases hold an accept, a grant with no number, an open numbered 1 and a grant numbered 0.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `rosters`      | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none: each member's `role`, `seq`, `since` and `accepted`, and the roster's own `seq`. The cases hold two statements of one second, a number repeated, a lower number signed at a later time, someone removed and named again (the roster a member judges after `caught-up`), a leave and the grant after it, and each rule of an accept, an audience said, taken back, said twice at one turn and forged, and a join: valid, early, by a link that only views, by another link, ended by a closing, a removal and a leave, kept by a reset and not, named later, and someone named to view who may edit while the link may.                                                                                                                                                                                                                                                                                                        |
+| `links`        | Works out link `number` of the node `bookshops` from its seed: the text after the `#` is `part`, and the link's public key is `public`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `link_answers` | Works out the roster of `controls` and finds the answer that holds: `expect` is its `seq`, null for none. Its box opens, with the key of its kind, to the SHA-256 of `box_text`, and with the other key to nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `wraps`        | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `joins`        | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `answers`      | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `records`      | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `hellos`       | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `owner_wraps`  | Runs the owner wrap's check on `wrap` for `room`, and compares the verdict and, for a case that passes, `to`. Then, whatever the verdict, opens its box with the seed of the party `opener` for `aleph-owner-wrap-v1`, and expects the seed of the party `bookshops` where `opens` is true and nothing where it is false: a box made for another key, one that holds other bytes, and one made for `aleph-wrap-v1` all give nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `invitations`  | Runs the invitation's check on `invitation` for the inbox of the party `inbox`, with `removals`, and compares the verdict and, for a case that passes, `from`, `handle`, `domain` and `room`. Then, for a case that passes, opens it with the seed of the party `opener` and compares the verdict with `opens` and, where that is `ok`, the opened `relay`, `node`, `role`, `title`, `cut` and `card_name`. Bea's laptop (`bea-laptop`) is her second computer, which holds its own key and none of Bea's. The cases hold an invitation that Bea's seed opens and her laptop's seed opens too, one made before the laptop was approved (`no-wrap` for the laptop), Cai's seed (`no-wrap`), 17 wraps and 18, two wraps for one key, no wrap for Bea's own key, wraps made as a content key's are, a wrap that names Bea's key over a box made for Cai's, a title of 235 characters that a reader cleans and cuts, a box of exactly 4,096 bytes and one of 4,097, a relay's address that carries a query, and a card that isn't the sender's. |
 
 A second implementation checks the signatures and opens the boxes in the file. It
 doesn't have to produce the same ones.
@@ -1073,6 +1196,11 @@ after it is a roster, which `rosters` holds.
 
 ## Not yet
 
+- **Opening a node by its link.** The documents, the keys and the roster's rules are here,
+  and no relay, instance or app uses them yet (`docs/plans/network-2-links.md`, 2b, steps 2
+  to 6). The relay refuses an audience with a link, a link answer and a join as
+  `bad-document`, and takes none of them back from a device after it was put back to an
+  older copy.
 - **The phone's use of the inbox.** The desktop leaves invitations and reads its
   person's inbox ([instance-api.md](instance-api.md), What Aleph does with an inbox).
   The phone app does neither yet.

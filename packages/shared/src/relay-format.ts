@@ -15,7 +15,7 @@ import { signedChangeProblems } from './published-format.js'
 import { isRelayUrl } from './shared-node-link.js'
 import { deepProblems, HEX_64, ID, isObj, matches, proofProblems, SIGNATURE, statementShapeProblems, WORD, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
-import { NODE_AUDIENCES } from './types/shared-node.js'
+import { LINK_OPENS, NODE_AUDIENCES } from './types/shared-node.js'
 import { PUT_BACK_MOST } from './types/relay.js'
 
 /**
@@ -69,6 +69,56 @@ function numbered(doc: Obj, at: string, out: Out): void {
   if (doc['seq'] === 0) out.push(`${field(at, 'seq')} is 0, which is the room's open`)
 }
 
+/** An integer from 1, such as a turn, a link's number or a release's. */
+function fromOne(value: unknown, at: string, out: Out): void {
+  count(value, at, out)
+  if (value === 0) out.push(`${at} is 0, and the first is 1`)
+}
+
+/** The highest number a link takes: its key is derived from the number in four bytes. */
+const LINK_NUMBER_MAX = 2 ** 32 - 1
+
+/** A node's private link: its number and its public key. */
+function linkProblems(value: unknown, at: string, out: Out): void {
+  if (!isObj(value)) {
+    out.push(`${at} is not an object`)
+    return
+  }
+  fromOne(value['number'], `${at}.number`, out)
+  if (typeof value['number'] === 'number' && value['number'] > LINK_NUMBER_MAX) out.push(`${at}.number is above ${LINK_NUMBER_MAX}`)
+  key(value['public'], `${at}.public`, out)
+}
+
+/** The people an audience keeps: keys in ascending order, each once, so one list is written one way. */
+function keepsProblems(value: unknown, at: string, out: Out): void {
+  if (!Array.isArray(value)) {
+    out.push(`${at} is not a list`)
+    return
+  }
+  for (const [i, person] of (value as unknown[]).entries()) {
+    key(person, `${at}[${i}]`, out)
+    if (i > 0 && String(value[i - 1]) >= String(person)) out.push(`${at}[${i}] is not above the one before it`)
+  }
+}
+
+/** The characters of a key of 32 bytes sealed for a link: a nonce of 12, the key and a tag of 16, in base64. */
+const LINK_BOX_CHARS = 80
+
+type FieldRule = (value: unknown, at: string, out: Out) => void
+const linkBox: FieldRule = (value, at, out) => {
+  bytes(value, at, out)
+  if (typeof value === 'string' && value.length !== LINK_BOX_CHARS) out.push(`${at} is not a box of 60 bytes`)
+}
+const LIVE_ANSWER: Readonly<Record<string, FieldRule>> = {
+  link: linkProblems,
+  relay: (value, at, out) => {
+    if (typeof value !== 'string' || !isRelayUrl(value)) out.push(`${at} is not a relay's address the app connects to`)
+  },
+  epoch: count,
+  box: linkBox,
+}
+const RELEASE_ANSWER: Readonly<Record<string, FieldRule>> = { link: linkProblems, release: fromOne, digest: key, box: linkBox }
+
 /** A document the node's key signs for the log: a statement's fields, its number, the purpose's own, and its issuer the message's room. */
 const KEY_SIGNED: Readonly<Record<string, Rules>> = {
   'room-open': (doc, at, out) => {
@@ -98,11 +148,32 @@ const KEY_SIGNED: Readonly<Record<string, Rules>> = {
   },
   'node-audience': (doc, at, out) => {
     numbered(doc, at, out)
-    oneOf(doc['audience'], field(at, 'audience'), NODE_AUDIENCES, out)
-    // The instance is named exactly where a public page stands on one.
-    if (doc['audience'] === 'everyone') {
+    const { turn, after, audience, keeps } = doc
+    fromOne(turn, field(at, 'turn'), out)
+    count(after, field(at, 'after'), out)
+    if (typeof turn === 'number' && typeof after === 'number' && after >= turn) out.push(`${field(at, 'after')} is not below turn`)
+    oneOf(audience, field(at, 'audience'), NODE_AUDIENCES, out)
+    keepsProblems(keeps, field(at, 'keeps'), out)
+    // The instance is named exactly where a public page stands on one, and the link exactly where one opens the node.
+    if (audience === 'everyone') {
       if (!matches(doc['domain'], DOMAIN)) out.push(`${field(at, 'domain')} is not an instance's domain`)
     } else if (doc['domain'] !== undefined) out.push(`${field(at, 'domain')} is given where no public page stands`)
+    if (audience === 'link-view' || audience === 'link-edit') linkProblems(doc['link'], field(at, 'link'), out)
+    else if (doc['link'] !== undefined) out.push(`${field(at, 'link')} is given where no link opens the node`)
+  },
+  'link-answer': (doc, at, out) => {
+    numbered(doc, at, out)
+    fromOne(doc['turn'], field(at, 'turn'), out)
+    key(doc['audience'], field(at, 'audience'), out)
+    const opens = doc['opens']
+    oneOf(opens, field(at, 'opens'), LINK_OPENS, out)
+    // Each kind names its own members alone, so no answer reads as two.
+    const own = opens === 'live' ? LIVE_ANSWER : opens === 'release' ? RELEASE_ANSWER : {}
+    for (const name of ['link', 'relay', 'epoch', 'release', 'digest', 'box']) {
+      const rule = own[name]
+      if (rule !== undefined) rule(doc[name], field(at, name), out)
+      else if (doc[name] !== undefined) out.push(`${field(at, name)} is given where the link opens no such thing`)
+    }
   },
 }
 
@@ -190,6 +261,14 @@ const ACCEPT: DeviceSigned = {
     time(body['accepted_at'], field(at, 'accepted_at'), out)
   },
 }
+const LINK_JOIN: DeviceSigned = {
+  member: 'join',
+  rules: (body, at, out) => {
+    fromOne(body['turn'], field(at, 'turn'), out)
+    key(body['person'], field(at, 'person'), out)
+    time(body['joined_at'], field(at, 'joined_at'), out)
+  },
+}
 const WRAP: DeviceSigned = {
   member: 'wrap',
   rules: (body, at, out) => {
@@ -222,7 +301,10 @@ function controlProblems(doc: unknown, at: string, room: unknown, out: Out): voi
   if (!isObj(doc)) out.push(`${at} is not an object`)
   else if (doc['leave'] !== undefined) deviceSignedProblems(doc, at, room, LEAVE, out)
   else if (doc['accept'] !== undefined) deviceSignedProblems(doc, at, room, ACCEPT, out)
-  else if (doc['wrap'] !== undefined) deviceSignedProblems(doc, at, room, WRAP, out)
+  else if (doc['join'] !== undefined) {
+    deviceSignedProblems(doc, at, room, LINK_JOIN, out)
+    if (!matches(doc['link_sig'], SIGNATURE)) out.push(`${field(at, 'link_sig')} is not 128 lowercase hex characters`)
+  } else if (doc['wrap'] !== undefined) deviceSignedProblems(doc, at, room, WRAP, out)
   else keySignedProblems(doc, at, room, out)
 }
 

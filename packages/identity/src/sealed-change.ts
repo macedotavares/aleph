@@ -4,7 +4,7 @@ import { BOX_KEY_BYTES, NONCE_BYTES, openWith, sealWith } from './box.js'
 import { checkSignedChange, signChange } from './change.js'
 import { publicKeyOf } from './keys.js'
 import { isPeer, isPublicKey, isRecord } from './shapes.js'
-import { roleOf } from './shared-node.js'
+import { roleOf } from './roster.js'
 
 // A shared node's record (docs/formats/shared-node.md, D20 and D21): Loro's bytes sealed under
 // the room's content key for one epoch, in N2's change envelope, whose digest is of the sealed

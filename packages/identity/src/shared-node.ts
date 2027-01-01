@@ -5,10 +5,10 @@ import {
   JOIN_REQUEST_PURPOSE,
   MEMBER_ACCEPT_PURPOSE,
   MEMBER_GRANT_PURPOSE,
+  LINK_JOIN_PURPOSE,
   MEMBER_LEAVE_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
   NODE_AUDIENCE_PURPOSE,
-  NODE_AUDIENCES,
   OWNER_WRAP_PURPOSE,
   RELAY_HELLO_PURPOSE,
   RELAY_PROTOCOLS,
@@ -35,14 +35,12 @@ import {
   type MemberRemoval,
   type MemberRole,
   type NodeAudienceDoc,
+  type NodeLink,
   type OwnerWrap,
   type OwnerWrapCheck,
   type PublicKeyHex,
   type RelayHello,
-  type RoomControl,
   type RoomOpen,
-  type Roster,
-  type RosterMember,
   type SignatureHex,
   type SignedProfile,
   type SignerProof,
@@ -56,11 +54,12 @@ import { checkSigned, signAs } from './statements.js'
 
 // A shared node's room (docs/formats/shared-node.md, D22 to D26 and D32): the documents its
 // control log holds, which the node's key or a member's device signs, the request to join by
-// an invitation, the roster those documents leave, and a device's hello to a relay. Every
-// check never throws, because each document arrives from anyone.
+// an invitation, and a device's hello to a relay. Every check never throws, because each
+// document arrives from anyone. Who the documents leave in the room is read in roster.ts, and
+// the node's private link has its keys and documents in node-link.ts.
 
 /** What N1's checks need of a reader: the device removals it knows. */
-interface Known {
+export interface Known {
   removals: readonly DeviceRemoval[]
 }
 
@@ -71,7 +70,7 @@ const JOIN_CARD_INFO = Buffer.from('aleph-join-card-v1', 'utf8')
 // The documents the node's key signs.
 
 /** A document the node's key signs: the fields given, its key as `issuer`, the time, and the key's signature of all of it. */
-function signedByNode<T extends { purpose: string }>(
+export function signedByNode<T extends { purpose: string }>(
   nodeSeed: Uint8Array,
   fields: T,
   at: number,
@@ -81,7 +80,7 @@ function signedByNode<T extends { purpose: string }>(
 }
 
 /** Throws unless `doc` passes `checkControl` for the room its node's key names, so a maker never hands out what a reader refuses. */
-function checked<T extends object>(maker: string, doc: T, room: PublicKeyHex, known: Known = { removals: [] }): T {
+export function checked<T extends object>(maker: string, doc: T, room: PublicKeyHex, known: Known = { removals: [] }): T {
   const check = checkControl(doc, room, known)
   if (!check.ok) throw new Error(`${maker}: a reader would refuse the document (${check.reason}).`)
   return doc
@@ -124,24 +123,28 @@ export function makeEpoch(nodeSeed: Uint8Array, input: { epoch: number; seq: num
   return checked('makeEpoch', doc, doc.issuer)
 }
 
+/** What an audience says: nobody beside the members, everyone on the instance at `domain`, or whoever has the link. */
+export type AudienceInput = { audience: 'people' } | { audience: 'everyone'; domain: string } | { audience: 'link-view' | 'link-edit'; link: NodeLink }
+
 /**
- * The node's key says, as its statement number `seq`, that everyone can view the node on the instance at `domain`, or,
- * with null, that only its people can open it (docs/plans/network.md, rule 4).
+ * The node's key says, as its statement number `seq`, who can open the node beside its members (docs/plans/network.md,
+ * rule 4). `turn` is above `after`, the turn of the audience that holds as this one is signed, 0 for none (`nextTurn`),
+ * and `keeps` names the people who came by a link and stay, in any order.
  */
-export function makeNodeAudience(nodeSeed: Uint8Array, input: { domain: string | null; seq: number; at: number }): NodeAudienceDoc {
-  const { domain, seq, at } = input
-  const common = { purpose: NODE_AUDIENCE_PURPOSE as typeof NODE_AUDIENCE_PURPOSE, seq }
-  const doc: NodeAudienceDoc =
-    domain === null
-      ? signedByNode(nodeSeed, { ...common, audience: 'people' as const }, at)
-      : signedByNode(nodeSeed, { ...common, audience: 'everyone' as const, domain }, at)
+export function makeNodeAudience(
+  nodeSeed: Uint8Array,
+  input: { opens: AudienceInput; turn: number; after: number; keeps: readonly PublicKeyHex[]; seq: number; at: number },
+): NodeAudienceDoc {
+  const { opens, turn, after, seq, at } = input
+  const keeps = [...new Set(input.keeps)].sort()
+  const doc: NodeAudienceDoc = signedByNode(nodeSeed, { purpose: NODE_AUDIENCE_PURPOSE, seq, turn, after, keeps, ...opens }, at)
   return checked('makeNodeAudience', doc, doc.issuer)
 }
 
 // The documents a member's device signs.
 
 /** The person who vouches for a signer's device. */
-const personOf = (signer: SignerProof): PublicKeyHex => signer.statement.issuer
+export const personOf = (signer: SignerProof): PublicKeyHex => signer.statement.issuer
 
 /**
  * A member's device leaves `room` for its person, signed with the device's seed (D24). `grant`
@@ -210,6 +213,7 @@ export function openKeyWrap(wrap: unknown, seed: Uint8Array): Uint8Array | null 
 const DEVICE_SIGNED = [
   { member: 'leave', purpose: MEMBER_LEAVE_PURPOSE, forPerson: true },
   { member: 'accept', purpose: MEMBER_ACCEPT_PURPOSE, forPerson: true },
+  { member: 'join', purpose: LINK_JOIN_PURPOSE, forPerson: true },
   { member: 'wrap', purpose: WRAP_PURPOSE, forPerson: false },
 ] as const
 
@@ -222,10 +226,10 @@ function deviceSigned(doc: Record<string, unknown>): { body: Record<string, unkn
   return null
 }
 
-/** The room a control document names: its `issuer` for what the node's key signs, its body's `room` for a leave, an accept or a wrap. */
+/** The room a control document names: its `issuer` for what the node's key signs, its body's `room` for what a device signs. */
 const roomNamed = (doc: Record<string, unknown>): unknown => deviceSigned(doc)?.body.room ?? doc.issuer
 
-/** The device-signed check of a leave, an accept or a wrap, with a leave's and an accept's person held to the signer's. */
+/** The device-signed check of a leave, an accept, a join by a link or a wrap, with the person of all but a wrap held to the signer's. */
 function deviceControl(doc: Record<string, unknown>, { body, purpose, forPerson }: NonNullable<ReturnType<typeof deviceSigned>>, known: Known): ControlCheck {
   const signed = checkSigned({ purpose, body, sig: doc.sig as SignatureHex, signer: doc.signer as SignerProof }, known.removals)
   if (!signed.ok) return signed
@@ -238,12 +242,15 @@ function deviceControl(doc: Record<string, unknown>, { body, purpose, forPerson 
  * order, and the first that fails gives the answer:
  * 1. its shape is a control document's, as the relay's format writes one (`malformed`);
  * 2. the room it names is `room` (`wrong-room`);
- * 3. for what the node's key signs (the open, a grant, a removal, an epoch), the signature of
- *    every field but `sig` verifies under `room` for the document's purpose (`bad-signature`);
- * 4. for a leave, an accept or a wrap, N1's `checkSigned` passes for the purpose `member-leave`,
- *    `member-accept` or `wrap`, with `known.removals`, and its reason comes back as it is; a
- *    leave's and an accept's `person` is the person who vouches for the device (`wrong-person`).
- * Whether that person is a member is the roster's to say, and this check never asks.
+ * 3. for what the node's key signs (the open, a grant, a removal, an epoch, an audience, a link's
+ *    answer), the signature of every field but `sig` verifies under `room` for the document's
+ *    purpose (`bad-signature`);
+ * 4. for a leave, an accept, a join by a link or a wrap, N1's `checkSigned` passes for the purpose
+ *    `member-leave`, `member-accept`, `link-join` or `wrap`, with `known.removals`, and its reason
+ *    comes back as it is; the `person` of all but a wrap is the person who vouches for the device
+ *    (`wrong-person`).
+ * Whether that person is a member is the roster's to say, and this check never asks. Nor does it
+ * read a join's `link_sig`, which verifies under a key that only the room's audience names.
  */
 export function checkControl(doc: unknown, room: PublicKeyHex, known: Known): ControlCheck {
   if (!isRecord(doc)) return { ok: false, reason: 'malformed' }
@@ -256,190 +263,6 @@ export function checkControl(doc: unknown, room: PublicKeyHex, known: Known): Co
   const purpose = doc.purpose as ControlPurpose
   if (!verifiesUnder(room, purpose, bodyOf(doc, 'sig'), doc.sig)) return { ok: false, reason: 'bad-signature' }
   return { ok: true, purpose, person: null, device: null }
-}
-
-// The roster.
-
-/** Where a person's membership stands after the documents read so far: the number and time of the claim that holds, and the role it gives, null for none. */
-interface Standing {
-  seq: number
-  stamp: string
-  role: MemberRole | null
-}
-
-/** What a grant, a removal or a leave says about a person: at which number, and the role it gives, null for none. */
-interface Claim extends Standing {
-  person: PublicKeyHex
-}
-
-/** Of two claims of one number about one person, the one that holds ranks lower: a removal or a leave, then `view`, then `edit`. */
-const rankOf = (role: MemberRole | null): number => (role === null ? 0 : role === 'view' ? 1 : 2)
-
-const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-
-/** One claim about a person: it holds over a lower number, and at one number by its rank. */
-function stand(standings: Map<PublicKeyHex, Standing>, { person, seq, stamp, role }: Claim): void {
-  const held = standings.get(person)
-  if (held !== undefined && (held.seq > seq || (held.seq === seq && rankOf(held.role) <= rankOf(role)))) return
-  standings.set(person, { seq, stamp, role })
-}
-
-/**
- * What a room's log says of one person's accepting: the numbers of their grants, the grants
- * their accepts name, and the highest number a removal or a leave of theirs gave up, -1 for none.
- */
-interface Taking {
-  grants: Set<number>
-  accepts: number[]
-  ended: number
-}
-
-/** What a room's log leaves beside its members' standings: the epoch, the highest number of the node's key, and each person's accepting. */
-interface Tally {
-  epoch: number
-  seq: number
-  takings: Map<PublicKeyHex, Taking>
-  /** The audience that holds, null while the log names none. */
-  audience: NodeAudienceDoc | null
-}
-
-function takingOf(tally: Tally, person: PublicKeyHex): Taking {
-  const held = tally.takings.get(person)
-  if (held !== undefined) return held
-  const made: Taking = { grants: new Set(), accepts: [], ended: -1 }
-  tally.takings.set(person, made)
-  return made
-}
-
-/** Whether the log says `person` took the node: an accept of theirs names a grant of theirs, above every removal and every leave of theirs. */
-function tookIt(tally: Tally, person: PublicKeyHex): boolean {
-  const taking = tally.takings.get(person)
-  return taking?.accepts.some((grant) => taking.grants.has(grant) && grant > taking.ended) === true
-}
-
-/** The claim a grant, a removal or a leave makes, or null for a document that makes none. */
-function claimOf(doc: RoomControl): Claim | null {
-  if ('leave' in doc) return { person: doc.leave.person, seq: doc.leave.grant, stamp: doc.leave.left_at, role: null }
-  if (!('purpose' in doc)) return null
-  if (doc.purpose === MEMBER_GRANT_PURPOSE) return { person: doc.subject, seq: doc.seq, stamp: doc.issued_at, role: doc.role }
-  return doc.purpose === MEMBER_REMOVAL_PURPOSE ? { person: doc.subject, seq: doc.seq, stamp: doc.issued_at, role: null } : null
-}
-
-/** Each person's grants among `docs`, by number, with the number each one changes, null for a grant that adds them. */
-function grantsOf(docs: readonly RoomControl[]): Map<PublicKeyHex, Map<number, number | null>> {
-  const grants = new Map<PublicKeyHex, Map<number, number | null>>()
-  for (const doc of docs) {
-    if (!('purpose' in doc) || doc.purpose !== MEMBER_GRANT_PURPOSE) continue
-    let held = grants.get(doc.subject)
-    if (held === undefined) grants.set(doc.subject, (held = new Map<number, number | null>()))
-    held.set(doc.seq, doc.changes ?? null)
-  }
-  return grants
-}
-
-/**
- * The number a leave of grant `grant` holds at: the highest of `grant` and of every grant of the same person whose
- * chain of `changes` reaches it, at any depth, through grants of theirs. A link to a number that is no grant of theirs
- * breaks the chain, so the grant past it counts as one that added them.
- */
-function leaveReach(grants: ReadonlyMap<number, number | null> | undefined, grant: number): number {
-  if (grants?.has(grant) !== true) return grant
-  const chain = new Set([grant])
-  for (let grew = true; grew; ) {
-    grew = false
-    for (const [seq, changes] of grants) {
-      if (changes === null || chain.has(seq) || !chain.has(changes)) continue
-      chain.add(seq)
-      grew = true
-    }
-  }
-  return Math.max(...chain)
-}
-
-/**
- * Of two audiences the one that holds: the higher number's, and at one number, as two of the owner's computers sign
- * before either hears the other, the narrower one's. Two that name different instances at one number take the lower
- * name, so every reader answers the same in any order.
- */
-function laterAudience(held: NodeAudienceDoc | null, doc: NodeAudienceDoc): NodeAudienceDoc {
-  if (held === null) return doc
-  if (doc.seq !== held.seq) return doc.seq > held.seq ? doc : held
-  const width = (one: NodeAudienceDoc): number => NODE_AUDIENCES.indexOf(one.audience)
-  if (width(doc) !== width(held)) return width(doc) < width(held) ? doc : held
-  return (doc.domain ?? '') < (held.domain ?? '') ? doc : held
-}
-
-/** What one document that passed `checkControl` changes in the standings, the epoch, the highest number, the audience and the accepting. */
-function applyControl(doc: RoomControl, standings: Map<PublicKeyHex, Standing>, tally: Tally, grants: Map<PublicKeyHex, Map<number, number | null>>): void {
-  if ('accept' in doc) takingOf(tally, doc.accept.person).accepts.push(doc.accept.grant)
-  if ('seq' in doc) tally.seq = Math.max(tally.seq, doc.seq)
-  if ('epoch' in doc) tally.epoch = Math.max(tally.epoch, doc.epoch)
-  if ('audience' in doc) tally.audience = laterAudience(tally.audience, doc)
-  const read = claimOf(doc)
-  if (read === null) return
-  // A leave gives up the membership it was signed in: the grant it names and every grant that changes it.
-  const claim = 'leave' in doc ? { ...read, seq: leaveReach(grants.get(read.person), read.seq) } : read
-  stand(standings, claim)
-  const taking = takingOf(tally, claim.person)
-  if (claim.role === null) taking.ended = Math.max(taking.ended, claim.seq)
-  else taking.grants.add(claim.seq)
-}
-
-/**
- * Who `room`'s members are after `controls`, in the relay's order (D24), or null when the first
- * document is not an open of `room` that passes `checkControl`. The open makes its `subject` the
- * owner and a member with `edit`, at number 0. Then, for each person, of the grants, the
- * removals and the leaves that pass `checkControl` with `known.removals`, the highest number
- * holds: a grant's and a removal's `seq`, and for a leave the highest number of the membership it
- * gives up: the `grant` it names and every grant of the same person that changes that grant
- * through `changes`, at any depth, following grants of theirs that pass their check (a grant past
- * a missing link counts as one that added them, which a late leave never ends). At one number a
- * removal or a leave holds over a grant, and of two grants `view` holds over `edit`. Every
- * document is read before any claim is weighed, so the answer is the same in every order, and no
- * time is compared. A member has accepted when an accept of theirs
- * that passes its check names a grant of theirs, above every removal and every leave of theirs;
- * the owner needs none. A document that fails its check, and a second open, change nothing.
- * The epoch is the highest an epoch document started, 0 for none, and `seq` the highest number a
- * statement of the node's key carries. Members come owner first, then by the number of the
- * grant that holds, then by key.
- */
-export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known: Known): Roster | null {
-  const [first, ...rest] = controls
-  const opened = checkControl(first, room, known)
-  if (!opened.ok || opened.purpose !== ROOM_OPEN_PURPOSE) return null
-  const open = first as RoomOpen
-  const owner = open.subject
-  const standings = new Map<PublicKeyHex, Standing>()
-  stand(standings, { person: owner, seq: open.seq, stamp: open.issued_at, role: 'edit' })
-  const tally: Tally = { epoch: 0, seq: 0, takings: new Map(), audience: null }
-  const docs = rest.filter((doc): doc is RoomControl => {
-    const check = checkControl(doc, room, known)
-    return check.ok && check.purpose !== ROOM_OPEN_PURPOSE
-  })
-  const grants = grantsOf(docs)
-  for (const doc of docs) applyControl(doc, standings, tally, grants)
-  const members: RosterMember[] = []
-  for (const [person, { role, seq, stamp }] of standings) {
-    if (role !== null) members.push({ person, role, seq, since: stamp, accepted: person === owner || tookIt(tally, person) })
-  }
-  members.sort((a, b) => Number(b.person === owner) - Number(a.person === owner) || a.seq - b.seq || (a.person < b.person ? -1 : 1))
-  const domain = tally.audience?.domain
-  return { room, node: open.node, owner, epoch: tally.epoch, seq: tally.seq, members, ...(domain === undefined ? {} : { everyone: { domain } }) }
-}
-
-/**
- * The number the node's key gives its next statement in a room: one above the roster's, and
- * above every number among `pending`, the statements this computer signed that the relay hasn't
- * taken yet. `roster` is null before the relay took the room's open, which is number 0.
- */
-export function nextSeq(roster: Roster | null, pending: readonly unknown[]): number {
-  const waiting = pending.flatMap((doc) => (isRecord(doc) && isNumber(doc.seq) ? [doc.seq] : []))
-  return Math.max(roster?.seq ?? 0, ...waiting) + 1
-}
-
-/** What `person` may do in the room the roster describes, or null when they are no member. */
-export function roleOf(roster: Roster, person: PublicKeyHex): MemberRole | null {
-  return roster.members.find((member) => member.person === person)?.role ?? null
 }
 
 // The request to join by an invitation.

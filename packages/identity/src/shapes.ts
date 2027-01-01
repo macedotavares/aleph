@@ -3,6 +3,9 @@ import {
   EPOCH_PURPOSE,
   GRANT_PURPOSE,
   JOIN_ANSWER_PURPOSE,
+  LINK_ANSWER_PURPOSE,
+  LINK_JOIN_KEY_PURPOSE,
+  LINK_READ_PURPOSE,
   MEMBER_GRANT_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
   NODE_AUDIENCE_PURPOSE,
@@ -21,9 +24,9 @@ import { verifyBytes } from './keys.js'
 
 /**
  * The purposes of what no device's signature is: the person's statements, the publishing grant,
- * the request, and the two HMACs; then the seven documents a shared node's key signs (the room's
- * open, a member's grant and removal, an epoch, who can open the node, the answer to a request its invitation can't
- * take, and the wrap of the key itself for its owner) and the HMAC of a request to join.
+ * the request, and the two HMACs; then the eight documents a shared node's key signs (the room's
+ * open, a member's grant and removal, an epoch, who can open the node, what its link opens, the answer to a request its invitation can't
+ * take, and the wrap of the key itself for its owner), the two a link's own key signs (a join, a request to read the log) and the HMAC of a request to join.
  */
 export const PURPOSES = {
   device: 'device',
@@ -38,6 +41,9 @@ export const PURPOSES = {
   memberRemoval: MEMBER_REMOVAL_PURPOSE,
   epoch: EPOCH_PURPOSE,
   nodeAudience: NODE_AUDIENCE_PURPOSE,
+  linkAnswer: LINK_ANSWER_PURPOSE,
+  linkJoinKey: LINK_JOIN_KEY_PURPOSE,
+  linkRead: LINK_READ_PURPOSE,
   joinAnswer: JOIN_ANSWER_PURPOSE,
   ownerWrap: OWNER_WRAP_PURPOSE,
   joinProof: 'join-request-proof',
@@ -50,7 +56,7 @@ export const PURPOSES = {
  * check's answer as the person's word would be fooled. A block's purpose and a change's are not
  * reserved, and neither are the instance's three (`unpublish`, `handle`, `handle-release`),
  * because a device is what signs those, with `signAs`, and `checkSigned` reads them. Nor are
- * the five a shared node's member devices sign (`member-leave`, `member-accept`, `wrap`,
+ * the six a shared node's devices sign (`member-leave`, `member-accept`, `link-join`, `wrap`,
  * `join-request` and `relay-hello`), or the invitation a device leaves in an inbox
  * (`inbox-invitation`).
  */

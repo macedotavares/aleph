@@ -29,6 +29,22 @@ export {
   type RecordKnown,
   type SealPlace,
 } from './sealed-change.js'
+export {
+  isRoomOf,
+  joinHasLink,
+  linkAnswerOf,
+  linkKeysOf,
+  linkPartOf,
+  linkSecretOf,
+  makeLinkAnswer,
+  makeLinkJoin,
+  nodeLinkOf,
+  openLinkBox,
+  sealForLink,
+  type LinkKeys,
+  type LinkOpensInput,
+} from './node-link.js'
+export { nextSeq, nextTurn, roleOf, rosterOf } from './roster.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'
 export {
@@ -50,11 +66,9 @@ export {
   makeRelayHello,
   makeRoomOpen,
   makeWrap,
-  nextSeq,
   openKeyWrap,
   openOwnerWrap,
-  roleOf,
-  rosterOf,
+  type AudienceInput,
   type Invitation,
   type JoinAnswerInput,
   type OwnerWrapInput,

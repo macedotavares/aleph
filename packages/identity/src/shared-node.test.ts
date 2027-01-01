@@ -25,13 +25,11 @@ import {
   makeRelayHello,
   makeRoomOpen,
   makeWrap,
-  nextSeq,
   openKeyWrap,
   openOwnerWrap,
-  roleOf,
-  rosterOf,
   type Invitation,
 } from './shared-node.js'
+import { nextSeq, roleOf, rosterOf } from './roster.js'
 import { signAs } from './statements.js'
 import { at, keys, proofOf, removalOf, seeds, type PartyName } from './vector-parties.js'
 
@@ -74,7 +72,11 @@ describe('the makers', () => {
       [grant('bea', 'edit', 1), 'member-grant', null],
       [removal('bea', 2), 'member-removal', null],
       [makeEpoch(node, { epoch: 1, seq: 3, at: T('11:00') }), 'epoch', null],
-      [makeNodeAudience(node, { domain: 'aleph.example', seq: 4, at: T('11:00') }), 'node-audience', null],
+      [
+        makeNodeAudience(node, { opens: { audience: 'everyone', domain: 'aleph.example' }, turn: 1, after: 0, keeps: [], seq: 4, at: T('11:00') }),
+        'node-audience',
+        null,
+      ],
       [leave(1), 'member-leave', keys.bea],
       [accept(1), 'member-accept', keys.bea],
       [makeWrap({ room: ROOM, to: keys.bea, kind: 'person', epoch: 0, epochKey }, anaDesktop.seed, anaDesktop.proof), 'wrap', keys.ana],

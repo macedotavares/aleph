@@ -10,7 +10,8 @@
 // what the other did. So a difference is never said from the notes: the instance's list is read again first, and
 // nothing is said while it can't be read.
 
-import { makeNodeAudience } from '@aleph/identity'
+import { makeNodeAudience, nextTurn, type AudienceInput } from '@aleph/identity'
+import type { Roster } from '@aleph/shared'
 import { say, signedNext } from './network.js'
 import type { LiveNode } from './node.js'
 
@@ -31,9 +32,14 @@ const notBefore = new WeakMap<LiveNode, number>()
 
 /** What the owner said last, the statements that wait for the relay included. */
 function saidOf(node: LiveNode): string | null {
-  const { state, host } = node
-  return node.rosters.said(state.room, state.controls, state.pending, host.removals())?.everyone?.domain ?? null
+  return node.said()?.everyone?.domain ?? null
 }
+
+/** What an audience carries beside whom it lets in: its place after the one that holds, and everyone who came by a link, whom it keeps. */
+const following = (roster: Roster | null) => ({
+  ...nextTurn(roster),
+  keeps: (roster?.members ?? []).filter((member) => member.by_link === true).map(({ person }) => person),
+})
 
 /** Whether this computer may speak for the owner now: it holds the node's key, and has read the log to its end. */
 const speaks = (node: LiveNode): boolean => !node.closed && node.keys.node !== null && node.caughtUp && node.state.stage === 'open'
@@ -53,7 +59,8 @@ export async function settleAudience(node: LiveNode, nodes: PublicNodes | undefi
     await node.enqueue(() => {
       const seed = node.keys.node
       if (!speaks(node) || seed === null || now === saidOf(node)) return
-      say(node, makeNodeAudience(seed, { domain: now, ...signedNext(node) }))
+      const opens: AudienceInput = now === null ? { audience: 'people' } : { audience: 'everyone', domain: now }
+      say(node, makeNodeAudience(seed, { opens, ...following(node.said()), ...signedNext(node) }))
     })
   } catch (error) {
     // why: the next change or the next line compares them again; the note names the error's kind alone.
