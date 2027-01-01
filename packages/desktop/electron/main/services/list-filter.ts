@@ -25,6 +25,7 @@ import { libraryOrphans } from './library-filing.js'
 import { countChildRows } from './child-rows.js'
 import { compileQuery, retestBlocks, type CompiledQuery } from './search.js'
 import type { WholeRuns } from './search-kept.js'
+import { unseenMoved } from './unseen-places.js'
 import { getBlockView } from './views.js'
 
 /** A row under a filtered list. */
@@ -266,9 +267,10 @@ export class ListFilters implements FiltersPort {
     // A clause reads tags' lineage, definitions and meaning: those changed,
     // every filter is built again at its next read.
     const unsure = body.globals.some((g) => g === 'definitions' || g === 'tag-settings' || g === 'meaning')
+    const written = [...body.blocks, ...body.tags, ...body.fields, ...body.places, ...body.lists.filter((id) => id !== null)]
     for (const kept of [...this.kept.values()]) {
       const query = formatViewWhere(getBlockView(ctx.db, kept.list)?.where)
-      if (unsure || query !== kept.query) {
+      if (unsure || query !== kept.query || unseenMoved(ctx.db, kept.compiled?.unseen, written)) {
         // Let go: its next read builds it, and a window reads again every list it shows under it.
         this.kept.delete(kept.list)
         names(kept.list)

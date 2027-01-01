@@ -37,6 +37,7 @@ import { VIEW_READS_EDITED } from '../change-sets.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx, SearchesPort } from './context.js'
 import { liveAmong } from './library-filing.js'
+import { unseenMoved } from './unseen-places.js'
 import { WriteHold } from './write-hold.js'
 import {
   ABOVE_SQL,
@@ -420,6 +421,7 @@ export class SearchKeeper implements SearchesPort {
       } else if (
         (definitions && kept.readsFields) ||
         (tagSettings && kept.readsTags) ||
+        unseenMoved(ctx.db, kept.compiled.unseen, t.touched) ||
         (kept.past !== null && pastChanged(ctx, kept.past, changes, fieldsChanged, movedTooMany))
       ) {
         this.unindex(kept, true)
@@ -649,7 +651,7 @@ export class SearchKeeper implements SearchesPort {
               ? matchBlocks(ctx, compiled, new Set(), fetch, { kept: true })
               : await this.runs(compiled.filter, fetch, meaning)
           if (matches === null || generation !== this.generation) return null
-          if (running.again) continue
+          if (running.again || unseenMoved(ctx.db, compiled.unseen, running.since)) continue
           const order = orderOf(meaning)
           const ordered = meaning === null ? matches : [...matches].sort((a, b) => (order(a, b) ? -1 : order(b, a) ? 1 : 0))
           const kept = this.keep(key, compiled, { limit, window }, ordered.slice(0, window), matches.length >= fetch || ordered.length > window)
