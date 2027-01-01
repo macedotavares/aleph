@@ -26,6 +26,7 @@ import type { Ctx } from './context.js'
 import { createPlacement, movePlacement } from './placement-edits.js'
 import { createPropertyDefinition } from './property-definitions.js'
 import { SHARED_NOT_YET, asSharing, sharedLockOf, sharedNodeOf } from './shared-guard.js'
+import { copyRowsAt, duplicateRows, pasteRows } from './paste-rows.js'
 import { moveHomeToShared } from './shared-home.js'
 import { fieldRowId } from './tag-fields.js'
 import { trashBlock } from './trash.js'
@@ -204,18 +205,19 @@ const CASES: Case[] = [
   { channel: 'pin_block', args: (t) => ({ blockId: t.id }), rowOnly: true, refused: true },
   { channel: 'unpin_block', args: (t) => ({ blockId: t.id }) },
   { channel: 'dissolve_library_node', args: (t) => ({ blockId: t.id }), refused: true },
+  // A paste makes rows in the node, and they travel (#2393). The ferry carries a field, so its copy wouldn't.
   {
     channel: 'paste_rows',
     args: (t) => ({ request: { target: { kind: 'end', parentId: t.id }, payload: null, text: 'Call the harbour office' } }),
-    refused: true,
+    travels: true,
   },
   {
     channel: 'paste_rows',
     args: (t) => ({ request: { target: { kind: 'after', placementId: t.placement }, payload: null, text: 'Call the harbour office' } }),
     rowOnly: true,
-    refused: true,
+    travels: true,
   },
-  { channel: 'duplicate_rows', args: (t) => ({ request: { rows: [{ placementId: t.placement, blockId: t.id }] } }), rowOnly: true },
+  { channel: 'duplicate_rows', args: (t) => ({ request: { rows: [{ placementId: t.placement, blockId: t.id }] } }), rowOnly: true, refused: true },
   { channel: 'clip_passage', args: (t) => ({ hostId: t.id, passage: 'The ferry leaves at nine', place: 'p1', path: 'timetable.pdf' }) },
   {
     channel: 'apply_outline_edit',
@@ -795,6 +797,85 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TRIP)).toBeUndefined()
     expect(places()).toContain(HOME_BLOCK_ID)
     expect(db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(TRIP)).toEqual(expect.arrayContaining([FERRY, PACK]))
+  })
+})
+
+// backlog #2393: a paste and a Duplicate make rows in a shared node for a member who can edit, and the rows are the
+// node's in the same write. A row that carries a tag or a field, or holds one that does, is refused until they travel
+// (step 1c); so is every row made under the Shared node, and under a node this person can only view.
+describe('rows pasted or duplicated into a shared node', () => {
+  const paste = (parentId: string, text: string) => () => pasteRows(ctx, { target: { kind: 'end', parentId }, payload: null, text })
+  const sharedCount = (): number => db.prepare('SELECT COUNT(*) FROM shared_blocks').pluck().get() as number
+  const asView = (): void => {
+    db.prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, 'view', 'open') ON CONFLICT(node_id) DO UPDATE SET role = 'view'").run(TRIP)
+  }
+  const COPY = '019b5a10-0000-7000-8000-00000000c001'
+  const COPY_CHILD = '019b5a10-0000-7000-8000-00000000c002'
+  /** The Duplicate of the packing row the window makes at the key: the row and the map under it, with the window's ids. */
+  const copyOfPack = () => () => {
+    copyRowsAt(ctx, {
+      kind: 'copy',
+      parentId: TRIP,
+      sources: [{ placementId: placementOf(PACK, TRIP), blockId: PACK }],
+      made: [
+        { blockId: COPY, placementId: 'p-copy', parentId: TRIP, position: 'b0' },
+        { blockId: COPY_CHILD, placementId: 'p-copy-child', parentId: COPY, position: 'a0' },
+      ],
+      at: AT,
+    })
+  }
+
+  it('makes the rows of a paste, of a Duplicate and of a copy at the key, each the node’s, for a member who can edit', () => {
+    const was = sharedCount()
+    const pasted = paste(FERRY, '* Call the harbour office\n** Ask for the timetable\n')()
+    const [office] = pasted.rows.map((row) => row.blockId)
+    expect(sharedNodeOf(db, office ?? '')).toBe(TRIP)
+    expect(sharedCount()).toBe(was + 2)
+    const duplicated = duplicateRows(ctx, { rows: [{ placementId: placementOf(PACK, TRIP), blockId: PACK }] })
+    expect(sharedNodeOf(db, duplicated.rows[0]?.blockId ?? '')).toBe(TRIP)
+    expect(sharedCount()).toBe(was + 4)
+    copyOfPack()()
+    expect([sharedNodeOf(db, COPY), sharedNodeOf(db, COPY_CHILD)]).toEqual([TRIP, TRIP])
+    expect(sharedCount()).toBe(was + 6)
+  })
+
+  it.each([
+    ['a row that carries a tag', '* Buy a rope  :errand:\n'],
+    ['a row that carries a field', '* Buy a rope\n:PROPERTIES:\n:mood: calm\n:END:\n'],
+    ['a row that holds a tagged row', '* Buy a rope\n** At the harbour  :errand:\n'],
+  ])('refuses %s in the toast’s words, and makes nothing', (_name, text) => {
+    const { error, changed } = attempt(paste(TRIP, text))
+    expect([toasted(error), changed]).toEqual([true, []])
+  })
+
+  it('refuses a Duplicate of a row that carries a field in the toast’s words', () => {
+    // The ferry carries the Port field.
+    const { error, changed } = attempt(() => duplicateRows(ctx, { rows: [{ placementId: placementOf(FERRY, TRIP), blockId: FERRY }] }))
+    expect([toasted(error), changed]).toEqual([true, []])
+  })
+
+  it('refuses every row pasted under the Shared node', () => {
+    const { error, changed } = attempt(paste(SHARED_BLOCK_ID, '* Call the harbour office\n'))
+    expect([toasted(error), changed]).toEqual([true, []])
+  })
+
+  it('refuses a paste, a Duplicate and a copy at the key for a member who can only view', () => {
+    asView()
+    for (const run of [
+      paste(TRIP, '* Call the harbour office\n'),
+      () => duplicateRows(ctx, { rows: [{ placementId: placementOf(PACK, TRIP), blockId: PACK }] }),
+      copyOfPack(),
+    ]) {
+      const { error, changed } = attempt(run)
+      expect([error?.endsWith(SHARED_VIEW_ONLY), changed]).toEqual([true, []])
+    }
+  })
+
+  it('takes a tagged row pasted outside every shared node, as it always did', () => {
+    const was = sharedCount()
+    const pasted = paste(NOTES, '* Buy a rope  :errand:\n')()
+    expect(db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(pasted.rows[0]?.blockId)).toEqual(['errand'])
+    expect(sharedCount()).toBe(was)
   })
 })
 

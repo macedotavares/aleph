@@ -38,7 +38,11 @@ const SRC = resolve(process.cwd(), 'src')
 
 /** `file unit` of a timed write that loses nothing a person typed when the window goes. */
 const NOT_TYPED: Record<string, string> = {
+  'hooks/useNetwork.ts useNetwork':
+    "a read of the inbox's state every few minutes, through the network channel; it sends nothing anyone typed, and the next look reads it again",
   'hooks/usePlaceReadings.ts usePlaceReadings': "the computer's location, read every few minutes; the next launch reads it again",
+  'hooks/useSharePerson.ts useSharePerson':
+    'a look-up of the handle being typed, a moment after the last key; it saves nothing, and what was typed stays in the field until the window goes',
   'hooks/useTheme.ts apply': 'the pause is half a cross-fade; the chosen theme is kept before it, and the next launch applies it',
 }
 

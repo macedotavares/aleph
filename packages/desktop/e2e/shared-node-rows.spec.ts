@@ -1,15 +1,19 @@
 // Rows of a node shared with people changed by other ways than typing in its rows, end to end in two apps
 // (docs/plans/shared-node.md, SN2 step 5): a heading Bea adds, moves or deletes in her `shared/<id>.org` outside Aleph,
-// as Emacs would, reaches Ana's window; and a row Ana drags inside the node stands where she let it go in Bea's.
-// `electron/main/sharing/outside-rows.test.ts` and `connection-rows.test.ts` hold the other paths in one process.
+// as Emacs would, reaches Ana's window; a row Ana drags inside the node stands where she let it go in Bea's; and rows
+// Bea pastes or duplicates in the node reach Ana's window, unless they carry a tag or Bea can only view (#2393).
+// `electron/main/sharing/outside-rows.test.ts`, `connection-rows.test.ts` and `pasted-rows.test.ts` hold the other
+// paths in one process.
 // Every name is invented.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { present, SHARED_NOT_YET } from '@aleph/shared'
+import { present, SHARED_NOT_YET, SHARED_VIEW_ONLY } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
+import { lineEndKey } from './line-keys.js'
+import { give } from './network-support.js'
 import { CALL, FERRY, MAIN, PACK, rowEditor, TRIP, withPair, type Pair } from './shared-node-support.js'
 
 /** The rows under `parent`, as the app's index holds them: each one's id and text. */
@@ -86,6 +90,34 @@ async function drag(page: Page, id: string, to: { x: number; y: number }): Promi
   await page.mouse.up()
   await expect(page.locator('.outliner-dnd-ghost')).toHaveCount(0)
 }
+
+/** Pastes `text` where the caret is, as Cmd+V does, without writing it to this computer's clipboard. */
+async function paste(page: Page, text: string): Promise<void> {
+  await page.evaluate((value) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', value)
+    document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+}
+
+/** The caret at the end of the row `id`. */
+async function caretAtEnd(page: Page, id: string): Promise<void> {
+  await rowEditor(page, id).click()
+  await page.keyboard.press(lineEndKey)
+}
+
+/** The place of the row `id` under the trip plan, in the app's index. */
+const placeOf = async (page: Page, id: string): Promise<string> =>
+  present(
+    (await invokeIn<Array<{ block: { id: string }; placement: { id: string } }>>(page, 'get_children', { parentId: TRIP })).find((row) => row.block.id === id),
+  ).placement.id
+
+/** What the main process says to `channel` called with `args`: its refusal's message, or `went through`. */
+const refusalOf = (page: Page, channel: string, args: Record<string, unknown>): Promise<string> =>
+  invokeIn(page, channel, args).then(
+    () => 'went through',
+    (e: unknown) => (e instanceof Error ? e.message : String(e)),
+  )
 
 /** An entry of the row menu open now. */
 const menuItem = (page: Page, label: string) => page.locator('.block-context-menu-item', { hasText: label })
@@ -164,7 +196,7 @@ test.describe('rows of a shared node changed outside its rows, between two apps'
     })
   })
 
-  test('Move to… in a row’s menu moves it inside the node for Bea too, and Duplicate says why it waits', async () => {
+  test('Move to… in a row’s menu moves it inside the node for Bea too', async () => {
     await withPair(async (pair) => {
       const { a, b } = pair
       // The harbour office under the ferry, picked by name.
@@ -179,13 +211,65 @@ test.describe('rows of a shared node changed outside its rows, between two apps'
         await expect.poll(() => ids(page, FERRY), { timeout: 15_000 }).toEqual([CALL])
         await expect.poll(() => ids(page, TRIP)).toEqual([FERRY, PACK])
       }
+    })
+  })
 
-      // Duplicate is offered, and says in the toast why a shared node doesn't take it yet; nothing is made.
-      await rowEditor(a, PACK).click({ button: 'right' })
-      await menuItem(a, 'Duplicate').click()
-      await expect(a.getByText(SHARED_NOT_YET)).toBeVisible()
-      await a.waitForTimeout(500)
-      for (const page of [a, b]) expect(await ids(page, TRIP)).toEqual([FERRY, PACK])
+  test('two rows Bea pastes into the node, one with a row under it, and a row she duplicates in it, reach Ana’s window within a second', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await caretAtEnd(b, CALL)
+      await paste(b, '* Check the tide\n** At six in the morning\n* Air the tent\n')
+      await expect
+        .poll(() => texts(b, TRIP))
+        .toEqual(['Book the ferry', expect.stringContaining('Pack'), 'Call the harbour office', 'Check the tide', 'Air the tent'])
+      const [tide, tent] = (await ids(b, TRIP)).slice(3)
+      const bea = await ids(b, TRIP)
+      const six = await ids(b, present(tide))
+      await expect.poll(() => ids(a, TRIP), { timeout: 1_000 }).toEqual(bea)
+      await expect.poll(() => ids(a, present(tide)), { timeout: 1_000 }).toEqual(six)
+      for (const id of [present(tide), present(tent)]) await expect(rowEditor(a, id)).toBeVisible()
+
+      // The packing row, duplicated from its menu: the copy stands right after it, for both.
+      await rowEditor(b, PACK).click({ button: 'right' })
+      await menuItem(b, 'Duplicate').click()
+      await expect.poll(async () => (await ids(b, TRIP)).length).toBe(6)
+      const copy = present((await ids(b, TRIP))[2])
+      expect(await ids(b, TRIP)).toEqual([FERRY, PACK, copy, CALL, tide, tent])
+      await expect.poll(() => ids(a, TRIP), { timeout: 1_000 }).toEqual(await ids(b, TRIP))
+      await expect(rowEditor(a, copy)).toBeVisible()
+      await expect(b.getByText(SHARED_NOT_YET)).toHaveCount(0)
+    })
+  })
+
+  test('a tagged row Bea pastes into the node is refused in the toast’s words, and nothing is made for either', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      const before = await ids(b, TRIP)
+      await caretAtEnd(b, CALL)
+      // Two rows, so that the paste is one of rows: a single line is pasted as the row's words.
+      await paste(b, '* Pack the stove\n* Buy a rope  :errand:\n')
+      await expect(b.getByText(SHARED_NOT_YET)).toBeVisible()
+      await b.waitForTimeout(500)
+      for (const page of [a, b]) expect(await ids(page, TRIP)).toEqual(before)
+    })
+  })
+
+  test('Bea, who can only view, is offered no Duplicate, and a paste or a Duplicate asked of her app is refused', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await give(a, 'Can view')
+      await expect(rowEditor(b, PACK)).toHaveAttribute('contenteditable', 'false', { timeout: 15_000 })
+      const before = await ids(b, TRIP)
+      await rowEditor(b, PACK).click({ button: 'right' })
+      await expect(b.locator('.block-context-menu')).toBeVisible()
+      await expect(menuItem(b, 'Duplicate')).toHaveCount(0)
+      await b.keyboard.press('Escape')
+      // The main process answers for every way in: the window's keys, a connection.
+      const pasted = await refusalOf(b, 'paste_rows', { request: { target: { kind: 'end', parentId: TRIP }, payload: null, text: '* Check the tide\n' } })
+      const duplicated = await refusalOf(b, 'duplicate_rows', { request: { rows: [{ placementId: await placeOf(b, PACK), blockId: PACK }] } })
+      expect([pasted, duplicated].map((said) => said.includes(SHARED_VIEW_ONLY))).toEqual([true, true])
+      await b.waitForTimeout(500)
+      for (const page of [a, b]) expect(await ids(page, TRIP)).toEqual(before)
     })
   })
 })
