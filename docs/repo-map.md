@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2640, most imported first.
+Showing 60 of 2647, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 203 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files

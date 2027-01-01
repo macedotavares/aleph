@@ -11,10 +11,18 @@ import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone } from '@a
 import { filesReload } from '../../../test-support/reload-harness.js'
 import { listRowsApart, listRowsKept } from '../../../test-support/list-rows.js'
 import { openDatabase } from '../db/index.js'
-import { privateUnder } from '../services/private-places.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
+import type { Ctx } from '../services/context.js'
+import { movePlacement } from '../services/placement-edits.js'
+import { dropPrivate, privateUnder, putPrivate } from '../services/private-places.js'
+import { nodeText } from '../services/rows-clipboard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
+import { renderFiles } from './file-scope.js'
 import { loadWorkspace } from './load.js'
+import { OrgWriter } from './org-writer.js'
 import { reloadByFiles } from './reload-files.js'
+import { loadSerializeData } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 
 const ZONE = hostTimeZone()
@@ -183,5 +191,102 @@ describe('a reload of a shared file with lines to nodes the folder lacks builds 
     reloadByFiles(db, filesReload(files, after, { before: '', after: '' }), { now: NOW })
     expect(listOf(db, TRIP)).toEqual([FERRY, `private ${LACKED}`, PACK, TIDE])
     expect(heldBy(db)).toEqual(heldBy(loaded(after)))
+  })
+})
+
+describe('a save of a shared file with private places', () => {
+  it('writes each as its line where it stands, and a load and a save of that text write it again', () => {
+    const files = folder((text) => `${before('Pack', `*${line(OTHER)}${line(LACKED)}`)(text)}${line(OTHER)}`)
+    const rendered = renderFolder(loaded(files)).files
+    expect(rendered.get(TRIP_FILE)).toBe(files.get(TRIP_FILE))
+    expect(renderFolder(loaded(rendered)).files).toEqual(rendered)
+  })
+
+  it('leaves the lines out of what reads the model for anything but the files', () => {
+    const db = loaded(folder(before('Pack', line(LACKED))))
+    expect(loadSerializeData(db).children.get(TRIP)).toEqual([FERRY, LACKED, PACK, TIDE])
+    const read = loadSerializeData(db, false)
+    expect(read.children.get(TRIP)).toEqual([FERRY, PACK, TIDE])
+    expect(read.blocks.has(LACKED)).toBe(false)
+    const copied = nodeText({ db, requestOrgSync: () => {} }, TRIP)
+    expect(copied).toContain('Pack')
+    expect(copied).not.toContain(LACKED)
+  })
+
+  it('writes the line of a node whose block came with no home yet, and never its heading', () => {
+    const db = loaded(folder(before('Pack', line(LACKED))))
+    db.prepare("INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, 'Camping list', 1, 1)").run(LACKED)
+    const text = renderFolder(db).files.get(TRIP_FILE)
+    expect(text).toContain(`* [[id:${LACKED}][Camping list]]\n`)
+    expect(text).not.toContain(`:ID: ${LACKED}`)
+    expect(renderFiles(db, [TRIP_FILE])?.get(TRIP_FILE)).toBe(text)
+  })
+
+  it('writes the same text by what changed as it writes whole, after each change beside a line and of one', () => {
+    const files = folder(before('Pack', line(LACKED)))
+    const db = loaded(files)
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    const held = new Map<string, string>(renderFolder(db).files)
+    const writer = new OrgWriter(db, null, (path) => held.get(path) ?? null)
+    writer.install()
+    const at = (id: string, parent = TRIP) =>
+      db.prepare('SELECT position FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, parent) as string
+    const placeOf = (id: string) => db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(id) as string
+    const privateAt = () => privateUnder(db, TRIP)[0]?.position ?? ''
+    /** What the writer saves for `change`, held to a whole render, and the trip's list as its file then reads. */
+    const saved = (change: () => void): string[] => {
+      change()
+      const full = renderFolder(db).files
+      for (const [path, text] of writer.render().files) {
+        expect(text === null ? null : String(text), path).toBe(full.get(path) ?? null)
+        if (text !== null) held.set(path, String(text))
+      }
+      expect(held.get(TRIP_FILE)).toBe(full.get(TRIP_FILE))
+      return [...(full.get(TRIP_FILE) ?? '').matchAll(/^\* (.*)$/gmu)].map((match) => (match[1] ?? '').replace(/^\[\[id:([^\]]+)\].*$/u, '$1'))
+    }
+    const make = (content: string, named: { after: string } | { before: string }) => () => {
+      createBlock(ctx, content, null, TRIP, '', named)
+    }
+    try {
+      expect(
+        saved(() => {
+          updateBlock(ctx, PACK, 'Pack the maps', null)
+        }),
+      ).toEqual(['Book the ferry', LACKED, 'Pack the maps', 'Check the tide'])
+      expect(saved(make('Above it', { after: at(FERRY) }))).toEqual(['Book the ferry', 'Above it', LACKED, 'Pack the maps', 'Check the tide'])
+      expect(saved(make('Below it', { before: at(PACK) }))).toEqual(['Book the ferry', 'Above it', LACKED, 'Below it', 'Pack the maps', 'Check the tide'])
+      expect(
+        saved(() => {
+          putPrivate(db, TRIP, LACKED, `${at(PACK)}V`)
+        }),
+      ).toEqual(['Book the ferry', 'Above it', 'Below it', 'Pack the maps', LACKED, 'Check the tide'])
+      expect(
+        saved(() => {
+          putPrivate(db, TRIP, OTHER, `${privateAt()}V`)
+        }),
+      ).toEqual([...['Book the ferry', 'Above it', 'Below it', 'Pack the maps', LACKED, OTHER, 'Check the tide']])
+      expect(
+        saved(() => {
+          movePlacement(ctx, placeOf(TIDE), FERRY, 'a0')
+        }),
+      ).toEqual(['Book the ferry', 'Above it', 'Below it', 'Pack the maps', LACKED, OTHER])
+      expect(
+        saved(() => {
+          trashBlock(ctx, PACK)
+        }),
+      ).toEqual(['Book the ferry', 'Above it', 'Below it', LACKED, OTHER])
+      expect(
+        saved(() => {
+          restoreBlock(ctx, PACK)
+        }),
+      ).toEqual(['Book the ferry', 'Above it', 'Below it', 'Pack the maps', LACKED, OTHER])
+      expect(
+        saved(() => {
+          dropPrivate(db, TRIP, LACKED)
+        }),
+      ).toEqual(['Book the ferry', 'Above it', 'Below it', 'Pack the maps', OTHER])
+    } finally {
+      writer.uninstall()
+    }
   })
 })

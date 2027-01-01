@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, present, type CardPicture } from '@aleph/shared'
+import { CODE_KIND, PRIVATE_NODE_LABEL, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, present, type CardPicture } from '@aleph/shared'
 import {
   FIELDS_KIND,
   PROPERTIES_BLOCK_ID,
@@ -44,6 +44,7 @@ import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
 import { homeAmong, renderReads, type Theirs } from './home-place.js'
+import { PRIVATE_HOME, childLists, listsByParent } from './private-reads.js'
 import { collectLinkedIds, collectQueryTargets } from './linked-targets.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
 import { firstLiveFieldHolder } from '../services/node-places.js'
@@ -247,8 +248,9 @@ export class SerializeModel {
   /** The blocks of the nodes someone else shared, read once a save at its first ask (`renderReads`), from the read of its lists on. */
   private theirs: Theirs = { home: () => null, holds: () => false }
 
-  /** Reads trashed blocks' rows and child lists too: the trash file's model (`loadScope`). */
-  constructor(private readonly withTrashed = false) {}
+  private privates: ReadonlySet<string> = new Set() // The nodes the lists read hold a private place for.
+  /** Reads trashed blocks' rows and child lists too: the trash file's model (`loadScope`). `lines` reads the private places, which only the files hold. */
+  constructor(private readonly withTrashed = false, private readonly lines = true) {}
 
   /** The trashed definitions in a scope's model, as the trash file declares them. */
   readonly trashedDefinitions = new Map<string, PropertyDef>()
@@ -259,8 +261,8 @@ export class SerializeModel {
   }
 
   /** The whole index, read in full. */
-  static load(db: Database): SerializeModel {
-    const model = new SerializeModel()
+  static load(db: Database, lines = true): SerializeModel {
+    const model = new SerializeModel(false, lines)
     model.readAll(db)
     return model
   }
@@ -311,8 +313,7 @@ export class SerializeModel {
    * from every block, it reads for these. `globals`, when given, are the
    * small tables as the caller read them just now.
    */
-  static loadFiles(db: Database, scope: FileScope, globals: Globals = readGlobals(db)): SerializeModel {
-    const model = new SerializeModel()
+  static loadFiles(db: Database, scope: FileScope, globals: Globals = readGlobals(db), model = new SerializeModel()): SerializeModel {
     model.setGlobals(globals)
     fillScope(db, SCOPE, scope.blocks)
     const planned = scope.lists
@@ -440,7 +441,7 @@ export class SerializeModel {
       blocks.add(ref)
       parents.add(ref)
     }
-    return SerializeModel.loadFiles(db, { blocks, parents, reachable: new Set(), valueHeadings: new Map() })
+    return SerializeModel.loadFiles(db, { blocks, parents, reachable: new Set(), valueHeadings: new Map() }, readGlobals(db), new SerializeModel(false, false))
   }
 
   /** The definitions the drawers of `holders` name, for what renders them again. */
@@ -622,20 +623,11 @@ export class SerializeModel {
    * makes a9 sort before b00. A place the writer leaves out is in no list (`writtenPlace`).
    */
   private readChildren(db: Database, parents: Set<string> | null): void {
-    const lists = new Map<string, string[]>()
     const reads = renderReads(db)
     this.theirs = reads.theirs
-    for (const r of (statement(
-      db,
-      'SELECT p.parent_id, p.block_id FROM placements p ' +
-        `WHERE ${this.withTrashed ? '1' : 'p.block_id NOT IN (SELECT block_id FROM trash)'} AND p.parent_id IS NOT NULL` +
-        (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
-        ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
-    ).all() as Array<{ parent_id: string; block_id: string }>).filter(reads.written)) {
-      const list = lists.get(r.parent_id)
-      if (list) list.push(r.block_id)
-      else lists.set(r.parent_id, [r.block_id])
-    }
+    if (this.lines) this.namePrivates(reads.privates())
+    const picked = parents === null ? 'IS NOT NULL' : 'IN (SELECT id FROM temp.org_scope_parents)'
+    const lists = listsByParent(childLists(db, picked, this.privates.size > 0, this.withTrashed), reads.written)
     if (parents === null) {
       for (const [parent, list] of lists) this.data.children.set(parent, list)
       return
@@ -644,6 +636,15 @@ export class SerializeModel {
       const list = lists.get(parent)
       if (list === undefined) this.data.children.delete(parent)
       else this.data.children.set(parent, list)
+    }
+  }
+
+  /** The nodes the lists hold a private place for: one the index lacks is written by its label, as a link line alone. */
+  private namePrivates(ids: ReadonlySet<string>): void {
+    this.privates = ids
+    for (const id of ids) {
+      if (!this.data.blocks.has(id)) this.data.blocks.set(id, [PRIVATE_NODE_LABEL, 0, 0])
+      if (!this.placementsOf.has(id)) this.placementsOf.set(id, [])
     }
   }
 
@@ -794,6 +795,7 @@ export class SerializeModel {
     // Only multi-placed blocks are clones, and a block of a node someone else
     // shared; any other single-placement block renders in full where it sits.
     else if (parents.length > 1 || theirs !== null) map.set(id, homeAmong(parents, theirs))
+    else if (this.privates.has(id)) map.set(id, parents[0] ?? PRIVATE_HOME)
     else map.delete(id)
   }
 
@@ -1204,6 +1206,7 @@ export function readGlobals(db: Database): Globals {
   }
 }
 
-export function loadSerializeData(db: Database): SerializeData {
-  return SerializeModel.load(db).data
+/** The whole index as the files write it; `lines` false leaves out the private places, which only the files hold. */
+export function loadSerializeData(db: Database, lines = true): SerializeData {
+  return SerializeModel.load(db, lines).data
 }
