@@ -969,10 +969,6 @@ code.inline-code {
   white-space: normal;
 }
 
-.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) > .hoist-title-run {
-  display: contents;
-}
-
 .hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) :is(.hoist-title:not([data-code]), .hoist-title-rest) {
   display: inline;
   margin: 0;

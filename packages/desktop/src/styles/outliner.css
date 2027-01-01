@@ -1347,6 +1347,10 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   display: inline;
   margin: 0;
 }
+/* Beside a box or an icon it gives up its box again, so its first line stands in theirs (outline.css, #2221). */
+.hoist-title-morph:has(> .title-icon, > .title-icon-static, > .task-checkbox) > .hoist-title-run {
+  display: contents;
+}
 /* A built row's page at rest, and a formula's: the built text, or the name
    and value, in the title's place, the title's editor kept beside it, out of
    sight and focusable, holding the typed text, as a row's is
