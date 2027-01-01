@@ -23,9 +23,9 @@ import { parseBlockUrl, parseInviteLink, URL_SCHEME } from '@aleph/shared'
 
 let pending: string | null = null
 
-/** What a link needs of a window: whether it can hear yet, and a way to be sent the link. */
+/** What a link needs of a window: whether its page can hear yet, whatever a frame inside it still loads (backlog #2429), and a way to be sent the link. */
 interface UrlWindow {
-  webContents: { isLoading: () => boolean; send: (channel: string, ...args: unknown[]) => void }
+  webContents: { isLoadingMainFrame: () => boolean; send: (channel: string, ...args: unknown[]) => void }
 }
 
 export interface UrlSchemeHost<W extends UrlWindow = BrowserWindow> {
@@ -62,7 +62,7 @@ export function openUrl<W extends UrlWindow>(url: string, host: UrlSchemeHost<W>
   const blockId = parseBlockUrl(url)
   if (blockId === null && !(host.joins() && parseInviteLink(url) !== null)) return
   const win = host.frontWindow()
-  if (win === undefined || win.webContents.isLoading()) {
+  if (win === undefined || win.webContents.isLoadingMainFrame()) {
     pending = url
     return
   }
