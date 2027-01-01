@@ -121,7 +121,7 @@ function tablesNaming(ids: readonly string[]): string[] {
  */
 function baseRows(ids: readonly string[] = []): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {}
-  for (const table of [...OWNED.map(([t]) => t), 'trash', 'block_links', 'shared_nodes', 'shared_rooms', 'shared_blocks']) {
+  for (const table of [...OWNED.map(([t]) => t), 'trash', 'block_links', 'shared_nodes', 'shared_rooms', 'shared_blocks', 'private_places']) {
     const rows = db.prepare(`SELECT * FROM "${table}"`).raw().all() as unknown[][]
     out[table] = rows
       .filter((row) => !ids.some((id) => JSON.stringify(row).includes(id)))

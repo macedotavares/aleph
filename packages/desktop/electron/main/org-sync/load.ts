@@ -226,7 +226,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
       'tag_tasks',
       'tag_clippings',
       'tag_children',
-      'tag_text_formulas', 'built_rows', 'builds_owed',
+      'tag_text_formulas', 'built_rows', 'builds_owed', 'private_places',
       'placements',
       'blocks',
       'org_preamble',

@@ -18,6 +18,7 @@ import { v78 } from './migrations/v78.js'
 import { v79 } from './migrations/v79.js'
 import { v80 } from './migrations/v80.js'
 import { v81 } from './migrations/v81.js'
+import { v83 } from './migrations/v83.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -250,6 +251,33 @@ describe('v81, the stays a person holds and those that ended', () => {
       expect(db.prepare('SELECT stay, by_choice FROM shared_stays_ended ORDER BY stay').all()).toEqual([
         { stay: 1, by_choice: 1 },
         { stay: 3, by_choice: 0 },
+      ])
+      db.close()
+    })
+  })
+})
+
+// The places a shared node keeps for nodes this person doesn't have (docs/plans/private-rows.md, step 2): v83 makes the
+// table, one row for each parent and node, with an index by position and one by node.
+describe('v83, the private places', () => {
+  it('makes the table empty, with its two indexes, and keeps one place for each parent and node', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE private_places')
+      db.transaction(() => {
+        v83(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM private_places').pluck().get()).toBe(0)
+      expect(
+        db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'private_places' AND sql IS NOT NULL ORDER BY name").pluck().all(),
+      ).toEqual(['idx_private_places_block', 'idx_private_places_position'])
+      const put = db.prepare('INSERT OR REPLACE INTO private_places (parent_id, block_id, position) VALUES (?, ?, ?)')
+      put.run('trip', 'camping', 'a0')
+      put.run('trip', 'camping', 'a1')
+      put.run('pack', 'camping', 'a0')
+      expect(db.prepare('SELECT parent_id, position FROM private_places ORDER BY parent_id').all()).toEqual([
+        { parent_id: 'pack', position: 'a0' },
+        { parent_id: 'trip', position: 'a1' },
       ])
       db.close()
     })

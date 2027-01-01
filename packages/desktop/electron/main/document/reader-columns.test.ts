@@ -91,6 +91,7 @@ const DERIVED: Record<string, string> = {
   pin_changes: 'a queue of Map pin changes',
   place_notes: 'the Map, derived from the rows made in a place',
   place_pins: 'the Map, derived from the rows made in a place',
+  private_places: "a shared node's places for nodes this person lacks, derived from the shared files and documents",
   search_dictionary: 'the search words, derived',
   search_fts_paused: 'the search index, paused during a large write',
   search_words: 'the search words, derived',
@@ -112,7 +113,9 @@ const DERIVED: Record<string, string> = {
  * Tables the document will carry and doesn't yet, each with the work that brings it in. A table here is a gap in
  * devices in step, written down: one taken from another computer leaves the index apart from a load until it goes.
  */
-const NOT_YET: Record<string, string> = {}
+const NOT_YET: Record<string, string> = {
+  shared_taken_out: 'the rows moved out of a shared node (docs/plans/moved-out-row.md): the document carries them with that work',
+}
 
 const columnsOf = (db: Db, table: string): string[] => db.prepare(`SELECT name FROM pragma_table_info('${table}')`).pluck().all() as string[]
 
