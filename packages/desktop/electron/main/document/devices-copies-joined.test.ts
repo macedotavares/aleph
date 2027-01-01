@@ -7,13 +7,14 @@ import { HOME_BLOCK_ID, present } from '@aleph/shared'
 import { endStay, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { createBlock } from '../services/block-edits.js'
 import { keepCopySteps } from '../services/kept-copy.js'
-import { createPlacement } from '../services/placement-edits.js'
+import { createPlacement, movePlacement } from '../services/placement-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import { asSharing } from '../services/shared-guard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
+import { dropTakenOut } from '../services/taken-out.js'
 import { inIndex } from '../services/taken-rows.js'
 import { runSteps } from '../services/write-line.js'
-import { copyIdOf } from '../sharing/kept-copy-id.js'
+import { copyIdOf, takenOutIdOf } from '../sharing/kept-copy-id.js'
 import { markEnded } from '../sharing/manifest.js'
 import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 
@@ -85,6 +86,40 @@ function copiesOn({ ctx }: Device, { trip, notes, ferry }: Ids): { read: unknown
     joined: { list: [ferryCopy, notesCopy], text: `Book the ferry, see [[id:${notesCopy}][Notes]]` },
   }
 }
+
+describe('a row moved out of a shared node on one computer, and another node that links to it ends on the other (#2435)', () => {
+  it('is named by the id it has now in the copy, on both', async () => {
+    await withDevices((l, d) => {
+      const add = (text: string, parent: string): string => createBlock(l.ctx, text, null, parent, positionAfterLast(l.ctx.db, parent)).block.id
+      const [trip, notes] = [add('Trip plan', HOME_BLOCK_ID), add('Notes', HOME_BLOCK_ID)]
+      const tent = add('Air the tent', notes)
+      const ferry = add(`Book the ferry after [[id:${tent}][Air the tent]]`, trip)
+      settled(l)
+      exchange([l, d])
+      write(l, () => {
+        moveHomeToShared(l.ctx, notes, NOTES_ROOM)
+        moveHomeToShared(l.ctx, trip, TRIP_ROOM)
+      })
+      exchange([l, d])
+      const place = l.ctx.db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(tent) as string
+      movePlacement(l.ctx, place, HOME_BLOCK_ID, positionAfterLast(l.ctx.db, HOME_BLOCK_ID))
+      settled(l)
+      // The node's document drops the row on the other computer, as the move's mark tells it.
+      exchange([l, d])
+      write(d, () => {
+        dropTakenOut(d.ctx.db, notes, tent)
+      })
+      end(d, trip)
+      exchange([l, d])
+      end(l, trip)
+      exchange([l, d])
+      same(l, d, 'Trip plan ended')
+      const text = `Book the ferry after [[id:${takenOutIdOf(NOTES_ROOM.room, NOTES_ROOM.stay, tent, 0)}][Air the tent]]`
+      const copy = copyIdOf(TRIP_ROOM.room, TRIP_ROOM.stay, ferry)
+      for (const { ctx } of [l, d]) expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(copy)).toBe(text)
+    })
+  }, 120_000)
+})
 
 describe('two shared nodes, one inside the other, end on two computers (#2398)', () => {
   /** Which of `l` and `d` writes the files. */
