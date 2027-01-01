@@ -121,6 +121,12 @@ export function copyIdOf(room: PublicKeyHex, stay: number, id: string): string {
   return derivedId(`aleph-kept-copy\n${room}\n${String(stay)}\n${id}`, id)
 }
 
+/** The range of ids, its end left out, that holds every copy of the block `id`: a UUIDv7's copies keep its time. Null for any other id, whose copies can be anywhere. */
+export function copyIdRange(id: string): [from: string, to: string] | null {
+  const time = id.slice(0, 13).toLowerCase()
+  return V7.test(id) ? [time, `${time}~`] : null
+}
+
 /**
  * The id the block `id` takes when its row leaves the shared node of `room`, moved by a person in the stay `stay`
  * (docs/plans/moved-out-row.md, section 6.2). `n` counts the take-outs of that row before this one, so a row that

@@ -14,6 +14,7 @@ import { WorkspaceDocument } from './document.js'
 import { withWaiting } from './list-set.js'
 import type { DocumentRecord } from './folder.js'
 import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { importAsJob } from '../../../test-support/take-job.js'
 
 /** The blocks `d`'s document lists under `parent`, in order. */
 const docList = (d: Device, parent: string): string[] => listIn(d.doc.store.doc(bucketOf(parent, d.doc.store.n)), parent).map((e) => e.b)
@@ -45,6 +46,13 @@ function holdBack(a: Device, held: number): DocumentRecord[] {
   a.doc.folder.removeLog(log.path)
   a.doc.folder.append(kept, a.clock.now, hostTimeZone(), read.seed)
   return back
+}
+
+/** What waits for `d` taken as a large take is: imported apart, then landed a step at a time. */
+function takeInSteps(d: Device): void {
+  expect(importAsJob(d)).toBe(true)
+  expect(d.doc.beginTakeApply()).toBe(true)
+  while (!d.doc.takeStep(1, 0).done);
 }
 
 describe('a list entry waiting for its block (#111)', () => {
@@ -114,6 +122,33 @@ describe('a list entry waiting for its block (#111)', () => {
         expect(indexList(d, HOME_BLOCK_ID)).toContain(mine)
       }
       same(a, b, 'after')
+    })
+  })
+
+  it.each([
+    ['at once', false],
+    ['in steps', true],
+  ])('stays when the same take makes its list, taken %s', async (_, steps) => {
+    await withDevices((a, b) => {
+      const add = (text: string, parent: string): string => createBlock(a.ctx, text, null, parent, positionAfterLast(a.ctx.db, parent)).block.id
+      const list = add('Packing list', HOME_BLOCK_ID)
+      const used = [HOME_BLOCK_ID, list, add('The tent', list)].map((id) => bucketOf(id, a.doc.store.n))
+      let later = ''
+      for (let tries = 0; tries < 40 && later === ''; tries++) {
+        const id = add('The maps', list)
+        if (!used.includes(bucketOf(id, a.doc.store.n))) later = id
+      }
+      settled(a)
+      const back = holdBack(a, bucketOf(later, a.doc.store.n))
+      if (steps) takeInSteps(b)
+      else b.doc.take()
+      settled(b)
+      expect(indexList(b, list)).not.toContain(later)
+      expect(docList(b, list)).toContain(later)
+      a.doc.folder.append(back, a.clock.now, hostTimeZone(), null)
+      exchange([a, b])
+      for (const d of [a, b]) expect(indexList(d, list)).toContain(later)
+      same(a, b, 'after the row came')
     })
   })
 })

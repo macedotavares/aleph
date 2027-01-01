@@ -124,9 +124,10 @@ const reading = (page: Page, text: string): Locator => page.locator(`${MAIN} .bl
 async function onTheCopy(page: Page, ferry: string): Promise<void> {
   await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 15_000 })
   await expect(page.locator(`${MAIN} .shared-page-line`)).toHaveCount(0)
+  // The node's rows stay two frames after the line goes, so the copy is read once they are gone.
+  await expect(page.locator(`${MAIN} .block-editor-input[data-block-id="${FERRY}"]`)).toHaveCount(0)
   await expect(reading(page, ferry)).toHaveAttribute('contenteditable', 'true')
   expect(await reading(page, ferry).getAttribute('data-block-id')).not.toBe(FERRY)
-  await expect(page.locator(`${MAIN} .block-editor-input[data-block-id="${FERRY}"]`)).toHaveCount(0)
 }
 
 /** Bea was told, and her page, which was on the node, is on the copy she keeps. `watchForEnding` ran before the sharing ended. */
