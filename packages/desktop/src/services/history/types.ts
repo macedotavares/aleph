@@ -101,7 +101,9 @@ export type Command =
       content?: string
       blockType?: string | null
     }
-  | { kind: 'trashBlock'; blockId: string }
+  // A delete. Its undo's restore gives the row ids of its own when its place in a shared node went meanwhile
+  // (`takenOut`, docs/plans/moved-out-row.md), and its redo takes them back as the row goes to the Trash again.
+  | { kind: 'trashBlock'; blockId: string; takenOut?: TakenOut }
   /**
    * A node's owner ended its sharing (docs/plans/network.md, rule 20): took people out of it (`remove`), stopped
    * sharing it, or deleted it, which stops sharing it and sends it to the Trash. Undo brings the node back from the

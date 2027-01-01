@@ -12,6 +12,7 @@ import { takenBackLanded, takenOutLanded } from '../taken-out-rows.js'
 type Dir = 'undo' | 'redo'
 
 type MoveCommand = Extract<Command, { kind: 'movePlacement' }>
+type DeleteCommand = Extract<Command, { kind: 'trashBlock' }>
 
 /** The move an undo sends for a move that took its row out: the row under its new ids, taken back first. Null for any other move. */
 export function undoMoveOp(c: MoveCommand): MoveOp | null {
@@ -61,3 +62,40 @@ export function movesAnswered(commands: readonly Command[], ops: readonly Outlin
     afterReplay(c, dir, receipt !== null && receipt !== undefined && 'blocks' in receipt ? receipt : null)
   })
 }
+
+/**
+ * A delete was undone or redone the main process's way. Its undo restores the row, and when the row's place in its
+ * shared node went meanwhile, the restore brings it back outside the node under ids of its own, `taken`: the step
+ * keeps it. Its redo sent the delete under the new id with that take-out, which the main process took back first, so
+ * the row went to the Trash under its old id as the delete put it there, and the next undo takes it out again.
+ */
+export function afterDelete(c: DeleteCommand, dir: Dir, taken: TakenOut | null | undefined): void {
+  if (dir === 'redo') {
+    if (c.takenOut !== undefined) takenBackLanded(c.takenOut)
+    delete c.takenOut
+    return
+  }
+  if (taken === null || taken === undefined) return
+  c.takenOut = taken
+  takenOutLanded(taken)
+}
+
+/**
+ * The id a step's row stands under as its undo or redo starts, which a refusal rings the bell on: the id it was
+ * recorded under, or the new id a take-out gave it. A move's or a Restore's take-out stands until its undo takes it
+ * back, and a delete's stands from its undo until its redo.
+ */
+export function rowNow(commands: readonly Command[], primary: string | null, dir: Dir): string | null {
+  if (primary === null) return null
+  for (const c of commands) {
+    const t = takenOutOf(c)
+    if (t === undefined || (c.kind === 'trashBlock') !== (dir === 'redo')) continue
+    const pair = t.blocks.find(([from]) => from === primary)
+    if (pair !== undefined) return pair[1]
+  }
+  return primary
+}
+
+/** The take-out a command keeps, of the kinds that keep one. */
+const takenOutOf = (c: Command): TakenOut | undefined =>
+  c.kind === 'movePlacement' || c.kind === 'restoreFromTrash' || c.kind === 'trashBlock' ? c.takenOut : undefined

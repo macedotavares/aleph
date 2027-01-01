@@ -5,7 +5,7 @@ import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-w
 import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
 import { applyEndSharing } from './end-sharing-step.js'
 import { applySharedText } from './shared-text-step.js'
-import { afterReplay, undoMoveOp } from './taken-out-step.js'
+import { afterDelete, afterReplay, undoMoveOp } from './taken-out-step.js'
 
 type Dir = 'undo' | 'redo'
 type Rebase = (blockId: string, content: string) => void
@@ -126,11 +126,13 @@ const HANDLERS: Handlers = {
     }
   },
   trashBlock: async (svc, cmd, dir) => {
+    // A delete whose undo brought its row back under ids of its own goes to the Trash again with them taken back (`afterDelete`).
     if (dir === 'undo') {
-      await svc.restoreBlock(cmd.blockId)
-    } else {
-      await svc.trashBlock(cmd.blockId)
+      afterDelete(cmd, dir, orNone(await svc.restoreBlock(cmd.blockId))?.takenOut)
+      return
     }
+    await svc.trashBlock(cmd.takenOut?.root[1] ?? cmd.blockId, ...lastArg(cmd.takenOut))
+    afterDelete(cmd, dir, null)
   },
   endSharing: (svc, cmd, dir) => applyEndSharing(svc, cmd, dir),
   restoreFromTrash: async (svc, cmd, dir, rebase) => {

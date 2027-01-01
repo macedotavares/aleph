@@ -6,10 +6,11 @@
 // stand-in that answers or refuses, and the landing a spy bridge.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OutlineEdit, OutlineOp } from '@aleph/shared'
+import type { OutlineEdit, OutlineOp, TakenOut } from '@aleph/shared'
 import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
 import { editAtKey } from './outline-edit.js'
+import { takenBackLanded } from './taken-out-rows.js'
 
 const mocks = vi.hoisted(() => ({ apply: vi.fn(), bell: vi.fn() }))
 vi.mock('./local-data-service.js', () => ({ rawLocalDataService: { applyOutlineEdit: mocks.apply } }))
@@ -130,5 +131,48 @@ describe('an edit made at the key, undone and redone', () => {
     await historyStore.redo()
     expect(sent()).toHaveLength(4)
     expect(sent()[3]).toEqual(sent()[2])
+  })
+})
+
+// Bea's Shift+Tab took "Book the ferry" out of Ana's Trip plan under ids of its own (docs/plans/moved-out-row.md). A
+// minute later Ana restored the row into the node, so the main process refuses Bea's undo.
+describe('an undo of a move that took its row out of a shared node, refused', () => {
+  const FERRY = '0190c000-0000-7000-8000-000000000002'
+  const FERRY_OWN = '0190c000-0000-7000-8000-0000000000a2'
+  const out: OutlineOp = {
+    kind: 'move',
+    placementId: 'p-ferry',
+    blockId: FERRY,
+    from: { parentId: 'trip', position: 'a2' },
+    to: { parentId: 'notes', position: 'b0' },
+  }
+  const taken: TakenOut = {
+    node: 'trip',
+    root: [FERRY, FERRY_OWN],
+    place: ['p-ferry', 'p-ferry-own'],
+    blocks: [[FERRY, FERRY_OWN]],
+    places: [['p-ferry', 'p-ferry-own']],
+    others: [],
+    unwrapped: null,
+  }
+
+  afterEach(() => {
+    takenBackLanded(taken)
+    document.body.replaceChildren()
+  })
+
+  it('rings the bell on the row under its new id, where it stands', async () => {
+    mocks.apply.mockResolvedValueOnce({ receipts: [taken] })
+    editAtKey({ label: 'shift-tab', edit: { ops: [out] }, primaryBlockId: FERRY })
+    await flush()
+    const row = document.createElement('div')
+    row.dataset['blockId'] = FERRY_OWN
+    document.body.append(row)
+    const at = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(at + 60_000)
+    mocks.apply.mockRejectedValueOnce(new Error('The row is back in its shared node another way.'))
+    await historyStore.undo()
+    await flush()
+    expect(mocks.bell).toHaveBeenCalledWith(row)
   })
 })

@@ -32,13 +32,16 @@ const AGAIN: TakenOut = { ...TAKEN, blocks: [[FERRY, FERRY_OWN]] }
 const MOVE = { kind: 'movePlacement' as const, placementId: 'p-ferry', oldParentId: TRIP, oldPos: 'a2', newParentId: NOTES, newPos: 'b0', blockId: FERRY }
 
 let recorder: Recorder
+/** What the stand-in answers a restore: by default, a row taken out under ids of its own. */
+let restored: { joinedInto: null; takenOut?: TakenOut } = { joinedInto: null, takenOut: AGAIN }
 const calls = (method: string) => recorder.calls.filter((c) => c.method === method)
 
 beforeEach(() => {
   historyStore.clear()
+  restored = { joinedInto: null, takenOut: AGAIN }
   recorder = recordingService((method) => {
     if (method === 'movePlacement') return { id: 'p-ferry-own', blockId: FERRY_OWN, parentId: NOTES, position: 'b0', takenOut: AGAIN }
-    if (method === 'restoreBlock') return { joinedInto: null, takenOut: AGAIN }
+    if (method === 'restoreBlock') return restored
     if (method === 'restoreFromTrash') return { joinedInto: null, relinked: null, from: { holderId: 'row', fieldId: 'field', key: null }, takenOut: AGAIN }
     return undefined
   })
@@ -134,5 +137,36 @@ describe('a Restore that brought a row back under ids of its own', () => {
     await historyStore.redo()
     await historyStore.undo()
     expect(calls('unrestoreFromTrash').at(-1)?.args).toEqual([{ blockId: FERRY, relinked: null, from }, AGAIN])
+  })
+})
+
+// Bea deleted "Book the ferry" from Trip plan, and Ana deleted the row above it since: the delete's undo restores the
+// row with its place in the node gone, so it comes back in Bea's Library under ids of its own.
+describe('a delete whose undo brought the row back under ids of its own', () => {
+  it('keeps the take-out, and its redo trashes the row under its new id with the take-out, so undo and redo repeat', async () => {
+    const del = { kind: 'trashBlock' as const, blockId: FERRY }
+    historyStore.run(del, FERRY)
+    await historyStore.undo()
+    expect(calls('restoreBlock').at(-1)?.args).toEqual([FERRY])
+    expect(del).toMatchObject({ takenOut: AGAIN })
+    expect(resolveRow(FERRY)).toBe(FERRY_OWN)
+
+    await historyStore.redo()
+    expect(calls('trashBlock').at(-1)?.args).toEqual([FERRY_OWN, AGAIN])
+    expect(del).not.toHaveProperty('takenOut')
+    expect(resolveRow(FERRY)).toBe(FERRY)
+
+    await historyStore.undo()
+    await historyStore.redo()
+    expect(calls('restoreBlock')).toHaveLength(2)
+    expect(calls('trashBlock').at(-1)?.args).toEqual([FERRY_OWN, AGAIN])
+  })
+
+  it('redoes under the old id when its undo took nothing out', async () => {
+    restored = { joinedInto: null }
+    historyStore.run({ kind: 'trashBlock', blockId: FERRY }, FERRY)
+    await historyStore.undo()
+    await historyStore.redo()
+    expect(calls('trashBlock').at(-1)?.args).toEqual([FERRY])
   })
 })
