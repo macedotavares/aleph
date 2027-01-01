@@ -20,7 +20,7 @@ import { statement } from '../db/statements.js'
 import { countOr, rawAll, rawGet } from './sql-rows.js'
 import { UNDER_SHARED_SQL, leavesOut, leftOutOfReferences, unplacedRows } from './shared-placed.js'
 import { notCode } from './code-blocks.js'
-import { batchPlaceCounts, cloneRule, linkOnlyRow, type PlaceCount } from './clone-rule.js'
+import { batchPlaceCounts, cloneRule, linkOnlyRow, placesAt, shownPlaceCounts, type PlaceCount } from './clone-rule.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import { isFileable } from './library-filing.js'
 import { attachViews } from './views.js'
@@ -204,7 +204,7 @@ function placementFacts(ctx: Ctx, placementId: string): { block_id: string; pare
 export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
   const p = placementFacts(ctx, placementId)
   if (p === undefined) return false
-  const counts = batchPlaceCounts(ctx, [p.block_id]).get(p.block_id)
+  const counts = shownPlaceCounts(ctx, [p.block_id]).get(p.block_id)
   return cloneRule(p.parent_id, p.is_reference === 1, counts)
 }
 
@@ -226,24 +226,27 @@ export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map
 /**
  * The places `target` has besides the row `blockId`, a link alone on its row
  * to it: its rows, its fields and the other links alone on their rows
- * (`batchPlaceCounts`), less what this row's saved text gave it.
+ * (`batchPlaceCounts`), less what this row's saved text gave it. `shown`
+ * counts them as a person sees them (`shownPlaceCounts`), for the row's look;
+ * what refuses a write asks for every one.
  */
-export function otherPlaces(ctx: Ctx, blockId: string, target: string): number {
-  const places = batchPlaceCounts(ctx, [target]).get(target)?.places ?? 0
-  const own =
-    (rawAll(
-      ctx.db,
-      `SELECT COUNT(*) FROM placements p JOIN block_links l ON l.source_id = p.block_id
-      JOIN blocks b ON b.id = p.block_id
-      WHERE p.block_id = ? AND l.target = ? AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
-        AND p.parent_id IS NOT ? AND p.parent_id IS NOT ? AND p.parent_id NOT IN (SELECT block_id FROM trash)
-        AND ${linkOnlyRow('b')}`,
-      blockId,
-      target,
-      LIBRARY_BLOCK_ID,
-      FAVORITES_BLOCK_ID,
-    )[0]?.[0] as number | undefined) ?? 0
-  return places - own
+export function otherPlaces(ctx: Ctx, blockId: string, target: string, shown = false): number {
+  const counted = (shown ? shownPlaceCounts : batchPlaceCounts)(ctx, [target]).get(target)
+  const own = rawAll(
+    ctx.db,
+    `SELECT p.parent_id FROM placements p JOIN block_links l ON l.source_id = p.block_id
+    JOIN blocks b ON b.id = p.block_id
+    WHERE p.block_id = ? AND l.target = ? AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
+      AND p.parent_id IS NOT ? AND p.parent_id IS NOT ? AND p.parent_id NOT IN (SELECT block_id FROM trash)
+      AND ${linkOnlyRow('b')}`,
+    blockId,
+    target,
+    LIBRARY_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
+  ).map(([parent]) => parent as string | null)
+  if (counted === undefined) return -own.length
+  // Where the row itself stands in a node left out, it counts as that page's rows do.
+  return Math.max(...[null, ...own].map((parent) => placesAt(counted, parent))) - own.length
 }
 
 /**
@@ -256,7 +259,7 @@ export function otherPlaces(ctx: Ctx, blockId: string, target: string): number {
 export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): string | null {
   if (target === blockId || !isFileable(ctx.db, target)) return null
   // Counted as one place wherever it stands.
-  return otherPlaces(ctx, blockId, target) + 1 >= 2 ? target : null
+  return otherPlaces(ctx, blockId, target, true) + 1 >= 2 ? target : null
 }
 
 /**
@@ -279,6 +282,7 @@ export function finishRows(
     propValueRefCount?: number
     referenceCount: number
     linkedUnseen?: true
+    placedUnseen?: true
     isClone?: boolean
     facts?: RowFacts
   }>,
@@ -289,13 +293,14 @@ export function finishRows(
   const mentions = batchCountBlockMentions(ctx, ids, unseen)
   const unlisted = batchUnlistedPlacements(ctx, ids)
   const tagged = batchTaggedCounts(ctx, ids)
-  const places = batchPlaceCounts(ctx, ids)
+  const places = shownPlaceCounts(ctx, ids)
   for (const row of rows) {
     row.referenceCount += mentions.get(row.block.id) ?? 0
     row.referenceCount += tagged.get(row.block.id) ?? 0
     row.referenceCount -= unlisted.get(row.block.id) ?? 0
     if (unseen.has(row.block.id)) row.linkedUnseen = true
     const c = places.get(row.block.id)
+    if (c?.unseen !== undefined) row.placedUnseen = true
     row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c)
   }
   // The places an edit reaches and the fields, for the row to draw with
@@ -412,7 +417,7 @@ function listedIsClone(placement: { parentId: string | null; isReference?: boole
 export function isListedClonePlacement(ctx: Ctx, placementId: string): boolean {
   const p = placementFacts(ctx, placementId)
   if (p === undefined) return false
-  return listedIsClone({ parentId: p.parent_id, isReference: p.is_reference === 1 }, batchPlaceCounts(ctx, [p.block_id]).get(p.block_id))
+  return listedIsClone({ parentId: p.parent_id, isReference: p.is_reference === 1 }, shownPlaceCounts(ctx, [p.block_id]).get(p.block_id))
 }
 
 /**

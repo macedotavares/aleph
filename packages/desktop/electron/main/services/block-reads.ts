@@ -9,7 +9,7 @@ import { getBlockView } from './views.js'
 import { nodeLookOf } from './node-looks.js'
 import { publishedDomain } from './published-mark.js'
 import { AppError, blockOfColumns, builtSql, withBuilt, type Ctx } from './context.js'
-import { batchPlaceCounts } from './clone-rule.js'
+import { batchPlaceCounts, shownPlaceCounts } from './clone-rule.js'
 import { countBlockMentions, batchUnlistedPlacements, batchTaggedCounts } from './complete-rows.js'
 import { fieldCount, firstLiveFieldHolder } from './node-places.js'
 
@@ -31,14 +31,16 @@ export function getRenderingCount(ctx: Ctx, id: string): number {
 
 /**
  * The places an edit to this block reaches, as the clone rule counts them
- * (`batchPlaceCounts`, docs/plans/exact-clones.md, revised 2026-11-19): its
+ * (`shownPlaceCounts`, docs/plans/exact-clones.md, revised 2026-11-19): its
  * rows, the stand-ins naming it and the fields that hold it, its Library
  * entry and its pins left out. Drives the "editing in N places" warning,
  * so a node with one place doesn't warn, and a value's diamond: a node with
- * two or more places draws one beside each value that holds it.
+ * two or more places draws one beside each value that holds it. `every` takes
+ * in the places inside an unplaced node someone else shared, which a person
+ * doesn't see: for what answers as a write will.
  */
-export function getPlaceCount(ctx: Ctx, id: string): number {
-  return batchPlaceCounts(ctx, [id]).get(id)?.places ?? 0
+export function getPlaceCount(ctx: Ctx, id: string, every = false): number {
+  return (every ? batchPlaceCounts : shownPlaceCounts)(ctx, [id]).get(id)?.places ?? 0
 }
 
 /**

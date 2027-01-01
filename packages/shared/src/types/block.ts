@@ -227,10 +227,10 @@ export interface BlockWithPlacement extends HeadingPlace {
   // shows `referenceCount - 1` (excluding the current rendering, whether
   // it's a placement or a property value).
   referenceCount: number
-  // A row of a node someone else shared, which the person hasn't placed, links
-  // to it. `referenceCount` leaves that link out, as References does, and a
-  // merge or a delete keeps the node for it all the same.
+  // A row of a node someone else shared, which the person hasn't placed, links to it, or is a place of it (#2330). The
+  // counts a person sees leave these out, and a merge, a delete or an Unwrap keeps the node for them all the same.
   linkedUnseen?: true
+  placedUnseen?: true
   // An orphan (O7): untagged, in the Library, with no place outside it and
   // nothing referencing it. Set by `getChildren` on the Library's own rows;
   // absent elsewhere. The row shows an "Orphan" chip.

@@ -1,4 +1,4 @@
-// What a row's reference count is made of, and the count with nothing left
+// What a row's reference count is made of, and its counts with nothing left
 // out: their calls to the main process, beside the bridge's others in
 // `ipc.ts`, through its one `invoke`.
 
@@ -17,4 +17,13 @@ export function referenceParts(blockId: string): Promise<ReferenceParts> {
  */
 export function everyReferenceCount(blockId: string): Promise<number> {
   return invoke<number>('get_reference_count', { id: blockId, every: true })
+}
+
+/**
+ * Every place of the block, those inside an unplaced shared node with them,
+ * which the count a row shows leaves out: what the main process asks before
+ * it turns a link alone on a row into a place of its node (`convertToClone`).
+ */
+export function everyPlaceCount(blockId: string): Promise<number> {
+  return invoke<number>('get_place_count', { id: blockId, every: true })
 }

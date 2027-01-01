@@ -13,6 +13,7 @@ import { landEdited } from '../lib/edited-times.js'
 import { forgetMadeUnder } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
+import { everyPlaceCount } from '../lib/references-ipc.js'
 import { shownCheck } from '../lib/shown-check.js'
 import { fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, listsMoved, tickedAway, NO_HELD, readsFor, runAt, sameHeld, windowsOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
 import { landViewed, placedAgain } from '../lib/viewed-landing.js'
@@ -1299,7 +1300,7 @@ export function DataVersionProvider({
     const leave: OutlineOp = { kind: 'move', placementId: only.placement.id, blockId: only.block.id, from: { parentId: parentKey, position: only.placement.position }, to: { parentId: outer, position: 'zzzzzz' } }
     // A node with no other place keeps the wrapper a link, once emptied: a
     // link to a node in no other place stays one (`cloneTarget`).
-    localDataService.getPlaceCount(target.id).then(
+    everyPlaceCount(target.id).then(
       (places) => {
         if (places === 0) {
           stays.current.set(op.placementId, { wrapperId: parentKey, canonicalId: target.id, parentKey: outer ?? 'null' })

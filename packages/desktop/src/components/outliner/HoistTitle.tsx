@@ -303,6 +303,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     selection: null,
     hasRows: (row?.facts?.children ?? 0) > 0,
     places: row?.facts?.places ?? 0,
+    placedUnseen: row?.placedUnseen === true,
     tags: tags.length,
     bellFrom: () => wrapperRef.current,
     onUnwrapped: onDeleted,

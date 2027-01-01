@@ -12,6 +12,7 @@
 
 import { CODE_KIND, FORMULA_KIND, repeatOrgDates, type KeptFormula, type RowFacts, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
+import { placesAt, type PlaceCount } from './clone-rule.js'
 import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { schemaList } from './views.js'
@@ -271,14 +272,14 @@ interface FactsBlock {
  * Give each row its facts, the first `cap` of `rows` in their order: a
  * window's every row (EA10), a whole list's first `ROW_FACTS_CAP`.
  * `places` is each block's count of places as the clone rule counts them
- * (`batchPlaceCounts`, docs/plans/exact-clones.md: rows, stand-ins and the
+ * (`shownPlaceCounts`, docs/plans/exact-clones.md: rows, stand-ins and the
  * fields that hold it, the Library entry and pins left out), which
  * `finishRows` read for each row's clone mark: the places an edit reaches.
  */
 export function attachRowFacts(
   ctx: Ctx,
-  all: Array<{ block: FactsBlock; facts?: RowFacts }>,
-  places: ReadonlyMap<string, { places: number }>,
+  all: Array<{ block: FactsBlock; placement: { parentId: string | null }; facts?: RowFacts }>,
+  places: ReadonlyMap<string, PlaceCount>,
   cap = ROW_FACTS_CAP,
 ): void {
   const rows = all.length > cap ? all.slice(0, cap) : all
@@ -293,8 +294,9 @@ export function attachRowFacts(
   for (const row of rows) {
     const id = row.block.id
     const held = inline.get(id)
+    const counted = places.get(id)
     row.facts = {
-      places: places.get(id)?.places ?? 0,
+      places: counted === undefined ? 0 : placesAt(counted, row.placement.parentId),
       fields: fields.get(id) ?? 'none',
       ...(fills.has(id) ? { fills: true as const } : {}),
       ...(lists.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }),
