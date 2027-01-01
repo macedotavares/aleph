@@ -30,13 +30,24 @@ import { labelFollows, shownLabel } from './value-labels.js'
 interface Change { id: string; before: string; after: string }
 
 /**
+ * Whose rows a relabel writes. `own`: the person's own alone, none of a
+ * shared node's rows (`shared_blocks`), which are its members' text and
+ * travel through its document, for a rename that reached this computer from
+ * that document (`sharing/projection.ts`).
+ */
+type RelabelScope = 'all' | 'own'
+
+/** The condition that keeps a relabel to the person's own rows: `column` names a row outside every shared node. */
+const holders = (scope: RelabelScope, column: string): string => (scope === 'own' ? ` AND ${column} NOT IN (SELECT block_id FROM shared_blocks)` : '')
+
+/**
  * Every `[[id:<id>][from]]` in another block's text, as `[[id:<id>][to]]`.
  * A link with any other label is left alone: the match misses it. Returns
  * each text it changed. The rows keep their edit time: the rename edited
  * the node alone, and the document keeps a label that follows as the link
  * alone, so a rename is one change between devices (EA13, question 9).
  */
-export function rewriteMentionLabels(db: Database, id: string, from: string, to: string): Change[] {
+export function rewriteMentionLabels(db: Database, id: string, from: string, to: string, scope: RelabelScope = 'all'): Change[] {
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
@@ -48,7 +59,7 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
       WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
         AND b.id NOT IN (SELECT block_id FROM trash)
         AND ${notCode('b')}
-        AND b.id != ?`,
+        AND b.id != ?${holders(scope, 'b.id')}`,
   ).all(id, id) as Array<{ id: string; content: string }>
   const update = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
   const touched: Change[] = []
@@ -86,10 +97,16 @@ export function rewriteValueLabels(db: Database, id: string, from: string, to: s
  * names a typing passes through take none. Returns each label it emptied.
  */
 export function followRenamedLabels(db: Database, id: string, toContent: string, kind: string | null, now: number): Change[] {
+  return followLabels(db, id, { content: toContent, kind }, now, 'all')
+}
+
+/** `followRenamedLabels` on the holders `scope` names. */
+function followLabels(db: Database, id: string, to: NamedText, now: number, scope: RelabelScope): Change[] {
   const rows = statement(
     db,
     "SELECT v.id, v.value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != '' " +
-      "AND NOT EXISTS (SELECT 1 FROM property_definitions pd WHERE pd.id = bp.property_id AND pd.type = 'date')",
+      "AND NOT EXISTS (SELECT 1 FROM property_definitions pd WHERE pd.id = bp.property_id AND pd.type = 'date')" +
+      holders(scope, 'bp.block_id'),
   ).all(id) as Array<{
     id: string
     value: string
@@ -97,7 +114,7 @@ export function followRenamedLabels(db: Database, id: string, toContent: string,
   const empty = statement(db, "UPDATE block_property_values SET value = '', updated_at = ? WHERE id = ?")
   const touched: Change[] = []
   for (const r of rows) {
-    if (!labelFollows(r.value, toContent, kind)) continue
+    if (!labelFollows(r.value, to.content, to.kind)) continue
     empty.run(now, r.id)
     touched.push({ id: r.id, before: r.value, after: '' })
   }
@@ -113,10 +130,15 @@ interface TrailChange { id: string; end: 'from' | 'to'; before: string; after: s
  * it changed.
  */
 export function rewriteTrailLabels(db: Database, id: string, from: string, to: string, now: number): TrailChange[] {
+  return trailLabels(db, id, { from, to }, now, 'all')
+}
+
+/** `rewriteTrailLabels` in the trails `scope` names. */
+function trailLabels(db: Database, id: string, { from, to }: { from: string; to: string }, now: number, scope: RelabelScope): TrailChange[] {
   if (from === '' || from === to) return []
   const touched: TrailChange[] = []
   for (const end of ['from', 'to'] as const) {
-    const which = `WHERE ${end}_id = ? AND ${end}_label = ?`
+    const which = `WHERE ${end}_id = ? AND ${end}_label = ?${holders(scope, 'block_id')}`
     const rows = statement(db, `SELECT block_id FROM block_trails ${which}`, { pluck: true }).all(id, from) as string[]
     if (rows.length === 0) continue
     statement(db, `UPDATE block_trails SET ${end}_label = ?, updated_at = ? ${which}`).run(to, now, id, from)
@@ -140,13 +162,39 @@ export interface NamedText { content: string; kind: string | null }
  * (`restoreLabels`), or null when nothing did.
  */
 export function relabelRename(db: Database, id: string, from: NamedText, to: NamedText, now: number): RelabelReceipt | null {
+  return relabel(db, id, { from, to }, now, 'all')
+}
+
+/**
+ * A rename that reached this computer from a shared node's document
+ * (`sharing/projection.ts`, #2281): `relabelRename` in the person's own rows
+ * alone, the node's names left as they are. The node and the rows of shared
+ * nodes are the members' text, and travel through their documents.
+ */
+export function relabelOwnRows(db: Database, id: string, from: NamedText, to: NamedText, now: number): RelabelReceipt | null {
+  return relabel(db, id, { from, to }, now, 'own')
+}
+
+/** The relabel `relabelRename` and `relabelOwnRows` make, in the rows `scope` names; the node's other names follow in scope `all` alone. */
+function relabel(db: Database, id: string, { from, to }: { from: NamedText; to: NamedText }, now: number, scope: RelabelScope): RelabelReceipt | null {
   if (from.content === to.content && from.kind === to.kind) return null
-  const values = followRenamedLabels(db, id, to.content, to.kind, now)
+  const values = followLabels(db, id, to, now, scope)
   // A rewrite from an empty name changes nothing.
   const old = from.content !== '' ? blockLabel(from.content, from.kind) : ''
   const main = blockLabel(to.content, to.kind)
-  const texts = rewriteMentionLabels(db, id, old, main)
-  const trails = rewriteTrailLabels(db, id, old, main, now)
+  const texts = rewriteMentionLabels(db, id, old, main, scope)
+  const trails = trailLabels(db, id, { from: old, to: main }, now, scope)
+  const namesChange = scope === 'all' ? followMainName(db, id, old, main) : null
+  if (texts.length === 0 && values.length === 0 && trails.length === 0 && namesChange === null) return null
+  return { blockId: id, content: to.content, texts, values, trails, names: namesChange }
+}
+
+/**
+ * The node's other names after its main name went from `old` to `main`: one
+ * the main name now equals is dropped, and a place keeps the name it had.
+ * What changed, or null.
+ */
+function followMainName(db: Database, id: string, old: string, main: string): RelabelReceipt['names'] {
   const row = statement(db, 'SELECT aliases, geo FROM blocks WHERE id = ?').get(id) as { aliases: string | null; geo: string | null } | undefined
   const column = row?.aliases ?? null
   const names = readNames(column)
@@ -154,14 +202,10 @@ export function relabelRename(db: Database, id: string, from: NamedText, to: Nam
   // (docs/plans/own-tags-and-fields.md): the lookup that named it Porto
   // finds your Oporto by it, and a search for Porto too.
   const keepOld = row?.geo != null && old !== '' && old !== main && !names.includes(old)
-  let namesChange: RelabelReceipt['names'] = null
-  if (names.includes(main) || keepOld) {
-    const after = namesColumn([...names.filter((n) => n !== main), ...(keepOld ? [old] : [])])
-    statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(after, id)
-    namesChange = { before: column, after }
-  }
-  if (texts.length === 0 && values.length === 0 && trails.length === 0 && namesChange === null) return null
-  return { blockId: id, content: to.content, texts, values, trails, names: namesChange }
+  if (!names.includes(main) && !keepOld) return null
+  const after = namesColumn([...names.filter((n) => n !== main), ...(keepOld ? [old] : [])])
+  statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(after, id)
+  return { before: column, after }
 }
 
 /**

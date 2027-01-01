@@ -61,6 +61,28 @@ describe('Ana takes Bea out of the trip plan', () => {
     expect(b.text(FERRY)).toBe(before)
   })
 
+  // #2411: the relay refused the epoch sent again as stale, and Ana's computer dropped the key and the wraps it had made.
+  it('with the epoch stored by the relay and its answer lost, keeps the key it made and hands it to Cai', async () => {
+    let room: string | null = null
+    const { a, c } = await trio(scene, {
+      hears: (message) => {
+        if (room === null || !purposesOf(scene, room).includes('epoch')) return [message]
+        room = null
+        a.offline()
+        return []
+      },
+    })
+    room = live(a).room
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await until('the answer to the epoch was lost', () => room === null)
+    a.online()
+    await until('the relay took everything Ana signed', () => live(a).state.pending.length === 0)
+    await until('Ana and Cai hold the key of epoch 1', () => [a, c].every((one) => live(one).writing()?.epoch === 1))
+    expect(purposesOf(scene, live(a).room).filter((purpose) => purpose === 'epoch')).toHaveLength(1)
+    a.window(TRIP).type(FERRY, 0, 'Early: ')
+    await until('Cai reads Ana’s words', () => c.text(FERRY)?.startsWith('Early: ') === true)
+  })
+
   it('leaves Bea’s later record refused by the relay and by each member', async () => {
     const { a, c } = await trio(scene)
     const node = live(a)

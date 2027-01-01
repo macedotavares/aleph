@@ -11,6 +11,7 @@ export function SharingField({
   placeholder,
   autoFocus = false,
   disabled = false,
+  takesInvitation = false,
 }: {
   label: string
   value: string
@@ -19,9 +20,11 @@ export function SharingField({
   placeholder?: string | undefined
   autoFocus?: boolean
   disabled?: boolean
+  /** The Join window's link field: a pasted or dropped invitation link lands in it as text (`lib/invitation-paste.ts`). */
+  takesInvitation?: boolean
 }) {
   return (
-    <label className="identity-field">
+    <label className="identity-field" data-takes-invitation={takesInvitation ? '' : undefined}>
       <span className="identity-field-label">{label}</span>
       <TextInput
         value={value}

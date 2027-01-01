@@ -13,6 +13,7 @@ import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, generateKeyBetwee
 import { statement } from '../db/statements.js'
 import { createBlock } from './block-edits.js'
 import { type Ctx } from './context.js'
+import { notByHand } from './invitation-guard.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { calendarDepth } from './rows-clipboard.js'
@@ -56,9 +57,12 @@ export function keepTextCopy(ctx: Ctx, blockId: string, text: string, note: stri
       position = positionAfterLast(db, parent)
     }
   }
-  const copy = createBlock(ctx, text, null, parent, position)
-  createBlock(ctx, note, null, copy.block.id, generateKeyBetween(null, null))
-  return copy.block.id
+  // The text another device wrote, which no hand typed here: an invitation link in it is kept as it came (./invitation-guard.ts).
+  return notByHand(db, () => {
+    const copy = createBlock(ctx, text, null, parent, position)
+    createBlock(ctx, note, null, copy.block.id, generateKeyBetween(null, null))
+    return copy.block.id
+  })
 }
 
 /**

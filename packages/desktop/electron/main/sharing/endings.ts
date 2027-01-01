@@ -160,6 +160,14 @@ export class Endings {
     })
   }
 
+  /**
+   * Whether an ending of the node `id` runs now. Its node is let go before the index marks it, and until the mark is
+   * written the room's row reads like one the person accepted on another computer (`againstHeld`, backlog #2411).
+   */
+  runs(id: string): boolean {
+    return this.ending.has(id)
+  }
+
   /** `run` for the node `id`, once at a time: false, and nothing run, while an ending of it runs already. */
   private async once(id: string, run: () => Promise<boolean>): Promise<boolean> {
     if (this.ending.has(id)) return false

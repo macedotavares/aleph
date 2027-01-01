@@ -8,6 +8,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
 import type { PublicKeyHex } from '@aleph/shared'
+import { copyDatabase } from './backup.js'
 import { workspaceHolding } from './data-folder.js'
 import { migrateRelay } from './db/migrations/index.js'
 
@@ -114,11 +115,14 @@ function roomStatements(db: DatabaseSync) {
 function controlStatements(db: DatabaseSync) {
   const after = db.prepare('SELECT n, records, document FROM control WHERE room = ? AND n > ? ORDER BY n')
   const add = db.prepare('INSERT INTO control (room, n, records, document, received_at) SELECT room, controls + 1, records, ?2, ?3 FROM rooms WHERE room = ?1')
+  const same = db.prepare('SELECT n, records FROM control WHERE room = ? AND document = ?')
   const count = db.prepare('UPDATE rooms SET controls = controls + 1, bytes = bytes + ?2 WHERE room = ?1 RETURNING controls')
   const addWrap = db.prepare('INSERT INTO wraps (room, epoch, recipient, kind, n) VALUES (?, ?, ?, ?, ?) ON CONFLICT (room, epoch, recipient) DO NOTHING')
   const wrapped = db.prepare('SELECT 1 FROM wraps WHERE room = ? AND epoch = ? AND recipient = ?')
   return {
     controls: (room: string, from: number) => rowsOf(after, room, from) as StoredControl[],
+    /** Where the room's log holds this very document, byte for byte; undefined where it doesn't. */
+    controlHeld: (room: string, document: Uint8Array) => same.get(room, document) as { n: number; records: number } | undefined,
     /** Stores a control document as the room's next, with its wrap's note, and answers its number. */
     putControl(room: string, document: Uint8Array, at: string, wrap?: WrapNote): number {
       add.run(room, document, at)
@@ -277,6 +281,8 @@ export function openRelayStore(file: string) {
     },
     /** The names of the tables, for the test that presence is kept in none. */
     tables: () => (rowsOf(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")) as Array<{ name: string }>).map((row) => row.name),
+    /** Copies the database to `to` while the relay goes on reading and writing (`backup.ts`). */
+    copyTo: (to: string) => copyDatabase(db, to),
     close(): void {
       db.close()
     },

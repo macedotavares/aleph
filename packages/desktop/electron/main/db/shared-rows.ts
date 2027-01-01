@@ -96,6 +96,13 @@ export function sharedNodeOf(db: Database, id: string): string | null {
   return node
 }
 
+/** Whether two blocks are of the same shared node. */
+export function sharedTogether(db: Database, one: string, other: string): boolean {
+  if (!sharesAny(db)) return false
+  const node = sharedNodeOf(db, one)
+  return node !== null && sharedNodeOf(db, other) === node
+}
+
 /**
  * The shared blocks among `ids`, each with its node: one read for every id
  * the transaction has not asked about, however many there are.
