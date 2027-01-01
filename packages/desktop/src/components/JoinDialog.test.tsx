@@ -79,6 +79,14 @@ describe('Join a shared node…', () => {
     expect(screen.getByText('Waiting for Ana’s Aleph to answer…')).toBeTruthy()
   })
 
+  it('says which side to update in place of a wait nothing would end', async () => {
+    const fake = fakeSharing()
+    fake.joins = [{ room: ROOM, relay: 'wss://relay.example', requested_at: '2026-12-26T09:00:00Z', state: 'waiting', apart: 'relay-older' }]
+    await show(join)
+    expect(screen.getByText(/^This Aleph needs a newer relay than the one at relay\.example\./)).toBeTruthy()
+    expect(screen.queryByText(/^Waiting for/)).toBeNull()
+  })
+
   it('asks your name first when you have none', async () => {
     const fake = fakeSharing()
     fake.name = null

@@ -174,7 +174,7 @@ export class Network {
     return run
   }
 
-  /** The inbox read for a window that shows Network, which answers with the instance that read couldn't reach, if any. */
+  /** The inbox read for a window that shows Network, which answers with the instance whose inbox that read couldn't read, if any. */
   private async look(): Promise<NetworkAnswer> {
     await this.host.inbox.look()
     const away = this.host.inbox.away()

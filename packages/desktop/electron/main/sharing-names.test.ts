@@ -15,6 +15,7 @@ const details: SharedNodeDetails[] = [
     title: 'Trip plan',
     relay: 'wss://relay.example',
     online: true,
+    apart: null,
     opened: true,
     owner: ana.key,
     role: 'edit',

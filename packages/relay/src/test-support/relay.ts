@@ -15,7 +15,16 @@ import {
   sealChange,
   signProfile,
 } from '@aleph/identity'
-import { relayFrames, relayMessageBound, RelayParts, type MemberRole, type PublicKeyHex, type RelayClientMessage, type RelayServerMessage } from '@aleph/shared'
+import {
+  RELAY_PROTOCOLS,
+  relayFrames,
+  relayMessageBound,
+  RelayParts,
+  type MemberRole,
+  type PublicKeyHex,
+  type RelayClientMessage,
+  type RelayServerMessage,
+} from '@aleph/shared'
 import { relayConfigOf } from '../config.js'
 import type { RelayInstance } from '../rooms.js'
 import { attachRelay, openRelayStore, type RelayStore } from '../server.js'
@@ -175,7 +184,7 @@ export async function connect(relay: TestRelay, device: Device = anaDesktop, hel
   }
   const { challenge } = await client.next('challenge')
   if (hello) {
-    client.send({ type: 'hello', hello: makeRelayHello({ challenge, relay: relay.address }, device.seed, device.proof) })
+    client.send({ type: 'hello', protocol: RELAY_PROTOCOLS.newest, hello: makeRelayHello({ challenge, relay: relay.address }, device.seed, device.proof) })
     await client.next('welcome')
   }
   return client

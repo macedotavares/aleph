@@ -22,6 +22,7 @@ const details = (over: Partial<SharedNodeDetails> = {}): SharedNodeDetails => ({
   title: 'Trip plan',
   relay: 'wss://relay.example',
   online: true,
+  apart: null,
   opened: true,
   owner: ANA,
   role: 'edit',

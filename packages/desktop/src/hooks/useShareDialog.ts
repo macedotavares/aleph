@@ -28,6 +28,8 @@ import {
   labelOf,
   type IdentityView,
   type MemberRole,
+  type RelayApart,
+  type RelayReach,
   type NetworkPerson,
   type PublicKeyHex,
   type SharedInvitation,
@@ -39,6 +41,7 @@ import {
 import { fullHandle, networkFailure, personName, rolesChanged, sharedWith } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import {
+  apartLine,
   COPIED_TOAST,
   KEY_WAITING_LINE,
   NODE_WAITING_LINE,
@@ -156,7 +159,7 @@ function useShareFacts(nodeId: string) {
   const [details, setDetails] = useState<SharedNodeDetails | null | undefined>(undefined)
   const [name, setName] = useState<string | null>(null)
   /** Whether the relay new nodes go through answers, asked while the node isn't shared; null before an answer, or with none to give. */
-  const [reachable, setReachable] = useState<boolean | null>(null)
+  const [reachable, setReachable] = useState<RelayReach | null>(null)
   /** This computer holds the node as shared and no document of it yet: another of the person's computers shared or joined it. */
   const [awaited, setAwaited] = useState(false)
   const alive = useRef(true)
@@ -165,13 +168,13 @@ function useShareFacts(nodeId: string) {
   const refresh = useCallback(async () => {
     const nextProfile = await shareIpc.profile()
     const nextDetails = detailsOf(nodeId)
-    let reach: boolean | null = null
+    let reach: RelayReach | null = null
     const nextAwaited = nextDetails === null && (await shareIpc.awaited()).includes(nodeId)
     // A node on its way here is shared already: nothing is asked of the relay new nodes go through.
     if (nextDetails === null && !nextAwaited) {
       asked.current = true
       const answer = await shareIpc.reach()
-      reach = answer.ok ? answer.online : null
+      reach = answer.ok ? answer : null
     }
     if (!alive.current) return
     setProfile(nextProfile)
@@ -204,10 +207,14 @@ function useShareFacts(nodeId: string) {
  * Whether the relay is out of reach now, and whether for long enough to say it: a shared node's
  * line, or, before the node is shared, the answer to whether the relay new nodes go through answers.
  */
-function useRelayDown(details: SharedNodeDetails | null | undefined, profile: SharingProfile | null, reachable: boolean | null) {
+function useRelayDown(details: SharedNodeDetails | null | undefined, profile: SharingProfile | null, reachable: RelayReach | null) {
   const down =
-    details === undefined ? false : details === null ? profile !== null && profile.relay !== null && reachable !== true : !(details.online && details.opened)
-  return { down, lasting: useLasting(down) }
+    details === undefined
+      ? false
+      : details === null
+        ? profile !== null && profile.relay !== null && reachable?.online !== true
+        : !(details.online && details.opened)
+  return { down, lasting: useLasting(down), apart: details?.apart ?? reachable?.apart ?? null }
 }
 
 /** What the window waits for on another of the person's computers: the node's rows, the node's key, or nothing. */
@@ -250,12 +257,18 @@ function standingApart(node: SharedNodeDetails | null, waiting: { for: Waiting; 
   return { owner: false, stopped: true, line: onlyOwnerLine(owner?.name), needsName: false }
 }
 
+/** Why the relay at `address` doesn't answer, as far as this computer knows. */
+function downLine(address: string | null, apart: RelayApart | null): string | null {
+  if (address === null) return null
+  return apart === null ? unreachableLine(address) : apartLine(address, apart)
+}
+
 /** Why the person can't copy a link now, or who may, and what else follows from it. */
 function standing(
   identity: IdentityView,
   profile: SharingProfile | null,
   node: SharedNodeDetails | null,
-  downForLong: boolean,
+  relay: { lasting: boolean; apart: RelayApart | null },
   waiting: { for: Waiting; lasting: boolean },
 ): Standing {
   const apart = standingApart(node, waiting)
@@ -263,8 +276,7 @@ function standing(
   const blocker = identityLine(identity, 'share')
   const noRelay = node === null && profile !== null && profile.relay === null
   const stopped = blocker !== null || noRelay
-  const address = node?.relay ?? profile?.relay ?? null
-  const reach = downForLong && address !== null ? unreachableLine(address) : null
+  const reach = relay.lasting ? downLine(node?.relay ?? profile?.relay ?? null, relay.apart) : null
   // The owner's other computer, before the node's key reaches it: the button waits, and the line says for what.
   if (blocker === null && waiting.for === 'key') {
     return { owner: true, stopped: true, line: reach ?? (waiting.lasting ? KEY_WAITING_LINE : null), needsName: false }
@@ -407,7 +419,7 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
   const node = details ?? null
   const waiting = waitingFor(node, awaited)
   const waitingLong = useLasting(waiting !== null)
-  const { owner, stopped, line, needsName } = standing(identity, profile, node, relay.lasting, { for: waiting, lasting: waitingLong })
+  const { owner, stopped, line, needsName } = standing(identity, profile, node, relay, { for: waiting, lasting: waitingLong })
   // The identity's view is read as the window opens: until it comes, nothing says whether this computer can share.
   const ready = identity.available && profile !== null && details !== undefined && name !== null
   const unnamed = needsName && draft.trim() === ''

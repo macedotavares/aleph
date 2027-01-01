@@ -52,6 +52,7 @@ function node(n: number, title: string, over: Partial<SharedNodeDetails> = {}): 
     title,
     relay: 'wss://relay.example',
     online: true,
+    apart: null,
     opened: true,
     owner: ANA_PERSON,
     role: 'edit',
@@ -231,6 +232,16 @@ describe('Network', () => {
     expect(jump).not.toHaveBeenCalled()
   })
 
+  it('says which side to update when the relay and this Aleph share no version', async () => {
+    render(<NetworkView />)
+    tell({ nodes: [{ ...node(2, 'Reading list'), online: false, apart: 'aleph-older' }] })
+    await wait(1100)
+    const update = 'Update Aleph on this computer to go on with shared nodes. What you write goes out after that.'
+    expect(screen.getByText(`The relay at relay.example needs a newer version of Aleph. ${update}`)).toBeTruthy()
+    tell({ nodes: [{ ...node(2, 'Reading list'), online: false, apart: 'relay-older' }] })
+    expect(screen.getByText(/^This Aleph needs a newer relay than the one at relay\.example\. Whoever runs that relay has to update it/)).toBeTruthy()
+  })
+
   it('says the relay is away once it has been for a second, and takes the line back', async () => {
     render(<NetworkView />)
     tell({ nodes: [fromBea(1, 'Trip plan'), { ...node(2, 'Reading list'), online: false }] })
@@ -242,10 +253,18 @@ describe('Network', () => {
     expect(screen.queryByText(line)).toBeNull()
   })
 
+  it('says to update Aleph when your own instance speaks a later protocol', async () => {
+    answer = { ok: true, inboxAway: { domain: 'aleph.example', newer: true } }
+    render(<NetworkView />)
+    await wait(0)
+    const line = 'Your instance at aleph.example needs a newer version of Aleph. Update Aleph on this computer to see the nodes people share with you.'
+    expect(screen.getByText(line).getAttribute('role')).toBe('status')
+  })
+
   it('says when your own instance can’t be reached to read what was shared with you, and takes the line back at the next read that reaches it', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     try {
-      answer = { ok: true, inboxAway: 'aleph.example' }
+      answer = { ok: true, inboxAway: { domain: 'aleph.example', newer: false } }
       render(<NetworkView />)
       await wait(0)
       const line = 'Aleph can’t reach your instance at aleph.example. Nodes people share with you show here once it can.'
@@ -293,7 +312,7 @@ describe('Network', () => {
         await act(() => identityCalls.refresh().then(changed))
       }
       await identityCalls.refresh()
-      answer = { ok: true, inboxAway: 'aleph.example' }
+      answer = { ok: true, inboxAway: { domain: 'aleph.example', newer: false } }
       render(<NetworkView />)
       await wait(0)
       const line =

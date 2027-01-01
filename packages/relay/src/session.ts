@@ -9,6 +9,7 @@
 import { randomBytes } from 'node:crypto'
 import { checkRelayHello } from '@aleph/identity'
 import {
+  RELAY_PROTOCOLS,
   relayClientMessageProblems,
   relayMessageBound,
   RelayParts,
@@ -322,23 +323,33 @@ export function startSession(hub: Hub, line: Line): Session {
     hub.deliver(line, { type: 'error', code, message, ...(id === undefined ? {} : { id }) })
   }
   const gather = gatherer(hub, line)
+  /** Takes the device's hello, and welcomes it, or refuses it and ends the connection. */
+  const greet = (message: Message<'hello'>): void => {
+    if (who !== null) {
+      error('bad-hello', 'This connection has said hello already.')
+      return
+    }
+    // A device reads the range in the challenge first, so this answers only one that ignored it.
+    if (message.protocol < RELAY_PROTOCOLS.oldest || message.protocol > RELAY_PROTOCOLS.newest) {
+      error('bad-protocol', `This relay speaks versions ${RELAY_PROTOCOLS.oldest} to ${RELAY_PROTOCOLS.newest} of the messages.`)
+      line.close(POLICY, 'bad protocol')
+      return
+    }
+    const person = message.hello.signer.statement.issuer
+    const check = checkRelayHello(message.hello, { challenge, relay: hub.address() }, { removals: removalsFor(hub.ctx, [person]) })
+    if (!check.ok) {
+      error('bad-hello', `The hello fails (${check.reason}).`)
+      line.close(POLICY, 'bad hello')
+      return
+    }
+    who = { person: check.person, device: check.device, statement: message.hello.signer.statement }
+    hub.deliver(line, { type: 'welcome', person: check.person, device: check.device, limits: hub.ctx.config.limits })
+    for (const { room, node, owner } of roomsGranted(hub.ctx, check.person)) hub.deliver(line, { type: 'granted', room, node, owner })
+  }
   /** Acts on a whole message. */
   const act = (message: Whole): void => {
     if (message.type === 'hello') {
-      if (who !== null) {
-        error('bad-hello', 'This connection has said hello already.')
-        return
-      }
-      const person = message.hello.signer.statement.issuer
-      const check = checkRelayHello(message.hello, { challenge, relay: hub.address() }, { removals: removalsFor(hub.ctx, [person]) })
-      if (!check.ok) {
-        error('bad-hello', `The hello fails (${check.reason}).`)
-        line.close(POLICY, 'bad hello')
-        return
-      }
-      who = { person: check.person, device: check.device, statement: message.hello.signer.statement }
-      hub.deliver(line, { type: 'welcome', person: check.person, device: check.device, limits: hub.ctx.config.limits })
-      for (const { room, node, owner } of roomsGranted(hub.ctx, check.person)) hub.deliver(line, { type: 'granted', room, node, owner })
+      greet(message)
       return
     }
     if (who === null) {
@@ -382,6 +393,6 @@ export function startSession(hub: Hub, line: Line): Session {
       gather.end()
     },
   }
-  hub.deliver(line, { type: 'challenge', challenge })
+  hub.deliver(line, { type: 'challenge', protocol: RELAY_PROTOCOLS, challenge })
   return session
 }

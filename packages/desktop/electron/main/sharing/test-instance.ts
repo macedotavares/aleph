@@ -15,6 +15,7 @@
 // (`packages/api`).
 
 import { checkInboxDelete, checkInboxInvitation, checkInboxRead, makeProfile, signHandleClaim, signProfile } from '@aleph/identity'
+import { INSTANCE_PROTOCOL } from '@aleph/shared'
 import type { DeviceStatement, InboxDeleteRequest, InboxInvitation, InboxReadRequest, InboxRequestCheck, NetworkRequest, PublicKeyHex } from '@aleph/shared'
 import type { Device, Key } from '../../../../relay/src/test-support/parties.js'
 import { TEST_INSTANCE, until, type Member } from './test-support.js'
@@ -48,6 +49,8 @@ export interface TestInstance {
   asked: string[]
   /** While true, no instance answers: every request fails as one out of reach does. */
   away: boolean
+  /** The protocol every instance says it speaks. Above 1, it answers each other request with a shape this Aleph doesn't know. */
+  protocol: number
   /** The invitations in `person`'s inbox now. */
   inbox: (person: PublicKeyHex) => InboxInvitation[]
   /** The addresses in `person`'s inbox whose invitation they deleted, which still hold their sender's place. */
@@ -242,6 +245,8 @@ export function testInstance(people: TestHandle[], limits?: InboxLimits, { waits
 
   function route(url: URL, body: unknown, signal: AbortSignal | null | undefined): Response | Promise<Response> {
     const { host, pathname } = url
+    if (pathname === '/v1/instance') return answer(200, { protocol: instance.protocol })
+    if (instance.protocol > INSTANCE_PROTOCOL) return answer(200, { later: 'a shape of a later protocol' })
     const [, waiting] = /^\/v1\/people\/([0-9a-f]{64})\/inbox\/wait$/u.exec(pathname) ?? []
     if (waiting !== undefined && waits !== undefined)
       return inboxes.wait(host, waiting, body, url.searchParams.get('after'), { holdMs: waits.holdMs, signal, away: () => instance.away })
@@ -261,6 +266,7 @@ export function testInstance(people: TestHandle[], limits?: InboxLimits, { waits
   const instance: TestInstance = {
     asked,
     away: false,
+    protocol: INSTANCE_PROTOCOL,
     inbox: (person) => inboxes.of(person),
     deleted: (person) => inboxes.held.filter((one) => one.person === person && one.invitation === null).length,
     places: (sender) => inboxes.places(sender),

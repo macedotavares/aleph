@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import type { SharedJoin } from '@aleph/shared'
 import { useJoinDialog, type JoinWindow } from '../hooks/useJoinDialog.js'
-import { LINK_PLACEHOLDER, NAME_LABEL, PASSPHRASE_WHY, endedLine, waitingLine } from '../lib/sharing-words.js'
+import { LINK_PLACEHOLDER, NAME_LABEL, PASSPHRASE_WHY, apartLine, endedLine, waitingLine } from '../lib/sharing-words.js'
 import { Button } from './buttons/Button.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { SharingField } from './SharingField.js'
@@ -18,7 +18,7 @@ function Request({ join, onDismiss }: { join: SharedJoin; onDismiss: () => void 
   if (join.state === 'waiting') {
     return (
       <li className="share-person" role="status">
-        {waitingLine(join.inviter)}
+        {join.apart === undefined ? waitingLine(join.inviter) : apartLine(join.relay, join.apart)}
       </li>
     )
   }

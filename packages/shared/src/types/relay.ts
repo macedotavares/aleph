@@ -1,4 +1,5 @@
 import type { DeviceStatement, PublicKeyHex, SignatureHex, SignerProof } from './identity.js'
+import type { RelayProtocols } from '../relay-protocol.js'
 import type { ChangeRefusal, SignedChange } from './published.js'
 import type { JoinAnswer, JoinRequest, OwnerWrap, RoomControl, RoomOpen } from './shared-node.js'
 
@@ -61,6 +62,8 @@ export type RelayErrorCode =
   | 'no-hello'
   /** A hello whose challenge, address or signature fails. */
   | 'bad-hello'
+  /** A hello in a version of the messages this relay doesn't speak. */
+  | 'bad-protocol'
   | 'unknown-room'
   | 'room-exists'
   /** The device may not open a room here, or isn't a member's. */
@@ -103,7 +106,8 @@ export interface RelayPart {
  * which the relay's `ack` or `error` answers with.
  */
 export type RelayClientMessage =
-  | { type: 'hello'; hello: RelayHello }
+  /** `protocol` is the version of the messages this line goes on in, from the range the challenge named. */
+  | { type: 'hello'; protocol: number; hello: RelayHello }
   /** Opens a room with its first document, which the node's key signed. */
   | { type: 'open'; id: number; room: PublicKeyHex; control: RoomOpen }
   /** Follows a room from the last control document and the last record this device holds, 0 for none. */
@@ -128,8 +132,8 @@ export type RelayClientMessage =
 
 /** What a relay sends. Records and control documents carry the number the relay gave them in their room. */
 export type RelayServerMessage =
-  /** The first message of a connection: 32 random bytes as 64 lowercase hex characters, which the hello signs. */
-  | { type: 'challenge'; challenge: string }
+  /** The first message of a connection: 32 random bytes as 64 lowercase hex characters, which the hello signs, and the versions of the messages the relay speaks. */
+  | { type: 'challenge'; protocol: RelayProtocols; challenge: string }
   | { type: 'welcome'; person: PublicKeyHex; device: PublicKeyHex; limits: RelayLimits }
   /** A control document, with the number of the room's last record when it was stored (D27). */
   | { type: 'control'; room: PublicKeyHex; n: number; records: number; control: RoomControl }

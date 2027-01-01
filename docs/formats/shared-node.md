@@ -94,15 +94,15 @@ its signature, under the signing rule of [identity.md](identity.md), of every fi
 `sig`. Three are signed by a member's device, as `{ <body>, sig, signer }`, where `signer`
 is the device's proof and the body names the room.
 
-| Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                 | Says                                                       |
-| -------------- | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                        | This room is open, for this node, and this person owns it. |
+| Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                      | Says                                                       |
+| -------------- | ---------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                             | This room is open, for this node, and this person owns it. |
 | Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`; for a role change, `changes`, the `seq` of the grant it replaces | This person is a member, with this role.                   |
-| Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                        | This person is no longer a member.                         |
-| Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                      | A new content key starts here.                             |
-| Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member           | This person leaves the room.                               |
-| Accept         | `member-accept`  | a device of the person accepting                             | `accept: { v, room, person, grant, accepted_at }`, where `grant` is the number of the grant they accept                       | This person took the node they were named in.              |
-| Wrap           | `wrap`           | the owner's device, or any member's that holds the key (D26) | `wrap: { v, room, to, kind, epoch, box }`, where `kind` is `person` or `device` and `box` is the box above in standard base64 | Here is epoch `epoch`'s content key, for the key `to`.     |
+| Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                             | This person is no longer a member.                         |
+| Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                           | A new content key starts here.                             |
+| Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member                | This person leaves the room.                               |
+| Accept         | `member-accept`  | a device of the person accepting                             | `accept: { v, room, person, grant, accepted_at }`, where `grant` is the number of the grant they accept                            | This person took the node they were named in.              |
+| Wrap           | `wrap`           | the owner's device, or any member's that holds the key (D26) | `wrap: { v, room, to, kind, epoch, box }`, where `kind` is `person` or `device` and `box` is the box above in standard base64      | Here is epoch `epoch`'s content key, for the key `to`.     |
 
 The node's key signed this grant, which makes Bea a member who can edit:
 
@@ -742,11 +742,31 @@ their shape. A relay's address is `wss://`, or `ws://` for `localhost`, `127.0.0
 
 ### A connection
 
-1. The relay sends `challenge`.
-2. The device sends `hello` (The hello, above).
+1. The relay sends `challenge`, with the versions of the messages it speaks (below).
+2. The device sends `hello` (The hello, above), with the version the line goes on in.
 3. The relay sends `welcome`, with the `person` and `device` it took from the hello and the
    `limits` it holds rooms to. Any other message before the hello is refused (`no-hello`),
    and a hello that fails closes the connection (code 1008).
+
+**The versions of the line.** People update Aleph and operators update their relay on
+different days, so each says what it speaks before anything else is read:
+
+```json
+{ "type": "challenge", "protocol": { "oldest": 1, "newest": 1 }, "challenge": "…" }
+{ "type": "hello", "protocol": 1, "hello": { … } }
+```
+
+A version is an integer from 1, and this file describes version 1. The device takes the
+newest version both speak. When they share none, it signs nothing, closes the line and says
+which side is older: this Aleph, when the relay's `oldest` is above its own newest, or else
+the relay. It tries again every 30 seconds at most, since the relay may be updated meanwhile,
+and the node and what waits to be sent stay as they are. The relay refuses a hello in a
+version outside its range (`bad-protocol`) and closes the connection (code 1008). Every later
+version keeps these two messages readable: `type`, `protocol` and the `challenge` of the
+first, and `type` and `protocol` of the second. Neither signature covers the version, because
+only the two ends of the line read it. A change that an older side would misread raises
+`newest`, and `oldest` once the older messages are no longer understood
+(`packages/shared/src/relay-protocol.ts`).
 
 A connection then follows any number of rooms. Bytes travel in standard base64. A request
 carries `id`, the sender's own number, and the relay answers it with `ack` (with `n`, the
@@ -754,17 +774,17 @@ number it gave what it stored) or with `error` (with `code` and one English sent
 developer). A request with no answer when the line drops is sent again after the next
 welcome, and a record sent twice is taken twice and reads the same.
 
-| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                     |
+| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each grant and each removal about them and each leave of theirs after `control`, in the log's order. |
-| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave, an accept or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave, an accept or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                         |
-| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                         |
-| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                                                                                                                                                             |
-| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                                                                                                                                                              |
-| `put-owner-wrap` with `id`, `room` and `wrap`                                                    | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                                                                                                                                                                |
-| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave, an accept or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave, an accept or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                                                            |
+| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                                                            |
+| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                                                                                                                                                                                                |
+| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `put-owner-wrap` with `id`, `room` and `wrap`                                                    | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                                                                                                                                                                                                   |
+| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
 record when it was stored), `caught-up`, `record` (with `n`, `envelope`, `bytes` and `covers` for a
@@ -808,7 +828,7 @@ The limits, unless the operator sets others:
 | Rooms of one owner                  | 100        | `too-many-rooms`       |
 
 The other refusals are `unknown-room`, `room-exists`, `not-allowed`, `not-editor`,
-`bad-document`, `bad-hello`, `no-hello`, `bad-covers`, `no-knock`, `stale-epoch`,
+`bad-document`, `bad-hello`, `bad-protocol`, `no-hello`, `bad-covers`, `no-knock`, `stale-epoch`,
 `unknown-epoch`, `malformed`, `internal`, and the reasons of the change's check in
 [signed-block.md](signed-block.md). A handler that fails on a message answers `internal` with
 the request's `id`. The relay writes a record, a control document, a wrap or an owner wrap to disk before it
@@ -861,23 +881,23 @@ A stay is one membership of the person in the node, named by the number of the g
 A change of role keeps the stay, and a grant that follows a removal or a leave begins a new one. The
 person's own node has stay 0, the number of the room's open.
 
-| Table | What it holds |
-|---|---|
-| `shared_rooms` (this computer's own) | The room and the stay this computer holds or follows for the node. |
-| `shared_stays` (carried by the document) | One row for each stay the person holds: they accepted it, or for stay 0 they shared the node. |
-| `shared_stays_ended` (carried by the document) | One row for each stay that ended for the person, a mark. |
+| Table                                          | What it holds                                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `shared_rooms` (this computer's own)           | The room and the stay this computer holds or follows for the node.                            |
+| `shared_stays` (carried by the document)       | One row for each stay the person holds: they accepted it, or for stay 0 they shared the node. |
+| `shared_stays_ended` (carried by the document) | One row for each stay that ended for the person, a mark.                                      |
 
 `shared_rooms` has these columns:
 
-| Column | What it holds |
-|---|---|
-| `node_id` | The node's id, the row's key. |
-| `room` | The room's key, which names it at the relay. |
-| `relay` | The relay's address. |
-| `opened_at` | When the room was opened, as its open document gives it. |
-| `owner` | The owner's person key, a public key in hex, or null where this computer doesn't know it yet. |
-| `theirs` | 1 when someone else shared the node with this person, and 0 when this person shares it. |
-| `stay` | The number of the grant that began the membership this computer holds (migration v80; `docs/plans/accepted-stay.md`), and 0 for a node the person shares. |
+| Column      | What it holds                                                                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node_id`   | The node's id, the row's key.                                                                                                                             |
+| `room`      | The room's key, which names it at the relay.                                                                                                              |
+| `relay`     | The relay's address.                                                                                                                                      |
+| `opened_at` | When the room was opened, as its open document gives it.                                                                                                  |
+| `owner`     | The owner's person key, a public key in hex, or null where this computer doesn't know it yet.                                                             |
+| `theirs`    | 1 when someone else shared the node with this person, and 0 when this person shares it.                                                                   |
+| `stay`      | The number of the grant that began the membership this computer holds (migration v80; `docs/plans/accepted-stay.md`), and 0 for a node the person shares. |
 
 `shared_stays` (migration v81) is keyed by `node_id`, `room` and `stay`, and holds `relay`,
 `opened_at`, `owner` and `theirs` as `shared_rooms` does. `shared_stays_ended` has the same key and
@@ -895,14 +915,14 @@ deletes the owner's mark of stay 0, on the computer that made the stop, while it
 A take reads the stays and marks of each node it names. The node's current stay is the one that no
 mark ends, of the room opened last, and in that room the highest number. Then:
 
-| The index holds | The document says | The take does |
-|---|---|---|
-| No room for the node | A current stay | Writes the room's row from it, and adopts the node. |
-| A room and stay | A mark for that stay, and a current stay of the same room with a higher number | Moves the row's stay. Nothing ends. |
-| A room and stay | A mark for that stay, and no such later stay | Marks someone else's node ended. Takes the person's own node home, then writes a current stay in another room. |
-| A room and stay | No mark for it, and a current stay of the same room with a higher number | Moves the row's stay. |
-| A room and stay | The same stay | Writes the columns that differ. |
-| A room and stay | Nothing about it | Nothing. |
+| The index holds      | The document says                                                              | The take does                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| No room for the node | A current stay                                                                 | Writes the room's row from it, and adopts the node.                                                            |
+| A room and stay      | A mark for that stay, and a current stay of the same room with a higher number | Moves the row's stay. Nothing ends.                                                                            |
+| A room and stay      | A mark for that stay, and no such later stay                                   | Marks someone else's node ended. Takes the person's own node home, then writes a current stay in another room. |
+| A room and stay      | No mark for it, and a current stay of the same room with a higher number       | Moves the row's stay.                                                                                          |
+| A room and stay      | The same stay                                                                  | Writes the columns that differ.                                                                                |
+| A room and stay      | Nothing about it                                                               | Nothing.                                                                                                       |
 
 The copy of a node that ends takes its ids from the stay the room's row holds. A computer that
 holds the row of a marked node and no document of it therefore makes the copy by itself, with no

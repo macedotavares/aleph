@@ -15,7 +15,7 @@ import {
   signBytes,
   signingBytes,
 } from '@aleph/identity'
-import type { PublicKeyHex, RelayServerMessage } from '@aleph/shared'
+import { RELAY_PROTOCOLS, type PublicKeyHex, type RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   ana as anaPerson,
@@ -77,7 +77,11 @@ describe('the hello', () => {
   it('opens with a challenge, refuses a hello signed for another challenge and ends the connection', async () => {
     const ana = await start()
     const own = await device(anaLaptop, false)
-    own.send({ type: 'hello', hello: makeRelayHello({ challenge: 'a'.repeat(64), relay: relay.address }, anaLaptop.seed, anaLaptop.proof) })
+    own.send({
+      type: 'hello',
+      protocol: RELAY_PROTOCOLS.newest,
+      hello: makeRelayHello({ challenge: 'a'.repeat(64), relay: relay.address }, anaLaptop.seed, anaLaptop.proof),
+    })
     expect(await own.next('error')).toMatchObject({ code: 'bad-hello' })
     expect(await own.closed).toBe(1008)
     expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack' })
@@ -89,8 +93,21 @@ describe('the hello', () => {
     expect(await early.ask({ type: 'open', id: 7, room, control: openOf() })).toMatchObject({ type: 'error', code: 'no-hello', id: 7 })
     const other = await device(anaLaptop, false)
     const challenge = 'b'.repeat(64)
-    other.send({ type: 'hello', hello: makeRelayHello({ challenge, relay: 'wss://elsewhere.example/v1/relay' }, anaLaptop.seed, anaLaptop.proof) })
+    other.send({
+      type: 'hello',
+      protocol: RELAY_PROTOCOLS.newest,
+      hello: makeRelayHello({ challenge, relay: 'wss://elsewhere.example/v1/relay' }, anaLaptop.seed, anaLaptop.proof),
+    })
     expect(await other.next('error')).toMatchObject({ code: 'bad-hello' })
+  })
+
+  it('refuses a hello in a version it doesn’t speak, and ends the connection', async () => {
+    relay = await startTestRelay()
+    const newer = await device(anaLaptop, false)
+    const hello = makeRelayHello({ challenge: 'c'.repeat(64), relay: relay.address }, anaLaptop.seed, anaLaptop.proof)
+    newer.send({ type: 'hello', protocol: RELAY_PROTOCOLS.newest + 1, hello })
+    expect(await newer.next('error')).toMatchObject({ code: 'bad-protocol' })
+    expect(await newer.closed).toBe(1008)
   })
 
   it('refuses a message that is no message, with the sentence that says why', async () => {

@@ -48,6 +48,7 @@ import type {
   SharedInvitation,
   SharedNodePresence,
   SharedNodeUpdate,
+  RelayReach,
   SharingProfile,
   SharingResult,
   SharingState,
@@ -230,7 +231,7 @@ declare global {
       /** The shared nodes the index holds that this computer holds no document of yet, by their block ids. */
       sharingAwaited(): Promise<string[]>
       /** Whether the relay new nodes go through answers now; the line stays open until `sharingUnreach` or the window goes. */
-      sharingReach(): Promise<SharingResult<{ online: boolean }>>
+      sharingReach(): Promise<SharingResult<RelayReach>>
       sharingUnreach(): Promise<null>
       sharingShare(nodeId: string): Promise<SharingResult>
       sharingInvite(nodeId: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
