@@ -32,7 +32,8 @@ import { moveHomeToShared } from './shared-home.js'
 import { fieldRowId, settleOwedFields } from './tag-fields.js'
 import { OWNED } from './taken-rows.js'
 import { withTakeBack } from './taken-out.js'
-import { restoreBlock, trashBlock } from './trash.js'
+import { applyOutlineEdit } from './outline-edit.js'
+import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { restoreFromTrash } from './trash-relink.js'
 
 const ZONE = hostTimeZone()
@@ -353,6 +354,28 @@ describe('a row restored from the Trash', () => {
       return { ...rows, placements: placements.sort() }
     }
     expect(filed(baseRows())).toEqual(filed(plain))
+  })
+
+  it('answers the take-out from a run’s restore, and the run’s trash with it takes the row back to the Trash under its old id', () => {
+    pinnedInTrash()
+    trashBlock(ctx, PACK)
+    const taken = restoreBlocks(ctx, [MAP, PACK])
+    expect(taken.map((t) => t.root)).toEqual([[MAP, idOf(MAP)]])
+    expect(placesOf(idOf(MAP))).toContain(LIBRARY_BLOCK_ID)
+    expect(childrenOf(TRIP)).toEqual([PACK])
+    trashBlocks(ctx, [MAP, PACK], taken)
+    expect(has(idOf(MAP))).toBe(false)
+    expect(trashed()).toEqual([FERRY, MAP, PACK].sort())
+  })
+
+  it('answers the take-out from a delete’s undo made at the key, which accepts the row under its new id', () => {
+    const place = placeOf(MAP, FERRY)
+    const position = db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(place) as string
+    pinnedInTrash()
+    const answer = applyOutlineEdit(ctx, { ops: [{ kind: 'restore', blockId: MAP, placementId: place, parentId: FERRY, position }], asRecorded: true })
+    expect(answer.receipts.map((r) => (r !== null && 'root' in r ? r.root : r))).toEqual([[MAP, idOf(MAP)]])
+    expect(placesOf(idOf(MAP))).toContain(LIBRARY_BLOCK_ID)
+    expect(has(MAP)).toBe(false)
   })
 
   it('keeps its id with the guard lifted', () => {

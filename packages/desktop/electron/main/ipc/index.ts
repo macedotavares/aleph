@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { addWorldPlace, nameWhereYouStand } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
-import type { NameChoice, UnreadFile, WorldPlace } from '@aleph/shared'
+import type { NameChoice, TakenOut, UnreadFile, WorldPlace } from '@aleph/shared'
 import { keepGraph } from '../services/graph-kept.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
@@ -216,7 +216,7 @@ export function registerIpc(deps: IpcDeps): void {
     },
     trash_blocks: (c, x) => {
       const ids = x['blockIds'] as string[]
-      return ids.length >= LONG_ROWS ? trashBlocksSteps(c, ids) : null
+      return ids.length >= LONG_ROWS ? trashBlocksSteps(c, ids, (x['takeBack'] as TakenOut[] | undefined) ?? []) : null
     },
     restore_blocks: (c, x) => {
       const ids = x['blockIds'] as string[]

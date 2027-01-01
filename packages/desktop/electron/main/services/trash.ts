@@ -10,7 +10,7 @@
 // it.
 
 import { FIELDS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
-import { dateLabelOfId, type RestoredBlock } from '@aleph/shared'
+import { dateLabelOfId, type RestoredBlock, type TakenOut } from '@aleph/shared'
 import { getTagContainer, syncTagTemplate } from './tag-blocks.js'
 import { fieldsParentsOfBlock, reconcileTagFields } from './typed-field-rows.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
@@ -35,7 +35,7 @@ import { isNameHeldOnHolders } from './properties-anchor.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 import { now as clockNow } from '@aleph/shared/clock'
 import { askShared, assertSharedRowGoes, assertSharedRowReturns, withoutShared } from './shared-guard.js'
-import { restoreTakesOut, takeOut } from './taken-out.js'
+import { restoreTakesOut, takeOut, withTakeBack } from './taken-out.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   assertSharedRowGoes(ctx, blockId)
@@ -312,36 +312,54 @@ export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
  * Several blocks to the trash in one call and one transaction: a selection's
  * Delete redone. Each runs in a savepoint of its own, so one that can't go
  * leaves the others to go, as the replay of one command at a time skipped it.
+ * A row its undo took out of a shared node goes with its take-out `takeBack`
+ * names (keyed by its old id, `root[0]`), taken back first, as `trash_block` takes one.
  */
-export function trashBlocks(ctx: Ctx, blockIds: readonly string[]): void {
-  ctx.db.transaction(() => { runSteps(trashBlocksSteps(ctx, blockIds).steps) })()
+export function trashBlocks(ctx: Ctx, blockIds: readonly string[], takeBack: readonly TakenOut[] = []): void {
+  ctx.db.transaction(() => { runSteps(trashBlocksSteps(ctx, blockIds, takeBack).steps) })()
 }
 
 /** `trashBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`): in one go, or in slices from `LONG_ROWS` blocks on. */
-export function trashBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSteps<void> {
-  const steps = eachAloneSteps(ctx, blockIds, (id) => {
-    // A selection's Delete redone: its Template copies stay out again
-    // (docs/plans/template-rows-you-delete.md).
-    noteCopyTakenOut(ctx, id)
-    trashBlock(ctx, id)
+export function trashBlocksSteps(ctx: Ctx, blockIds: readonly string[], takeBack: readonly TakenOut[] = []): WriteSteps<void> {
+  const back = new Map(takeBack.map((t) => [t.root[0], t]))
+  // A row taken back is a shared node's row again once its take-back ran, so it isn't asked about ahead, when it isn't one.
+  const asked = back.size === 0 ? blockIds : blockIds.filter((id) => !back.has(id))
+  const steps = eachAloneSteps(ctx, blockIds, asked, (id) => {
+    withTakeBack(ctx, back.get(id), id, (old) => {
+      // A selection's Delete redone: its Template copies stay out again
+      // (docs/plans/template-rows-you-delete.md).
+      noteCopyTakenOut(ctx, old)
+      trashBlock(ctx, old)
+    })
   })
   return { kind: 'delete', total: blockIds.length, steps }
 }
 
-/** Several blocks back from the trash in one call and one transaction: a selection's Delete undone. */
-export function restoreBlocks(ctx: Ctx, blockIds: readonly string[]): void {
-  ctx.db.transaction(() => { runSteps(restoreBlocksSteps(ctx, blockIds).steps) })()
+/**
+ * Several blocks back from the trash in one call and one transaction: a selection's Delete undone. What it answers is
+ * each take-out a restore made, for a row whose place in its shared node went meanwhile (`restoreBlock`).
+ */
+export function restoreBlocks(ctx: Ctx, blockIds: readonly string[]): TakenOut[] {
+  return ctx.db.transaction(() => runSteps(restoreBlocksSteps(ctx, blockIds).steps))()
 }
 
 /** `restoreBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`). */
-export function restoreBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSteps<void> {
-  return { kind: 'restore', total: blockIds.length, steps: eachAloneSteps(ctx, blockIds, (id) => void restoreBlock(ctx, id)) }
+export function restoreBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSteps<TakenOut[]> {
+  const taken: TakenOut[] = []
+  function* steps(): Generator<number, TakenOut[], void> {
+    yield* eachAloneSteps(ctx, blockIds, blockIds, (id) => {
+      const t = restoreBlock(ctx, id).takenOut
+      if (t !== undefined) taken.push(t)
+    })
+    return taken
+  }
+  return { kind: 'restore', total: blockIds.length, steps: steps() }
 }
 
-/** A batch's steps: each block's part alone, a block a step, with the shared blocks among them asked for once (`askShared`). */
-function* eachAloneSteps(ctx: Ctx, blockIds: readonly string[], part: (id: string) => void): Generator<number, void, void> {
+/** A batch's steps: each block's part alone, a block a step, with the shared blocks among `asked` asked for once (`askShared`). */
+function* eachAloneSteps(ctx: Ctx, blockIds: readonly string[], asked: readonly string[], part: (id: string) => void): Generator<number, void, void> {
   let done = 0
-  askShared(ctx, blockIds)
+  askShared(ctx, asked)
   for (const id of blockIds) {
     eachAlone(ctx, () => {
       part(id)

@@ -16,6 +16,7 @@ import { drawnAhead, drawnCommand } from './drawn-edits.js'
 import { keptFormula } from '../lib/formula-text.js'
 import { writeAtKey } from './shared-replica.js'
 import { takenOutLanded } from './taken-out-rows.js'
+import { restoredElsewhere } from './history/taken-out-step.js'
 
 export interface AtKey extends EditLanding {
   /** The undo step's label. */
@@ -183,7 +184,8 @@ function send(edit: OutlineEdit, seq: number, primaryBlockId: string | null, ans
   rawLocalDataService.applyOutlineEdit(edit).then(
     (answer) => {
       answered(answer)
-      bridgeSettleEdit(seq, true)
+      // A restore the main process took out of its shared node stands elsewhere than the window landed it (`taken-out-step.ts`).
+      bridgeSettleEdit(seq, !restoredElsewhere(edit.ops, answer))
     },
     (err: unknown) => {
       console.warn('[edit] refused by the main process', err)

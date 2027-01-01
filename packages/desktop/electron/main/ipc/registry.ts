@@ -531,12 +531,12 @@ const UNCHECKED: Record<string, Handler> = {
   restore_template_declines: (c, x) => {
     templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources'))
   },
+  // With the take-outs of rows the run's undo took out of a shared node, taken back first.
   trash_blocks: (c, x) => {
-    trash.trashBlocks(c, a(x, 'blockIds'))
+    trash.trashBlocks(c, a(x, 'blockIds'), a(x, 'takeBack') ?? [])
   },
-  restore_blocks: (c, x) => {
-    trash.restoreBlocks(c, a(x, 'blockIds'))
-  },
+  // The take-outs its restores made.
+  restore_blocks: (c, x) => trash.restoreBlocks(c, a(x, 'blockIds')),
   restore_removed_row: (c, x) => {
     restoreRemovedRow(c, a(x, 'row'))
   },

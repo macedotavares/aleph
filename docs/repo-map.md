@@ -55,12 +55,12 @@ Showing 50 of 1334, most imported first.
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
+- `TakenOut` (interface) packages/shared/src/types/outline-edit.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 17 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 16 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 16 files
-- `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 
 ## packages/look
 
@@ -277,7 +277,7 @@ Showing 60 of 2715, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2758, most imported first.
+Showing 60 of 2761, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 162 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
