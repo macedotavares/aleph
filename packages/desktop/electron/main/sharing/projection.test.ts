@@ -16,7 +16,7 @@ import type { Ctx } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
 import { PRIVATE_NODE_LABEL } from '@aleph/shared'
-import { PROJECTION_WAIT_MS, Projection, labelsOf } from './projection.js'
+import { LABELS_REST_MS, PROJECTION_WAIT_MS, Projection, labelsOf } from './projection.js'
 import { seedFromIndex } from './share.js'
 import { openSharedDocument, type SharedDocument } from './shared-document.js'
 import { FERRY, MAPS, NOTES, PACK, TRIP, TRIP_WORKSPACE, ZONE, testActor } from './test-support.js'
@@ -447,6 +447,77 @@ describe('a pass of many rows', () => {
       expect(s.ran.filter((what) => what === 'announce')).toHaveLength(1)
       expect([s.text(FERRY), s.text(PACK), s.text(MAPS)]).toEqual(['Book the ferry at dawn', 'Pack the maps and the tent', 'The old harbour map'])
       expect(s.document.meta('settled')).toBe(JSON.stringify(s.document.point()))
+    })
+  })
+})
+
+describe('the person’s own labels of a row a member renames as they type (#2421)', () => {
+  const link = (label: string) => `[[id:${TRIP}][${label}]]`
+  /** The other member's row reads `words`, and a pass writes it. */
+  const typed = async (s: Setup, words: string): Promise<void> => {
+    s.other.setTextFrom(TRIP, words, null)
+    s.projection.mark(s.takeOther())
+    await s.projection.flush()
+  }
+  const rests = (s: Setup) => s.waits.filter((wait) => wait.ms === LABELS_REST_MS)
+  /** The one rest that runs, fired, and its settle let finish. */
+  const rested = async (s: Setup): Promise<void> => {
+    const live = rests(s).filter((wait) => !wait.cancelled)
+    expect(live).toHaveLength(1)
+    live[0]?.then()
+    await new Promise((done) => setImmediate(done))
+  }
+
+  it('follow its name once its text rests, from the name before the typing, in the write line’s turn and as no window', async () => {
+    await run(async (s) => {
+      updateBlock(s.ctx, NOTES, `Notes ${link('Trip plan')}`, null)
+      await typed(s, 'Trip plan, M')
+      await typed(s, 'Trip plan, Ma')
+      // Each pass wrote the row, and left her link as it was.
+      expect(s.text(TRIP)).toBe('Trip plan, Ma')
+      expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan')}`)
+      // Each pass starts the row's rest over, and so does a change to it before the next pass.
+      s.other.setTextFrom(TRIP, 'Trip plan, May', null)
+      s.projection.mark(s.takeOther())
+      expect(rests(s).map((wait) => wait.cancelled)).toEqual([true, true, true, false])
+      await s.projection.flush()
+      expect(LABELS_REST_MS).toBe(2000)
+      s.ran.length = 0
+      await rested(s)
+      expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan, May')}`)
+      expect(s.ran).toEqual(['turn', 'no window', 'announce'])
+      // Nothing waits any more.
+      await typed(s, 'Trip plan, May')
+      expect(rests(s).filter((wait) => !wait.cancelled)).toHaveLength(1)
+    })
+  })
+
+  it('follow at once from the text another path writes before the rest, and no row of a shared node moves', async () => {
+    await run(async (s) => {
+      updateBlock(s.ctx, NOTES, `Notes ${link('Trip plan')}`, null)
+      const ferry = `Book the ferry for ${link('Trip plan')}`
+      asSharing(s.ctx.db, () => updateBlock(s.ctx, FERRY, ferry, null, { labels: 'keep' }))
+      await typed(s, 'Trip plan, M')
+      // The person writes the row's text herself, by another path, before it rests.
+      updateBlock(s.ctx, TRIP, 'Trip plan, May', null)
+      expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan, May')}`)
+      // The row of the node names it by the name before the typing, which her write never read: it stays.
+      expect(s.text(FERRY)).toBe(ferry)
+      // The rest then finds nothing waiting, and tells the windows nothing.
+      s.ran.length = 0
+      await rested(s)
+      expect(s.ran).toEqual(['turn', 'no window'])
+    })
+  })
+
+  it('follow when the projection stops, before the row rests', async () => {
+    await run(async (s) => {
+      updateBlock(s.ctx, NOTES, `Notes ${link('Trip plan')}`, null)
+      await typed(s, 'Trip plan, May')
+      expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan')}`)
+      await s.projection.stop()
+      expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan, May')}`)
+      expect(rests(s).map((wait) => wait.cancelled)).toEqual([true])
     })
   })
 })
