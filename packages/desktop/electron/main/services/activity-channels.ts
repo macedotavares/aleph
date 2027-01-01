@@ -340,6 +340,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   convert_to_clone: placed('containerPlacementId', x => ({ to: x['referencedBlockId'] })),
   reify_placement_to_wrapper: placed('placementId'),
   get_block_ancestors: READ,
+  get_nodes_inside: READ,
   get_block_breadcrumbs: READ,
   pin_block: on('blockId'),
   unpin_block: on('blockId'),

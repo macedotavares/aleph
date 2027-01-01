@@ -23,6 +23,7 @@ vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () =>
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
     getBlock: (id: string) => Promise.resolve({ id, content: 'Trip plan', kind: null }),
+    getNodesInside: () => Promise.resolve([]),
     getBlockAncestors: () => Promise.resolve([]),
     restoreBlock: (id: string) => restoreBlock(id),
   },

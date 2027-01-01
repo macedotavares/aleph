@@ -207,6 +207,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getDayRows(year: number, month: number) { return this.raw.getDayRows(year, month) }
   isCalendarBlock(blockId: string) { return this.raw.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return this.raw.getBlockAncestors(blockId) }
+  getNodesInside(nodeId: string) { return this.raw.getNodesInside(nodeId) }
   getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs> {
     return this.raw.getBlockBreadcrumbs(blockId)
   }

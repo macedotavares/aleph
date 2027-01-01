@@ -12,6 +12,7 @@ import type {
   LinkPreview,
   Keymap,
   HiddenBlockField,
+  NodeInside,
   NodeVersion,
   OpenedVersion,
   RestoreReceipt,
@@ -1628,6 +1629,10 @@ export async function getDayRows(year: number, month: number): Promise<DayRows> 
 
 export async function getBlockAncestors(blockId: string): Promise<string[]> {
   return invoke<string[]>('get_block_ancestors', { blockId })
+}
+
+export function getNodesInside(nodeId: string): Promise<NodeInside[]> {
+  return invoke<NodeInside[]>('get_nodes_inside', { nodeId })
 }
 
 export interface BlockBreadcrumbs {

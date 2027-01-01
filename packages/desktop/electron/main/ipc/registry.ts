@@ -66,6 +66,7 @@ import { restoreRemovedRow } from '../services/removed-rows.js'
 import * as placementEdits from '../services/placement-edits.js'
 import { placeOnDay } from '../services/place-on-day.js'
 import * as favorites from '../services/favorites.js'
+import * as nodesInside from '../services/nodes-inside.js'
 import * as unlinkedMentions from '../services/unlinked-mentions.js'
 import * as childRows from '../services/child-rows.js'
 import * as completeRows from '../services/complete-rows.js'
@@ -490,6 +491,7 @@ const UNCHECKED: Record<string, Handler> = {
   convert_to_clone: (c, x) => clones.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
   reify_placement_to_wrapper: (c, x) => clones.reifyPlacementToWrapper(c, a(x, 'placementId')),
   get_block_ancestors: (c, x) => breadcrumbs.getBlockAncestors(c, a(x, 'blockId')),
+  get_nodes_inside: (c, x) => nodesInside.nodesInside(c, a(x, 'nodeId')),
   get_block_breadcrumbs: (c, x) => breadcrumbs.getBlockBreadcrumbs(c, a(x, 'blockId')),
   pin_block: (c, x) => favorites.pinBlock(c, a(x, 'blockId')),
   unpin_block: (c, x) => {

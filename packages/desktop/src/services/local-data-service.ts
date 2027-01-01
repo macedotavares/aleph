@@ -3,6 +3,7 @@ import type { ChildPlace, ChildrenWindowRead, MadeUnder, NewRowOpts, ClearedTemp
 import type {
   CaptureDraft,
   HiddenBlockField,
+  NodeInside,
   NodeVersion,
   OpenedVersion,
   RestoreReceipt,
@@ -493,6 +494,8 @@ export interface LocalDataService {
   getDayRows(year: number, month: number): Promise<DayRows>
   isCalendarBlock(blockId: string): Promise<boolean>
   getBlockAncestors(blockId: string): Promise<string[]>
+  /** The nodes placed inside `nodeId` that aren't shared with it (docs/plans/network.md, rule 9). */
+  getNodesInside(nodeId: string): Promise<NodeInside[]>
   getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs>
   /** The kept graph's chunks (EA14b), as of the change set the answer names. */
   openGraph(): Promise<GraphOpen>
@@ -822,6 +825,7 @@ class ElectronLocalDataService implements LocalDataService {
   getDayRows(year: number, month: number) { return ipc.getDayRows(year, month) }
   isCalendarBlock(blockId: string) { return ipc.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return ipc.getBlockAncestors(blockId) }
+  getNodesInside(nodeId: string) { return ipc.getNodesInside(nodeId) }
   getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }
   openGraph() { return ipc.openGraph() }
   graphNames(slots: readonly number[]) { return ipc.graphNames(slots) }
