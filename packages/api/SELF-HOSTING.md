@@ -130,7 +130,7 @@ docker compose start instance
 
 Stop the instance and put each copy back in the data folder under its own name, `instance.db` or `relay.db`. Remove any file beside it with the same name and `-wal` or `-shm` at its end, and make sure the container's user (`node`, id 1000) can write the files. Then start the instance.
 
-Go back to a copy of `relay.db` only when the file itself is lost or damaged. Each app remembers how far into a shared node's changes it has read, and the relay counts on from where the copy ends. An app that had read further than the copy can therefore miss the changes people make after the restore, and nothing tells them. The copy also knows nothing of a removal made after it, so the relay lets that person follow the shared node again.
+You can go back to an older copy of `relay.db`. The apps of the people who share a node notice it when they next connect, and send the relay what the copy lacks: changes, people added or removed, and nodes that stopped being shared. Until the app of someone who knew of a removal has connected again, the relay lets the removed person follow that node. A change comes back only from a computer that has it, so a copy of the file as it was just before you restored is worth keeping until people have been back.
 
 ## Updating
 

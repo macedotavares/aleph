@@ -25,11 +25,14 @@ import {
   answerFor,
   controlsAfter,
   endingsFor,
+  isAhead,
   knock,
   knocksOf,
+  lastOf,
   mayFollow,
   openRoom,
   ownerWrapsFor,
+  putBack,
   putControl,
   putOwnerWrap,
   putRecord,
@@ -43,8 +46,9 @@ import {
   type Refusal,
   type RoomContext,
   type Ruled,
+  type TakenBack,
 } from './rooms.js'
-import type { StoredRecord } from './store.js'
+import type { RoomRow, StoredRecord } from './store.js'
 
 /** Where a session's messages go: its socket, as the server wraps it. */
 export interface Line {
@@ -88,8 +92,8 @@ type Whole = Exclude<RelayClientMessage, RelayPart>
 type Message<T extends RelayClientMessage['type']> = Extract<RelayClientMessage, { type: T }>
 type Handler<T extends RelayClientMessage['type']> = (session: Session, caller: Caller, message: Message<T>) => void
 
-/** The other sessions that follow `room`, optionally only those `which` picks. */
-function followers(hub: Hub, room: PublicKeyHex, except: Session, which: (session: Session) => boolean = () => true): Session[] {
+/** The sessions that follow `room` but `except`, optionally only those `which` picks. */
+function followers(hub: Hub, room: PublicKeyHex, except?: Session, which: (session: Session) => boolean = () => true): Session[] {
   return [...hub.sessions()].filter((session) => session !== except && session.follows.has(room) && which(session))
 }
 
@@ -118,24 +122,32 @@ function askForWraps(hub: Hub, room: PublicKeyHex): void {
 
 /**
  * Sends a following device what it lacks: the control documents after its last, then `caught-up`, then the records
- * after its last, from the checkpoint when it lacks what the checkpoint covers (D28). The documents go in the order
+ * after its last, with the checkpoint when it hasn't heard that one (D28). The documents go in the order
  * they were stored, so someone removed and named again is sent the removal first: `caught-up` says the log is whole,
- * and it is said when there was nothing to replay too, since a member judges their place only after it.
+ * and it is said when there was nothing to replay too, since a member judges their place only after it. A device ahead
+ * of this relay, which was put back to an older copy, is told so and sent the room from its start.
  */
-function catchUp(hub: Hub, session: Session, message: Message<'follow'>): void {
-  const { room } = message
+function catchUp(hub: Hub, session: Session, heard: Message<'follow'>, row: RoomRow): void {
+  const { room } = heard
+  const ahead = isAhead(hub.ctx, row, heard)
+  const message = ahead ? { control: 0, record: 0 } : heard
   const send = (out: RelayServerMessage): void => {
     hub.deliver(session.line, out)
   }
+  if (ahead) {
+    if (!hub.ctx.wentBack.has(room)) hub.log(`A device of room ${room.slice(0, 8)} is ahead of this relay, which was put back to an older copy.`)
+    hub.ctx.wentBack.add(room)
+    send({ type: 'went-back', room })
+  }
   for (const control of controlsAfter(hub.ctx, room, message.control)) send({ type: 'control', room, ...control } as RelayServerMessage)
-  send({ type: 'caught-up', room })
+  send({ type: 'caught-up', room, ...lastOf(hub.ctx, row) })
   const checkpoint = hub.ctx.store.checkpoint(room)
-  const fromCheckpoint = checkpoint !== undefined && message.record < checkpoint.covers
-  const tail = hub.ctx.store.records(room, fromCheckpoint ? checkpoint.covers : message.record)
+  const fromCheckpoint = checkpoint !== undefined && message.record < checkpoint.n
+  const tail = hub.ctx.store.records(room, fromCheckpoint ? Math.max(checkpoint.covers, message.record) : message.record)
   const pending: Array<StoredRecord & { covers?: number }> = fromCheckpoint ? [...tail, checkpoint].sort((a, b) => a.n - b.n) : tail
   for (const record of pending) {
     const covers = record.covers === undefined ? {} : { covers: record.covers }
-    send({ type: 'record', room, n: record.n, ...recordOut(record), ...covers })
+    send({ type: 'record', room, n: record.n, mark: record.mark, ...recordOut(record), ...covers })
   }
 }
 
@@ -160,14 +172,47 @@ function tellGranted(hub: Hub, person: PublicKeyHex, room: PublicKeyHex): void {
   }
 }
 
+/** Tells of a document the log just took: each of `to` is sent it, and a person it wraps the key for hears where they were named. */
+function passOn(hub: Hub, room: PublicKeyHex, put: TakenBack, to: readonly Session[]): void {
+  const { n, mark, records, control, purpose } = put
+  for (const other of to) hub.deliver(other.line, { type: 'control', room, n, mark, records, control })
+  if (purpose === 'wrap' && (control as KeyWrap).wrap.kind === 'person') tellGranted(hub, (control as KeyWrap).wrap.to, room)
+}
+
+/** What a new document changes for who is connected: a former member follows no more, and a key some lack is asked for. */
+function settle(hub: Hub, room: PublicKeyHex, taken: ReadonlyArray<Pick<TakenBack, 'purpose'>>): void {
+  if (taken.some(({ purpose }) => purpose === 'member-removal' || purpose === 'member-leave')) dropFormerMembers(hub, room)
+  if (taken.length > 0) askForWraps(hub, room)
+}
+
+/** Answers a follow the room refuses, after what the one who asks may hear of it. */
+function turnDown(hub: Hub, session: Session, caller: Caller, m: Message<'follow'>, allowed: Refusal): void {
+  // Someone who was a member hears what ended it, as it was signed, before the refusal.
+  // A device ahead of this relay hears them from the start: its numbers are another store's.
+  const row = hub.ctx.store.room(m.room)
+  const ahead = row !== undefined && isAhead(hub.ctx, row, m)
+  if (ahead) hub.deliver(session.line, { type: 'went-back', room: m.room })
+  if (allowed.code === 'not-allowed')
+    for (const control of endingsFor(hub.ctx, m.room, caller.person, ahead ? 0 : m.control))
+      hub.deliver(session.line, { type: 'control', room: m.room, ...control } as RelayServerMessage)
+  hub.deliver(session.line, { type: 'error', code: allowed.code, message: allowed.message, room: m.room })
+  // A person the owner turned away hears why, however long after the answer they ask again.
+  const answered = allowed.code === 'not-allowed' ? answerFor(hub.ctx, m.room, caller.person) : undefined
+  if (answered !== undefined) hub.deliver(session.line, { type: 'turned-away', room: m.room, answer: answered.answer })
+}
+
 function makeHandlers(hub: Hub) {
   const { ctx } = hub
   const fail = (session: Session, refusal: Refusal, extra: { id?: number; room?: PublicKeyHex }): void => {
     hub.deliver(session.line, { type: 'error', code: refusal.code, message: refusal.message, ...extra })
   }
-  /** Answers a request with its `ack` and the number stored, or with its refusal, and says whether it was stored. */
-  const answer = <T extends { n: number }>(session: Session, m: { id: number; room: PublicKeyHex }, ruled: Ruled<T>): ruled is { ok: true } & T => {
-    if (ruled.ok) hub.deliver(session.line, { type: 'ack', id: m.id, room: m.room, n: ruled.n })
+  /** Answers a request with its `ack`, the number stored and its mark, or with its refusal, and says whether it was stored. */
+  const answer = <T extends { n: number; mark?: string | null }>(
+    session: Session,
+    m: { id: number; room: PublicKeyHex },
+    ruled: Ruled<T>,
+  ): ruled is { ok: true } & T => {
+    if (ruled.ok) hub.deliver(session.line, { type: 'ack', id: m.id, room: m.room, n: ruled.n, mark: ruled.mark ?? null })
     else fail(session, ruled, { id: m.id, room: m.room })
     return ruled.ok
   }
@@ -178,17 +223,10 @@ function makeHandlers(hub: Hub) {
     follow(session, caller, m) {
       const allowed = mayFollow(ctx, caller, m.room)
       if (!allowed.ok) {
-        // Someone who was a member hears what ended it, as it was signed, before the refusal.
-        if (allowed.code === 'not-allowed')
-          for (const control of endingsFor(ctx, m.room, caller.person, m.control))
-            hub.deliver(session.line, { type: 'control', room: m.room, ...control } as RelayServerMessage)
-        fail(session, allowed, { room: m.room })
-        // A person the owner turned away hears why, however long after the answer they ask again.
-        const answered = allowed.code === 'not-allowed' ? answerFor(ctx, m.room, caller.person) : undefined
-        if (answered !== undefined) hub.deliver(session.line, { type: 'turned-away', room: m.room, answer: answered.answer })
+        turnDown(hub, session, caller, m, allowed)
         return
       }
-      catchUp(hub, session, m)
+      catchUp(hub, session, m, allowed.row)
       session.follows.add(m.room)
       if (caller.person === allowed.row.owner) for (const held of knocksOf(ctx, m.room)) hub.deliver(session.line, { type: 'knock', room: m.room, ...held })
       for (const wrap of ownerWrapsFor(ctx, caller, m.room)) hub.deliver(session.line, { type: 'owner-wrap', room: m.room, wrap })
@@ -198,20 +236,20 @@ function makeHandlers(hub: Hub) {
       const put = putControl(ctx, caller, m.room, m.control)
       // One the log held already went to the room's followers as it was stored.
       if (!answer(session, m, put) || put.again) return
-      const out: RelayServerMessage = { type: 'control', room: m.room, n: put.n, records: put.records, control: m.control }
-      for (const other of followers(hub, m.room, session)) hub.deliver(other.line, out)
-      if (put.purpose === 'wrap') {
-        const { wrap } = m.control as KeyWrap
-        if (wrap.kind === 'person') tellGranted(hub, wrap.to, m.room)
-      }
-      if (put.purpose === 'member-removal' || put.purpose === 'member-leave') dropFormerMembers(hub, m.room)
-      askForWraps(hub, m.room)
+      passOn(hub, m.room, { ...put, control: m.control }, followers(hub, m.room, session))
+      settle(hub, m.room, [put])
+    },
+    'put-back'(session, caller, m) {
+      const put = putBack(ctx, caller, m.room, m.controls)
+      // The one who brought them hears them too, before the answer: each has a place in the log it must know.
+      if (put.ok) for (const taken of put.taken) passOn(hub, m.room, taken, followers(hub, m.room))
+      if (answer(session, m, put)) settle(hub, m.room, put.taken)
     },
     'put-record'(session, caller, m) {
       const put = putRecord(ctx, caller, m)
       if (!answer(session, m, put)) return
       const covers = m.covers === undefined ? {} : { covers: m.covers }
-      const out: RelayServerMessage = { type: 'record', room: m.room, n: put.n, envelope: m.envelope, bytes: m.bytes, ...covers }
+      const out: RelayServerMessage = { type: 'record', room: m.room, n: put.n, mark: put.mark, envelope: m.envelope, bytes: m.bytes, ...covers }
       for (const other of followers(hub, m.room, session)) hub.deliver(other.line, out)
     },
     presence(session, caller, m) {

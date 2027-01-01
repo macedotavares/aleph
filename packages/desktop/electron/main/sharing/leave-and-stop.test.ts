@@ -21,9 +21,9 @@ import { HELD_STOP_MS } from './held-stop.js'
 import { nodeDir } from './node-store.js'
 import { copyIdOf } from './kept-copy-id.js'
 import type { Wait } from './relay-client.js'
-import { controlsOf, heldAs, keptCopyOf, live, membersOf, person as personOf, purposesOf as purposes, trio, type Scene } from './test-endings.js'
+import { controlsOf, heldAs, keptCopyOf, live, membersOf, person as personOf, purposesOf as purposes, startedAgain, trio, type Scene } from './test-endings.js'
 import { acceptRequest, readInbox, requestAt, testInstance } from './test-instance.js'
-import { FERRY, MAPS, PACK, TRIP, member, quickWait, removeRoots, until, type Member } from './test-support.js'
+import { FERRY, MAPS, PACK, TRIP, quickWait, removeRoots, until, type Member } from './test-support.js'
 
 let scene: Scene
 
@@ -45,17 +45,6 @@ const keeps = (one: Member): boolean => keptCopyOf(one) !== null
 const inTrash = (one: Member, id: string): boolean => one.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
 const sharedRows = (one: Member): string[] => one.db.prepare('SELECT block_id FROM shared_blocks ORDER BY block_id').pluck().all() as string[]
 const manifestOf = (one: Member): string => join(one.folder, '.aleph', 'shared', `${TRIP}.json`)
-
-/** The same computer started again over its workspace, in place of `one`. */
-async function startedAgain(one: Member): Promise<Member> {
-  const workspace = { root: one.root, folder: one.folder, indexDir: one.indexDir, db: one.db, ctx: one.ctx }
-  await one.service.stop()
-  scene.members.splice(scene.members.indexOf(one), 1)
-  const again = member({ actor: one.actor, relay: scene.relay.address, text: '', clock: () => Date.now(), roots: scene.roots, workspace })
-  scene.members.push(again)
-  await again.service.settle()
-  return again
-}
 
 describe('Bea leaves the trip plan', () => {
   it('keeps a copy of her own, tells the room with a leave her computer signed, and Ana’s Aleph starts a new key', async () => {
@@ -97,7 +86,7 @@ describe('Bea leaves the trip plan', () => {
     expect(keeps(b)).toBe(true)
     expect(membersOf(a)).toBe(3)
     b.online()
-    const b2 = await startedAgain(b)
+    const b2 = await startedAgain(scene, b)
     await until('Ana reads that Bea left', () => membersOf(a) === 2)
     expect(keeps(b2)).toBe(true)
     await until('Bea’s computer has nothing left to send', async () => (await b2.service.owed()) === 0)
@@ -129,11 +118,11 @@ describe('Bea leaves the trip plan', () => {
     expect(b.text(ferry)).toBe('Book the ferry')
     // The relay turns a follow of hers away, and her computer, started again, says nothing more.
     const line = await connect(scene.relay, beaLaptop)
-    line.send({ type: 'follow', room, control: 0, record: 0 })
+    line.send({ type: 'follow', room, control: 0, record: 0, marks: { control: null, record: null } })
     const heard = await line.drain()
     line.close()
     expect(heard.at(-1)).toMatchObject({ type: 'error', code: 'not-allowed', room })
-    const b2 = await startedAgain(b)
+    const b2 = await startedAgain(scene, b)
     await until('Bea’s computer is at rest', async () => (await b2.service.owed()) === 0)
     expect(keeps(b2)).toBe(true)
     expect(b2.text(ferry)).toBe('Book the ferry')
@@ -224,7 +213,7 @@ describe('Ana stops sharing the trip plan', () => {
     expect(heldAs(a)).toBeNull()
     expect(await a.service.owed()).toBe(waiting + 2)
     a.online()
-    const a2 = await startedAgain(a)
+    const a2 = await startedAgain(scene, a)
     await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
     await until('Ana’s computer has nothing left to send', async () => (await a2.service.owed()) === 0)
     expect(a2.service.peek(TRIP)).toBeNull()
@@ -298,7 +287,7 @@ describe('Ana deletes the trip plan she shares', () => {
     cut.mockRestore()
     expect(heldAs(a)).not.toBeNull()
     expect(inTrash(a, TRIP)).toBe(false)
-    const a2 = await startedAgain(a)
+    const a2 = await startedAgain(scene, a)
     expect(heldAs(a2)).toBeNull()
     expect(inTrash(a2, TRIP)).toBe(true)
     expect(a2.service.peek(TRIP)).toBeNull()
@@ -306,7 +295,7 @@ describe('Ana deletes the trip plan she shares', () => {
     await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
     await until('Ana’s computer has nothing left to send or to finish', async () => (await a2.service.owed()) === 0)
     // And the start after that finds nothing to do.
-    const a3 = await startedAgain(a2)
+    const a3 = await startedAgain(scene, a2)
     expect(inTrash(a3, TRIP)).toBe(true)
     expect(a3.service.peek(TRIP)).toBeNull()
   }, 30_000)
@@ -396,7 +385,7 @@ describe('Ana’s stop waits for its Undo notice to close (#2361)', () => {
     expect(existsSync(nodeDir(a.indexDir, TRIP))).toBe(false)
     // Nothing is begun as the line closes, so nothing can reach the relay twice.
     expect(removalsIn(room)).toBe(0)
-    const a2 = await startedAgain(a)
+    const a2 = await startedAgain(scene, a)
     await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
     expect(removalsIn(room)).toBe(2)
     expect(inTrash(a2, TRIP)).toBe(true)
@@ -417,7 +406,7 @@ describe('Ana’s stop waits for its Undo notice to close (#2361)', () => {
     await aMoment()
     expect(removalsIn(room)).toBe(0)
     expect(live(b)).toBe(beas)
-    const a2 = await startedAgain(a)
+    const a2 = await startedAgain(scene, a)
     expect(existsSync(nodeDir(a2.indexDir, TRIP))).toBe(false)
     expect(a2.service.peek(TRIP)).toBeNull()
     expect(heldAs(a2)).toBeNull()

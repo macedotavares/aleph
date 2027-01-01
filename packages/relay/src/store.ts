@@ -4,6 +4,7 @@
 // inside `transaction`. A row's counts and bytes move in the statement that writes it, so
 // what a room holds is never out of step with its tables.
 
+import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
@@ -27,8 +28,13 @@ export interface RoomRow {
   bytes: number
 }
 
-interface StoredControl {
+/** Where a write landed: the number it took, and the mark drawn for it. */
+export interface Stored {
   n: number
+  mark: string
+}
+
+interface StoredControl extends Stored {
   /** The room's last record when the document was stored. */
   records: number
   document: Uint8Array
@@ -43,12 +49,12 @@ interface NewRecord {
   sealed: Uint8Array
 }
 
-export interface StoredRecord extends NewRecord {
-  n: number
-}
+export interface StoredRecord extends NewRecord, Stored {}
 
 interface StoredCheckpoint extends StoredRecord {
   covers: number
+  /** The mark of the last record it covers; null where it covers none, or that record went before marks were kept. */
+  covers_mark: string | null
 }
 
 interface StoredKnock {
@@ -63,6 +69,9 @@ interface WrapNote {
   recipient: PublicKeyHex
   kind: 'person' | 'device'
 }
+
+/** A mark for what is being stored: 16 random bytes, so a store put back to an older copy never draws the one it lost. */
+const newMark = (): string => randomBytes(16).toString('hex')
 
 /**
  * A statement's rows, typed as nothing, so that the caller names the row its columns make.
@@ -99,12 +108,14 @@ function openLocked(file: string): DatabaseSync {
 function roomStatements(db: DatabaseSync) {
   const read = db.prepare('SELECT room, owner, node, controls, records, knocks, bytes FROM rooms WHERE room = ?')
   const ownedBy = db.prepare('SELECT count(*) AS rooms FROM rooms WHERE owner = ?')
+  const owned = db.prepare('SELECT room, owner, node, controls, records, knocks, bytes FROM rooms WHERE owner = ? ORDER BY room')
   const add = db.prepare('INSERT INTO rooms (room, owner, node, opened_at) VALUES (?, ?, ?, ?)')
   const wrappedFor = db.prepare("SELECT DISTINCT room FROM wraps WHERE recipient = ? AND kind = 'person' ORDER BY room")
   return {
     room: (room: string) => read.get(room) as RoomRow | undefined,
     /** The rooms that hold a wrap for the key of `person`: every room they were ever named in. */
     roomsWrappedFor: (person: string) => (rowsOf(wrappedFor, person) as Array<{ room: string }>).map((row) => row.room),
+    roomsOwnedBy: (owner: string) => rowsOf(owned, owner) as RoomRow[],
     roomsOf: (owner: string) => Number(ownedBy.get(owner)?.['rooms']),
     addRoom(room: string, owner: string, node: string, at: string): void {
       add.run(room, owner, node, at)
@@ -113,39 +124,47 @@ function roomStatements(db: DatabaseSync) {
 }
 
 function controlStatements(db: DatabaseSync) {
-  const after = db.prepare('SELECT n, records, document FROM control WHERE room = ? AND n > ? ORDER BY n')
-  const add = db.prepare('INSERT INTO control (room, n, records, document, received_at) SELECT room, controls + 1, records, ?2, ?3 FROM rooms WHERE room = ?1')
-  const same = db.prepare('SELECT n, records FROM control WHERE room = ? AND document = ?')
+  const after = db.prepare('SELECT n, mark, records, document FROM control WHERE room = ? AND n > ? ORDER BY n')
+  const add = db.prepare(
+    'INSERT INTO control (room, n, records, document, received_at, mark) SELECT room, controls + 1, records, ?2, ?3, ?4 FROM rooms WHERE room = ?1',
+  )
+  const same = db.prepare('SELECT n, mark, records FROM control WHERE room = ? AND document = ?')
   const count = db.prepare('UPDATE rooms SET controls = controls + 1, bytes = bytes + ?2 WHERE room = ?1 RETURNING controls')
   const addWrap = db.prepare('INSERT INTO wraps (room, epoch, recipient, kind, n) VALUES (?, ?, ?, ?, ?) ON CONFLICT (room, epoch, recipient) DO NOTHING')
+  const marked = db.prepare('SELECT mark FROM control WHERE room = ? AND n = ?')
   const wrapped = db.prepare('SELECT 1 FROM wraps WHERE room = ? AND epoch = ? AND recipient = ?')
   return {
     controls: (room: string, from: number) => rowsOf(after, room, from) as StoredControl[],
     /** Where the room's log holds this very document, byte for byte; undefined where it doesn't. */
-    controlHeld: (room: string, document: Uint8Array) => same.get(room, document) as { n: number; records: number } | undefined,
-    /** Stores a control document as the room's next, with its wrap's note, and answers its number. */
-    putControl(room: string, document: Uint8Array, at: string, wrap?: WrapNote): number {
-      add.run(room, document, at)
+    controlHeld: (room: string, document: Uint8Array) => same.get(room, document) as (Stored & { records: number }) | undefined,
+    /** The mark of the room's control document `n`; undefined where the log holds no such number. */
+    controlMark: (room: string, n: number) => marked.get(room, n)?.['mark'] as string | undefined,
+    /** Stores a control document as the room's next, with its wrap's note, and answers where it stands. */
+    putControl(room: string, document: Uint8Array, at: string, wrap?: WrapNote): Stored {
+      const mark = newMark()
+      add.run(room, document, at, mark)
       const n = Number(count.get(room, document.length)?.['controls'])
       if (wrap !== undefined) addWrap.run(room, wrap.epoch, wrap.recipient, wrap.kind, n)
-      return n
+      return { n, mark }
     },
     hasWrap: (room: string, epoch: number, recipient: string) => wrapped.get(room, epoch, recipient) !== undefined,
   }
 }
 
 function recordStatements(db: DatabaseSync) {
-  const columns = 'n, author, device, epoch, envelope, sealed'
+  const columns = 'n, mark, author, device, epoch, envelope, sealed'
   const after = db.prepare(`SELECT ${columns} FROM records WHERE room = ? AND n > ? ORDER BY n`)
   const next = db.prepare('UPDATE rooms SET records = records + 1, bytes = bytes + ?2 WHERE room = ?1 RETURNING records')
-  const add = db.prepare(`INSERT INTO records (room, ${columns}, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-  const readCheckpoint = db.prepare(`SELECT ${columns}, covers FROM checkpoints WHERE room = ?`)
+  const add = db.prepare(`INSERT INTO records (room, ${columns}, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+  const marked = db.prepare('SELECT mark FROM records WHERE room = ? AND n = ?')
+  const readCheckpoint = db.prepare(`SELECT ${columns}, covers, covers_mark FROM checkpoints WHERE room = ?`)
   const covered = db.prepare('SELECT coalesce(sum(length(envelope) + length(sealed)), 0) AS bytes FROM records WHERE room = ? AND n <= ?')
   const drop = db.prepare('DELETE FROM records WHERE room = ? AND n <= ?')
   const replace = db.prepare(
-    `INSERT INTO checkpoints (room, ${columns}, covers, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (room) DO UPDATE SET n = excluded.n, author = excluded.author, device = excluded.device, epoch = excluded.epoch,
-       envelope = excluded.envelope, sealed = excluded.sealed, covers = excluded.covers, received_at = excluded.received_at`,
+    `INSERT INTO checkpoints (room, ${columns}, covers, covers_mark, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (room) DO UPDATE SET n = excluded.n, mark = excluded.mark, author = excluded.author, device = excluded.device, epoch = excluded.epoch,
+       envelope = excluded.envelope, sealed = excluded.sealed, covers = excluded.covers,
+       covers_mark = excluded.covers_mark, received_at = excluded.received_at`,
   )
   const lessBytes = db.prepare('UPDATE rooms SET bytes = bytes - ? WHERE room = ?')
   const sizeOf = (record: NewRecord): number => record.envelope.length + record.sealed.length
@@ -155,24 +174,35 @@ function recordStatements(db: DatabaseSync) {
     const old = checkpoint(room)
     return Number(covered.get(room, covers)?.['bytes']) + (old === undefined ? 0 : sizeOf(old))
   }
+  /** The mark of record `n` where the room still knows it: a record it holds, its checkpoint, or the last record that checkpoint covers. */
+  const recordMark = (room: string, n: number): string | null => {
+    const held = checkpoint(room)
+    if (held?.n === n) return held.mark
+    if (held?.covers === n) return held.covers_mark
+    return (marked.get(room, n)?.['mark'] as string | undefined) ?? null
+  }
   return {
+    recordMark,
     records: (room: string, from: number) => rowsOf(after, room, from) as StoredRecord[],
     checkpoint,
     bytesFreedBy,
-    /** Stores a record as the room's next, and answers its number. */
-    putRecord(room: string, record: NewRecord, at: string): number {
+    /** Stores a record as the room's next, and answers where it stands. */
+    putRecord(room: string, record: NewRecord, at: string): Stored {
+      const mark = newMark()
       const n = Number(next.get(room, sizeOf(record))?.['records'])
-      add.run(room, n, record.author, record.device, record.epoch, record.envelope, record.sealed, at)
-      return n
+      add.run(room, n, mark, record.author, record.device, record.epoch, record.envelope, record.sealed, at)
+      return { n, mark }
     },
-    /** Stores a checkpoint as the room's next record, in place of the one before, drops the records it covers, and answers its number (D28). */
-    putCheckpoint(room: string, record: NewRecord, covers: number, at: string): number {
+    /** Stores a checkpoint as the room's next record, in place of the one before, drops the records it covers, and answers where it stands (D28). */
+    putCheckpoint(room: string, record: NewRecord, covers: number, at: string): Stored {
+      const mark = newMark()
+      const coversMark = recordMark(room, covers)
       const freed = bytesFreedBy(room, covers)
       const n = Number(next.get(room, sizeOf(record))?.['records'])
       drop.run(room, covers)
-      replace.run(room, n, record.author, record.device, record.epoch, record.envelope, record.sealed, covers, at)
+      replace.run(room, n, mark, record.author, record.device, record.epoch, record.envelope, record.sealed, covers, coversMark, at)
       lessBytes.run(freed, room)
-      return n
+      return { n, mark }
     },
   }
 }

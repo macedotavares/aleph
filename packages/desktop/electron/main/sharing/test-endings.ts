@@ -63,6 +63,17 @@ export async function trio(scene: Scene, options: Partial<MemberOptions> = {}): 
   return { a, b, c }
 }
 
+/** The same computer started again over its workspace, in place of `one`. */
+export async function startedAgain(scene: Scene, one: Member): Promise<Member> {
+  const workspace = { root: one.root, folder: one.folder, indexDir: one.indexDir, db: one.db, ctx: one.ctx }
+  await one.service.stop()
+  scene.members.splice(scene.members.indexOf(one), 1)
+  const again = member({ actor: one.actor, relay: scene.relay.address, text: '', clock: () => Date.now(), roots: scene.roots, workspace })
+  scene.members.push(again)
+  await again.service.settle()
+  return again
+}
+
 /** The live node a member's service holds of the trip plan. */
 export function live(one: Member): LiveNode {
   const node = one.service.peek(TRIP)

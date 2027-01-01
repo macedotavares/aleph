@@ -24,14 +24,15 @@ import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.js'
 import { stayOf } from './kept-copy-id.js'
 import { setSharedNode } from './manifest.js'
-import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
+import { afterRefusal, beginMend, checkpointLacks, countSpans, dropLostEpoch, knownControls } from './mend.js'
+import { writeNodeKeys, writeNodeState, type HeardControl, type NodeKeys, type NodeState } from './node-store.js'
 import type { Place } from './place.js'
 import { Projection } from './projection.js'
 import { Rows } from './translate.js'
 import { CheckpointAway } from './checkpoint-away.js'
 import { KeptSeed } from './seed-cut.js'
 import { UnsentChanges } from './unsent.js'
-import type { RelayClient, RelayEvent, Wait } from './relay-client.js'
+import { NOTHING_HEARD, type RelayClient, type Heard, type RelayEvent, type Wait } from './relay-client.js'
 import type { SharedDocument } from './shared-document.js'
 import type { Touched } from './touched.js'
 
@@ -78,9 +79,11 @@ export interface NodeHost {
   bigFrom: number
 }
 
-/** A record as it waits for its turn: the relay's number, the envelope, the sealed bytes. */
+/** A record as it waits for its turn: the relay's number and mark, the envelope, the sealed bytes, and for a checkpoint the last record it covers. */
 interface HeldRecord {
   n: number
+  mark: string
+  covers?: number
   envelope: unknown
   sealed: Uint8Array
 }
@@ -89,6 +92,8 @@ const STATE_WAIT_MS = 1000
 
 export class LiveNode {
   readonly rosters = new Rosters()
+  /** Those of the log it knows while it mends, with what it held before (`mend.ts`). */
+  private readonly known = new Rosters()
   readonly windows = new Set<number>()
   readonly projection: Projection
   /** The node's rows kept in step between the index and the document (`translate.ts`). */
@@ -117,6 +122,16 @@ export class LiveNode {
    * signs an accept (`accepted.ts`) or answers an invitation (`inbox.ts`).
    */
   place: Place | null = null
+  /** How the documents the relay lost went back on the line that stands, while the node mends (`mend.ts`): null until they did. */
+  logBack: 'taken' | 'refused' | null = null
+  /** The room's last record as the relay named it with `caught-up`, on the line that stands: null before it did. */
+  upTo: number | null = null
+  /** The relay refused this computer's follow on the line that stands. */
+  turnedDown = false
+  /** The room was asked for from its start on a line that follows it already: what arrives before its first document was sent before the relay read that. */
+  private rereading = false
+  /** The line on which a refused follow was last answered with what the relay may have lost. */
+  private refusedOn = -1
   /** The lines this node's room was followed on, counted, so a `caught-up` said on a line that dropped counts for nothing. */
   private lineNo = 0
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
@@ -234,7 +249,28 @@ export class LiveNode {
 
   /** The room's roster after every control document heard, or null before its open is. */
   roster(): Roster | null {
-    return this.rosters.now(this.state.room, this.state.controls, this.host.removals())
+    return this.book.now(this.state.room, this.log, this.host.removals())
+  }
+
+  /** The roster with the documents this computer signed that still wait for the relay (`Rosters.said`): what its person last said. */
+  said(): Roster | null {
+    return this.book.said(this.state.room, this.log, this.state.pending, this.host.removals())
+  }
+
+  /** The rosters of the log this computer knows: a book of their own while it mends, since `rosters` holds those of the log heard. */
+  private get book(): Rosters {
+    return this.state.mending === undefined ? this.rosters : this.known
+  }
+
+  /** Every roster worked out is forgotten: the log was set aside, or changed otherwise than by a document more. */
+  forgetRosters(): void {
+    this.rosters.clear()
+    this.known.clear()
+  }
+
+  /** The room's log as this computer knows it, with what it set aside while the node mends (`mend.ts`). */
+  get log(): readonly HeardControl[] {
+    return knownControls(this.state)
   }
 
   /** The epoch the room is in and its content key, when this person edits, the log that says so is whole and this computer holds the key. */
@@ -248,7 +284,7 @@ export class LiveNode {
   /** Follows the room where the relay holds it, and sends what waits. */
   start(): void {
     const client = this.host.client(this.state.relay)
-    if (this.state.opened) client.follow(this.state.room, () => this.state.heard)
+    if (this.state.opened) this.follow()
     client.start()
     // What a quit or a crash left unsent counts as one change, from now.
     this.unsent.note(Object.keys(this.state.own), this.document.counters(), this.state.own)
@@ -257,11 +293,55 @@ export class LiveNode {
     this.host.pump(this)
   }
 
+  /** Follows the room from what this computer holds of it, now and at every line after this one. */
+  follow(): void {
+    const { state } = this
+    const from = (): Heard => ({ ...state.heard, marks: state.marks ?? NOTHING_HEARD.marks })
+    this.host.client(state.relay).follow(state.room, from, () => this.settleLine())
+  }
+
+  /** What the lines before this one brought taken in. The records that wait for a key are let go: the relay sends them again after the last one taken. */
+  private settleLine(): Promise<void> {
+    return this.enqueue(() => {
+      this.held.length = 0
+      this.seen = this.state.heard.record
+      this.rereading = false
+    })
+  }
+
+  /** What was heard of the room was set aside (`beginMend`): nothing of it waits or counts any more. */
+  startOver(): void {
+    this.held.length = 0
+    this.forgetRosters()
+    this.caughtUp = false
+    this.place = null
+    this.logBack = null
+    this.upTo = null
+    this.checkpointRefused = false
+  }
+
+  /** Whether this is the first refusal of a follow on the line that stands. */
+  firstRefusal(): boolean {
+    if (this.refusedOn === this.lineNo) return false
+    this.refusedOn = this.lineNo
+    return true
+  }
+
+  /** The relay names this person in the room again after it refused the follow: another computer brought back what it had lost. */
+  named(): void {
+    if (!this.turnedDown) return
+    this.turnedDown = false
+    this.follow()
+  }
+
   /** The line to the relay came up, and the room is followed again on it: the log counts as whole once the relay says so there. */
   lineUp(): void {
     this.lineNo += 1
     this.caughtUp = false
     this.place = null
+    this.logBack = null
+    this.upTo = null
+    this.turnedDown = false
   }
 
   /** Whether the line to the relay is up, the log on it is whole, and this computer holds its stay there (R6 of docs/plans/accepted-stay.md). */
@@ -272,28 +352,57 @@ export class LiveNode {
   /** A message of this room from its relay. */
   hear(event: RelayEvent): void {
     if (event.type === 'record') this.seen = Math.max(this.seen, event.n)
+    else if (event.type === 'went-back') this.seen = 0
     const line = this.lineNo
     void this.enqueue(() => this.take(event, line))
   }
 
   private async take(event: RelayEvent, line: number): Promise<void> {
+    if (this.rereading && (event.type === 'control' || event.type === 'caught-up' || event.type === 'record')) {
+      if (event.type !== 'control' || event.n !== 1) return
+      this.rereading = false
+    }
     if (event.type === 'control') await this.takeControl(event)
-    else if (event.type === 'caught-up') await this.takeCaughtUp(line)
+    else if (event.type === 'went-back') this.takeWentBack()
+    else if (event.type === 'caught-up') await this.takeCaughtUp(event, line)
     else if (event.type === 'record') await this.takeRecord(event)
-    else if (event.type === 'error') {
-      this.host.note('relay', event.code)
-      // A follow the relay refused: what it handed over before says whether this person was taken out.
-      if (event.code === 'not-allowed') await this.host.stand(this, true)
-    } else await this.host.duty(this, event)
+    else if (event.type === 'error') await this.takeError(event.code)
+    else await this.host.duty(this, event)
+  }
+
+  /** The relay was put back to an older copy, and sends the room from its start after this. */
+  private takeWentBack(): void {
+    this.rereading = false
+    beginMend(this)
+  }
+
+  /** A refusal of something this computer asked with no number: its follow, or presence. */
+  private async takeError(code: string): Promise<void> {
+    this.host.note('relay', code)
+    // A follow the relay refused: what it handed over before says whether this person was taken out.
+    if (code === 'not-allowed') await this.host.stand(this, true)
+    if (code !== 'not-allowed' && code !== 'unknown-room') return
+    this.turnedDown = true
+    // Off the node's line, which typing goes through, since it waits for the relay.
+    void afterRefusal(this, code).catch((error: unknown) => {
+      this.host.note('put-back', error instanceof Error ? error.name : 'failed')
+    })
   }
 
   /**
    * The relay said on the line `line` that it sent every control document it holds: this person's place is judged
    * (`standing.ts`), and what it decides goes.
    */
-  private async takeCaughtUp(line: number): Promise<void> {
+  private async takeCaughtUp(event: Extract<RelayEvent, { type: 'caught-up' }>, line: number): Promise<void> {
     if (line !== this.lineNo) return
     this.caughtUp = true
+    this.turnedDown = false
+    this.upTo = event.record.n
+    // The relay holds fewer records than it acknowledged of this computer's own: it lost them, though it holds the last one heard.
+    if (event.record.n < (this.state.sent?.n ?? 0)) {
+      this.reread()
+      return
+    }
     this.settleRole()
     this.save()
     await this.host.stand(this, false)
@@ -309,7 +418,8 @@ export class LiveNode {
   private async takeControl(event: Extract<RelayEvent, { type: 'control' }>): Promise<void> {
     const { state } = this
     if (event.n <= state.heard.control) return
-    this.addControl(event.n, event.records, event.control)
+    this.addControl(event, event.records, event.control)
+    await dropLostEpoch(this, event.control)
     const check = controlOf(event.control, state.room, this.host.removals())
     if (!check.ok) this.host.note('control', check.reason)
     else if (check.purpose === 'wrap') await this.takeWrap(event.control as KeyWrap, check.person)
@@ -325,15 +435,30 @@ export class LiveNode {
    * A control document written into the log at its place in the relay's order. The windows are told: a control can
    * change the members and their roles, which they show, and they ask for nothing themselves.
    */
-  addControl(n: number, records: number, control: NodeState['controls'][number]['control']): void {
+  addControl({ n, mark }: { n: number; mark: string | null }, records: number, control: RoomControl): void {
     const { controls, heard } = this.state
     if (controls.some((held) => held.n === n)) return
     let at = controls.length
     while (at > 0 && (controls[at - 1]?.n ?? 0) > n) at--
     controls.splice(at, 0, { n, records, control })
-    heard.control = Math.max(heard.control, n)
+    if (n > heard.control) {
+      heard.control = n
+      this.keepMark('control', mark)
+    }
     this.state.opened = true
     this.host.emit({ kind: 'changed' })
+  }
+
+  /** The mark of the last control document or record heard, which the next follow shows the relay. */
+  private keepMark(log: 'control' | 'record', mark: string | null): void {
+    this.state.marks = { ...(this.state.marks ?? NOTHING_HEARD.marks), [log]: mark }
+  }
+
+  /** A record number heard, with its mark, when it is the highest. */
+  private heardRecord(n: number, mark: string | null): void {
+    if (n <= this.state.heard.record) return
+    this.state.heard.record = n
+    this.keepMark('record', mark)
   }
 
   /** A wrap a member's device signed: opened when it is for this device or this person, and for an epoch whose key is still missing. */
@@ -352,7 +477,7 @@ export class LiveNode {
   /** The number of the grant that began this person's membership, as the log held here names it (`stayOf`): 0 for the owner, whom no grant adds. */
   stay(): number {
     const holds = (control: RoomControl): boolean => controlOf(control, this.state.room, this.host.removals()).ok
-    return stayOf(this.state.controls, this.host.actor.person, holds) ?? 0
+    return stayOf(this.log, this.host.actor.person, holds) ?? 0
   }
 
   /**
@@ -392,8 +517,20 @@ export class LiveNode {
   }
 
   private async takeRecord(event: Extract<RelayEvent, { type: 'record' }>): Promise<void> {
-    if (event.n <= this.state.heard.record || this.held.some((held) => held.n === event.n)) return
-    this.held.push({ n: event.n, envelope: event.envelope, sealed: new Uint8Array(Buffer.from(event.bytes, 'base64')) })
+    const { heard, sent } = this.state
+    if (event.n <= heard.record || this.held.some((held) => held.n === event.n)) return
+    if (event.n === sent?.n && event.mark !== sent.mark) {
+      // Another record has the number the relay gave one of this computer's: it lost that one.
+      this.reread()
+      return
+    }
+    this.held.push({
+      n: event.n,
+      mark: event.mark,
+      envelope: event.envelope,
+      sealed: new Uint8Array(Buffer.from(event.bytes, 'base64')),
+      ...(event.covers === undefined ? {} : { covers: event.covers }),
+    })
     await this.drain()
     this.host.pump(this)
   }
@@ -424,45 +561,73 @@ export class LiveNode {
 
   /** The waiting records opened and taken into the document, in order, up to the first whose key is still missing: whether any was. */
   private openHeld(): boolean {
-    const { state } = this
     let took = false
     for (let record = this.held[0]; record !== undefined; record = this.held[0]) {
-      const roster = this.rosters.at(state.room, state.controls, record.n, this.host.removals())
-      const opened = checkAndOpen(
-        record,
-        { room: state.room, controls: state.controls, keys: this.keys.epochs, peers: state.peers },
-        roster,
-        this.host.removals(),
-      )
-      if (!opened.ok && (opened.reason === 'no-key' || opened.reason === 'no-roster')) break
+      const opened = this.openOne(record)
+      if (!opened.ok && (opened.reason === 'no-key' || opened.reason === 'no-roster')) {
+        if (this.passCovered(record.n)) continue
+        break
+      }
       this.held.shift()
-      if (opened.ok) this.apply(opened, record.sealed.length)
-      else this.host.note('record', opened.reason)
-      state.heard.record = Math.max(state.heard.record, record.n)
+      const lost = opened.ok && this.apply(opened, record)
+      if (!opened.ok) this.host.note('record', opened.reason)
       took = true
+      if (lost) {
+        this.reread()
+        break
+      }
+      this.heardRecord(record.n, record.mark)
     }
     return took
   }
 
-  /** A checked record taken into the document, written toward the index and shown to the windows. */
-  private apply(record: Extract<TakenRecord, { ok: true }>, size: number): void {
+  /** One record through its checks, at its own place in the room's log. */
+  private openOne(record: HeldRecord): TakenRecord {
+    const { room, controls, peers } = this.state
+    const removals = this.host.removals()
+    return checkAndOpen(record, { room, controls, keys: this.keys.epochs, peers }, this.rosters.at(room, controls, record.n, removals), removals)
+  }
+
+  /**
+   * Passes over the waiting records that a checkpoint behind them covers, when it opens: a room heard from its start
+   * holds records from before this person was given a key, which no wrap will ever bring. Whether any was passed over.
+   */
+  private passCovered(n: number): boolean {
+    const over = this.held.find((later) => later.covers !== undefined && later.covers >= n && this.openOne(later).ok)
+    if (over?.covers === undefined) return false
+    while ((this.held[0]?.n ?? Infinity) <= over.covers) this.held.shift()
+    return true
+  }
+
+  /** The room asked for from its start, on a line that follows it already: a checkpoint showed that the relay lost what this computer holds (`checkpointLacks`). */
+  private reread(): void {
+    beginMend(this)
+    this.seen = 0
+    this.rereading = true
+    this.follow()
+  }
+
+  /** A checked record taken into the document, written toward the index and shown to the windows. Whether it is a checkpoint that lacks what it covers, which the relay lost. */
+  private apply(record: Extract<TakenRecord, { ok: true }>, { sealed, covers }: HeldRecord): boolean {
     const { state, document } = this
     const before = document.version()
+    const lost = record.kind === 'checkpoint' && checkpointLacks(this, record.bytes, covers)
     let ids: string[]
     try {
       ids = document.take(record.bytes)
     } catch {
       // why: bytes Loro can't read change nothing; the record is passed over as a refused one is.
       this.host.note('record', 'unreadable')
-      return
+      return false
     }
+    if (state.mending !== undefined) countSpans(state.mending.room, record.bytes)
     // The signer's person was checked with the record; a checkpoint's table is another member's word, for devices never heard.
     const persons = (state.persons ??= {})
     persons[record.device] = record.author
     if (record.kind === 'update') {
       state.peers[record.peer] ??= record.device
       state.since.records += 1
-      state.since.bytes += size
+      state.since.bytes += sealed.length
     } else {
       for (const [peer, device] of Object.entries(record.peers)) state.peers[peer] ??= device
       for (const [device, person] of Object.entries(record.persons)) persons[device] ??= person
@@ -470,7 +635,7 @@ export class LiveNode {
       // A snapshot this computer was cutting covers no more than the checkpoint just heard.
       this.away.drop()
     }
-    if (!document.gainedSince(before)) return
+    if (!document.gainedSince(before)) return lost
     // A node still joining has no rows in the index: they are made from the document whole, once it holds them (`join.ts`).
     // An open one's rows are the take's to write (`translate.ts`), and their text the projection's.
     document.structureTaken()
@@ -478,6 +643,7 @@ export class LiveNode {
     // What the document gained, which can be more than this record: operations that waited for the ones it brought
     // (a member's peers arrive as records of their own, in no order between them) land with it.
     if (this.windows.size > 0) this.show(document.updatesSince(before), null)
+    return lost
   }
 
   /** An update sent to each window that shows the node, but the one it came from. */
@@ -487,9 +653,11 @@ export class LiveNode {
   }
 
   /** A relay's answer to this computer's own record: its number was heard, when nothing waits before it. */
-  acked(n: number, size: number): void {
+  acked({ n, mark }: { n: number; mark: string | null }, size: number): void {
     this.seen = Math.max(this.seen, n)
-    if (this.held.length === 0) this.state.heard.record = Math.max(this.state.heard.record, n)
+    this.state.sent = { n, mark }
+    // One that came before the room's replay stands among records still to be heard.
+    if (this.held.length === 0 && !this.rereading) this.heardRecord(n, mark)
     this.state.since.records += 1
     this.state.since.bytes += size
     this.saveSoon()

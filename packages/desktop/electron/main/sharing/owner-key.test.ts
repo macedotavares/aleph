@@ -12,21 +12,27 @@
 // first one wrote, as a folder that syncs brings it. Every name is invented.
 
 import { createHash } from 'node:crypto'
-import { cpSync, mkdirSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { makeDeviceStatement, makeMemberRemoval, nextSeq, publicKeyOf } from '@aleph/identity'
 import type { OwnerWrap, PublicKeyHex } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop, type Device } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
-import { openDatabase } from '../db/index.js'
 import type { Actor } from '../identity/actor.js'
-import { loadWorkspace } from '../org-sync/load.js'
-import { readFolderText } from '../org-sync/test-support.js'
-import { settleSharedNodes } from './manifest.js'
 import { nodeDir, readNodeKeys } from './node-store.js'
-import { EMPTY_WORKSPACE, FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, ZONE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+import {
+  EMPTY_WORKSPACE,
+  FERRY,
+  MAPS,
+  PACK,
+  TRIP,
+  TRIP_WORKSPACE,
+  copiedWorkspace,
+  member,
+  removeRoots,
+  testActor,
+  until,
+  type Member,
+} from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay
@@ -60,23 +66,9 @@ function computer(actor: Actor, text: string): Member {
   return made
 }
 
-/**
- * A person's other computer: app data of its own, and a workspace loaded from a copy of the
- * folder `first` wrote, its manifests with it. It doesn't write the folder's files (D11).
- */
+/** A person's other computer, over a copy of what `first` wrote (`copiedWorkspace`). It doesn't write the folder's files (D11). */
 function otherComputer(first: Member, actor: Actor): Member {
-  first.saveFiles()
-  const root = mkdtempSync(join(tmpdir(), 'aleph-sharing-'))
-  roots.push(root)
-  const folder = join(root, 'workspace')
-  const indexDir = join(root, 'app', 'workspaces', 'test')
-  cpSync(first.folder, folder, { recursive: true })
-  mkdirSync(indexDir, { recursive: true })
-  const db = openDatabase(indexDir)
-  loadWorkspace(db, readFolderText(folder), { zone: ZONE })
-  // What an open does: a row for each shared node the files hold, in the state `found`.
-  settleSharedNodes(db, folder)
-  const workspace = { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
+  const workspace = copiedWorkspace(first, roots)
   const made = member({ actor, relay: relay.address, text: '', clock: () => AT, roots, workspace, writes: () => false })
   members.push(made)
   return made

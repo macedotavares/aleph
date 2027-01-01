@@ -23,6 +23,7 @@ import {
   type MemberRole,
   type PublicKeyHex,
   type RelayClientMessage,
+  type RelayMarks,
   type RelayServerMessage,
 } from '@aleph/shared'
 import { relayConfigOf } from '../config.js'
@@ -99,6 +100,8 @@ export async function startTestRelay(
         server.close(() => {
           done()
         })
+        // One that came while the relay closed is answered by nobody, as by no process that ended.
+        server.closeAllConnections()
       })
       if (!keepStore) store.close()
     },
@@ -201,12 +204,27 @@ export const openOf = (node: Key = tripPlan, owner: PublicKeyHex = ana.key) => m
 export const grantOf = (person: PublicKeyHex, role: MemberRole, seq = 1, node: Key = tripPlan) =>
   makeMemberGrant(node.seed, { person, role, seq, at: AT + seq * 60_000 })
 
+/** A follow of a room from the numbers a device holds, with the marks it holds of them, none unless given. */
+export const followOf = (control: number, record: number, room: PublicKeyHex = tripPlan.key, marks: Partial<RelayMarks> = {}) => ({
+  type: 'follow' as const,
+  room,
+  control,
+  record,
+  marks: { control: null, record: null, ...marks },
+})
+
 /** A record message from `device`: `bytes` sealed at epoch 0, as an update, or as a checkpoint that `covers` records. */
-export function recordOf(device: Device, bytes: Uint8Array, covers?: number, room: PublicKeyHex = tripPlan.key): RelayClientMessage {
+export function recordOf(
+  device: Device,
+  bytes: Uint8Array,
+  covers?: number,
+  room: PublicKeyHex = tripPlan.key,
+  mark: string | null = null,
+): RelayClientMessage {
   const kind = covers === undefined ? 'update' : 'checkpoint'
   const { signed, sealed } = sealChange({ room, author: device.person, epoch: 0, kind, peer: '42', bytes }, EPOCH_KEY, device.seed, device.proof)
   const message = { type: 'put-record' as const, id: nextId(), room, envelope: signed, bytes: Buffer.from(sealed).toString('base64') }
-  return covers === undefined ? message : { ...message, covers }
+  return covers === undefined ? message : { ...message, covers, covers_mark: mark }
 }
 
 /** A request to join by an invitation, from `device`, with its person's card. */
