@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
-import { setSharedRoom, type SharedRoom } from './shared-rows.js'
+import { markTakenOut, setSharedRoom, takenOutOf, takenOutTrash, unmarkTakenOut, type SharedRoom } from './shared-rows.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
 import { v74 } from './migrations/v74.js'
@@ -18,6 +18,7 @@ import { v78 } from './migrations/v78.js'
 import { v79 } from './migrations/v79.js'
 import { v80 } from './migrations/v80.js'
 import { v81 } from './migrations/v81.js'
+import { v82 } from './migrations/v82.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -251,6 +252,47 @@ describe('v81, the stays a person holds and those that ended', () => {
         { stay: 1, by_choice: 1 },
         { stay: 3, by_choice: 0 },
       ])
+      db.close()
+    })
+  })
+})
+
+// The rows a person moved out of a shared node (docs/plans/moved-out-row.md, step 2): v82 makes the table, keyed by the
+// node and the moved row's old id.
+describe('v82, the rows moved out of a shared node', () => {
+  it('makes the table empty', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_taken_out')
+      db.transaction(() => {
+        v82(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM shared_taken_out').pluck().get()).toBe(0)
+      db.close()
+    })
+  })
+
+  it('keeps one mark for each node and row, reads its node, names those the Trash holds at their root, and takes one away', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      markTakenOut(db, 'n1', 'ferry', 1)
+      markTakenOut(db, 'n1', 'ferry', 2)
+      markTakenOut(db, 'n1', 'maps', 3)
+      markTakenOut(db, 'n2', 'pack', 4)
+      expect(db.prepare('SELECT node_id, block_id, taken_at FROM shared_taken_out ORDER BY node_id, block_id').all()).toEqual([
+        { node_id: 'n1', block_id: 'ferry', taken_at: 2 },
+        { node_id: 'n1', block_id: 'maps', taken_at: 3 },
+        { node_id: 'n2', block_id: 'pack', taken_at: 4 },
+      ])
+      expect(['ferry', 'pack', 'call'].map((block) => takenOutOf(db, block))).toEqual(['n1', 'n2', null])
+      // The ferry is in the Trash at its root, the maps are held under it, and the pack isn't there.
+      const trash = db.prepare('INSERT INTO trash (block_id, trashed_at, root_id) VALUES (?, 0, ?)')
+      trash.run('ferry', null)
+      trash.run('maps', 'ferry')
+      expect(takenOutTrash(db)).toEqual(['ferry'])
+      unmarkTakenOut(db, 'n1', 'ferry')
+      expect([takenOutOf(db, 'ferry'), takenOutOf(db, 'maps')]).toEqual([null, 'n1'])
+      expect(takenOutTrash(db)).toEqual([])
       db.close()
     })
   })

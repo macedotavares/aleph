@@ -148,6 +148,7 @@ const RECORD = [
   'shared_rooms',
   'shared_stays',
   'shared_stays_ended',
+  'shared_taken_out',
   'block_names',
   'asset_widths',
 ]

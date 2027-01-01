@@ -142,6 +142,7 @@ export const ELSEWHERE = new Set([
   'shared_rooms',
   'shared_stays',
   'shared_stays_ended',
+  'shared_taken_out',
   'workspace_settings',
 ])
 

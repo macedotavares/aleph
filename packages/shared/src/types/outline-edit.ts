@@ -46,6 +46,26 @@ export interface OutlineSlot {
   position: string
 }
 
+/**
+ * What a take-out changed (docs/plans/moved-out-row.md, section 6.3): the
+ * write that gives a row leaving a shared node ids of its own. Its undo
+ * takes it back with these pairs, each the old id and the new one.
+ */
+export interface TakenOut {
+  /** The shared node the rows left. */
+  node: string
+  /** The root's block, and its place, each [before, after]. */
+  root: readonly [string, string]
+  place: readonly [string, string]
+  /** Every id the take-out changed, each [before, after]. */
+  blocks: Array<readonly [string, string]>
+  places: Array<readonly [string, string]>
+  /** Field rows and values. */
+  others: Array<readonly [string, string]>
+  /** A wrapper the move left empty and turned into its node's clone, as a plain move's receipt names it. */
+  unwrapped: Unwrapped | null
+}
+
 /** A placement moved, from where the window found it to where it goes. */
 export interface MoveOp {
   kind: 'move'
@@ -63,6 +83,11 @@ export interface MoveOp {
   fill?: string
   /** An undo's move back: the values the move with this token filled taken away first. */
   unfill?: string
+  /**
+   * An undo's move back of rows a take-out gave new ids: the take-out is
+   * taken back first, so the rows have their old ids when they move.
+   */
+  takeBack?: TakenOut
 }
 
 /**
@@ -308,6 +333,19 @@ export interface Unwrapped {
 /** A placement moved (`move_placement`), with the wrapper the move left empty and turned back into its node's clone. */
 export interface MovedPlacement extends Placement {
   unwrapped?: Unwrapped
+  /** The move took the row out of a shared node, which gave it ids of its own. */
+  takenOut?: TakenOut
+}
+
+/**
+ * What a restore did. A tag, or a tag's Fields or Template, restored beside
+ * a live one joins it (EA13d; backlog #155): `joinedInto` names that one,
+ * and the restored block is gone, so the restore leaves no step for an undo.
+ */
+export interface RestoredBlock {
+  joinedInto: string | null
+  /** The row's place in its shared node was gone, so it came back under ids of its own. */
+  takenOut?: TakenOut
 }
 
 /**
@@ -386,8 +424,11 @@ export interface FieldOp {
  * backlog #1837), or null.
  */
 export interface OutlineEditAnswer {
-  /** A move's is the wrapper it left empty and turned back into its node's clone (`Unwrapped`), when no unwrap op of the edit names that wrapper. */
-  receipts: Array<TaskStateChange | RemovedRow | RelabelReceipt | SetFieldReceipt | Unwrapped | null>
+  /**
+   * A move's is the wrapper it left empty and turned back into its node's clone (`Unwrapped`), when no unwrap op of
+   * the edit names that wrapper, or what it changed where it took the row out of a shared node (`TakenOut`).
+   */
+  receipts: Array<TaskStateChange | RemovedRow | RelabelReceipt | SetFieldReceipt | Unwrapped | TakenOut | null>
 }
 
 /**

@@ -5,6 +5,7 @@
 // replay them.
 
 import type { BlockView } from './view.js'
+import type { TakenOut } from './outline-edit.js'
 import type { SearchQuery } from './search.js'
 import type { BlockKind, RepeatReceipt } from './block.js'
 import type { TaskFieldSnapshot } from './task-fields.js'
@@ -37,7 +38,8 @@ export type WorkspaceOp =
        */
       typed?: true
     }
-  | { op: 'move'; id: string; from?: string; to: string; at?: At }
+  /** `takeBack`: an undo's move of a row a take-out gave new ids, taken back before it moves. */
+  | { op: 'move'; id: string; from?: string; to: string; at?: At; takeBack?: TakenOut }
   /** A row's text. `kind`: the kind the row takes with it, where the text changes it (a formula made or unmade, backlog #2282); an undo's names the one it had. */
   | { op: 'text'; id: string; text: string; kind?: BlockKind | null }
   | { op: 'note'; id: string; note: string }

@@ -9,8 +9,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
+import { markTakenOut, unmarkTakenOut } from '../db/shared-rows.js'
 import type { Database as Db } from 'better-sqlite3'
 import { OWN, SETTINGS } from './reader.js'
+import { DocumentTriggers } from './triggers.js'
 
 /** The columns of `blocks` the reader keeps outside `OWN`, each with its reason. */
 const BLOCK_COLUMNS_OUTSIDE_OWN: Record<string, string> = {
@@ -32,6 +34,7 @@ const SETTINGS_TABLES = [
   'property_definitions',
   'shared_stays',
   'shared_stays_ended',
+  'shared_taken_out',
   'tag_children',
   'tag_clippings',
   'tag_colors',
@@ -156,6 +159,16 @@ describe("the reader holds the index's columns and tables", () => {
     const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all() as string[])
     const listed = [...SETTINGS_TABLES, ...Object.keys(READ_PER_BLOCK), ...Object.keys(DERIVED), ...Object.keys(NOT_YET)]
     expect(listed.filter((table) => !tables.has(table))).toEqual([])
+  })
+
+  it('names a take-out for the workspace’s document when it is marked and when the mark goes', () => {
+    const triggers = new DocumentTriggers(db)
+    triggers.install()
+    markTakenOut(db, 'id-trip', 'id-ferry', 1)
+    expect([...triggers.drain()]).toEqual([['s:shared_taken_out', new Set(['id-trip'])]])
+    unmarkTakenOut(db, 'id-trip', 'id-ferry')
+    expect([...triggers.drain()]).toEqual([['s:shared_taken_out', new Set(['id-trip'])]])
+    triggers.uninstall()
   })
 
   it("keeps every column of blocks in OWN, but the ones named, and keeps OWN's columns in blocks", () => {

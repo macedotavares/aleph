@@ -186,6 +186,8 @@ const WATCHED: readonly Watch[] = [
   // A shared node's stays and the stays that ended, by which the person's other computers follow it (docs/plans/accepted-stay.md).
   { table: 'shared_stays', names: (r) => [{ kind: 's:shared_stays', id: `${r}.node_id` }] },
   { table: 'shared_stays_ended', names: (r) => [{ kind: 's:shared_stays_ended', id: `${r}.node_id` }] },
+  // The rows moved out of a node, by which the person's other computers drop the old ids (docs/plans/moved-out-row.md).
+  { table: 'shared_taken_out', names: (r) => [{ kind: 's:shared_taken_out', id: `${r}.node_id` }] },
   // A block that joined a shared node, or left one (docs/plans/shared-node.md, D5): its record and the list
   // under it leave the workspace's document, or come back to it.
   {
