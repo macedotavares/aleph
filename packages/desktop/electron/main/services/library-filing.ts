@@ -648,8 +648,9 @@ export function fileInLibrary(db: Database, blockId: string): Placement {
   return placement
 }
 
+/** The rule's entry for a node. A link can name one this workspace doesn't hold, and nothing is filed for it (backlog #2426). */
 function addLibraryPlacement(db: Database, blockId: string): void {
-  fileInLibrary(db, blockId)
+  if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) !== undefined) fileInLibrary(db, blockId)
 }
 
 /** The Library's entry of a node with one place left, taken away: that place is its home from here on, unless it stands in a shared node. */
@@ -812,8 +813,7 @@ export function reconcileAllLibraryFiling(db: Database): void {
         "id IN (SELECT target FROM block_links WHERE kind = 'id' AND source_kind = 'block' AND sole = 1) OR " +
         'id IN (SELECT ref_block_id FROM block_property_values) OR ' +
         'id NOT IN (SELECT block_id FROM placements)) ' +
-        // In the order the load made them, the file's: a reload files what it
-        // touched in that order too (EA11), and both append alike.
+        // In the order the load made them, the file's: a reload files what it touched in that order too (EA11), and both append alike.
         'ORDER BY rowid',
     )
     .pluck()
