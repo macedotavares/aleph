@@ -109,13 +109,17 @@ function tablesNaming(ids: readonly string[]): string[] {
 
 /**
  * The tables a person's rows live in, with the Trash, the links, the sharing rows and the marks: each one's rows,
- * sorted, without the times a write stamps (a Trash entry's, a mark's).
+ * sorted, without the times a write stamps (a Trash entry's, a mark's) and a mark's own id, which each take-out draws
+ * anew.
  */
 function baseRows(): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const table of [...OWNED.map(([t]) => t), 'trash', 'block_links', 'shared_nodes', 'shared_rooms', 'shared_blocks', 'shared_taken_out']) {
     const rows = db.prepare(`SELECT * FROM "${table}"`).all() as Array<Record<string, unknown>>
-    out[table] = rows.map(({ trashed_at: _at, taken_at: _taken, ...row }) => JSON.stringify(row)).sort()
+    const drawn = table === 'shared_taken_out' ? 'id' : null
+    out[table] = rows
+      .map(({ trashed_at: _at, taken_at: _taken, ...row }) => JSON.stringify(row, (key, value: unknown) => (key === drawn ? undefined : value)))
+      .sort()
   }
   return out
 }
