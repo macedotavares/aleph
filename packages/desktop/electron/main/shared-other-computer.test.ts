@@ -28,6 +28,7 @@ import { HANDLERS } from './ipc/registry.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { createPlacement, movePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
+import { asSharing } from './services/shared-guard.js'
 import { trashBlock } from './services/trash.js'
 import {
   EMPTY_WORKSPACE,
@@ -207,6 +208,34 @@ describe('a node shared on one of a person’s computers while another runs', ()
       expect(laptop.notes).toEqual([])
     }, 90_000)
   }
+
+  // docs/plans/private-rows.md, decision 4: a place made before the node's home would make the shared list its oldest one,
+  // which is where a node's text is written and sent from.
+  it('keeps a node of Ana’s out of the shared node when the shared list names it before her workspace brings it', async () => {
+    const { desktop, laptop } = await twoComputers()
+    expect(await desktop.service.share(TRIP)).toEqual({ ok: true })
+    await until('the laptop holds the node’s document', () => laptop.service.peek(TRIP)?.state.stage === 'open' && holdsShared(laptop))
+    // The folder is out of reach: the laptop hears of the clone through the relay alone.
+    present(sync).up = false
+    const safe = addOn(desktop, NOTES, 'The safe’s number')
+    // The guard keeps a clone out of a node once it is shared, and the place travels the same way as one made before.
+    asWindow(1, () => asSharing(ctxOf(desktop).db, () => createPlacement(ctxOf(desktop), safe, TRIP, positionAfterLast(ctxOf(desktop).db, TRIP))))
+    const privates = (): unknown[] => ctxOf(laptop).db.prepare('SELECT parent_id, block_id FROM private_places').all()
+    await until('the laptop keeps a private place for it', () => privates().length === 1)
+    expect(privates()).toEqual([{ parent_id: TRIP, block_id: safe }])
+    // An edit of the list on the laptop meanwhile leaves the clone in it.
+    addOn(laptop, TRIP, 'Check the tide')
+    await until('the desktop holds the laptop’s row', () => under(desktop, TRIP).includes('Check the tide'))
+    expect(under(desktop, TRIP)).toEqual(['Book the ferry', 'Pack the maps', 'The safe’s number', 'Check the tide'])
+    present(sync).up = true
+    await until('the laptop shows the node where it stands', () => under(laptop, TRIP).includes('The safe’s number'))
+    expect(under(laptop, TRIP)).toEqual(['Book the ferry', 'Pack the maps', 'The safe’s number', 'Check the tide'])
+    expect(privates()).toEqual([])
+    for (const one of [desktop, laptop]) {
+      expect(one.service.peek(TRIP)?.document.has(safe)).toBe(false)
+      expect(sharedTexts(one)).not.toContain('The safe’s number')
+    }
+  }, 90_000)
 
   it('takes the rows as they stood when the node was shared, when the edits before the share arrive with it', async () => {
     const { desktop, laptop } = await twoComputers()

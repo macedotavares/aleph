@@ -8,6 +8,9 @@
 // index took away outright (an empty row's Backspace, the undo of an Enter). The entries
 // the index can't hold (a line to a block of another member's, a row whose record hasn't
 // come, a row it refuses, `refused.ts`) stay in the document's lists, each after the entry it follows (`withWaiting`).
+// A node this person doesn't have stands in the index as a private place (docs/plans/private-rows.md), read at its
+// position beside the rows. The document says which there are: a private place it doesn't list is never written into it,
+// and one the index lacks is given back to the index (`privatesApart`).
 //
 // The translator writes what this reads into the node's one bucket, as it writes the
 // workspace's: the list set by the fewest moves, a moved row's entry stamped with where
@@ -22,6 +25,7 @@ import { listIn } from '../document/doc-read.js'
 import type { Loro } from '../document/loro.js'
 import type { Beside, Reading, Slots, TranslatorPart } from '../document/translator.js'
 import type { DocumentChanges } from '../document/triggers.js'
+import { hasHome, privateUnder } from '../services/private-places.js'
 import { labelsOf } from './projection.js'
 import type { Refused } from './refused.js'
 import { dropRowIn, putRowIn, type RowRecord, type SharedDocument } from './shared-document.js'
@@ -36,9 +40,47 @@ export interface Place {
   position: string
   /** Whether the place is where the node's file writes the row's heading: the row's first place in the node. */
   own: boolean
+  /** Whether it is a place kept for a node this person doesn't have (`private_places`), which has no block. */
+  private?: true
 }
 
-/** The index's places under `parent`, out of the Trash, in order, each row once. */
+/** What the id of a private place starts with, where the rules of a list name it beside the places of `placements`. */
+const PRIVATE = 'private:'
+
+/** The id a private place of `block` under `parent` goes by among the places. */
+const privateId = (parent: string, block: string): string => `${PRIVATE}${parent}:${block}`
+
+/** Whether `id` names a private place. */
+export const isPrivateId = (id: string): boolean => id.startsWith(PRIVATE)
+
+/** The parent of the private place a list's rules read as `row`. */
+export const privateParent = (row: { id: string; block_id: string }): string => row.id.slice(PRIVATE.length, -(row.block_id.length + 1))
+
+/**
+ * Whether the document's `entry` is the place of a node this person doesn't have: a line with no record in the
+ * document, whose node has no home in the index. A line with a record is a second place of the node's own row, and waits for it.
+ */
+export function isPrivateEntry(db: Database, document: Pick<SharedDocument, 'has'>, entry: DocumentEntry): boolean {
+  return entry.r === 1 && !document.has(entry.b) && !hasHome(db, entry.b)
+}
+
+/**
+ * Whether the private places under `parent`, a row of the node that the document holds, are others than the ones the
+ * document lists there: a line deleted from the file outside Aleph, or one written in it.
+ */
+export function privatesApart(db: Database, document: Pick<SharedDocument, 'has' | 'children'>, parent: string): boolean {
+  if (!document.has(parent)) return false
+  const here = new Set(privateUnder(db, parent).map((place) => place.block_id))
+  const there = new Set(
+    document
+      .children(parent)
+      .filter((entry) => isPrivateEntry(db, document, entry))
+      .map((entry) => entry.b),
+  )
+  return here.size !== there.size || [...there].some((b) => !here.has(b))
+}
+
+/** The index's places under `parent`, out of the Trash, in order, each row once: the private ones at their positions beside the rows. */
 export function placesOf(db: Database, node: string, parent: string): Place[] {
   const rows = statement(
     db,
@@ -51,9 +93,14 @@ export function placesOf(db: Database, node: string, parent: string): Place[] {
      ORDER BY p.position, p.rowid`,
   ).all({ node, parent }) as Array<{ id: string; block: string; position: string; node: string | null; first: string | null }>
   const seen = new Set<string>()
-  return rows
+  const places = rows
     .filter((row) => !seen.has(row.block) && seen.add(row.block))
-    .map((row) => ({ id: row.id, block: row.block, position: row.position, own: row.node === node && row.first === row.id }))
+    .map((row): Place => ({ id: row.id, block: row.block, position: row.position, own: row.node === node && row.first === row.id }))
+  const privates = privateUnder(db, parent).filter((place) => !seen.has(place.block_id))
+  if (privates.length === 0) return places
+  for (const { block_id: block, position } of privates) places.push({ id: privateId(parent, block), block, position, own: false, private: true })
+  // The sort keeps the order of equals, so a row stands before a private place at its own key, as the list draws them.
+  return places.sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
 }
 
 /** Whether `parent` is a row of `node`'s, or the node itself, that the index holds. */
@@ -122,9 +169,10 @@ export class SharedReading implements TranslatorPart<RowRecord> {
   private readList(parent: string, pass: Pass): void {
     const { db, node, document } = this
     const { doc, out } = pass
-    const places = placesOf(db, node, parent)
     const theirs = listIn(doc, parent)
     const marks = new Map(theirs.map((entry) => [entry.b, entry.r]))
+    // Which private places a list the document holds has is the document's to say; one made with its list (a row back from the Trash) is written.
+    const places = placesOf(db, node, parent).filter((place) => place.private !== true || marks.has(place.block) || !document.has(parent))
     // Whether an entry is a line is the document's to say for an entry it holds; a place that isn't the row's first in the node is one.
     out.lists.set(
       parent,
@@ -138,7 +186,7 @@ export class SharedReading implements TranslatorPart<RowRecord> {
     const refused = this.refused.get(parent)
     for (const entry of theirs) {
       const lacks = !pass.holds(entry.b) && (!document.has(entry.b) || this.keeps(entry.b))
-      if (lacks || (refused?.has(entry.b) === true && sharedNodeOf(db, entry.b) !== node)) pass.waiting.add(entry.b)
+      if (lacks || isPrivateEntry(db, document, entry) || (refused?.has(entry.b) === true && sharedNodeOf(db, entry.b) !== node)) pass.waiting.add(entry.b)
     }
     // A row that left the node: its record goes, and the rows under it with theirs.
     const here = new Set(places.map((place) => place.block))

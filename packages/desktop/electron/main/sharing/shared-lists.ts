@@ -11,6 +11,10 @@
 //   `shared_taken_out` names, leaves the index outright instead, and a row the
 //   node lists again, made here or brought out of the Trash, loses its mark.
 //
+// A line to a node this person doesn't have is kept as a private place, the grey
+// "private node" row (docs/plans/private-rows.md): it holds no block, so it comes and
+// goes with its entry and never reaches the Trash.
+//
 // A row this computer holds in its Trash that the document lists again comes back
 // there. A row whose id this computer holds outside the node is refused (`refused.ts`).
 // The lists of the rows a take makes are written after the list that makes
@@ -26,13 +30,14 @@ import { statement } from '../db/statements.js'
 import type { ListInto, ListRead, ListRules, PlaceRow } from '../document/list-places.js'
 import type { Ctx } from '../services/context.js'
 import { removePlacement } from '../services/placement-edits.js'
+import { dropPrivate, putPrivate } from '../services/private-places.js'
 import { dropTakenOut } from '../services/taken-out.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { labelsOf } from './projection.js'
 import { fileLines, heldOutside, refuses, type Refused } from './refused.js'
 import { makeRow } from './rows.js'
 import type { SharedDocument } from './shared-document.js'
-import { ofNode, placesOf, type Place } from './shared-reading.js'
+import { isPrivateEntry, isPrivateId, ofNode, placesOf, privateParent, type Place } from './shared-reading.js'
 
 /** `entries` each once, the first of a block kept. */
 function once(entries: readonly DocumentEntry[]): DocumentEntry[] {
@@ -100,7 +105,8 @@ export class SharedLists implements ListRules {
       if (!this.ours(parent)) continue
       const places = placesOf(db, node, parent)
       const want = new Set(document.children(parent).map((entry) => entry.b))
-      for (const place of places) if (!want.has(place.block)) this.leaving.set(place.block, [...(this.leaving.get(place.block) ?? []), place])
+      for (const place of places)
+        if (place.private !== true && !want.has(place.block)) this.leaving.set(place.block, [...(this.leaving.get(place.block) ?? []), place])
     }
     return this.inOrder(named)
   }
@@ -142,25 +148,31 @@ export class SharedLists implements ListRules {
     const shown = new Set(visible.map((entry) => entry.b))
     const kept = this.writes() ? target : this.outOfLoops(parent, target, shown)
     if (kept.length === visible.length && kept.every((entry, i) => entry.b === visible[i]?.b)) return waiting ? 'waiting' : 'same'
-    const rows = statement(db, 'SELECT id, block_id, position, 0 AS is_reference FROM placements WHERE parent_id = ?').all(parent) as PlaceRow[]
-    return { pid: parent, target: kept, visible, rows, stays: new Set(), waiting }
+    const placed = statement(db, 'SELECT id, block_id, position, 0 AS is_reference FROM placements WHERE parent_id = ?').all(parent) as PlaceRow[]
+    const privates = places
+      .filter((place) => place.private === true)
+      .map(({ id, block, position }): PlaceRow => ({ id, block_id: block, position, is_reference: 1 }))
+    return { pid: parent, target: kept, visible, rows: [...privates, ...placed], stays: new Set(), waiting }
   }
 
   /**
    * The document's entries the index takes, each block once: a row whose
-   * record is here is made, a line to a block of another member's is left
-   * out, and a row whose record hasn't come waits, in `awaited`, as one refused does.
+   * record is here is made, a line to a node this person doesn't have is a
+   * private place, and a row whose record hasn't come waits, in `awaited`, as
+   * one refused does and a second place of a row that isn't made yet.
    */
   private targetOf(parent: string, entries: readonly DocumentEntry[], awaited: Set<string>): { target: DocumentEntry[]; waiting: boolean } {
     let waiting = false
     const target: DocumentEntry[] = []
     const refused = new Set<string>()
     for (const entry of once(entries)) {
+      // A row comes with its record; a line with a record is another place of a row of the node's, which the index makes first.
+      const comes = entry.r === 1 ? !this.document.has(entry.b) : this.document.has(entry.b)
       if (refuses(this.db, this.node, entry)) {
         waiting = true
         refused.add(entry.b)
-      } else if (this.holds(entry.b) || (entry.r !== 1 && this.document.has(entry.b))) target.push(entry.r === 1 ? { b: entry.b, r: 1 } : { b: entry.b })
-      else if (entry.r !== 1) {
+      } else if (this.holds(entry.b) || comes) target.push(entry.r === 1 ? { b: entry.b, r: 1 } : { b: entry.b })
+      else {
         waiting = true
         awaited.add(entry.b)
       }
@@ -182,14 +194,22 @@ export class SharedLists implements ListRules {
     return target.filter((entry) => shown.has(entry.b) || entry.r === 1 || above.get({ parent, block: entry.b }) === undefined)
   }
 
-  leave(): void {
-    // A place a list lets go of was read by `begin`: a row that arrives elsewhere takes it, and `end` lets go of the rest.
+  leave(row: PlaceRow): void {
+    if (isPrivateId(row.id)) {
+      dropPrivate(this.db, privateParent(row), row.block_id)
+      this.wrote.wrote = true
+    }
+    // Any other place a list lets go of was read by `begin`: a row that arrives elsewhere takes it, and `end` lets go of the rest.
   }
 
   arrive(pid: string | null, entry: DocumentEntry, position: string, had: PlaceRow | undefined): void {
     const { db, document } = this
     const parent = present(pid)
     this.wrote.wrote = true
+    if (isPrivateEntry(db, document, entry)) {
+      putPrivate(db, parent, entry.b, position)
+      return
+    }
     const spare = this.leaving.get(entry.b)?.shift()
     if (spare !== undefined) {
       statement(db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?').run(parent, position, spare.id)
@@ -234,7 +254,8 @@ export class SharedLists implements ListRules {
 
   keep(row: PlaceRow, position: string): void {
     if (row.position === position) return
-    statement(this.db, 'UPDATE placements SET position = ? WHERE id = ?').run(position, row.id)
+    if (isPrivateId(row.id)) putPrivate(this.db, privateParent(row), row.block_id, position)
+    else statement(this.db, 'UPDATE placements SET position = ? WHERE id = ?').run(position, row.id)
     this.wrote.wrote = true
   }
 

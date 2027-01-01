@@ -24,9 +24,10 @@ const homed = (id: string): string =>
 
 const HAS_HOME = `SELECT ${homed('?')}`
 
-/** The private places whose node has a home by now, under a parent the index holds. */
+/** The private places whose node has a home by now and is out of the Trash, under a parent the index holds. */
 const ARRIVED =
-  'SELECT q.parent_id, q.block_id, q.position FROM private_places q ' + `WHERE EXISTS (SELECT 1 FROM blocks WHERE id = q.parent_id) AND ${homed('q.block_id')}`
+  'SELECT q.parent_id, q.block_id, q.position FROM private_places q ' +
+  `WHERE EXISTS (SELECT 1 FROM blocks WHERE id = q.parent_id) AND ${homed('q.block_id')} AND q.block_id NOT IN (SELECT block_id FROM trash)`
 
 /** Whether the index holds a private place at all, so a workspace with none pays for nothing more. */
 export function anyPrivate(db: Database): boolean {
@@ -69,9 +70,11 @@ export function hasHome(db: Database, blockId: string): boolean {
 /**
  * Each private place whose node has a home by now, turned into an ordinary place at the same position, unless its
  * parent holds the node already. It waits for the home: were this the node's only place, the shared list would be its
- * oldest one, so its text would be written into the shared file and sent to the members.
+ * oldest one, so its text would be written into the shared file and sent to the members. A node that arrived in the
+ * Trash waits too: a place of it there would read as one this person took out of the list. The nodes that arrived.
  */
-export function settleArrived(db: Database): void {
+export function settleArrived(db: Database): string[] {
+  if (!anyPrivate(db)) return []
   const arrived = statement(db, ARRIVED).all() as Array<PrivatePlace & { parent_id: string }>
   const place = statement(
     db,
@@ -84,4 +87,5 @@ export function settleArrived(db: Database): void {
     place.run({ ...row, id: randomUUID(), now })
     dropPrivate(db, row.parent_id, row.block_id)
   }
+  return [...new Set(arrived.map((row) => row.block_id))]
 }
