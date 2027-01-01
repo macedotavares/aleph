@@ -90,6 +90,14 @@ export function asSharing<T>(db: Database, run: () => T): T {
 const lifted = (db: Database): boolean => (passing.get(db) ?? 0) > 0
 
 /**
+ * Whether the guard is lifted on `db`: a write of the sharing service's own is running (`asSharing`). A row that
+ * leaves a shared node in such a write keeps its ids (docs/plans/moved-out-row.md, decision 12).
+ */
+export function isLifted(db: Database): boolean {
+  return lifted(db)
+}
+
+/**
  * Those of `ids` no shared node holds, in their order: the rows a change to a
  * tag's setup reaches (docs/plans/network.md, rule 35). Every id while the
  * guard is lifted. A statement that writes them itself has `notSharedSql`

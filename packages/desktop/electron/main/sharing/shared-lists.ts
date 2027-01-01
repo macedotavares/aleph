@@ -7,6 +7,9 @@
 //   its links stay with it;
 // - a row that left the node, standing in none of its lists now, goes to this
 //   computer's Trash, where it can be brought back; any other place is taken away.
+//   A row the person moved out on another of their computers, which a mark in
+//   `shared_taken_out` names, leaves the index outright instead, and a row the
+//   node lists again, made here or brought out of the Trash, loses its mark.
 //
 // A row this computer holds in its Trash that the document lists again comes back
 // there. A row whose id this computer holds outside the node is refused (`refused.ts`).
@@ -18,11 +21,12 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { generateNKeysBetween, now as clockNow, present, type DocumentEntry, type LabelOf } from '@aleph/shared'
-import { sharedNodeOf } from '../db/shared-rows.js'
+import { isTakenOut, sharedNodeOf, unmarkTakenOut } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import type { ListInto, ListRead, ListRules, PlaceRow } from '../document/list-places.js'
 import type { Ctx } from '../services/context.js'
 import { removePlacement } from '../services/placement-edits.js'
+import { dropTakenOut } from '../services/taken-out.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { labelsOf } from './projection.js'
 import { fileLines, heldOutside, refuses, type Refused } from './refused.js'
@@ -194,12 +198,14 @@ export class SharedLists implements ListRules {
     if (!this.holds(entry.b)) {
       this.wrote.texts.push([entry.b, makeRow(this.ctx(), document, this.labelOf, { id: entry.b, parent, position })])
       this.wrote.made.push(entry.b)
+      this.takenBack(entry.b)
       return
     }
     // A row this computer holds in its Trash comes back where the document lists it, and its own list is read next.
     if (statement(db, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL').get(entry.b) !== undefined) {
       restoreBlock(this.ctx(), entry.b)
       this.wrote.made.push(entry.b)
+      this.takenBack(entry.b)
     }
     const place =
       had?.id ?? (statement(db, 'SELECT id FROM placements WHERE block_id = ? AND parent_id = ?', { pluck: true }).get(entry.b, parent) as string | undefined)
@@ -214,6 +220,16 @@ export class SharedLists implements ListRules {
     else statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(position, place)
     if (entry.r === 1) fileLines(this.ctx(), [entry.b])
     if (document.has(entry.b)) this.wrote.shown.push(entry.b)
+  }
+
+  /**
+   * The node took the row `block` back, made here or brought out of the Trash because a list of the node names it
+   * again: a mark that the person moved it out (`shared_taken_out`) no longer stands, and its delete reaches their
+   * other computers by the workspace's document. A row the index holds live keeps its mark, since the mark can arrive
+   * before the node's document drops the row (docs/plans/moved-out-row.md, 6.6).
+   */
+  private takenBack(block: string): void {
+    unmarkTakenOut(this.db, this.node, block)
   }
 
   keep(row: PlaceRow, position: string): void {
@@ -258,6 +274,12 @@ export class SharedLists implements ListRules {
        WHERE p.block_id = ? AND s.node_id = ? AND p.id != ? AND p.block_id NOT IN (SELECT block_id FROM trash)`,
     ).get(block, node, place.id)
     if (place.own && elsewhere === undefined && sharedNodeOf(db, block) === node) {
+      // A row the person moved out on another computer of theirs took ids of its own there: its old ids leave this
+      // index outright (docs/plans/moved-out-row.md, 6.6).
+      if (isTakenOut(db, node, block)) {
+        dropTakenOut(db, node, block)
+        return
+      }
       trashBlock(this.ctx(), block)
       this.wrote.trashed.push(block)
       return

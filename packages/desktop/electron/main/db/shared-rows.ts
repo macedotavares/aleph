@@ -4,7 +4,8 @@
 // which shared node a block belongs to. And the rows of `shared_rooms`: each
 // shared node's room, whose the node is and the stay of it this computer
 // holds; and the rows by which the person's computers tell each other which
-// stays they accepted (`shared_stays`) and which ended (`shared_stays_ended`).
+// stays they accepted (`shared_stays`), which ended (`shared_stays_ended`) and
+// which rows the person moved out of a node (`shared_taken_out`).
 //
 // Inside a transaction each answer is read once and kept by the transaction's
 // unit (`./transaction-units.ts`), which is what makes a write of a thousand
@@ -331,4 +332,34 @@ export function roomFromStays(db: Database, nodeId: string): boolean {
   if (current === null) return false
   setSharedRoom(db, nodeId, current)
   return true
+}
+
+/**
+ * The row `block` marked as moved out of the shared node `node` by this person (`shared_taken_out`,
+ * docs/plans/moved-out-row.md, section 6.3): it took ids of its own, and the old ones leave their computers. The
+ * workspace's document carries the mark, which is how their other computers hear of it. A mark that stands takes the
+ * new time.
+ */
+export function markTakenOut(db: Database, node: string, block: string, at: number): void {
+  statement(db, 'INSERT OR REPLACE INTO shared_taken_out (node_id, block_id, taken_at) VALUES (?, ?, ?)').run(node, block, at)
+}
+
+/** The mark that `block` was moved out of `node` taken away: only the take-back of that move does it. */
+export function unmarkTakenOut(db: Database, node: string, block: string): void {
+  statement(db, 'DELETE FROM shared_taken_out WHERE node_id = ? AND block_id = ?').run(node, block)
+}
+
+/**
+ * Whether a mark says the person moved the row `block` out of the shared node `node`: read by the table's key, since
+ * the node's applier asks it of each row that leaves the node (`../sharing/shared-lists.ts`, `letGo`).
+ */
+export function isTakenOut(db: Database, node: string, block: string): boolean {
+  return statement(db, 'SELECT 1 FROM shared_taken_out WHERE node_id = ? AND block_id = ?').get(node, block) !== undefined
+}
+
+/** The rows moved out of a node that the index still holds in the Trash, each at its root there. */
+export function takenOutTrash(db: Database): string[] {
+  return statement(db, 'SELECT DISTINCT o.block_id FROM shared_taken_out o JOIN trash t ON t.block_id = o.block_id WHERE t.root_id IS NULL', {
+    pluck: true,
+  }).all() as string[]
 }

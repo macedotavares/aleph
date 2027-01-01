@@ -7,6 +7,8 @@
 // the seam between the renderer, which knows the selection, and the main
 // process, which knows the subtrees.
 
+import type { TakenOut } from './outline-edit.js'
+
 /** Aleph's own clipboard flavour, beside `text/plain` and `text/html`. */
 export const ROWS_CLIPBOARD_MIME = 'application/x-aleph-rows'
 
@@ -136,6 +138,8 @@ export interface PasteReceipt {
     fromPosition: string
     toParentId: string
     toPosition: string
+    /** The paste took the row out of a shared node: its undo takes it back first. */
+    takenOut?: TakenOut
   }>
   /** The empty row a `replace` paste trashed: undo restores it. */
   replaced: string | null

@@ -6,7 +6,7 @@ import { makeMemberGrant, makeMemberLeave, makeMemberRemoval, makeRoomOpen } fro
 import { startsSharedFile } from '@aleph/org'
 import { newBlockId, timeOfId, type RoomControl } from '@aleph/shared'
 import { ana, bea, beaLaptop, cai, tripPlan } from '../../../../relay/src/test-support/parties.js'
-import { choseToLeave, copyIdOf, endedSince, lastStay, stayOf } from './kept-copy-id.js'
+import { choseToLeave, copyIdOf, endedSince, lastStay, stayOf, takenOutIdOf } from './kept-copy-id.js'
 import type { HeardControl } from './node-store.js'
 
 const AT = Date.parse('2026-12-31T10:00:00Z')
@@ -230,6 +230,45 @@ describe('the id of a copy', () => {
   it('can start a file in shared/', () => {
     for (let stayAt = 1; stayAt <= 64; stayAt++) {
       for (const id of [ROW, ROW.toUpperCase(), PLAIN, 'written-by-hand']) expect(startsSharedFile(copyIdOf(ROOM, stayAt, id))).toBe(true)
+    }
+  })
+})
+
+// A row that leaves a shared node takes ids of its own (docs/plans/moved-out-row.md, section 6.2).
+describe('the id of a row taken out of a shared node', () => {
+  it('is the same on every call, and pinned', () => {
+    expect(takenOutIdOf(ROOM, 1, ROW, 0)).toBe(takenOutIdOf(ROOM, 1, ROW, 0))
+    // The ids two computers on different versions have to agree on.
+    const room = '0'.repeat(64)
+    expect(takenOutIdOf(room, 1, ROW, 0)).toBe('019b5a10-0000-7c2d-80a6-8bb49f987d1c')
+    expect(takenOutIdOf(room, 1, PLAIN, 0)).toBe('05a88ee9-dfc1-4561-bfe7-4c3b0bb7777e')
+  })
+
+  it('differs with the room, the stay, the count and the old id', () => {
+    for (const id of [ROW, PLAIN]) {
+      const one = takenOutIdOf(ROOM, 1, id, 0)
+      expect(one).not.toBe(id)
+      expect(takenOutIdOf(ana.key, 1, id, 0)).not.toBe(one)
+      expect(takenOutIdOf(ROOM, 3, id, 0)).not.toBe(one)
+      expect(takenOutIdOf(ROOM, 1, id, 1)).not.toBe(one)
+    }
+    expect(takenOutIdOf(ROOM, 1, NODE, 0)).not.toBe(takenOutIdOf(ROOM, 1, ROW, 0))
+  })
+
+  it('is not the id the kept copy of the same stay gives the row', () => {
+    for (const id of [ROW, PLAIN]) expect(takenOutIdOf(ROOM, 1, id, 0)).not.toBe(copyIdOf(ROOM, 1, id))
+  })
+
+  it('keeps the time of a UUIDv7, and holds none for an id that had none', () => {
+    const made = newBlockId(AT)
+    expect(timeOfId(takenOutIdOf(ROOM, 1, made, 0))).toBe(AT)
+    expect(timeOfId(takenOutIdOf(ROOM, 1, made.toUpperCase(), 2))).toBe(AT)
+    expect(timeOfId(takenOutIdOf(ROOM, 1, PLAIN, 0))).toBeNull()
+  })
+
+  it('can start a file in shared/', () => {
+    for (let n = 0; n < 64; n++) {
+      for (const id of [ROW, ROW.toUpperCase(), PLAIN, 'written-by-hand']) expect(startsSharedFile(takenOutIdOf(ROOM, 1, id, n))).toBe(true)
     }
   })
 })
