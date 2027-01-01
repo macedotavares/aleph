@@ -39,6 +39,7 @@ import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
 import { rememberCopied } from '../../lib/plain-paste.js'
 import { enterHoldOpen } from '../../lib/enter-hold.js'
 import { ringRowBell } from '../../lib/row-bell.js'
+import { takeInvitationPaste } from '../../lib/invitation-paste.js'
 import { ringOrGoOn } from '../../lib/shared-delete.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { markTouched } from '../../lib/undo-mark.js'
@@ -1061,7 +1062,7 @@ export function useSelectionActions(
         target = { kind: 'end', parentId: pageId }
         atKey = model.visible().some((r) => r.parentBlockId === pageId && r.el?.dataset.atKey === 'true')
       }
-      if (target === null) return
+      if (target === null || takeInvitationPaste(e)) return // An invitation link opens the join and makes no rows (#2303).
       const payload = e.clipboardData?.getData(ROWS_CLIPBOARD_MIME) || null
       const text = e.clipboardData?.getData('text/plain') ?? ''
       if (payload === null && text.trim() === '') return

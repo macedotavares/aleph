@@ -4,6 +4,7 @@ import { isModKey } from '../lib/keys.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
+import { takeInvitationPaste } from '../lib/invitation-paste.js'
 
 // A block's note (O6, docs/plans/o6-block-notes.md): plain text under its
 // row, smaller and subdued, shown whether the row is open or collapsed.
@@ -143,8 +144,9 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
       }}
       onKeyDown={handleKeyDown}
       onPaste={(e) => {
+        // An invitation link opens the join and lands nowhere (#2303).
         const pasted = e.clipboardData.getData('text/plain')
-        if (!/[\r\n]/u.test(pasted)) return
+        if (takeInvitationPaste(e) || !/[\r\n]/u.test(pasted)) return
         e.preventDefault()
         // insertText keeps the paste on the textarea's own undo stack.
         document.execCommand('insertText', false, pasted.replace(/\s*[\r\n]+\s*/gu, ' ').trim())
