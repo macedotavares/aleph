@@ -1,6 +1,7 @@
 import type { MoveOp, OutlineEditAnswer, OutlineOp, TakenOut } from '@aleph/shared'
 import type { Command } from './types.js'
 import { takenBackLanded, takenOutLanded } from '../taken-out-rows.js'
+import { cssEscape } from './dom-writes.js'
 
 // The undo and redo of a step whose write took a row out of a shared node (docs/plans/moved-out-row.md, section 6.8).
 // The step records the move, or the Restore, under the ids the row had, and keeps the take-out the main process
@@ -94,6 +95,25 @@ export function rowNow(commands: readonly Command[], primary: string | null, dir
     if (pair !== undefined) return pair[1]
   }
   return primary
+}
+
+/**
+ * How an undo or redo finds its row's editor on the frame after it lands, to put the caret back: under the id the
+ * step recorded, or under the id a take-out pairs with it. An undo at the key lands a row it takes back under its new
+ * id, and the main process's answer swaps the old one in; a redo lands it under the old id, and the answer swaps the
+ * new one in. The frame can come before the answer or after it, and the caret, once in the row, follows the swap
+ * (`taken-out-rows.ts`). The ids are read as the replay starts, before the answer changes what the step keeps.
+ */
+export function rowShown(commands: readonly Command[], primary: string): () => HTMLElement | null {
+  const paired = commands.flatMap((c) => (takenOutOf(c)?.blocks ?? []).flatMap(([from, to]) => (from === primary ? [to] : [])))
+  const ids = [primary, ...paired]
+  return () => {
+    for (const id of ids) {
+      const el = document.querySelector<HTMLElement>(`[data-block-id="${cssEscape(id)}"]`)
+      if (el !== null) return el
+    }
+    return null
+  }
 }
 
 /** The take-out a command keeps, of the kinds that keep one. */

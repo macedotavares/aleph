@@ -4,7 +4,6 @@ import type { Batch, Command, ReplayExtras, SharedPoint } from './types.js'
 import { isLongWriteCancelled, present, textOpLabels, viewChangeTravels, now as clockNow } from '@aleph/shared'
 import { setCursorAt } from '../../lib/editor-dom.js'
 import {
-  cssEscape,
   forgetTyping,
   holdDomWrites,
   releaseDomWrites,
@@ -23,7 +22,7 @@ import { ringRowBell } from '../../lib/row-bell.js'
 import { laterLeft } from '../../lib/network-words.js'
 import { showToast } from '../../lib/toast.js'
 import { laterNames, pointNow, sharedPointOf } from './shared-later.js'
-import { movesAnswered, rowNow, undoMoveOp } from './taken-out-step.js'
+import { movesAnswered, rowNow, rowShown, undoMoveOp } from './taken-out-step.js'
 
 /** A block id as a step's commands name it. */
 const BLOCK_ID = /[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}/g
@@ -741,8 +740,9 @@ class HistoryStore {
     if (!id) return
     const caret = (dir === 'undo' ? batch.caretBefore : undefined)
       ?? (this.replayCaret?.blockId === id ? this.replayCaret.offset : null)
+    const shown = rowShown(batch.commands, id) // under either id, when a take-out renames it (`taken-out-step.ts`)
     requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-block-id="${cssEscape(id)}"]`)
+      const el = shown()
       if (!el) return
       el.focus()
       if (caret !== null) {
