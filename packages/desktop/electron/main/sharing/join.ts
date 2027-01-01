@@ -83,7 +83,7 @@ import { isEnded } from './manifest.js'
 import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
 import type { LiveNode } from './node.js'
 import { nextTask, recordWritten } from './projection.js'
-import { FIRST_WAIT_MS, LONGEST_WAIT_MS, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { FIRST_WAIT_MS, LONGEST_WAIT_MS, NOTHING_HEARD, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode, isStub, makeRows, makeRowsSteps, settleRows } from './rows.js'
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
@@ -144,6 +144,10 @@ export class Joins {
   private readonly asking = new Map<PublicKeyHex, () => void>()
   /** The rooms followed with no request, of the shared nodes the files hold and of the invitations this person accepted (`find`). */
   private readonly found = new Map<PublicKeyHex, Found>()
+  /** The rooms whose request is on its way to the relay. */
+  private readonly knocking = new Set<PublicKeyHex>()
+  /** The rooms the relay didn't know when it was handed their request: one of the owner's computers has yet to open it again there. */
+  private readonly unknown = new Set<PublicKeyHex>()
   private stopped = false
 
   constructor(private readonly host: JoinsHost) {
@@ -185,7 +189,7 @@ export class Joins {
     this.found.set(room, { relay, node, heard: [], ...(owner === undefined ? {} : { owner }) })
     const client = this.host.client(relay)
     client.start()
-    client.follow(room, () => ({ control: 0, record: 0 }))
+    client.follow(room, () => NOTHING_HEARD)
   }
 
   /** Stops following a found room nothing came of. */
@@ -238,19 +242,34 @@ export class Joins {
     this.host.changed()
   }
 
+  /** Hands the relay the request. It keeps one a person for a room: a newer one replaces the one waiting, so a fresh link works at once. */
+  private knock(kept: KeptJoin): void {
+    const { room } = kept
+    this.knocking.add(room)
+    void this.host
+      .client(kept.relay)
+      .request({ type: 'knock', room, request: kept.request })
+      .then((answer) => {
+        this.knocking.delete(room)
+        if (!answer.ok && answer.code === 'unknown-room') this.unknown.add(room)
+        else this.unknown.delete(room)
+        if (!answer.ok && answer.code !== 'closed') this.host.note('join', answer.code)
+      })
+  }
+
+  /** The line to `relay` came up: each request that waits is handed over again, since a relay put back to an older copy of its database has lost it. */
+  lineUp(relay: string): void {
+    for (const kept of this.kept) if (kept.relay === relay && this.asking.has(kept.room) && !this.knocking.has(kept.room) && this.waits(kept)) this.knock(kept)
+  }
+
   /** Sends the request, then asks to follow the room after each wait until the owner answered. */
   private ask(kept: KeptJoin, delay: number): void {
     if (this.stopped) return
     this.asking.get(kept.room)?.()
     const client = this.host.client(kept.relay)
     client.start()
-    if (delay === FIRST_WAIT_MS) {
-      // The relay keeps one request a person for a room: a newer one replaces the one waiting, so a fresh link works at once.
-      void client.request({ type: 'knock', room: kept.room, request: kept.request }).then((answer) => {
-        if (!answer.ok && answer.code !== 'closed') this.host.note('join', answer.code)
-      })
-    }
-    client.follow(kept.room, () => ({ control: 0, record: 0 }))
+    if (delay === FIRST_WAIT_MS || this.unknown.has(kept.room)) this.knock(kept)
+    client.follow(kept.room, () => NOTHING_HEARD)
     this.asking.set(
       kept.room,
       this.host.wait(delay, () => {

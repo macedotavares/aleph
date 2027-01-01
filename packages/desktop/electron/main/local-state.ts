@@ -1,7 +1,7 @@
 // What a load can't rebuild, carried through a rebuild of the index (A2, V2, EA4, EA13, EA14d): the
-// graph's places, image widths, covers' places, the settings, the shared nodes' rooms and stays and the record of the folder's files; and, through the
-// swap behind the window, the session's own calendar days. Moved out of `open-workspace.ts`
-// (docs/plans/open-workspace-split.md).
+// graph's places, image widths, covers' places, the settings, the shared nodes' rooms and stays, the rows moved out
+// of them and the record of the folder's files; and, through the swap behind the window, the session's own calendar
+// days. Moved out of `open-workspace.ts` (docs/plans/open-workspace-split.md).
 
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
@@ -13,6 +13,7 @@ import { DB_FILENAME, indexFiles, openDatabase, removeIndex } from './db/index.j
 import { keepCalendarBlocks, readCalendarBlocks } from './services/calendar-blocks.js'
 import { settleCalendarTags } from './services/calendar-tags.js'
 import { keepLayout, layoutById } from './services/graph-kept.js'
+import { keepWaits, readWaits, type WaitRow } from './services/labels.js'
 import { readRecords, recordFile, type LocalCopies } from './workspace-files.js'
 import { placeholders, quoteIdent } from './db/sql.js'
 import type { Dropped, Missed } from './document/triggers.js'
@@ -59,12 +60,26 @@ export interface LocalState extends LocalCopies {
    * from an index made before them.
    */
   stays?: StayRows
+  /**
+   * The rows moved out of a shared node (`shared_taken_out`, docs/plans/moved-out-row.md): the workspace's document
+   * keeps them, and a rebuild keeps them as it keeps the stays. None from an index made before them.
+   */
+  takenOut?: TakenOutRow[]
+  /** The labels that wait for a rename to end (`labels_waiting`, #2427), which no file holds. None from an index made before them. */
+  waits?: WaitRow[]
 }
 
 /** The rows of `shared_stays` and `shared_stays_ended`, each as the table holds it. */
 interface StayRows {
   held: Array<{ node_id: string; room: string; stay: number; relay: string; opened_at: string; owner: string | null; theirs: number }>
   ended: Array<{ node_id: string; room: string; stay: number; by_choice: number }>
+}
+
+/** A row of `shared_taken_out`, as the table holds it. */
+interface TakenOutRow {
+  node_id: string
+  block_id: string
+  taken_at: number
 }
 
 /** A shared node's room, as `shared_rooms` holds it, with whose the node is. */
@@ -99,6 +114,8 @@ export function readLocalState(db: Database): LocalState | null {
       dirty: readDirtyIfAny(db),
       rooms: readRoomsIfAny(db),
       stays: readStaysIfAny(db),
+      takenOut: readTakenOutIfAny(db),
+      waits: readWaits(db),
     }
   } catch (err) {
     console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
@@ -163,6 +180,19 @@ function keepStays(db: Database, stays: StayRows): void {
   for (const r of stays.held) held.run(r.node_id, r.room, r.stay, r.relay, r.opened_at, r.owner, r.theirs)
   const ended = db.prepare('INSERT INTO shared_stays_ended (node_id, room, stay, by_choice) VALUES (?, ?, ?, ?)')
   for (const r of stays.ended) ended.run(r.node_id, r.room, r.stay, r.by_choice)
+}
+
+/** The rows moved out of a shared node, when the index is one that keeps them (migration v82). */
+function readTakenOutIfAny(db: Database): TakenOutRow[] {
+  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_taken_out'").pluck().get() !== undefined
+  return has ? (db.prepare('SELECT node_id, block_id, taken_at FROM shared_taken_out').all() as TakenOutRow[]) : []
+}
+
+/** `rows` written into `db`, in place of what it holds. */
+function keepTakenOut(db: Database, rows: readonly TakenOutRow[]): void {
+  db.prepare('DELETE FROM shared_taken_out').run()
+  const taken = db.prepare('INSERT INTO shared_taken_out (node_id, block_id, taken_at) VALUES (?, ?, ?)')
+  for (const r of rows) taken.run(r.node_id, r.block_id, r.taken_at)
 }
 
 /** The files an index held back, when it is one that keeps them (EA13b). */
@@ -335,6 +365,8 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
       for (const r of local.settings) setting.run(r.key, r.value, r.updated_at)
       keepRooms(db, local.rooms ?? [])
       keepStays(db, local.stays ?? { held: [], ended: [] })
+      keepTakenOut(db, local.takenOut ?? [])
+      keepWaits(db, local.waits ?? [])
     })()
     db.pragma('foreign_keys = ON')
     load(db, content)
@@ -354,8 +386,8 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
 
 /**
  * What a load can't rebuild, carried from the index `from` into `db`, one
- * built from the files: graph positions and the layout's, image widths, covers' places, the shared nodes' rooms and stays, the
- * records of the folder's files (the `.aleph` copies and the org files) and
+ * built from the files: graph positions and the layout's, image widths, covers' places, the shared nodes' rooms and
+ * stays with the rows moved out of them, the records of the folder's files (the `.aleph` copies and the org files) and
  * the calendar's own days, as `from` holds them now. The rebuild behind the
  * window's swap (EA11, §2); the places' ids came with the build, and its
  * catch-up took the rest. A day the session made and the files leave out
@@ -369,6 +401,8 @@ export function carryLocalState(db: Database, from: Database): void {
   const settings = readSettingsIfAny(from)
   const rooms = readRoomsIfAny(from)
   const stays = readStaysIfAny(from)
+  const takenOut = readTakenOutIfAny(from)
+  const waits = readWaits(from)
   const records = readRecords(from)
   // What the folder's org files hold, which a render is compared with: a fresh index has none, and its first save wrote every file (#100).
   const orgFiles = from.prepare('SELECT path, blob, size, mtime_ms FROM org_files').raw().all() as unknown[][]
@@ -392,6 +426,8 @@ export function carryLocalState(db: Database, from: Database): void {
       for (const r of settings) setting.run(r.key, r.value, r.updated_at)
       keepRooms(db, rooms)
       keepStays(db, stays)
+      keepTakenOut(db, takenOut)
+      keepWaits(db, waits)
       for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt, r.stamp)
       db.prepare('DELETE FROM org_files').run()
       const orgFile = db.prepare('INSERT INTO org_files (path, blob, size, mtime_ms) VALUES (?, ?, ?, ?)')

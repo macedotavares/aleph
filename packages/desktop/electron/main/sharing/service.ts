@@ -110,6 +110,7 @@ export class SharingService {
     },
     up: (relay) => {
       for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) greet(node)
+      this.attached?.joins.lineUp(relay)
       // A line that came up says the network is back: what waits for an instance is tried now.
       this.attached?.inbox.wake()
       this.deps.emit({ kind: 'changed' })
@@ -618,7 +619,9 @@ export class SharingService {
   private route(relay: string, event: RelayEvent): void {
     // A relay's word that this person was named in a room: a reason to read their inbox, or to follow a room the index holds (`inbox.ts`).
     if (event.type === 'granted') {
-      this.attached?.inbox.granted(event, relay)
+      const { inbox, actor } = this.attached ?? {}
+      if (actor === undefined) return
+      void this.endings.named(event, relay, actor.person).then((news) => news && inbox?.granted(event, relay))
       return
     }
     const node = this.endings.live(this.nodeOfRoom(event.room)) ?? this.attached?.joins.hear(event) ?? null

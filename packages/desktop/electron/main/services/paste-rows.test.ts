@@ -9,6 +9,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_WORKSPACE_SETTINGS, formatOrgLink, linkPieces, numbersFor, present, TEMPLATE_KIND, type CopyRowsRequest, type PasteTarget, type RowsClipboardPayload } from '@aleph/shared'
 import { writeSettingsToIndex } from '../workspace-settings.js'
+import type { SharedRoom } from '../db/shared-rows.js'
+import { takenOutIdOf } from '../sharing/kept-copy-id.js'
+import { moveHomeToShared } from './shared-home.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
@@ -639,6 +642,112 @@ describe('rows pasted into another workspace', () => {
       const payload = copy(ctx, { rows: [{ placementId: present(placementUnder(ctx, FIRST, PLANS)), blockId: FIRST }], mode: 'copy' })
       const row = present(paste(ctx, payload, endOfPlans).rows[0]).blockId
       expect(fields(ctx.db, row)).toEqual([['Shelf', shelf, 'Oak']])
+    })
+  })
+})
+
+// A cut from a shared node is a delete, and its paste restores the row and moves it: moved out of the node, the row
+// takes ids of its own (docs/plans/moved-out-row.md, case 7). Ana shares "Trip plan" with Bea, whose index this is;
+// "Weekend" is another node shared with her.
+describe('a cut from a shared node, pasted', () => {
+  const TRIP = '019b5a10-0000-7000-8000-00000000d001'
+  const FERRY = '019b5a10-0000-7000-8000-00000000d002'
+  const MAP = '019b5a10-0000-7000-8000-00000000d003'
+  const PACK = '019b5a10-0000-7000-8000-00000000d004'
+  const NOTES = '019b5a10-0000-7000-8000-00000000d005'
+  const WEEKEND = '019b5a10-0000-7000-8000-00000000d006'
+  const TIMES = '019b5a10-0000-7000-8000-00000000d007'
+  const room = (key: string): SharedRoom => ({ room: key.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'cd'.repeat(32), theirs: true, stay: 2 })
+  const idOf = (id: string, key = 'ab'): string => takenOutIdOf(room(key).room, 2, id, 0)
+  const TRIP_SOURCE = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}*** Trip plan
+${drawer(TRIP)}**** Book the ferry
+${drawer(FERRY)}***** The harbour map
+${drawer(MAP)}**** Pack the maps
+${drawer(PACK)}*** Weekend
+${drawer(WEEKEND)}**** Read the ferry times
+${drawer(TIMES)}*** Notes
+${drawer(NOTES)}** Library
+${drawer(LIBRARY)}`
+
+  function withShared(fn: (ctx: Ctx) => void): void {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-paste-shared-'))
+    try {
+      const db = openDatabase(dir)
+      try {
+        loadWorkspace(db, TRIP_SOURCE)
+        const ctx: Ctx = { db, requestOrgSync: () => {}, workspace: 'test' }
+        moveHomeToShared(ctx, TRIP, room('ab'))
+        moveHomeToShared(ctx, WEEKEND, room('ef'))
+        fn(ctx)
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  const has = (ctx: Ctx, id: string): boolean => ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+  const inTrash = (ctx: Ctx, id: string): boolean => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+  const parentOf = (ctx: Ctx, placement: string): unknown => ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck().get(placement)
+
+  /** Bea's cut of "Book the ferry" out of Trip plan, and its place. */
+  function cutFerry(ctx: Ctx): { payload: string; placement: string } {
+    const placement = present(placementUnder(ctx, FERRY, TRIP))
+    const payload = copy(ctx, { rows: [{ placementId: placement, blockId: FERRY }], mode: 'cut' })
+    deleteRendering(ctx, placement)
+    return { payload, placement }
+  }
+
+  it('takes the row out under ids of its own, its undo puts it back where the cut left it under its old id, and its redo takes it out under the same new ids', () => {
+    withShared((ctx) => {
+      const { payload, placement } = cutFerry(ctx)
+      const pasted = paste(ctx, payload, { kind: 'end', parentId: NOTES })
+      expect(pasted.rows[0]?.blockId).toBe(idOf(FERRY))
+      expect(rowsUnder(ctx, NOTES).map((r) => r[0])).toEqual([idOf(FERRY)])
+      expect(rowsUnder(ctx, idOf(FERRY)).map((r) => r[0])).toEqual([idOf(MAP)])
+      expect([has(ctx, FERRY), has(ctx, MAP)]).toEqual([false, false])
+      expect(pasted.receipt.restored[0]?.takenOut?.root).toEqual([FERRY, idOf(FERRY)])
+
+      undoPasteRows(ctx, pasted.receipt)
+      expect(has(ctx, idOf(FERRY))).toBe(false)
+      expect(parentOf(ctx, placement)).toBe(TRIP)
+      expect(inTrash(ctx, FERRY)).toBe(true)
+      expect(rowsUnder(ctx, NOTES)).toEqual([])
+
+      const again = redoPasteRows(ctx, pasted.receipt)
+      expect(rowsUnder(ctx, NOTES).map((r) => r[0])).toEqual([idOf(FERRY)])
+      expect(has(ctx, FERRY)).toBe(false)
+      // And the redo's undo puts it back again.
+      undoPasteRows(ctx, again)
+      expect(parentOf(ctx, placement)).toBe(TRIP)
+      expect(inTrash(ctx, FERRY)).toBe(true)
+    })
+  })
+
+  it('keeps every id when it is pasted inside the same node', () => {
+    withShared((ctx) => {
+      const { payload } = cutFerry(ctx)
+      const pasted = paste(ctx, payload, { kind: 'end', parentId: PACK })
+      expect(pasted.rows[0]?.blockId).toBe(FERRY)
+      expect(pasted.receipt.restored[0]?.takenOut).toBeUndefined()
+      expect(rowsUnder(ctx, PACK).map((r) => r[0])).toEqual([FERRY])
+    })
+  })
+
+  it('takes ids of its own pasted into another shared node, and its undo puts it back in the first under its old ids', () => {
+    withShared((ctx) => {
+      const { payload, placement } = cutFerry(ctx)
+      const pasted = paste(ctx, payload, { kind: 'end', parentId: TIMES })
+      expect(rowsUnder(ctx, TIMES).map((r) => r[0])).toEqual([idOf(FERRY)])
+      expect(has(ctx, FERRY)).toBe(false)
+      undoPasteRows(ctx, pasted.receipt)
+      expect(rowsUnder(ctx, TIMES)).toEqual([])
+      expect(parentOf(ctx, placement)).toBe(TRIP)
+      expect(inTrash(ctx, FERRY)).toBe(true)
+      expect(has(ctx, MAP)).toBe(true)
     })
   })
 })

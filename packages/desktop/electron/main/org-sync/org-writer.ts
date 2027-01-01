@@ -86,6 +86,7 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['blocks', r => [[`${r}.id`, CHANGES], [`${r}.template_source_id`, LINKED]]],
   ['trash', r => [[`${r}.block_id`, CHANGES], [`${r}.block_id`, MOVED], [`${r}.block_id`, TRASHED]]],
   ['placements', r => [[`${r}.block_id`, CHANGES], [`${r}.parent_id`, PARENTS], [`${r}.block_id`, MOVED]]],
+  ['private_places', r => [[`${r}.block_id`, CHANGES], [`${r}.parent_id`, PARENTS], [`${r}.block_id`, MOVED]]],
   ['block_tags', r => [[`${r}.block_id`, CHANGES]]],
   ['block_search_queries', r => [[`${r}.block_id`, CHANGES]]],
   ['block_trails', r => [[`${r}.block_id`, CHANGES], [`${r}.from_id`, LINKED], [`${r}.to_id`, LINKED]]],

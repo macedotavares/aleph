@@ -6,7 +6,7 @@
 // as the relay's tests use them: each seed is the SHA-256 of a text the file
 // gives, so no seed is written here. Every name and every row is invented.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
@@ -47,12 +47,14 @@ import { systemStore } from '../identity/key-store.js'
 import { FakeSafeStorage } from '../identity/test-support.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
+import { readFolderText } from '../org-sync/test-support.js'
 import type { Ctx, WriteLinePort } from '../services/context.js'
 import { createPlacement } from '../services/placement-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import type { PublicNodes } from './audience.js'
 import type { SystemSignals } from './line-watch.js'
+import { settleSharedNodes } from './manifest.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
 import { REACH_MS } from './relay-lines.js'
 import { SharingService, type SharingDeps, type SharingEvent } from './service.js'
@@ -271,6 +273,25 @@ export function testWorkspace(text: string, roots: string[]): TestWorkspace {
   writeFileSync(join(folder, 'home.org'), '')
   const db = openDatabase(indexDir)
   loadWorkspace(db, joinFolder(splitText(text, ZONE)).text, { zone: ZONE })
+  return { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
+}
+
+/**
+ * The workspace of another computer of the person of `first`: app data of its own, and a workspace loaded from a copy of
+ * the folder `first` wrote, its manifests with it.
+ */
+export function copiedWorkspace(first: Member, roots: string[]): TestWorkspace {
+  first.saveFiles()
+  const root = mkdtempSync(join(tmpdir(), 'aleph-sharing-'))
+  roots.push(root)
+  const folder = join(root, 'workspace')
+  const indexDir = join(root, 'app', 'workspaces', 'test')
+  cpSync(first.folder, folder, { recursive: true })
+  mkdirSync(indexDir, { recursive: true })
+  const db = openDatabase(indexDir)
+  loadWorkspace(db, readFolderText(folder), { zone: ZONE })
+  // What an open does: a row for each shared node the files hold, in the state `found`.
+  settleSharedNodes(db, folder)
   return { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
 }
 

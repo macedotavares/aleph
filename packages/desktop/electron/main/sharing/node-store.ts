@@ -27,7 +27,7 @@
 
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { JoinAnswerReason, JoinRequest, MemberRole, PublicKeyHex, RoomControl } from '@aleph/shared'
+import type { JoinAnswerReason, JoinRequest, MemberRole, PublicKeyHex, RelayMarks, RoomControl } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import { ensureFolder, writeStaged } from '../identity/store.js'
 
@@ -85,6 +85,15 @@ export interface NodeState {
   pending: RoomControl[]
   /** The last control document and the last record taken. */
   heard: { control: number; record: number }
+  /** The marks the relay drew for those two (`RelayPlace`), by which it knows at a follow that it was put back to an older copy. Absent before any was heard. */
+  marks?: RelayMarks
+  /** Where the last record the relay acknowledged of this computer's own stands in the room. Absent before any was. */
+  sent?: { n: number; mark: string | null }
+  /**
+   * There while the node mends, after its relay was put back to an older copy (`mend.ts`): the control documents held
+   * before, how far the records heard since go for each Loro peer, and whether `own` was lowered to that.
+   */
+  mending?: { before: HeardControl[]; room: Record<string, number>; lowered?: true }
   /** This computer's Loro peers, each with the counter its operations were acknowledged up to (D7). */
   own: Record<string, number>
   /** The device each Loro peer belongs to: the device whose record first named it (D29). */

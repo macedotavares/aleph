@@ -43,6 +43,7 @@ import { makeOwnerWrap } from '@aleph/identity'
 import type { PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { sayAccepted } from './accepted.js'
 import { checkpointFrame, sealRecord } from './envelope.js'
+import { countSpans, endMend, lowerOwn, putLogBack, roomLacks } from './mend.js'
 import { epochRefused } from './removal.js'
 import type { LiveNode } from './node.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
@@ -75,14 +76,14 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
     if (later(answer)) return false
     await node.enqueue(async () => {
       if (state.pending[0] === control) state.pending.shift()
-      if (answer.ok) node.addControl(answer.n, node.seen, control)
+      if (answer.ok) node.addControl(answer, node.seen, control)
       else if (!(opening && answer.code === 'room-exists')) node.host.note('control', answer.code)
       // An epoch the relay refused was started first by another of the owner's computers (`removal.ts`).
       if (!answer.ok && 'purpose' in control && control.purpose === 'epoch') await epochRefused(node, control.epoch)
       if (opening) {
         // An open the relay holds already was this computer's own, sent before a line dropped: the follow brings it back with its number.
         state.opened = true
-        client.follow(state.room, () => state.heard)
+        node.follow()
         node.host.emit({ kind: 'changed' })
       }
       node.settleRole()
@@ -150,8 +151,8 @@ async function sendPeer(node: LiveNode, client: RelayClient, peer: string, end: 
     }
     await node.enqueue(() => {
       state.own[peer] = Math.max(state.own[peer] ?? 0, span.end)
-      node.acked(answer.n, sealed.size)
-      if (cut !== null) node.seed.acked(span.end, answer.n, state.since)
+      node.acked(answer, sealed.size)
+      if (cut !== null) node.seed.acked(span.end, answer, state.since)
       node.unsent.settle(state.own)
     })
   }
@@ -173,10 +174,19 @@ function allSent(node: LiveNode): boolean {
   return Object.entries(node.state.own).every(([peer, acked]) => (counters.get(peer) ?? 0) <= acked)
 }
 
-/** Whether a checkpoint is due: the records since the last passed D28's sizes, or the owner's first hasn't been written. */
+/**
+ * Whether a checkpoint is due: the records since the last passed D28's sizes, the owner's first hasn't been written, or
+ * the relay lost rows that this document alone may hold. None is written while operations wait for ones they build on
+ * (`incomplete`): the snapshot would lack them, and the relay drops the record that brought them.
+ */
 function checkpointDue(node: LiveNode): boolean {
-  const { state, keys } = node
   if (node.waiting || node.checkpointRefused || !allSent(node)) return false
+  return checkpointOwed(node) && !node.document.incomplete
+}
+
+function checkpointOwed(node: LiveNode): boolean {
+  const { state, keys } = node
+  if (roomLacks(node)) return true
   if (keys.node !== null && !state.seeded) return true
   // A new epoch's checkpoint, once the room is in it (D27).
   if (state.rekeyed !== undefined && node.writing()?.epoch === state.rekeyed) return true
@@ -195,7 +205,7 @@ function cutAway(node: LiveNode): boolean {
   if (jobs === null || document.size() < host.bigFrom) return false
   // The job reads the node's store: it holds everything the snapshot covers before the job is asked.
   document.save()
-  node.away.begin(jobs, document.point(), { covers: state.heard.record, since: { ...state.since } }, (cut) => {
+  node.away.begin(jobs, document.point(), { covers: state.heard.record, mark: state.marks?.record ?? null, since: { ...state.since } }, (cut) => {
     void node.enqueue(() => {
       if (!cut) {
         // A snapshot that can't be cut is not cut here in its place, where it would hold this process: the records stay, and the next start tries again.
@@ -218,11 +228,19 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
   const built = (keys.node !== null && !state.seeded ? node.seed.checkpoint(document) : null) ?? node.away.take()
   if (built === null && (node.away.making || cutAway(node))) return
   const covers = built?.covers ?? state.heard.record
-  const frame = checkpointFrame(built?.snapshot ?? document.snapshot(), state.peers, state.persons)
+  const mark = built === null ? (state.marks?.record ?? null) : built.mark
+  const snapshot = built?.snapshot ?? document.snapshot()
+  const frame = checkpointFrame(snapshot, state.peers, state.persons)
   const sealed = await sealRecord(host.actor, { room: state.room, epoch: writing.epoch, kind: 'checkpoint', peer: document.peer, bytes: frame }, writing.key)
-  const answer = await client.request({ type: 'put-record', room: state.room, envelope: sealed.envelope, bytes: sealed.bytes, covers })
+  const answer = await client.request({ type: 'put-record', room: state.room, envelope: sealed.envelope, bytes: sealed.bytes, covers, covers_mark: mark })
   await node.enqueue(() => {
     if (!answer.ok) {
+      if (answer.code === 'bad-covers') {
+        // Another member's checkpoint came first. It is on its way here, and the next one due is cut from what it brings.
+        node.seed.remove()
+        node.away.drop()
+        return
+      }
       // A checkpoint the relay refuses for its size is refused again at every try: the records stay, and this run writes no other.
       if (!later(answer)) {
         node.checkpointRefused = true
@@ -238,7 +256,8 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
         : { records: Math.max(0, state.since.records - built.since.records), bytes: Math.max(0, state.since.bytes - built.since.bytes) }
     state.seeded = true
     if (state.rekeyed !== undefined && state.rekeyed <= writing.epoch) delete state.rekeyed
-    node.acked(answer.n, 0)
+    node.acked(answer, 0)
+    if (state.mending !== undefined) countSpans(state.mending.room, snapshot)
     state.since = after
     node.seed.remove()
     node.away.drop()
@@ -249,11 +268,19 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
 /** One pass of everything the node has to send. */
 async function pass(node: LiveNode): Promise<void> {
   const client = node.host.client(node.state.relay)
+  // After a relay was put back to an older copy, the log it lost goes before anything else.
+  if (!(await putLogBack(node, client))) return
   if (!(await sendControls(node, client))) return
   // Until the relay said `caught-up`, this computer holds a part of the room's log: it sends nothing its person's place decides.
-  if (!node.state.opened || !node.caughtUp) return
+  if (!node.state.opened || !node.caughtUp || !(await lowerOwn(node))) return
   if (!(await sendOwnerWraps(node, client)) || !(await sendRecords(node, client))) return
   await sendCheckpoint(node, client)
+  if (node.state.mending !== undefined)
+    await endMend(
+      node,
+      () => allSent(node),
+      () => node.host.stand(node, false),
+    )
   await sayAccepted(node)
 }
 

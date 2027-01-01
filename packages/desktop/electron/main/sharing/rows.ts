@@ -8,8 +8,8 @@
 // its child list in order. A row placed under the node whose heading another
 // file writes (a clone of a node that lives elsewhere, a tagged row homed in
 // the Library) is a list entry marked `r`, with no record: the owner's index
-// shows it, and so does a member's that holds the block; one without it shows
-// nothing there yet (#2386). A value in a field is in no list, and its record waits for SN3.
+// shows it, and so does a member's that holds the block; one without it keeps
+// a private place there, the grey "private node" row (docs/plans/private-rows.md). A value in a field is in no list, and its record waits for SN3.
 //
 // A row's text goes into the document only where it comes back from the
 // shared form exactly (`roundTrips`): a text that doesn't would be written
@@ -33,6 +33,7 @@ import { statement } from '../db/statements.js'
 import { fillSharedBlocks, fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
+import { dropPrivate, privateUnder, putPrivate } from '../services/private-places.js'
 import { setBlockKind } from '../services/search.js'
 import { moveHomeToSharedSteps, sharedHomePlace } from '../services/shared-home.js'
 import { trashBlock } from '../services/trash.js'
@@ -40,6 +41,7 @@ import { runSteps } from '../services/write-line.js'
 import { labelsOf } from './projection.js'
 import { fileLines, refuses } from './refused.js'
 import type { SeedRow, SharedDocument } from './shared-document.js'
+import { isPrivateEntry } from './shared-reading.js'
 
 /** The rows a read of a node's rows passes between two words of how far it has got. */
 const READ_TELLS = 128
@@ -150,10 +152,10 @@ interface LinkPlace {
 /**
  * Each of `links` whose block the index holds, placed once every row is made, so that a row's own place stays its
  * oldest, where its heading is written (backlog #2389). A place left out would read as one this person took away, at their next
- * edit of the list. One of a node this index doesn't hold is another member's, and is passed over, and one of a node
- * this person sent to the Trash leaves it there.
+ * edit of the list. One of a node this index doesn't hold is another member's, and is kept as a private place, and one
+ * of a node this person sent to the Trash leaves it there.
  */
-function placeLinks(db: Database, links: readonly LinkPlace[]): void {
+function placeLinks(db: Database, document: SharedDocument, links: readonly LinkPlace[]): void {
   const place = statement(
     db,
     `INSERT INTO placements (id, block_id, parent_id, position, created_at)
@@ -162,7 +164,17 @@ function placeLinks(db: Database, links: readonly LinkPlace[]): void {
        AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = @block AND parent_id = @parent)`,
   )
   const now = clockNow()
-  for (const link of links) place.run({ ...link, id: randomUUID(), now })
+  const kept = new Set<string>()
+  for (const link of links) {
+    if (!isPrivateEntry(db, document, { b: link.block, r: 1 })) {
+      place.run({ ...link, id: randomUUID(), now })
+      continue
+    }
+    // An entry a merge left twice in a list stands where the first does, as a row's does.
+    const key = `${link.parent}:${link.block}`
+    if (!kept.has(key)) putPrivate(db, link.parent, link.block, link.position)
+    kept.add(key)
+  }
 }
 
 /**
@@ -171,8 +183,8 @@ function placeLinks(db: Database, links: readonly LinkPlace[]): void {
  * its room written with them. The room says whose the node is (`room.theirs`),
  * so it goes in with its rows: no save between the two finds a node of someone
  * else's to write. A row the document marks `r` is a further place of one of
- * the node's rows or of a node that lives elsewhere: it is placed last, where
- * this index holds the block (`placeLinks`).
+ * the node's rows or of a node that lives elsewhere: it is placed last, and
+ * kept as a private place where this index lacks the node (`placeLinks`).
  *
  * Every node lands in no place, whether joined by its link or accepted by
  * name (docs/plans/network.md, rule 13): no file holds it until this person
@@ -210,7 +222,7 @@ export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: strin
       yield made.size
     }
   }
-  placeLinks(ctx.db, links)
+  placeLinks(ctx.db, document, links)
   // The move has no count of its own: each of its pauses says the rows are made. A stub the workspace's document homed
   // under the Shared node already, after an index built again from the files, is shared already: its rows join it.
   const move = stub && isSharedNode(ctx.db, nodeId) ? fillSharedBlocksSteps(ctx.db) : moveHomeToSharedSteps(ctx, nodeId, room)
@@ -230,9 +242,9 @@ export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string, roo
   return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId, room)))()
 }
 
-/** A place of a row under its parent, as the index holds it. */
+/** A place of a row under its parent, as the index holds it: with no id for a private place. */
 interface Place {
-  id: string
+  id: string | null
   block_id: string
   position: string
 }
@@ -251,8 +263,8 @@ interface Place {
  * made from its record. A row of the node the index holds and the document
  * doesn't was taken away before the share, and goes to the Trash, where the
  * person finds it if this computer had it for another reason. A link line the
- * document doesn't list goes, one it lists whose block the index holds is
- * placed, and the list takes the document's order. The rows made, each with
+ * document doesn't list goes, one it lists is placed, as a private place where
+ * the index lacks the node, and the list takes the document's order. The rows made, each with
  * the text the index holds of it. The caller runs it with the guard lifted.
  */
 export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): Map<string, string> {
@@ -260,7 +272,6 @@ export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): 
   return db.transaction(() => {
     const labelOf = labelsOf(db)
     const holds = statement(db, 'SELECT 1 FROM blocks WHERE id = ?')
-    const places = statement(db, 'SELECT id, block_id, position FROM placements WHERE parent_id = ? ORDER BY position, rowid')
     const made = new Map<string, string>()
     const gone: string[] = []
     const lines: string[] = []
@@ -269,17 +280,15 @@ export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): 
     const own = new Set<string>([nodeId])
     for (const parent of own) {
       // A row under the id of a block held outside the node is refused, and `Rows.check` names it once the node is followed.
-      const target = listedUnder(
-        document,
-        parent,
-        own,
-        (id) => holds.get(id) !== undefined,
-        (entry) => refuses(db, nodeId, entry),
-      )
-      const held = places.all(parent) as Place[]
+      const target = listedUnder(document, parent, own, {
+        holds: (id) => holds.get(id) !== undefined,
+        refused: (entry) => refuses(db, nodeId, entry),
+        lacked: (entry) => isPrivateEntry(db, document, entry),
+      })
+      const held = heldUnder(db, parent)
       if (held.length === target.length && held.every((place, i) => place.block_id === target[i]?.b)) continue
       wrote = true
-      lines.push(...target.filter((row) => row.link).map((row) => row.b))
+      lines.push(...target.filter((row) => row.link && row.private !== true).map((row) => row.b))
       gone.push(...writeListAs(ctx, { document, nodeId, labelOf }, { parent, target, held }, made))
     }
     for (const id of gone) trashBlock(ctx, id)
@@ -296,25 +305,39 @@ export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): 
 interface Listed {
   b: string
   link: boolean
+  /** A line to a node this person doesn't have, kept as a private place. */
+  private?: true
+}
+
+/** The places under `parent` in order, the private ones beside the others. */
+function heldUnder(db: Database, parent: string): Place[] {
+  const places = statement(db, 'SELECT id, block_id, position FROM placements WHERE parent_id = ? ORDER BY position, rowid').all(parent) as Place[]
+  const privates = privateUnder(db, parent).map((place): Place => ({ id: null, ...place }))
+  if (privates.length === 0) return places
+  return [...places, ...privates].sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
 }
 
 /**
  * The rows the document lists under `parent`, each once. The document's own rows there join `own`. A link line to a
- * block this index doesn't hold is another member's, drawn by nothing here yet, and is left out.
+ * node this person doesn't have is a private place, and one to a row of the node that isn't here yet is left out.
  */
 function listedUnder(
   document: SharedDocument,
   parent: string,
   own: Set<string>,
-  holds: (id: string) => boolean,
-  refused: (entry: DocumentEntry) => boolean,
+  index: { holds: (id: string) => boolean; refused: (entry: DocumentEntry) => boolean; lacked: (entry: DocumentEntry) => boolean },
 ): Listed[] {
   const target: Listed[] = []
   const listed = new Set<string>()
   for (const entry of document.children(parent)) {
-    if (listed.has(entry.b) || refused(entry)) continue
+    if (listed.has(entry.b) || index.refused(entry)) continue
+    if (index.lacked(entry)) {
+      listed.add(entry.b)
+      target.push({ b: entry.b, link: true, private: true })
+      continue
+    }
     const link = entry.r === 1 || !document.has(entry.b) || own.has(entry.b)
-    if (link && !holds(entry.b)) continue
+    if (link && !index.holds(entry.b)) continue
     if (!link) own.add(entry.b)
     listed.add(entry.b)
     target.push({ b: entry.b, link })
@@ -346,16 +369,21 @@ function writeListAs(
   const listed = new Set(target.map((row) => row.b))
   for (const place of held) {
     if (listed.has(place.block_id)) continue
+    if (place.id === null) {
+      dropPrivate(db, parent, place.block_id)
+      continue
+    }
     // A row of the node the document holds elsewhere moves with that list's write; one it holds nowhere goes to the Trash.
     if (ownHere.get(place.block_id, nodeId) !== undefined && !document.has(place.block_id)) gone.push(place.block_id)
     else unplace.run(place.id)
   }
   const byBlock = new Map(held.map((place) => [place.block_id, place]))
   const keys = generateNKeysBetween(null, null, target.length)
-  target.forEach(({ b, link }, i) => {
+  target.forEach(({ b, link, private: lacked }, i) => {
     const position = present(keys[i])
     const had = byBlock.get(b)
-    if (had !== undefined) {
+    if (lacked === true) putPrivate(db, parent, b, position)
+    else if (had !== undefined && had.id !== null) {
       if (had.position !== position) statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(position, had.id)
     } else if (holds.get(b) === undefined) {
       made.set(b, makeRow(ctx, document, labelOf, { id: b, parent, position }))

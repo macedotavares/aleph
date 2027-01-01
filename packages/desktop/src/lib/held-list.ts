@@ -1,6 +1,7 @@
-import type { BlockWithPlacement, ChildrenWindowRead, ListAt, ListWindow, OutlineOp } from '@aleph/shared'
+import type { BlockWithPlacement, ChildrenWindowRead, ListAt, ListWindow, OutlineOp, PrivateRowPlace } from '@aleph/shared'
 import { present } from '@aleph/shared'
 import { keepUnchangedRows } from './keep-rows.js'
+import { privatesWith } from './private-rows.js'
 
 // A list as the window holds it (EA10, docs/plans/ea10-long-lists-by-window.md,
 // §3): its length, and the rows of the windows read, each run of them with
@@ -19,18 +20,24 @@ export interface HeldList {
   runs: readonly Run[]
   /** How many rows the list has, read or not. */
   length: number
+  /** The private places that go with the rows held (`lib/private-rows.ts`), which are no rows of it: none counts in `length`, `runs` or `rows`. */
+  privates?: readonly PrivateRowPlace[]
 }
+
+/** `h` with its private places: no key for none, as most lists hold. */
+const withPrivates = (h: HeldList, privates: readonly PrivateRowPlace[] | undefined): HeldList =>
+  privates === undefined || privates.length === 0 ? h : { ...h, privates }
 
 export const NO_HELD: HeldList = { rows: [], runs: [], length: 0 }
 
-/** A whole list: every row, one run from 0. */
-export function heldWhole(rows: readonly BlockWithPlacement[]): HeldList {
-  return { rows, runs: rows.length === 0 ? [] : [[0, rows.length]], length: rows.length }
+/** A whole list: every row, one run from 0, with the private places it keeps. */
+export function heldWhole(rows: readonly BlockWithPlacement[], privates?: readonly PrivateRowPlace[]): HeldList {
+  return withPrivates({ rows, runs: rows.length === 0 ? [] : [[0, rows.length]], length: rows.length }, privates)
 }
 
 /** A list held as one window read. */
 export function heldOf(window: ListWindow): HeldList {
-  return { rows: window.rows, runs: window.rows.length === 0 ? [] : [[window.start, window.rows.length]], length: window.length }
+  return withPrivates({ rows: window.rows, runs: window.rows.length === 0 ? [] : [[window.start, window.rows.length]], length: window.length }, window.privates)
 }
 
 /** Every row of the list is held. */
@@ -115,7 +122,8 @@ function fromIndexed(entries: ReadonlyArray<readonly [number, BlockWithPlacement
  * `h` with `windows` read into it, read together in one call. A window
  * replaces what `h` held in its range. Read at another length, the list
  * changed since `h` was read, and only the windows are held: the rows `h`
- * held elsewhere may have moved.
+ * held elsewhere may have moved. The private places of each window join
+ * those held: the same list names each once, beside one row.
  */
 export function withWindows(h: HeldList, windows: readonly ListWindow[]): HeldList {
   if (windows.length === 0) return h
@@ -124,7 +132,9 @@ export function withWindows(h: HeldList, windows: readonly ListWindow[]): HeldLi
   const covered = (index: number) => windows.some((w) => index >= w.start && index < w.start + w.rows.length)
   const entries = kept.filter(([index]) => !covered(index))
   for (const w of windows) w.rows.forEach((row, i) => entries.push([w.start + i, row]))
-  return fromIndexed(entries, length)
+  const privates = new Map((length === h.length ? (h.privates ?? []) : []).map((place) => [place.id, place]))
+  for (const w of windows) for (const place of w.privates ?? []) privates.set(place.id, place)
+  return withPrivates(fromIndexed(entries, length), [...privates.values()])
 }
 
 /** `h` holding only the rows inside `ranges`, each `[lo, hi]` inclusive. */
@@ -132,7 +142,9 @@ export function keepWithin(h: HeldList, ranges: ReadonlyArray<readonly [number, 
   const inside = (index: number) => ranges.some(([lo, hi]) => index >= lo && index <= hi)
   const all = indexed(h)
   const entries = all.filter(([index]) => inside(index))
-  return entries.length === all.length ? h : fromIndexed(entries, h.length)
+  if (entries.length === all.length) return h
+  const held = fromIndexed(entries, h.length)
+  return h.privates === undefined ? held : withPrivates(held, privatesWith(h.rows, h.privates, new Set(held.rows.map((row) => row.placement.id))))
 }
 
 /** The ranges inside `[lo, hi]` (inclusive, within the list) that no window holds. */
@@ -240,10 +252,11 @@ export function readsFor(h: HeldList, lo: number, hi: number): WindowRead[] {
  * two rows of one run, or at a run's end where it is the list's: anywhere
  * else the row falls among rows no window holds, and the edit is the main
  * process's to make (null). A row the edit takes away leaves its run, and
- * the runs after it start one earlier.
+ * the runs after it start one earlier. The private places stay as they are:
+ * each keeps its position, and so its place among the rows.
  */
 export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]): HeldList | null {
-  if (isWhole(before)) return heldWhole(after)
+  if (isWhole(before)) return heldWhole(after, before.privates)
   const runOfRow = new Map<string, number>()
   let offset = 0
   before.runs.forEach(([, count], r) => {
@@ -293,7 +306,7 @@ export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]):
     if (present(counts[r]) > 0) out.push([start + shift, present(counts[r])])
     shift += present(counts[r]) - count
   })
-  return { rows: after, runs: out, length: before.length + shift }
+  return withPrivates({ rows: after, runs: out, length: before.length + shift }, before.privates)
 }
 
 /** The tasks `ops` tick done that leave a list whose view hides them, each by its list's key and its position, one the list hides now. */
@@ -324,11 +337,17 @@ export function listsMoved(lists: ReadonlyMap<string, readonly BlockWithPlacemen
   return under
 }
 
-/** A list read back as it is held: the same rows, as they were, in the same runs, at the same length. */
+/** The same private places at the same positions. */
+function samePrivates(was: readonly PrivateRowPlace[] = [], now: readonly PrivateRowPlace[] = []): boolean {
+  return was.length === now.length && was.every((place, i) => place.id === now[i]?.id && place.position === now[i].position)
+}
+
+/** A list read back as it is held: the same rows, as they were, in the same runs, at the same length, and the same private places. */
 export function sameHeld(was: HeldList, now: HeldList): boolean {
   return (
     was.length === now.length &&
     was.runs.length === now.runs.length &&
+    samePrivates(was.privates, now.privates) &&
     was.runs.every(([start, count], i) => present(now.runs[i])[0] === start && present(now.runs[i])[1] === count) &&
     keepUnchangedRows(was.rows, now.rows) === was.rows
   )

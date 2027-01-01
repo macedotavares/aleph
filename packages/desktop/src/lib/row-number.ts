@@ -31,7 +31,7 @@ export function placesOf(entries: readonly ViewEntry[], headings = false): Map<s
   let at = 0
   for (const entry of entries) {
     if (entry.kind === 'group') at = 0
-    else if (!headings || isHeading(entry.item)) places.set(entry.item.placement.id, ++at)
+    else if (entry.kind === 'row' && (!headings || isHeading(entry.item))) places.set(entry.item.placement.id, ++at)
   }
   return places
 }

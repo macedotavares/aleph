@@ -136,12 +136,14 @@ export const ELSEWHERE = new Set([
   'org_files_ahead',
   'org_files_outside',
   'org_preamble',
+  'private_places',
   'search_fts_paused',
   'shared_blocks',
   'shared_nodes',
   'shared_rooms',
   'shared_stays',
   'shared_stays_ended',
+  'shared_taken_out',
   'workspace_settings',
 ])
 

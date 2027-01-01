@@ -70,6 +70,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
 import { useLasting } from './useLasting.js'
+import { useNodesInside, type NodesInside, type PersonHere } from './useNodesInside.js'
 import { usePublishedView } from './usePublished.js'
 import { useShareEveryone, type ShareEveryone } from './useShareEveryone.js'
 import { useSharePerson, type SharePerson } from './useSharePerson.js'
@@ -154,6 +155,8 @@ export interface ShareWindow {
   shareAll: () => void
   /** Why the last press didn't share with all of them. */
   failure: string | null
+  /** The nodes inside that the people here don't have, and the choice to share them too. */
+  inside: NodesInside
   /** The field that names someone by their handle; null for someone who can't share the node. */
   add: SharePerson | null
   /** The field waits, for what `line` says. */
@@ -410,6 +413,15 @@ interface NamingFacts extends Pick<Standing, 'owner' | 'stopped'> {
   everyone: ShareEveryone | null
 }
 
+/** Everyone in the node but this person, and those who wait for Share, with what each may do. */
+function peopleHere(node: SharedNodeDetails | null, picked: ShareWindow['picked'], roles: ShareRoles): PersonHere[] {
+  const others = node?.members.filter(({ person }) => person !== node.you) ?? []
+  return [
+    ...others.map(({ person, name, handle }) => ({ person, name: name ?? NO_NAME, reachable: handle !== undefined, role: roles.roleOf(person) })),
+    ...picked.map(({ person, role }) => ({ person: person.person, name: personName(person), reachable: true, role })),
+  ]
+}
+
 /** This person's handle in full, where the node is theirs or the one the account on the instance signs as. */
 const ownHandle = (node: SharedNodeDetails | null, account: PublishAccount | undefined): string | null =>
   node === null || account?.author === node.you ? fullHandle({ handle: account?.handle, domain: account?.domain }) : null
@@ -434,7 +446,8 @@ function useNaming(
   const typing = add.typed.trim() !== ''
   // A node that is shared already takes a person while the relay is away: their grant waits with everything else.
   const addDisabled = stopped || unnamed || sharing || (node === null && down)
-  const some = picked.length + changed.length > 0
+  const inside = useNodesInside(nodeId, owner ? peopleHere(node, picked, roles) : [])
+  const some = picked.length + changed.length > 0 || inside.on
   const opens = everyone?.pending === true
   const canShare = pressable({ some, opens, typing }, { addDisabled, sharing }, everyone)
   /** Someone's line goes from the list, or holds what the window shows: nothing of theirs waits any more. */
@@ -446,7 +459,7 @@ function useNaming(
   /** What the people's part of the press did, for the toast; null where it had none. */
   const peopleWords = (): string | null => {
     if (picked.length > 0) return sharedWith(picked.map(({ person }) => personName(person)))
-    if (changed.length === 0) return null
+    if (changed.length === 0) return inside.on ? inside.done : null
     return rolesChanged(changed.map(({ person, role }) => ({ role, name: node?.members.find((member) => member.person === person)?.name ?? NO_NAME })))
   }
 
@@ -456,7 +469,9 @@ function useNaming(
     setFailure(null)
     const words = peopleWords()
     const people = some
-      ? shareWithEach(nodeId, { named: picked.map(({ person, role }) => ({ person: person.person, role })), changed }, newName, settle)
+      ? shareWithEach(nodeId, { named: picked.map(({ person, role }) => ({ person: person.person, role })), changed }, newName, settle).then(
+          (why) => why ?? inside.share(),
+        )
       : keepTyped(newName)
     void people
       .catch(() => networkFailure('failed'))
@@ -485,6 +500,7 @@ function useNaming(
     sharing,
     shareAll,
     failure,
+    inside,
   }
 }
 

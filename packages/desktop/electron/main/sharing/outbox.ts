@@ -6,6 +6,10 @@
 // A document the relay answers, with yes or with a refusal it would repeat, leaves the file. One with no answer
 // (the line dropped, the service stopped) stays for the next try.
 //
+// A removal or a leave the relay took is kept on, as said (`said`), for as long as the workspace is: this computer holds
+// no node of that room any more, so nobody else might know of it. A relay put back to an older copy of its database names
+// this person in the room again, and is then told again (`sayAgain`, docs/plans/relay-went-back.md).
+//
 // A stop of a node's sharing also says here what this computer still has to do to the node (`stop`), written with the
 // removals and taken out once the index and the node's files changed. A computer that stopped in between finds it at
 // its next start and finishes (`endings.ts`).
@@ -20,20 +24,34 @@ import type { PublicKeyHex, RoomControl } from '@aleph/shared'
 import { writeStaged } from '../identity/store.js'
 import type { RelayClient } from './relay-client.js'
 
+/** An ending the relay was told of. */
+interface Said {
+  control: RoomControl
+  mark: string | null
+}
+
+/** Whether `control` ends somebody's time in a room. */
+export const endsTime = (control: RoomControl): boolean => 'leave' in control || ('purpose' in control && control.purpose === 'member-removal')
+
 /** What one room's relay is owed, in the order to send. */
 export interface Owed {
   relay: string
   room: PublicKeyHex
   controls: RoomControl[]
+  /** The endings the relay holds, each with the mark it stored it under; null for one this computer heard and didn't send. */
+  said?: Said[]
   /** The node whose sharing this computer is stopping, and whether it goes to the Trash; absent once that is done, and for a leave. */
   stop?: { node: string; trash: boolean }
   /** For a held stop: the time, in ms since the epoch, by which it goes at the latest. Nothing of the entry is sent until then. */
   held?: number
 }
 
-/** What the file keeps of `kept`: the rooms still owed a document, or a stop to finish. */
+/** Whether something of `owed` is still to be done: a document to send, or a stop to finish. */
+const open = (owed: Owed): boolean => owed.controls.length > 0 || owed.stop !== undefined
+
+/** What the file keeps of `kept`: the rooms still owed a document or a stop to finish, and those with an ending said. */
 function write(dir: string, kept: readonly Owed[]): void {
-  const lasting = kept.filter((owed) => owed.controls.length > 0 || owed.stop !== undefined)
+  const lasting = kept.filter((owed) => open(owed) || (owed.said ?? []).length > 0)
   writeStaged(join(dir, 'shared'), 'outbox.json', `${JSON.stringify(lasting)}\n`)
 }
 
@@ -74,12 +92,13 @@ export class Outbox {
   /** Keeps `owed` and sends it, or holds it. Nothing is kept for a room owed nothing, with no stop to finish. A held one is kept apart, so an Undo takes it out alone. */
   add(owed: Owed): void {
     const dir = this.host.indexDir()
-    if (dir === null || (owed.controls.length === 0 && owed.stop === undefined)) return
+    if (dir === null || !open(owed)) return
     const kept = readOwed(dir)
     const had = free(owed) ? kept.find((entry) => free(entry) && entry.room === owed.room && entry.relay === owed.relay) : undefined
     if (had === undefined) kept.push(owed)
     else {
       had.controls.push(...owed.controls)
+      if (owed.said !== undefined) had.said = [...(had.said ?? []), ...owed.said]
       if (owed.stop !== undefined) had.stop = owed.stop
     }
     write(dir, kept)
@@ -100,7 +119,11 @@ export class Outbox {
     if (!kept.some((entry) => entry.stop?.node === node)) return
     write(
       dir,
-      kept.map((entry) => (entry.stop?.node === node ? { relay: entry.relay, room: entry.room, controls: entry.controls } : entry)),
+      kept.map((entry) => {
+        if (entry.stop?.node !== node) return entry
+        const { relay, room, controls, said } = entry
+        return { relay, room, controls, ...(said === undefined ? {} : { said }) }
+      }),
     )
   }
 
@@ -132,13 +155,46 @@ export class Outbox {
   /** Whether something waits for `relay`, so its line stays up. */
   uses(relay: string): boolean {
     const dir = this.host.indexDir()
-    return dir !== null && readOwed(dir).some((entry) => entry.relay === relay)
+    return dir !== null && readOwed(dir).some((entry) => open(entry) && entry.relay === relay)
   }
 
   /** Whether something waits to be sent to `room`. */
   owes(room: string): boolean {
     const dir = this.host.indexDir()
-    return dir !== null && readOwed(dir).some((entry) => entry.room === room)
+    return dir !== null && readOwed(dir).some((entry) => open(entry) && entry.room === room)
+  }
+
+  /** The line to each relay that was told of an ending, brought up once as the workspace opens: one put back to an older copy names this person on it. */
+  listen(): void {
+    const dir = this.host.indexDir()
+    if (dir === null) return
+    for (const { relay, said } of readOwed(dir)) if ((said ?? []).length > 0) this.host.client(relay).start()
+  }
+
+  /**
+   * A relay named this person in `room`, which this computer ended: it is told the endings again. Whether it had lost
+   * one, or was told nothing now: its word is then no news. One that holds them all under the marks it gave them
+   * lost nothing, so the person was let in again since.
+   */
+  async sayAgain(relay: string, room: PublicKeyHex): Promise<boolean> {
+    const dir = this.host.indexDir()
+    const at = (kept: readonly Owed[]): Owed | undefined => kept.find((owed) => free(owed) && owed.room === room && owed.relay === relay)
+    const said = dir === null ? [] : (at(readOwed(dir))?.said ?? [])
+    if (dir === null || said.length === 0) return false
+    const marks = new Map<string, string | null>()
+    for (const { control } of said) {
+      const answer = await this.host.client(relay).request({ type: 'put-control', room, control })
+      if (answer.ok) marks.set(control.sig, answer.mark)
+      else if (answer.code === 'closed' || answer.code === 'internal' || answer.code === 'no-hello') return true
+      else this.host.note('outbox', answer.code)
+    }
+    const kept = readOwed(dir)
+    const entry = at(kept)
+    if (entry !== undefined) {
+      entry.said = (entry.said ?? []).map((one) => ({ ...one, mark: marks.get(one.control.sig) ?? one.mark }))
+      write(dir, kept)
+    }
+    return said.some(({ control, mark }) => mark !== null && marks.has(control.sig) && marks.get(control.sig) !== mark)
   }
 
   /** Sends what is kept, a room at a time: at a start, and when something is added. */
@@ -173,6 +229,7 @@ export class Outbox {
       const held = kept.find((owed) => free(owed) && owed.room === room && owed.relay === relay)
       if (held === undefined) return
       held.controls.shift()
+      if (answer.ok && endsTime(control)) held.said = [...(held.said ?? []), { control, mark: answer.mark }]
       write(dir, kept)
     }
   }

@@ -65,7 +65,7 @@ import { readWorkspaceSettings } from './workspace-settings.js'
 import { watchAttention } from './activity-attention.js'
 import { captureInFront, installQuickCapture, isCaptureWindow } from './capture-window.js'
 import { workspaceIndexDir } from './workspace-index.js'
-import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
+import { listenForUrls, openPastedInvitation, openUrl, registerUrlScheme, urlInArgv, type PastedLinkHost, type UrlSchemeHost } from './url-scheme.js'
 import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 import { installAudit } from './audit.js'
 import { isAppPage, setAppPage } from './app-page.js'
@@ -163,9 +163,12 @@ let mapCuts: ReturnType<typeof startTileCuts> | null = null
  * it: a workspace switch, and Rebuild Index. The window reloads after the
  * call that asked returns, so its answer still arrives.
  */
-/** The app's windows, the quick-capture panel left out (W2). */
+/** The windows `createWindow` made. */
+const madeWindows = new WeakSet<Electron.BrowserWindow>()
+
+/** The app's windows: never the quick-capture panel (W2), nor a hidden one a kept page is read in (./keep-page.ts). */
 function appWindows(): Electron.BrowserWindow[] {
-  return BrowserWindow.getAllWindows().filter((w) => !isCaptureWindow(w))
+  return BrowserWindow.getAllWindows().filter((w) => madeWindows.has(w))
 }
 
 /** The focused window, when it is one of the app's; else the first of them. */
@@ -253,6 +256,7 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
     ...MATERIAL,
     webPreferences: WEB_PREFERENCES,
   })
+  madeWindows.add(win)
 
   // The controls' symbols take the theme with the rest of the window: a
   // switch sets `themeSource` (`set_theme`), and the system's own change
@@ -378,7 +382,7 @@ const tellWindowsReloaded: ReloadListener = (reload) => {
 const tellWindowsLeftOut: LeftOutListener = (files) => {
   let told = false
   for (const win of BrowserWindow.getAllWindows()) {
-    if (win.webContents.isLoading()) continue
+    if (win.webContents.isLoadingMainFrame()) continue
     win.webContents.send(WORKSPACE_LEFT_OUT_CHANNEL, files)
     told = true
   }
@@ -392,7 +396,7 @@ const tellWindowsLeftOut: LeftOutListener = (files) => {
 const tellWindowsUnread: UnreadListener = (files) => {
   let told = false
   for (const win of BrowserWindow.getAllWindows()) {
-    if (win.webContents.isLoading()) continue
+    if (win.webContents.isLoadingMainFrame()) continue
     win.webContents.send(WORKSPACE_UNREAD_CHANNEL, files)
     told = true
   }
@@ -656,6 +660,18 @@ const urlSchemeHost: UrlSchemeHost = {
   },
   joins: () => sharingOn(app.getName(), process.env),
 }
+// An invitation pasted in quick capture (#2414) opens Join in the front window too. Its panel took the paste without
+// bringing Aleph forward, and it can be open with every window shut.
+const pastedLinkHost: PastedLinkHost = {
+  ...urlSchemeHost,
+  opened: () => session?.getStatus().status === 'ready',
+  openWindow: () => {
+    createWindow()
+  },
+  activate: () => {
+    if (IS_MAC && !BACKGROUND) app.focus({ steal: true })
+  },
+}
 if (isFirstInstance) listenForUrls(urlSchemeHost)
 // Windows and Linux pass a link that launched the app in its own arguments; the window takes it once it asks.
 const launchUrl = isFirstInstance ? urlInArgv(process.argv) : null
@@ -803,6 +819,7 @@ void app.whenReady().then(async () => {
     windowOptions: { webPreferences: WEB_PREFERENCES },
     load: loadRenderer,
     background: BACKGROUND,
+    openInvitation: (link) => openPastedInvitation(link, pastedLinkHost),
   })
   app.on('activate', () => {
     if (appWindows().length === 0) createWindow()

@@ -13,9 +13,13 @@
 // `PASS_MS` and leaves the rest for the next turn: a member's change of
 // thousands of rows held the main process 0.9 ms a row in one turn.
 //
-// A row renamed relabels the person's own mentions, values and trails of it
-// (#2281), and nothing inside a shared node's rows or of the row itself: those
-// are the members' text. It does so once, when the row's text rests (#2421):
+// A row renamed relabels the person's own values and trails of it (#2281),
+// and nothing of the row itself or of a shared node's rows' values and
+// trails: those are the members' text. Its mentions follow in every row, a
+// shared node's too: the document holds a mention as a pill, the node's id
+// alone, labelled on each computer from its own index (`rowContent`), so the
+// label is this computer's reading of the name and sends the room no edit
+// (#2420). It does so once, when the row's text rests (#2421):
 // a member typing a new name with pauses makes a pass at each, and a relabel
 // at each would rewrite the person's rows with every partial name, and take a
 // label of theirs that equals one as following the name. So a pass's write
@@ -23,6 +27,9 @@
 // `LABELS_REST_MS` after the row's last change they follow (`settleLabels`),
 // as no window. A close settles what still waits (`stop`, and the session's
 // `settleAllLabels`). Each of the person's computers relabels its own index.
+// The wait is kept in the index with the row's text (`labels_waiting`,
+// #2427), so a crash before the settle leaves it there: a start's check
+// settles every wait of the node's rows that no rest of its run holds, once.
 // The workspace's document keeps a label that follows its node as the link
 // alone (`document/reader.ts`, which reads a waiting label as following too),
 // so the relabel is no change between them.
@@ -50,7 +57,7 @@ import { statement } from '../db/statements.js'
 import { updateBlock } from '../services/block-edits.js'
 import { blockLabel } from '../services/code-blocks.js'
 import type { Ctx } from '../services/context.js'
-import { deferredAsTheyStand, deferredLabelsFrom, ownLabelsWait, settleLabels } from '../services/labels.js'
+import { deferredAsTheyStand, deferredLabelsFrom, ownLabelsWait, ownLabelsWaiting, settleLabels } from '../services/labels.js'
 import { asSharing } from '../services/shared-guard.js'
 import type { Wait } from './relay-client.js'
 import type { DocumentPoint, SharedDocument } from './shared-document.js'
@@ -259,7 +266,7 @@ export class Projection {
       // A row this index doesn't hold as the node's (structure is SN2's) has nowhere to take the text.
       if (content === null || held === undefined || shared.get(id) === undefined) return null
       if (held.content === content) return content
-      // The person's own links to the row follow its new name once its text rests (#2421); the row and the rows of shared nodes are the members' (#2281).
+      // The links to the row follow its new name once its text rests (#2421): mentions in every row (#2420), values and trails in the person's own (#2281).
       const now = ownLabelsWait(ctx.db, id, held.content, () =>
         ctx.db.transaction(() => updateBlock(ctx, id, content, held.type, { labels: 'keep' }).content)(),
       )
@@ -368,18 +375,28 @@ export class Projection {
     // Up to its last settled pass the document gave the index every text: its side is read only for the rows it changed since.
     const moved = whole ? this.moved() : new Set<string>()
     const { losses } = this
-    const labelOf = labelsOf(this.host.ctx().db)
+    const { db } = this.host.ctx()
+    const labelOf = labelsOf(db)
+    // The rows whose labels' wait the run before left, in a crash (#2427).
+    const owed: string[] = []
     let began = performance.now()
     for (const rows of whole ? this.held() : this.named(ids)) {
       this.page(rows, labelOf, moved)
+      owed.push(...this.leftWaiting(db, rows))
       if (performance.now() - began < CHECK_MS) continue
       await nextTask()
       if (this.stopped) return
       began = performance.now()
     }
+    if (owed.length > 0) await this.settle(owed)
     // A row let go unwritten while the check ran leaves it owed.
     if (whole && this.losses === losses) this.checked()
     if (this.changed.size > 0) this.soon()
+  }
+
+  /** Of `rows`, those whose labels wait for the projection with no rest of this run to settle them: a wait the run before left. */
+  private leftWaiting(db: Database, rows: ReadonlyArray<[id: string, content: string]>): string[] {
+    return rows.flatMap(([id]) => (!this.resting.has(id) && ownLabelsWaiting(db, id) ? [id] : []))
   }
 
   /**

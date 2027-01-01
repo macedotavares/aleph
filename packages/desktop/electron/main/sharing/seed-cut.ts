@@ -48,7 +48,7 @@ interface SeedCut {
   /** Each span, in order: the counter it starts at and the one it ends before. */
   spans: Array<{ from: number; end: number }>
   /** Once the relay acknowledged the last span as its record `n`, with every record before it a span of these: the number the checkpoint covers. */
-  sent?: { n: number; since: Since }
+  sent?: { n: number; mark: string | null; since: Since }
 }
 
 const spanFile = (from: number): string => `${String(from)}.update`
@@ -140,14 +140,14 @@ export class KeptSeed {
    * `n`. For the last span: the number the checkpoint covers is kept when the
    * spans are the room's first records, and the cut removed when they are not.
    */
-  acked(end: number, n: number, since: Since): void {
+  acked(end: number, { n, mark }: { n: number; mark: string | null }, since: Since): void {
     const cut = this.held()
     if (cut?.end !== end) return
     if (n !== cut.spans.length) {
       this.remove()
       return
     }
-    cut.sent = { n, since: { ...since } }
+    cut.sent = { n, mark, since: { ...since } }
     writeStaged(join(this.dir, SEED_DIR), CUT_FILE, `${JSON.stringify(cut)}\n`)
   }
 
@@ -157,11 +157,11 @@ export class KeptSeed {
    * it covers, and what the records counted then. Null otherwise, and the
    * checkpoint is cut from the document.
    */
-  checkpoint(document: SharedDocument): { snapshot: Uint8Array; covers: number; since: Since } | null {
+  checkpoint(document: SharedDocument): { snapshot: Uint8Array; covers: number; mark: string | null; since: Since } | null {
     const cut = this.held()
     if (cut?.sent === undefined || document.counterOf(cut.peer) < cut.end) return null
     const snapshot = this.file(SNAPSHOT_FILE)
-    return snapshot === null ? null : { snapshot, covers: cut.sent.n, since: cut.sent.since }
+    return snapshot === null ? null : { snapshot, covers: cut.sent.n, mark: cut.sent.mark, since: cut.sent.since }
   }
 
   /** The cut removed: its checkpoint was written, or it can't be used. */

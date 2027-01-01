@@ -4,7 +4,6 @@ import type { Batch, Command, ReplayExtras, SharedPoint } from './types.js'
 import { isLongWriteCancelled, present, textOpLabels, viewChangeTravels, now as clockNow } from '@aleph/shared'
 import { setCursorAt } from '../../lib/editor-dom.js'
 import {
-  cssEscape,
   forgetTyping,
   holdDomWrites,
   releaseDomWrites,
@@ -23,6 +22,7 @@ import { ringRowBell } from '../../lib/row-bell.js'
 import { laterLeft } from '../../lib/network-words.js'
 import { showToast } from '../../lib/toast.js'
 import { laterNames, pointNow, sharedPointOf } from './shared-later.js'
+import { movesAnswered, rowNow, rowShown, undoMoveOp } from './taken-out-step.js'
 
 /** A block id as a step's commands name it. */
 const BLOCK_ID = /[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}/g
@@ -76,7 +76,7 @@ class HistoryStore {
     if (batch.rows === undefined || this.replayAtKeyFn === null) return false
     const ops = replayOps(batch, dir, clockNow())
     if (ops === null) return false
-    const landed = this.replayAtKeyFn(ops, batch.rows, batch.primaryBlockId, () => {
+    const landed = this.replayAtKeyFn(ops, batch.rows, rowNow(batch.commands, batch.primaryBlockId, dir), () => {
       // Refused: the step goes back where it was.
       if (dir === 'undo') {
         this.future = this.future.filter((b) => b !== batch)
@@ -86,7 +86,11 @@ class HistoryStore {
         this.future.push(batch)
       }
       this.revertText(ops)
-    }, dir === 'redo' ? { answered: (answer) => { learnLabels(batch.commands, ops, answer) } } : { under: batch.under })
+    }, {
+      // What the main process answered: a redo's labels (#1837), and the ids a move's take-out gave (`taken-out-step.ts`).
+      answered: (answer) => { if (dir === 'redo') learnLabels(batch.commands, ops, answer); movesAnswered(batch.commands, ops, dir, answer) },
+      under: dir === 'undo' ? batch.under : undefined,
+    })
     if (!landed) return false
     this.replayCaret = null
     this.coalescerSuspend?.()
@@ -736,8 +740,9 @@ class HistoryStore {
     if (!id) return
     const caret = (dir === 'undo' ? batch.caretBefore : undefined)
       ?? (this.replayCaret?.blockId === id ? this.replayCaret.offset : null)
+    const shown = rowShown(batch.commands, id) // under either id, when a take-out renames it (`taken-out-step.ts`)
     requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-block-id="${cssEscape(id)}"]`)
+      const el = shown()
       if (!el) return
       el.focus()
       if (caret !== null) {
@@ -799,6 +804,9 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
     switch (c.kind) {
       case 'movePlacement': {
         if (c.blockId === undefined) return null
+        // A move that took its row out of a shared node goes back under the row's new ids, taken back first.
+        const back = undo ? undoMoveOp(c) : null
+        if (back !== null) { ops.push(back); break }
         const [from, to] = undo
           ? [{ parentId: c.newParentId, position: c.newPos }, { parentId: c.oldParentId, position: c.oldPos }]
           : [{ parentId: c.oldParentId, position: c.oldPos }, { parentId: c.newParentId, position: c.newPos }]
@@ -817,7 +825,7 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
       }
       case 'trashBlock': {
         const row = rowOf(c.blockId)
-        if (row === undefined) return null
+        if (row === undefined || c.takenOut !== undefined) return null // a delete whose undo took its row out goes the main process's way (`afterDelete`)
         const slot = { blockId: c.blockId, placementId: row.placement.id, parentId: row.placement.parentId }
         ops.push(undo ? { kind: 'restore', ...slot, position: row.placement.position } : { kind: 'trash', ...slot })
         break

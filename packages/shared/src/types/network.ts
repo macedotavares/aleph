@@ -2,6 +2,7 @@
 // shares with, the nodes that wait for their word, and the one call the Share
 // window and Network make of the main process for them (`sharing:network`).
 
+import type { BlockKind } from './block.js'
 import type { PublicKeyHex } from './identity.js'
 import type { MemberRole, SharedEnding, SharedJoin, SharedNodeDetails, SharingFailure } from './shared-node.js'
 
@@ -35,6 +36,17 @@ export interface NetworkRequest {
   cut?: true
   role: MemberRole
   from: NetworkPerson
+}
+
+/** A node placed inside another that lives elsewhere, so it isn't shared with the one it stands in (docs/plans/network.md, rule 9). */
+export interface NodeInside {
+  id: string
+  content: string
+  kind: BlockKind | null
+  /** The shared node that holds it: itself where it is shared on its own, null where it isn't shared. */
+  sharedNode: string | null
+  /** The person could share it on its own: false for a tag or a property. */
+  shareable: boolean
 }
 
 /** What a window asks of the network. */

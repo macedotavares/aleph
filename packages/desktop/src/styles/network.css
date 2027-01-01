@@ -203,6 +203,25 @@
   animation: aleph-fade-in var(--motion-quick) var(--ease-out);
 }
 
+/* The nodes inside that the people in the node don't have (#2410), and the switch that shares them too. */
+.share-inside {
+  margin-top: var(--space-4);
+  animation: aleph-fade-in var(--motion-quick) var(--ease-out);
+}
+
+.share-inside > p {
+  margin: 0;
+}
+
+.share-inside-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  color: var(--ink);
+}
+
 /* What someone may do in the node, or that they wait for Share, at their line's end. */
 .share-standing {
   display: inline-flex;

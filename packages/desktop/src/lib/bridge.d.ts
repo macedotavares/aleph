@@ -104,6 +104,7 @@ declare global {
       captureDone(): Promise<void>
       captureMouse(through: boolean): Promise<void>
       captureKeyStatus(): Promise<CaptureKeyStatus>
+      captureJoin(link: string): Promise<boolean>
       onCaptureBegin(callback: () => void): () => void
       onCapturePause(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void

@@ -17,6 +17,32 @@ ${drawer(ROW)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Dune
 ${drawer(DUNE)}`
 
+// backlog #2429: a page counts as loading while a frame inside it loads, so the link was kept for a window already up.
+test('a link opens its node while a web embed on the page is still loading', async () => {
+  const ws = await launchWith(ORG)
+  const { page, app } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    // The player's page is asked for and never answered, so its frame stays loading and nothing reaches the network.
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.session.webRequest.onBeforeRequest({ urls: ['https://www.youtube-nocookie.com/*'] }, () => undefined)
+    })
+    await page.evaluate(() => {
+      const player = document.createElement('iframe')
+      player.src = 'https://www.youtube-nocookie.com/embed/none'
+      document.body.append(player)
+    })
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isLoading())).toBe(true)
+
+    await app.evaluate(({ app: electronApp }, url) => {
+      electronApp.emit('open-url', { preventDefault: () => undefined }, url)
+    }, `aleph://id/${DUNE}`)
+    await expect(page.locator('.hoist-title')).toHaveText('Dune')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('an aleph://id link opens the node; a link to nothing opens nothing; Copy link writes one', async () => {
   const ws = await launchWith(ORG)
   const { page, app } = ws

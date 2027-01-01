@@ -94,6 +94,9 @@ async function expectCopy(one: Member, room: string, stay: number, parent: strin
   return copy
 }
 
+/** The mark of a document a test hands a node as its relay would. */
+const MARK = 'ab'.repeat(16)
+
 describe('Ana takes Bea out while Bea’s Aleph runs', () => {
   it('leaves Bea’s place holding a copy of her own, under ids of its own, which takes her typing at once', async () => {
     const { a, b, c } = await trio(scene)
@@ -433,7 +436,7 @@ describe('a relay that lies to Bea', () => {
     const { b } = await trio(scene)
     const node = live(b)
     const forged = { ...makeMemberRemoval(garden.seed, { person: bea.key, seq: 9, at: AT + 3_600_000 }), issuer: node.room }
-    node.hear({ type: 'control', room: node.room, n: node.state.heard.control + 1, records: 0, control: forged as RoomControl })
+    node.hear({ type: 'control', room: node.room, n: node.state.heard.control + 1, mark: MARK, records: 0, control: forged as RoomControl })
     node.hear({ type: 'error', room: node.room, code: 'not-allowed', message: 'Only the devices of the room’s members follow it.' })
     await node.idle()
     await new Promise((done) => setTimeout(done, 50))
@@ -446,6 +449,8 @@ describe('a relay that lies to Bea', () => {
     const { a, b } = await trio(scene)
     const seed = live(a).keys.node ?? new Uint8Array(32)
     const node = live(b)
+    b.window(TRIP).type(FERRY, 0, 'By Bea ')
+    await until('the relay holds what Bea wrote', () => node.state.sent !== undefined)
     // The log is heard again from a line that just came up: the relay has not said `caught-up` on it. Bea's real line is
     // cut first, so that nothing the relay says on it falls between the documents this test hands her node.
     b.offline()
@@ -453,7 +458,14 @@ describe('a relay that lies to Bea', () => {
     node.lineUp()
     const seq = node.roster()?.seq ?? 0
     const n = node.state.heard.control
-    node.hear({ type: 'control', room: node.room, n: n + 1, records: 0, control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 1, at: AT + 600_000 }) })
+    node.hear({
+      type: 'control',
+      room: node.room,
+      n: n + 1,
+      mark: MARK,
+      records: 0,
+      control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 1, at: AT + 600_000 }),
+    })
     await node.idle()
     await new Promise((done) => setTimeout(done, 50))
     expect(b.service.peek(TRIP)).toBe(node)
@@ -461,12 +473,13 @@ describe('a relay that lies to Bea', () => {
       type: 'control',
       room: node.room,
       n: n + 2,
+      mark: MARK,
       records: 0,
       control: makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 2, at: AT + 1_200_000 }),
     })
     const accept = makeMemberAccept({ room: node.room, grant: seq + 2, at: AT + 1_800_000 }, beaDesktop.seed, beaDesktop.proof)
-    node.hear({ type: 'control', room: node.room, n: n + 3, records: 0, control: accept })
-    node.hear({ type: 'caught-up', room: node.room })
+    node.hear({ type: 'control', room: node.room, n: n + 3, mark: MARK, records: 0, control: accept })
+    node.hear({ type: 'caught-up', room: node.room, control: { n: n + 3, mark: MARK }, record: node.state.sent ?? { n: 0, mark: null } })
     await node.idle()
     await new Promise((done) => setTimeout(done, 50))
     expect(b.service.peek(TRIP)).toBe(node)

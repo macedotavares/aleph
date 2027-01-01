@@ -13,6 +13,9 @@ import { openDatabase } from './db/index.js'
 import { markIndexDirty, recordFound } from './org-file-state.js'
 import { recordFile } from './workspace-files.js'
 import { NO_LOCAL_STATE, buildIndex, carryLocalState, droppedBy, lastWriteIds, readLocalState } from './local-state.js'
+import { loadWorkspace } from './org-sync/load.js'
+import { updateBlock } from './services/block-edits.js'
+import { deferredLabelsFrom, settleLabels } from './services/labels.js'
 
 let root: string
 let db: Database
@@ -156,6 +159,33 @@ describe('the shared nodes’ stays through a rebuild', () => {
   })
 })
 
+// The rows the person moved out of a shared node (docs/plans/moved-out-row.md, step 2): the workspace's document keeps them,
+// and a rebuild carries them as it carries the stays.
+describe('the rows moved out of a shared node through a rebuild', () => {
+  const ROW = { node_id: 'id-trip', block_id: 'id-ferry', taken_at: 1_800_000_000_000 }
+  const rows = (of: Database) => of.prepare('SELECT * FROM shared_taken_out').all()
+
+  it('are read from the old index, written into the one built and carried into the one swapped in', () => {
+    db.prepare('INSERT INTO shared_taken_out (node_id, block_id, taken_at) VALUES (@node_id, @block_id, @taken_at)').run(ROW)
+    expect(readLocalState(db)?.takenOut).toEqual([ROW])
+    buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, takenOut: [ROW] })
+    const built = openDatabase(root, 'built.db')
+    try {
+      expect(rows(built)).toEqual([ROW])
+      built.exec('DELETE FROM shared_taken_out')
+      carryLocalState(built, db)
+      expect(rows(built)).toEqual([ROW])
+    } finally {
+      built.close()
+    }
+  })
+
+  it('are none from an index made before them (v82)', () => {
+    db.exec('DROP TABLE shared_taken_out')
+    expect(readLocalState(db)?.takenOut).toEqual([])
+  })
+})
+
 describe('what a rebuild names for the shared record (#2031)', () => {
   it('readLocalState names the blocks the index holds and whether it held an edit the files lack', () => {
     block(db, 'id-home')
@@ -220,5 +250,53 @@ describe('what a rebuild names for the shared record (#2031)', () => {
     const holdsBoth = (ids: ReadonlySet<string> | null) => ids !== null && ids.has('id-plumber') && ids.has('id-milk')
     expect(holdsBoth(lastWriteIds({ orgFiles: ['home.org'], dirty: true }, new Map([['home.org', '']]), copies))).toBe(true)
     expect(holdsBoth(lastWriteIds({ orgFiles: ['home.org', 'library/2026-10.org'], dirty: false }, new Map([['home.org', '']]), copies))).toBe(true)
+  })
+})
+
+// A rename's labels waiting for its end (#2427): the wait is in no file, so a rebuild carries it, and the labels
+// follow once at the end, from the name before the typing.
+describe('the labels that wait for a rename to end, through a rebuild', () => {
+  const LIST = 'ls000000-0000-4000-a000-000000000001'
+  const NOTE = 'ls000000-0000-4000-a000-000000000002'
+  const head = (level: number, title: string, id: string) =>
+    `${'*'.repeat(level)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-06 Tue 10:00]\n:END:\n`
+  /** The files while the rename is typed: the node's own heading holds its new name, the note's link the name before. */
+  const files = (name: string) =>
+    head(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    head(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+    head(3, name, LIST) +
+    head(3, `Take [[id:${LIST}][Harbour list]] along`, NOTE)
+  const load = (into: Database, text: string): void => {
+    loadWorkspace(into, text)
+  }
+  const note = (into: Database) => into.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)
+
+  it('is carried into the index built and the one swapped in, and the labels follow once', () => {
+    loadWorkspace(db, files('Harbour list'))
+    const ctx = { db, requestOrgSync: () => {} }
+    updateBlock(ctx, LIST, 'Harbour list, N', null, { labels: 'later' })
+    updateBlock(ctx, LIST, 'Harbour list, North', null, { labels: 'later' })
+    const local = readLocalState(db)
+    if (local === null) throw new Error('the old index did not read')
+    buildIndex(root, 'built.db', files('Harbour list, North'), load, local)
+    const built = openDatabase(root, 'built.db')
+    try {
+      expect(deferredLabelsFrom(built, LIST)).toBe('Harbour list')
+      const rebuilt = { db: built, requestOrgSync: () => {} }
+      expect(settleLabels(rebuilt, LIST)).not.toBeNull()
+      expect(note(built)).toBe(`Take [[id:${LIST}][Harbour list, North]] along`)
+      expect(settleLabels(rebuilt, LIST)).toBeNull()
+    } finally {
+      built.close()
+    }
+    // The swap behind the window carries it too.
+    buildIndex(root, 'swapped.db', files('Harbour list, North'), load, NO_LOCAL_STATE)
+    const swapped = openDatabase(root, 'swapped.db')
+    try {
+      carryLocalState(swapped, db)
+      expect(deferredLabelsFrom(swapped, LIST)).toBe('Harbour list')
+    } finally {
+      swapped.close()
+    }
   })
 })

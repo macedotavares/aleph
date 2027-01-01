@@ -44,6 +44,7 @@ import { addPropertyValue } from './block-properties.js'
 import { updatePropertyDefinition } from './property-definitions.js'
 import { readTaggedWindow } from './tagged-window.js'
 import { planning } from './candidates.js'
+import { putPrivate } from './private-places.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { readEntriesWindows } from './entries-window.js'
@@ -442,5 +443,82 @@ describe("a list read by window, over the writer's cases", () => {
       wrong.push(...wrongTrashWindows(ctx, random))
       expect(wrong.length === 0 ? '' : `${label}:\n  ${wrong.join('\n  ')}`).toBe('')
     })
+  })
+})
+
+describe('the private places of a shared list, by window', () => {
+  const LIST = 'aaaaaaaa-0000-4000-8000-000000000001'
+  const PRIVATE = (n: number) => `bbbbbbbb-0000-4000-8000-00000000000${n}`
+  const plain: BlockView = { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false }
+  const ids: string[] = []
+
+  /** A list of `rows`, with its view, then shared: a private place ahead of each row `privates` names, by its index, or past the last. */
+  function shared(rows: number, privates: readonly number[], view: BlockView | null = null): void {
+    const ctx = ctxOf()
+    createBlock(ctx, 'A shared list', null, HOME, generateKeyBetween('Zz', null), { id: LIST, at: 1 })
+    const keys: string[] = []
+    for (let i = 0; i < rows * 2 + 1; i++) keys.push(generateKeyBetween(keys.at(-1) ?? null, null))
+    ids.length = 0
+    for (let i = 0; i < rows; i++) ids.push(createBlock(ctx, `Row ${i}`, null, LIST, present(keys[i * 2 + 1])).block.id)
+    if (view !== null) setBlockView(ctx, LIST, view)
+    db.prepare('INSERT INTO shared_blocks (block_id, node_id) VALUES (?, ?)').run(LIST, LIST)
+    privates.forEach((at, i) => { putPrivate(db, LIST, PRIVATE(i + 1), present(keys[at * 2])) })
+  }
+
+  const read = (at: ListAt, count: number, ctx = ctxOf(), within = false) => readChildrenWindow(ctx, { parentId: LIST, at, count, ...(within ? { within: [[LIST]] } : {}) })
+  const named = (w: ReturnType<typeof read>) => (w.privates ?? []).map((p) => p.id)
+
+  it('gives a whole list every one, among the positions it hides, and counts none as a row', () => {
+    shared(3, [0, 1, 3])
+    const w = read({ index: 0 }, 10)
+    expect(w.length).toBe(3)
+    expect(named(w)).toEqual([PRIVATE(1), PRIVATE(2), PRIVATE(3)])
+    expect(w.hidden).toEqual(w.privates?.map((p) => p.position))
+  })
+
+  it('gives each window those that follow its rows, so the windows of a list name each one once', () => {
+    shared(6, [0, 2, 3, 4, 6])
+    const windows = [0, 2, 4].map((index) => named(read({ index }, 2)))
+    expect(windows).toEqual([[PRIVATE(1), PRIVATE(2)], [PRIVATE(3), PRIVATE(4)], [PRIVATE(5)]])
+    // A read of the length alone names none.
+    expect(read({ index: 0 }, 0).privates).toBeUndefined()
+  })
+
+  it('gives a list a view sorts all of them with the window that ends it, and every window their positions', () => {
+    shared(4, [0, 2], { ...plain, sort: { by: 'text', propertyId: null, desc: true } })
+    const [first, last] = [read({ index: 0 }, 2), read({ index: 2 }, 2)]
+    expect([named(first), named(last)]).toEqual([[], [PRIVATE(1), PRIVATE(2)]])
+    for (const p of last.privates ?? []) expect(first.hidden).toContain(p.position)
+  })
+
+  it('keeps those beside a done task a view hides', () => {
+    shared(4, [2], { ...plain, hideDone: true })
+    setTaskState(ctxOf(), present(ids[1]), 'done')
+    const w = read({ index: 0 }, 1)
+    expect(w.length).toBe(3)
+    expect(named(w)).toEqual([PRIVATE(1)])
+    expect(named(read({ index: 1 }, 1))).toEqual([])
+    expect(w.hidden).toHaveLength(1)
+  })
+
+  it('shows none in a filtered list, and hides their positions there', async () => {
+    shared(3, [1], { ...plain, where: { filter: { kind: 'text', text: 'Row' } } })
+    const filters = new ListFilters()
+    const ctx: Ctx = { ...ctxOf(), filters }
+    await filters.ready(ctx, LIST)
+    const w = read({ index: 0 }, 10, ctx, true)
+    expect(w.privates).toBeUndefined()
+    expect(w.hidden).toHaveLength(1)
+  })
+
+  it('opens a row that holds private places alone, and names none once the list is shared no more', () => {
+    shared(0, [0])
+    const w = read({ index: 0 }, 10)
+    expect([w.length, named(w)]).toEqual([0, [PRIVATE(1)]])
+    const row = () => getChildren(ctxOf(), HOME).find((r) => r.block.id === LIST)
+    expect(row()?.facts).toMatchObject({ children: 0, privates: 1 })
+    db.prepare('DELETE FROM shared_blocks').run()
+    expect(read({ index: 0 }, 10).privates).toBeUndefined()
+    expect(row()?.facts).not.toHaveProperty('privates')
   })
 })

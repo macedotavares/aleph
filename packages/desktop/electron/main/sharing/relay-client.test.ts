@@ -32,6 +32,7 @@ import {
   WAITING_WAIT_MS,
   relayClient,
   webSocket,
+  NOTHING_HEARD,
   type RelayAnswer,
   type RelayClient,
   type RelayEvent,
@@ -89,16 +90,16 @@ describe('a line to step 4’s relay', () => {
     const opened = ana.client.request({ type: 'open', room: ROOM, control: openOf() })
     ana.client.start()
     bea.client.start()
-    expect(await opened).toEqual({ ok: true, n: 1 })
+    expect(await opened).toMatchObject({ ok: true, n: 1 })
     expect(ana.client.online).toBe(true)
     expect(ana.ups[0]?.record).toBeGreaterThan(0)
-    expect(await ana.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })).toEqual({ ok: true, n: 2 })
+    expect(await ana.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })).toMatchObject({ ok: true, n: 2 })
 
     // Bea follows from nothing: the room's two documents come, then Ana's record as she sends it.
-    bea.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    bea.client.follow(ROOM, () => NOTHING_HEARD)
     await until('Bea hears the room’s documents', () => bea.heard.filter((event) => event.type === 'control').length === 2)
     const sent = await ana.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1, 2, 3]))))
-    expect(sent).toEqual({ ok: true, n: 1 })
+    expect(sent).toMatchObject({ ok: true, n: 1 })
     await until('Bea hears the record', () => bea.heard.some((event) => event.type === 'record' && event.n === 1))
     // The relay's word that the log is whole is handed on as it came: after the two documents, before the record.
     const order = bea.heard.flatMap(({ type }) => (type === 'control' || type === 'caught-up' || type === 'record' ? [type] : []))
@@ -113,9 +114,9 @@ describe('a line to step 4’s relay', () => {
     const bea = clientOf(relay.address, beaLaptop)
     ana.client.start()
     bea.client.start()
-    expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: true, n: 1 })
+    expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toMatchObject({ ok: true, n: 1 })
     expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: false, code: 'room-exists' })
-    bea.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    bea.client.follow(ROOM, () => NOTHING_HEARD)
     await until('Bea hears she may not follow', () => bea.heard.some((event) => event.type === 'error' && event.code === 'not-allowed' && event.room === ROOM))
   })
 
@@ -127,7 +128,7 @@ describe('a line to step 4’s relay', () => {
     bea.client.start()
     await ana.client.request({ type: 'open', room: ROOM, control: openOf() })
     await ana.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })
-    const from = { control: 0, record: 0 }
+    const from = { control: 0, record: 0, marks: { control: null, record: null } }
     bea.client.follow(ROOM, () => from)
     await until('Bea hears the room’s documents', () => bea.heard.filter((event) => event.type === 'control').length === 2)
     from.control = 2
@@ -137,7 +138,7 @@ describe('a line to step 4’s relay', () => {
     expect(bea.client.online).toBe(false)
     await ana.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1]))))
     const waiting = bea.client.request(asRequest(recordOf(beaLaptop, new Uint8Array([2]))))
-    expect(await waiting).toEqual({ ok: true, n: 2 })
+    expect(await waiting).toMatchObject({ ok: true, n: 2 })
     await until('Bea hears the record she missed', () => bea.heard.some((event) => event.type === 'record' && event.n === 1))
     // The documents she held already are not sent again, and each line's follow is told once that the log is whole.
     expect(bea.heard.filter((event) => event.type === 'control')).toHaveLength(2)
@@ -175,7 +176,7 @@ describe('a line to step 4’s relay', () => {
     })
     clients.push(client)
     client.start()
-    expect(await client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: true, n: 1 })
+    expect(await client.request({ type: 'open', room: ROOM, control: openOf() })).toMatchObject({ ok: true, n: 1 })
 
     await relay.close()
     relay = null
@@ -195,7 +196,7 @@ describe('a line to step 4’s relay', () => {
       await until('the change is answered, or the line waits again', () => answered() || time.next !== null)
       if (!answered()) passWait()
     }
-    expect(answers).toEqual([{ ok: true, n: 1 }])
+    expect(answers).toMatchObject([{ ok: true, n: 1 }])
     expect(time.now - 40_000).toBeLessThanOrEqual(WAITING_WAIT_MS)
   })
 })
@@ -390,7 +391,7 @@ describe('a line that drops', () => {
 
   it('gives up a dial or a line that stands when woken, and sends again what had no answer', async () => {
     const line = driven()
-    line.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    line.client.follow(ROOM, () => NOTHING_HEARD)
     line.client.start()
     // A dial in flight gives way to a new one.
     const hung = line.last()
@@ -454,7 +455,8 @@ describe('a line that drops', () => {
 
   it('sends nothing before the welcome, then each follow and the whole outbox in the order made', async () => {
     const line = driven()
-    line.client.follow(ROOM, () => ({ control: 3, record: 7 }))
+    const heard = { control: 3, record: 7, marks: { control: 'ab'.repeat(16), record: null } }
+    line.client.follow(ROOM, () => heard)
     const first = line.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })
     const second = line.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1]))))
     line.client.start()
@@ -463,11 +465,11 @@ describe('a line that drops', () => {
     expect(line.last().sent.map((message) => message.type)).toEqual(['hello'])
     line.last().say({ type: 'welcome', person: anaDesktop.person, device: anaDesktop.key, limits: LIMITS })
     expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'follow', 'put-control', 'put-record'])
-    expect(line.last().sent[1]).toEqual({ type: 'follow', room: ROOM, control: 3, record: 7 })
+    expect(line.last().sent[1]).toEqual({ type: 'follow', room: ROOM, ...heard })
 
     // The first request is answered; the line drops before the second is.
-    line.last().say({ type: 'ack', id: 1, room: ROOM, n: 4 })
-    expect(await first).toEqual({ ok: true, n: 4 })
+    line.last().say({ type: 'ack', id: 1, room: ROOM, n: 4, mark: null })
+    expect(await first).toMatchObject({ ok: true, n: 4 })
     line.last().onclose?.({})
     line.waits.at(-1)?.then()
     await line.last().welcome()
@@ -524,9 +526,9 @@ describe('a line that drops', () => {
     present(line.waits.at(-1)).then()
     await line.last().welcome()
     expect(line.running()).toEqual([PING_AFTER_MS, 4 * REQUEST_LIMIT_MS])
-    line.last().say({ type: 'ack', id: 1, room: ROOM, n: 1 })
+    line.last().say({ type: 'ack', id: 1, room: ROOM, n: 1, mark: null })
     await until('the change is answered', () => answer !== null)
-    expect(answer).toEqual({ ok: true, n: 1 })
+    expect(answer).toMatchObject({ ok: true, n: 1 })
     expect(line.running()).toEqual([PING_AFTER_MS])
     // An answer shows the line works: the next request has 30 s.
     void line.client.request(aRecord())
@@ -550,7 +552,7 @@ describe('a line that drops', () => {
 
   it('gives up a line whose parts come out of turn, and asks again on the next', async () => {
     const line = driven()
-    line.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    line.client.follow(ROOM, () => NOTHING_HEARD)
     line.client.start()
     await line.last().welcome()
     line.last().say({ type: 'part', n: 0, of: 3, data: '{"type":' })
@@ -839,13 +841,13 @@ describe('a long message on a slow line', () => {
       relay = await startTestRelay()
       const ana = slowClient(relay.address, anaDesktop)
       ana.client.start()
-      expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: true, n: 1 })
+      expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toMatchObject({ ok: true, n: 1 })
       ana.link.slow = true
       const answers: RelayAnswer[] = []
       const from = ana.time.now()
       void ana.client.request(bigCheckpoint()).then((answer) => answers.push(answer))
       await ana.link.carry(ana.time, ms, () => answers.length > 0)
-      expect(answers).toEqual([{ ok: true, n: 1 }])
+      expect(answers).toMatchObject([{ ok: true, n: 1 }])
       expect(ana.time.now() - from).toBeGreaterThan(REQUEST_LIMIT_MS)
       expect(ana.link.dials).toBe(1)
       // 7 MiB of base64 in frames of 256 KiB.
@@ -863,13 +865,13 @@ describe('a long message on a slow line', () => {
     await ana.client.request({ type: 'open', room: ROOM, control: openOf() })
     await ana.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })
     // A checkpoint is sent to a follower who lacks what it covers.
-    expect(await ana.client.request(aRecord())).toEqual({ ok: true, n: 1 })
-    expect(await ana.client.request(bigCheckpoint(1))).toEqual({ ok: true, n: 2 })
+    expect(await ana.client.request(aRecord())).toMatchObject({ ok: true, n: 1 })
+    expect(await ana.client.request(bigCheckpoint(1))).toMatchObject({ ok: true, n: 2 })
     const bea = slowClient(relay.address, beaLaptop)
     bea.client.start()
     await until('Bea is welcomed', () => bea.client.online)
     bea.link.slow = true
-    bea.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    bea.client.follow(ROOM, () => NOTHING_HEARD)
     return bea
   }
 

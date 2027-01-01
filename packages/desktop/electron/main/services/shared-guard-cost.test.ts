@@ -44,8 +44,9 @@ import { renderFolder } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { manifestChanges } from '../sharing/manifest.js'
 import { createBlock, updateBlock } from './block-edits.js'
-import { getReferenceCount } from './block-reads.js'
-import { referenceParts } from './complete-rows.js'
+import { getPlaceCount, getReferenceCount } from './block-reads.js'
+import { batchPlaceCounts, shownPlaceCounts } from './clone-rule.js'
+import { isClonePlacement, linkRowCloneOf, referenceParts } from './complete-rows.js'
 import type { Ctx, WriteSteps } from './context.js'
 import { getChildren } from './child-rows.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
@@ -517,6 +518,22 @@ describe('what placing costs a read, and a member’s delete', () => {
       () => referenceParts(ctx, row(1)),
     ]) {
       expect(await asked(read)).toEqual({ named: 0, whole: 0, theirs: 0 })
+    }
+  }, 120_000)
+
+  it('in a workspace that shares nothing, the clone marks and the places rows show run as many statements as the count of every place', async () => {
+    const ctx = workspace(100, false)
+    createPlacement(ctx, row(1), FERRY, positionAfterLast(ctx.db, FERRY))
+    const [placement] = placements(ctx, 1)
+    for (const read of [() => getPlaceCount(ctx, row(1)), () => isClonePlacement(ctx, present(placement)), () => linkRowCloneOf(ctx, row(2), row(1))]) {
+      expect(await asked(read)).toEqual({ named: 0, whole: 0, theirs: 0 })
+    }
+    for (const n of [1, 100]) {
+      const every = await counted(() => batchPlaceCounts(ctx, ids(n)))
+      const shown = await counted(() => shownPlaceCounts(ctx, ids(n)))
+      expect(shown).toEqual(every)
+      // What `batchPlaceCounts` runs by itself: the log of counts asked, the kept places, and the older rule's nodes.
+      expect(every.runs).toBe(3)
     }
   }, 120_000)
 

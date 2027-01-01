@@ -1,7 +1,7 @@
 import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { recordConvertToClone } from '../services/history/index.js'
-import type { BumpOptions } from '../contexts/DataVersion.js'
+import type { BumpOptions } from '../services/data-version-bridge.js'
 import { parseSoleLink } from './render-links.js'
 
 // Anchors a wrapper can never be.

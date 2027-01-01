@@ -23,6 +23,7 @@ function index(): { db: Database.Database; touched: ReturnType<typeof watchTouch
   db.exec('CREATE TABLE blocks (id TEXT PRIMARY KEY, content TEXT NOT NULL); CREATE TABLE shared_blocks (block_id TEXT PRIMARY KEY)')
   db.exec('CREATE TABLE placements (id TEXT PRIMARY KEY, block_id TEXT, parent_id TEXT, position TEXT, is_reference INTEGER DEFAULT 0)')
   db.exec('CREATE TABLE trash (block_id TEXT PRIMARY KEY)')
+  db.exec('CREATE TABLE private_places (parent_id TEXT, block_id TEXT, position TEXT, PRIMARY KEY (parent_id, block_id))')
   db.prepare('INSERT INTO blocks (id, content) VALUES (?, ?), (?, ?)').run('row-call', 'Call the harbour office', 'row-own', 'Water the plants')
   db.prepare('INSERT INTO shared_blocks (block_id) VALUES (?)').run('row-call')
   let calls = 0
@@ -104,6 +105,34 @@ describe('the rows another path wrote', () => {
     expect(touched.drainLists()).toEqual([])
     touched.uninstall()
     db.prepare('INSERT INTO placements (id, block_id, parent_id, position) VALUES (?, ?, ?, ?)').run('p-tide', 'row-tide', 'row-call', 'a0')
+    expect(touched.drainLists()).toEqual([])
+  })
+
+  it('records the shared row whose private place was made, moved or taken away, and the one that waits for a node that came, whoever brought it', () => {
+    const { db, touched } = index()
+    const put = db.prepare('INSERT INTO private_places (parent_id, block_id, position) VALUES (?, ?, ?)')
+    put.run('row-own', 'camping', 'a0')
+    expect(touched.drainLists()).toEqual([])
+    put.run('row-call', 'camping', 'a0')
+    expect(touched.drainLists()).toEqual(['row-call'])
+    db.prepare('UPDATE private_places SET position = ?').run('a1')
+    expect(touched.drainLists()).toEqual(['row-call'])
+    // The document's own writes are named only when they bring the node itself: a place of it, or its way back from the Trash.
+    touched.passing(() => {
+      db.prepare('UPDATE private_places SET position = ?').run('a2')
+      db.prepare('INSERT INTO trash (block_id) VALUES (?)').run('camping')
+    })
+    expect(touched.drainLists()).toEqual([])
+    touched.passing(() => {
+      db.prepare('INSERT INTO placements (id, block_id, parent_id, position) VALUES (?, ?, ?, ?)').run('p-camping', 'camping', 'row-own', 'a0')
+    })
+    expect(touched.drainLists()).toEqual(['row-call'])
+    touched.passing(() => db.prepare('DELETE FROM trash').run())
+    expect(touched.drainLists()).toEqual(['row-call'])
+    db.prepare('DELETE FROM private_places').run()
+    expect(touched.drainLists()).toEqual(['row-call'])
+    touched.uninstall()
+    put.run('row-call', 'camping', 'a0')
     expect(touched.drainLists()).toEqual([])
   })
 })

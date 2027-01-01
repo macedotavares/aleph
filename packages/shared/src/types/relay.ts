@@ -76,7 +76,7 @@ export type RelayErrorCode =
   | 'stale-epoch'
   /** A record sealed under an epoch newer than the room's, which no epoch document has started. */
   | 'unknown-epoch'
-  /** A checkpoint that covers a record the room hasn't stored, or fewer records than the room's checkpoint covers. */
+  /** A checkpoint that covers a record the room hasn't stored, or another record than the one of that number, or doesn't cover the room's checkpoint. */
   | 'bad-covers'
   | 'record-too-large'
   | 'checkpoint-too-large'
@@ -102,6 +102,24 @@ export interface RelayPart {
 }
 
 /**
+ * A number of a room's log or of its records, with the mark the relay drew when it stored what the number names:
+ * 16 random bytes as 32 lowercase hex characters. Equal marks at a number mean the same store gave it, so everything up
+ * to it is the same on both sides, and another mark there means the relay was put back to an older copy. Null for the
+ * number 0, which names nothing.
+ */
+export interface RelayPlace {
+  n: number
+  mark: string | null
+}
+/** The marks a device holds of the last control document and the last record it heard, null for one it holds none of. */
+export interface RelayMarks {
+  control: string | null
+  record: string | null
+}
+/** The most control documents one `put-back` carries. */
+export const PUT_BACK_MOST = 200
+
+/**
  * What a member's Aleph sends. `id` is the sender's own number for a request,
  * which the relay's `ack` or `error` answers with.
  */
@@ -110,14 +128,22 @@ export type RelayClientMessage =
   | { type: 'hello'; protocol: number; hello: RelayHello }
   /** Opens a room with its first document, which the node's key signed. */
   | { type: 'open'; id: number; room: PublicKeyHex; control: RoomOpen }
-  /** Follows a room from the last control document and the last record this device holds, 0 for none. */
-  | { type: 'follow'; room: PublicKeyHex; control: number; record: number }
+  /** Follows a room from the last control document and the last record this device holds, 0 for none, with their marks. */
+  | { type: 'follow'; room: PublicKeyHex; control: number; record: number; marks: RelayMarks }
   | { type: 'put-control'; id: number; room: PublicKeyHex; control: RoomControl }
   /**
-   * A record: an envelope (D20) and its sealed bytes. A checkpoint says the
-   * number of the last record it `covers`, and the relay drops those (D28).
+   * Control documents this device heard that the relay lost, at most 200, whoever signed them: the signature says who
+   * decided, so any member may bring one back. The relay takes each that counts and passes over the rest.
    */
-  | { type: 'put-record'; id: number; room: PublicKeyHex; envelope: SignedChange; bytes: string; covers?: number }
+  | { type: 'put-back'; id: number; room: PublicKeyHex; controls: RoomControl[] }
+  /**
+   * A record: an envelope (D20) and its sealed bytes. A checkpoint says the
+   * number of the last record it `covers`, and the relay drops those (D28). `covers_mark` is that record's mark, null where
+   * it covers none or the device holds no mark of it: one cut before the relay was put back to an older copy names another.
+   * It goes to each device that hasn't heard it, whatever else that one heard: after the relay was put back to an older
+   * copy, it may hold what no record of the room does.
+   */
+  | { type: 'put-record'; id: number; room: PublicKeyHex; envelope: SignedChange; bytes: string; covers?: number; covers_mark?: string | null }
   /** Presence, sealed under the room's content key for `epoch`, which the relay passes on and never keeps (D18). */
   | { type: 'presence'; room: PublicKeyHex; epoch: number; bytes: string }
   /** A request to join, which a device that isn't a member's may send once. */
@@ -136,16 +162,20 @@ export type RelayServerMessage =
   | { type: 'challenge'; protocol: RelayProtocols; challenge: string }
   | { type: 'welcome'; person: PublicKeyHex; device: PublicKeyHex; limits: RelayLimits }
   /** A control document, with the number of the room's last record when it was stored (D27). */
-  | { type: 'control'; room: PublicKeyHex; n: number; records: number; control: RoomControl }
+  | { type: 'control'; room: PublicKeyHex; n: number; mark: string; records: number; control: RoomControl }
   /**
    * Sent once for each follow the relay allows, after the last control document that follow replays and before the
    * first record, and alone when the device held them all. Before it a device holds a part of the room's log, in the
    * order it was stored, so someone removed and named again has met the removal alone: a member judges their place
-   * in the roster only after it. It is the relay's word and carries no signature.
+   * in the roster only after it. `control` and `record` are the last of each the room holds, so a device knows when it
+   * has heard everything. It is the relay's word and carries no signature.
    */
-  | { type: 'caught-up'; room: PublicKeyHex }
-  | { type: 'record'; room: PublicKeyHex; n: number; envelope: SignedChange; bytes: string; covers?: number }
-  | { type: 'ack'; id: number; room: PublicKeyHex; n: number }
+  | { type: 'caught-up'; room: PublicKeyHex; control: RelayPlace; record: RelayPlace }
+  /** The device is ahead of this relay, which was put back to an older copy: the room is sent from its start after this. */
+  | { type: 'went-back'; room: PublicKeyHex }
+  | { type: 'record'; room: PublicKeyHex; n: number; mark: string; envelope: SignedChange; bytes: string; covers?: number }
+  /** `mark` is null for what takes no place in the log or the records: an owner wrap, a request to join, an answer to one and a `put-back`. */
+  | { type: 'ack'; id: number; room: PublicKeyHex; n: number; mark: string | null }
   /** Presence from another device of the room, named by the relay from that device's hello. */
   | { type: 'presence'; room: PublicKeyHex; device: PublicKeyHex; epoch: number; bytes: string }
   /** A waiting request to join, sent to the owner's devices. */

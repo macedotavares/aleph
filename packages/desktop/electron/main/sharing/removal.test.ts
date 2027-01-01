@@ -30,6 +30,9 @@ afterEach(async () => {
 const wrapsOf = (room: string, epoch: number): KeyWrap[] =>
   controlsOf(scene, room).filter((doc): doc is Record<string, unknown> & KeyWrap => (doc['wrap'] as { epoch?: number } | undefined)?.epoch === epoch)
 
+/** The mark of a document a test hands a node as its relay would. */
+const MARK = 'ab'.repeat(16)
+
 describe('Ana takes Bea out of the trip plan', () => {
   it('signs the removal, starts epoch 1 and wraps its key for Ana and Cai alone, and the three then stand apart', async () => {
     const { a, b, c } = await trio(scene)
@@ -234,7 +237,7 @@ describe('a relay that lies', () => {
     const real = makeMemberRemoval(live(a).keys.node ?? new Uint8Array(32), { person: cai.key, seq: 9, at: AT + 3_600_000 })
     const forged = [other, { ...other, issuer: node.room }, { ...real, subject: bea.key }]
     let n = node.state.heard.control
-    for (const control of forged) node.hear({ type: 'control', room: node.room, n: ++n, records: 0, control: control as RoomControl })
+    for (const control of forged) node.hear({ type: 'control', room: node.room, n: ++n, mark: MARK, records: 0, control: control as RoomControl })
     await node.idle()
     expect(membersOf(c)).toBe(3)
     expect(node.writing()?.epoch).toBe(0)
@@ -249,7 +252,7 @@ describe('a relay that lies', () => {
     const again = makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 2, at: AT + 1_200_000 })
     const node = live(c)
     let n = node.state.heard.control
-    for (const control of [removal, again, removal]) node.hear({ type: 'control', room: node.room, n: ++n, records: 0, control })
+    for (const control of [removal, again, removal]) node.hear({ type: 'control', room: node.room, n: ++n, mark: MARK, records: 0, control })
     await node.idle()
     expect(node.roster()?.members.map((held) => held.person)).toContain(bea.key)
   })
@@ -263,11 +266,18 @@ describe('a relay that lies', () => {
     const again = makeMemberGrant(seed, { person: bea.key, role: 'view', seq: seq + 2, at: AT + 600_000 })
     const node = live(c)
     let n = node.state.heard.control
-    for (const control of [again, removal]) node.hear({ type: 'control', room: node.room, n: ++n, records: 0, control })
+    for (const control of [again, removal]) node.hear({ type: 'control', room: node.room, n: ++n, mark: MARK, records: 0, control })
     await node.idle()
     expect(node.roster()?.members.find((held) => held.person === bea.key)).toMatchObject({ role: 'view', seq: seq + 2 })
     // One with the grant's own number holds over it.
-    node.hear({ type: 'control', room: node.room, n: n + 1, records: 0, control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 2, at: AT }) })
+    node.hear({
+      type: 'control',
+      room: node.room,
+      n: n + 1,
+      mark: MARK,
+      records: 0,
+      control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 2, at: AT }),
+    })
     await node.idle()
     expect(node.roster()?.members.map((held) => held.person)).not.toContain(bea.key)
   })
@@ -282,7 +292,7 @@ describe('a relay that lies', () => {
     // The relay hands Cai everything after the removal, numbered as if nothing were missing, then asks him to wrap the key for Bea's computer.
     const later = live(a).state.controls.filter(({ n, control }) => n > from && (control as { purpose?: string }).purpose !== 'member-removal')
     let n = from
-    for (const { control, records } of later) mine.hear({ type: 'control', room: mine.room, n: ++n, records, control })
+    for (const { control, records } of later) mine.hear({ type: 'control', room: mine.room, n: ++n, mark: MARK, records, control })
     await mine.idle()
     expect(mine.keys.epochs.has(1)).toBe(true)
     expect(mine.roster()?.members.map((held) => held.person)).toContain(bea.key)

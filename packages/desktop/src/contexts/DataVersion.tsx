@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp, present, now as clockNow } from '@aleph/shared'
-import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
+import { heardSeq, setBumpBridge, whenHeard, type BumpOptions, type EditLanding } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
 import { snapshotRowLayouts } from '../lib/row-layout-group.js'
@@ -13,31 +13,14 @@ import { landEdited } from '../lib/edited-times.js'
 import { forgetMadeUnder } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
+import { everyPlaceCount } from '../lib/references-ipc.js'
 import { shownCheck } from '../lib/shown-check.js'
 import { fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, listsMoved, tickedAway, NO_HELD, readsFor, runAt, sameHeld, windowsOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
 import { landViewed, placedAgain } from '../lib/viewed-landing.js'
-import { heldRows, type HeldAt } from '../services/held-rows.js'
+import { heldRows } from '../services/held-rows.js'
 import { historyStore } from '../services/history/history-store.js'
 import { ListReads, readOf, readsOfList, type ListOptions } from '../lib/list-reads.js'
 
-/**
- * `afterNotify` runs right after the topics are notified, before React paints
- * what they changed: undo writes a row's text into its editor there, in the
- * frame its lists land.
- *
- * `travel: false` says the bump moves no rows (typing's autosave refreshing
- * its list), so it doesn't let them travel. A refresh of everything always
- * does.
- *
- * `still` names blocks whose new rows arrive without a fade, since their
- * text was on screen already: a split's tail (`lib/row-presence.ts`).
- */
-export interface BumpOptions {
-  travel?: boolean
-  still?: string[]
-  /** Placements replaced in their slot, `[from, to]`: one row to the user (`lib/row-presence.ts`). */
-  swapped?: SwappedPlacement[]
-}
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 
 /** Lists read together, and the last edit made at the key they hold (`editSeq`). */
@@ -236,29 +219,6 @@ interface DataVersionContextValue {
 export interface ViewAhead {
   op: MoveOp
   rows: readonly BlockWithPlacement[]
-}
-
-/** How an edit made at the key lands (`landEdit`). */
-export interface EditLanding {
-  keep?: readonly string[]
-  still?: readonly string[]
-  swapped?: readonly SwappedPlacement[]
-  /**
-   * The caret's row as its editor holds it: typing whose save is on its way
-   * (`closeTypingRun` sent it before the edit). A row the edit remounts
-   * shows it, where the list's copy holds the text from before.
-   */
-  live?: { blockId: string; content: string }
-  /** The rows the edit makes, by placement, as the main process will read them back. */
-  made?: ReadonlyMap<string, BlockWithPlacement>
-  /**
-   * Lists as the main process read them ahead with the edit made (a list a
-   * view orders, `viewAhead`): landed as they are, the ranks and groups its
-   * view gives them with them.
-   */
-  overrides?: ReadonlyMap<string, readonly BlockWithPlacement[]>
-  /** The rows it makes stay beside a row of a list, by the list's key, whatever its view says of them (#2153). */
-  hold?: readonly HeldAt[]
 }
 
 const GLOBAL_TOPIC = '*'
@@ -1299,7 +1259,7 @@ export function DataVersionProvider({
     const leave: OutlineOp = { kind: 'move', placementId: only.placement.id, blockId: only.block.id, from: { parentId: parentKey, position: only.placement.position }, to: { parentId: outer, position: 'zzzzzz' } }
     // A node with no other place keeps the wrapper a link, once emptied: a
     // link to a node in no other place stays one (`cloneTarget`).
-    localDataService.getPlaceCount(target.id).then(
+    everyPlaceCount(target.id).then(
       (places) => {
         if (places === 0) {
           stays.current.set(op.placementId, { wrapperId: parentKey, canonicalId: target.id, parentKey: outer ?? 'null' })
@@ -1443,7 +1403,7 @@ export function DataVersionProvider({
     for (const [key, rows] of changed) {
       const was = partial.get(key)
       if (was === undefined) {
-        landed.set(key, placedAgain(heldWhole(rows)))
+        landed.set(key, placedAgain(heldWhole(rows, (shownRows.current.get(key) ?? aheads.current.get(key)?.held)?.privates)))
         continue
       }
       const fit = fitEdit(was, rows)

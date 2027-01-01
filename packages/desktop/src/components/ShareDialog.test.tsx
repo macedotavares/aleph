@@ -2,9 +2,9 @@
 // 1a.5 and 1d): each state the plans list, with its words, over a stand-in for
 // the sharing service. Every name and address here is invented.
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
-import type { NetworkAction, NetworkPerson } from '@aleph/shared'
+import type { NetworkAction, NetworkPerson, NodeInside } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import {
   BEA,
@@ -31,12 +31,15 @@ import { closeSharingDialog } from '../lib/sharing-dialogs.js'
 import { currentToast } from '../lib/toast.js'
 
 const jump = vi.fn(() => Promise.resolve())
+/** The nodes inside the shared one that live elsewhere. */
+let inside: NodeInside[] = []
 /** What the shared node is called. */
 let called = 'Trip plan'
 vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock: jump }) }))
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
     getBlock: (id: string) => Promise.resolve({ id, content: called, kind: null }),
+    getNodesInside: () => Promise.resolve(inside),
     getBlockAncestors: () => Promise.resolve([]),
   },
 }))
@@ -665,5 +668,104 @@ describe('naming someone in Share…', () => {
     fake.nodes = [node({ members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }, ...members] })]
     await show(shareTrip)
     expect(lines()).toHaveLength(101)
+  })
+})
+
+describe('the nodes inside that stay private', () => {
+  const CAMPING = 'ab000000-0000-4000-a000-000000000002'
+  const CABIN = 'ab000000-0000-4000-a000-000000000003'
+  const camping: NodeInside = { id: CAMPING, content: 'Camping list', kind: null, sharedNode: null, shareable: true }
+  const cabin: NodeInside = { id: CABIN, content: 'Ask about the cabin', kind: null, sharedNode: null, shareable: true }
+  const ana = { person: ANA_PERSON, role: 'edit', name: 'Ana Lima' } as const
+  const bea = { person: BEA_PERSON, role: 'view', name: 'Bea Sousa', handle: 'bea', domain: 'aleph.example' } as const
+  const offer = () => screen.queryByRole('switch')
+  const shared = (calls: ReadonlyArray<[string, ...unknown[]]>) => calls.filter(([name]) => name === 'network').map(([, action]) => action)
+
+  afterEach(() => {
+    inside = []
+  })
+
+  it('names them with who doesn’t have them, and shares them at the one Share with the rights each person has', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [node({ members: [ana, bea] })]
+    inside = [camping, cabin]
+    await show(shareTrip)
+    expect(
+      screen.getByText('2 nodes inside aren’t shared with Bea Sousa: Camping list and Ask about the cabin. They see “private node” in their place.'),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Share them too' }))
+    // Nothing is shared before the window's one button.
+    expect(shared(fake.calls)).toEqual([])
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(shared(fake.calls)).toEqual([
+      { do: 'share', node: CAMPING, person: BEA_PERSON, role: 'view' },
+      { do: 'share', node: CABIN, person: BEA_PERSON, role: 'view' },
+    ])
+    expect(currentToast()?.text).toBe('Shared Camping list and Ask about the cabin with Bea Sousa')
+    expect(dialog()).toBeNull()
+  })
+
+  it('says nothing for a node with nobody else in it, nor where everyone has what is inside', async () => {
+    const fake = fakeSharing()
+    inside = [camping]
+    await show(shareTrip)
+    expect(screen.queryByText(/private node/)).toBeNull()
+    act(closeSharingDialog)
+    inside = [{ ...camping, sharedNode: CAMPING }]
+    fake.nodes = [node({ members: [ana, bea] }), node({ node: CAMPING, members: [ana, bea] })]
+    fake.emit()
+    act(shareTrip)
+    await settle()
+    expect(dialog()).toBeTruthy()
+    expect(screen.queryByText(/private node/)).toBeNull()
+  })
+
+  it('counts whoever waits for Share, and shares with them after the node itself', async () => {
+    const fake = fakeSharing()
+    fake.handles = { '@bea': BEA }
+    inside = [camping]
+    await show(shareTrip)
+    fireEvent.change(screen.getByLabelText('Share with'), { target: { value: '@bea' } })
+    fireEvent.keyDown(screen.getByLabelText('Share with'), { key: 'Enter' })
+    await wait(20)
+    expect(screen.getByText('1 node inside isn’t shared with Bea Sousa: Camping list. They see “private node” in its place.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Share it with them too' }))
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(shared(fake.calls).slice(-2)).toEqual([
+      { do: 'share', node: NODE, person: BEA_PERSON, role: 'edit' },
+      { do: 'share', node: CAMPING, person: BEA_PERSON, role: 'edit' },
+    ])
+  })
+
+  it('offers only what is yours to share, with people a node can reach', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [node({ members: [ana, { person: BEA_PERSON, role: 'edit', name: 'Bea Sousa' }] })]
+    inside = [camping]
+    await show(shareTrip)
+    expect(screen.getByText(/^1 node inside isn’t shared with Bea Sousa/)).toBeTruthy()
+    // Bea goes by no handle, so no invitation reaches her.
+    expect(offer()).toBeNull()
+    act(closeSharingDialog)
+    fake.nodes = [node({ members: [ana, bea] })]
+    fake.emit()
+    inside = [{ ...camping, shareable: false }, cabin]
+    act(shareTrip)
+    await settle()
+    expect(screen.getByRole('switch', { name: 'Share the ones that are yours too' })).toBeTruthy()
+  })
+
+  it('keeps the window open with why when one couldn’t be shared', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [node({ members: [ana, bea] })]
+    fake.refuse = 'unreachable'
+    inside = [camping]
+    await show(shareTrip)
+    fireEvent.click(screen.getByRole('switch'))
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(screen.getByRole('alert').textContent).not.toBe('')
+    expect(screen.getByRole('switch')).toBeTruthy()
   })
 })

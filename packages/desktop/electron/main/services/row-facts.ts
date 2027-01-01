@@ -12,7 +12,9 @@
 
 import { CODE_KIND, FORMULA_KIND, repeatOrgDates, type KeptFormula, type RowFacts, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
+import { placesAt, type PlaceCount } from './clone-rule.js'
 import { statement } from '../db/statements.js'
+import { anyPrivate, privateCountSql } from './private-places.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { schemaList } from './views.js'
 import { listRows } from './list-rows.js'
@@ -205,27 +207,38 @@ export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, strin
  * the blocks with dates a row's read doesn't bring (`dated`): a planning
  * line, or a repeat done.
  */
+type OriginFacts = Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published' | 'privates'>
+
 /**
  * Where each block came from, where it has any of it: its origin, the app
  * that changed it since your last edit (F6), and the place it was made in
  * (docs/plans/where-made.md). And the instance it is published on, when its
- * drawer names a domain (docs/plans/n4-publish.md, 4.3).
+ * drawer names a domain (docs/plans/n4-publish.md, 4.3). And the private
+ * nodes its list keeps a place for (docs/plans/private-rows.md), counted in
+ * the same read, which names the shared tables only where the index holds one.
  */
-function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published'>> {
-  const out = new Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published'>>()
+const originSql = (privates: string): string =>
+  `SELECT id, origin, changed_by, made_at, published, ${privates} AS privates FROM blocks
+      WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL OR made_at IS NOT NULL OR published IS NOT NULL OR privates > 0)`
+
+const ORIGINS = originSql('0')
+const ORIGINS_AND_PRIVATES = originSql(privateCountSql('blocks.id'))
+
+function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, OriginFacts> {
+  const out = new Map<string, OriginFacts>()
   if (blockIds.length === 0) return out
-  for (const [id, origin, changedBy, madeAt, marked] of statement(
+  for (const [id, origin, changedBy, madeAt, marked, privates] of statement(
     ctx.db,
-    `SELECT id, origin, changed_by, made_at, published FROM blocks
-      WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL OR made_at IS NOT NULL OR published IS NOT NULL)`,
+    anyPrivate(ctx.db) ? ORIGINS_AND_PRIVATES : ORIGINS,
     { raw: true },
-  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, string | null, string | null]>) {
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, string | null, string | null, number]>) {
     const published = publishedDomain(marked)
     out.set(id, {
       ...(origin !== null && origin !== '' ? { origin } : {}),
       ...(changedBy !== null && changedBy !== '' ? { changedBy } : {}),
       ...(madeAt !== null ? { madeAt } : {}),
       ...(published !== null ? { published } : {}),
+      ...(privates > 0 ? { privates } : {}),
     })
   }
   return out
@@ -271,14 +284,14 @@ interface FactsBlock {
  * Give each row its facts, the first `cap` of `rows` in their order: a
  * window's every row (EA10), a whole list's first `ROW_FACTS_CAP`.
  * `places` is each block's count of places as the clone rule counts them
- * (`batchPlaceCounts`, docs/plans/exact-clones.md: rows, stand-ins and the
+ * (`shownPlaceCounts`, docs/plans/exact-clones.md: rows, stand-ins and the
  * fields that hold it, the Library entry and pins left out), which
  * `finishRows` read for each row's clone mark: the places an edit reaches.
  */
 export function attachRowFacts(
   ctx: Ctx,
-  all: Array<{ block: FactsBlock; facts?: RowFacts }>,
-  places: ReadonlyMap<string, { places: number }>,
+  all: Array<{ block: FactsBlock; placement: { parentId: string | null }; facts?: RowFacts }>,
+  places: ReadonlyMap<string, PlaceCount>,
   cap = ROW_FACTS_CAP,
 ): void {
   const rows = all.length > cap ? all.slice(0, cap) : all
@@ -293,8 +306,9 @@ export function attachRowFacts(
   for (const row of rows) {
     const id = row.block.id
     const held = inline.get(id)
+    const counted = places.get(id)
     row.facts = {
-      places: places.get(id)?.places ?? 0,
+      places: counted === undefined ? 0 : placesAt(counted, row.placement.parentId),
       fields: fields.get(id) ?? 'none',
       ...(fills.has(id) ? { fills: true as const } : {}),
       ...(lists.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }),

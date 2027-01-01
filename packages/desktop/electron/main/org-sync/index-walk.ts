@@ -6,7 +6,8 @@ import { ANCHOR_IDS, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCK_ID } from 
 import { present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { firstLiveFieldHolder, reachingRoot } from '../services/node-places.js'
-import { homeAmong, renderReads, type RenderReads, type Theirs } from './home-place.js'
+import { homeAmong, renderReads, type RenderReads } from './home-place.js'
+import { PRIVATE_HOME, childLists } from './private-reads.js'
 import { liveDefinitionIds } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
 
@@ -30,26 +31,16 @@ export class IndexWalk {
   protected defs: Set<string> | null = null
   /** The home of each value this walk asked about (`firstLiveFieldHolder`): a write can move any of them. */
   protected readonly homes = new Map<string, string | null>()
-  private readonly childrenOf: Statement
   protected readonly rowOf: Statement
   /** The zone the index read the files' times in, which cuts the Library's months. */
   protected readonly zone: string
-  /** The blocks of the nodes someone else shared, read once a save (`renderReads`). */
-  private theirs: Theirs
-  /** Whether the writer takes a place (`writtenPlace`), with what it read kept for the save. */
-  protected written: RenderReads['written']
+  /** What the walk reads of shared nodes, once a save (`renderReads`): whose a block is, which places the writer takes, and which nodes are private. */
+  protected reads: RenderReads
 
   constructor(protected readonly db: Database) {
     this.zone = readIndexZone(db)
-    this.childrenOf = statement(
-      db,
-      'SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid',
-      { pluck: true },
-    )
     this.rowOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
-    const reads = renderReads(db)
-    this.theirs = reads.theirs
-    this.written = reads.written
+    this.reads = renderReads(db)
   }
 
   /**
@@ -58,9 +49,7 @@ export class IndexWalk {
    */
   protected startWalk(): void {
     this.homes.clear()
-    const reads = renderReads(this.db)
-    this.theirs = reads.theirs
-    this.written = reads.written
+    this.reads = renderReads(this.db)
   }
 
   /** Whether the writer puts `id` under `parent` as a placement line: its canonical place is elsewhere. */
@@ -72,17 +61,19 @@ export class IndexWalk {
   /**
    * `setCanonical`'s answer: a definition's is Properties; a block of a node
    * someone else shared, the home `Theirs.home` names, whatever its places; a
-   * block in several reached places, the home among them (`homeAmong`).
+   * block in several reached places, the home among them (`homeAmong`). A
+   * node a shared list holds a private place for lives at its one place, or
+   * nowhere, so that list has a link line.
    */
   protected canonical(id: string): string | undefined {
     if (this.definitions().has(id)) return PROPERTIES_BLOCK_ID
     if (this.isTrashed(id)) return undefined
     const parents = this.reachedParents(id)
-    const theirs = this.theirs.home(
+    const theirs = this.reads.theirs.home(
       id,
       this.places(id).map((p) => p.parent),
     )
-    if (parents.length <= 1 && theirs === null) return undefined
+    if (parents.length <= 1 && theirs === null) return this.reads.privates().has(id) ? (parents[0] ?? PRIVATE_HOME) : undefined
     return homeAmong(parents, theirs)
   }
 
@@ -157,12 +148,12 @@ export class IndexWalk {
   }
 
   protected children(id: string): string[] {
-    return this.childrenOf.all(id) as string[]
+    return (childLists(this.db, '= @parents', this.reads.privates().size > 0).all({ parents: id }) as Array<{ child: string }>).map((row) => row.child)
   }
 
   /** Whether the writer gives the shared node `node` a file: none to a node someone else shared that the outline holds nowhere (`writtenPlace`). */
   protected writesShared(node: string): boolean {
-    return this.written({ parent_id: SHARED_BLOCK_ID, block_id: node })
+    return this.reads.written({ parent_id: SHARED_BLOCK_ID, block_id: node })
   }
 
   protected content(id: string): string {

@@ -136,6 +136,19 @@ describe('a gesture made at the key', () => {
     expect(step.commands[0]).toMatchObject({ kind: 'setTaskState', fields })
   })
 
+  // docs/plans/moved-out-row.md, section 6.8: only the main process knows which rows leave a shared node with a move.
+  it('keeps a move’s take-out in its step, and lands the new ids as the same rows, with a wrapper it emptied', async () => {
+    const unwrapped = { placementId: 'pw', wrapperId: 'w', canonicalId: 'node', newPlacementId: 'pn', removed: null }
+    const takenOut = { node: 'trip', root: ['a', 'a2'], place: ['p-a', 'p-a2'], blocks: [['a', 'a2']], places: [['p-a', 'p-a2']], others: [], unwrapped }
+    mocks.apply.mockResolvedValue({ receipts: [takenOut] })
+    editAtKey({ label: 'shift-tab', edit: { ops: [move] }, primaryBlockId: 'a' })
+    const step = record.mock.results[0]?.value as { commands: Array<{ kind: string; takenOut?: unknown }> }
+    await flush()
+    expect(step.commands.map((c) => c.kind)).toEqual(['movePlacement', 'convertToClone'])
+    expect(step.commands[0]).toMatchObject({ takenOut })
+    expect(bridge.bump).toHaveBeenCalledWith(undefined, expect.any(Function), { swapped: [['p-a', 'p-a2']], still: ['a2'] })
+  })
+
   it('keeps the rows its step takes away as the window showed them, with the text typed since', () => {
     const trash: OutlineOp = { kind: 'trash', blockId: 'a', placementId: 'p-a', parentId: 'parent' }
     bridge.editRows.mockReturnValue(new Map([['p-a', row('a', 'stale')]]))

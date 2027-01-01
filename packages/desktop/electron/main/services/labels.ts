@@ -25,9 +25,18 @@
 // text rests. A write of the text by another path before then relabels the
 // person's own rows up to the text the projection wrote, and its own relabel
 // goes on from there (`takeDeferredLabels`).
+//
+// A wait outlives a crash (#2427): the index keeps each in `labels_waiting`,
+// written in the transaction of the write that sets, changes or clears it, so
+// every reader of the labels (the workspace's document, the files' writer,
+// the change sets) sees it from the first read after an open, and reads a
+// label that waits as following. A typing's wait the run before left settles
+// as the session opens (`settleLeftTyping`), and the projection's at its
+// start. A typed rename writes the table twice: its first save sets the wait,
+// and its end clears it.
 
 import type { Database } from 'better-sqlite3'
-import { formatOrgLink, type RelabelReceipt, now as clockNow } from '@aleph/shared'
+import { formatOrgLink, present, type RelabelReceipt, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { blockLabel, notCode } from './code-blocks.js'
 import { type Ctx } from './context.js'
@@ -42,10 +51,15 @@ interface Change {
 }
 
 /**
- * Whose rows a relabel writes. `own`: the person's own alone, none of a
- * shared node's rows (`shared_blocks`), which are its members' text and
- * travel through its document, for a rename that reached this computer from
- * that document (`sharing/projection.ts`).
+ * Whose values and trails a relabel writes, and whether the node's other
+ * names follow. `own`: the person's own alone, none of a shared node's rows
+ * (`shared_blocks`), which are its members' text and travel through its
+ * document, and none of the node's names, for a rename that reached this
+ * computer from that document (`sharing/projection.ts`). A mention follows in
+ * every row in both: inside a shared node's row the document holds it as a
+ * pill, the node's id alone, which each member's Aleph labels from its own
+ * index (`@aleph/shared`'s `shared-text.ts`, D4), so its label is this
+ * computer's reading of the name and no member's text (#2420).
  */
 type RelabelScope = 'all' | 'own'
 
@@ -57,9 +71,11 @@ const holders = (scope: RelabelScope, column: string): string => (scope === 'own
  * A link with any other label is left alone: the match misses it. Returns
  * each text it changed. The rows keep their edit time: the rename edited
  * the node alone, and the document keeps a label that follows as the link
- * alone, so a rename is one change between devices (EA13, question 9).
+ * alone, so a rename is one change between devices (EA13, question 9). A
+ * shared node's row follows too: its document keeps the mention as a pill by
+ * id, so the new label sends no edit to its room (#2420).
  */
-export function rewriteMentionLabels(db: Database, id: string, from: string, to: string, scope: RelabelScope = 'all'): Change[] {
+export function rewriteMentionLabels(db: Database, id: string, from: string, to: string): Change[] {
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
@@ -71,7 +87,7 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
       WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
         AND b.id NOT IN (SELECT block_id FROM trash)
         AND ${notCode('b')}
-        AND b.id != ?${holders(scope, 'b.id')}`,
+        AND b.id != ?`,
   ).all(id, id) as Array<{ id: string; content: string }>
   const update = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
   const touched: Change[] = []
@@ -187,22 +203,24 @@ export function relabelRename(db: Database, id: string, from: NamedText, to: Nam
 
 /**
  * A rename that reached this computer from a shared node's document
- * (`sharing/projection.ts`, #2281): `relabelRename` in the person's own rows
- * alone, the node's names left as they are. The node and the rows of shared
- * nodes are the members' text, and travel through their documents.
+ * (`sharing/projection.ts`, #2281): `relabelRename` with the values and
+ * trails of the person's own rows alone, the node's names left as they are.
+ * The node and the rows of shared nodes are the members' text, and travel
+ * through their documents; a mention in any row follows, as it does in
+ * `relabelRename`, since a shared row's document labels it on each computer (#2420).
  */
 export function relabelOwnRows(db: Database, id: string, from: NamedText, to: NamedText, now: number): RelabelReceipt | null {
   return relabel(db, id, { from, to }, now, 'own')
 }
 
-/** The relabel `relabelRename` and `relabelOwnRows` make, in the rows `scope` names; the node's other names follow in scope `all` alone. */
+/** The relabel `relabelRename` and `relabelOwnRows` make: mentions in every row, values and trails in the rows `scope` names; the node's other names follow in scope `all` alone. */
 function relabel(db: Database, id: string, { from, to }: { from: NamedText; to: NamedText }, now: number, scope: RelabelScope): RelabelReceipt | null {
   if (from.content === to.content && from.kind === to.kind) return null
   const values = followLabels(db, id, to, now, scope)
   // A rewrite from an empty name changes nothing.
   const old = from.content !== '' ? blockLabel(from.content, from.kind) : ''
   const main = blockLabel(to.content, to.kind)
-  const texts = rewriteMentionLabels(db, id, old, main, scope)
+  const texts = rewriteMentionLabels(db, id, old, main)
   const trails = trailLabels(db, id, { from: old, to: main }, now, scope)
   const namesChange = scope === 'all' ? followMainName(db, id, old, main) : null
   if (texts.length === 0 && values.length === 0 && trails.length === 0 && namesChange === null) return null
@@ -260,8 +278,8 @@ export function restoreLabels(ctx: Ctx, receipt: RelabelReceipt): void {
     if (receipt.names !== null) {
       statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ? AND aliases IS ?').run(receipt.names.before, receipt.blockId, receipt.names.after)
     }
+    if (receipt.typedFrom !== undefined) setWait(db, receipt.blockId, { from: receipt.typedFrom, scope: 'all' })
   })()
-  if (receipt.typedFrom !== undefined) deferredOf(db).set(receipt.blockId, { from: receipt.typedFrom, scope: 'all' })
   ctx.requestOrgSync()
 }
 
@@ -277,6 +295,8 @@ const receipts = new WeakMap<Database, Map<string, RelabelReceipt | null>>()
  * node: with nothing relabelled too, the text split back to that name.
  */
 export function keepRelabelReceipt(db: Database, id: string, relabelled: RelabelReceipt | null | undefined): void {
+  // A wait the write took and no typing save set again leaves the table with the write (#2427).
+  clearLifted(db, id)
   const typedFrom = usedUp.get(db)?.get(id)
   usedUp.get(db)?.delete(id)
   let receipt = relabelled
@@ -320,25 +340,98 @@ interface Deferral {
   upTo?: string
 }
 
-/** Per open index: block id -> its labels' wait. */
-const deferred = new WeakMap<Database, Map<string, Deferral>>()
+/**
+ * An open index's waits (#2427). `labels_waiting` (migration v82) holds each,
+ * written in the transaction of the write that sets, changes or clears it, so
+ * a wait outlives a crash, a reload and a rebuild, and every reader of the
+ * labels sees it from the first read after an open. `map` is the table as
+ * this connection read it at its first use and wrote it since. `lifted` holds
+ * the waits a write took (`takeDeferredLabels`) that the table still holds:
+ * a typing save sets the same wait again with no write, and the write's
+ * receipt clears what it didn't (`keepRelabelReceipt`). A read-only
+ * connection (the save job's) writes no table: its waits live in memory.
+ */
+interface Waits {
+  map: Map<string, Deferral>
+  lifted: Map<string, Deferral>
+  stored: boolean
+}
+
+/** A row of `labels_waiting`, as the table holds it. */
+export interface WaitRow {
+  id: string
+  from_text: string
+  scope: RelabelScope
+  up_to: string | null
+}
+
+const waitsByIndex = new WeakMap<Database, Waits>()
 
 /** Per open index: block id -> the text a write took from its typing's labels, until its receipt carries it (`keepRelabelReceipt`). */
 const usedUp = new WeakMap<Database, Map<string, string>>()
 
-function deferredOf(db: Database): Map<string, Deferral> {
-  let map = deferred.get(db)
-  if (map === undefined) {
-    map = new Map()
-    deferred.set(db, map)
+/** The rows of `labels_waiting`, none from an index made before it. */
+export function readWaits(db: Database): WaitRow[] {
+  const has = statement(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'labels_waiting'", { pluck: true }).get() !== undefined
+  return has ? (statement(db, 'SELECT id, from_text, scope, up_to FROM labels_waiting').all() as WaitRow[]) : []
+}
+
+/** `rows` written into `labels_waiting` in place of what it holds, as a rebuild carries them (`local-state.ts`): the connection reads the table again. */
+export function keepWaits(db: Database, rows: readonly WaitRow[]): void {
+  statement(db, 'DELETE FROM labels_waiting').run()
+  const add = statement(db, 'INSERT INTO labels_waiting (id, from_text, scope, up_to) VALUES (?, ?, ?, ?)')
+  for (const r of rows) add.run(r.id, r.from_text, r.scope, r.up_to)
+  waitsByIndex.delete(db)
+}
+
+function waitsOf(db: Database): Waits {
+  let waits = waitsByIndex.get(db)
+  if (waits === undefined) {
+    const rows = readWaits(db)
+    const stored =
+      !db.readonly && statement(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'labels_waiting'", { pluck: true }).get() !== undefined
+    const map = new Map<string, Deferral>()
+    for (const r of rows) map.set(r.id, r.up_to === null ? { from: r.from_text, scope: r.scope } : { from: r.from_text, scope: r.scope, upTo: r.up_to })
+    waits = { map, lifted: new Map(), stored }
+    waitsByIndex.set(db, waits)
   }
-  return map
+  return waits
+}
+
+const deferredOf = (db: Database): Map<string, Deferral> => waitsOf(db).map
+
+/** `id`'s labels wait as `wait` says, in memory and in the table. */
+function setWait(db: Database, id: string, wait: Deferral): void {
+  const waits = waitsOf(db)
+  waits.map.set(id, wait)
+  waits.lifted.delete(id)
+  if (waits.stored)
+    statement(db, 'INSERT OR REPLACE INTO labels_waiting (id, from_text, scope, up_to) VALUES (?, ?, ?, ?)').run(id, wait.from, wait.scope, wait.upTo ?? null)
+}
+
+/** The table's row of a wait that left memory. */
+function dropStored(db: Database, waits: Waits, id: string): void {
+  if (waits.stored) statement(db, 'DELETE FROM labels_waiting WHERE id = ?').run(id)
+}
+
+/** A wait a write took and nothing set again: it leaves the table. */
+function clearLifted(db: Database, id: string): void {
+  const waits = waitsByIndex.get(db)
+  if (waits?.lifted.delete(id) !== true) return
+  dropStored(db, waits, id)
 }
 
 /** A typing save: the labels wait, from the text the block had before the first. */
 export function deferLabels(db: Database, id: string, fromContent: string): void {
-  const map = deferredOf(db)
-  if (!map.has(id)) map.set(id, { from: fromContent, scope: 'all' })
+  const waits = waitsOf(db)
+  if (!waits.map.has(id)) {
+    const was = waits.lifted.get(id)
+    // The wait this save's write took, set again as it was: the table holds it already.
+    if (was?.scope === 'all' && was.from === fromContent) {
+      waits.lifted.delete(id)
+      waits.map.set(id, was)
+    } else setWait(db, id, { from: fromContent, scope: 'all' })
+  }
   usedUp.get(db)?.delete(id)
 }
 
@@ -347,33 +440,40 @@ export function deferLabels(db: Database, id: string, fromContent: string): void
  * text it left (#2421): the person's own labels wait, from the text before
  * the first such write, `from` when none waits. The wait is lifted around the
  * write, so the write's own relabel finds none, and set again after it, in
- * scope `own`. A write that fails leaves the wait as it was.
+ * scope `own`, in one transaction with the write. A write that fails leaves the wait as it was.
  */
 export function ownLabelsWait(db: Database, id: string, from: string, write: () => string): string {
   const map = deferredOf(db)
   const waiting = map.get(id)
   map.delete(id)
-  let upTo: string
   try {
-    upTo = write()
+    // The text and its wait land together, or neither does.
+    return db.transaction(() => {
+      const upTo = write()
+      setWait(db, id, { from: waiting?.from ?? from, scope: 'own', upTo })
+      usedUp.get(db)?.delete(id)
+      return upTo
+    })()
   } catch (error) {
     if (waiting !== undefined) map.set(id, waiting)
+    else map.delete(id)
     throw error
   }
-  map.set(id, { from: waiting?.from ?? from, scope: 'own', upTo })
-  usedUp.get(db)?.delete(id)
-  return upTo
 }
 
 /**
  * The labels that wait for a typing's end, as they stand: the answer makes
  * them wait again as they did, for a write read ahead or refused, whose
- * rollback puts back the index alone (backlog #1854).
+ * rollback puts back the index alone (backlog #1854). The table rolls back
+ * with the write.
  */
 export function deferredAsTheyStand(db: Database): () => void {
-  const waited = new Map(deferredOf(db))
+  const waits = waitsOf(db)
+  const map = new Map(waits.map)
+  const lifted = new Map(waits.lifted)
   return () => {
-    deferred.set(db, waited)
+    waits.map = map
+    waits.lifted = lifted
   }
 }
 
@@ -393,19 +493,33 @@ export function writtenLabel(db: Database, valueId: string): string | undefined 
 
 /** Whether some block's typing defers its labels: the files hold the names from before it. */
 export function labelsDeferred(db: Database): boolean {
-  return (deferred.get(db)?.size ?? 0) > 0
+  return deferredOf(db).size > 0
 }
 
 /** The text a block's labels still read while its typing defers them; undefined when none wait. */
 export function deferredLabelsFrom(db: Database, id: string): string | undefined {
-  return deferred.get(db)?.get(id)?.from
+  return deferredOf(db).get(id)?.from
 }
 
-/** The block's wait, cleared. One of a typing is held for the write's receipt (`keepRelabelReceipt`). */
-function takeWait(db: Database, id: string): Deferral | undefined {
-  const map = deferred.get(db)
-  const waiting = map?.get(id)
-  map?.delete(id)
+/** Whether `id`'s labels wait for the projection (scope `own`): one a start finds was left by the run before (#2427). */
+export function ownLabelsWaiting(db: Database, id: string): boolean {
+  return deferredOf(db).get(id)?.scope === 'own'
+}
+
+/**
+ * The block's wait, taken from memory. `clear` takes it from the table too,
+ * in the caller's transaction; else it stays there, lifted, for a typing save
+ * to set again or the write's receipt to clear. One of a typing is held for
+ * the write's receipt (`keepRelabelReceipt`).
+ */
+function takeWait(db: Database, id: string, clear: boolean): Deferral | undefined {
+  const waits = waitsOf(db)
+  const waiting = waits.map.get(id)
+  if (waiting !== undefined) {
+    waits.map.delete(id)
+    if (clear) dropStored(db, waits, id)
+    else waits.lifted.set(id, waiting)
+  }
   if (waiting === undefined || waiting.scope === 'own') usedUp.get(db)?.delete(id)
   else {
     let used = usedUp.get(db)
@@ -422,37 +536,51 @@ function takeWait(db: Database, id: string): Deferral | undefined {
  * text it wrote, which the caller's relabel goes on from (#2421).
  */
 export function takeDeferredLabels(db: Database, id: string): string | undefined {
-  const waiting = takeWait(db, id)
+  const waiting = takeWait(db, id, false)
   if (waiting?.scope !== 'own' || waiting.upTo === undefined) return waiting?.from
   const kind = (statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined) ?? null
   relabelOwnRows(db, id, { content: waiting.from, kind }, { content: waiting.upTo, kind }, clockNow())
   return waiting.upTo
 }
 
-/** The edit ended, or a shared row's text rested: the labels that waited follow, once, in the rows their wait names. Returns what changed. */
+/** The edit ended, or a shared row's text rested: the labels that waited follow, once, in the rows their wait names, the wait cleared in the same transaction. Returns what changed. */
 export function settleLabels(ctx: Ctx, id: string): RelabelReceipt | null {
-  const waiting = takeWait(ctx.db, id)
-  usedUp.get(ctx.db)?.delete(id)
-  if (waiting === undefined) return null
-  const row = statement(ctx.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
-  if (row === undefined) return null
-  const from = { content: waiting.from, kind: row.kind }
-  const receipt = ctx.db.transaction(() => relabel(ctx.db, id, { from, to: row }, clockNow(), waiting.scope))()
+  const { db } = ctx
+  if (!deferredOf(db).has(id)) {
+    usedUp.get(db)?.delete(id)
+    return null
+  }
+  const receipt = db.transaction(() => {
+    const waiting = present(takeWait(db, id, true))
+    usedUp.get(db)?.delete(id)
+    const row = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
+    if (row === undefined) return null
+    return relabel(db, id, { from: { content: waiting.from, kind: row.kind }, to: row }, clockNow(), waiting.scope)
+  })()
   ctx.requestOrgSync()
   return receipt
 }
 
 /** The blocks whose typing defers their labels. */
 export function deferredIds(db: Database): string[] {
-  return [...(deferred.get(db)?.keys() ?? [])]
+  return [...deferredOf(db).keys()]
 }
 
 /** Each block whose typing defers its labels, with the text they still read: a large save's job defers them too (#1789). */
 export function deferredLabels(db: Database): Array<[string, string]> {
-  return [...(deferred.get(db)?.entries() ?? [])].map(([id, waiting]) => [id, waiting.from])
+  return [...deferredOf(db).entries()].map(([id, waiting]) => [id, waiting.from])
 }
 
 /** Every block whose labels still wait: the workspace is closing. */
 export function settleAllLabels(ctx: Ctx): void {
   for (const id of deferredIds(ctx.db)) settleLabels(ctx, id)
+}
+
+/**
+ * The workspace opened with a typing's waits the run before left, in a crash
+ * (#2427): they follow now, as a close would have made them. The projection's
+ * (scope `own`) settle at its start (`sharing/projection.ts`). Called as the session installs its catch-up (`session/catch-up.ts`).
+ */
+export function settleLeftTyping(ctx: Ctx): void {
+  for (const [id, waiting] of [...deferredOf(ctx.db)]) if (waiting.scope === 'all') settleLabels(ctx, id)
 }

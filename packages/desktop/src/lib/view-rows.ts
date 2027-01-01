@@ -1,4 +1,5 @@
-import type { BlockWithPlacement, ViewGroup } from '@aleph/shared'
+import type { BlockWithPlacement, PrivateRowPlace, ViewGroup } from '@aleph/shared'
+import { privateEntries, privatesAfter, type PrivateEntry } from './private-rows.js'
 
 // A list as its view shows it (V1, docs/plans/views.md). Each row brings its
 // place in the view; this lays them out in the view's order, with a group's
@@ -21,32 +22,47 @@ export type ViewEntry =
       prev?: BlockWithPlacement | null
     }
   | { kind: 'group'; group: ViewGroup }
+  /** A node the list keeps a place for and this person doesn't have, or the count of those past the first of a run (`lib/private-rows.ts`). */
+  | PrivateEntry
 
 /** The row shown right above `row` in its group that isn't one of `skipped`, among `list`'s rows; undefined at the top. */
 export function shownAbove(list: readonly BlockWithPlacement[], row: BlockWithPlacement, skipped: ReadonlySet<string>): BlockWithPlacement | undefined {
   const shown = viewEntries(list).flatMap((entry) => (entry.kind === 'row' && entry.item.view?.group?.key === row.view?.group?.key ? [entry.item] : []))
-  return shown.slice(0, shown.indexOf(row)).reverse().find((r) => !skipped.has(r.placement.id))
+  return shown
+    .slice(0, shown.indexOf(row))
+    .reverse()
+    .find((r) => !skipped.has(r.placement.id))
 }
 
 /**
  * The row keys a list's entries render, in order, for the visible-rows
  * model (`lib/visible-rows.ts`): a row's placement id, and a group head's
- * own key (`GroupHead`); a group with no node draws a label, not a row.
+ * own key (`GroupHead`); a group with no node draws a label, not a row. A
+ * private node is no row: no gesture reaches it.
  */
 export function entryRowKeys(entries: readonly ViewEntry[], parentBlockId: string): string[] {
   const out: string[] = []
   for (const entry of entries) {
     if (entry.kind === 'row') out.push(entry.item.placement.id)
-    else if (entry.group.nodeId !== null) out.push(`group:${parentBlockId}:${entry.group.nodeId}`)
+    else if (entry.kind === 'group' && entry.group.nodeId !== null) out.push(`group:${parentBlockId}:${entry.group.nodeId}`)
   }
   return out
 }
 
-export function viewEntries(items: readonly BlockWithPlacement[]): ViewEntry[] {
-  if (!items.some(i => i.view !== undefined)) return items.map((item, index) => ({ kind: 'row', item, index }))
-  const placed = items
-    .map((item, index) => ({ item, index }))
-    .sort((a, b) => (a.item.view?.rank ?? a.index) - (b.item.view?.rank ?? b.index))
+/** A list's entries as its view lays them out, `privates` among them (`lib/private-rows.ts`). */
+export function viewEntries(items: readonly BlockWithPlacement[], privates: readonly PrivateRowPlace[] = []): ViewEntry[] {
+  const rows = rowEntries(items)
+  if (privates.length === 0) return rows
+  const after = privatesAfter(items, privates)
+  return [
+    ...privateEntries(after.get(null)),
+    ...rows.flatMap((entry): ViewEntry[] => (entry.kind === 'row' ? [entry, ...privateEntries(after.get(entry.item.placement.id))] : [entry])),
+  ]
+}
+
+function rowEntries(items: readonly BlockWithPlacement[]): ViewEntry[] {
+  if (!items.some((i) => i.view !== undefined)) return items.map((item, index) => ({ kind: 'row', item, index }))
+  const placed = items.map((item, index) => ({ item, index })).sort((a, b) => (a.item.view?.rank ?? a.index) - (b.item.view?.rank ?? b.index))
   const out: ViewEntry[] = []
   let group: string | null = null
   let prev: BlockWithPlacement | null = null

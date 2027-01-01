@@ -53,7 +53,7 @@ export function useRowChildren(
   // The children as the view lays them out (V1), and their keys in that order for the visible-rows model.
   const listedChildren = ownRows.listed
   // As tabs (docs/plans/page-layouts.md) only the chosen child is drawn and held; its siblings stay the whole list.
-  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, !isSearchKind && !outlineReadOnly)
+  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, !outlineReadOnly, fromStructure)
   const moreKey = `stop:more:${item.block.id}`
   // A list held as its first rows and a run at its end (a Tab into it,
   // EA10, §4): the press for the rows between stands between them. Counted
@@ -186,10 +186,10 @@ function itemClassOf(dayHeading: boolean, doc: string | null, dress: ListDress |
   return classes.length === 0 ? undefined : classes.join(' ')
 }
 
-/** A row's tabs, when its view lays its children out so: + Add tab makes a row at its list's end. */
-function useRowTabs(block: Block, listed: BlockWithPlacement[], canAdd: boolean) {
-  const { layout, chosen, tabs } = useNodeTabs(block, block.id, listed, canAdd)
-  const all = viewEntries(listed)
+/** A row's tabs, when its view lays its children out so: + Add tab makes a row at its list's end. Tabs and cards draw no private node. */
+function useRowTabs(block: Block, listed: BlockWithPlacement[], writable: boolean, { isSearchKind, childrenHeld }: ReturnType<typeof useRowStructure>) {
+  const { layout, chosen, tabs } = useNodeTabs(block, block.id, listed, !isSearchKind && writable)
+  const all = viewEntries(listed, layout === null && !isSearchKind ? childrenHeld.privates : undefined)
   return { layout, tabs, entries: tabs === null ? all : all.filter((e) => e.kind === 'row' && e.item === chosen) }
 }
 

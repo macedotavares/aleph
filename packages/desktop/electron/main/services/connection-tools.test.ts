@@ -40,6 +40,9 @@ import { updatePropertyDefinition } from './property-definitions.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { applyStepOps, FORMER_TOOL_NAMES, GUIDE, runTool, TOOLS, type ToolAnswer } from './connection-tools.js'
 import { getSearchQuery } from './search-queries.js'
+import type { SharedRoom } from '../db/shared-rows.js'
+import { takenOutIdOf } from '../sharing/kept-copy-id.js'
+import { moveHomeToShared } from './shared-home.js'
 
 let dir: string
 let db: Database
@@ -703,5 +706,53 @@ describe('a connection', () => {
     await expect(call('read_node', { id: 'fd0' })).rejects.toThrow('“fd0” is too short for an id: give 8 characters or more.')
     await expect(call('read_node', { id: 'fd000000' })).rejects.toThrow('more than one node has an id starting “fd000000”: give more of it.')
     await expect(call('read_node', { id: 'ab000000' })).rejects.toThrow('no node has an id starting “ab000000”.')
+  })
+})
+
+// A connection's move is the person's own hand (CLAUDE.md, rule 11): a row it moves out of a shared node takes ids of
+// its own, and its step's undo takes them back (docs/plans/moved-out-row.md, case 21). Ana shares "Trip plan" with
+// the person whose index this is.
+describe('a connection’s move out of a shared node', () => {
+  const TRIP = '019b5a10-0000-7000-8000-00000000e001'
+  const FERRY = '019b5a10-0000-7000-8000-00000000e002'
+  const MAP = '019b5a10-0000-7000-8000-00000000e003'
+  const PACK = '019b5a10-0000-7000-8000-00000000e004'
+  const ROOM: SharedRoom = {
+    room: 'ab'.repeat(32),
+    relay: 'wss://relay.example',
+    openedAt: '2026-12-30T09:00:00.000Z',
+    owner: 'cd'.repeat(32),
+    theirs: true,
+    stay: 2,
+  }
+  const idOf = (id: string): string => takenOutIdOf(ROOM.room, ROOM.stay, id, 0)
+  const has = (id: string) => db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+  const under = (id: string) => db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(id) as string[]
+
+  beforeEach(() => {
+    createBlock(ctx(), 'Trip plan', null, HOME, 'zz', { id: TRIP })
+    createBlock(ctx(), 'Book the ferry', null, TRIP, 'a0', { id: FERRY })
+    createBlock(ctx(), 'The harbour map', null, FERRY, 'a0', { id: MAP })
+    createBlock(ctx(), 'Pack the maps', null, TRIP, 'a1', { id: PACK })
+    moveHomeToShared(ctx(), TRIP, ROOM)
+  })
+
+  it('takes the row out under ids of its own, its undo puts the old ids back in the node, and its redo takes it out under the same new ids', async () => {
+    const { answer } = await call('move_node', { id: FERRY, to: HOME })
+    expect(parents(idOf(FERRY))).toEqual([HOME])
+    expect(under(idOf(FERRY))).toEqual([idOf(MAP)])
+    expect([has(FERRY), has(MAP)]).toEqual([false, false])
+    expect(answer.text).toContain(idOf(FERRY))
+
+    undo(answer)
+    expect(under(TRIP)).toEqual([FERRY, PACK])
+    expect(under(FERRY)).toEqual([MAP])
+    expect(has(idOf(FERRY))).toBe(false)
+
+    redo(answer)
+    expect(parents(idOf(FERRY))).toEqual([HOME])
+    expect(has(FERRY)).toBe(false)
+    undo(answer)
+    expect(under(TRIP)).toEqual([FERRY, PACK])
   })
 })

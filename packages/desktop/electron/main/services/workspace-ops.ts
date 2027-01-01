@@ -238,8 +238,10 @@ function applyMove(run: OpRun, op: OpOf<'move'>): string {
   const { ctx, ref, at } = run
   const id = ref(op.id)
   const to = ref(op.to)
-  movePlacement(ctx, placementOf(ctx.db, id, op.from === undefined ? null : ref(op.from)), to, at(to, op.at))
-  return `moved ${id} under ${to}`
+  // An undo's move of a row a take-out gave new ids names the row by its new id, and takes the old ones back as it moves (./taken-out.ts).
+  const moved = movePlacement(ctx, placementOf(ctx.db, id, op.from === undefined ? null : ref(op.from)), to, at(to, op.at), false, false, undefined, op.takeBack)
+  // Named by the id it stands under now, which a move out of a shared node changes.
+  return `moved ${moved.blockId} under ${to}`
 }
 
 function applyText(run: OpRun, op: OpOf<'text'>): string {

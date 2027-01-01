@@ -117,8 +117,8 @@ export function shownAudience(node: LiveNode, people: People): Pick<SharedNodeDe
  * still on their way to the relay, placed by their numbers. Someone whose removal waits is no member here.
  */
 export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: MemberRole }> {
-  const { state, host } = node
-  const said = node.rosters.said(state.room, state.controls, state.pending, host.removals())
+  const { state } = node
+  const said = node.said()
   return (said?.members ?? [{ person: state.owner, role: 'edit' as const }]).map(({ person, role }) => ({ person, role }))
 }
 
@@ -144,7 +144,7 @@ async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, peo
   // The key is the one of the epoch this computer last started, which may still wait for the relay with the removal
   // that started it: a wrap of the epoch before would give the person a key no record is sealed under from then on.
   // A node shared a moment ago has its open waiting too, and its first key is the one in use.
-  const epoch = node.rosters.said(state.room, state.controls, state.pending, host.removals())?.epoch ?? 0
+  const epoch = node.said()?.epoch ?? 0
   const epochKey = keys.epochs.get(epoch)
   if (keys.node === null || epochKey === undefined) return false
   const wrap = await host.actor.wrap({ room: state.room, epoch, epochKey, to: person, kind: 'person' })
@@ -238,8 +238,7 @@ export class Network {
     if (node.keys.node === null || person === node.state.owner) return refused('not-owner')
     const done = await node.run(() => {
       const seed = node.keys.node
-      const { state, host } = node
-      const stands = node.rosters.said(state.room, state.controls, state.pending, host.removals())?.members.find((member) => member.person === person)
+      const stands = node.said()?.members.find((member) => member.person === person)
       if (seed === null || stands === undefined) return Promise.resolve(false)
       // The grant names the one it changes, so a leave of that one gives this one up too (`rosterOf`).
       if (stands.role !== role) say(node, makeMemberGrant(seed, { person, role, changes: stands.seq, ...signedNext(node) }))

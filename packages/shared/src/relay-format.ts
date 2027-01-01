@@ -16,6 +16,7 @@ import { isRelayUrl } from './shared-node-link.js'
 import { deepProblems, HEX_64, ID, isObj, matches, proofProblems, SIGNATURE, statementShapeProblems, WORD, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { NODE_AUDIENCES } from './types/shared-node.js'
+import { PUT_BACK_MOST } from './types/relay.js'
 
 /**
  * Standard base64 with its padding, as bytes travel (and as Swift's `JSONEncoder` writes `Data`):
@@ -262,6 +263,26 @@ function recordProblems(message: Obj, out: Out): void {
   bytes(message['bytes'], 'bytes', out)
 }
 
+/** The mark a relay drew for what it stored. */
+const MARK = /^[0-9a-f]{32}$/
+function mark(value: unknown, at: string, out: Out): void {
+  if (!matches(value, MARK)) out.push(`${at} is not 32 lowercase hex characters`)
+}
+/** A mark, or null where there is none to name. */
+function markOrNull(value: unknown, at: string, out: Out): void {
+  if (value !== null) mark(value, at, out)
+}
+/** A number with its mark, null exactly where the number is 0. */
+function placeProblems(value: unknown, at: string, out: Out): void {
+  if (!isObj(value)) {
+    out.push(`${at} is not an object`)
+    return
+  }
+  count(value['n'], `${at}.n`, out)
+  if (value['n'] !== 0) mark(value['mark'], `${at}.mark`, out)
+  else if (value['mark'] !== null) out.push(`${at}.mark is given where nothing is stored`)
+}
+
 const LIMITS = ['record', 'checkpoint', 'room', 'members', 'knocks', 'knock', 'rooms'] as const
 
 /** A part of a longer message, which either end sends. */
@@ -286,6 +307,15 @@ const CLIENT: Readonly<Record<string, Rules>> = {
   follow: (m, _at, out) => {
     count(m['control'], 'control', out)
     count(m['record'], 'record', out)
+    const marks = m['marks']
+    if (!isObj(marks)) out.push('marks is not an object')
+    else for (const log of ['control', 'record']) markOrNull(marks[log], `marks.${log}`, out)
+  },
+  'put-back': (m, _at, out) => {
+    count(m['id'], 'id', out)
+    const controls = m['controls']
+    if (!Array.isArray(controls) || controls.length === 0 || controls.length > PUT_BACK_MOST) out.push(`controls is not a list of 1 to ${PUT_BACK_MOST}`)
+    else for (const [i, control] of (controls as unknown[]).entries()) controlProblems(control, `controls[${i}]`, m['room'], out)
   },
   'put-control': (m, _at, out) => {
     count(m['id'], 'id', out)
@@ -294,6 +324,8 @@ const CLIENT: Readonly<Record<string, Rules>> = {
   'put-record': (m, _at, out) => {
     count(m['id'], 'id', out)
     recordProblems(m, out)
+    if (m['covers'] !== undefined) markOrNull(m['covers_mark'], 'covers_mark', out)
+    else if (m['covers_mark'] !== undefined) out.push('covers_mark is given for a record that is no checkpoint')
   },
   presence: (m, _at, out) => {
     count(m['epoch'], 'epoch', out)
@@ -335,17 +367,24 @@ const SERVER: Readonly<Record<string, Rules>> = {
   },
   control: (m, _at, out) => {
     count(m['n'], 'n', out)
+    mark(m['mark'], 'mark', out)
     count(m['records'], 'records', out)
     controlProblems(m['control'], 'control', m['room'], out)
   },
-  'caught-up': () => {},
+  'caught-up': (m, _at, out) => {
+    placeProblems(m['control'], 'control', out)
+    placeProblems(m['record'], 'record', out)
+  },
+  'went-back': () => {},
   record: (m, _at, out) => {
     count(m['n'], 'n', out)
+    mark(m['mark'], 'mark', out)
     recordProblems(m, out)
   },
   ack: (m, _at, out) => {
     count(m['id'], 'id', out)
     count(m['n'], 'n', out)
+    markOrNull(m['mark'], 'mark', out)
   },
   presence: (m, _at, out) => {
     key(m['device'], 'device', out)
