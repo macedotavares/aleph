@@ -349,9 +349,12 @@ export function unmarkTakenOut(db: Database, node: string, block: string): void 
   statement(db, 'DELETE FROM shared_taken_out WHERE node_id = ? AND block_id = ?').run(node, block)
 }
 
-/** The shared node the person moved the row `block` out of; null where no mark names it. */
-export function takenOutOf(db: Database, block: string): string | null {
-  return (statement(db, 'SELECT node_id FROM shared_taken_out WHERE block_id = ?', { pluck: true }).get(block) as string | undefined) ?? null
+/**
+ * Whether a mark says the person moved the row `block` out of the shared node `node`: read by the table's key, since
+ * the node's applier asks it of each row that leaves the node (`../sharing/shared-lists.ts`, `letGo`).
+ */
+export function isTakenOut(db: Database, node: string, block: string): boolean {
+  return statement(db, 'SELECT 1 FROM shared_taken_out WHERE node_id = ? AND block_id = ?').get(node, block) !== undefined
 }
 
 /** The rows moved out of a node that the index still holds in the Trash, each at its root there. */

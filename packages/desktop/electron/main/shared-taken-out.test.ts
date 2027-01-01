@@ -1,0 +1,288 @@
+// A row moved out of a shared node on one of the person's computers, as their other computer learns of it
+// (docs/plans/moved-out-row.md, section 6.6, cases 14, 15, 16 and
+// the two-computer half of 19). Bea shares a trip plan, and Ana holds it on
+// her desktop and her laptop: two sessions over two copies of one folder with a sync service between them, each with
+// its own app data and its own sharing service, and one relay over a real socket.
+//
+// When Ana moves a row out on the desktop, the laptop hears of it twice: the node's document drops the row, and the
+// workspace's document brings the new rows with the mark in `shared_taken_out`. Whichever comes first, the laptop
+// ends with the new ids, nothing of the old ones, and nothing in its Trash.
+//
+// Every name and every row is invented.
+
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { present, type TakenOut } from '@aleph/shared'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../relay/src/test-support/parties.js'
+import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
+import type { FolderSync } from '../../test-support/folder-sync.js'
+import { ctxOf, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
+import { asWindow } from './ipc/graph-changed.js'
+import { fillSharedBlocks } from './org-sync/shared-blocks.js'
+import { updateBlock } from './services/block-edits.js'
+import { settleDayRows } from './services/day-rows.js'
+import { settleGraph } from './services/graph-kept.js'
+import { settleCounts } from './services/kept-counts.js'
+import { settlePins } from './services/place-pins.js'
+import { movePlacement } from './services/placement-edits.js'
+import { positionAfterLast } from './services/positions.js'
+import { settleOwedFields } from './services/tag-fields.js'
+import { restoreBlock, trashBlock } from './services/trash.js'
+import { copyIdOf } from './sharing/kept-copy-id.js'
+import {
+  EMPTY_WORKSPACE,
+  FERRY,
+  MAPS,
+  NOTES,
+  PACK,
+  TRIP,
+  TRIP_WORKSPACE,
+  heading,
+  member,
+  removeRoots,
+  testActor,
+  type Member,
+} from './sharing/test-support.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+let root: string
+let relay: TestRelay
+let sync: FolderSync | null = null
+const computers: Computer[] = []
+const listeners: Array<() => void> = []
+/** Bea, who owns the trip plan: a sharing service over an index of her own. */
+const others: Member[] = []
+const roots: string[] = []
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-shared-taken-out-'))
+  relay = await startTestRelay()
+})
+
+afterEach(async () => {
+  sync?.stop()
+  sync = null
+  for (const stop of listeners.splice(0)) stop()
+  for (const one of computers.splice(0)) {
+    await one.service.stop()
+    one.session.close()
+  }
+  for (const one of others.splice(0)) await one.close()
+  await relay.close()
+  removeRoots(roots)
+  rmSync(root, { recursive: true, force: true })
+})
+
+const all = (): Computers => ({ root, relay: relay.address, person: ana, name: 'Ana Lima', made: computers, listeners })
+const LAPTOP = [anaLaptop, { holdsPersonKey: true, devices: () => [anaDesktop.key] }] as const
+
+const text = (one: Computer, id: string) => ctxOf(one).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+const inTrash = (one: Computer, id: string): boolean => ctxOf(one).db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+const trashed = (one: Computer): number => ctxOf(one).db.prepare('SELECT count(*) FROM trash').pluck().get() as number
+const marked = (one: Computer): unknown[] => ctxOf(one).db.prepare('SELECT node_id, block_id FROM shared_taken_out').raw().all()
+const placeOf = (one: Computer, id: string): string => ctxOf(one).db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(id) as string
+const positionOf = (one: Computer, id: string): string => ctxOf(one).db.prepare('SELECT position FROM placements WHERE block_id = ?').pluck().get(id) as string
+
+/** The rows `one` holds under `parent`, out of the Trash, in order, as their texts. */
+const under = (one: Computer, parent: string): string[] =>
+  ctxOf(one)
+    .db.prepare(
+      'SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+    )
+    .pluck()
+    .all(parent) as string[]
+
+/**
+ * Every column of `one`'s index that names one of `ids`, as `table.column`, once the tables the index keeps from a log
+ * are brought up to it, as any reader of them does first: the counts, the day rows, the Graph, the pins and the fields
+ * owed. The mark in `shared_taken_out` names the old root by design, and a table kept for search (a virtual table) is
+ * read through its own tables.
+ */
+function namedIn(one: Computer, ids: readonly string[]): string[] {
+  const { db } = ctxOf(one)
+  settleCounts(db)
+  settleDayRows(db)
+  settleGraph(db)
+  settlePins(db)
+  settleOwedFields(db)
+  const tables = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%'")
+    .pluck()
+    .all() as string[]
+  const found: string[] = []
+  for (const table of tables.filter((name) => name !== 'shared_taken_out')) {
+    for (const { name } of db.pragma(`table_info("${table}")`) as Array<{ name: string }>) {
+      const names = db.prepare(`SELECT 1 FROM "${table}" WHERE instr(CAST("${name}" AS TEXT), ?) > 0 LIMIT 1`)
+      if (ids.some((id) => names.get(id) !== undefined)) found.push(`${table}.${name}`)
+    }
+  }
+  return found
+}
+
+/** Ana's two computers holding Bea's trip plan, joined on the desktop by a link and followed by the laptop, each with its document. */
+async function joinedOnBoth(): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string; dirs: readonly [string, string] }> {
+  const made = await twoSynced(all(), EMPTY_WORKSPACE + heading(3, 'Notes', NOTES), [[anaDesktop, { devices: () => [anaLaptop.key] }], LAPTOP])
+  const { desktop, laptop, dirs } = made
+  sync = made.sync
+  // Ana types on the desktop, which makes it the computer that writes the files.
+  asWindow(1, () => updateBlock(ctxOf(desktop), NOTES, 'Notes for the trip', null))
+  await until('the desktop writes the files', () => desktop.session.writesFiles() && !laptop.session.writesFiles())
+  await until('the laptop holds what the desktop typed', () => text(laptop, NOTES) === 'Notes for the trip')
+  const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+  others.push(b)
+  expect(await b.service.share(TRIP)).toEqual({ ok: true })
+  await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
+  const invited = await b.service.invite(TRIP)
+  if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+  expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+  await until('the desktop holds the node', () => text(desktop, MAPS) === 'The harbour map')
+  await until('the laptop holds the node and its document', () => text(laptop, MAPS) === 'The harbour map' && laptop.service.peek(TRIP)?.state.stage === 'open')
+  return { desktop, laptop, b, room: present(b.service.peek(TRIP)).state.room, dirs }
+}
+
+/** The maps moved out of the trip plan into Ana's notes on `one`: what the take-out changed. */
+function moveMapsOut(one: Computer): TakenOut {
+  const moved = asWindow(1, () => movePlacement(ctxOf(one), placeOf(one, PACK), NOTES, positionAfterLast(ctxOf(one).db, NOTES)))
+  return present(moved.takenOut)
+}
+
+/**
+ * `one` holds the maps under their new ids in Ana's notes, with nothing of the old ids and nothing in its Trash, and
+ * its `shared_blocks` as the whole fill names it.
+ */
+async function holdsTheMoveOnly(one: Computer, t: TakenOut): Promise<void> {
+  const [pack, maps] = [present(t.blocks[0])[1], present(t.blocks[1])[1]]
+  await until(
+    'the computer holds the maps under their new ids and nothing of the old ones',
+    () => text(one, pack) === 'Pack the maps' && text(one, PACK) === undefined && text(one, MAPS) === undefined && trashed(one) === 0,
+    30_000,
+  )
+  expect(under(one, NOTES)).toEqual(['Pack the maps'])
+  expect(under(one, pack)).toEqual(['The harbour map'])
+  expect(text(one, maps)).toBe('The harbour map')
+  expect(under(one, TRIP)).toEqual(['Book the ferry'])
+  expect(namedIn(one, [PACK, MAPS])).toEqual([])
+  expect(trashed(one)).toBe(0)
+  expect(marked(one)).toEqual([[TRIP, PACK]])
+  expect(fillSharedBlocks(ctxOf(one).db)).toEqual({ joined: [], left: [] })
+  expect(one.notes).toEqual([])
+}
+
+describe('a row moved out of a shared node on one of the person’s computers', () => {
+  it('reaches the other when the node’s document comes first: the row it sent to its Trash goes for good once the mark arrives', async () => {
+    const { desktop, laptop, b } = await joinedOnBoth()
+    present(sync).up = false
+    const t = moveMapsOut(desktop)
+    await until('the laptop sent the maps to its Trash, as the node’s document dropped them', () => inTrash(laptop, PACK) && inTrash(laptop, MAPS), 30_000)
+    expect(marked(laptop)).toEqual([])
+    present(sync).up = true
+    for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+    // Bea keeps the old rows in her Trash.
+    await until('Bea holds the maps in her Trash', () => b.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(PACK) !== undefined)
+  }, 120_000)
+
+  it('reaches the other when the workspace’s document comes first: the node’s document then takes the old rows away outright', async () => {
+    const { desktop, laptop } = await joinedOnBoth()
+    laptop.offline()
+    const t = moveMapsOut(desktop)
+    const pack = present(t.blocks[0])[1]
+    await until('the laptop holds the new rows and the mark', () => text(laptop, pack) === 'Pack the maps' && marked(laptop).length === 1, 30_000)
+    // The node's document hasn't reached the laptop: the old rows still stand in the trip plan there.
+    expect(under(laptop, TRIP)).toEqual(['Book the ferry', 'Pack the maps'])
+    laptop.online()
+    for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+  }, 120_000)
+
+  it('sent to the other’s Trash before it heard of the move, reaches the mover by that computer’s log, which drops it there too', async () => {
+    const { desktop, laptop, dirs } = await joinedOnBoth()
+    present(sync).up = false
+    const t = moveMapsOut(desktop)
+    await until('the laptop sent the maps to its Trash, as the node’s document dropped them', () => inTrash(laptop, PACK) && inTrash(laptop, MAPS), 30_000)
+    // The laptop stops before the folder carries anything: its log, with the maps in its Trash, reaches the desktop alone.
+    const { actor } = laptop
+    computers.splice(computers.indexOf(laptop), 1)
+    await laptop.service.stop()
+    laptop.session.close()
+    present(sync).up = true
+    // Past the folder's next polls, the desktop holds nothing of the old rows, though no later write of the laptop's deletes them.
+    await new Promise((done) => setTimeout(done, 12_000))
+    await holdsTheMoveOnly(desktop, t)
+    const again = await startComputer(all(), 'laptop', dirs[1], ...LAPTOP, actor)
+    await again.service.settle()
+    for (const one of [again, desktop]) await holdsTheMoveOnly(one, t)
+    expect(again.service.peek(TRIP)?.state.stage).toBe('open')
+  }, 120_000)
+
+  it('reaches the other when it was off through the move, at its next start', async () => {
+    const { desktop, laptop, dirs } = await joinedOnBoth()
+    const { actor } = laptop
+    computers.splice(computers.indexOf(laptop), 1)
+    await laptop.service.stop()
+    laptop.session.close()
+    const t = moveMapsOut(desktop)
+    await until('Bea’s relay carried the move', () => desktop.service.peek(TRIP)?.document.has(PACK) === false)
+    await new Promise((done) => setTimeout(done, 1000))
+    const again = await startComputer(all(), 'laptop', dirs[1], ...LAPTOP, actor)
+    await again.service.settle()
+    for (const one of [again, desktop]) await holdsTheMoveOnly(one, t)
+    expect(again.service.peek(TRIP)?.state.stage).toBe('open')
+  }, 120_000)
+
+  it('taken back by an Undo on one computer, is back in the node on the other, and a Redo takes it out there again', async () => {
+    const { desktop, laptop, b } = await joinedOnBoth()
+    const at = positionOf(desktop, PACK)
+    const t = moveMapsOut(desktop)
+    for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+    asWindow(1, () => movePlacement(ctxOf(desktop), t.place[1], TRIP, at, false, false, undefined, t))
+    for (const one of [desktop, laptop]) {
+      await until(
+        'the computer holds the maps back in the trip plan, and nothing of the new ids',
+        () => under(one, TRIP).length === 2 && text(one, t.root[1]) === undefined && marked(one).length === 0,
+        30_000,
+      )
+      expect(under(one, TRIP)).toEqual(['Book the ferry', 'Pack the maps'])
+      expect(under(one, PACK)).toEqual(['The harbour map'])
+      expect(under(one, NOTES)).toEqual([])
+      expect(
+        namedIn(
+          one,
+          t.blocks.map(([, now]) => now),
+        ),
+      ).toEqual([])
+      expect(trashed(one)).toBe(0)
+    }
+    await until('Bea holds the maps back in the plan', () => b.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(PACK) === undefined)
+    const redone = moveMapsOut(desktop)
+    expect(redone.blocks).toEqual(t.blocks)
+    for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+  }, 120_000)
+
+  // Step 6 of docs/plans/moved-out-row.md builds this: the kept copy gives a row sent to the Trash from the node a
+  // copy id. Until then the row keeps its old id there, so the case fails, and step 6 makes it an `it`.
+  it.fails(
+    'sent to the Trash before the node ends, restores into the copy under the same copy id on both computers',
+    async () => {
+      const { desktop, laptop, b, room } = await joinedOnBoth()
+      const id = (old: string): string => copyIdOf(room, 1, old)
+      asWindow(1, () => {
+        trashBlock(ctxOf(desktop), FERRY)
+      })
+      await until('the laptop holds the ferry in its Trash', () => inTrash(laptop, FERRY), 30_000)
+      expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+      for (const one of [desktop, laptop]) await until('each made the copy', () => text(one, id(TRIP)) === 'Trip plan', 30_000)
+      for (const one of [desktop, laptop]) {
+        await until('the Trash holds the ferry under its copy id', () => inTrash(one, id(FERRY)), 30_000)
+        expect(namedIn(one, [FERRY])).toEqual([])
+      }
+      asWindow(1, () => restoreBlock(ctxOf(desktop), id(FERRY)))
+      for (const one of [desktop, laptop]) {
+        await until('the ferry is back under the copy', () => under(one, id(TRIP)).includes('Book the ferry'), 30_000)
+        expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
+      }
+    },
+    120_000,
+  )
+})

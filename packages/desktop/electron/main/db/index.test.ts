@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
-import { markTakenOut, setSharedRoom, takenOutOf, takenOutTrash, unmarkTakenOut, type SharedRoom } from './shared-rows.js'
+import { isTakenOut, markTakenOut, setSharedRoom, takenOutTrash, unmarkTakenOut, type SharedRoom } from './shared-rows.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
 import { v74 } from './migrations/v74.js'
@@ -272,7 +272,7 @@ describe('v82, the rows moved out of a shared node', () => {
     })
   })
 
-  it('keeps one mark for each node and row, reads its node, names those the Trash holds at their root, and takes one away', () => {
+  it('keeps one mark for each node and row, says which node it names, names those the Trash holds at their root, and takes one away', () => {
     withDir((dir) => {
       const db = openDatabase(dir)
       markTakenOut(db, 'n1', 'ferry', 1)
@@ -284,14 +284,20 @@ describe('v82, the rows moved out of a shared node', () => {
         { node_id: 'n1', block_id: 'maps', taken_at: 3 },
         { node_id: 'n2', block_id: 'pack', taken_at: 4 },
       ])
-      expect(['ferry', 'pack', 'call'].map((block) => takenOutOf(db, block))).toEqual(['n1', 'n2', null])
+      // A mark is read by its node and its row: the pack is marked for the second node alone.
+      expect([isTakenOut(db, 'n1', 'ferry'), isTakenOut(db, 'n2', 'pack'), isTakenOut(db, 'n1', 'pack'), isTakenOut(db, 'n1', 'call')]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ])
       // The ferry is in the Trash at its root, the maps are held under it, and the pack isn't there.
       const trash = db.prepare('INSERT INTO trash (block_id, trashed_at, root_id) VALUES (?, 0, ?)')
       trash.run('ferry', null)
       trash.run('maps', 'ferry')
       expect(takenOutTrash(db)).toEqual(['ferry'])
       unmarkTakenOut(db, 'n1', 'ferry')
-      expect([takenOutOf(db, 'ferry'), takenOutOf(db, 'maps')]).toEqual([null, 'n1'])
+      expect([isTakenOut(db, 'n1', 'ferry'), isTakenOut(db, 'n1', 'maps')]).toEqual([false, true])
       expect(takenOutTrash(db)).toEqual([])
       db.close()
     })

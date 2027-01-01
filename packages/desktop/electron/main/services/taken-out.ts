@@ -8,6 +8,11 @@
 // that names its old id (`keepNamed`). A move marks the old root in `shared_taken_out`, which is how the person's
 // other computers hear of it.
 //
+// The person's other computers hear of a take-out twice, in either order (section 6.6): the node's document drops
+// the row, and the workspace's document brings the new rows with the mark. A row the mark names leaves the index
+// outright when the node's document drops it (`dropTakenOut`), and a row the node's document sent to the Trash before
+// the mark came goes from the Trash for good once it comes (`../sharing/endings.ts`, `settle`).
+//
 // A take-back is its reverse, which only an Undo runs: the rows get their old ids back, with what was typed in them
 // since, and the gesture's inverse follows in the same transaction.
 //
@@ -293,4 +298,15 @@ export function withTakeBack<T>(ctx: Ctx, t: TakenOut | undefined, blockId: stri
     takeBack(ctx, t)
     return run(t.root[0])
   })()
+}
+
+/**
+ * The row `root`, which the person moved out of `node` on another of their computers, gone from this index outright
+ * as the node's document drops it, as on the computer that moved it: the row, the node's rows under it and the rows
+ * in the Trash that went there from under them. It goes to no Trash, since a Trash entry would show the person a
+ * delete they never made (decision 8). The node's applier runs it, with the guard lifted.
+ */
+export function dropTakenOut(db: Database, node: string, root: string): void {
+  const under = nodeRowsUnder(db, node, root)
+  runSteps(deleteSteps(db, [...under, ...trashedUnder(db, under)], { done: 0, step: 0 }))
 }

@@ -7,6 +7,8 @@
 //   its links stay with it;
 // - a row that left the node, standing in none of its lists now, goes to this
 //   computer's Trash, where it can be brought back; any other place is taken away.
+//   A row the person moved out on another of their computers, which a mark in
+//   `shared_taken_out` names, leaves the index outright instead.
 //
 // A row this computer holds in its Trash that the document lists again comes back
 // there. A row whose id this computer holds outside the node is refused (`refused.ts`).
@@ -18,11 +20,12 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { generateNKeysBetween, now as clockNow, present, type DocumentEntry, type LabelOf } from '@aleph/shared'
-import { sharedNodeOf } from '../db/shared-rows.js'
+import { isTakenOut, sharedNodeOf } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import type { ListInto, ListRead, ListRules, PlaceRow } from '../document/list-places.js'
 import type { Ctx } from '../services/context.js'
 import { removePlacement } from '../services/placement-edits.js'
+import { dropTakenOut } from '../services/taken-out.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { labelsOf } from './projection.js'
 import { fileLines, heldOutside, refuses, type Refused } from './refused.js'
@@ -258,6 +261,12 @@ export class SharedLists implements ListRules {
        WHERE p.block_id = ? AND s.node_id = ? AND p.id != ? AND p.block_id NOT IN (SELECT block_id FROM trash)`,
     ).get(block, node, place.id)
     if (place.own && elsewhere === undefined && sharedNodeOf(db, block) === node) {
+      // A row the person moved out on another computer of theirs took ids of its own there: its old ids leave this
+      // index outright (docs/plans/moved-out-row.md, 6.6).
+      if (isTakenOut(db, node, block)) {
+        dropTakenOut(db, node, block)
+        return
+      }
       trashBlock(this.ctx(), block)
       this.wrote.trashed.push(block)
       return
