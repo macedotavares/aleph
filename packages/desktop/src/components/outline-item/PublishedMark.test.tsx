@@ -32,11 +32,11 @@ function rowWith(first: MarkFact) {
 
 describe('usePublishedPresence', () => {
   beforeEach(() => {
-    vi.stubGlobal('aleph', { publishing: true })
+    vi.stubGlobal('aleph', { identity: true })
   })
 
-  it('shows no mark where publishing isn’t offered, whatever the row’s fact', () => {
-    vi.stubGlobal('aleph', { identity: true })
+  it('shows no mark where sharing isn’t offered, whatever the row’s fact', () => {
+    vi.stubGlobal('aleph', {})
     expect(rowWith(DOMAIN).now()).toBeNull()
   })
 
@@ -105,12 +105,12 @@ function animationEnds(el: Element): void {
 /** The publishing view the main process answers, with the nodes changed since they were published. */
 async function viewWith(changed: string[]): Promise<void> {
   const view: PublishedView = { on: true, defaultInstance: DOMAIN, accounts: [], name: null, changed, left: 0, progress: null }
-  vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {} })
+  vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {}, onSharingChanged: () => () => {} })
   await act(() => refreshPublished())
 }
 
 describe('PublishedMark', () => {
-  it('says the node is published, in step, and a press opens the flow on it with its instance', async () => {
+  it('says everyone can view the node, in step, and a press opens its Share window with its instance', async () => {
     await viewWith([])
     const heard: PublishOpen[] = []
     const stop = onPublishOpen((open) => heard.push(open))
@@ -120,7 +120,7 @@ describe('PublishedMark', () => {
     expect(mark.className).toBe('btn btn--ghost btn--small btn--icon published-mark')
     fireEvent.click(mark)
     stop()
-    expect(heard).toEqual([{ blockId: NODE, domain: DOMAIN }])
+    expect(heard).toEqual([{ blockId: NODE, at: 'share', domain: DOMAIN }])
   })
 
   it('says the notes changed since, in the accent’s filled globe', async () => {

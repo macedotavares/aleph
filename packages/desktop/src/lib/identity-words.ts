@@ -16,14 +16,13 @@ export function keyInFours(key: string, whole = false): string {
   return ((whole ? key : key.slice(0, 16)).match(/.{1,4}/g) ?? []).join(' ')
 }
 
-/** The warning before the first share: the unchecked sheet's note on the Identity page, and what Publish shows before anything goes public. */
+/** The warning before the first share: the unchecked sheet's note on the Identity page, and what Share… shows before its window. */
 export const SHEET_WARNING =
   'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
 
-/** The warning as Publish asks it (docs/plans/n4-publish.md, 4.7), and as a first Share… does: its title and its two buttons. */
+/** The warning as a first Share… asks it (docs/plans/n4-publish.md, 4.7): its title and its two buttons. */
 export const SHEET_ASK = {
-  title: 'Check your recovery sheet before you publish?',
-  shareTitle: 'Check your recovery sheet before you share?',
+  title: 'Check your recovery sheet before you share?',
   check: 'Check the sheet',
   notNow: 'Not now',
 }

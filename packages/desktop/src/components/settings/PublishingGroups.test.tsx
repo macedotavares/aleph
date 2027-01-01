@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
-import type { PublishedView } from '@aleph/shared'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { PublishedEntry, PublishedView } from '@aleph/shared'
 import { publishedCalls } from '../../hooks/usePublished.js'
+import { onPublishOpen, type PublishOpen } from '../../lib/publish-open.js'
 import { SETTINGS_WORDS } from '../../lib/published-words.js'
 import { PublishingGroups } from './PublishingGroups.js'
 
-// What Settings › Identity shows of publishing (backlog #2347): the display
-// name wherever the published layer answers, since sharing uses it too, and the
-// "Publishing" and "Published nodes" groups only where publishing is offered.
-// Invented values only.
+// What Settings › Identity shows of sharing with everyone: the display name,
+// how to start, and the public nodes, each with the way to its Share window or,
+// for one no longer in the notes, to the question that takes it down. Invented
+// values only.
 
 vi.mock('../../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ jumpToBlock: () => Promise.resolve() }) }))
 
@@ -17,19 +18,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function groups(publishing: boolean, published: number): Promise<void> {
+const ROOT = 'af000000-0000-4000-a000-000000000001'
+
+async function groups(states: Array<PublishedEntry['state']>): Promise<void> {
   const view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null }
-  const entries = Array.from({ length: published }, () => ({
-    root: 'af000000-0000-4000-a000-000000000001',
-    title: 'Reading list',
-    domain: 'instance.test',
-    state: 'in-step',
-  }))
+  const entries = states.map((state) => ({ root: ROOT, title: 'Reading list', domain: 'instance.test', state }))
   vi.stubGlobal('aleph', {
-    publishing,
     publishedState: () => Promise.resolve(view),
     publishedList: () => Promise.resolve({ entries, total: entries.length }),
     onPublishedChanged: () => () => {},
+    onSharingChanged: () => () => {},
   })
   await act(() => publishedCalls.state())
   render(<PublishingGroups onClose={() => {}} />)
@@ -37,18 +35,24 @@ async function groups(publishing: boolean, published: number): Promise<void> {
 }
 
 describe('PublishingGroups', () => {
-  it.each([0, 1])('keeps the display name and leaves out publishing’s groups where it isn’t offered, with %i published', async (published) => {
-    await groups(false, published)
+  it('shows the display name, and says how to start while nothing is public', async () => {
+    await groups([])
     expect(screen.getByRole('textbox', { name: SETTINGS_WORDS.nameTitle })).toBeTruthy()
-    expect(document.body.textContent).not.toContain(SETTINGS_WORDS.empty)
-    expect(screen.queryByText(SETTINGS_WORDS.list)).toBeNull()
+    expect(document.body.textContent).toContain('Nothing is public yet. Choose Share… on any node’s menu, then Everyone can view.')
   })
 
-  it('says how to start, and lists what is published, where publishing is offered', async () => {
-    await groups(true, 0)
-    expect(document.body.textContent).toContain(SETTINGS_WORDS.empty)
-    cleanup()
-    await groups(true, 1)
-    expect(screen.getByText(SETTINGS_WORDS.list)).toBeTruthy()
+  it.each([
+    ['in-step', 'Share…', 'share'],
+    ['changed', 'Share…', 'share'],
+    ['in-trash', 'Stop sharing…', 'take-down'],
+    ['gone', 'Stop sharing…', 'take-down'],
+    ['unmarked', 'Stop sharing…', 'take-down'],
+  ] as const)('a node that is %s has %s', async (state, name, at) => {
+    await groups([state])
+    const heard: PublishOpen[] = []
+    const stop = onPublishOpen((open) => heard.push(open))
+    fireEvent.click(screen.getByRole('button', { name }))
+    stop()
+    expect(heard).toEqual([{ blockId: ROOT, at, domain: 'instance.test' }])
   })
 })

@@ -429,7 +429,6 @@
   color: var(--ink-muted);
 }
 
-
 /* Dropdown (D5, a component since D139): `Select` gives every one `.select`. */
 .select {
   height: 28px;
@@ -949,21 +948,25 @@
   min-height: 0;
   overflow-y: auto;
   --fade: var(--space-6);
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--fade-top),
-    #000 calc(100% - var(--fade-bottom)),
-    transparent 100%
-  );
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
   animation: overlay-scroll-fade linear both;
   animation-timeline: scroll(self);
 }
 @keyframes overlay-scroll-fade {
-  from { --fade-top: 0px; --fade-bottom: var(--fade); }
-  8% { --fade-top: var(--fade); }
-  92% { --fade-bottom: var(--fade); }
-  to { --fade-top: var(--fade); --fade-bottom: 0px; }
+  from {
+    --fade-top: 0px;
+    --fade-bottom: var(--fade);
+  }
+  8% {
+    --fade-top: var(--fade);
+  }
+  92% {
+    --fade-bottom: var(--fade);
+  }
+  to {
+    --fade-top: var(--fade);
+    --fade-bottom: 0px;
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -1050,7 +1053,6 @@
   --color-border: var(--rule-glass);
   --color-border-soft: var(--rule-glass);
 }
-
 
 /* ──────────────────────────────────────────────────────────────────────────
    Outline row rhythm
@@ -1903,8 +1905,9 @@
   cursor: pointer;
   /* The row's hover darkens the word and pointing at the word itself washes
      it: both fade over `quick` (rule 2). */
-  transition: background var(--motion-quick) var(--ease-out),
-              color var(--motion-quick) var(--ease-out);
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
 }
 
 .outline-item-row:hover .binding-required-word,
@@ -2607,6 +2610,44 @@
   animation: aleph-fade-in var(--motion-quick) var(--ease-out);
 }
 
+/* Everyone else, under the people: the choice at its line's end, where each
+   person's stands, and what it does under it. */
+.share-everyone {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+
+/* Alone in the window, for a day of the Calendar, nothing stands above it. */
+.share-everyone:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.share-everyone-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--ink);
+}
+
+.share-everyone > :is(.publish-address, .publish-refusal, .progress-bar) {
+  margin: var(--space-4) 0 0;
+}
+
+.share-everyone > .publish-links {
+  /* The words start where the address does, their padding outside it. */
+  margin: var(--space-2) 0 0 calc(-1 * var(--space-2));
+}
+
+.share-release {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
 /* A relay's address is long, so its field takes the row. */
 .share-relay-field {
   width: 100%;
@@ -2639,7 +2680,7 @@
   font-family: var(--font-code);
 }
 
-/* Publishing's set-up and dialog (docs/plans/n4-publish.md, 4.12), on
+/* The set-up of a handle, and a public node's words (docs/plans/n4-publish.md, 4.12), on
    ConfirmDialog and the identity dialogs' fields; their steps and states
    cross-fade with `.identity-step`. */
 

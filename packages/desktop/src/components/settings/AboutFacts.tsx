@@ -1,7 +1,7 @@
 import { ACTION_CATALOG } from '@aleph/shared'
 import { useAssetStorageStats } from '../../hooks/useAssetStorageStats.js'
 import { locationWords, useLocationState } from '../../hooks/usePlaceReadings.js'
-import { publishingAvailable, usePublishedView } from '../../hooks/usePublished.js'
+import { usePublishedView } from '../../hooks/usePublished.js'
 import { useWorkspaceDevices } from '../../hooks/useWorkspaceDevices.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { formatKeys } from '../../lib/actions.js'
@@ -72,12 +72,12 @@ function AttachmentsGroup() {
   )
 }
 
-/** The handle and instance of each account, which sharing uses too: the group is named Publishing only where publishing is offered. */
-function PublishingAccountsGroup() {
+/** The handle and instance of each account, which people share with this person by. */
+function SharingAccountsGroup() {
   const view = usePublishedView()
   if (!view.on || view.accounts.length === 0) return null
   return (
-    <SettingsGroup {...(publishingAvailable() ? { title: SETTINGS_WORDS.group } : {})}>
+    <SettingsGroup title={SETTINGS_WORDS.group}>
       {view.accounts.flatMap(({ domain, handle }) => [
         <SettingsRow key={`${domain}-handle`} label={SETTINGS_WORDS.handle}>
           <span className="settings-item-value">{handleLine(handle, domain)}</span>
@@ -128,7 +128,7 @@ export function AboutFacts() {
       <TimeZoneGroup />
       <SemanticIndexGroup />
       <AttachmentsGroup />
-      <PublishingAccountsGroup />
+      <SharingAccountsGroup />
       <LocationGroup />
       <FixedShortcutsGroup />
     </>

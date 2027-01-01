@@ -451,7 +451,7 @@ describe('naming someone in Share…', () => {
     fake.nodes = [node({ members })]
     await show(shareTrip)
     // The owner's own line offers no choice: the node is theirs.
-    expect(screen.getAllByRole('combobox')).toHaveLength(2)
+    expect(screen.getAllByRole('combobox', { name: /^What / })).toHaveLength(2)
     choose('Bea Sousa', 'view')
     expect(button('Share')).toHaveProperty('disabled', false)
     expect(button('Cancel')).toBeTruthy()

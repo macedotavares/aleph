@@ -71,16 +71,6 @@ describe('keys another action has', () => {
     expect(effectiveKeys('row.add-tag')).toBeUndefined()
   })
 
-  // Backlog #2347: stage 1's release has identity, and so Share…, without N4's Publish… entries.
-  it.each([false, true])('lists Publish’s entries only where publishing is offered: %s', (publishing) => {
-    vi.stubGlobal('aleph', { identity: true, publishing, captureKeyStatus: () => Promise.resolve({ keys: null, registered: false }) })
-    render(<ShortcutsSection />)
-    expect(keysButton('Share…')).toBeTruthy()
-    for (const name of ['Publish…', 'Publish changes…', 'Copy public link', 'Unpublish…']) {
-      expect(screen.queryByRole('button', { name: `${name} keys` }) !== null, name).toBe(publishing)
-    }
-  })
-
   it('has no row for an action whose keys can’t be moved (Settings › About says them)', () => {
     render(<ShortcutsSection />)
     expect(screen.queryByRole('button', { name: 'Settings keys' })).toBeNull()

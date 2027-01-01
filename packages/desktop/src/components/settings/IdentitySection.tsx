@@ -69,7 +69,7 @@ type Ready = Extract<IdentityView, { status: 'ready' | 'removed' }>
 type None = Extract<IdentityView, { status: 'none' }>
 
 const NONE_NOTE =
-  'Your identity is a key that signs what you publish and share, so others can tell it came from you. Aleph makes it on this computer, and no server holds a copy.'
+  'Your identity is a key that signs what you share, so others can tell it came from you. Aleph makes it on this computer, and no server holds a copy.'
 
 /** The removed page's note when the key is still on this computer. */
 const REMOVED_WITH_KEY =
@@ -406,7 +406,7 @@ function ReadyPage({ view, actions, onClose }: { view: Ready; actions: Actions; 
   return (
     <SettingsPage>
       <SettingsGroup title="You" note={alone ? 'Your key is on this computer alone. If you lose it, you’ll need your recovery sheet.' : undefined}>
-        <SettingsRow label="Your key" description="What you publish and share carries this key, so others can tell it came from you.">
+        <SettingsRow label="Your key" description="What you share carries this key, so others can tell it came from you.">
           <span className="settings-item-value identity-key">{keyInFours(view.person)}</span>
           <CopyButton className="identity-copy-key" text={view.person} label={BUTTONS.copyKey} />
         </SettingsRow>
@@ -481,7 +481,7 @@ function IdentityPage({ view, actions, onClose }: { view: Exclude<IdentityView, 
       return (
         <NotePage
           label="This computer"
-          note="This computer was removed from your devices. It can no longer publish or share as you. To bring it back, ask again and approve it from a computer that holds your key."
+          note="This computer was removed from your devices. It can no longer share as you. To bring it back, ask again and approve it from a computer that holds your key."
           button="Ask again"
           onPress={actions.ask}
           busy={actions.busy}

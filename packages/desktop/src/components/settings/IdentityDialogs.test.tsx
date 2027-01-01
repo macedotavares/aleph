@@ -195,7 +195,7 @@ describe('ApproveDeviceDialog', () => {
     render(<ApproveDeviceDialog onClose={onClose} />)
     const dialog = screen.getByRole('alertdialog')
     expect(dialog.textContent).toContain('Approve a computer')
-    expect(dialog.textContent).toContain('Type the five words the other computer shows. Once approved, it can publish and share as you.')
+    expect(dialog.textContent).toContain('Type the five words the other computer shows. Once approved, it can share as you.')
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
     const approve = screen.getByRole('button', { name: 'Approve' })
     const field = screen.getByLabelText('Words on the other computer')

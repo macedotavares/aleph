@@ -12,6 +12,8 @@ import type {
   NetworkAnswer,
   NetworkFailure,
   NetworkPerson,
+  PublishingResult,
+  PublishPlan,
   SharedEnding,
   SharedJoin,
   SharedNodeDetails,
@@ -78,6 +80,9 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     already: [] as string[],
     answers: {} as { share?: SharingResult; join?: SharingResult },
     calls: [] as Array<[string, ...unknown[]]>,
+    /** The public copy of the node, as publishing answers for it, and what each call of publishing's answers. */
+    plan: null as PublishPlan | null,
+    sends: { ok: true, value: { address: '', sent: 1, removed: 0 } } as PublishingResult<{ address: string; sent: number; removed: number }>,
     /** The questions whether the relay answers, apart from the calls that change something. */
     asked: [] as string[],
     /** The main process sends every window the state, whole. */
@@ -112,6 +117,17 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
         progress: null,
       }),
     onPublishedChanged: () => () => {},
+    publishedPlan: () => Promise.resolve(fake.plan === null ? { ok: false, reason: 'not-publishable' } : { ok: true, value: fake.plan }),
+    publishedUnpublishPlan: () => Promise.resolve({ ok: true, value: { root: NODE, title: 'Trip plan', nodes: fake.plan?.nodes ?? 1, kept: 0, keptBy: null } }),
+    publishedSend: (id: string, quiet: boolean) => {
+      call('send', id, quiet)
+      if (fake.sends.ok && fake.plan !== null) fake.plan = { ...fake.plan, state: 'in-step', changed: 0, fresh: 0, gone: 0 }
+      return Promise.resolve(fake.sends)
+    },
+    publishedUnpublish: (id: string) => {
+      call('unpublish', id)
+      return Promise.resolve({ ok: true, value: { removed: 1 } })
+    },
     onSharingChanged: (callback: (state: SharingState) => void) => {
       listeners.add(callback)
       return () => listeners.delete(callback)

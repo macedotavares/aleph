@@ -10,14 +10,6 @@ import { QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from './types/capture.js'
 
 export type ActionGroup = 'Row' | 'Text' | 'Go to' | 'App' | 'Settings'
 
-/** The row menu's publishing entries, which the catalog names too (`published-words.ts`). */
-export const PUBLISH_MENU = {
-  publish: 'Publish…',
-  publishChanges: 'Publish changes…',
-  copyLink: 'Copy public link',
-  unpublish: 'Unpublish…',
-}
-
 export interface CatalogAction {
   id: string
   name: string
@@ -74,10 +66,6 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.share', name: 'Share…', group: 'Row' },
   { id: 'row.copy-link', name: 'Copy link', group: 'Row' },
   // Publishing (docs/plans/n4-publish.md, 4.12): the row's entries, no keys of their own.
-  { id: 'row.publish', name: PUBLISH_MENU.publish, group: 'Row' },
-  { id: 'row.publish-changes', name: PUBLISH_MENU.publishChanges, group: 'Row' },
-  { id: 'row.copy-public-link', name: PUBLISH_MENU.copyLink, group: 'Row' },
-  { id: 'row.unpublish', name: PUBLISH_MENU.unpublish, group: 'Row' },
   { id: 'row.delete', name: 'Delete block', group: 'Row' },
   { id: 'text.bold', name: 'Bold', group: 'Text', keys: 'Mod+B' },
   { id: 'text.italic', name: 'Italic', group: 'Text', keys: 'Mod+I' },

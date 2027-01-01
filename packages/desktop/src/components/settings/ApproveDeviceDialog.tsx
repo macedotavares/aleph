@@ -36,7 +36,7 @@ export function ApproveDeviceDialog({ onClose }: { onClose: () => void }) {
       title="Approve a computer"
       body={
         <>
-          <p>Type the five words the other computer shows. Once approved, it can publish and share as you.</p>
+          <p>Type the five words the other computer shows. Once approved, it can share as you.</p>
           <div className="identity-fields">
             <WordsField label="Words on the other computer" value={typed} onChange={setTyped} onEnter={() => void send()} />
           </div>

@@ -1,9 +1,10 @@
-// Publishing a node, end to end (docs/plans/n4-publish.md, step 12): the row
-// menu's entries, the flow from "Publish…" on a computer with no identity
-// (N1's set-up, the sheet's check, the instance, the handle) to the dialog,
-// the publish itself and what a reader sees on the instance, a change, a row
-// added and one deleted, Unpublish, an instance that doesn't answer, and a
-// relaunch. The instance is the test's own (`test-support/scratch-instance.ts`),
+// A node everyone can view, end to end (docs/plans/n4-publish.md, step 12;
+// docs/plans/network-2-links.md, 2a step 4): Share… on a computer with no
+// identity (N1's set-up, the sheet's check, the instance, the handle) to the
+// Share window, Everyone can view and what a reader sees on the instance, a
+// change released, a row added and one deleted released quietly, a node inside
+// that is shared separately, No one again, an instance that doesn't answer, and
+// a relaunch. The instance is the test's own (`test-support/scratch-instance.ts`),
 // started once, emptied before each test and stopped by its pid at the end.
 //
 // The page shows a row's parts as its author sees them (Q1, step 16): the
@@ -11,16 +12,14 @@
 // reader's window holds the task's box and the title's icon on their text's
 // capitals, read from the pixels in both colour schemes.
 //
-// A day of the Calendar is named in the dialog and the toast as its page's
-// title names it, with its year, since Settings keeps the name.
-//
-// The row's mark is step 13's, so a node's state is read here from the menu's
-// entries (section 4.12's table) and from the main process's view.
+// A day of the Calendar, which can't be shared with people, has Everyone can
+// view alone in its window, and is named there and in the toast with its year,
+// since Settings keeps the name.
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { checkSignedBlock } from '@aleph/identity'
 import { TAGS_BLOCK_ID, present } from '@aleph/shared'
-import { publishingOn } from '../electron/main/published/gate.js'
+import { identityOn } from '../electron/main/identity/gate.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
 import { centreBelow, colourDistance, elementInk, mainColour, oklabLightness, pixelsIn, textInk, type Clip, type Rgb } from './ink.js'
@@ -38,23 +37,30 @@ import {
   bodyOf,
   buttonOf,
   choose,
+  chooseEveryone,
   claimHandle,
   confirmInstance,
   dialogOf,
   envFor,
+  everyoneOf,
+  flowToEveryone,
+  openShare,
   pageStatus,
   personOf,
+  pressShare,
   publishList,
-  publishingEntries,
   refusalOf,
   setUpIdentity,
   showRow,
+  standing,
+  takeListDown,
   titleOf,
   toNotebook,
   toastOf,
   typeAtEnd,
 } from './publishing.js'
 import { CALENDAR_NOW, datetree, dayName } from './calendar-days.js'
+import { rowOf } from './rows.js'
 import { HIDDEN_WINDOW, gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 
 /**
@@ -184,29 +190,31 @@ const textOf = (html: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
-test.describe('publishing a node', () => {
+test.describe('a node everyone can view', () => {
   test.setTimeout(180_000)
 
-  test('1. without ALEPH_IDENTITY the menu offers Publish… only where the channel turns identity on', async () => {
+  test('1. without ALEPH_IDENTITY the menu offers Share… only where the channel turns identity on, and no Publish… anywhere', async () => {
     const ws = await launchWith(READING_LIST, { env: { ...envFor(instance), ALEPH_IDENTITY: '' } })
     try {
       const appName = await ws.app.evaluate(({ app }) => app.getName())
       await toNotebook(ws.page)
-      // The view's first answer comes after the window paints: wait for it before reading the menu.
-      await ws.page.waitForTimeout(1_000)
-      expect(await publishingEntries(ws.page)).toEqual(publishingOn(appName, {}) ? ['Publish…'] : [])
+      await rowOf(ws.page, LIST).click({ button: 'right' })
+      const items = ws.page.locator('.block-context-menu-item')
+      await expect(items.first()).toBeVisible()
+      const labels = (await items.allInnerTexts()).join('\n')
+      expect(labels.includes('Share…')).toBe(identityOn(appName, {}))
+      expect(labels).not.toMatch(/publish/i)
     } finally {
       await ws.close()
     }
   })
 
-  test('2. Publish… with no identity runs N1’s set-up, the sheet’s check, the instance and the handle, then the dialog', async () => {
+  test('2. Share… with no identity runs N1’s set-up, the sheet’s check, the instance and the handle, then the Share window, whose Everyone can view says what it does', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await toNotebook(page)
-      expect(await publishingEntries(page)).toEqual(['Publish…'])
-      await choose(page, 'Publish…')
+      await choose(page, 'Share…')
       await setUpIdentity(page)
       await confirmInstance(page, instance.domain)
       await expect(bodyOf(page)).toContainText(`Your handle is your address on ${instance.domain}`)
@@ -216,25 +224,32 @@ test.describe('publishing a node', () => {
       await expect(dialogOf(page).locator('.publish-handle-preview')).toHaveText(`Ana Lima (@ana@${instance.domain})`)
       await claimHandle(page)
 
-      await expect(titleOf(page)).toHaveText('Publish “Reading list”?', { timeout: WITHIN })
+      await expect(titleOf(page)).toHaveText('Share Reading list', { timeout: WITHIN })
+      await expect(everyoneOf(page)).toHaveValue('no-one')
+      await chooseEveryone(page)
       const body = bodyOf(page)
-      await expect(body).toContainText('This node and the 39 nodes under it become public.', { timeout: WITHIN })
+      await expect(body).toContainText('Press Share to make this node and the 39 nodes under it public.')
       await expect(body).toContainText(`Anyone can read them at ${instance.domain}/@ana/${LIST.slice(0, 4)}…`)
       await expect(body).toContainText('1 mention points to a node that stays private, so it’ll read as plain text: Bea.')
       await expect(body).toContainText(`Signed by this computer as Ana Lima (@ana@${instance.domain}).`)
-      await expect(buttonOf(page, 'Publish')).toBeEnabled()
+
+      // Cancelled, nothing holds.
+      await buttonOf(page, 'Cancel').click()
+      await expect(dialogOf(page)).toHaveCount(0)
+      expect(await standing(page)).toBe('none')
+      expect(await pageStatus(instance, LIST)).toBe(404)
     } finally {
       await ws.close()
     }
   })
 
-  test('3. Publish puts the node and every row on the instance, signed, with each row’s parts and the private node’s id nowhere', async () => {
+  test('3. Everyone can view puts the node and every row on the instance, signed, with each row’s parts and the private node’s id nowhere', async () => {
     const ws = await launchWith(DRESSED_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await publishList(ws, instance)
       // The row's fact arrives with the mark's write, a moment after the toast.
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Copy public link', 'Unpublish…'])
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('in-step')
       await expect.poll(() => markedIn(ws)).toBe(true)
 
       const answer = await fetch(addressOf(instance, LIST))
@@ -263,36 +278,39 @@ test.describe('publishing a node', () => {
       expect(html).not.toContain(BEA)
       expect(json).not.toContain(BEA)
 
-      await choose(page, 'Copy public link')
+      await openShare(page)
+      await expect(everyoneOf(page)).toHaveValue('everyone')
+      await expect(bodyOf(page)).toContainText('Readers have your latest version.', { timeout: WITHIN })
+      await buttonOf(page, 'Copy link').click()
       await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(addressOf(instance, LIST))
     } finally {
       await ws.close()
     }
   })
 
-  test('4. a typed word makes the node changed within 5 s, and Publish changes puts the word on its page', async () => {
+  test('4. a typed word makes the node changed within 5 s, and Release changes puts the word on its page', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await publishList(ws, instance)
       await showRow(page, present(BOOKS[3]), [LIST])
       await typeAtEnd(page, present(BOOKS[3]), ' revisited')
-      await expect.poll(() => publishingEntries(page), { timeout: 5_000 }).toEqual(['Publish changes…', 'Copy public link', 'Unpublish…'])
+      await expect.poll(() => standing(page), { timeout: 5_000 }).toBe('changed')
 
-      await choose(page, 'Publish changes…')
-      await expect(titleOf(page)).toHaveText('Publish changes to “Reading list”?', { timeout: WITHIN })
-      await expect(bodyOf(page)).toContainText('Since you last published, 1 node changed.', { timeout: WITHIN })
-      await expect(dialogOf(page).getByRole('button', { name: 'Unpublish…', exact: true })).toBeVisible()
-      await buttonOf(page, 'Publish changes').click()
-      await expect(toastOf(page)).toContainText('Published your changes to “Reading list”', { timeout: WITHIN })
+      await openShare(page)
+      await expect(bodyOf(page)).toContainText('Since your last release, 1 node changed.', { timeout: WITHIN })
+      await buttonOf(page, 'Release changes').click()
+      await expect(bodyOf(page)).toContainText('Readers have your latest version.', { timeout: WITHIN })
+      await buttonOf(page, 'Done').click()
+      await expect(dialogOf(page)).toHaveCount(0)
       expect(textOf(await (await fetch(addressOf(instance, LIST))).text())).toContain('The Lantern Clerk revisited')
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Copy public link', 'Unpublish…'])
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('in-step')
     } finally {
       await ws.close()
     }
   })
 
-  test('5. a row added and a row deleted are both counted, and Publish quietly sends them: the new row’s address answers and the deleted one’s says it’s gone', async () => {
+  test('5. a row added and a row deleted are both counted, and Release quietly sends them: the new row’s address answers and the deleted one’s says it’s gone', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
@@ -304,15 +322,15 @@ test.describe('publishing a node', () => {
       await expect.poll(() => /\* Margins and maps\n:PROPERTIES:\n:ID: (\S+)/.exec(workspaceText(ws.dir))?.[1] ?? null).not.toBeNull()
       const fresh = present(/\* Margins and maps\n:PROPERTIES:\n:ID: (\S+)/.exec(workspaceText(ws.dir))?.[1])
       await choose(page, 'Delete block', present(NOTES[25]))
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toContain('Publish changes…')
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('changed')
 
-      await choose(page, 'Publish changes…')
+      await openShare(page)
       const body = bodyOf(page)
       await expect(body).toContainText(/1 (node )?is new/, { timeout: WITHIN })
       await expect(body).toContainText(/1 (node )?is no longer under it, so it stops being public/)
-      await expect(body).toContainText('Publish quietly and the people who follow you won’t be told.')
-      await buttonOf(page, 'Publish quietly').click()
-      await expect(toastOf(page)).toContainText('Quietly published your changes to “Reading list”', { timeout: WITHIN })
+      await expect(body).toContainText('Release quietly and the people who follow you won’t be told.')
+      await buttonOf(page, 'Release quietly').click()
+      await expect(body).toContainText('Readers have your latest version.', { timeout: WITHIN })
       expect(await pageStatus(instance, fresh)).toBe(200)
       expect(await pageStatus(instance, present(NOTES[25]))).toBe(410)
     } finally {
@@ -320,20 +338,13 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('6. Unpublish… asks, takes the mark out of the file, and every address says the node is gone', async () => {
+  test('6. No one in the Share window takes the mark out of the file, and every address says the node is gone', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await publishList(ws, instance)
-      await choose(page, 'Unpublish…')
-      await expect(titleOf(page)).toHaveText('Unpublish “Reading list”?')
-      await expect(bodyOf(page)).toContainText(
-        'It and the 39 nodes under it stop being public. Anyone who opens their links is told they’re no longer published. Your notes stay as they are.',
-        { timeout: WITHIN },
-      )
-      await buttonOf(page, 'Unpublish').click()
-      await expect(toastOf(page)).toContainText('Unpublished “Reading list”', { timeout: WITHIN })
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Publish…'])
+      await takeListDown(page)
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('none')
       await expect.poll(() => markedIn(ws)).toBe(false)
       expect(workspaceText(ws.dir)).not.toContain(':PUBLISHED:')
       for (const of of ALL) expect(await pageStatus(instance, of), of).toBe(410)
@@ -342,7 +353,7 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('7. an instance that doesn’t answer leaves the node changed and the file as it was, and Try again publishes once it is back', async () => {
+  test('7. an instance that doesn’t answer leaves the node changed and the file as it was, and Release changes sends it once it is back', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
@@ -350,22 +361,22 @@ test.describe('publishing a node', () => {
       await showRow(page, present(BOOKS[3]), [LIST])
       await typeAtEnd(page, present(BOOKS[3]), ' revisited')
       await expect.poll(() => workspaceText(ws.dir)).toContain('The Lantern Clerk revisited')
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toContain('Publish changes…')
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('changed')
       const before = workspaceText(ws.dir)
 
       await instance.halt()
-      await choose(page, 'Publish changes…')
-      await expect(titleOf(page)).toHaveText('Publish changes to “Reading list”?', { timeout: WITHIN })
-      await buttonOf(page, 'Publish changes').click()
-      await expect(refusalOf(page)).toHaveText(`Can’t reach ${instance.domain}. Check your connection, then try again. Nothing was published.`, {
+      await openShare(page)
+      await expect(bodyOf(page)).toContainText(`Can’t reach ${instance.domain}, so this may be out of date.`, { timeout: WITHIN })
+      await buttonOf(page, 'Release changes').click()
+      await expect(refusalOf(page)).toHaveText(`Can’t reach ${instance.domain}. Check your connection, then try again. Nothing was released.`, {
         timeout: WITHIN,
       })
       expect(await changed(ws)).toBe(true)
       expect(workspaceText(ws.dir)).toBe(before)
 
       await instance.restart({ registration: 'open' })
-      await buttonOf(page, 'Try again').click()
-      await expect(toastOf(page)).toContainText('Published your changes to “Reading list”', { timeout: WITHIN })
+      await buttonOf(page, 'Release changes').click()
+      await expect(bodyOf(page)).toContainText('Readers have your latest version.', { timeout: WITHIN })
       await expect.poll(() => changed(ws)).toBe(false)
       expect(textOf(await (await fetch(addressOf(instance, LIST))).text())).toContain('The Lantern Clerk revisited')
     } finally {
@@ -373,16 +384,16 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('8. after a relaunch the node is published and changed as it was', async () => {
+  test('8. after a relaunch everyone can view the node, and it is changed as it was', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     try {
       await publishList(ws, instance)
       await showRow(ws.page, present(BOOKS[3]), [LIST])
       await typeAtEnd(ws.page, present(BOOKS[3]), ' revisited')
-      await expect.poll(() => publishingEntries(ws.page), { timeout: WITHIN }).toContain('Publish changes…')
+      await expect.poll(() => standing(ws.page), { timeout: WITHIN }).toBe('changed')
       const page = await ws.relaunch()
       await toNotebook(page)
-      await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Publish changes…', 'Copy public link', 'Unpublish…'])
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('changed')
       expect(markedIn(ws)).toBe(true)
     } finally {
       await ws.close()
@@ -442,7 +453,7 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('10. a day of the Calendar is named in the dialog and the toast as its page’s title names it, with its year', async () => {
+  test('10. a day of the Calendar has Everyone can view alone in its window, and is named with its year', async () => {
     const today = 'ae000009-0000-4000-a000-000000000001'
     const days = `${READING_LIST}** Calendar\n${drawer('00000000-0000-0000-0000-000000000003')}${datetree([{ offset: 0, id: today, rows: ['Seed potatoes in'] }])}`
     const ws = await launchWith(days, { env: envFor(instance), now: CALENDAR_NOW })
@@ -452,34 +463,33 @@ test.describe('publishing a node', () => {
       const title = page.locator('.app-main .section-title')
       await expect(title).toHaveText(dayName(0))
       await title.click({ button: 'right' })
-      await page.locator('.block-context-menu-item', { hasText: 'Publish…' }).click()
+      await page.locator('.block-context-menu-item', { hasText: 'Share…' }).click()
       await setUpIdentity(page)
       await confirmInstance(page, instance.domain)
       await claimHandle(page)
       // The page's title leaves this year's year out; publishing's name keeps it, as Settings keeps the name.
       const named = `${await title.innerText()} ${new Date(CALENDAR_NOW).getFullYear()}`
-      await expect(titleOf(page)).toHaveText(`Publish “${named}”?`, { timeout: WITHIN })
-      await buttonOf(page, 'Publish').click()
-      await expect(toastOf(page)).toContainText(`Published “${named}”`, { timeout: WITHIN })
+      const who = dialogOf(page).getByRole('combobox', { name: 'Who can open it', exact: true })
+      await expect(who).toHaveValue('no-one', { timeout: WITHIN })
+      await expect(dialogOf(page).getByRole('list', { name: 'People' })).toHaveCount(0)
+      await who.selectOption('everyone')
+      await expect(titleOf(page)).toHaveText(`Share ${named}`, { timeout: WITHIN })
+      await buttonOf(page, 'Share').click()
+      await expect(toastOf(page)).toContainText(`Everyone can view “${named}” now`, { timeout: WITHIN })
     } finally {
       await ws.close()
     }
   })
 
-  test('11. a row’s link to a file goes public as its label, the dialog saying the file stays on this computer, and no file’s name travels', async () => {
+  test('11. a row’s link to a file goes public as its label, the window saying the file stays on this computer, and no file’s name travels', async () => {
     const withFile = READING_LIST.replace(/^(\*+) Note 2$/m, '$1 Scanned [[file:assets/receipt-2026-03-18.pdf][the receipt]] for the shelf')
     expect(withFile).not.toBe(READING_LIST)
     const ws = await launchWith(withFile, { env: envFor(instance) })
     const { page } = ws
     try {
-      await toNotebook(page)
-      await choose(page, 'Publish…')
-      await setUpIdentity(page)
-      await confirmInstance(page, instance.domain)
-      await claimHandle(page)
+      await flowToEveryone(ws, instance)
       await expect(bodyOf(page)).toContainText('1 file stays on this computer, so readers see only its label: the receipt.', { timeout: WITHIN })
-      await buttonOf(page, 'Publish').click()
-      await expect(toastOf(page)).toContainText('Published', { timeout: WITHIN })
+      await pressShare(page)
 
       const html = await (await fetch(addressOf(instance, LIST))).text()
       expect(textOf(html)).toContain('Scanned the receipt for the shelf')

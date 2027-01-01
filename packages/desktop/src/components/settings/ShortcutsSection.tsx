@@ -1,21 +1,10 @@
 import { useEffect, useState } from 'react'
 import { acceleratorOf, isGlobalAction, type CaptureKeyStatus, present, ACTION_CATALOG, catalogAction } from '@aleph/shared'
 import { ACTION_GROUPS, formatKeys } from '../../lib/actions.js'
-import {
-  bindKeys,
-  clashOf,
-  defaultKeys,
-  effectiveKeys,
-  globalHolder,
-  keysOf,
-  resetKeymap,
-  setRecordingKeys,
-  useKeymap,
-} from '../../lib/keymap.js'
+import { bindKeys, clashOf, defaultKeys, effectiveKeys, globalHolder, keysOf, resetKeymap, setRecordingKeys, useKeymap } from '../../lib/keymap.js'
 import { captureKeyStatus } from '../../lib/ipc.js'
 import { useFeatures } from '../../lib/features.js'
 import { identityAvailable } from '../../hooks/useIdentity.js'
-import { publishingAvailable } from '../../hooks/usePublished.js'
 import { actionOff } from '../../lib/sections.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { Button } from '../buttons/Button.js'
@@ -39,14 +28,14 @@ import { SYSTEM_NAME, THIS_COMPUTER } from '../../lib/platform.js'
 // leaves quick capture's alone. An action whose keys it holds, set on
 // another Mac, says so on its row.
 
-const focusOnce = (el: HTMLElement | null) => { el?.focus({ preventScroll: true }) }
+const focusOnce = (el: HTMLElement | null) => {
+  el?.focus({ preventScroll: true })
+}
 
 /** The groups with actions keys can be given to: Settings' (`lib/settings-catalog.ts`) take none. */
 const GROUPS = ACTION_GROUPS.filter((g) => ACTION_CATALOG.some((a) => a.group === g))
 /** The actions that need identity: without it nothing is shared. */
 const SHARING_ACTIONS = new Set(['row.share', 'app.join-shared'])
-/** Publishing's entries, listed only where publishing is offered. */
-const PUBLISH_ACTIONS = new Set(['row.publish', 'row.publish-changes', 'row.copy-public-link', 'row.unpublish'])
 const nameOf = (id: string) => catalogAction(id)?.name ?? id
 /** The line that says `keys` left the action `took`, or null when they left none. */
 const tookFrom = (keys: string | undefined, took: string | null) =>
@@ -72,7 +61,6 @@ export function ShortcutsSection() {
   const features = useFeatures()
   // Sharing's actions are offered where identity is on alone, as the Sharing page is.
   const sharingOn = identityAvailable()
-  const publishingOn = publishingAvailable()
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
@@ -88,7 +76,9 @@ export function ShortcutsSection() {
       setAsk(null)
     }
     window.addEventListener('keydown', onKeyDown, true)
-    return () => { window.removeEventListener('keydown', onKeyDown, true) }
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
   }, [ask])
   const move = (to: Ask) => {
     setAsk(null)
@@ -176,66 +166,97 @@ export function ShortcutsSection() {
           title={group}
           actions={
             changed && i === GROUPS.length - 1 ? (
-              <Button onClick={() => { resetKeymap(); setNotice(null); setAsk(null) }}>
+              <Button
+                onClick={() => {
+                  resetKeymap()
+                  setNotice(null)
+                  setAsk(null)
+                }}
+              >
                 Reset all
               </Button>
             ) : undefined
           }
         >
-          {ACTION_CATALOG.filter((a) => a.group === group && a.fixed !== true && !actionOff(a.id, features) && (sharingOn || !SHARING_ACTIONS.has(a.id)) && (publishingOn || !PUBLISH_ACTIONS.has(a.id))).map((a) => {
-            const own = Object.hasOwn(keymap, a.id)
-            const keys = effectiveKeys(a.id)
-            const recording = recordingId === a.id
-            const global = isGlobalAction(a.id)
-            const unheld = global && keys !== undefined && globalStatus !== null && globalStatus.keys === keys && !globalStatus.registered
-            const heldBy = !global && keys !== undefined ? globalHolder(keys) : null
-            if (ask?.id === a.id && holder !== null) {
+          {ACTION_CATALOG.filter((a) => a.group === group && a.fixed !== true && !actionOff(a.id, features) && (sharingOn || !SHARING_ACTIONS.has(a.id))).map(
+            (a) => {
+              const own = Object.hasOwn(keymap, a.id)
+              const keys = effectiveKeys(a.id)
+              const recording = recordingId === a.id
+              const global = isGlobalAction(a.id)
+              const unheld = global && keys !== undefined && globalStatus !== null && globalStatus.keys === keys && !globalStatus.registered
+              const heldBy = !global && keys !== undefined ? globalHolder(keys) : null
+              if (ask?.id === a.id && holder !== null) {
+                return (
+                  <SettingsRow
+                    key={a.id}
+                    label={a.name}
+                    description={
+                      // Focused, so a screen reader reads it and Tab goes on to the answers. No
+                      // button is: a chord ending in Space would press it as the key came up.
+                      <span className="shortcut-ask" tabIndex={-1} ref={focusOnce}>
+                        {`${formatKeys(ask.wanted)} belongs to ${holder}. Use it for ${a.name} instead?`}
+                      </span>
+                    }
+                  >
+                    <Button
+                      onClick={() => {
+                        setAsk(null)
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        move(ask)
+                      }}
+                    >
+                      Use it here
+                    </Button>
+                  </SettingsRow>
+                )
+              }
               return (
                 <SettingsRow
                   key={a.id}
                   label={a.name}
                   description={
-                    // Focused, so a screen reader reads it and Tab goes on to the answers. No
-                    // button is: a chord ending in Space would press it as the key came up.
-                    <span className="shortcut-ask" tabIndex={-1} ref={focusOnce}>
-                      {`${formatKeys(ask.wanted)} belongs to ${holder}. Use it for ${a.name} instead?`}
-                    </span>
+                    unheld ? (
+                      <span className="shortcut-unheld">{SYSTEM_NAME} or another app already uses these keys. Click them to choose others.</span>
+                    ) : heldBy !== null ? (
+                      <span className="shortcut-unheld">
+                        {nameOf(heldBy)} uses these keys on {THIS_COMPUTER}. Click them to choose others.
+                      </span>
+                    ) : undefined
                   }
                 >
-                  <Button onClick={() => { setAsk(null) }}>Cancel</Button>
-                  <Button variant="primary" onClick={() => { move(ask) }}>Use it here</Button>
+                  {own && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        reset(a.id)
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  )}
+                  <Button
+                    className={`shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
+                    pressed={recording}
+                    aria-label={`${a.name} keys`}
+                    title="Record keys"
+                    onClick={() => {
+                      setAsk(null)
+                      setRecordingId(recording ? null : a.id)
+                    }}
+                  >
+                    {recording ? 'Type the keys…' : keys !== undefined ? formatKeys(keys) : 'None'}
+                  </Button>
                 </SettingsRow>
               )
-            }
-            return (
-              <SettingsRow
-                key={a.id}
-                label={a.name}
-                description={
-                  unheld ? (
-                    <span className="shortcut-unheld">{SYSTEM_NAME} or another app already uses these keys. Click them to choose others.</span>
-                  ) : heldBy !== null ? (
-                    <span className="shortcut-unheld">{nameOf(heldBy)} uses these keys on {THIS_COMPUTER}. Click them to choose others.</span>
-                  ) : undefined
-                }
-              >
-                {own && (
-                  <Button variant="ghost" onClick={() => { reset(a.id) }}>
-                    Reset
-                  </Button>
-                )}
-                <Button
-                  className={`shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
-                  pressed={recording}
-                  aria-label={`${a.name} keys`}
-                  title="Record keys"
-                  onClick={() => { setAsk(null); setRecordingId(recording ? null : a.id) }}
-                >
-                  {recording ? 'Type the keys…' : keys !== undefined ? formatKeys(keys) : 'None'}
-                </Button>
-              </SettingsRow>
-            )
-          })}
+            },
+          )}
         </SettingsGroup>
       ))}
     </SettingsPage>

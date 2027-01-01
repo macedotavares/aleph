@@ -35,11 +35,12 @@ export const showShare = (node: string): void => {
  * Share…: the set-up first, where any of it is left (the identity, its sheet's
  * check, a handle at an instance: docs/plans/network.md, rule 26), then the
  * Share window. Someone else's node needs none of it to show who is in it.
+ * `domain` is the instance the node is public on, where the opener knows it.
  */
-export const openShare = (node: string): void => {
+export const openShare = (node: string, domain?: string): void => {
   const shared = windowSharedNodes().detailsOf(node)
   if (shared !== undefined && shared.owner !== shared.you) showShare(node)
-  else openPublish(node, 'share')
+  else openPublish(node, 'share', domain === undefined ? {} : { domain })
 }
 
 /** Opens Join, its field holding `link` when the person opened one. The link is a secret: nothing logs or keeps it. */

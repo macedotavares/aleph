@@ -12,7 +12,7 @@ import { refreshShareState, takesDelete } from './useShareState.js'
 
 // Where a row's menu and the palette offer "Share…"
 // (docs/plans/shared-node.md, step 9): everywhere identity is on, and nowhere
-// inside a shared node, on a year, a month, a day or an anchor. Ids are invented.
+// inside a shared node or on an anchor. Ids are invented.
 
 // What the row's hooks answer; `calendar` is undefined while it isn't read.
 const facts = vi.hoisted((): { calendar: boolean | undefined; tag: boolean; definitions: Set<string> } => ({
@@ -49,9 +49,8 @@ afterEach(() => {
 })
 
 /** A window where identity is on (or off, with `{ available: false }`), told at its load that one node is shared, which its reader edits or can only view. */
-async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit', publishing = false, ended: object[] = []) {
+async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit', ended: object[] = []) {
   vi.stubGlobal('aleph', {
-    publishing,
     publishedState: () =>
       Promise.resolve({ on: view.available, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], left: 0, progress: null }),
     onPublishedChanged: () => () => {},
@@ -72,21 +71,6 @@ const share = (id: string, kind: string | null = null, opts: BlockMenuOptions = 
   renderHook(() => useBlockMenuActions(id, kind, opts)).result.current.share()
 
 describe('where Share… is offered', () => {
-  // Backlog #2347: stage 1's release has identity and no Publish…, while the published layer answers for Share's set-up.
-  it.each([
-    [false, []],
-    [true, ['onPublish']],
-  ] as const)('offers Share… either way, and Publish’s entries only where publishing is offered: %s', async (publishing, entries) => {
-    await identity(READY_VIEW, 'edit', publishing)
-    const node = renderHook(() => useBlockMenuActions(OUTSIDE, null, {})).result.current
-    const published = renderHook(() => useBlockMenuActions(OUTSIDE, null, { published: 'instance.test' })).result.current
-    expect(node.share()).toBeDefined()
-    const offered = (menu: typeof node) =>
-      (['onPublish', 'onPublishChanges', 'onCopyPublicLink', 'onUnpublish'] as const).filter((entry) => menu[entry] !== undefined)
-    expect(offered(node)).toEqual(entries)
-    expect(offered(published)).toEqual(publishing ? ['onCopyPublicLink', 'onUnpublish'] : [])
-  })
-
   it('is offered for a node, and opens the set-up that ends in its window', async () => {
     await identity()
     const run = share(OUTSIDE)
@@ -101,7 +85,7 @@ describe('where Share… is offered', () => {
 
   // docs/plans/kept-copy.md: the copy of a node no longer shared with this person is a node of their own.
   it('is offered on a copy kept of a node no longer shared', async () => {
-    await identity(READY_VIEW, 'edit', false, [{ node: INSIDE, title: 'Trip plan', owner: null, copy: OUTSIDE }])
+    await identity(READY_VIEW, 'edit', [{ node: INSIDE, title: 'Trip plan', owner: null, copy: OUTSIDE }])
     expect(share(OUTSIDE)).toBeDefined()
     expect(share(INSIDE)).toBeDefined()
   })
@@ -124,19 +108,11 @@ describe('where Share… is offered', () => {
     expect([takesDelete(INSIDE), takesDelete(SHARED), takesDelete(OUTSIDE)]).toEqual([offered, true, true])
   })
 
-  for (const what of ['year', 'month', 'day']) {
-    it(`is off for a ${what}`, async () => {
-      await identity()
-      // The calendar's blocks answer alike, whichever of the three.
-      facts.calendar = true
-      expect(share(OUTSIDE, null, { kindFixed: true })).toBeUndefined()
-    })
-  }
-
-  it('is off until the row is known not to be the calendar’s', async () => {
+  // A day is shared with everyone alone, and its window says so (docs/plans/network-2-links.md, 2a step 4).
+  it.each(['year', 'month', 'day'])('is offered for a %s', async () => {
     await identity()
-    facts.calendar = undefined
-    expect(share(OUTSIDE)).toBeUndefined()
+    facts.calendar = true
+    expect(share(OUTSIDE, null, { kindFixed: true })).toBeDefined()
   })
 
   it('is off for an anchor and a protected block', async () => {

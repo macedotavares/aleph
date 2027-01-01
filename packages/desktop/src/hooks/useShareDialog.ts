@@ -18,6 +18,11 @@
 // line and keeps the button off, and the window becomes the one that invites
 // when what it waited for arrives, since the service sends the new state.
 //
+// Everyone else is `useShareEveryone`'s: its choice waits for the same press,
+// and goes last, so a node is made public only once the people are settled. A
+// day of the Calendar, and a row inside a shared node, can't be shared with
+// people by themselves, so their window has Everyone else alone (`alone`).
+//
 // The node's details come from the window's store (`services/shared-nodes.ts`),
 // which the main process keeps current. A call that changes them answers once
 // the new state has reached the window, so a read after it sees the change.
@@ -29,6 +34,7 @@ import {
   type IdentityView,
   type MemberRole,
   type NetworkPerson,
+  type PublishAccount,
   type PublicKeyHex,
   type SharedInvitation,
   type SharedNodeDetails,
@@ -53,14 +59,19 @@ import {
   shareFailure,
   unreachableLine,
 } from '../lib/sharing-words.js'
+import { BUTTONS, TOASTS } from '../lib/published-words.js'
+import { openPublish } from '../lib/publish-open.js'
+import { closeSharingDialog } from '../lib/sharing-dialogs.js'
 import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
 import { useLasting } from './useLasting.js'
 import { usePublishedView } from './usePublished.js'
+import { useShareEveryone, type ShareEveryone } from './useShareEveryone.js'
 import { useSharePerson, type SharePerson } from './useSharePerson.js'
 import { useShareRoles, type PersonRole, type ShareRoles } from './useShareRoles.js'
+import { insideSharedNode, refreshShareState } from './useShareState.js'
 
 /** How long a node waits for its relay to hold its room before the window says it can't reach it. */
 const REACH_WAIT_MS = 4000
@@ -123,8 +134,14 @@ export interface ShareWindow {
   /** Chooses what someone may do, which holds from the press of Share. */
   chooseRole: (person: PublicKeyHex, role: MemberRole) => void
   unpick: (person: string) => void
-  /** Someone waits for Share, someone's rights would change, or a handle is still in the field: the window's button is Share, not Done. */
+  /** Who can open it beside the people; null for someone who can't choose, on a node that isn't theirs or is still on its way. */
+  everyone: ShareEveryone | null
+  /** Nobody can be named in the node, so the window has Everyone else alone. */
+  alone: boolean
+  /** Something waits for the window's button, with Cancel beside it: someone to share with, rights to change, a handle still in the field, or a choice under Everyone else. */
   waits: boolean
+  /** What the press gives: Share, or Done where all it does is make the node private again. */
+  gives: boolean
   /** Share can be pressed: there is something to do, and no handle is left in the field for the press to pass over. */
   canShare: boolean
   sharing: boolean
@@ -149,6 +166,18 @@ export interface ShareWindow {
   ends: 'stop' | 'leave' | null
 }
 
+/** Whether nobody can be named in the node: a year, a month or a day, or a row inside a shared node, whose people are the node's. */
+async function standsAlone(nodeId: string): Promise<boolean> {
+  await refreshShareState([nodeId])
+  if (insideSharedNode(nodeId)) return true
+  try {
+    return await localDataService.isCalendarBlock(nodeId)
+  } catch {
+    // why: with no answer the window offers people, and the service refuses a node that can't be shared.
+    return false
+  }
+}
+
 /** What the window reads of the node and of the person, again at each change of sharing. */
 function useShareFacts(nodeId: string) {
   const identity = useIdentity()
@@ -159,16 +188,18 @@ function useShareFacts(nodeId: string) {
   const [reachable, setReachable] = useState<boolean | null>(null)
   /** This computer holds the node as shared and no document of it yet: another of the person's computers shared or joined it. */
   const [awaited, setAwaited] = useState(false)
+  const [alone, setAlone] = useState<boolean | null>(null)
   const alive = useRef(true)
   const asked = useRef(false)
 
   const refresh = useCallback(async () => {
+    const nextAlone = await standsAlone(nodeId)
     const nextProfile = await shareIpc.profile()
     const nextDetails = detailsOf(nodeId)
     let reach: boolean | null = null
     const nextAwaited = nextDetails === null && (await shareIpc.awaited()).includes(nodeId)
     // A node on its way here is shared already: nothing is asked of the relay new nodes go through.
-    if (nextDetails === null && !nextAwaited) {
+    if (nextDetails === null && !nextAwaited && !nextAlone) {
       asked.current = true
       const answer = await shareIpc.reach()
       reach = answer.ok ? answer.online : null
@@ -178,6 +209,7 @@ function useShareFacts(nodeId: string) {
     setDetails(nextDetails)
     setReachable(reach)
     setAwaited(nextAwaited)
+    setAlone(nextAlone)
   }, [nodeId])
 
   useEffect(() => {
@@ -197,7 +229,7 @@ function useShareFacts(nodeId: string) {
     void refresh()
   }, [refresh, identity])
 
-  return { identity, profile, details, name, reachable, awaited, refresh, alive }
+  return { identity, profile, details, name, reachable, awaited, alone, refresh, alive }
 }
 
 /**
@@ -337,13 +369,46 @@ async function shareWithEach(
   return null
 }
 
-/** Naming people by their handle, which only the owner does, and the one press that shares with them. */
+/** What a press of Share would do: for the people named or given other rights (`some`), and for everyone else (`opens`). */
+interface Press {
+  some: boolean
+  opens: boolean
+  typing: boolean
+}
+
+/** Whether Share can be pressed: each half that waits is ready to go, and no handle is half typed. */
+function pressable({ some, opens, typing }: Press, held: { addDisabled: boolean; sharing: boolean }, everyone: ShareEveryone | null): boolean {
+  if (typing || held.sharing || !(some || opens)) return false
+  if (some && held.addDisabled) return false
+  return !opens || everyone?.canCommit === true
+}
+
+/** The name typed for this person's card, kept where no person is given the node, whose grants carry it. */
+async function keepTyped(newName: string | null): Promise<string | null> {
+  const kept = await keepName(newName === '' ? null : newName)
+  return kept.ok ? null : networkFailure(kept.reason)
+}
+
+interface NamingFacts extends Pick<Standing, 'owner' | 'stopped'> {
+  unnamed: boolean
+  down: boolean
+  newName: string | null
+  everyone: ShareEveryone | null
+}
+
+/** This person's handle in full, where the node is theirs or the one the account on the instance signs as. */
+const ownHandle = (node: SharedNodeDetails | null, account: PublishAccount | undefined): string | null =>
+  node === null || account?.author === node.you ? fullHandle({ handle: account?.handle, domain: account?.domain }) : null
+
+/**
+ * Naming people by their handle, which only the owner does, and the one press that shares with them. `onClose` hears
+ * whether who can open the node beside the people changed.
+ */
 function useNaming(
   nodeId: string,
   node: SharedNodeDetails | null,
-  { owner, stopped, unnamed, down }: Pick<Standing, 'owner' | 'stopped'> & { unnamed: boolean; down: boolean },
-  newName: string | null,
-  onClose: () => void,
+  { owner, stopped, unnamed, down, newName, everyone }: NamingFacts,
+  onClose: (opened: boolean) => void,
 ) {
   const [account] = usePublishedView().accounts
   const add = useSharePerson(node)
@@ -356,29 +421,39 @@ function useNaming(
   // A node that is shared already takes a person while the relay is away: their grant waits with everything else.
   const addDisabled = stopped || unnamed || sharing || (node === null && down)
   const some = picked.length + changed.length > 0
-  const canShare = some && !typing && !addDisabled
+  const opens = everyone?.pending === true
+  const canShare = pressable({ some, opens, typing }, { addDisabled, sharing }, everyone)
   /** Someone's line goes from the list, or holds what the window shows: nothing of theirs waits any more. */
   const settle = (person: string) => {
     add.unpick(person)
     roles.forget(person)
   }
 
+  /** What the people's part of the press did, for the toast; null where it had none. */
+  const peopleWords = (): string | null => {
+    if (picked.length > 0) return sharedWith(picked.map(({ person }) => personName(person)))
+    if (changed.length === 0) return null
+    return rolesChanged(changed.map(({ person, role }) => ({ role, name: node?.members.find((member) => member.person === person)?.name ?? NO_NAME })))
+  }
+
   const shareAll = () => {
     if (!canShare) return
     setSharing(true)
     setFailure(null)
-    const words =
-      picked.length > 0
-        ? sharedWith(picked.map(({ person }) => personName(person)))
-        : rolesChanged(changed.map(({ person, role }) => ({ role, name: node?.members.find((member) => member.person === person)?.name ?? NO_NAME })))
-    void shareWithEach(nodeId, { named: picked.map(({ person, role }) => ({ person: person.person, role })), changed }, newName, settle)
+    const words = peopleWords()
+    const people = some
+      ? shareWithEach(nodeId, { named: picked.map(({ person, role }) => ({ person: person.person, role })), changed }, newName, settle)
+      : keepTyped(newName)
+    void people
       .catch(() => networkFailure('failed'))
-      .then((why) => {
+      .then(async (why) => {
+        // Everyone last, and only once the people are settled. Why it was refused shows under its own choice.
+        const settled = why === null && (everyone === null || (await everyone.commit()))
         setSharing(false)
         setFailure(why)
-        if (why !== null) return
-        showToast(words)
-        onClose()
+        if (!settled) return
+        if (words !== null) showToast(words)
+        onClose(opens)
       })
   }
 
@@ -388,9 +463,10 @@ function useNaming(
     picked,
     unpick: settle,
     roles: owner ? roles : null,
-    yourHandle: node === null || account?.author === node.you ? fullHandle({ handle: account?.handle, domain: account?.domain }) : null,
+    yourHandle: ownHandle(node, account),
     chooseRole: roles.choose,
-    waits: some || typing,
+    waits: some || typing || opens,
+    gives: some || typing || everyone?.open === true,
     canShare,
     sharing,
     shareAll,
@@ -398,23 +474,28 @@ function useNaming(
   }
 }
 
-export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow {
-  const { identity, profile, details, name, reachable, awaited, refresh, alive } = useShareFacts(nodeId)
-  const relay = useRelayDown(details, profile, reachable)
-  const [draft, setDraft] = useState('')
+/** The toast once everyone can view the node, or no longer can. */
+function toldEveryone(everyone: ShareEveryone, name: string): void {
+  const title = everyone.plan?.title ?? everyone.closing?.title ?? name
+  if (!everyone.open) {
+    showToast(TOASTS.closed(title))
+    return
+  }
+  const address = everyone.plan?.address ?? null
+  const copy = () => {
+    if (address !== null) void navigator.clipboard.writeText(address)
+  }
+  showToast(TOASTS.opened(title), address === null ? [] : [{ label: BUTTONS.copyLink, run: copy }])
+}
+
+/** The invitation links: making one, which copies it, and cancelling one that waits. */
+function useInvitations(
+  nodeId: string,
+  { canMake, newName }: { canMake: boolean; newName: string | null },
+  { refresh, alive }: Pick<ReturnType<typeof useShareFacts>, 'refresh' | 'alive'>,
+): Pick<ShareWindow, 'canCopy' | 'copy' | 'cancel'> {
   const [busy, setBusy] = useState(false)
-
-  const node = details ?? null
-  const waiting = waitingFor(node, awaited)
-  const waitingLong = useLasting(waiting !== null)
-  const { owner, stopped, line, needsName } = standing(identity, profile, node, relay.lasting, { for: waiting, lasting: waitingLong })
-  // The identity's view is read as the window opens: until it comes, nothing says whether this computer can share.
-  const ready = identity.available && profile !== null && details !== undefined && name !== null
-  const unnamed = needsName && draft.trim() === ''
-  const canCopy = ready && !stopped && !busy && !relay.down && !unnamed
-  const newName = needsName ? draft.trim() : null
-  const { roles, yourHandle, ...naming } = useNaming(nodeId, node, { owner, stopped, unnamed, down: relay.down }, newName, onClose)
-
+  const canCopy = canMake && !busy
   const copy = () => {
     if (!canCopy) return
     setBusy(true)
@@ -428,13 +509,59 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
         void refresh()
       })
   }
-
   const cancel = (invitation: string) => {
     void shareIpc.cancelInvite(nodeId, invitation).then((done) => {
       if (!done.ok) toastFailure(done.reason, 'cancel')
       if (alive.current) void refresh()
     })
   }
+  return { canCopy, copy, cancel }
+}
+
+/**
+ * Whether the window can draw: the identity's view is read as it opens, and until it comes nothing says whether this
+ * computer can share.
+ */
+function allRead(read: {
+  available: boolean
+  profile: SharingProfile | null
+  details: SharedNodeDetails | null | undefined
+  name: string | null
+  alone: boolean | null
+  everyoneRead: boolean
+}): boolean {
+  const { available, profile, details, name, alone, everyoneRead } = read
+  return available && everyoneRead && profile !== null && details !== undefined && name !== null && alone !== null
+}
+
+/** A day's full name, with its year, once publishing has answered. */
+const dayTitle = (audience: Pick<ShareEveryone, 'plan'>, name: string | null): string => audience.plan?.title ?? name ?? ''
+
+export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow {
+  const { identity, profile, details, name, reachable, awaited, alone, refresh, alive } = useShareFacts(nodeId)
+  const relay = useRelayDown(details, profile, alone === true ? true : reachable)
+  const { ready: everyoneRead, ...audience } = useShareEveryone(nodeId, (domain) => {
+    // The instance holds no handle of this person's: the set-up asks for one, and ends in this window.
+    closeSharingDialog()
+    openPublish(nodeId, 'share', { askHandle: true, ...(domain === undefined ? {} : { domain }) })
+  })
+  const [draft, setDraft] = useState('')
+
+  const node = details ?? null
+  const waiting = waitingFor(node, awaited)
+  const waitingLong = useLasting(waiting !== null)
+  const { owner, stopped, line, needsName } = standing(identity, profile, node, relay.lasting, { for: waiting, lasting: waitingLong })
+  const ready = allRead({ available: identity.available, profile, details, name, alone, everyoneRead })
+  const unnamed = needsName && draft.trim() === ''
+  const canMake = ready && !stopped && !relay.down && !unnamed
+  const newName = needsName ? draft.trim() : null
+  const everyone = owner && identityLine(identity, 'share') === null ? audience : null
+  const { roles, yourHandle, ...naming } = useNaming(nodeId, node, { owner, stopped, unnamed, down: relay.down, newName, everyone }, (opened) => {
+    if (opened) toldEveryone(audience, name ?? '')
+    onClose()
+  })
+
+  const invitations = useInvitations(nodeId, { canMake, newName }, { refresh, alive })
 
   // Still on its way from the relay: whose the node is isn't known here yet.
   const people = waiting === 'node' ? [] : peopleOf(node, { name: profile?.name ?? newName, handle: yourHandle }, roles)
@@ -446,13 +573,15 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
     setDraft,
     people,
     ...naming,
+    everyone,
+    alone: false,
     invitations: node?.invitations ?? [],
     owner,
     line,
-    canCopy,
-    copy,
-    cancel,
+    ...invitations,
     ends: endsBy(node, waiting !== null),
+    // A day goes by its full name, as its page's title reads. Nobody is named in it, so no relay and no name is asked for.
+    ...(alone === true && { alone, name: dayTitle(audience, name), needsName: false, line: identityLine(identity, 'share') }),
   }
 }
 

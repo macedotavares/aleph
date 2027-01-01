@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 
 import { HANDLE_NAME, type InstanceLimits, type PublishingResult } from '@aleph/shared'
 import { publishedCalls } from '../hooks/usePublished.js'
 import { failureLine as identityFailureLine, keyInFours } from '../lib/identity-words.js'
-import { BUTTONS, NAME_RULE, SETUP, SHARE_SETUP, failureLine, identityLine } from '../lib/published-words.js'
+import { BUTTONS, NAME_RULE, SETUP, failureLine, identityLine } from '../lib/published-words.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { Button, type ButtonProps } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -108,11 +108,8 @@ interface FieldIds {
 }
 
 /** A refusal's line, or none for one that has no line of its own. */
-const lineOf = (
-  refused: Extract<PublishingResult<unknown>, { ok: false }>,
-  sharing: boolean,
-  extra: { handle?: string; limits?: InstanceLimits } = {},
-): string | null => failureLine({ ...refused, sharing, ...(extra.handle === undefined ? {} : { handle: extra.handle }) }, extra.limits)
+const lineOf = (refused: Extract<PublishingResult<unknown>, { ok: false }>, extra: { handle?: string; limits?: InstanceLimits } = {}): string | null =>
+  failureLine({ ...refused, sharing: true, ...(extra.handle === undefined ? {} : { handle: extra.handle }) }, extra.limits)
 
 /** Presses Enter as the step's own button. */
 const onEnter = (run: () => void) => (e: React.KeyboardEvent) => {
@@ -121,8 +118,8 @@ const onEnter = (run: () => void) => (e: React.KeyboardEvent) => {
   run()
 }
 
-function useSetupSteps({ domain, name, sharing, onDone }: { domain: string; name: string | null; sharing: boolean; onDone: () => void }) {
-  const words = sharing ? SHARE_SETUP : SETUP
+function useSetupSteps({ domain, name, onDone }: { domain: string; name: string | null; onDone: () => void }) {
+  const words = SETUP
   const [step, setStep] = useState<Step>({ step: 'instance' })
   const [typed, setTyped] = useState(domain)
   const [handle, setHandle] = useState('')
@@ -163,7 +160,7 @@ function useSetupSteps({ domain, name, sharing, onDone }: { domain: string; name
     tell('instance', null)
     const seen = await publishedCalls.look(typed)
     if (!seen.ok) {
-      tell('instance', lineOf(seen, sharing))
+      tell('instance', lineOf(seen))
       return
     }
     const { domain: at, held, limits } = seen.value
@@ -177,10 +174,10 @@ function useSetupSteps({ domain, name, sharing, onDone }: { domain: string; name
     if (claimed.ok) {
       // Whoever types the handle is shown the name beside it, so the card goes to the instance now that there is an account
       // to carry it to (`carryName`, published/service.ts). For publishing it waits for the first publish.
-      if (sharing && nameDraft.trim() !== '') await publishedCalls.setName(nameDraft.trim())
+      if (nameDraft.trim() !== '') await publishedCalls.setName(nameDraft.trim())
       onDone()
     } else if (claimed.reason === 'registration-closed') go({ step: 'closed', domain: step.domain, limits: step.limits })
-    else tell('handle', lineOf(claimed, sharing, { handle, limits: step.limits }))
+    else tell('handle', lineOf(claimed, { handle, limits: step.limits }))
   })
   const keep = run(async () => {
     tell('name', null)
@@ -356,7 +353,6 @@ export function InstanceSetup({
   domain,
   person,
   name,
-  sharing,
   onDone,
   onClose,
 }: {
@@ -366,13 +362,11 @@ export function InstanceSetup({
   person: string
   /** The display name on the latest card, which the Name field starts with. */
   name: string | null
-  /** A first Share… opened the flow, so its words are about sharing. */
-  sharing: boolean
   /** A handle is held on the instance: the flow goes on. */
   onDone: () => void
   onClose: () => void
 }) {
-  const s = useSetupSteps({ domain, name, sharing, onDone })
+  const s = useSetupSteps({ domain, name, onDone })
   const { onCancel = onClose, ...dialog } = dialogOf(s, person)
   return <ConfirmDialog wide {...dialog} onCancel={onCancel} />
 }

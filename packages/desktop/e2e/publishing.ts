@@ -79,24 +79,17 @@ export const buttonOf = (page: Page, name: string): Locator => dialogOf(page).ge
 export const refusalOf = (page: Page): Locator => dialogOf(page).locator('.publish-refusal')
 export const toastOf = (page: Page): Locator => page.locator('.toast')
 
-/** The four entries publishing adds to a row's menu. */
-const PUBLISHING = ['Publish…', 'Publish changes…', 'Copy public link', 'Unpublish…']
-
 /** The Notebook, where the list's row is. */
 export async function toNotebook(page: Page): Promise<void> {
   await gotoSection(page, 'Notebook')
   await expect(rowOf(page, LIST)).toBeVisible()
 }
 
-/** The publishing entries the row of `of`'s menu offers, in order; the menu is closed again. */
-export async function publishingEntries(page: Page, of: string = LIST): Promise<string[]> {
-  await rowOf(page, of).click({ button: 'right' })
-  const items = page.locator('.block-context-menu-item')
-  await expect(items.first()).toBeVisible()
-  const labels = (await items.allInnerTexts()).map((label) => label.split('\n')[0]?.trim() ?? '')
-  await page.keyboard.press('Escape')
-  await expect(items).toHaveCount(0)
-  return labels.filter((label) => PUBLISHING.includes(label))
+/** How the list stands by its row's mark: its own alone, everyone's with readers up to date, or everyone's with changes they don't have. */
+export async function standing(page: Page, of: string = LIST): Promise<'none' | 'in-step' | 'changed'> {
+  const mark = page.locator(`.app-main .outline-item-row[data-row-block-id="${of}"] > .published-mark:not(.is-leaving)`).first()
+  if ((await mark.count()) === 0) return 'none'
+  return (await mark.getAttribute('class'))?.includes('is-changed') === true ? 'changed' : 'in-step'
 }
 
 /** Chooses `label` on the row of `of`'s menu. */
@@ -147,7 +140,7 @@ async function checkSheet(page: Page, words: readonly string[]): Promise<void> {
   await buttonOf(page, 'Confirm').click()
 }
 
-/** N1's set-up as Publish opens it on a computer with no identity: the sheet, then its check. The sheet's words. */
+/** N1's set-up as Share… opens it on a computer with no identity: the sheet, then its check. The sheet's words. */
 export async function setUpIdentity(page: Page): Promise<string[]> {
   await expect(titleOf(page)).toHaveText('Your recovery sheet', { timeout: WITHIN })
   const words = await sheetWords(page)
@@ -158,7 +151,7 @@ export async function setUpIdentity(page: Page): Promise<string[]> {
 
 /** The set-up's instance step, its field filled with `domain`, continued. */
 export async function confirmInstance(page: Page, domain: string): Promise<void> {
-  await expect(titleOf(page)).toHaveText('Where do you want to publish?', { timeout: WITHIN })
+  await expect(titleOf(page)).toHaveText('Where do you want your handle?', { timeout: WITHIN })
   await expect(dialogOf(page).getByLabel('Instance', { exact: true })).toHaveValue(domain)
   await buttonOf(page, 'Continue').click()
   await expect(titleOf(page)).toHaveText('What’s your handle?', { timeout: WITHIN })
@@ -171,24 +164,56 @@ export async function claimHandle(page: Page, handle: string = HANDLE, name: str
   await buttonOf(page, 'Claim handle').click()
 }
 
-/** From "Publish…" on a computer with no identity to the Publish dialog on the list: set-up, sheet, instance, handle. The sheet's words. */
-export async function flowToDialog(ws: Workspace, instance: ScratchInstance): Promise<string[]> {
+/** Who can open the node beside its people, in the Share window. */
+export const everyoneOf = (page: Page): Locator => dialogOf(page).getByRole('combobox', { name: 'Everyone else', exact: true })
+
+/** The Share window on the row of `of`, called `title`, for someone with a handle. */
+export async function openShare(page: Page, of: string = LIST, title = 'Reading list'): Promise<void> {
+  await choose(page, 'Share…', of)
+  await expect(titleOf(page)).toHaveText(`Share ${title}`, { timeout: WITHIN })
+}
+
+/** Everyone can view chosen in the open window, and what it does read. */
+export async function chooseEveryone(page: Page): Promise<void> {
+  await everyoneOf(page).selectOption('everyone')
+  await expect(buttonOf(page, 'Share')).toBeEnabled({ timeout: WITHIN })
+}
+
+/** From Share… on a computer with no identity to the Share window on the list, Everyone can view chosen: set-up, sheet, instance, handle. The sheet's words. */
+export async function flowToEveryone(ws: Workspace, instance: ScratchInstance): Promise<string[]> {
   await toNotebook(ws.page)
-  await choose(ws.page, 'Publish…')
+  await choose(ws.page, 'Share…')
   const words = await setUpIdentity(ws.page)
   await confirmInstance(ws.page, instance.domain)
   await claimHandle(ws.page)
-  await expect(titleOf(ws.page)).toHaveText('Publish “Reading list”?', { timeout: WITHIN })
-  await expect(buttonOf(ws.page, 'Publish')).toBeEnabled({ timeout: WITHIN })
+  await expect(titleOf(ws.page)).toHaveText('Share Reading list', { timeout: WITHIN })
+  await chooseEveryone(ws.page)
   return words
 }
 
-/** The list published from a fresh computer through the whole flow, its toast seen. */
+/** Share pressed on a list everyone is about to view, and its toast. */
+export async function pressShare(page: Page): Promise<void> {
+  await buttonOf(page, 'Share').click()
+  await expect(toastOf(page)).toContainText('Everyone can view “Reading list” now', { timeout: WITHIN })
+  await expect(dialogOf(page)).toHaveCount(0)
+}
+
+/** The list given to everyone from a fresh computer through the whole flow, its toast seen. */
 export async function publishList(ws: Workspace, instance: ScratchInstance): Promise<void> {
-  await flowToDialog(ws, instance)
-  await buttonOf(ws.page, 'Publish').click()
-  await expect(toastOf(ws.page)).toContainText('Published “Reading list”', { timeout: WITHIN })
-  await expect(dialogOf(ws.page)).toHaveCount(0)
+  await flowToEveryone(ws, instance)
+  await pressShare(ws.page)
+}
+
+/** The list made No one's again in the Share window, and its toast. */
+export async function takeListDown(page: Page): Promise<void> {
+  await openShare(page)
+  await everyoneOf(page).selectOption('no-one')
+  await expect(bodyOf(page)).toContainText(
+    'Press Done and this node and the 39 nodes under it stop being public. Anyone who opens their links is told they’re no longer public. Your notes stay as they are.',
+    { timeout: WITHIN },
+  )
+  await buttonOf(page, 'Done').click()
+  await expect(toastOf(page)).toContainText('“Reading list” is no longer public', { timeout: WITHIN })
 }
 
 /** This computer's person key, which the instance files Ana's blocks under. */

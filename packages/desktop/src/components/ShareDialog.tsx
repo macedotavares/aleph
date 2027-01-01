@@ -3,6 +3,10 @@
 // node and what each may do, the owner's invitations that wait, and the link
 // that invites someone with no handle. `useShareDialog` reads and does what it shows.
 //
+// Under the people stands Everyone else (`ShareEveryone.tsx`;
+// docs/plans/network-2-links.md, 2a step 4), which opens the node to everyone
+// and releases its later versions. A day of the Calendar has that part alone.
+//
 // It is a `ConfirmDialog` with one confirming button (backlog #2182): Share
 // while someone in the list isn't shared with yet or would be given other
 // rights, with Cancel beside it, and Done while there is nothing to do.
@@ -19,6 +23,7 @@ import { useEffect } from 'react'
 import type { MemberRole, PublicKeyHex } from '@aleph/shared'
 import { useShareDialog, type ShareWindow } from '../hooks/useShareDialog.js'
 import { LEAVE_BUTTON, NOT_SHARED_YET, STOP_SHARING_BUTTON, dropPerson, fullHandle, personName, removePerson } from '../lib/network-words.js'
+import { BUTTONS } from '../lib/published-words.js'
 import { openEnding } from '../lib/sharing-dialogs.js'
 import { CANCEL_INVITATION, COPY_LABEL, INVITATION_LINE, NAME_LABEL, ROLE_LABELS, SHARE_SENTENCE, roleChoice, shareTitle } from '../lib/sharing-words.js'
 import '../styles/network.css'
@@ -28,6 +33,7 @@ import { Select } from './buttons/Select.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareAddPerson } from './ShareAddPerson.js'
+import { ShareEveryone } from './ShareEveryone.js'
 import { SharingField } from './SharingField.js'
 
 /** What someone may do in the node, for its owner to choose. */
@@ -99,7 +105,8 @@ function SharePeople({ share, nodeId }: { share: ShareWindow; nodeId: string }) 
   )
 }
 
-function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
+/** The people in the node and the ways to add one. */
+function PeoplePart({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
   return (
     <>
       <p>{SHARE_SENTENCE}</p>
@@ -110,6 +117,14 @@ function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
       )}
       {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} onDone={share.shareAll} />}
       <SharePeople share={share} nodeId={nodeId} />
+    </>
+  )
+}
+
+function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
+  return (
+    <>
+      {!share.alone && <PeoplePart share={share} nodeId={nodeId} />}
       {share.line !== null && (
         <p key={share.line} className="share-line" role="status">
           {share.line}
@@ -120,8 +135,50 @@ function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
           {share.failure}
         </p>
       )}
+      {share.everyone !== null && <ShareEveryone everyone={share.everyone} alone={share.alone} disabled={share.sharing} />}
     </>
   )
+}
+
+/** The ways on beside the window's one button: an invitation link and Stop sharing… for the owner, Leave… for anyone else. */
+function OtherWays({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
+  if (!share.owner)
+    return (
+      share.ends === 'leave' && (
+        <Button
+          onClick={() => {
+            openEnding({ how: 'leave', node: nodeId })
+          }}
+        >
+          {LEAVE_BUTTON}
+        </Button>
+      )
+    )
+  return (
+    <>
+      {!share.alone && (
+        <Button disabled={!share.canCopy} onClick={share.copy}>
+          {COPY_LABEL}
+        </Button>
+      )}
+      {share.ends === 'stop' && (
+        <Button
+          disabled={share.sharing}
+          onClick={() => {
+            openEnding({ how: 'stop', node: nodeId })
+          }}
+        >
+          {STOP_SHARING_BUTTON}
+        </Button>
+      )}
+    </>
+  )
+}
+
+/** The window's one button: Share while the press gives the node to someone, Done where there is nothing to do or it only takes the public page down. */
+function confirmLabel(share: ShareWindow): string {
+  if (share.waits && share.gives) return 'Share'
+  return share.owner ? 'Done' : 'Close'
 }
 
 export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () => void }) {
@@ -134,50 +191,29 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
   // The window waits for its first read, so it never draws a state it then takes back.
   if (!share.ready) return null
   const title = shareTitle(share.name)
+  // A release can take a while, and Stop ends it. Taking a node down is one call.
+  const releasing = share.everyone !== null && share.everyone.busy && share.everyone.open
+  const held = share.sharing || share.everyone?.busy === true
   return (
     <ConfirmDialog
+      wide
       title={
         <span className="confirm-title-line" title={title}>
           {title}
         </span>
       }
       body={<ShareBody share={share} nodeId={nodeId} />}
-      confirmLabel={share.waits ? 'Share' : share.owner ? 'Done' : 'Close'}
-      confirmDisabled={share.waits && !share.canShare}
-      cancelLabel={share.waits ? 'Cancel' : null}
-      cancelDisabled={share.sharing}
-      other={
-        share.owner ? (
-          <>
-            <Button disabled={!share.canCopy} onClick={share.copy}>
-              {COPY_LABEL}
-            </Button>
-            {share.ends === 'stop' && (
-              <Button
-                disabled={share.sharing}
-                onClick={() => {
-                  openEnding({ how: 'stop', node: nodeId })
-                }}
-              >
-                {STOP_SHARING_BUTTON}
-              </Button>
-            )}
-          </>
-        ) : share.ends === 'leave' ? (
-          <Button
-            onClick={() => {
-              openEnding({ how: 'leave', node: nodeId })
-            }}
-          >
-            {LEAVE_BUTTON}
-          </Button>
-        ) : undefined
-      }
-      focusConfirm={!share.needsName && (share.add === null || share.addDisabled)}
+      confirmLabel={confirmLabel(share)}
+      confirmDisabled={held || (share.waits && !share.canShare)}
+      cancelLabel={releasing ? BUTTONS.stop : share.waits ? BUTTONS.cancel : null}
+      cancelDisabled={held && !releasing}
+      other={<OtherWays share={share} nodeId={nodeId} />}
+      focusConfirm={!share.needsName && (share.add === null || share.addDisabled || share.alone)}
       onConfirm={share.waits ? share.shareAll : onClose}
       onCancel={() => {
+        if (releasing) share.everyone?.stop()
         // Whoever is being shared with now has it in a moment: the window says so before it goes.
-        if (!share.sharing) onClose()
+        else if (!held) onClose()
       }}
     />
   )

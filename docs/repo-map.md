@@ -9,10 +9,10 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1326, most imported first.
+Showing 50 of 1325, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
-- `now` (function) packages/shared/src/clock.ts, 139 files
+- `now` (function) packages/shared/src/clock.ts, 138 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 115 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 106 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 99 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2643, most imported first.
+Showing 60 of 2642, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 202 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
@@ -277,9 +277,9 @@ Showing 60 of 2643, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2727, most imported first.
+Showing 60 of 2723, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 162 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 62 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 56 files

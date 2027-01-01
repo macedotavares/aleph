@@ -106,15 +106,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// Backlog #2347: the toast for a published node moved to the Trash offers Unpublish…, so it is heard only where publishing is offered.
-describe('a published node moved to the Trash', () => {
-  it.each([false, true])('is listened for only where publishing is offered: %s', async (publishing) => {
+// The toast for a public node moved to the Trash offers Stop sharing…, so it is heard only where identity is on.
+describe('a public node moved to the Trash', () => {
+  it.each([false, true])('is listened for only where identity is on: %s', async (identity) => {
     stand({})
     const heard = vi.fn(() => () => undefined)
-    Object.assign(window.aleph, { publishing, onPublishedLeft: heard })
+    Object.assign(window.aleph, { identity, onPublishedLeft: heard })
     render(<PublishHost />)
     await settle()
-    expect(heard.mock.calls.length > 0).toBe(publishing)
+    expect(heard.mock.calls.length > 0).toBe(identity)
   })
 })
 

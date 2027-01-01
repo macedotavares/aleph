@@ -1,7 +1,7 @@
-// The checks the publishing flow runs each time Publish is chosen
+// The checks that stand before the Share window each time it is opened
 // (docs/plans/n4-publish.md, 4.7), in their order, as one pure function of
 // the two views: an identity, an unlocked key, a computer still approved, a
-// checked sheet, an account on the instance, then the dialog. The order is
+// checked sheet, an account on the instance, then the window. The order is
 // what keeps anything from going public before the sheet is checked
 // (D15). `PublishHost` runs a step, and asks again once it ends.
 
@@ -24,8 +24,8 @@ export type PublishStep =
   | { step: 'sheet' }
   /** No account kept on the instance: ask it, and set one up when it holds no handle of this person's. */
   | { step: 'look'; domain: string }
-  | { step: 'dialog' }
-  | { step: 'unpublish' }
+  | { step: 'share' }
+  | { step: 'take-down' }
 
 /** The instance a call on the node goes to: the one its mark names, else the first this person uses, else the one Aleph fills in. */
 export function targetDomain(view: PublishedView, open: Pick<PublishOpen, 'domain'>): string {
@@ -33,7 +33,7 @@ export function targetDomain(view: PublishedView, open: Pick<PublishOpen, 'domai
 }
 
 /**
- * The next step for `open`. Unpublish puts nothing public, so it skips the
+ * The next step for `open`. Taking a node down puts nothing public, so it skips the
  * sheet, and its call finds the account itself; it still needs the key.
  */
 export function nextStep(identity: IdentityView, view: PublishedView, open: PublishOpen): PublishStep {
@@ -41,14 +41,14 @@ export function nextStep(identity: IdentityView, view: PublishedView, open: Publ
   if (identity.status === 'none') {
     // A new identity here would be another person than the workspace's, which only the person can choose.
     const other = identity.folderIdentity !== null || identity.request !== null
-    return other || open.at === 'unpublish' ? { step: 'settings' } : { step: 'set-up' }
+    return other || open.at === 'take-down' ? { step: 'settings' } : { step: 'set-up' }
   }
   // Keys this computer can't read, or a key store that doesn't answer.
   if (!('canShare' in identity)) return { step: 'settings' }
   if (identity.keyStore === 'passphrase' && identity.locked) return { step: 'unlock' }
   if (identity.status === 'removed') return { step: 'removed' }
-  if (open.at === 'unpublish') return { step: 'unpublish' }
+  if (open.at === 'take-down') return { step: 'take-down' }
   if (!identity.canShare) return { step: 'sheet' }
   const domain = targetDomain(view, open)
-  return view.accounts.some((account) => account.domain === domain) ? { step: 'dialog' } : { step: 'look', domain }
+  return open.askHandle !== true && view.accounts.some((account) => account.domain === domain) ? { step: 'share' } : { step: 'look', domain }
 }

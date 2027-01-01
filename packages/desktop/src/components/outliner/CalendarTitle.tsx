@@ -148,7 +148,6 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           kindFixed
           namesFixed
           // A day, a month and a year can be published (docs/plans/n4-publish.md, 4.4).
-          published={hoistedBlock?.published}
           // A day's page shows its list: "View…" sets how (V1).
           listView={isDay}
           openView={isDay ? viewOptions.show : undefined}

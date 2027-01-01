@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { identityCalls, useIdentity } from '../hooks/useIdentity.js'
-import { publishedCalls, publishingAvailable, usePublishedView } from '../hooks/usePublished.js'
+import { identityAvailable, identityCalls, useIdentity } from '../hooks/useIdentity.js'
+import { publishedCalls, usePublishedView } from '../hooks/usePublished.js'
 import { SHEET_ASK, SHEET_WARNING, failureLine as identityFailureLine } from '../lib/identity-words.js'
 import { openSettingsAt } from '../lib/open-settings.js'
-import { nextStep, targetDomain } from '../lib/publish-checks.js'
+import { nextStep } from '../lib/publish-checks.js'
 import { onPublishOpen, openPublish, type PublishOpen } from '../lib/publish-open.js'
 import { BUTTONS, TOASTS, failureLine } from '../lib/published-words.js'
 import { showShare } from '../lib/sharing-dialogs.js'
@@ -11,24 +11,23 @@ import { showToast } from '../lib/toast.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { IdentitySetup, type SetupStart } from './IdentitySetup.js'
 import { InstanceSetup } from './InstanceSetup.js'
-import { PublishDialog, UnpublishDialog } from './PublishDialog.js'
 import { PassphraseDialog } from './settings/PassphraseDialog.js'
+import { TakeDownDialog } from './TakeDownDialog.js'
 
-// The publishing flow's host (docs/plans/n4-publish.md, 4.7 and step 12),
-// mounted once at the app's root beside the toast layer. It hears
-// `openPublish` (the row menu, the mark, Settings) and runs the five checks in
-// their order, each time: N1's set-up when there is no identity, N1's
-// passphrase dialog when the key is locked, the line for a removed computer,
-// N1's warning while the sheet is unchecked, `InstanceSetup` when no account
-// is held, then `PublishDialog`. The order lives in `publish-checks.ts`;
-// this file opens each step and asks again when one ends. A step the person
-// backs out of ends the flow, and nothing is published.
+// The host of the set-up that stands before sharing (docs/plans/n4-publish.md,
+// 4.7 and step 12; docs/plans/network.md, rule 26), mounted once at the app's
+// root beside the toast layer. It hears `openPublish` (Share…, the mark,
+// Settings) and runs the five checks in their order, each time: N1's set-up
+// when there is no identity, N1's passphrase dialog when the key is locked, the
+// line for a removed computer, N1's warning while the sheet is unchecked,
+// `InstanceSetup` when no account is held, then the Share window, drawn by
+// `SharingDialogs`. The order lives in `publish-checks.ts`; this file opens
+// each step and asks again when one ends. A step the person backs out of ends
+// the flow, and nothing is shared.
 //
-// A first Share… runs the same checks (docs/plans/network.md, rule 26) and ends
-// in the Share window.
-//
-// It also says, in a toast whose action opens the Unpublish question, that a
-// published node this window moved to the Trash is still published (4.11).
+// It also holds the question that takes down a public node no longer in the
+// notes, which has no Share window, and says in a toast that a public node
+// this window moved to the Trash is still public (4.11).
 
 type Stage =
   | { at: 'idle' }
@@ -36,8 +35,8 @@ type Stage =
   | { at: 'unlock' }
   | { at: 'sheet' }
   | { at: 'instance'; domain: string }
-  | { at: 'dialog' }
-  | { at: 'unpublish' }
+  | { at: 'share' }
+  | { at: 'take-down' }
 
 const IDLE: Stage = { at: 'idle' }
 
@@ -46,9 +45,9 @@ const tellFailed = (line: string | null) => {
   if (line !== null) showToast(line, [], { failed: true })
 }
 
-/** Where the flow stands once `to` is reached: the end of a Share… is the Share window, drawn by `SharingDialogs`. */
+/** Where the flow stands once `to` is reached: its end is the Share window, drawn by `SharingDialogs`. */
 function landed(to: Stage, on: PublishOpen): Stage {
-  if (to.at !== 'dialog' || on.at !== 'share') return to
+  if (to.at !== 'share') return to
   showShare(on.blockId)
   return IDLE
 }
@@ -97,14 +96,14 @@ function usePublishFlow() {
         // A handle held there already, from another computer of this person's, skips the set-up.
         const seen = await publishedCalls.look(next.domain)
         // What the look found is in the view before the Share window reads it.
-        if (on.at === 'share') await publishedCalls.state()
-        go(seen.ok && seen.value.held !== null ? { at: 'dialog' } : { at: 'instance', domain: next.domain })
+        await publishedCalls.state()
+        go(seen.ok && seen.value.held !== null ? { at: 'share' } : { at: 'instance', domain: next.domain })
         return
       }
       case 'unlock':
       case 'sheet':
-      case 'dialog':
-      case 'unpublish':
+      case 'share':
+      case 'take-down':
         go({ at: next.step })
     }
   }, [])
@@ -129,21 +128,21 @@ async function checkSheet(go: (stage: Stage) => void, end: () => void): Promise<
   }
 }
 
-/** The toast for a published node this window moved to the Trash. */
-function tellStillPublished({ root, title }: { root: string; title: string }): void {
-  showToast(TOASTS.stillPublished(title), [
+/** The toast for a public node this window moved to the Trash. */
+function tellStillPublic({ root, title }: { root: string; title: string }): void {
+  showToast(TOASTS.stillPublic(title), [
     {
-      label: BUTTONS.unpublishAsk,
+      label: BUTTONS.takeDownAsk,
       run: () => {
-        openPublish(root, 'unpublish')
+        openPublish(root, 'take-down')
       },
     },
   ])
 }
 
 export function PublishHost() {
-  // The toast's one action is Unpublish…, so it is said only where publishing is offered.
-  useEffect(() => (publishingAvailable() ? publishedCalls.onLeft(tellStillPublished) : undefined), [])
+  // Nothing is public where identity is off, so nothing is listened for.
+  useEffect(() => (identityAvailable() ? publishedCalls.onLeft(tellStillPublic) : undefined), [])
   const { open, stage, setStage, end, advance } = usePublishFlow()
   // Both views kept current while a step shows: the set-up's key and name, the dialog's signer.
   const identity = useIdentity()
@@ -166,7 +165,7 @@ export function PublishHost() {
     case 'sheet':
       return (
         <ConfirmDialog
-          title={open.at === 'share' ? SHEET_ASK.shareTitle : SHEET_ASK.title}
+          title={SHEET_ASK.title}
           body={<p>{SHEET_WARNING}</p>}
           confirmLabel={SHEET_ASK.check}
           cancelLabel={SHEET_ASK.notNow}
@@ -180,28 +179,15 @@ export function PublishHost() {
           domain={stage.domain}
           person={identity.available && 'person' in identity ? identity.person : ''}
           name={view.name}
-          sharing={open.at === 'share'}
           onDone={() => {
-            setStage(landed({ at: 'dialog' }, open))
+            setStage(landed({ at: 'share' }, open))
           }}
           onClose={end}
         />
       )
-    case 'dialog':
-      return (
-        <PublishDialog
-          key={open.blockId}
-          blockId={open.blockId}
-          onNeedsSetup={(domain) => {
-            setStage({ at: 'instance', domain: domain ?? targetDomain(view, open) })
-          }}
-          onUnpublish={() => {
-            setStage({ at: 'unpublish' })
-          }}
-          onClose={end}
-        />
-      )
-    case 'unpublish':
-      return <UnpublishDialog key={open.blockId} blockId={open.blockId} onClose={end} />
+    case 'take-down':
+      return <TakeDownDialog key={open.blockId} blockId={open.blockId} onClose={end} />
+    case 'share':
+      return null
   }
 }

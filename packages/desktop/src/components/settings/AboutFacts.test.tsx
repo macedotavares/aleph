@@ -14,7 +14,6 @@ interface Read {
   stats: { files: number; bytes: number; unused: []; held: null } | null
   published: PublishedView
   location: LocationState
-  publishing: boolean
 }
 const { read, published } = vi.hoisted(() => {
   const published = (on: boolean, accounts: PublishedView['accounts'] = []): PublishedView => ({
@@ -26,7 +25,7 @@ const { read, published } = vi.hoisted(() => {
     left: 0,
     progress: null,
   })
-  const read: Read = { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' }, publishing: true }
+  const read: Read = { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' } }
   return { read, published }
 })
 vi.mock('../../hooks/useWorkspaceDevices.js', () => ({ useWorkspaceDevices: () => read.devices }))
@@ -34,7 +33,7 @@ vi.mock('../../hooks/useWorkspaceSettings.js', () => ({
   useWorkspaceSettings: () => ({ settings: { timeZone: read.timeZone } as WorkspaceSettings, update: () => Promise.resolve() }),
 }))
 vi.mock('../../hooks/useAssetStorageStats.js', () => ({ useAssetStorageStats: () => ({ stats: read.stats, refresh: () => {} }) }))
-vi.mock('../../hooks/usePublished.js', () => ({ usePublishedView: () => read.published, publishingAvailable: () => read.publishing }))
+vi.mock('../../hooks/usePublished.js', () => ({ usePublishedView: () => read.published }))
 vi.mock('../../hooks/useSemanticSearch.js', () => ({ useSemanticStatus: () => null }))
 vi.mock('../../hooks/usePlaceReadings.js', async (actual) => ({
   ...(await actual<typeof import('../../hooks/usePlaceReadings.js')>()),
@@ -48,17 +47,17 @@ const titles = () => [...document.querySelectorAll('.settings-group-title')].map
 
 afterEach(() => {
   cleanup()
-  Object.assign(read, { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' }, publishing: true })
+  Object.assign(read, { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' } })
 })
 
 describe('Settings › About’s facts', () => {
-  it('shows the zone, the attachments’ count, the publishing account, where you are and the keys that are fixed', () => {
+  it('shows the zone, the attachments’ count, the account people share by, where you are and the keys that are fixed', () => {
     read.timeZone = 'Europe/Lisbon'
     read.stats = { files: 12, bytes: 3_500_000, unused: [], held: null }
     read.published = published(true, [{ domain: 'notes.example', handle: 'ana', author: 'a'.repeat(64), registration: 'open' }])
     read.location = { kind: 'found', accuracy: 25 }
     render(<AboutFacts />)
-    expect(titles()).toEqual(['Time zone', 'Attachments', 'Publishing', 'Places', 'Fixed shortcuts'])
+    expect(titles()).toEqual(['Time zone', 'Attachments', 'Sharing', 'Places', 'Fixed shortcuts'])
     expect(screen.getByTestId('workspace-time-zone').textContent).toBe('Europe/Lisbon')
     expect(rows().join('|')).toContain('In the workspace folder12 files · 3.3 MB')
     expect(rows().join('|')).toContain('Handle@ana@notes.example|Instancenotes.example')
@@ -66,15 +65,6 @@ describe('Settings › About’s facts', () => {
     expect(rows().slice(-2)).toEqual([`Settings${formatKeys('Mod+,')}`, `Select all${formatKeys('Mod+A')}`])
     // Nothing here is changed.
     expect(document.querySelectorAll('button, input, [role="switch"]')).toHaveLength(0)
-  })
-
-  // Backlog #2347: where publishing isn't offered the handle stays, for sharing, under no Publishing title.
-  it('shows the account with no Publishing title where publishing isn’t offered', () => {
-    read.publishing = false
-    read.published = published(true, [{ domain: 'notes.example', handle: 'ana', author: 'a'.repeat(64), registration: 'open' }])
-    render(<AboutFacts />)
-    expect(titles()).not.toContain('Publishing')
-    expect(rows().join('|')).toContain('Handle@ana@notes.example|Instancenotes.example')
   })
 
   it('leaves out what there is nothing to say of: no zone, no account, no reading, or a location the system keeps from Aleph', () => {

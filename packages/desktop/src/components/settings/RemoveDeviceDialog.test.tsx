@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const N1_WORDS = 'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.'
+const N1_WORDS = 'It can no longer share as you, and what it signs is refused. To bring it back later, approve it again.'
 const VIEW: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null }
 const PLAN: ResignPlan = {
   device: BEA_LAPTOP.device,
@@ -84,15 +84,15 @@ describe('RemoveDeviceDialog', () => {
     const calls = bridge(true, { ok: true, value: PLAN })
     const { onRemove, onClose, dialog, body, button } = open()
     await settle()
-    expect(body()).toContain(`${N1_WORDS}Bea’s laptop published 25 nodes. 22 match your notes here, so this computer signs them again and they stay public.`)
+    expect(body()).toContain(`${N1_WORDS}Bea’s laptop released 25 nodes. 22 match your notes here, so this computer signs them again and they stay public.`)
     const changed = within(dialog).getByRole('radiogroup', { name: '3 have changed since: Budget, Trip and Notes.' })
-    expect(within(changed).getByRole('radio', { name: 'Publish my version' }).getAttribute('aria-checked')).toBe('true')
-    expect(within(changed).getByRole('radio', { name: 'Unpublish' }).getAttribute('aria-checked')).toBe('false')
+    expect(within(changed).getByRole('radio', { name: 'Release my version' }).getAttribute('aria-checked')).toBe('true')
+    expect(within(changed).getByRole('radio', { name: 'Stop sharing with everyone' }).getAttribute('aria-checked')).toBe('false')
     const elsewhere = within(dialog).getByRole('radiogroup', { name: '2 aren’t in this workspace.' })
     expect(within(elsewhere).getByRole('radio', { name: 'Leave them' }).getAttribute('aria-checked')).toBe('true')
-    expect(body()).toContain('Left as they are, they can’t be shown until a computer that holds them publishes them again.')
+    expect(body()).toContain('Left as they are, they can’t be shown until a computer that holds them releases them again.')
     expect(body()).toContain('Your name is signed again too.')
-    fireEvent.click(within(elsewhere).getByRole('radio', { name: 'Unpublish' }))
+    fireEvent.click(within(elsewhere).getByRole('radio', { name: 'Stop sharing with everyone' }))
     fireEvent.click(button('Remove'))
     await settle()
     expect(calls).toEqual([
@@ -111,7 +111,7 @@ describe('RemoveDeviceDialog', () => {
     const { body, button } = open()
     await settle()
     expect(body()).toBe(
-      `${N1_WORDS}Can’t reach instance.test, so the nodes Bea’s laptop published can’t be signed again now. If you remove it anyway, they can’t be shown until you publish their changes.`,
+      `${N1_WORDS}Can’t reach instance.test, so the nodes Bea’s laptop released can’t be signed again now. If you remove it anyway, they can’t be shown until you release their changes.`,
     )
     fireEvent.click(button('Remove anyway'))
     await settle()

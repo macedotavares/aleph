@@ -23,15 +23,16 @@ import {
   LIST,
   READING_LIST,
   WITHIN,
-  buttonOf,
-  choose,
+  bodyOf,
   dialogOf,
   envFor,
-  flowToDialog,
+  flowToEveryone,
+  pressShare,
+  publishList,
   showRow,
+  takeListDown,
   titleOf,
   toNotebook,
-  toastOf,
   typeAtEnd,
 } from './publishing.js'
 import { CALENDAR_NOW, MONTHS, continuous, dated, dayName, madeDay, pad } from './calendar-days.js'
@@ -53,7 +54,7 @@ test.afterAll(async () => {
 })
 
 const THEMES = ['light', 'dark'] as const
-const MARK_MESSAGE = 'Published. Your changes since aren’t public yet.'
+const MARK_MESSAGE = 'Everyone can view this. Readers don’t have your latest changes yet.'
 
 const ROOT = '00000000-0000-0000-0000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -205,19 +206,9 @@ async function recorded(page: Page): Promise<{ seen: Seen[]; frames: number[] }>
 
 /** The list published through the whole flow, as `publishList` does, with the recorder started before the press. */
 async function publishRecorded(ws: Workspace): Promise<void> {
-  await flowToDialog(ws, instance)
+  await flowToEveryone(ws, instance)
   await record(ws.page, LIST)
-  await buttonOf(ws.page, 'Publish').click()
-  await expect(toastOf(ws.page)).toContainText('Published “Reading list”', { timeout: WITHIN })
-  await expect(dialogOf(ws.page)).toHaveCount(0)
-}
-
-/** Unpublish… on the list, asked and confirmed. */
-async function unpublish(page: Page): Promise<void> {
-  await choose(page, 'Unpublish…')
-  await expect(titleOf(page)).toHaveText('Unpublish “Reading list”?')
-  await buttonOf(page, 'Unpublish').click()
-  await expect(toastOf(page)).toContainText('Unpublished “Reading list”', { timeout: WITHIN })
+  await pressShare(ws.page)
 }
 
 /** The mark arrived by a fade of `duration` ms from nothing to its rest. */
@@ -253,8 +244,8 @@ test.describe('the published mark', () => {
       await expect(markOn(page, YEAR_LIST)).toBeVisible()
       // A row that mounts with its mark shows it at once: no fade on a page's load.
       await expect(markOn(page, YEAR_LIST)).not.toHaveClass(/is-arriving/)
-      await expect(markOn(page, YEAR_LIST)).toHaveAttribute('aria-label', 'Published')
-      await expect(markOn(page, YEAR_LIST)).toHaveAttribute('title', 'Published')
+      await expect(markOn(page, YEAR_LIST)).toHaveAttribute('aria-label', 'Everyone can view this')
+      await expect(markOn(page, YEAR_LIST)).toHaveAttribute('title', 'Everyone can view this')
       await expect(markOn(page, TAGGED)).toBeVisible()
       await expect(main(page).locator(`.outline-item-row[data-row-block-id="${TAGGED}"] .block-tag-name`).first()).toBeVisible()
       await page.mouse.move(2, 2)
@@ -295,17 +286,18 @@ test.describe('the published mark', () => {
     }
   })
 
-  test('2. it arrives over base when the node is published, opens the dialog, turns the accent when it changed, and leaves over quick', async () => {
+  test('2. it arrives over base when the node is published, opens the Share window, turns the accent when it changed, and leaves over quick', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await publishRecorded(ws)
       await arrivedOver(page, 180)
-      await expect(markOn(page, LIST)).toHaveAttribute('aria-label', 'Published')
+      await expect(markOn(page, LIST)).toHaveAttribute('aria-label', 'Everyone can view this')
 
-      // A press opens the dialog on the node, in step.
+      // A press opens the Share window on the node, in step.
       await markOn(page, LIST).click()
-      await expect(titleOf(page)).toHaveText('“Reading list” is published', { timeout: WITHIN })
+      await expect(titleOf(page)).toHaveText('Share Reading list', { timeout: WITHIN })
+      await expect(bodyOf(page)).toContainText('Readers have your latest version.', { timeout: WITHIN })
       await page.keyboard.press('Escape')
       await expect(dialogOf(page)).toHaveCount(0)
 
@@ -337,13 +329,13 @@ test.describe('the published mark', () => {
       }
       await setTheme(page, 'light')
 
-      // Changed, a press opens the dialog on the changes.
+      // Changed, the window says what readers don't have.
       await markOn(page, LIST).click()
-      await expect(titleOf(page)).toHaveText('Publish changes to “Reading list”?', { timeout: WITHIN })
+      await expect(bodyOf(page)).toContainText('Since your last release, 1 node changed.', { timeout: WITHIN })
       await page.keyboard.press('Escape')
       await expect(dialogOf(page)).toHaveCount(0)
 
-      await unpublish(page)
+      await takeListDown(page)
       await leftOver(page, 120)
       // The file loses the mark at its next save, a moment after the row.
       await expect.poll(() => workspaceText(ws.dir), { timeout: WITHIN }).not.toContain(':PUBLISHED:')
@@ -359,7 +351,7 @@ test.describe('the published mark', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await publishRecorded(ws)
       await arrivedOver(page, 120)
-      await unpublish(page)
+      await takeListDown(page)
       await leftOver(page, 120)
     } finally {
       await ws.close()
@@ -369,9 +361,7 @@ test.describe('the published mark', () => {
   test('4. a second computer on the folder draws the mark from the file, with the instance stopped', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     try {
-      await flowToDialog(ws, instance)
-      await buttonOf(ws.page, 'Publish').click()
-      await expect(toastOf(ws.page)).toContainText('Published “Reading list”', { timeout: WITHIN })
+      await publishList(ws, instance)
       await expect.poll(() => workspaceText(ws.dir), { timeout: WITHIN }).toContain(`:PUBLISHED: ${instance.domain}`)
       await instance.halt()
       const peer = await launchPeer(ws, { env: envFor(instance) })
@@ -380,7 +370,7 @@ test.describe('the published mark', () => {
         await expect(markOn(peer.page, LIST)).toBeVisible()
         // In the row's first frame: it mounted with the row, so it didn't fade in.
         await expect(markOn(peer.page, LIST)).not.toHaveClass(/is-arriving/)
-        await expect(markOn(peer.page, LIST)).toHaveAttribute('aria-label', 'Published')
+        await expect(markOn(peer.page, LIST)).toHaveAttribute('aria-label', 'Everyone can view this')
         await showRow(peer.page, present(BOOKS[0]), [LIST])
         await expect(main(peer.page).locator(`.outline-item-row[data-row-block-id="${present(BOOKS[0])}"] .published-mark`)).toHaveCount(0)
       } finally {
@@ -404,7 +394,7 @@ test.describe('the published mark', () => {
       await expect(main(page).locator('.section-title-wrapper > .today-marker')).toBeVisible()
       await expect(onTitle).toBeVisible()
       await expect(onTitle).not.toHaveClass(/is-arriving/)
-      await expect(onTitle).toHaveAttribute('aria-label', 'Published')
+      await expect(onTitle).toHaveAttribute('aria-label', 'Everyone can view this')
       await expect(main(page).locator('.outline-item-row .published-mark')).toHaveCount(0)
       await page.mouse.move(2, 2)
       for (const theme of THEMES) {

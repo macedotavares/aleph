@@ -1,0 +1,105 @@
+// Everyone can view beside people, in the one Share window
+// (docs/plans/network-2-links.md, 2a step 4), on an instance that runs the
+// relay too: a node shared with people by link can be everyone's as well, a
+// node inside a public one that is shared separately is left out of its page
+// and named before the press, and the window's words stand on one line with the
+// choice beside them, in both themes. Every name and text is invented.
+//
+//   env -u ELECTRON_RUN_AS_NODE E2E_APP=<a release build> \
+//     npx playwright test e2e/publish-people.spec.ts
+
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from 'playwright'
+import { present } from '@aleph/shared'
+import { centreBelow, inkIn, textInk } from './ink.js'
+import { buttonOf, dialogOf, firstShare, withStand } from './network-support.js'
+import { MAIN, copied, keepClipboard, makeIdentity, setTheme } from './shared-node-support.js'
+import { gotoSection } from './workspace.js'
+
+const SUMMER = '7b000000-0000-4000-8000-000000000001'
+const TRIP = '7b000000-0000-4000-8000-000000000002'
+const FERRY = '7b000000-0000-4000-8000-000000000003'
+const GARDEN = '7b000000-0000-4000-8000-000000000004'
+
+const row = (stars: string, id: string, text: string): string => `${stars} ${text}\n:PROPERTIES:\n:ID: ${id}\n:END:\n`
+const TREE = `* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:END:
+${row('**', '00000000-0000-0000-0000-000000000008', 'Notebook')}${row('***', SUMMER, 'Summer')}${row('****', TRIP, 'Trip plan')}${row('*****', FERRY, 'Book the ferry')}${row('****', GARDEN, 'Water the garden')}`
+
+const rowIn = (page: Page, id: string): Locator => page.locator(`${MAIN} .outline-item-row[data-row-block-id="${id}"]`).first()
+const everyone = (page: Page): Locator => dialogOf(page).getByRole('combobox', { name: 'Everyone else', exact: true })
+
+async function share(page: Page, id: string, title: string): Promise<void> {
+  await rowIn(page, id).locator('.block-editor-input').first().click({ button: 'right' })
+  await page.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+  await expect(dialogOf(page).locator('.confirm-title')).toHaveText(`Share ${title}`)
+}
+
+test('a node shared with people can be everyone’s too, and one shared separately inside a public node is left out of its page', async () => {
+  await withStand(async ({ open, relay }) => {
+    const { page } = await open(TREE)
+    const read = async (id: string) => {
+      const answer = await fetch(`http://${relay.domain}/@ana/${id}`)
+      return { status: answer.status, text: await answer.text() }
+    }
+    await keepClipboard(page)
+    await makeIdentity(page)
+    await gotoSection(page, 'Notebook')
+    await rowIn(page, SUMMER).waitFor()
+    if ((await rowIn(page, TRIP).count()) === 0) await rowIn(page, SUMMER).locator('.outline-item-toggle').first().click()
+
+    // "Trip plan" is shared by an invitation link, with nobody else.
+    await firstShare(page, rowIn(page, TRIP), 'Trip plan', 'Ana Lima', 'ana')
+    await buttonOf(page, 'Copy invitation link').click()
+    await expect(page.getByText('Invitation link copied')).toBeVisible({ timeout: 15_000 })
+    expect(await copied(page)).toMatch(/^aleph:\/\/join\?/)
+    await expect(everyone(page)).toHaveValue('no-one')
+    await buttonOf(page, 'Done').click()
+
+    // "Summer" holds it, and goes public without it.
+    await share(page, SUMMER, 'Summer')
+    await everyone(page).selectOption('everyone')
+    await expect(dialogOf(page)).toContainText('so readers won’t see it: Trip plan.')
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme)
+      const box = present(await everyone(page).boundingBox())
+      // Inside the border and short of the arrow, the choice's own words are all the ink there is; both lines run from an E to a y.
+      const words = present(await inkIn(page, { x: box.x + 4, y: box.y + 3, width: box.width - 36, height: box.height - 6 }))
+      const off = centreBelow(await textInk(page, dialogOf(page).locator('.share-everyone-choice'), 'Everyone else'), words)
+      console.log(`Everyone else beside its choice, ${theme}: ${off.toFixed(2)}px`)
+      expect(Math.abs(off), theme).toBeLessThanOrEqual(0.75)
+      if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/everyone-${theme}.png` })
+    }
+    await buttonOf(page, 'Share').click()
+    await expect(dialogOf(page)).toHaveCount(0, { timeout: 15_000 })
+    const summer = await read(SUMMER)
+    expect(summer.status).toBe(200)
+    expect(summer.text).toContain('Water the garden')
+    expect(summer.text).not.toContain('Trip plan')
+    expect(summer.text).not.toContain('Book the ferry')
+    expect((await read(TRIP)).status).toBe(404)
+
+    // "Trip plan" goes public from its own window, its people as they were.
+    await share(page, TRIP, 'Trip plan')
+    await everyone(page).selectOption('everyone')
+    await buttonOf(page, 'Share').click()
+    await expect(dialogOf(page)).toHaveCount(0, { timeout: 15_000 })
+    expect((await read(TRIP)).text).toContain('Book the ferry')
+    await share(page, TRIP, 'Trip plan')
+    await expect(everyone(page)).toHaveValue('everyone')
+    await expect(dialogOf(page)).toContainText('Readers have your latest version.', { timeout: 15_000 })
+    // The words of Copy link start where the address does.
+    const left = async (el: Locator) =>
+      present(
+        await el.evaluate((node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return range.getBoundingClientRect().left
+        }),
+      )
+    expect(Math.abs((await left(buttonOf(page, 'Copy link'))) - (await left(dialogOf(page).locator('.publish-address'))))).toBeLessThanOrEqual(0.75)
+    if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/public-dark.png` })
+  })
+})

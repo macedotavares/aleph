@@ -73,8 +73,6 @@ declare global {
       clockOffset?: number
       /** Whether identity, and with it sharing, is on in this run (`main/identity/gate.ts`); absent where it is off. */
       identity?: boolean
-      /** Whether this run offers publishing (`main/published/gate.ts`); absent where it doesn't. */
-      publishing?: boolean
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       invokeAnswer?<T>(channel: string, args?: Record<string, unknown>): Promise<{ value: T; upTo: number | null }>
       invokeMany?(

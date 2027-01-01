@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { cutName, namesInWords } from './name-words.js'
 import { joinedToast } from './sharing-words.js'
-import { DIALOG, TOASTS, UNPUBLISH } from './published-words.js'
+import { TAKE_DOWN, TOASTS } from './published-words.js'
 
 const LONG = 'Trip plan '.repeat(50).trim()
 
@@ -21,17 +21,7 @@ describe('a name in a sentence', () => {
   })
 
   it('leaves every line that names a node short, whatever the node is called', () => {
-    for (const line of [
-      joinedToast(LONG, 'Ana Lima'),
-      TOASTS.published(LONG),
-      TOASTS.publishedChanges(LONG),
-      TOASTS.unpublished(LONG),
-      TOASTS.stillPublished(LONG),
-      DIALOG.title(LONG),
-      DIALOG.changesTitle(LONG),
-      DIALOG.publishedTitle(LONG),
-      UNPUBLISH.title(LONG),
-    ]) {
+    for (const line of [joinedToast(LONG, 'Ana Lima'), TOASTS.opened(LONG), TOASTS.closed(LONG), TOASTS.stillPublic(LONG), TAKE_DOWN.title(LONG)]) {
       expect(line).toContain('…')
       expect(line.length).toBeLessThan(120)
     }

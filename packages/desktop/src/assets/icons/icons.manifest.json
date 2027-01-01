@@ -4,674 +4,367 @@
   "license": "MIT",
   "icons": {
     "add": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "animal_dog": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "apps": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "archive": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "arrow_counterclockwise": {
-      "16": [
-        "regular"
-      ],
-      "24": [
-        "regular"
-      ]
+      "16": ["regular"],
+      "24": ["regular"]
     },
     "arrow_enter_left": {
-      "20": [
-        "regular"
-      ]
+      "20": ["regular"]
     },
     "arrow_left": {
-      "20": [
-        "regular"
-      ]
+      "20": ["regular"]
     },
     "arrow_repeat_all": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "arrow_right": {
-      "20": [
-        "regular"
-      ]
+      "20": ["regular"]
     },
     "arrow_shuffle": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "arrow_step_out": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "arrow_undo": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "arrow_up_right": {
-      "16": [
-        "regular"
-      ],
-      "20": [
-        "regular"
-      ]
+      "16": ["regular"],
+      "20": ["regular"]
     },
     "attach": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "braces": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "calendar_arrow_right": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "calendar_checkmark": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "calendar_ltr": {
-      "16": [
-        "regular",
-        "filled"
-      ],
-      "20": [
-        "regular"
-      ]
+      "16": ["regular", "filled"],
+      "20": ["regular"]
     },
     "calendar_today": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "checkbox_checked": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "checkmark": {
-      "12": [
-        "regular"
-      ],
-      "16": [
-        "regular"
-      ]
+      "12": ["regular"],
+      "16": ["regular"]
     },
     "chevron_down": {
-      "12": [
-        "regular"
-      ],
-      "16": [
-        "regular"
-      ]
+      "12": ["regular"],
+      "16": ["regular"]
     },
     "chevron_left": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "chevron_right": {
-      "12": [
-        "regular"
-      ],
-      "16": [
-        "regular"
-      ]
+      "12": ["regular"],
+      "16": ["regular"]
     },
     "chevron_up": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "chevron_up_down": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "code": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "color": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "copy": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "dark_theme": {
-      "20": [
-        "regular",
-        "filled"
-      ]
+      "20": ["regular", "filled"]
     },
     "delete": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "dismiss": {
-      "12": [
-        "regular"
-      ],
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "12": ["regular"],
+      "16": ["regular", "filled"]
     },
     "document": {
-      "16": [
-        "regular",
-        "filled"
-      ],
-      "24": [
-        "regular"
-      ]
+      "16": ["regular", "filled"],
+      "24": ["regular"]
     },
     "document_arrow_right": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "document_multiple": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "arrow_export_ltr": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "print": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "markdown": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "document_text": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "document_pdf": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "edit": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "emoji": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "eye": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "eye_off": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "flag": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "flow": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "folder_add": {
-      "24": [
-        "regular"
-      ]
+      "24": ["regular"]
     },
     "folder_arrow_right": {
-      "16": [
-        "regular"
-      ],
-      "24": [
-        "regular"
-      ]
+      "16": ["regular"],
+      "24": ["regular"]
     },
     "folder_open": {
-      "16": [
-        "regular",
-        "filled"
-      ],
-      "24": [
-        "regular"
-      ]
+      "16": ["regular", "filled"],
+      "24": ["regular"]
     },
     "food": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "globe": {
-      "16": [
-        "regular",
-        "filled"
-      ],
-      "20": [
-        "regular"
-      ]
-    },
-    "globe_off": {
-      "16": [
-        "regular"
-      ]
-    },
-    "globe_sync": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular", "filled"],
+      "20": ["regular"]
     },
     "highlight": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "history": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "image": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "info": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "key": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "keyboard": {
-      "16": [
-        "regular",
-        "filled"
-      ],
-      "20": [
-        "regular"
-      ]
+      "16": ["regular", "filled"],
+      "20": ["regular"]
     },
     "library": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "lightbulb": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "link": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "link_dismiss": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "location": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "map": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "math_formula": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "maximize": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "mention": {
-      "12": [
-        "regular"
-      ],
-      "16": [
-        "regular"
-      ]
+      "12": ["regular"],
+      "16": ["regular"]
     },
     "molecule": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "more_horizontal": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "music_note_2": {
-      "16": [
-        "filled"
-      ]
+      "16": ["filled"]
     },
     "note": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "notebook": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "open": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "options": {
-      "16": [
-        "regular"
-      ],
-      "20": [
-        "regular"
-      ]
+      "16": ["regular"],
+      "20": ["regular"]
     },
     "panel_left": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "panel_left_contract": {
-      "20": [
-        "regular"
-      ]
+      "20": ["regular"]
     },
     "panel_left_expand": {
-      "20": [
-        "regular"
-      ]
+      "20": ["regular"]
     },
     "panel_right": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "people": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "person": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "person_circle": {
-      "20": [
-        "regular"
-      ]
+      "20": ["regular"]
     },
     "pin": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "pin_off": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "play": {
-      "16": [
-        "filled"
-      ]
+      "16": ["filled"]
     },
     "re_order_dots_vertical": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "rename_a": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "search": {
-      "16": [
-        "regular"
-      ],
-      "20": [
-        "regular"
-      ]
+      "16": ["regular"],
+      "20": ["regular"]
     },
     "settings": {
-      "20": [
-        "regular"
-      ]
+      "20": ["regular"]
     },
     "share": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "sport": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "square_dismiss": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "square_multiple": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "subtract": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "symbols": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "tab_desktop": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "tag": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "tag_add": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "tag_dismiss": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_align_left": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_bold": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_bullet_list_tree": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_case_title": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_clear_formatting": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_field": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "text_indent_decrease_ltr": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_indent_increase_ltr": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_italic": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_quote": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_strikethrough": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "text_underline": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "vehicle_car": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "warning": {
-      "16": [
-        "regular",
-        "filled"
-      ]
+      "16": ["regular", "filled"]
     },
     "weather_moon": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "weather_sunny": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "zoom_fit": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "zoom_in": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     },
     "zoom_out": {
-      "16": [
-        "regular"
-      ]
+      "16": ["regular"]
     }
   }
 }

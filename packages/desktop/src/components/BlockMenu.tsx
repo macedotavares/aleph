@@ -105,8 +105,6 @@ interface BlockMenuProps {
   openView?: (() => void) | undefined
   /** Which entries the surface offers, by id; unset offers every one (`RowGestures.menuOffers`). */
   offers?: ((id: string) => boolean) | undefined
-  /** The rendering's `published` fact (docs/plans/n4-publish.md, D21): the instance the node is published on. */
-  published?: string | undefined
 }
 
 /**
@@ -161,7 +159,6 @@ export function BlockMenu({
   openView,
   offers,
   buildStopped,
-  published,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
@@ -175,7 +172,6 @@ export function BlockMenu({
     onPickLanguage,
     namesFixed: namesFixed ?? false,
     buildStopped,
-    published,
   })
   const moveTo = useMoveTo()
   const bringBackOn = useBringBackOn()
@@ -209,7 +205,9 @@ export function BlockMenu({
     void Promise.all([refreshGraphMembership([blockId]), refreshShareState([blockId])]).then(() => {
       if (live) setReadFor(at)
     })
-    return () => { live = false }
+    return () => {
+      live = false
+    }
   }, [at, blockId])
   const menuAt = at !== null && readFor === at ? at : null
 
@@ -222,7 +220,11 @@ export function BlockMenu({
     const editor = editorRef.current
     return editor?.closest<HTMLElement>('[data-row-block-id]') ?? editor
   }
-  const openMoveTo = movablePlacement ? () => { setMoveToAnchor(pickerAnchor()) } : undefined
+  const openMoveTo = movablePlacement
+    ? () => {
+        setMoveToAnchor(pickerAnchor())
+      }
+    : undefined
   // A pill's node, into one of the row's fields (FD1).
   const setFieldEntries = useFieldMentionEntries(blockId, pill, at !== null && !batch)
   const { openInNewTab } = useNavigationContext()
@@ -238,13 +240,18 @@ export function BlockMenu({
 
   // What the menu offers: drawn by the menu, and read by the palette and `/`
   // while this rendering's text holds the caret (K1).
-  const takesFields =
-    fieldRendering !== undefined && !protectedBlock && !(CONTAINER_KINDS as ReadonlyArray<string | null>).includes(blockKind)
+  const takesFields = fieldRendering !== undefined && !protectedBlock && !(CONTAINER_KINDS as ReadonlyArray<string | null>).includes(blockKind)
   const entryProps = {
     onAddTag,
     addTagMultiCount,
     // One node's fields, or one value for a selection's.
-    onAddField: setProperty.run ?? (batch || !takesFields ? undefined : () => { setAddFieldAnchor(pickerAnchor()) }),
+    onAddField:
+      setProperty.run ??
+      (batch || !takesFields
+        ? undefined
+        : () => {
+            setAddFieldAnchor(pickerAnchor())
+          }),
     addFieldMultiCount: setProperty.count,
     // A note belongs to one block: not offered on a multi-selection.
     onEditNote: batch ? undefined : onEditNote,
@@ -253,9 +260,25 @@ export function BlockMenu({
     // One block's checkbox: a selection takes Cmd+Enter instead.
     onToggleCheckbox: batch ? undefined : onToggleCheckbox,
     // A node's names belong to one block too.
-    onOtherNames: batch || !otherNamesAllowed ? undefined : () => { setNamesAnchor(pickerAnchor()) },
-    onPickIcon: batch || !iconAllowed ? undefined : () => { setIconAnchor(pickerAnchor()) },
-    onView: batch || listView !== true ? undefined : (openView ?? (() => { setViewAnchor(pickerAnchor()) })),
+    onOtherNames:
+      batch || !otherNamesAllowed
+        ? undefined
+        : () => {
+            setNamesAnchor(pickerAnchor())
+          },
+    onPickIcon:
+      batch || !iconAllowed
+        ? undefined
+        : () => {
+            setIconAnchor(pickerAnchor())
+          },
+    onView:
+      batch || listView !== true
+        ? undefined
+        : (openView ??
+          (() => {
+            setViewAnchor(pickerAnchor())
+          })),
     onOpenInNewTab: batch ? undefined : () => void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds),
     onOpenToSide: batch || !sidePane.available || inSidePane ? undefined : () => void sidePane.openToSide(blockId),
     // Inside the side pane, the other pane: the main view (your answer, 2026-11-18).
@@ -272,19 +295,35 @@ export function BlockMenu({
     onShare: batch ? undefined : share(),
     // An anchor joins nothing as an end (TQ1): offered on any other block, a
     // title's included, in its tab of the side pane (TQ5).
-    onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !sidePane.available
-      ? undefined
-      : () => { sidePane.showTool({ kind: 'connect', from: blockId }) },
+    onConnect:
+      batch || ANCHOR_BLOCK_IDS.has(blockId) || !sidePane.available
+        ? undefined
+        : () => {
+            sidePane.showTool({ kind: 'connect', from: blockId })
+          },
     extraItems,
     linkItems,
-    onMoveTo: batch ? () => { setBatchMove({ anchor: pickerAnchor(), batch }) } : openMoveTo,
-    onBringBack: batch || !movablePlacement ? undefined : () => { setBringBackAt(pickerAnchor()?.getBoundingClientRect() ?? null) },
+    onMoveTo: batch
+      ? () => {
+          setBatchMove({ anchor: pickerAnchor(), batch })
+        }
+      : openMoveTo,
+    onBringBack:
+      batch || !movablePlacement
+        ? undefined
+        : () => {
+            setBringBackAt(pickerAnchor()?.getBoundingClientRect() ?? null)
+          },
     batchCount: batch?.blockIds.length,
     moveCount: batch?.moveCount,
     onDuplicate: batch ? batch.duplicate : onDuplicate,
     onWrap,
     onUnwrap: batch ? undefined : onUnwrap,
-    onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
+    onEditLinkLabel: pill
+      ? () => {
+          setLabelPill(pill)
+        }
+      : undefined,
     onRemoveLink: pill ? () => void removeLink(pill) : undefined,
     // One node's page: not offered on a multi-selection.
     onExport: batch
@@ -316,7 +355,9 @@ export function BlockMenu({
           anchorEl={batchMove.anchor}
           blockIds={batchMove.batch.blockIds}
           parentId={null}
-          onClose={() => { setBatchMove(null) }}
+          onClose={() => {
+            setBatchMove(null)
+          }}
           onMove={(destinationId) => {
             batchMove.batch.moveTo(destinationId).catch((err: unknown) => {
               console.error('move to… refused', err)
@@ -325,20 +366,50 @@ export function BlockMenu({
         />
       )}
       {namesAnchor && (
-        <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => { setNamesAnchor(null) }} />
+        <OtherNamesEditor
+          blockId={blockId}
+          anchorEl={namesAnchor}
+          onClose={() => {
+            setNamesAnchor(null)
+          }}
+        />
       )}
       {iconAnchor && (
-        <NodeIconPicker blockId={blockId} anchorEl={iconAnchor} trigger={null} onClose={() => { setIconAnchor(null) }} />
+        <NodeIconPicker
+          blockId={blockId}
+          anchorEl={iconAnchor}
+          trigger={null}
+          onClose={() => {
+            setIconAnchor(null)
+          }}
+        />
       )}
       {viewAnchor && (
-        <ViewPanel blockId={blockId} anchorEl={viewAnchor} onClose={() => { setViewAnchor(null) }} />
+        <ViewPanel
+          blockId={blockId}
+          anchorEl={viewAnchor}
+          onClose={() => {
+            setViewAnchor(null)
+          }}
+        />
       )}
-      {exportAt && <ExportMenu x={exportAt.x} y={exportAt.y} blockId={blockId} onClose={() => { setExportAt(null) }} />}
+      {exportAt && (
+        <ExportMenu
+          x={exportAt.x}
+          y={exportAt.y}
+          blockId={blockId}
+          onClose={() => {
+            setExportAt(null)
+          }}
+        />
+      )}
       {labelPill && (
         <LinkLabelEditor
           pill={labelPill}
           onSave={(label, opts) => editLinkLabel(labelPill, label, opts)}
-          onClose={() => { setLabelPill(null) }}
+          onClose={() => {
+            setLabelPill(null)
+          }}
         />
       )}
       {bringBackAt && (
@@ -351,33 +422,42 @@ export function BlockMenu({
               console.error('bring back on… refused', err)
             })
           }}
-          onClose={() => { setBringBackAt(null) }}
+          onClose={() => {
+            setBringBackAt(null)
+          }}
         />
       )}
       {addFieldAnchor && fieldRendering && (
         <AddFieldPicker
           anchorEl={addFieldAnchor}
           blockId={blockId}
-          onClose={() => { setAddFieldAnchor(null) }}
-          onAdd={(propertyId) => { void addFieldTo(blockId, propertyId, fieldRendering) }}
+          onClose={() => {
+            setAddFieldAnchor(null)
+          }}
+          onAdd={(propertyId) => {
+            void addFieldTo(blockId, propertyId, fieldRendering)
+          }}
         />
       )}
-      {setProperty.picking && (
-        <SetFieldPicker anchorEl={setProperty.picking.anchor} blockIds={setProperty.picking.blockIds} onClose={setProperty.close} />
-      )}
+      {setProperty.picking && <SetFieldPicker anchorEl={setProperty.picking.anchor} blockIds={setProperty.picking.blockIds} onClose={setProperty.close} />}
       {moveToAnchor && movablePlacement && (
         <MoveToPicker
           anchorEl={moveToAnchor}
           blockIds={[blockId]}
           parentId={movablePlacement.parentId}
-          onClose={() => { setMoveToAnchor(null) }}
+          onClose={() => {
+            setMoveToAnchor(null)
+          }}
           onMove={(destinationId) => {
-            moveTo(movablePlacement, destinationId).then(() => onMoved?.(destinationId), (err: unknown) => {
-              // The main process refuses a destination inside the block
-              // itself, reachable through a clone the picker's ancestor
-              // check can't see. Nothing moved.
-              console.error('move to… refused', err)
-            })
+            moveTo(movablePlacement, destinationId).then(
+              () => onMoved?.(destinationId),
+              (err: unknown) => {
+                // The main process refuses a destination inside the block
+                // itself, reachable through a clone the picker's ancestor
+                // check can't see. Nothing moved.
+                console.error('move to… refused', err)
+              },
+            )
           }}
         />
       )}

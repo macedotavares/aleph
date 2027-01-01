@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react'
 import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
-import { publishingAvailable, usePublishedState } from '../../hooks/usePublished.js'
-import { openPublish } from '../../lib/publish-open.js'
+import { identityAvailable } from '../../hooks/useIdentity.js'
+import { usePublishedState } from '../../hooks/usePublished.js'
 import { MARK } from '../../lib/published-words.js'
+import { openShare } from '../../lib/sharing-dialogs.js'
 
 // The published mark (docs/plans/n4-publish.md, 4.12 and D21): a globe on the
 // node you published, a decoration of the row primitive (rule §10) that
@@ -11,8 +12,8 @@ import { MARK } from '../../lib/published-words.js'
 // the node's facts name the instance it is published on. It sits on the
 // row's first line, centred from `--row-first-line-center` as the reference
 // count is, in the secondary ink at the count's rest opacity; the accent's
-// filled globe says the notes changed since. A press opens the publishing
-// flow on the node.
+// filled globe says the notes changed since. A press opens the Share
+// window on the node.
 //
 // Its motion (design-system, Motion): it arrives over `base` when the node is
 // published on a row already on screen, and leaves over `quick` when it is
@@ -72,8 +73,8 @@ export function usePublishedPresence(fact: MarkFact): MarkPresence | null {
   const onLeft = useCallback(() => {
     setHeld((h) => (h.fact === undefined ? { ...h, shown: null } : h))
   }, [])
-  // A press opens publishing, so there is no mark where publishing isn't offered.
-  return current.shown === null || !publishingAvailable() ? null : { ...current.shown, onLeft }
+  // A press opens the Share window, so there is no mark where sharing isn't offered.
+  return current.shown === null || !identityAvailable() ? null : { ...current.shown, onLeft }
 }
 
 interface PublishedMarkProps extends MarkPresence {
@@ -105,7 +106,7 @@ export function PublishedMark({ blockId, domain, phase, onLeft }: PublishedMarkP
       }}
       onClick={(e) => {
         e.stopPropagation()
-        if (phase !== 'leave') openPublish(blockId, undefined, domain)
+        if (phase !== 'leave') openShare(blockId, domain)
       }}
       onAnimationEnd={(e) => {
         if (phase === 'leave' && e.target === e.currentTarget) onLeft()

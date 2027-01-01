@@ -33,11 +33,13 @@ import {
   bodyOf,
   buttonOf,
   choose,
+  chooseEveryone,
   claimHandle,
   confirmInstance,
   dialogOf,
   envFor,
-  flowToDialog,
+  flowToEveryone,
+  openShare,
   pageStatus,
   personOf,
   publishList,
@@ -69,10 +71,10 @@ const THEMES = ['light', 'dark'] as const
 /** The page follows the identity folder every 5 seconds, and a change reaches the other computer within one more. */
 const WITHIN_A_TICK = 10_000
 
-/** From "Publish…" on a computer with no identity to the handle step: N1's set-up, the sheet's check, the instance. */
+/** From Share… on a computer with no identity to the handle step: N1's set-up, the sheet's check, the instance. */
 async function toHandle(ws: Workspace): Promise<void> {
   await toNotebook(ws.page)
-  await choose(ws.page, 'Publish…')
+  await choose(ws.page, 'Share…')
   await setUpIdentity(ws.page)
   await confirmInstance(ws.page, instance.domain)
 }
@@ -154,8 +156,8 @@ async function closeSettings(page: Page): Promise<void> {
   await expect(page.locator('.settings-pane')).toHaveCount(0)
 }
 
-/** The "Published nodes" group of Settings › Identity, and the row of the list in it. */
-const publishedGroup = (page: Page): Locator => page.getByRole('region', { name: 'Published nodes', exact: true })
+/** The "Public nodes" group of Settings › Identity, and the row of the list in it. */
+const publishedGroup = (page: Page): Locator => page.getByRole('region', { name: 'Public nodes', exact: true })
 const listRow = (page: Page): Locator => publishedGroup(page).locator('.settings-item', { hasText: 'Reading list' })
 const stateLine = (page: Page): Locator => listRow(page).locator('.settings-item-description')
 
@@ -219,7 +221,7 @@ test.describe('the publishing set-up', () => {
       await expect(titleOf(page)).toHaveText('What’s your handle?')
       await expect(dialogOf(page).getByLabel('Handle', { exact: true })).toHaveValue('ana')
       await buttonOf(page, 'Claim handle').click()
-      await expect(titleOf(page)).toHaveText('Publish “Reading list”?', { timeout: WITHIN })
+      await expect(titleOf(page)).toHaveText('Share Reading list', { timeout: WITHIN })
     } finally {
       await ws.close()
     }
@@ -228,7 +230,7 @@ test.describe('the publishing set-up', () => {
   test('2. a handle another person holds on the instance reads as taken', async () => {
     const first = await launchWith(READING_LIST, { env: envFor(instance) })
     try {
-      await flowToDialog(first, instance)
+      await flowToEveryone(first, instance)
     } finally {
       await first.close()
     }
@@ -275,13 +277,13 @@ test.describe('the publishing set-up', () => {
     const { page } = ws
     try {
       await toNotebook(page)
-      await choose(page, 'Publish…')
+      await choose(page, 'Share…')
       await setUpIdentity(page)
-      await expect(titleOf(page)).toHaveText('Where do you want to publish?', { timeout: WITHIN })
+      await expect(titleOf(page)).toHaveText('Where do you want your handle?', { timeout: WITHIN })
       await dialogOf(page).getByLabel('Instance', { exact: true }).fill(other)
       await buttonOf(page, 'Continue').click()
       await expect(refusalOf(page)).toHaveText(`${other} didn’t answer as an Aleph instance. Check the address.`, { timeout: WITHIN })
-      await expect(titleOf(page)).toHaveText('Where do you want to publish?')
+      await expect(titleOf(page)).toHaveText('Where do you want your handle?')
     } finally {
       await ws.close()
       host.close()
@@ -289,10 +291,10 @@ test.describe('the publishing set-up', () => {
     }
   })
 
-  test('5. a second computer of the same person, once approved, opens Publish straight on the dialog with the handle shown', async () => {
+  test('5. a second computer of the same person, once approved, opens Share… straight on its window with the handle shown', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     try {
-      await flowToDialog(ws, instance)
+      await flowToEveryone(ws, instance)
       await buttonOf(ws.page, 'Cancel').click()
       await expect(dialogOf(ws.page)).toHaveCount(0)
 
@@ -305,8 +307,8 @@ test.describe('the publishing set-up', () => {
           .toBe('ready')
         await closeSettings(peer.page)
         await toNotebook(peer.page)
-        await choose(peer.page, 'Publish…')
-        await expect(titleOf(peer.page)).toHaveText('Publish “Reading list”?', { timeout: WITHIN })
+        await openShare(peer.page)
+        await chooseEveryone(peer.page)
         await expect(bodyOf(peer.page)).toContainText(`Signed by this computer as Ana Lima (@ana@${instance.domain}).`, { timeout: WITHIN })
       } finally {
         await peer.close()
@@ -353,20 +355,20 @@ test.describe('the publishing set-up', () => {
     }
   })
 
-  test('7. Published nodes lists the node as Public, then Changes not published after an edit, and its title opens it', async () => {
+  test('7. Public nodes lists the node, then says readers are behind after an edit, and its title opens it', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await publishList(ws, instance)
       await openIdentity(page)
       // The handle and the instance are facts, so About holds them (backlog #2299).
-      await expect(page.getByRole('region', { name: 'Publishing', exact: true })).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Sharing', exact: true })).toHaveCount(0)
       await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'About' }).click()
-      const account = page.getByRole('region', { name: 'Publishing', exact: true })
+      const account = page.getByRole('region', { name: 'Sharing', exact: true })
       await expect(account).toContainText(`@ana@${instance.domain}`)
       await expect(account).toContainText(instance.domain)
       await openIdentity(page)
-      await expect(stateLine(page)).toHaveText('Public')
+      await expect(stateLine(page)).toHaveText('Everyone can view')
       // The title is in the type of every row's label.
       const typeOf = (words: Locator): Promise<string> => words.evaluate((el) => `${getComputedStyle(el).fontSize} ${getComputedStyle(el).lineHeight}`)
       expect(await typeOf(listRow(page).locator('.publish-node-title'))).toBe(await typeOf(page.locator('.settings-item-label', { hasText: 'Your key' })))
@@ -377,7 +379,7 @@ test.describe('the publishing set-up', () => {
       await showRow(page, present(BOOKS[3]), [LIST])
       await typeAtEnd(page, present(BOOKS[3]), ' revisited')
       await openIdentity(page)
-      await expect(stateLine(page)).toHaveText('Changes not published', { timeout: WITHIN })
+      await expect(stateLine(page)).toHaveText('Everyone can view. Readers don’t have your latest changes yet.', { timeout: WITHIN })
 
       await title.click()
       await expect(page.locator('.settings-pane')).toHaveCount(0)
@@ -387,24 +389,24 @@ test.describe('the publishing set-up', () => {
     }
   })
 
-  test('8. a published node deleted says it is still published, stays readable, is listed as in the Trash, and Unpublish… there takes it down', async () => {
+  test('8. a public node deleted says it is still public, stays readable, is listed as in the Trash, and Stop sharing… there takes it down', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await publishList(ws, instance)
       await choose(page, 'Delete block')
-      await expect(toastOf(page)).toContainText('“Reading list” is still published', { timeout: WITHIN })
-      await expect(toastOf(page).getByRole('button', { name: 'Unpublish…', exact: true })).toBeVisible()
+      await expect(toastOf(page)).toContainText('“Reading list” is still public', { timeout: WITHIN })
+      await expect(toastOf(page).getByRole('button', { name: 'Stop sharing…', exact: true })).toBeVisible()
       expect(await pageStatus(instance, LIST)).toBe(200)
 
       await openIdentity(page)
       await expect(stateLine(page)).toHaveText('In the Trash, and still public')
       await expect(listRow(page).getByRole('button', { name: 'Reading list', exact: true })).toHaveCount(0)
-      await listRow(page).getByRole('button', { name: 'Unpublish…', exact: true }).click()
-      await expect(titleOf(page)).toHaveText('Unpublish “Reading list”?', { timeout: WITHIN })
-      await expect(buttonOf(page, 'Unpublish')).toBeEnabled({ timeout: WITHIN })
-      await buttonOf(page, 'Unpublish').click()
-      await expect(toastOf(page)).toContainText('Unpublished “Reading list”', { timeout: WITHIN })
+      await listRow(page).getByRole('button', { name: 'Stop sharing…', exact: true }).click()
+      await expect(titleOf(page)).toHaveText('Stop sharing “Reading list” with everyone?', { timeout: WITHIN })
+      await expect(buttonOf(page, 'Stop sharing')).toBeEnabled({ timeout: WITHIN })
+      await buttonOf(page, 'Stop sharing').click()
+      await expect(toastOf(page)).toContainText('“Reading list” is no longer public', { timeout: WITHIN })
       await expect(publishedGroup(page)).toHaveCount(0)
       expect(await pageStatus(instance, LIST)).toBe(410)
     } finally {
@@ -412,7 +414,7 @@ test.describe('the publishing set-up', () => {
     }
   })
 
-  test('9. a mark taken out of the file while the app is closed is listed with Keep published, which writes it again', async () => {
+  test('9. a mark taken out of the file while the app is closed is listed with Keep public, which writes it again', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     try {
       await publishList(ws, instance)
@@ -423,10 +425,10 @@ test.describe('the publishing set-up', () => {
       await openIdentity(page)
       await expect(stateLine(page)).toHaveText('Still public. Its mark is gone from your notes.', { timeout: WITHIN })
       expect(await pageStatus(instance, LIST)).toBe(200)
-      await listRow(page).getByRole('button', { name: 'Keep published', exact: true }).click()
+      await listRow(page).getByRole('button', { name: 'Keep public', exact: true }).click()
       await expect.poll(() => workspaceText(ws.dir)).toContain(`:PUBLISHED: ${instance.domain}`)
-      await expect(stateLine(page)).toHaveText('Public', { timeout: WITHIN })
-      await expect(listRow(page).getByRole('button', { name: 'Keep published', exact: true })).toHaveCount(0)
+      await expect(stateLine(page)).toHaveText('Everyone can view', { timeout: WITHIN })
+      await expect(listRow(page).getByRole('button', { name: 'Keep public', exact: true })).toHaveCount(0)
     } finally {
       await ws.close()
     }

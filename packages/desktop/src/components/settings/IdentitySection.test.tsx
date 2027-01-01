@@ -42,7 +42,7 @@ describe('Settings › Identity', () => {
 
   it('with no identity, says what one is, and offers to set one up or bring one back', async () => {
     const bridge = await page(NONE_VIEW)
-    expect(screen.getByText(/Your identity is a key that signs what you publish and share/)).toBeTruthy()
+    expect(screen.getByText(/Your identity is a key that signs what you share/)).toBeTruthy()
     const setUp = screen.getByRole('button', { name: 'Set up identity' })
     expect(setUp.className).toMatch(/btn--primary/)
     expect(screen.getByRole('button', { name: 'Use a recovery sheet' })).toBeTruthy()
@@ -152,7 +152,7 @@ describe('Settings › Identity', () => {
     const dialog = screen.getByRole('alertdialog')
     expect(dialog.textContent).toContain('Remove Ana’s desktop?')
     expect(dialog.textContent).toContain(
-      'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.',
+      'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop sharing as you, and what it signs is refused. To bring that computer back later, approve it again.',
     )
     expect(called(bridge)).toEqual([])
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
@@ -177,7 +177,7 @@ describe('Settings › Identity', () => {
     await page(READY_VIEW)
     fireEvent.click(screen.getByRole('button', { name: 'Remove Bea’s laptop' }))
     expect(screen.getByRole('alertdialog').textContent).toContain(
-      'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.',
+      'It can no longer share as you, and what it signs is refused. To bring it back later, approve it again.',
     )
   })
 
@@ -188,7 +188,7 @@ describe('Settings › Identity', () => {
     expect(devices.textContent).toContain('This computer’s key before its recovery, or the computer its data was copied from · Holds your key · Mac')
     fireEvent.click(within(devices).getByRole('button', { name: 'Remove Ana’s desktop' }))
     expect(screen.getByRole('alertdialog').textContent).toContain(
-      'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.',
+      'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.',
     )
   })
 

@@ -34,7 +34,6 @@ export function ConfirmDialog({
   confirmDisabled = false,
   wide = false,
   other,
-  beside,
   cancelLabel = 'Cancel',
   cancelDisabled = false,
   focusConfirm = true,
@@ -56,8 +55,6 @@ export function ConfirmDialog({
    * delete offers Replace with… there (docs/plans/tag-deletion.md).
    */
   other?: ReactNode
-  /** A second way to go on, before the confirming button: Publish quietly, beside Publish changes. */
-  beside?: ReactNode
   /**
    * The way back's name: "Later" where the step can wait (the recovery
    * sheet's check), or null for a step with no way back but Escape (the
@@ -92,9 +89,13 @@ export function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onMouseDown={(e) => { e.stopPropagation() }}
+        onMouseDown={(e) => {
+          e.stopPropagation()
+        }}
       >
-        <div id={titleId} className="confirm-title">{title}</div>
+        <div id={titleId} className="confirm-title">
+          {title}
+        </div>
         <div className="confirm-body">{body}</div>
         <div className="confirm-actions">
           {/* The existing button primitive, both of them — this dialog has no
@@ -105,7 +106,6 @@ export function ConfirmDialog({
               {cancelLabel}
             </Button>
           )}
-          {beside}
           <Button ref={confirmRef} variant={destructive ? 'danger' : 'primary'} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </Button>

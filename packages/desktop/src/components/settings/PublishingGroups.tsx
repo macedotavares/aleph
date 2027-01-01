@@ -1,28 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PublishAccount, PublishedEntry, PublishedList } from '@aleph/shared'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
-import { publishedCalls, publishingAvailable, usePublishedView } from '../../hooks/usePublished.js'
+import { publishedCalls, usePublishedView } from '../../hooks/usePublished.js'
 import { usePublishedList } from '../../hooks/usePublishedList.js'
 import { useSaveOnLeave } from '../../hooks/useSaveOnLeave.js'
 import { failureLine as identityFailureLine } from '../../lib/identity-words.js'
 import { openPublish } from '../../lib/publish-open.js'
 import { BUTTONS, NAME_RULE, SETTINGS_WORDS, failureLine } from '../../lib/published-words.js'
+import { openShare } from '../../lib/sharing-dialogs.js'
 import { showToast } from '../../lib/toast.js'
 import { RefusalLine } from '../InstanceSetup.js'
 import { Button } from '../buttons/Button.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { SettingsEmpty, SettingsGroup, SettingsRow } from './SettingsLayout.js'
 
-// What publishing adds to Settings › Identity (docs/plans/n4-publish.md, 4.12),
-// under "Your devices" where the published layer is on. The display name shows
-// there, since sharing uses it too; "Publishing" and "Published nodes" only
-// where publishing is offered: the display name, saved when its
-// field is left; "Publishing", how to start, until something is published or
-// an account is made (the handle and instance are facts, in Settings › About,
-// backlog #2299); and "Published nodes", once a node is published, a page at a
-// time. Motion: none
-// of its own; a refused name's line fades in as publishing's refusals do, and
-// the Unpublish question takes ConfirmDialog's.
+// What sharing with everyone adds to Settings › Identity
+// (docs/plans/n4-publish.md, 4.12; docs/plans/network-2-links.md, 2a step 4),
+// under "Your devices" where the published layer is on: the display name,
+// saved when its field is left; how to start, until something is public or an
+// account is made (the handle and instance are facts, in Settings › About,
+// backlog #2299); and "Public nodes", once one is, a page at a time. A node in
+// the notes opens its Share window from here, and one that isn't has the
+// question that takes it down. Motion: none of its own; a refused name's line
+// fades in as the set-up's refusals do, and the window and the question take
+// ConfirmDialog's.
 
 /** The display name's row. The field holds a draft only while the person has typed one, else the latest card's name. */
 function NameRow({ name }: { name: string }) {
@@ -76,28 +77,29 @@ function NameRow({ name }: { name: string }) {
   )
 }
 
-/** How to start, while there is no account and nothing is published. */
+/** How to start, while there is no account and nothing is public. */
 function StartGroup({ accounts, published }: { accounts: readonly PublishAccount[]; published: number }) {
   // An instance that doesn't answer leaves no account to show, and the nodes below say what is public.
   if (accounts.length > 0 || published > 0) return null
   return (
-    <SettingsGroup title={SETTINGS_WORDS.group}>
+    <SettingsGroup title={SETTINGS_WORDS.list}>
       <SettingsEmpty>{SETTINGS_WORDS.empty}</SettingsEmpty>
     </SettingsGroup>
   )
 }
 
-async function keepPublished(root: string): Promise<void> {
+async function keepPublic(root: string): Promise<void> {
   const kept = await publishedCalls.keep(root)
   if (kept.ok) return
   const line = failureLine(kept)
   if (line !== null) showToast(line, [], { failed: true })
 }
 
-/** A published node: its title, which opens it while it is in the notes, its state, and Unpublish. */
+/** A public node: its title, which opens it while it is in the notes, its state, and its Share window, or the question that takes it down where it has none. */
 function NodeRow({ node, onOpen }: { node: PublishedEntry; onOpen: (root: string) => void }) {
   const title = node.title === '' ? 'Untitled' : node.title
   const live = node.state !== 'in-trash' && node.state !== 'gone'
+  const windowed = live && node.state !== 'unmarked'
   return (
     <SettingsRow
       label={
@@ -117,13 +119,14 @@ function NodeRow({ node, onOpen }: { node: PublishedEntry; onOpen: (root: string
       }
       description={SETTINGS_WORDS.state[node.state]}
     >
-      {node.state === 'unmarked' && <Button onClick={() => void keepPublished(node.root)}>{BUTTONS.keepPublished}</Button>}
+      {node.state === 'unmarked' && <Button onClick={() => void keepPublic(node.root)}>{BUTTONS.keepPublic}</Button>}
       <Button
         onClick={() => {
-          openPublish(node.root, 'unpublish', node.domain)
+          if (windowed) openShare(node.root, node.domain)
+          else openPublish(node.root, 'take-down', { domain: node.domain })
         }}
       >
-        {BUTTONS.unpublishAsk}
+        {windowed ? BUTTONS.share : BUTTONS.takeDownAsk}
       </Button>
     </SettingsRow>
   )
@@ -160,8 +163,8 @@ function Groups({ name, accounts, onClose }: { name: string; accounts: readonly 
       <SettingsGroup>
         <NameRow name={name} />
       </SettingsGroup>
-      {publishingAvailable() && list !== null && <StartGroup accounts={accounts} published={list.total} />}
-      {publishingAvailable() && list !== null && list.total > 0 && <NodesGroup list={list} onMore={more} onOpen={open} />}
+      {list !== null && <StartGroup accounts={accounts} published={list.total} />}
+      {list !== null && list.total > 0 && <NodesGroup list={list} onMore={more} onOpen={open} />}
     </>
   )
 }

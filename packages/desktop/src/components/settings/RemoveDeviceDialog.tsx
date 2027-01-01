@@ -14,7 +14,7 @@ import { IdentityError } from './PassphraseDialog.js'
 // again what the computer published before it is removed. N1's words stay at
 // the top, and what publishing adds goes under them, one state at a time:
 //
-//   reading   "Looking at what Old laptop published…", while the plan is read
+//   reading   "Looking at what Old laptop released…", while the plan is read
 //   plan      what matches the notes here, signed again; what changed and what
 //             isn't in this workspace, each with its choice; the name's card;
 //             an instance that doesn't answer, which makes the button "Remove anyway"
@@ -34,17 +34,17 @@ import { IdentityError } from './PassphraseDialog.js'
 // Reduced motion shortens the fades to `quick`.
 
 /** What removing a computer does. */
-const REMOVE_DEVICE = 'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.'
+const REMOVE_DEVICE = 'It can no longer share as you, and what it signs is refused. To bring it back later, approve it again.'
 /** What removing a key this computer held before its recovery does: the key may still be in use on the computer its data was copied from. */
 const REMOVE_EARLIER =
-  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.'
+  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop sharing as you, and what it signs is refused. To bring that computer back later, approve it again.'
 
 /** What removing a computer that holds the key does, and what it can't. */
 const removeHolder = (name: string): string =>
   `${name} holds your key. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
 /** What removing an earlier key that holds the key does. */
 const REMOVE_EARLIER_HOLDER =
-  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.'
+  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.'
 
 /** N1's body for `device`: by whether it is an earlier key, and whether it holds the key. */
 function removeBody(device: IdentityDevice): string {
@@ -131,8 +131,8 @@ function PlanLines({ plan, name, choice, onChoice }: { plan: ResignPlan; name: s
               line={REMOVE.changed(changed)}
               value={choice.changed}
               segments={[
-                { id: 'publish-mine', label: REMOVE.publishMine },
-                { id: 'unpublish', label: REMOVE.unpublish },
+                { id: 'publish-mine', label: REMOVE.releaseMine },
+                { id: 'unpublish', label: REMOVE.takeDown },
               ]}
               onChange={(next) => {
                 onChoice({ ...choice, changed: next })
@@ -146,7 +146,7 @@ function PlanLines({ plan, name, choice, onChoice }: { plan: ResignPlan; name: s
               value={choice.elsewhere}
               segments={[
                 { id: 'leave', label: REMOVE.leave(elsewhere) },
-                { id: 'unpublish', label: REMOVE.unpublish },
+                { id: 'unpublish', label: REMOVE.takeDown },
               ]}
               onChange={(next) => {
                 onChoice({ ...choice, elsewhere: next })

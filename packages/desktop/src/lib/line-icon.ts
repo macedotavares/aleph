@@ -15,7 +15,6 @@ export type LineIcon = { [K in keyof Icons]: 16 extends keyof Icons[K] ? K : nev
 export const INK_MIDDLE: Partial<Record<LineIcon, number>> = {
   calendar_arrow_right: 9,
   folder_arrow_right: 9,
-  globe_sync: 9,
   link: 7.5,
   link_dismiss: 9.5,
   search: 8.5,

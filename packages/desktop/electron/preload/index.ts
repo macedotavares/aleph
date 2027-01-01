@@ -17,8 +17,12 @@ import { offsetFromArgv } from '@aleph/shared/clock'
 let handOver: (() => Promise<void>) | null = null
 ipcRenderer.on('aleph:hand-over', (_e: unknown, id: number) => {
   void Promise.resolve(handOver?.())
-    .catch((err: unknown) => { console.error('[hand-over] failed:', err) })
-    .then(() => { ipcRenderer.send('aleph:handed-over', id) })
+    .catch((err: unknown) => {
+      console.error('[hand-over] failed:', err)
+    })
+    .then(() => {
+      ipcRenderer.send('aleph:handed-over', id)
+    })
 })
 
 const api = {
@@ -30,8 +34,6 @@ const api = {
   clockOffset: offsetFromArgv(process.argv),
   /** Whether identity, and with it sharing, is on in this run: the main process passes `--aleph-identity` in the window's argv where it is (`main/identity/gate.ts`). */
   identity: process.argv.includes('--aleph-identity'),
-  /** Whether this run offers publishing, apart from identity: `--aleph-publishing` in the window's argv where it does (`main/published/gate.ts`). */
-  publishing: process.argv.includes('--aleph-publishing'),
 
   /**
    * Call a data-layer channel. `channel` is validated against the handler
@@ -49,21 +51,27 @@ const api = {
     return ipcRenderer.invoke('aleph:invoke', channel, args ?? {})
   },
   /** Several calls in one round trip, each answered as `invoke` answers it, with their `upTo`. */
-  invokeMany(calls: Array<[string, Record<string, unknown>]>): Promise<{ answers: Array<{ ok: boolean; value?: unknown; error?: string }>; upTo: number | null }> {
+  invokeMany(
+    calls: Array<[string, Record<string, unknown>]>,
+  ): Promise<{ answers: Array<{ ok: boolean; value?: unknown; error?: string }>; upTo: number | null }> {
     return ipcRenderer.invoke('aleph:invoke_many', calls)
   },
   /** What the window's check found it showed wrongly (EA6). */
   reportChangeMiss: (text: string): Promise<void> => ipcRenderer.invoke('aleph:change_miss', text),
 
   /** What the page does when the main process asks for the text still waiting in it (`src/lib/hand-over.ts`). */
-  answerHandOver(callback: () => Promise<void>): void { handOver = callback },
+  answerHandOver(callback: () => Promise<void>): void {
+    handOver = callback
+  },
 
   /**
    * Hear what every write the main process makes changed, whoever made it
    * (EA6, `main/ipc/graph-changed.ts`). Returns the unsubscribe.
    */
   onGraphChanged(callback: (change: ChangeSet) => void): () => void {
-    const listener = (_e: unknown, change: ChangeSet) => { callback(change) }
+    const listener = (_e: unknown, change: ChangeSet) => {
+      callback(change)
+    }
     ipcRenderer.on('aleph:graph-changed', listener)
     return () => ipcRenderer.removeListener('aleph:graph-changed', listener)
   },
@@ -73,7 +81,9 @@ const api = {
    * `main/workspace-session.ts`). Returns the unsubscribe.
    */
   onWorkspaceReloaded(callback: (reload: { changed: string[]; headings: number; conflicts: number }) => void): () => void {
-    const listener = (_e: unknown, reload: { changed: string[]; headings: number; conflicts: number }) => { callback(reload) }
+    const listener = (_e: unknown, reload: { changed: string[]; headings: number; conflicts: number }) => {
+      callback(reload)
+    }
     ipcRenderer.on('aleph:workspace-reloaded', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-reloaded', listener)
   },
@@ -84,7 +94,9 @@ const api = {
    * unsubscribe.
    */
   onWorkspaceStatusChanged(callback: (status: unknown) => void): () => void {
-    const listener = (_e: unknown, status: unknown) => { callback(status) }
+    const listener = (_e: unknown, status: unknown) => {
+      callback(status)
+    }
     ipcRenderer.on('aleph:workspace-status-changed', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-status-changed', listener)
   },
@@ -94,7 +106,9 @@ const api = {
    * 3, `main/services/write-line.ts`). Returns the unsubscribe.
    */
   onLongWrite(callback: (progress: unknown) => void): () => void {
-    const listener = (_e: unknown, progress: unknown) => { callback(progress) }
+    const listener = (_e: unknown, progress: unknown) => {
+      callback(progress)
+    }
     ipcRenderer.on('aleph:long-write', listener)
     return () => ipcRenderer.removeListener('aleph:long-write', listener)
   },
@@ -106,7 +120,9 @@ const api = {
    * `main/workspace-session.ts`). Returns the unsubscribe.
    */
   onWorkspaceLeftOut(callback: (files: string[]) => void): () => void {
-    const listener = (_e: unknown, files: string[]) => { callback(files) }
+    const listener = (_e: unknown, files: string[]) => {
+      callback(files)
+    }
     ipcRenderer.on('aleph:workspace-left-out', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-left-out', listener)
   },
@@ -131,18 +147,24 @@ const api = {
 
   /** Tabs and windows (W1): the app menu's New Tab and Close Tab, this window's id, closing it. */
   onNewTab(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:new-tab', listener)
     return () => ipcRenderer.removeListener('aleph:new-tab', listener)
   },
   onCloseTab(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:close-tab', listener)
     return () => ipcRenderer.removeListener('aleph:close-tab', listener)
   },
   /** An aleph://id/<uuid> link opened outside the app (packages/shared/src/url-scheme.ts): the block to open. */
   onOpenBlock(callback: (blockId: string) => void): () => void {
-    const listener = (_e: unknown, blockId: string) => { callback(blockId) }
+    const listener = (_e: unknown, blockId: string) => {
+      callback(blockId)
+    }
     ipcRenderer.on('aleph:open-block', listener)
     return () => ipcRenderer.removeListener('aleph:open-block', listener)
   },
@@ -164,12 +186,16 @@ const api = {
   captureMouse: (through: boolean): Promise<void> => ipcRenderer.invoke('aleph:capture_mouse', through),
   captureKeyStatus: (): Promise<unknown> => ipcRenderer.invoke('aleph:capture_key_status'),
   onCaptureBegin(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:capture-begin', listener)
     return () => ipcRenderer.removeListener('aleph:capture-begin', listener)
   },
   onCapturePause(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:capture-pause', listener)
     return () => ipcRenderer.removeListener('aleph:capture-pause', listener)
   },
@@ -179,20 +205,23 @@ const api = {
    * the OS handles before the window sees the key. Returns the unsubscribe.
    */
   onOpenSettings(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:open-settings', listener)
     return () => ipcRenderer.removeListener('aleph:open-settings', listener)
   },
 
   /** Hear the File menu's Print and Export entries (main/menu.ts). Returns the unsubscribe. */
   onExportPage(callback: (kind: string) => void): () => void {
-    const listener = (_event: unknown, kind: string) => { callback(kind) }
+    const listener = (_event: unknown, kind: string) => {
+      callback(kind)
+    }
     ipcRenderer.on('aleph:export-page', listener)
     return () => ipcRenderer.removeListener('aleph:export-page', listener)
   },
   /** Export the node as a file the person chooses (docs/plans/document-view.md); the file's path, or null when the dialog was closed. */
-  exportDocument: (blockId: string, kind: string): Promise<{ file: string } | null> =>
-    ipcRenderer.invoke('aleph:export_document', blockId, kind),
+  exportDocument: (blockId: string, kind: string): Promise<{ file: string } | null> => ipcRenderer.invoke('aleph:export_document', blockId, kind),
   /** The system's print dialog for the page; true once printed. */
   printPage: (): Promise<boolean> => ipcRenderer.invoke('aleph:print_page'),
   holdWindowWidth: (width: number): void => void ipcRenderer.invoke('aleph:hold_window_width', width),
@@ -205,9 +234,7 @@ const api = {
    * what the main process threw.
    */
   copyRowsSync(request: unknown): unknown {
-    const reply = ipcRenderer.sendSync('aleph:copy-rows-sync', request) as
-      | { ok: true; value: unknown }
-      | { ok: false; error: string }
+    const reply = ipcRenderer.sendSync('aleph:copy-rows-sync', request) as { ok: true; value: unknown } | { ok: false; error: string }
     if (!reply.ok) throw new Error(reply.error)
     return reply.value
   },
@@ -217,30 +244,40 @@ const api = {
    * window sees the key (main/menu.ts). Returns the unsubscribe.
    */
   onSelectAll(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:select-all', listener)
     return () => ipcRenderer.removeListener('aleph:select-all', listener)
   },
 
   /** Hear the Edit menu's Paste as Clones (Shift+Cmd+V). Returns the unsubscribe. */
   onPasteAsClones(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:paste-as-clones', listener)
     return () => ipcRenderer.removeListener('aleph:paste-as-clones', listener)
   },
 
   /** Hear the View menu's Writing Mode. Returns the unsubscribe. */
   onWritingMode(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('aleph:writing-mode', listener)
     return () => ipcRenderer.removeListener('aleph:writing-mode', listener)
   },
 
   /** Tell the main process whether this window is in writing mode, and whether its page takes it: the menu's tick and grey. */
-  writingModeState: (on: boolean, takes: boolean): void => { ipcRenderer.send('aleph:writing-mode-state', on, takes) },
+  writingModeState: (on: boolean, takes: boolean): void => {
+    ipcRenderer.send('aleph:writing-mode-state', on, takes)
+  },
 
   /** Show or hide the window's three buttons (the Mac's): writing mode hides them until the pointer reaches the top edge. */
-  windowButtons: (visible: boolean): void => { ipcRenderer.send('aleph:window-buttons', visible) },
+  windowButtons: (visible: boolean): void => {
+    ipcRenderer.send('aleph:window-buttons', visible)
+  },
 
   /**
    * Run the window's own paste, as the Edit menu's Paste does: the renderer
@@ -250,40 +287,28 @@ const api = {
   triggerPaste: (): Promise<void> => ipcRenderer.invoke('aleph:trigger-paste'),
 
   getOrgPath: (): Promise<string> => ipcRenderer.invoke('aleph:get_org_path'),
-  getWorkspaceStatus: (): Promise<{ path: string | null; dir: string | null; status: string }> =>
-    ipcRenderer.invoke('aleph:get_workspace_status'),
+  getWorkspaceStatus: (): Promise<{ path: string | null; dir: string | null; status: string }> => ipcRenderer.invoke('aleph:get_workspace_status'),
   skipBaseWait: (): Promise<void> => ipcRenderer.invoke('aleph:skip_base_wait'),
-  openWorkspaceDir: (dir: string): Promise<void> =>
-    ipcRenderer.invoke('aleph:open_workspace_dir', dir),
-  createWorkspace: (dir: string): Promise<void> =>
-    ipcRenderer.invoke('aleph:create_workspace', dir),
+  openWorkspaceDir: (dir: string): Promise<void> => ipcRenderer.invoke('aleph:open_workspace_dir', dir),
+  createWorkspace: (dir: string): Promise<void> => ipcRenderer.invoke('aleph:create_workspace', dir),
   listRecentWorkspaces: (): Promise<unknown[]> => ipcRenderer.invoke('aleph:list_recent_workspaces'),
-  forgetRecentWorkspace: (path: string): Promise<void> =>
-    ipcRenderer.invoke('aleph:forget_recent_workspace', path),
-  revealWorkspace: (path: string): Promise<void> =>
-    ipcRenderer.invoke('aleph:reveal_workspace', path),
+  forgetRecentWorkspace: (path: string): Promise<void> => ipcRenderer.invoke('aleph:forget_recent_workspace', path),
+  revealWorkspace: (path: string): Promise<void> => ipcRenderer.invoke('aleph:reveal_workspace', path),
   revealStartupLog: (): Promise<void> => ipcRenderer.invoke('aleph:reveal_startup_log'),
   openUrl: (url: string): Promise<void> => ipcRenderer.invoke('aleph:open_url', url),
-  saveAsset: (name: string, bytes: ArrayBuffer): Promise<{ relPath: string; fileName: string }> =>
-    ipcRenderer.invoke('aleph:save_asset', name, bytes),
-  pickAttachments: (): Promise<Array<{ relPath: string; fileName: string }>> =>
-    ipcRenderer.invoke('aleph:pick_attachments'),
+  saveAsset: (name: string, bytes: ArrayBuffer): Promise<{ relPath: string; fileName: string }> => ipcRenderer.invoke('aleph:save_asset', name, bytes),
+  pickAttachments: (): Promise<Array<{ relPath: string; fileName: string }>> => ipcRenderer.invoke('aleph:pick_attachments'),
   pickCover: (): Promise<{ relPath: string; fileName: string } | null> => ipcRenderer.invoke('aleph:pick_cover'),
   keepCardThumb: (relPath: string, bytes: ArrayBuffer): Promise<boolean> => ipcRenderer.invoke('aleph:keep_card_thumb', relPath, bytes),
   assetStorageStats: (): Promise<unknown> => ipcRenderer.invoke('aleph:asset_storage_stats'),
   trashUnusedAssets: (names: string[]): Promise<TrashedAssets> => ipcRenderer.invoke('aleph:trash_unused_assets', names),
   revealAssets: (relPaths: string[]): Promise<void> => ipcRenderer.invoke('aleph:reveal_assets', relPaths),
-  renameAsset: (
-    relPath: string,
-    newName: string,
-  ): Promise<{ relPath: string; fileName: string; touched: Array<{ id: string; content: string }> }> =>
+  renameAsset: (relPath: string, newName: string): Promise<{ relPath: string; fileName: string; touched: Array<{ id: string; content: string }> }> =>
     ipcRenderer.invoke('aleph:rename_asset', relPath, newName),
   openAsset: (relPath: string): Promise<void> => ipcRenderer.invoke('aleph:open_asset', relPath),
   revealAsset: (relPath: string): Promise<void> => ipcRenderer.invoke('aleph:reveal_asset', relPath),
-  pickExistingWorkspace: (): Promise<string | null> =>
-    ipcRenderer.invoke('aleph:pick_existing_workspace'),
-  pickNewWorkspaceFolder: (): Promise<string | null> =>
-    ipcRenderer.invoke('aleph:pick_new_workspace_folder'),
+  pickExistingWorkspace: (): Promise<string | null> => ipcRenderer.invoke('aleph:pick_existing_workspace'),
+  pickNewWorkspaceFolder: (): Promise<string | null> => ipcRenderer.invoke('aleph:pick_new_workspace_folder'),
 
   /**
    * Hand the appearance choice to Electron, so the surfaces it draws natively
@@ -291,19 +316,19 @@ const api = {
    * offers, `system` included — that one returns control to the OS rather
    * than freezing whatever it currently reports.
    */
-  setTheme: (preference: string): Promise<void> =>
-    ipcRenderer.invoke('aleph:set_theme', preference),
+  setTheme: (preference: string): Promise<void> => ipcRenderer.invoke('aleph:set_theme', preference),
   /**
    * A switch begins (your Inbox of 2026-11-13): every other window takes the
    * theme, and this one learns the scheme to paint, Auto's resolved, and
    * whether a native material sits behind it; the native theme waits for
    * `setTheme`, as the fade starts.
    */
-  beginTheme: (preference: string): Promise<{ scheme: 'light' | 'dark'; material: boolean }> =>
-    ipcRenderer.invoke('aleph:begin_theme', preference),
+  beginTheme: (preference: string): Promise<{ scheme: 'light' | 'dark'; material: boolean }> => ipcRenderer.invoke('aleph:begin_theme', preference),
   /** The theme set in any window (W1): every window takes it at once. Returns the unsubscribe. */
   onThemeChanged(callback: (preference: string) => void): () => void {
-    const listener = (_e: unknown, preference: string) => { callback(preference) }
+    const listener = (_e: unknown, preference: string) => {
+      callback(preference)
+    }
     ipcRenderer.on('aleph:theme-changed', listener)
     return () => ipcRenderer.removeListener('aleph:theme-changed', listener)
   },
@@ -319,13 +344,14 @@ const api = {
   },
   /** The same, read again from the folder: a window's focus asks for a sync's change. */
   getWorkspaceSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_workspace_settings'),
-  setWorkspaceSettings: (patch: Record<string, unknown>): Promise<unknown> =>
-    ipcRenderer.invoke('aleph:set_workspace_settings', patch),
+  setWorkspaceSettings: (patch: Record<string, unknown>): Promise<unknown> => ipcRenderer.invoke('aleph:set_workspace_settings', patch),
   /** Renames the open workspace, and its folder with it (#1694). */
   renameWorkspace: (name: string | null): Promise<unknown> => ipcRenderer.invoke('aleph:rename_workspace', name),
   /** A change to them in any window. Returns the unsubscribe. */
   onWorkspaceSettingsChanged(callback: (settings: unknown) => void): () => void {
-    const listener = (_e: unknown, settings: unknown) => { callback(settings) }
+    const listener = (_e: unknown, settings: unknown) => {
+      callback(settings)
+    }
     ipcRenderer.on('aleph:workspace-settings-changed', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-settings-changed', listener)
   },
@@ -335,7 +361,9 @@ const api = {
   /** While keys are recorded, the app menu's do nothing in this window. */
   holdMenuKeys: (held: boolean): void => void ipcRenderer.invoke('aleph:hold_menu_keys', held),
   onKeymapChanged(callback: (keymap: Record<string, string | null>) => void): () => void {
-    const listener = (_e: unknown, keymap: Record<string, string | null>) => { callback(keymap) }
+    const listener = (_e: unknown, keymap: Record<string, string | null>) => {
+      callback(keymap)
+    }
     ipcRenderer.on('aleph:keymap-changed', listener)
     return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
   },
@@ -350,7 +378,9 @@ const api = {
   getMapSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_map_settings'),
   setMapSettings: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_map_settings', patch),
   onMapSettingsChanged(callback: (settings: unknown) => void): () => void {
-    const listener = (_e: unknown, settings: unknown) => { callback(settings) }
+    const listener = (_e: unknown, settings: unknown) => {
+      callback(settings)
+    }
     ipcRenderer.on('aleph:map-settings-changed', listener)
     return () => ipcRenderer.removeListener('aleph:map-settings-changed', listener)
   },
@@ -359,13 +389,17 @@ const api = {
   getFeatures: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_features'),
   setFeatures: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_features', patch),
   onFeaturesChanged(callback: (features: unknown) => void): () => void {
-    const listener = (_e: unknown, features: unknown) => { callback(features) }
+    const listener = (_e: unknown, features: unknown) => {
+      callback(features)
+    }
     ipcRenderer.on('aleph:features-changed', listener)
     return () => ipcRenderer.removeListener('aleph:features-changed', listener)
   },
   mapOffline: (): Promise<boolean> => ipcRenderer.invoke('aleph:map_offline'),
   onMapOffline(callback: (offline: boolean) => void): () => void {
-    const listener = (_e: unknown, offline: boolean) => { callback(offline) }
+    const listener = (_e: unknown, offline: boolean) => {
+      callback(offline)
+    }
     ipcRenderer.on('aleph:map-offline', listener)
     return () => ipcRenderer.removeListener('aleph:map-offline', listener)
   },
@@ -378,7 +412,9 @@ const api = {
   keptPagesOf: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:kept_pages_of', url),
   siteIcon: (site: string): Promise<unknown> => ipcRenderer.invoke('aleph:site_icon', site),
   onKeepPageProgress(callback: (progress: unknown) => void): () => void {
-    const listener = (_e: unknown, progress: unknown) => { callback(progress) }
+    const listener = (_e: unknown, progress: unknown) => {
+      callback(progress)
+    }
     ipcRenderer.on('aleph:keep-page-progress', listener)
     return () => ipcRenderer.removeListener('aleph:keep-page-progress', listener)
   },
@@ -392,7 +428,9 @@ const api = {
   showClaudeDesktopFile: (): Promise<unknown> => ipcRenderer.invoke('aleph:show_claude_desktop_file'),
   /** A connection's write, as a step for the window's undo. */
   onConnectionStep(callback: (step: unknown) => void): () => void {
-    const listener = (_e: unknown, step: unknown) => { callback(step) }
+    const listener = (_e: unknown, step: unknown) => {
+      callback(step)
+    }
     ipcRenderer.on('aleph:connection-step', listener)
     return () => ipcRenderer.removeListener('aleph:connection-step', listener)
   },
@@ -404,7 +442,9 @@ const api = {
   installUpdate: (): Promise<unknown> => ipcRenderer.invoke('aleph:update_install'),
   setUpdateAuto: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:update_set_auto', on),
   onUpdateState(callback: (state: UpdateState) => void): () => void {
-    const listener = (_e: unknown, state: UpdateState) => { callback(state) }
+    const listener = (_e: unknown, state: UpdateState) => {
+      callback(state)
+    }
     ipcRenderer.on('aleph:update-state', listener)
     return () => ipcRenderer.removeListener('aleph:update-state', listener)
   },
@@ -421,7 +461,8 @@ const api = {
   identitySheet: (): Promise<unknown> => ipcRenderer.invoke('identity:sheet'),
   identityChallenge: (): Promise<unknown> => ipcRenderer.invoke('identity:challenge'),
   identityConfirmSheet: (answers: string[]): Promise<unknown> => ipcRenderer.invoke('identity:confirm-sheet', answers),
-  identityRecover: (text: string, passphrase: string | null, other: boolean): Promise<unknown> => ipcRenderer.invoke('identity:recover', text, passphrase, other),
+  identityRecover: (text: string, passphrase: string | null, other: boolean): Promise<unknown> =>
+    ipcRenderer.invoke('identity:recover', text, passphrase, other),
   identityAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:ask'),
   identityCancelAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:cancel-ask'),
   identityApprove: (words: string[]): Promise<unknown> => ipcRenderer.invoke('identity:approve', words),
@@ -430,7 +471,9 @@ const api = {
   identityForgetKey: (): Promise<unknown> => ipcRenderer.invoke('identity:forget-key'),
   identitySetName: (name: string | null): Promise<unknown> => ipcRenderer.invoke('identity:set-name', name),
   onIdentityChanged(callback: () => void): () => void {
-    const listener = () => { callback() }
+    const listener = () => {
+      callback()
+    }
     ipcRenderer.on('identity:changed', listener)
     return () => ipcRenderer.removeListener('identity:changed', listener)
   },
@@ -491,23 +534,31 @@ const api = {
   sharingPresence: (nodeId: string, bytes: Uint8Array): Promise<unknown> => ipcRenderer.invoke('sharing:presence', nodeId, bytes),
   sharingLater: (nodeId: string, since: Uint8Array, rows: string[]): Promise<unknown> => ipcRenderer.invoke('sharing:later', nodeId, since, rows),
   onSharingUpdate(callback: (update: unknown) => void): () => void {
-    const listener = (_e: unknown, update: unknown) => { callback(update) }
+    const listener = (_e: unknown, update: unknown) => {
+      callback(update)
+    }
     ipcRenderer.on('sharing:update', listener)
     return () => ipcRenderer.removeListener('sharing:update', listener)
   },
   onSharingPresence(callback: (presence: unknown) => void): () => void {
-    const listener = (_e: unknown, presence: unknown) => { callback(presence) }
+    const listener = (_e: unknown, presence: unknown) => {
+      callback(presence)
+    }
     ipcRenderer.on('sharing:presence', listener)
     return () => ipcRenderer.removeListener('sharing:presence', listener)
   },
   onSharingChanged(callback: (state: unknown) => void): () => void {
-    const listener = (_e: unknown, state: unknown) => { callback(state) }
+    const listener = (_e: unknown, state: unknown) => {
+      callback(state)
+    }
     ipcRenderer.on('sharing:changed', listener)
     return () => ipcRenderer.removeListener('sharing:changed', listener)
   },
   /** An aleph://join link opened outside the app: the window offers to join. The link is a secret, so the window logs none of it. */
   onJoinLink(callback: (link: string) => void): () => void {
-    const listener = (_e: unknown, link: string) => { callback(link) }
+    const listener = (_e: unknown, link: string) => {
+      callback(link)
+    }
     ipcRenderer.on('sharing:join-link', listener)
     return () => ipcRenderer.removeListener('sharing:join-link', listener)
   },
@@ -516,8 +567,7 @@ const api = {
    * Web embeds (MD3): a site's answer and whether to ask about a link, kept
    * in the workspace's settings, each answering with them; a link's preview.
    */
-  setPreviewSite: (site: string, answer: boolean | null): Promise<unknown> =>
-    ipcRenderer.invoke('aleph:set_preview_site', site, answer),
+  setPreviewSite: (site: string, answer: boolean | null): Promise<unknown> => ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
   forgetLinkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:forget_link_preview', url),
   // The phone's copy of a card's picture (backlog #1788): made on the window's worker, written by the main process.

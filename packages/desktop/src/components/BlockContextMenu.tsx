@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { formatKeys } from '../lib/actions.js'
 import { effectiveKeys } from '../lib/keymap.js'
-import { MENU } from '../lib/published-words.js'
 import type { LineIcon } from '../lib/line-icon.js'
 import type { DeleteEntry } from '../lib/row-gestures.js'
 import { ContextMenu } from './ContextMenu.js'
@@ -33,10 +32,6 @@ type FromTheBlock =
   | 'onPickLanguage'
   | 'onBuildText'
   | 'buildTextTag'
-  | 'onPublish'
-  | 'onPublishChanges'
-  | 'onCopyPublicLink'
-  | 'onUnpublish'
 
 interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   x: number
@@ -198,15 +193,24 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
         if (!p.onEditLinkLabel) return
         add('edit-label', 'edit', 'Edit label', p.onEditLinkLabel)
         if (p.onRemoveLink) add('remove-link', 'link_dismiss', 'Remove link', p.onRemoveLink)
-        p.setFieldEntries?.forEach((e, i) => { add(`set-field-${i}`, 'mention', e.label, e.run) })
+        p.setFieldEntries?.forEach((e, i) => {
+          add(`set-field-${i}`, 'mention', e.label, e.run)
+        })
       },
       // A web link's row: its link's own, together (your Inbox of 2026-11-17).
-      (add) => { for (const item of p.linkItems ?? []) add(`link-${item.label}`, item.icon, item.label, item.onSelect) },
+      (add) => {
+        for (const item of p.linkItems ?? []) add(`link-${item.label}`, item.icon, item.label, item.onSelect)
+      },
     ),
     change: groups(
       // What the block holds.
       (add) => {
-        add('add-tag', 'tag', many(p.addTagMultiCount) ? `Add tag to ${count(p.addTagMultiCount)} nodes…` : 'Add tag', p.addTagMultiCount === 0 ? undefined : p.onAddTag)
+        add(
+          'add-tag',
+          'tag',
+          many(p.addTagMultiCount) ? `Add tag to ${count(p.addTagMultiCount)} nodes…` : 'Add tag',
+          p.addTagMultiCount === 0 ? undefined : p.onAddTag,
+        )
         add('add-field', 'text_field', many(p.addFieldMultiCount) ? `Set property on ${count(p.addFieldMultiCount)} nodes…` : 'Add property…', p.onAddField)
         add('note', 'note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote)
         add('checkbox', p.hasCheckbox ? 'square_dismiss' : 'checkbox_checked', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox)
@@ -248,18 +252,16 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       add('copy-link', 'link', 'Copy link', p.onCopyLink)
       add('share', 'people', 'Share…', p.onShare)
       add('export', 'arrow_export_ltr', 'Export…', p.onExport)
-      // Publishing (docs/plans/n4-publish.md, 4.12), after the node's own link.
-      add('publish', 'globe', MENU.publish, p.onPublish)
-      add('publish-changes', 'globe_sync', MENU.publishChanges, p.onPublishChanges)
-      add('copy-public-link', 'share', MENU.copyLink, p.onCopyPublicLink)
-      add('unpublish', 'globe_off', MENU.unpublish, p.onUnpublish)
     }),
     end: groups(
       // The surface's own.
       (add) => {
-        for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.icon, extra.label, extra.onSelect, { content: extra.content, filled: extra.filled })
+        for (const extra of p.extraItems ?? [])
+          add(`extra-${extra.label}`, extra.icon, extra.label, extra.onSelect, { content: extra.content, filled: extra.filled })
       },
-      (add) => { add('delete', p.deleteAs?.icon ?? 'delete', p.deleteAs?.label ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete }) },
+      (add) => {
+        add('delete', p.deleteAs?.icon ?? 'delete', p.deleteAs?.label ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete })
+      },
     ),
   }
 }
