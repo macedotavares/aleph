@@ -57,10 +57,10 @@ Showing 50 of 1334, most imported first.
 - `stampOf` (function) packages/shared/src/stamp.ts, 18 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
+- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 17 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 16 files
 - `IdentityView` (type) packages/shared/src/types/identity.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
-- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 16 files
 
 ## packages/look
 
@@ -154,7 +154,7 @@ Showing 25 of 158, most imported first.
 
 ## packages/api
 
-Showing 15 of 103, most imported first.
+Showing 15 of 106, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 11 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 10 files

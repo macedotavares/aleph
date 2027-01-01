@@ -13,6 +13,7 @@ import { assetAt, preload, stylesheet } from './assets.js'
 import { boxHtml, chipsHtml } from './glyph.js'
 import { html, type Html } from './html.js'
 import { inlineHtml, outwardLink, type Link } from './inline.js'
+import { nameOf, yearUnder } from './name.js'
 import { propertiesHtml } from './properties.js'
 import { marksOf, placeRows, rowHtml, type PlacedRow } from './row.js'
 import { makeTints, rowColors, tintsAt, type Tints } from './tints.js'
@@ -116,7 +117,7 @@ function headHtml(block: PublishedBlock, link: Link, tints: Tints): Html {
       ? html`<pre class="hoist-title" data-code${header}>${block.content}</pre>`
       : block.kind === QUOTE_KIND
         ? html`<blockquote class="hoist-title">${inlineHtml(block.content, link)}</blockquote>`
-        : html`<h1 class="hoist-title">${inlineHtml(block.content, link)}</h1>`
+        : html`<h1 class="hoist-title">${nameOf(block) ?? inlineHtml(block.content, link)}</h1>`
   const box = task === undefined ? '' : boxHtml(task === 'done')
   const sign = icon === undefined ? '' : html`<span class="title-icon-static"><span class="node-icon node-icon--title">${icon}</span></span>`
   return html`<div class="hoist-title-morph${marksOf(block)}">${box}${sign}${title}</div>
@@ -201,7 +202,9 @@ function foundPage({ services, domain }: Context, found: Found): PageAnswer {
   const json = `/v1/blocks/${author.author}/${encodeURIComponent(node.block.id)}`
   const path = pathOf(author.current, node.block.id)
   const more = ({ block, left }: PlacedRow) => (left.some((id) => published.has(id)) ? pathOf(author.current, block.id) : null)
-  const rows = placed.rows.map((row) => rowHtml(row, { repeated: placed.repeated, link, tints, more }))
+  const year = yearUnder(node.block)
+  const first = placed.rows[0]?.block
+  const rows = placed.rows.map((row) => rowHtml(row, { repeated: placed.repeated, link, tints, more }, year))
   const body = html`<article>
       ${headHtml(node.block, link, tints)}
       ${rows.length === 0
@@ -215,12 +218,12 @@ function foundPage({ services, domain }: Context, found: Found): PageAnswer {
       <p>${words.publishedBy(authorOf(author, domain), node.block.published_at)}</p>
       <p><a rel="alternate" type="application/json" href="${json}">${words.AS_JSON}</a></p>
     </footer>`
-  const title = titleOf(node.block.content, words.handleOf(author.current, domain))
+  const title = titleOf(nameOf(node.block) ?? node.block.content, words.handleOf(author.current, domain))
   // Every colour is known by now, since the rows are drawn.
   const sheet = tints.address()
   const head = html`${sheet === null ? '' : html`<link rel="stylesheet" href="${sheet}" />`}<link rel="alternate" type="application/json" href="${json}" />
     ${from === 0 ? '' : html`<link rel="canonical" href="${path}" />`}
-    ${previewHtml(title, domain, words.preview(node.block.note, placed.rows[0]?.block.content))}`
+    ${previewHtml(title, domain, words.preview(node.block.note, first === undefined ? undefined : (nameOf(first, year) ?? first.content)))}`
   const headers = { 'content-security-policy': POLICY, link: `<${json}>; rel="alternate"; type="application/json"` }
   return { status: 200, headers, body: documentOf(title, head, body) }
 }

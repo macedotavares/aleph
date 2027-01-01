@@ -311,6 +311,31 @@ describe('a published node', () => {
     expect(body).not.toMatch(/tint/)
   })
 
+  it('names a day, a month and a year of the Calendar in words', async () => {
+    const text = (body: string) => [...body.matchAll(/<span class="block-editor-input">([^<]*)</g)].map(([, row]) => row)
+    await publish(
+      partedBlock('y', '2026', { calendar: 'year', children: ['m'] }),
+      partedBlock('m', '2026-12 December', { calendar: 'month', children: ['d'] }),
+      partedBlock('d', '2026-12-26 Saturday', { calendar: 'day', children: ['ferry'] }),
+      partedBlock('ferry', 'Book the ferry'),
+      partedBlock('kept-days', 'Days to keep', { children: ['d'] }),
+      partedBlock('no-day', 'A day out', { calendar: 'day', children: ['ferry'] }),
+    )
+    const day = (await get('/@ana/d')).body
+    expect(day).toContain('<h1 class="hoist-title">Saturday, 26 December 2026</h1>')
+    expect(day).toContain('<title>Saturday, 26 December 2026</title>')
+    expect(day).toContain('<meta property="og:title" content="Saturday, 26 December 2026" />')
+    // Under a row of the Calendar the year is said already, and under any other it isn't.
+    const year = (await get('/@ana/y')).body
+    expect(text(year)).toEqual(['December', 'Saturday, 26 December', 'Book the ferry'])
+    expect(year).toContain('<summary aria-label="Under Saturday, 26 December">')
+    expect(year).toContain('<meta property="og:description" content="December" />')
+    const kept = (await get('/@ana/kept-days')).body
+    expect(text(kept)).toEqual(['Saturday, 26 December 2026', 'Book the ferry'])
+    expect(kept).toContain('<meta property="og:description" content="Saturday, 26 December 2026" />')
+    expect((await get('/@ana/no-day')).body).toContain('<h1 class="hoist-title">A day out</h1>')
+  })
+
   it('answers a HEAD request with no body, and its stylesheet as CSS', async () => {
     expect(await get('/@ana/shelf', { method: 'HEAD' })).toMatchObject({ status: 200, body: '' })
     const { body } = await get('/@ana/shelf')

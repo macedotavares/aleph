@@ -10,6 +10,7 @@ import { CODE_KIND, QUOTE_KIND, type PublishedBlock, type SignedBlock } from '@a
 import { boxHtml, chipsHtml, glyphHtml } from './glyph.js'
 import { html, type Html } from './html.js'
 import { inlineHtml, type Link } from './inline.js'
+import { nameOf, yearUnder, type Year } from './name.js'
 import { propertiesHtml } from './properties.js'
 import { rowColors, type Tints } from './tints.js'
 import * as words from './words.js'
@@ -90,12 +91,12 @@ export function placeRows(blocks: readonly SignedBlock[], { most, from }: { most
 }
 
 /** A row's own text in the element of its kind. */
-function textHtml(block: PublishedBlock, count: string | null, link: Link): Html {
+function textHtml(block: PublishedBlock, name: string | null, count: string | null, link: Link): Html {
   if (block.kind === CODE_KIND) {
     const header = block.code_header === undefined ? '' : html` data-header="${block.code_header}"`
     return html`<pre class="block-editor-input" data-code${header}>${block.content}</pre>`
   }
-  const text = html`${inlineHtml(block.content, link)}${count === null ? '' : html`<span class="task-count">${count}</span>`}`
+  const text = html`${name ?? inlineHtml(block.content, link)}${count === null ? '' : html`<span class="task-count">${count}</span>`}`
   return block.kind === QUOTE_KIND ? html`<blockquote class="block-editor-input">${text}</blockquote>` : html`<span class="block-editor-input">${text}</span>`
 }
 
@@ -114,9 +115,11 @@ export const marksOf = ({ task, kind }: PublishedBlock): string =>
     kind === QUOTE_KIND ? ' is-quote-block' : '',
   ].join('')
 
-export function rowHtml(placed: PlacedRow, drawing: Drawing): Html {
+/** A row and what is under it. `year` says how a month or a day names itself here. */
+export function rowHtml(placed: PlacedRow, drawing: Drawing, year: Year): Html {
   const { block, under, count } = placed
   const { repeated, link, tints } = drawing
+  const name = nameOf(block, year)
   const tint = tints.of(rowColors(block))
   /** What the bullet and the disc behind it add to their class. */
   const tinted = tint === '' ? '' : ` tag-tinted${tint}`
@@ -126,11 +129,11 @@ export function rowHtml(placed: PlacedRow, drawing: Drawing): Html {
       ? ''
       : html`<span class="node-icon node-icon--row">${icon}</span>`}
     <div class="block-title-cell${block.kind === CODE_KIND ? '' : ' is-text'}${tags.length === 0 ? '' : ' has-inline-tags'}">
-      ${textHtml(block, count, link)}${tags.length === 0 ? '' : html`<span class="block-tags-inline">${chipsHtml(block, tints)}</span>`}
+      ${textHtml(block, name, count, link)}${tags.length === 0 ? '' : html`<span class="block-tags-inline">${chipsHtml(block, tints)}</span>`}
     </div>
     ${note === undefined ? '' : html`<p class="block-note block-note--row">${note}</p>`}
   </div>`
-  const rows = under.map((child) => rowHtml(child, drawing))
+  const rows = under.map((child) => rowHtml(child, drawing, yearUnder(block)))
   const more = drawing.more(placed)
   const list =
     rows.length === 0 && more === null
@@ -142,7 +145,7 @@ export function rowHtml(placed: PlacedRow, drawing: Drawing): Html {
     properties.length === 0 && list === ''
       ? ''
       : html`<details open>
-          <summary${tinted === '' ? '' : html` class="${tinted.trim()}"`} aria-label="${words.under(words.cutText(block.content))}"></summary>
+          <summary${tinted === '' ? '' : html` class="${tinted.trim()}"`} aria-label="${words.under(name ?? words.cutText(block.content))}"></summary>
           ${propertiesHtml(properties, link)}${list}
         </details>`
   return html`<li class="outline-item">${row}${held}</li>`
