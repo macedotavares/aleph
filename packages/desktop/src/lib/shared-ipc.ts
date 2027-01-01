@@ -100,6 +100,9 @@ export interface ShareBridge {
   onJoinLink(callback: (link: string) => void): () => void
 }
 
+/** Quick capture's paste of an invitation link (#2414): the main window's Join window opens with it. False where it doesn't: sharing is off, or this is another window. */
+export const joinFromCapture = async (link: string): Promise<boolean> => (await bridgeOrNone()?.captureJoin(link)) ?? false
+
 const OFF: SharingResult<never> = { ok: false, reason: 'off' }
 
 /** The preload bridge's calls for the Share and Join windows. Outside Electron each answers as sharing off does. */
