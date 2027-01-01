@@ -140,6 +140,7 @@ function held(): string[] {
 /** The tables that hold what a row is beside its text. */
 const RECORD = [
   'placements',
+  'private_places',
   'block_tags',
   'block_properties',
   'block_property_values',
@@ -149,6 +150,7 @@ const RECORD = [
   'shared_rooms',
   'shared_stays',
   'shared_stays_ended',
+  'shared_taken_out',
   'block_names',
   'asset_widths',
 ]

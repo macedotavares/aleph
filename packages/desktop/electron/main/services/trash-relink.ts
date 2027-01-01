@@ -42,6 +42,7 @@ import { unlink } from './library-dissolve.js'
 import { keepValueFrom } from './value-removal.js'
 import { now as clockNow } from '@aleph/shared/clock'
 import { assertSharedRowReturns } from './shared-guard.js'
+import { rewriterOf } from './re-id.js'
 
 const PLUCK = { pluck: true }
 
@@ -62,24 +63,39 @@ export function restoreFromTrash(ctx: Ctx, blockId: string): RestoredFromTrash {
     kind: null,
   }
   return db.transaction((): RestoredFromTrash => {
-    const { joinedInto } = bringBack(ctx, blockId)
+    const { joinedInto, takenOut } = bringBack(ctx, blockId)
     const from = joinedInto === null ? valueFrom : null
-    if (joinedInto !== null || record === null) return { joinedInto, relinked: null, from }
-    const relinked = relink(db, blockId, node, record)
-    reconcileLibraryFiling(ctx, blockId)
+    const taken = takenOut === undefined ? {} : { takenOut }
+    if (joinedInto !== null || record === null) return { joinedInto, relinked: null, from, ...taken }
+    // A row that came back under ids of its own (./taken-out.ts): what the record names is pointed at them.
+    const live = takenOut?.root[1] ?? blockId
+    const relinked = relink(db, { blockId, live, rename: rewriterOf(new Map(takenOut?.blocks ?? [])).text }, node, record)
+    reconcileLibraryFiling(ctx, live)
     ctx.requestOrgSync()
-    return { joinedInto, relinked, from }
+    return { joinedInto, relinked, from, ...taken }
   })()
 }
 
 /**
- * The record's mentions and values pointed back at `blockId`, where each
- * reads as the delete left it. A value's plain node held what the value
+ * The block the record names, and the block it is now: another, with the texts that named it renamed, where the
+ * restore took it out of a shared node.
+ */
+interface Restored {
+  blockId: string
+  live: string
+  rename: (text: string) => string
+}
+
+/**
+ * The record's mentions and values pointed back at the block (`live`, the
+ * id a take-out gave it), where each reads as the delete left it. The
+ * receipt keeps the record as it was, for the undo, which takes the ids back
+ * first. A value's plain node held what the value
  * showed: its own label when the record keeps one, else the node's name as a
  * value names it (#1809, #1810). A value pointed back takes that label
  * again, stored empty when it is the name, as a load stores it.
  */
-function relink(db: Database, blockId: string, node: { content: string; kind: string | null }, record: TrashUnlinked): RelinkedFromTrash {
+function relink(db: Database, { blockId, live, rename }: Restored, node: { content: string; kind: string | null }, record: TrashUnlinked): RelinkedFromTrash {
   const name = nodeValueLabel(node.content, node.kind)
   const now = clockNow()
   const out: RelinkedFromTrash = {
@@ -96,9 +112,10 @@ function relink(db: Database, blockId: string, node: { content: string; kind: st
   for (const m of record.mentions) {
     const plain = textOf.get(m.blockId) as string | undefined
     // Exactly what the delete left: a row edited since stays as it is.
-    if (plain === undefined || !isLive(db, m.blockId) || plain !== unlink(m.before, blockId)) continue
-    setText.run(m.before, now, m.blockId)
-    out.mentions.push({ blockId: m.blockId, linked: m.before, plain })
+    const before = rename(m.before)
+    if (plain === undefined || !isLive(db, m.blockId) || plain !== unlink(before, live)) continue
+    setText.run(before, now, m.blockId)
+    out.mentions.push({ blockId: m.blockId, linked: before, plain })
     out.back += 1
   }
   const valuesNaming = statement(
@@ -115,7 +132,7 @@ function relink(db: Database, blockId: string, node: { content: string; kind: st
     if (ids.length === 0 || !isLive(db, v.holderId) || !unchangedPlain(db, v.plainId, text)) continue
     const label = labelFollows(shown, node.content, node.kind) ? '' : shown
     for (const valueId of ids) {
-      repoint.run(blockId, label, now, valueId)
+      repoint.run(live, label, now, valueId)
       out.values.push({ valueId, holderId: v.holderId, plainId: v.plainId })
     }
     out.back += 1

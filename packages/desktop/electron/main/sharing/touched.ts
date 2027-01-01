@@ -19,6 +19,10 @@
 // A place made, gone or moved names the shared row it stood under, and a
 // row that goes to the Trash or comes back from it names the shared rows it
 // is placed under. Those the node's translator reads (`translate.ts`).
+// A private place (docs/plans/private-rows.md) made, gone or moved names its
+// parent too, and a place given to a node that has private ones, or that node
+// back from the Trash, names their parents whoever wrote it: the node's own
+// take can be the one that brings it.
 //
 // The triggers are installed while this computer holds an open shared node,
 // and dropped with the last: a workspace that shares nothing has none.
@@ -37,6 +41,12 @@ const PLACE_MADE = 'shared_place_made'
 const PLACE_GONE = 'shared_place_gone'
 const PLACE_LEFT = 'shared_place_left'
 const PLACE_CAME = 'shared_place_came'
+const PRIVATE_MADE = 'shared_private_made'
+const PRIVATE_GONE = 'shared_private_gone'
+const PRIVATE_MOVED = 'shared_private_moved'
+/** A node that has private places has come: given a place, or brought back from the Trash. */
+const LACKED_PLACED = 'shared_lacked_placed'
+const LACKED_RESTORED = 'shared_lacked_restored'
 const ROW_TRASHED = 'shared_row_trashed'
 const ROW_RESTORED = 'shared_row_restored'
 /** The rows a node refuses while the index holds their id outside it (`refused.ts`), each with its node and the parent that lists it. */
@@ -97,6 +107,15 @@ export class Touched {
     this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PLACE_CAME} ${moved} WHEN ${underNew} ${nameNew}`)
     this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${ROW_TRASHED} AFTER INSERT ON main.trash WHEN ${unpassed} ${aboveNew}`)
     this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${ROW_RESTORED} AFTER DELETE ON main.trash WHEN ${unpassed} ${aboveOld}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PRIVATE_MADE} AFTER INSERT ON main.private_places WHEN ${underNew} ${nameNew}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PRIVATE_GONE} AFTER DELETE ON main.private_places WHEN ${underOld} ${nameOld}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${PRIVATE_MOVED} AFTER UPDATE ON main.private_places WHEN ${underNew} ${nameNew}`)
+    const lackedIn = `SELECT parent_id FROM main.private_places WHERE parent_id IN (SELECT block_id FROM main.shared_blocks) AND block_id =`
+    const lackedNew = `BEGIN INSERT OR IGNORE INTO temp.${LISTS} (id) ${lackedIn} new.block_id; SELECT ${HEARD}(); END`
+    const lackedOld = `BEGIN INSERT OR IGNORE INTO temp.${LISTS} (id) ${lackedIn} old.block_id; SELECT ${HEARD}(); END`
+    const keeps = 'EXISTS (SELECT 1 FROM main.private_places WHERE block_id ='
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${LACKED_PLACED} AFTER INSERT ON main.placements WHEN ${keeps} new.block_id) ${lackedNew}`)
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${LACKED_RESTORED} AFTER DELETE ON main.trash WHEN ${keeps} old.block_id) ${lackedOld}`)
   }
 
   /** The rows `node` refuses, by the parent that lists them, in place of the ones named before. */
@@ -154,6 +173,11 @@ export class Touched {
     this.db.exec(`DROP TRIGGER IF EXISTS temp.${PLACE_CAME}`)
     this.db.exec(`DROP TRIGGER IF EXISTS temp.${ROW_TRASHED}`)
     this.db.exec(`DROP TRIGGER IF EXISTS temp.${ROW_RESTORED}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${PRIVATE_MADE}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${PRIVATE_GONE}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${PRIVATE_MOVED}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${LACKED_PLACED}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${LACKED_RESTORED}`)
     this.db.exec(`DROP TRIGGER IF EXISTS temp.${REFUSED_FREED}`)
     this.db.exec(`DROP TABLE IF EXISTS temp.${REFUSED}`)
     this.db.exec(`DROP TABLE IF EXISTS temp.${LISTS}`)

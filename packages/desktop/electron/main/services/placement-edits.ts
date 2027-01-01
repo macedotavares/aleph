@@ -3,7 +3,7 @@
 // (docs/plans/split-placements.md, seam 10).
 
 import { randomUUID } from 'node:crypto'
-import { FAVORITES_BLOCK_ID, LAST_POSITION, LIBRARY_BLOCK_ID, type MovedPlacement, type Placement, now as clockNow } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LAST_POSITION, LIBRARY_BLOCK_ID, type MovedPlacement, type Placement, type TakenOut, now as clockNow } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { AppError, toPlacement, type Ctx } from './context.js'
 import { requireRow, rawGet } from './sql-rows.js'
@@ -20,6 +20,7 @@ import { standsBelow } from './node-places.js'
 import { assertSharedPlaceGoes, assertSharedPlaceMade, assertSharedPlaceMoves } from './shared-guard.js'
 import { settleSharedAt } from '../org-sync/shared-blocks.js'
 import { unwrapEmptied } from './clones.js'
+import { moveTakesOut, takeBack as takeBackRows, takeOut, type TakeOutPlan } from './taken-out.js'
 import { statement } from '../db/statements.js'
 
 // --- placement CRUD --------------------------------------------------------
@@ -264,6 +265,29 @@ export function movePlacement(
    * does what its step recorded, or an outline edit whose own op turns it.
    */
   wrapper?: 'keep',
+  /**
+   * An undo's move back of a row a take-out gave new ids (`placementId` is
+   * its new place): the take-out is taken back first, and the old place
+   * moves (docs/plans/moved-out-row.md, section 6.4).
+   */
+  takeBack?: TakenOut,
+): MovedPlacement {
+  // A take-out, or a take-back, and the move are one write, whoever calls.
+  if (!ctx.db.inTransaction) {
+    return ctx.db.transaction(() =>
+      movePlacement(ctx, placementId, requestedParentId, requestedPosition, undoingPromotion, restoringLibrary, wrapper, takeBack),
+    )()
+  }
+  if (takeBack !== undefined) takeBackRows(ctx, takeBack)
+  return moveOf(ctx, takeBack?.place[0] ?? placementId, { requestedParentId, requestedPosition }, { undoingPromotion, restoringLibrary, wrapper })
+}
+
+/** `movePlacement` once any take-back is done. */
+function moveOf(
+  ctx: Ctx,
+  placementId: string,
+  { requestedParentId, requestedPosition }: { requestedParentId: string | null; requestedPosition: string },
+  { undoingPromotion, restoringLibrary, wrapper }: { undoingPromotion: boolean; restoringLibrary: boolean; wrapper: 'keep' | undefined },
 ): MovedPlacement {
   // Both ends matter: dragging a definition OUT of a Fields container
   // unbinds it, dragging one IN binds it, and reordering inside one changes
@@ -283,6 +307,8 @@ export function movePlacement(
   const { newParentId, newPosition } = moveTarget(ctx, before, { requestedParentId, requestedPosition, restoringLibrary })
   // A shared node's rows stay where they are, and no row moves into one (./shared-guard.ts).
   assertSharedPlaceMoves(ctx, before.block_id, before.parent_id, newParentId)
+  // A row that leaves its shared node takes ids of its own once the move is written (./taken-out.ts).
+  const plan = moveTakesOut(ctx.db, placementId, before.block_id, newParentId)
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)
@@ -318,7 +344,14 @@ export function movePlacement(
 
   ctx.requestOrgSync()
 
-  return moved
+  return takingOut(ctx, plan, moved)
+}
+
+/** The move, with its row taken out of its shared node under ids of its own when it left one, as its place answers then. */
+function takingOut(ctx: Ctx, plan: TakeOutPlan | null, moved: MovedPlacement): MovedPlacement {
+  if (plan === null) return moved
+  const takenOut = takeOut(ctx, plan, moved.unwrapped ?? null)
+  return { ...readPlacement(ctx, takenOut.place[1]), takenOut }
 }
 
 /** The move, with the wrapper it left, when the row was its last row, turned back into a clone of its node (unless asked to `keep` it). */

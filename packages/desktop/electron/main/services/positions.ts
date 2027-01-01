@@ -12,15 +12,22 @@ import { generateKeyBetween, type NewRowOpts } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { AppError } from './context.js'
 
+// Every key below is read past the private places too (`private_places`, docs/plans/private-rows.md): they share the
+// key space of `placements`, so "before the private row" and "after it" are different places. Each table answers from
+// its own index.
+
 function siblingCount(db: Database, parentId: string): number {
   return statement(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', { pluck: true }).get(parentId) as number
 }
 
 /** A key after every sibling under `parentId`. */
 export function positionAfterLast(db: Database, parentId: string): string {
-  const last = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ?', { pluck: true }).get(
-    parentId,
-  ) as string | null
+  const last = statement(
+    db,
+    'SELECT MAX(position) FROM (SELECT MAX(position) AS position FROM placements WHERE parent_id = @parent ' +
+      'UNION ALL SELECT MAX(position) FROM private_places WHERE parent_id = @parent)',
+    { pluck: true },
+  ).get({ parent: parentId }) as string | null
   try {
     return generateKeyBetween(last, null)
   } catch {
@@ -32,8 +39,12 @@ export function positionAfterLast(db: Database, parentId: string): string {
 
 /** A key before every sibling under `parentId`. */
 export function positionBeforeFirst(db: Database, parentId: string): string {
-  const first = statement(db, 'SELECT MIN(position) FROM placements WHERE parent_id = ?', { pluck: true })
-    .get(parentId) as string | null
+  const first = statement(
+    db,
+    'SELECT MIN(position) FROM (SELECT MIN(position) AS position FROM placements WHERE parent_id = @parent ' +
+      'UNION ALL SELECT MIN(position) FROM private_places WHERE parent_id = @parent)',
+    { pluck: true },
+  ).get({ parent: parentId }) as string | null
   try {
     return generateKeyBetween(null, first)
   } catch {
@@ -48,10 +59,12 @@ export function positionBeforeFirst(db: Database, parentId: string): string {
  * doesn't hold (backlog #1945). After the last row when none follows.
  */
 function positionAfter(db: Database, parentId: string, after: string): string {
-  const next = statement(db, 'SELECT MIN(position) FROM placements WHERE parent_id = ? AND position > ?', { pluck: true }).get(
-    parentId,
-    after,
-  ) as string | null
+  const next = statement(
+    db,
+    'SELECT MIN(position) FROM (SELECT MIN(position) AS position FROM placements WHERE parent_id = @parent AND position > @after ' +
+      'UNION ALL SELECT MIN(position) FROM private_places WHERE parent_id = @parent AND position > @after)',
+    { pluck: true },
+  ).get({ parent: parentId, after }) as string | null
   try {
     return generateKeyBetween(after, next)
   } catch {
@@ -65,10 +78,12 @@ function positionAfter(db: Database, parentId: string, after: string): string {
  * index holds: the mirror of `positionAfter` (backlog #1945). Before the first row when none precedes.
  */
 function positionBefore(db: Database, parentId: string, before: string): string {
-  const prev = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ? AND position < ?', { pluck: true }).get(
-    parentId,
-    before,
-  ) as string | null
+  const prev = statement(
+    db,
+    'SELECT MAX(position) FROM (SELECT MAX(position) AS position FROM placements WHERE parent_id = @parent AND position < @before ' +
+      'UNION ALL SELECT MAX(position) FROM private_places WHERE parent_id = @parent AND position < @before)',
+    { pluck: true },
+  ).get({ parent: parentId, before }) as string | null
   try {
     return generateKeyBetween(prev, before)
   } catch {

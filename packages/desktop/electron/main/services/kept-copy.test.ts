@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID, joinFolder, readUnlinked, readValueFrom, sharedFile, splitText, unlinkedColumn, valueFromColumn } from '@aleph/org'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { type SharedRoom } from '../db/shared-rows.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -121,7 +121,7 @@ function tablesNaming(ids: readonly string[]): string[] {
  */
 function baseRows(ids: readonly string[] = []): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {}
-  for (const table of [...OWNED.map(([t]) => t), 'trash', 'block_links', 'shared_nodes', 'shared_rooms', 'shared_blocks']) {
+  for (const table of [...OWNED.map(([t]) => t), 'trash', 'block_links', 'shared_nodes', 'shared_rooms', 'shared_blocks', 'private_places']) {
     const rows = db.prepare(`SELECT * FROM "${table}"`).raw().all() as unknown[][]
     out[table] = rows
       .filter((row) => !ids.some((id) => JSON.stringify(row).includes(id)))
@@ -263,19 +263,18 @@ describe('keepCopySteps', () => {
     const valueFrom = valueFromColumn({ holderId: FERRY, fieldId: price, key: null })
     db.prepare('UPDATE trash SET unlinked = ?, value_from = ? WHERE block_id = ?').run(unlinked, valueFrom, MAP)
     keep()
-    const details = db.prepare('SELECT unlinked, value_from FROM trash WHERE block_id = ?').get(MAP) as { unlinked: string; value_from: string }
+    const details = db.prepare('SELECT unlinked, value_from FROM trash WHERE block_id = ?').get(idOf(MAP)) as { unlinked: string; value_from: string }
     expect(readUnlinked(details.unlinked)).toEqual({
       mentions: [{ blockId: idOf(BAGS), before: `Pack the bags before [[id:${idOf(FERRY)}][Book the ferry]]` }],
       values: [],
     })
     expect(readValueFrom(details.value_from)).toEqual({ holderId: idOf(FERRY), fieldId: price, key: null })
-    const back = db.prepare('SELECT block_id FROM trash').pluck().all() as string[]
-    expect(back.length).toBe(1)
-    const row = present(back[0])
-    // A row a member sent to the Trash left the node with its id (D44 of docs/plans/shared-node.md): its place stays under the copy's row.
-    expect(row).toBe(MAP)
-    restoreBlock(ctx, row)
-    expect(getChildren(ctx, idOf(FERRY)).map(({ block }) => [block.id, block.content])).toEqual([[row, 'The harbour map']])
+    // A row she sent to the Trash from the node is still the node's row, which the others hold under its old id, so it
+    // takes a copy id with the node's rows (docs/plans/moved-out-row.md, decision 15).
+    expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([idOf(MAP)])
+    expect(tablesNaming([MAP])).toEqual([])
+    restoreBlock(ctx, idOf(MAP))
+    expect(getChildren(ctx, idOf(FERRY)).map(({ block }) => [block.id, block.content])).toEqual([[idOf(MAP), 'The harbour map']])
   })
 
   it('points a trail of hers that ends at a row of the node at the copy’s row', () => {
@@ -286,7 +285,11 @@ describe('keepCopySteps', () => {
 
   it('derives every id of the copy, so another computer makes the same one, and none is an id of the shared node’s', () => {
     pinBlock(ctx, TRIP)
+    // The row she sends to the Trash has a field, so its field row and its value's block go to the Trash with it.
+    asSharing(db, () => addPropertyValue(ctx, { id: fieldRowId(MAP, price), blockId: MAP, propertyId: price }, '5 euros', null))
     trashBlock(ctx, MAP)
+    const trashed = db.prepare('SELECT block_id FROM trash ORDER BY 1').pluck().all() as string[]
+    expect(trashed.length).toBe(2)
     updateBlock(ctx, NOTES, `Notes on [[id:${FERRY}][Book the ferry]]`, null)
     const own = (blocks: readonly string[]): string[] =>
       db
@@ -297,7 +300,7 @@ describe('keepCopySteps', () => {
         )
         .pluck()
         .all({ b: JSON.stringify(blocks) }) as string[]
-    const old = sharedOf(TRIP)
+    const old = [...sharedOf(TRIP), ...trashed]
     const before = own(old)
     /** The rows the copy leaves, made from this same start and rolled back, as a second computer of Bea's makes them. */
     const made = (): Record<string, unknown[]> => {
@@ -318,9 +321,11 @@ describe('keepCopySteps', () => {
     expect(made()).toEqual(first)
     keep()
     const after = own(old.map(idOf))
-    // Every place, field row and value comes back but the node's home under the Shared node.
+    // Every place, field row and value comes back but the node's home under the Shared node, the Trash's rows' too.
     expect(after.length).toBe(before.length - 1)
     expect(after.filter((id) => before.includes(id))).toEqual([])
+    expect(db.prepare('SELECT block_id FROM trash ORDER BY 1').pluck().all()).toEqual(trashed.map(idOf).sort())
+    expect(tablesNaming(old)).toEqual([])
   })
 
   it('points a link between two rows inside the node inside the copy', () => {
@@ -373,6 +378,35 @@ describe('keepCopySteps', () => {
     expect(contentOf(NOTES)).toBe(`Notes on [[id:${idOf(FERRY)}][Book the ferry]]`)
     expect(placesOf(idOf(TRIP))).toEqual([HOLIDAYS])
     expect(tablesNaming(old)).toEqual([])
+  })
+
+  it('with the copy’s rows arrived already, drops a row she sent to the Trash from the node whose copy came with them', () => {
+    trashBlock(ctx, MAP)
+    const old = sharedOf(TRIP)
+    arriveCopy([...old, MAP])
+    // Its Trash entry, as the other computer wrote it under the copy's id.
+    const entry = db.prepare('SELECT * FROM trash WHERE block_id = ?').get(MAP) as Row
+    const columns = Object.keys(entry)
+    db.prepare(`INSERT INTO trash (${columns.join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`).run({ ...entry, block_id: idOf(MAP) })
+    const arrived = db.prepare('SELECT id, content, rowid FROM blocks WHERE id = ?').get(idOf(MAP))
+    const count = db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number
+    keep(false)
+    expect(db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()).toBe(count - old.length - 1)
+    expect(db.prepare('SELECT id, content, rowid FROM blocks WHERE id = ?').get(idOf(MAP))).toEqual(arrived)
+    expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([idOf(MAP)])
+    expect(tablesNaming([...old, MAP])).toEqual([])
+  })
+
+  it('with the copy’s rows arrived already, makes a row she sent to the Trash from the node under its copy’s id where its copy did not come', () => {
+    trashBlock(ctx, MAP)
+    const old = sharedOf(TRIP)
+    arriveCopy(old)
+    keep(false)
+    expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([idOf(MAP)])
+    expect(contentOf(idOf(MAP))).toBe('The harbour map')
+    expect(tablesNaming([...old, MAP])).toEqual([])
+    restoreBlock(ctx, idOf(MAP))
+    expect(getChildren(ctx, idOf(FERRY)).map(({ block }) => block.id)).toEqual([idOf(MAP)])
   })
 
   it('rolls the whole write back when its check fails', () => {

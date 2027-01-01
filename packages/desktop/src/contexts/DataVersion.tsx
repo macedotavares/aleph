@@ -1443,7 +1443,7 @@ export function DataVersionProvider({
     for (const [key, rows] of changed) {
       const was = partial.get(key)
       if (was === undefined) {
-        landed.set(key, placedAgain(heldWhole(rows)))
+        landed.set(key, placedAgain(heldWhole(rows, (shownRows.current.get(key) ?? aheads.current.get(key)?.held)?.privates)))
         continue
       }
       const fit = fitEdit(was, rows)

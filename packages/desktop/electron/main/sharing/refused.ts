@@ -60,10 +60,12 @@ export function heldOutside(db: Database, node: string, id: string): boolean {
 /**
  * A line to a node of this person's own, just placed in a shared node's list, files that node in the Library, as a
  * second place made by hand does: its home is then never the place in the shared node (backlog #2392). Another shared
- * node has a home of its own.
+ * node has a home of its own, and a node this person doesn't have (`private_places`) has nothing to file: a row that
+ * mentions it would have asked for its place in the Library.
  */
 export function fileLines(ctx: Ctx, blocks: Iterable<string>): void {
-  for (const id of blocks) if (sharedNodeOf(ctx.db, id) === null) reconcileLibraryFiling(ctx, id)
+  const held = statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?')
+  for (const id of blocks) if (held.get(id) !== undefined && sharedNodeOf(ctx.db, id) === null) reconcileLibraryFiling(ctx, id)
 }
 
 /**
