@@ -3,11 +3,12 @@
 //
 // In Tana: the home node's ⋯ menu › Export workspace as JSON › Tana
 // Intermediate Format 2.1. The same menu's Tana JSON is the only export that
-// says when each node was made; name it with --dates to keep that.
+// says what each search looks for and when each node was made; name it with
+// --full to keep both.
 //
 //   pnpm import:tana <export.tif.json>… --new <folder>          into a new workspace
 //   pnpm import:tana <export.tif.json>… --workspace <folder>    into one you have, under one node of its Notebook
-//     --dates <tana.json>   when each node was made, from Tana's full JSON export
+//     --full <tana.json>    the searches and when each node was made, from Tana's full JSON export
 //     --media               saves the pictures and films in the workspace's assets/
 //     --dry-run             says what it would do, and writes nothing
 //
@@ -18,7 +19,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, resolve } from 'node:path'
-import { mediaAddresses, readTanaDates, type TanaSource } from '@aleph/import'
+import { mediaAddresses, readTanaFull, type TanaSource } from '@aleph/import'
 import { hostTimeZone, type ImportNoteKind } from '@aleph/shared'
 import { fetchMedia } from '../electron/main/import-media.js'
 import { emptyWorkspace, importTanaInto, type ImportResult } from '../electron/main/import-workspace.js'
@@ -27,7 +28,9 @@ import { holdsHome } from '../electron/main/workspace-folder.js'
 import { homeTimeZone } from '../electron/main/workspace-settings.js'
 
 const NOTES: Record<ImportNoteKind, string> = {
-  search: 'searches came as plain nodes that say so: the export leaves out what each looks for',
+  search: 'searches came as plain nodes that say so (only Tana’s full JSON, with --full, says what each looks for)',
+  'search-part': 'searches came without a condition Aleph can’t ask; the note on each names it',
+  'search-group': 'searches hold an All or Any inside another: they run, but their Search panel doesn’t show it, and a change made there drops it',
   section: 'sections came as plain nodes',
   chat: 'chats came as nodes, one for each message',
   'media-linked': 'pictures and films still link to Tana’s servers (--media saves them)',
@@ -50,12 +53,12 @@ interface Args {
   exports: string[]
   folder: string
   isNew: boolean
-  dates: string | null
+  full: string | null
   media: boolean
   dryRun: boolean
 }
 
-const USAGE = 'pnpm import:tana <export.tif.json>… (--new <folder> | --workspace <folder>) [--dates <tana.json>] [--media] [--dry-run]'
+const USAGE = 'pnpm import:tana <export.tif.json>… (--new <folder> | --workspace <folder>) [--full <tana.json>] [--media] [--dry-run]'
 
 function readArgs(argv: readonly string[]): Args {
   const valued = new Map<string, string>()
@@ -63,7 +66,7 @@ function readArgs(argv: readonly string[]): Args {
   const switches = new Set<string>()
   for (let i = 0; i < argv.length; i++) {
     const word = argv[i] ?? ''
-    if (['--new', '--workspace', '--dates'].includes(word)) valued.set(word, argv[++i] ?? '')
+    if (['--new', '--workspace', '--full'].includes(word)) valued.set(word, argv[++i] ?? '')
     else if (['--media', '--dry-run'].includes(word)) switches.add(word)
     else if (word.startsWith('--')) throw new Error(`${word} is no option of this.\n${USAGE}`)
     else exports.push(expand(word))
@@ -71,12 +74,12 @@ function readArgs(argv: readonly string[]): Args {
   const fresh = valued.get('--new') ?? ''
   const own = valued.get('--workspace') ?? ''
   if (exports.length === 0 || (fresh === '') === (own === '')) throw new Error(USAGE)
-  const dates = valued.get('--dates')
+  const full = valued.get('--full')
   return {
     exports,
     folder: expand(fresh === '' ? own : fresh),
     isNew: fresh !== '',
-    dates: dates === undefined ? null : expand(dates),
+    full: full === undefined ? null : expand(full),
     media: switches.has('--media'),
     dryRun: switches.has('--dry-run'),
   }
@@ -125,7 +128,7 @@ async function main(): Promise<void> {
   const sources = args.exports.map(readSource)
   const options = {
     asHome: isNew,
-    dates: args.dates === null ? new Map<string, number>() : readTanaDates(basename(args.dates), readFileSync(args.dates, 'utf8')),
+    ...(args.full === null ? {} : { full: readTanaFull(basename(args.full), readFileSync(args.full, 'utf8')) }),
   }
   const addresses = args.media ? mediaAddresses(sources) : []
   // The whole import, before a byte is written or fetched.

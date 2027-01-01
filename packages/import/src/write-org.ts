@@ -38,6 +38,8 @@ import {
 } from '@aleph/shared'
 import { isPlace } from './templates.js'
 
+const SEARCH_KIND = 'search'
+
 type Child = ImportedRow | ImportedPlace
 
 /** A text the heading's line would read as a box or as tags, kept as text. */
@@ -82,7 +84,8 @@ class OrgLines {
       [
         ['ID', row.id],
         ['CREATED', row.created === null ? null : formatOrgTimestamp(row.created, this.zone)],
-        ['KIND', row.code === null ? null : CODE_KIND],
+        ['KIND', row.code !== null ? CODE_KIND : row.query !== null ? SEARCH_KIND : null],
+        ['QUERY', row.query === null ? null : JSON.stringify(row.query)],
         ['TEMPLATE_TAG', row.template?.tag ?? null],
         ['TEMPLATE_SOURCE', row.template?.source ?? null],
         ['TEMPLATE_DELETED', links(row.declined)],
@@ -141,7 +144,7 @@ class OrgLines {
     this.note(field.note)
     if (field.pickTag !== null) {
       this.heading(level + 1, '', [
-        ['KIND', 'search'],
+        ['KIND', SEARCH_KIND],
         ['QUERY', JSON.stringify({ filter: { kind: 'tag', op: 'has-any', tags: [field.pickTag] } })],
       ])
     }

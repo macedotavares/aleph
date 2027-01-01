@@ -34,7 +34,7 @@ export interface ImportResult {
   nodes: number
 }
 
-export type TanaIntoOptions = Pick<TanaImportOptions, 'asHome' | 'dates' | 'media'>
+export type TanaIntoOptions = Pick<TanaImportOptions, 'asHome' | 'full' | 'media'>
 
 /** The files of a workspace with nothing in it yet. */
 export function emptyWorkspace(zone: string): Files {
@@ -81,7 +81,7 @@ function checkWhole(before: Files, files: Files, made: readonly string[]): void 
 
 /** A row that is one link and nothing else, which a load may turn into a place of the node it links. */
 function isLoneLink(row: ImportedRow): boolean {
-  const bare = row.note === '' && row.task === null && row.tags.length + row.fields.length + row.children.length === 0
+  const bare = row.note === '' && row.task === null && row.query === null && row.tags.length + row.fields.length + row.children.length === 0
   return bare && parseSolePlacementHeading(row.text) !== null
 }
 
@@ -123,7 +123,7 @@ function readTarget(ctx: Ctx): ImportTarget {
   const inContainer = (id: string, kind: string): Array<{ id: string; text: string; kind: string | null }> =>
     childrenOf(id).flatMap((c) => (c.kind === kind ? childrenOf(c.id) : []))
   const template = (rows: ReturnType<typeof childrenOf>): ImportTemplateRow[] =>
-    rows.map(({ id, text, kind }) => ({ id, text, plain: kind === null, children: template(childrenOf(id)) }))
+    rows.map(({ id, text, kind }) => ({ id, text, copy: kind === null ? 'plain' : kind === 'search' ? 'search' : null, children: template(childrenOf(id)) }))
   return {
     tags: new Map(
       childrenOf(TAGS_BLOCK_ID).map(({ id, text }) => [

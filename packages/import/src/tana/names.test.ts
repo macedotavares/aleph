@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { namePieces, orgText, plainText, readMarkup, webPiece, type NameLinks } from './names.js'
 
 const days: string[] = []
@@ -10,6 +10,14 @@ const links: NameLinks = {
   },
 }
 const org = (name: string): string => orgText(readMarkup(name), links)
+
+// A day's label names its year in any other year.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00Z') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('a name in Tana’s markup', () => {
   it('keeps each mark as Org’s', () => {

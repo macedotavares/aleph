@@ -4,6 +4,7 @@
 // and the main process writes it into a workspace's files.
 
 import type { PrimitiveType, TaskState, ValuesMode } from './block.js'
+import type { SearchQuery } from './search.js'
 
 /** One more place of a node that stands somewhere else, or a value that names a node. */
 export interface ImportedPlace {
@@ -27,6 +28,8 @@ export interface ImportedRow {
   note: string
   task: TaskState | null
   code: { source: string; language: string | null } | null
+  /** What a search node looks for; null for any other row. */
+  query: SearchQuery | null
   tags: string[]
   fields: ImportedValues[]
   children: Array<ImportedRow | ImportedPlace>
@@ -80,6 +83,8 @@ export interface ImportNote {
 
 export type ImportNoteKind =
   | 'search'
+  | 'search-part'
+  | 'search-group'
   | 'section'
   | 'chat'
   | 'media-linked'
@@ -114,8 +119,8 @@ export interface ImportedWorkspace {
 export interface ImportTemplateRow {
   id: string
   text: string
-  /** Whether a plain row of the same text is its copy; code, or a node that stands elsewhere, is only ever declined. */
-  plain: boolean
+  /** What a row of the same text must be to be its copy; code, or a node that stands elsewhere, is only ever declined. */
+  copy: 'plain' | 'search' | null
   children: ImportTemplateRow[]
 }
 

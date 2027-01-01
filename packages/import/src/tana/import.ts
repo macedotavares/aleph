@@ -15,6 +15,7 @@ import { ImportNotes } from '../notes.js'
 import { settleTemplates } from '../templates.js'
 import { CalendarRows } from './calendar.js'
 import type { TifNode } from './format.js'
+import type { TanaCondition, TanaFull } from './full.js'
 import { decodeEntities } from './names.js'
 import { TanaGraph, type Declared, type TanaSource } from './graph.js'
 import { Labels } from './labels.js'
@@ -30,8 +31,8 @@ export interface TanaImportOptions {
   target: ImportTarget
   /** Whether Tana's home becomes the Notebook, as in a new workspace; otherwise one row of the Notebook holds the import. */
   asHome: boolean
-  /** When each node was made, by Tana's id (`readTanaDates`). */
-  dates?: ReadonlyMap<string, number>
+  /** What Tana's full export says beside this one (`readTanaFull`). */
+  full?: TanaFull
   /** Where each of Tana's files was saved, by its address (`mediaAddresses`). */
   media?: ReadonlyMap<string, string>
 }
@@ -39,6 +40,7 @@ export interface TanaImportOptions {
 type Child = ImportedRow | ImportedPlace
 
 const HOLDER_NAME = 'Tana'
+const NOTHING_MORE: TanaFull = { dates: new Map(), searches: new Map() }
 
 class TanaImport implements TanaReading {
   readonly graph: TanaGraph
@@ -52,12 +54,13 @@ class TanaImport implements TanaReading {
     sources: readonly TanaSource[],
     private readonly options: TanaImportOptions,
   ) {
-    const { zone, target, dates = new Map<string, number>(), media = new Map<string, string>() } = options
+    const { zone, target, full = NOTHING_MORE, media = new Map<string, string>() } = options
     this.graph = new TanaGraph(sources, options.idOf)
     this.labels = new Labels(this.graph, zone)
     this.schema = new Schema(this.graph, this.labels, this.notes, target)
     this.calendar = new CalendarRows(this.schema, this.labels, this.notes, zone)
-    this.outline = new Outline(this, this.calendar, { zone, dates, media, containers: this.containers() })
+    this.outline = new Outline(this, this.calendar, { zone, full, media, containers: this.containers(), whole: this.whole() })
+    for (const conditions of full.searches.values()) this.nameConditions(conditions)
   }
 
   run(): ImportedWorkspace {
@@ -100,6 +103,23 @@ class TanaImport implements TanaReading {
       }
     }
     return out
+  }
+
+  /** The workspace's id, when everything imported is in it. */
+  private whole(): string | null {
+    const [only, ...more] = this.graph.contents
+    return this.options.asHome && more.length === 0 ? this.idOf(only?.workspace) : null
+  }
+
+  /** A node a search names keeps a row of its own, as one a text names does. */
+  private nameConditions(conditions: readonly TanaCondition[]): void {
+    for (const { id, values } of conditions) {
+      for (const file of this.graph.contents.keys()) {
+        const target = this.graph.target(id, file)
+        if (target !== null) this.graph.named.add(target.blockId)
+      }
+      this.nameConditions(values ?? [])
+    }
   }
 
   private idOf(node: TifNode | undefined): string | null {

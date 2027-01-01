@@ -81,7 +81,7 @@ export interface TifContents {
   additionalRoots?: TifNode[]
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** What an export holds, or an error that says in plain words why it can't be read. */
 export function readTif(name: string, text: string): TifContents {
@@ -93,7 +93,7 @@ export function readTif(name: string, text: string): TifContents {
   }
   if (isObject(json) && Array.isArray(json['docs'])) {
     throw new Error(
-      `${name} is Tana's own full JSON. Export the workspace again and pick Tana Intermediate Format 2.1; this file can come beside it, for the dates.`,
+      `${name} is Tana's own full JSON. Export the workspace again and pick Tana Intermediate Format 2.1; this file can come beside it, for the searches and the dates.`,
     )
   }
   if (!isObject(json) || json['version'] !== TIF_VERSION) {
@@ -103,24 +103,6 @@ export function readTif(name: string, text: string): TifContents {
   const contents = json['contents']
   if (!isObject(contents)) throw new Error(`${name} has no contents.`)
   return contents
-}
-
-/** When each node was made, by Tana's id, from its full JSON export: the one thing about a node the 2.1 format leaves out. */
-export function readTanaDates(name: string, text: string): Map<string, number> {
-  let json: unknown
-  try {
-    json = JSON.parse(text.replace(/^\uFEFF/u, ''))
-  } catch {
-    throw new Error(`${name} isn't a JSON file.`)
-  }
-  if (!isObject(json) || !Array.isArray(json['docs'])) throw new Error(`${name} isn't Tana's full JSON export (Tana JSON).`)
-  const made = new Map<string, number>()
-  for (const doc of json['docs'] as unknown[]) {
-    if (!isObject(doc) || typeof doc['id'] !== 'string' || !isObject(doc['props'])) continue
-    const at = doc['props']['created']
-    if (typeof at === 'number' && Number.isFinite(at) && at > 0) made.set(doc['id'], at)
-  }
-  return made
 }
 
 /** A field value that is a text and no node: null for a node. */

@@ -4,13 +4,19 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId } from '@aleph/shared'
-import type { TanaSource } from '@aleph/import'
+import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, present } from '@aleph/shared'
+import { readTanaFull, type TanaSource } from '@aleph/import'
+import { joinFolder } from '@aleph/org'
+import { fullJson } from '../../../import/src/fixtures/full-json.js'
+import { openMemoryDatabase } from './db/index.js'
 import { emptyWorkspace, importTanaInto, type ImportResult } from './import-workspace.js'
+import { loadWorkspace } from './org-sync/load.js'
 import { render, same, withIndex, type Files } from './outside-write.js'
 import type { Ctx } from './services/context.js'
 import { createBlock } from './services/block-edits.js'
 import { createPropertyDefinition } from './services/property-definitions.js'
+import { executeSearchQuery } from './services/search.js'
+import { getSearchQuery } from './services/search-queries.js'
 import { addTag } from './services/tag-edits.js'
 import { addTagProperty } from './services/tag-schema.js'
 
@@ -128,7 +134,7 @@ describe('a Tana export in a new workspace', () => {
     const made = Date.UTC(2024, 2, 5, 9)
     const { files } = importTanaInto(emptyWorkspace(ZONE), [source({ library: { children: [{ id: 'old', name: 'Old oar' }] } })], {
       asHome: true,
-      dates: new Map([['old', made]]),
+      full: { dates: new Map([['old', made]]), searches: new Map() },
     })
     expect(files.org.get('library/2024-03.org')).toContain('* Old oar\n')
   })
@@ -136,6 +142,82 @@ describe('a Tana export in a new workspace', () => {
   it('refuses a file of another format and changes nothing', () => {
     expect(() => importTanaInto(emptyWorkspace(ZONE), [{ name: 'a.json', text: '{"docs":[]}', key: 'a' }], { asHome: true })).toThrow(
       /pick Tana Intermediate Format 2\.1/u,
+    )
+  })
+})
+
+describe('a Tana search, with Tana’s full JSON', () => {
+  const field = (id: string, name: string, dataType?: string) => ({ id, type: 'fieldDefinition', name, ...(dataType === undefined ? {} : { dataType }) })
+  const boat = (id: string, name: string, done: boolean, children: object[] = []) => ({ id, name, isDone: done, tags: [{ id: 'boat' }], children })
+  const value = (id: string, ...values: unknown[]) => ({ type: 'field', field: { id }, values })
+  const search = (id: string, name: string) => ({ id, name, type: 'search' })
+  const tif = source({
+    workspace: {
+      id: 'home',
+      children: [
+        {
+          id: 'harbour',
+          name: 'Harbour',
+          children: [
+            search('inHarbour', 'Here'),
+            boat('dory', 'Dory', false, [value('len', '4'), value('state', 'Afloat'), value('due', '2026-10-13')]),
+            boat('skiff', 'Skiff', true, [value('len', '6'), value('state', 'Sunk'), value('crew', { isRef: true, id: 'ada' })]),
+          ],
+        },
+        boat('punt', 'Punt', false, [value('len', '9')]),
+        { id: 'ada', name: 'Ada', children: [search('hers', 'Her boats'), { id: 'oars', name: 'Her oars' }] },
+        ...['open', 'long', 'stated', 'either', 'unstated'].map((id) => search(id, id)),
+      ],
+    },
+    schema: {
+      children: [
+        { id: 'boat', type: 'supertag', name: 'Boat' },
+        field('len', 'Length', 'number'),
+        field('due', 'Due', 'date'),
+        field('crew', 'Crew'),
+        { ...field('state', 'State', 'options'), inlineNodes: { a: { id: 'afloat', name: 'Afloat' }, b: { id: 'sunk', name: 'Sunk' } } },
+      ],
+    },
+  })
+  const full = readTanaFull(
+    'tana.json',
+    fullJson([], {
+      inHarbour: ['PARENTS DESCENDANTS', { ref: 'boat' }],
+      hers: [{ key: 'crew', of: ['PARENT'] }],
+      open: [{ ref: 'boat' }, 'NOT DONE'],
+      long: [{ key: 'GT', of: [{ key: 'len', of: ['5'] }] }],
+      stated: [{ key: 'state', of: [{ ref: 'afloat' }, { ref: 'sunk' }] }],
+      either: [{ ref: 'boat' }, { key: 'OR', of: ['DONE', { key: 'due', of: [{ date: '2026-10' }] }] }],
+      unstated: [{ ref: 'boat' }, { key: 'state', of: ['Not Set'] }],
+    }),
+  )
+
+  it('finds here what it looked for there', async () => {
+    const { files } = importTanaInto(emptyWorkspace(ZONE), [tif], { asHome: true, full })
+    const db = openMemoryDatabase()
+    try {
+      loadWorkspace(db, joinFolder(files.org).text)
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const found = async (name: string): Promise<string[]> => {
+        const id = idOf(ctx, name)
+        return (await executeSearchQuery(ctx, id, present(getSearchQuery(ctx, id)))).map((r) => r.block.content).sort()
+      }
+      expect(await found('Here')).toEqual(['Dory', 'Skiff'])
+      expect(await found('Her boats')).toEqual(['Skiff'])
+      expect(await found('open')).toEqual(['Dory', 'Punt'])
+      expect(await found('long')).toEqual(['Punt', 'Skiff'])
+      expect(await found('stated')).toEqual(['Dory', 'Skiff'])
+      expect(await found('either')).toEqual(['Dory', 'Skiff'])
+      expect(await found('unstated')).toEqual(['Punt'])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('keeps its conditions in the file, where a save leaves them', () => {
+    const { files } = importTanaInto(emptyWorkspace(ZONE), [tif], { asHome: true, full })
+    expect(files.org.get('home.org')).toContain(
+      ':QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["boat"]},{"kind":"not","child":{"kind":"task","state":"done"}}]}}',
     )
   })
 })

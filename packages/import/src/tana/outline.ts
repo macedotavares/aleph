@@ -2,14 +2,17 @@
 // under them. A node is written once, where it first stands, and every other
 // place of it is a place of the same node.
 
-import { formatOrgDate, formatOrgLink, present, type ImportedPlace, type ImportedRow, type ImportedValues } from '@aleph/shared'
+import { formatOrgDate, formatOrgLink, present, type ImportedPlace, type ImportedRow, type ImportedValues, type SearchQuery } from '@aleph/shared'
 import type { ImportNotes } from '../notes.js'
 import type { CalendarRows } from './calendar.js'
 import { readJournalDate, readTanaDate, type TanaDate } from './dates.js'
 import { isReference, literalOf, type TifNode, type TifReference, type TifValue } from './format.js'
 import type { Declared, TanaGraph } from './graph.js'
+import { holdsInnerGroup } from './flat-query.js'
+import type { TanaFull } from './full.js'
 import type { Labels } from './labels.js'
 import { decodeEntities, namePieces, oneLine, orgText, webPiece, writeWeb, type NameLinks } from './names.js'
+import { readQuery, type Named } from './queries.js'
 import { fieldsOf, hasContent, type FieldPlan, type Schema } from './schema.js'
 
 type Child = ImportedRow | ImportedPlace
@@ -24,8 +27,10 @@ export interface TanaReading {
 
 export interface OutlineOptions {
   zone: string
-  /** When a node was made, by Tana's id. */
-  dates: ReadonlyMap<string, number>
+  /** What Tana's full export says beside this one. */
+  full: TanaFull
+  /** The Aleph id of a workspace that is the whole import, which a search limited to it isn't limited by. */
+  whole: string | null
   /** Where a file of Tana's was saved in the workspace, by its address. */
   media: ReadonlyMap<string, string>
   /** The words for a container of the export that is no node here, by its Aleph id. */
@@ -39,6 +44,7 @@ const blankRow = (id: string, text: string): ImportedRow => ({
   note: '',
   task: null,
   code: null,
+  query: null,
   tags: [],
   fields: [],
   children: [],
@@ -78,14 +84,16 @@ export class Outline {
     const id = d.blockId
     this.homed.add(id)
     this.place(id, parentId)
+    const search = node.type === 'search' ? this.search(d) : null
     const made: ImportedRow = {
       ...blankRow(id, this.text(d)),
-      created: node.id === undefined ? null : (this.options.dates.get(node.id) ?? null),
-      note: this.noteOf(node),
+      created: node.id === undefined ? null : (this.options.full.dates.get(node.id) ?? null),
+      note: [node.description === undefined ? '' : decodeEntities(node.description), search?.note ?? ''].filter((t) => t !== '').join('\n'),
       task: node.isDone === undefined ? null : node.isDone ? 'done' : 'todo',
       tags: this.schema.tagNames(node, file),
       fields: this.fields(node, file, id),
     }
+    if (search !== null) made.query = search.query
     if (node.type === 'codeBlock') made.code = this.code(node, file)
     made.children = [...this.children(node, file, id), ...this.transcripts(d)]
     this.noteLosses(node, file)
@@ -214,13 +222,39 @@ export class Outline {
     return orgText([webPiece(url, label === url ? '' : label, [])], this.links(file))
   }
 
-  private noteOf(node: TifNode): string {
-    const lines = node.description === undefined || node.description === '' ? [] : [decodeEntities(node.description)]
-    if (node.type === 'search') {
+  /** What a search looks for, and what its note says: the conditions it came without, or, with none of them, that it was a search. */
+  private search({ node, file }: Declared): { query: SearchQuery | null; note: string } {
+    const label = this.labels.of(node, file)
+    const conditions = this.options.full.searches.get(node.id ?? '') ?? []
+    const { filter, missing } = readQuery(conditions, {
+      zone: this.options.zone,
+      named: (id) => this.named(id, file),
+      day: (iso) => this.calendar.link(iso).id,
+    })
+    const words = missing.join('; ')
+    if (filter === null) {
+      this.notes.add('search', label)
       const found = (node.children ?? []).filter((c) => this.graph.of(c) === null).length
-      lines.push(found === 0 ? 'A search in Tana.' : `A search in Tana. It listed ${String(found)} ${found === 1 ? 'node' : 'nodes'}.`)
+      const listed = found === 0 ? '' : ` It listed ${String(found)} ${found === 1 ? 'node' : 'nodes'}.`
+      return { query: null, note: `A search in Tana.${listed}${words === '' ? '' : ` It looked for: ${words}.`}` }
     }
-    return lines.join('\n')
+    if (holdsInnerGroup(filter)) this.notes.add('search-group', label)
+    if (words === '') return { query: { filter }, note: '' }
+    this.notes.add('search-part', `${label} (${words})`)
+    return { query: { filter }, note: `In Tana this search also asked for: ${words}.` }
+  }
+
+  /** What a search's condition names, or null for what this export has no node for. */
+  private named(id: string, file: number): Named | null {
+    const tag = this.schema.tag(id, file)
+    if (tag !== null) return { kind: 'tag', tag: tag.name }
+    const field = this.schema.field(id, file)
+    if (field !== null) return { kind: 'field', field }
+    const target = this.graph.target(id, file)
+    if (target === null) return null
+    if (target.blockId === this.options.whole) return { kind: 'everything' }
+    const resolved = this.resolve(id, file)
+    return resolved.kind === 'text' ? null : { kind: 'node', id: resolved.id, label: resolved.label, date: target.node.date ?? null }
   }
 
   private code(node: TifNode, file: number): ImportedRow['code'] {
@@ -232,7 +266,6 @@ export class Outline {
 
   private noteLosses(node: TifNode, file: number): void {
     const label = this.labels.of(node, file)
-    if (node.type === 'search') this.notes.add('search', label)
     if (node.isSection === true) this.notes.add('section', label)
     if ((node.childrenOmitted ?? 0) > 0) this.notes.add('left-out', label, node.childrenOmitted)
   }

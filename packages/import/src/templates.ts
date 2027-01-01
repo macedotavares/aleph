@@ -9,11 +9,12 @@ type Child = ImportedRow | ImportedPlace
 
 export const isPlace = (child: Child): child is ImportedPlace => 'place' in child
 
+/** What a row is to a Template: a copy is of its source's kind. */
+const kindOf = (row: ImportedRow): ImportTemplateRow['copy'] => (row.code !== null ? null : row.query === null ? 'plain' : 'search')
+
 function templateRows(children: readonly Child[]): ImportTemplateRow[] {
   return children.map((c) =>
-    isPlace(c)
-      ? { id: c.place, text: c.label, plain: false, children: [] }
-      : { id: c.id, text: c.text, plain: c.code === null, children: templateRows(c.children) },
+    isPlace(c) ? { id: c.place, text: c.label, copy: null, children: [] } : { id: c.id, text: c.text, copy: kindOf(c), children: templateRows(c.children) },
   )
 }
 
@@ -51,9 +52,12 @@ class TemplateMatcher {
   /** Marks the row that is each Template row's copy, by its text; the others are declined, and what is under them with them. */
   private match(children: readonly Child[], rows: readonly ImportTemplateRow[], tag: string, declined: ImportedPlace[]): void {
     for (const row of rows) {
-      // A row with no text seeds nothing.
-      if (row.plain && row.text === '') continue
-      const copy = !row.plain ? undefined : children.find((c): c is ImportedRow => !isPlace(c) && c.template === null && c.code === null && c.text === row.text)
+      // A row with no text seeds nothing, unless it is a search.
+      if (row.copy === 'plain' && row.text === '') continue
+      const copy =
+        row.copy === null
+          ? undefined
+          : children.find((c): c is ImportedRow => !isPlace(c) && c.template === null && kindOf(c) === row.copy && c.text === row.text)
       if (copy === undefined) {
         declined.push({ place: row.id, label: row.text })
         continue

@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { present, type ImportedPlace, type ImportedRow, type ImportedWorkspace, type ImportTarget } from '@aleph/shared'
+import { readTanaFull } from './full.js'
 import { importTana, mediaAddresses, type TanaImportOptions } from './import.js'
-import { readTanaDates, TIF_VERSION, type TifContents } from './format.js'
+import { TIF_VERSION, type TifContents } from './format.js'
 
 const idOf = (key: string): string => createHash('sha1').update(key).digest('hex').slice(0, 12)
 const id = (tana: string): string => idOf(`tana:${tana}`)
@@ -206,7 +207,7 @@ describe('a tag’s Template', () => {
 describe('an import into a workspace that has tags and properties', () => {
   const target: ImportTarget = {
     tags: new Map([
-      ['project', { id: 'own-project', extends: [], fieldIds: ['own-budget'], template: [{ id: 'own-row', text: 'Goals', plain: true, children: [] }] }],
+      ['project', { id: 'own-project', extends: [], fieldIds: ['own-budget'], template: [{ id: 'own-row', text: 'Goals', copy: 'plain', children: [] }] }],
     ]),
     fields: [
       { id: 'own-budget', name: 'Budget', type: 'number', mode: 'freeform', multi: false, options: [] },
@@ -248,7 +249,7 @@ describe('an import into a workspace that has tags and properties', () => {
 
 describe('what comes beside the export', () => {
   it('dates come from Tana’s full JSON', () => {
-    const dates = readTanaDates(
+    const full = readTanaFull(
       'b.json',
       JSON.stringify({
         docs: [
@@ -266,7 +267,7 @@ describe('what comes beside the export', () => {
           ],
         },
       },
-      { dates },
+      { full },
     )
     expect(ws.rows).toMatchObject([{ created: 1_700_000_000_000 }, { created: null }])
   })

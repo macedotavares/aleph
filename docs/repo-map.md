@@ -26,12 +26,12 @@ Showing 50 of 1172, most imported first.
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 36 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 36 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 33 files
+- `SearchQuery` (interface) packages/shared/src/types/search.ts, 31 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 30 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 29 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 29 files
-- `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 28 files

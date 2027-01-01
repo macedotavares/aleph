@@ -42,6 +42,12 @@ export class CalendarRows {
     return day
   }
 
+  /** A day as a link names it, there from now on. */
+  link(iso: string): { id: string; label: string } {
+    this.day(iso)
+    return dayTarget(iso)
+  }
+
   /** The day a journal part stands for or starts on, there to be linked; null for any other node, and for a period with a row of its own. */
   dayOf(d: Declared): { id: string; label: string } | null {
     const at = this.dateOf(d)
