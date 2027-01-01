@@ -10,12 +10,16 @@
 // nothing more. It names the grant that held for the member, and counts until
 // they are removed or leave: a change of role asks for no new one.
 //
-// A member's Aleph signs one when the node is open here, the room's log is
-// whole (`LiveNode.caughtUp`) and the roster doesn't count this person as
-// having accepted: after they say yes to a node they were named in, and after
-// a request to join by a link was granted. A node this person hasn't answered
-// for, and one they declined, is on no computer of theirs, so nothing is
-// signed for it (`inbox-reader.ts`). With the accept goes the person's own
+// A member's Aleph signs one only for the stay it holds by its person's word
+// (docs/plans/accepted-stay.md, section 6.1): the node is open here, the room's
+// log is whole (`LiveNode.caughtUp`), the stay the log names last is the one
+// this computer holds (`LiveNode.place` is `holds`), and the roster doesn't
+// count this person as having accepted. A computer comes to hold a stay only
+// by their word: a yes to a node they were named in, a join by a link, or an
+// accept of theirs said on another computer. So a computer that was away
+// through a removal and a new share signs nothing for the new one. A node this
+// person hasn't answered for, and one they declined, is on no computer of
+// theirs either (`inbox-reader.ts`). With the accept goes the person's own
 // card, where they may write and the node holds none of theirs: their
 // instance may have had no card to give the owner.
 
@@ -42,7 +46,7 @@ export function waitsFor(node: LiveNode, person: PublicKeyHex): boolean {
 export async function sayAccepted(node: LiveNode): Promise<void> {
   await node.enqueue(async () => {
     const { state, host } = node
-    if (!node.caughtUp || state.stage !== 'open' || node.closed) return
+    if (!node.caughtUp || node.place !== 'holds' || state.stage !== 'open' || node.closed) return
     const mine = node.roster()?.members.find((member) => member.person === host.actor.person)
     if (mine === undefined || mine.accepted || state.pending.some((control) => 'accept' in control)) return
     state.pending.push(await host.actor.accept({ room: state.room, grant: mine.seq, at: host.clock() }))

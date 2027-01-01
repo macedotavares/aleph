@@ -693,5 +693,130 @@ describe('a node someone else shared, which ends for the person while two of the
     expect((await desktop.service.state()).ended).toEqual(told)
     expect(twice(desktop, [TRIP, FERRY, PACK, MAPS].map(id))).toEqual({ texts: [2, 2, 2, 2], places: 0 })
     expect(under(desktop, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
+    // Back online, the relay still lets the desktop into the second stay, since it hasn't heard the leave: the room it
+    // followed with no document of it was forgotten with that stay, so nothing of the node goes live there again.
+    desktop.online()
+    await new Promise((done) => setTimeout(done, 3000))
+    expect(desktop.service.peek(TRIP)).toBeNull()
+    expect(sharedLeft(desktop)).toBe(0)
+    expect(text(desktop, TRIP)).toBeUndefined()
+    expect((await desktop.service.state()).ended).toEqual(told)
+  }, 120_000)
+
+  /**
+   * Bea takes Ana out and shares the node with her again by a new link, which the desktop joins while the laptop is
+   * away from the relay and the folder's sync is held back (docs/plans/accepted-stay.md, cases 2 and 3). The second
+   * stay, once the relay holds Ana's accept of it.
+   */
+  async function rejoinedOnDesktop({ desktop, laptop, b }: Awaited<ReturnType<typeof joinedOnBoth>>): Promise<number> {
+    present(sync).up = false
+    laptop.offline()
+    expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+    await until('the desktop ended the first stay', () => desktop.service.peek(TRIP) === null && sharedLeft(desktop) === 0)
+    const invited = await b.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+    await until('the desktop holds the node again', () => desktop.service.peek(TRIP)?.state.stage === 'open' && text(desktop, FERRY) === 'Book the ferry')
+    const ana2 = () =>
+      present(b.service.peek(TRIP))
+        .roster()
+        ?.members.find((one) => one.person === ana.key)
+    await until('the relay holds Ana’s accept of the second stay', () => ana2()?.accepted === true)
+    return present(ana2()).seq
+  }
+
+  const stayOn = (one: Computer): unknown => ctxOf(one).db.prepare('SELECT stay FROM shared_rooms WHERE node_id = ?').pluck().get(TRIP)
+
+  /** The laptop carried on in the stay `stay` in the document it had: no notice, no copy of its own, and `copies` copies of the first stay in all. */
+  async function carriedOn(laptop: Computer, node: unknown, stay: number, room: string, copies: number): Promise<void> {
+    await until('the laptop holds the second stay on a whole log', () => stayOn(laptop) === stay && laptop.service.peek(TRIP)?.caughtUp === true, 30_000)
+    expect(laptop.service.peek(TRIP)).toBe(node)
+    expect(laptop.service.peek(TRIP)?.state.stage).toBe('open')
+    expect((await laptop.service.state()).ended).toEqual([])
+    expect(
+      twice(
+        laptop,
+        [TRIP, FERRY, PACK, MAPS].map((old) => copyIdOf(room, 1, old)),
+      ).texts[0],
+    ).toBe(1 + copies)
+    expect(
+      ctxOf(laptop)
+        .db.prepare('SELECT count(*) FROM blocks WHERE id = ?')
+        .pluck()
+        .get(copyIdOf(room, stay, TRIP)),
+    ).toBe(0)
+  }
+
+  // Case 2a: the desktop's log reaches the laptop before the relay does.
+  it('accepted again on one while the other was away, carries on in the other: its log first, the relay after', async () => {
+    const both = await joinedOnBoth()
+    const { laptop, room } = both
+    const node = laptop.service.peek(TRIP)
+    const stay = await rejoinedOnDesktop(both)
+    present(sync).up = true
+    await until('the desktop’s log moved the laptop’s stay', () => stayOn(laptop) === stay, 30_000)
+    expect(laptop.service.peek(TRIP)).toBe(node)
+    laptop.online()
+    await carriedOn(laptop, node, stay, room, 1)
+  }, 120_000)
+
+  // Case 2b: the relay reaches the laptop first, with the accept the desktop signed.
+  it('accepted again on one while the other was away, carries on in the other: the relay first, its log after', async () => {
+    const both = await joinedOnBoth()
+    const { desktop, laptop, room } = both
+    const node = laptop.service.peek(TRIP)
+    const stay = await rejoinedOnDesktop(both)
+    laptop.online()
+    await carriedOn(laptop, node, stay, room, 0)
+    present(sync).up = true
+    await until('the laptop holds the desktop’s copy', () => text(laptop, copyIdOf(room, 1, TRIP)) === 'Trip plan', 30_000)
+    await carriedOn(laptop, node, stay, room, 1)
+    expect(desktop.service.peek(TRIP)?.state.stage).toBe('open')
+  }, 120_000)
+
+  // Case 3: the desktop kept no copy, so neither does the laptop.
+  it('accepted again on one that kept no copy while the other was away, leaves no copy on either', async () => {
+    const both = await joinedOnBoth()
+    const { desktop, laptop, room } = both
+    const place = ctxOf(desktop).db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id != ?').pluck().get(TRIP, SHARED_BLOCK_ID) as string
+    asWindow(1, () => HANDLERS['remove_placement']?.(ctxOf(desktop), { placementId: place }))
+    await until('the laptop places it nowhere either', () => JSON.stringify(parents(laptop, TRIP)) === JSON.stringify([SHARED_BLOCK_ID]))
+    const node = laptop.service.peek(TRIP)
+    const stay = await rejoinedOnDesktop(both)
+    present(sync).up = true
+    laptop.online()
+    await carriedOn(laptop, node, stay, room, 0)
+    await new Promise((done) => setTimeout(done, 6000))
+    for (const one of [desktop, laptop]) expect(text(one, copyIdOf(room, 1, TRIP))).toBeUndefined()
+  }, 120_000)
+
+  // The last-writer case: the laptop's mark of the first stay reaches the desktop after it accepted the second.
+  it('ended on both, accepted again on one: the other’s late mark of the first stay ends nothing there, and the other follows the second', async () => {
+    const { desktop, laptop, b, room } = await joinedOnBoth()
+    present(sync).up = false
+    expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+    for (const one of [desktop, laptop])
+      await until('each made the first copy', () => text(one, copyIdOf(room, 1, TRIP)) === 'Trip plan' && sharedLeft(one) === 0)
+    const invited = await b.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+    await until('the desktop holds the node again', () => desktop.service.peek(TRIP)?.state.stage === 'open' && text(desktop, FERRY) === 'Book the ferry')
+    const node = desktop.service.peek(TRIP)
+    const stay = stayOn(desktop)
+    expect(stay).toBeGreaterThan(1)
+    present(sync).up = true
+    await until('the laptop follows the second stay', () => laptop.service.peek(TRIP)?.state.stage === 'open' && stayOn(laptop) === stay, 30_000)
+    await new Promise((done) => setTimeout(done, 6000))
+    expect(desktop.service.peek(TRIP)).toBe(node)
+    expect(stayOn(desktop)).toBe(stay)
+    for (const one of [desktop, laptop]) {
+      expect(
+        twice(
+          one,
+          [TRIP, FERRY, PACK, MAPS].map((old) => copyIdOf(room, 1, old)),
+        ),
+      ).toEqual({ texts: [2, 2, 2, 2], places: 0 })
+      expect((await one.service.state()).ended).toMatchObject([{ node: TRIP, copy: copyIdOf(room, 1, TRIP) }])
+    }
   }, 120_000)
 })

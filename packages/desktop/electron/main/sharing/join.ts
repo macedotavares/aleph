@@ -35,12 +35,13 @@
 // does, and `landJoin` finds the rows in the index, which the files gave it.
 // A relay that refuses, because this person is no member of that room, first
 // hands over the grants that named them and what ended their time in it, which
-// are kept as they pass their check: with the refusal, the node ends here and
-// its copy takes the ids the grants name (`endings.ts`, docs/plans/kept-copy.md).
-// A refusal with no ending signed is asked again at the next welcome and no
-// sooner. A node the index marks `ended` is never followed here: its copy is
-// made from the room and the stay its row holds (`endings.ts`,
-// docs/plans/accepted-stay.md, R5).
+// are kept as they pass their check: with the refusal, the node ends here when
+// they end the stay the room's row holds, and its copy takes that stay's ids
+// (`endings.ts`, docs/plans/accepted-stay.md, R5). A refusal with no such ending
+// signed is asked again at the next welcome and no sooner. A node the index
+// marks `ended` is never followed here: its copy is made from the room and the
+// stay its row holds. A room whose row left the index meanwhile, with its stay
+// ended, is forgotten when its open arrives.
 //
 // A node shared with this person by name is followed the same way once they
 // accept it (`arrival.ts`): the invitation in their inbox names the room, its
@@ -75,7 +76,7 @@ import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { controlOf } from './envelope.js'
-import { endsLast } from './kept-copy-id.js'
+import { endedSince } from './kept-copy-id.js'
 import { INVITATION_MS } from './node-duties.js'
 import { isEnded } from './manifest.js'
 import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
@@ -107,6 +108,8 @@ export interface JoinsHost {
    * ended their time in it, each checked (`endings.ts`).
    */
   ended: (node: string, room: PublicKeyHex, controls: HeardControl[]) => void
+  /** The stay of `node` this computer holds in `room`, from the room's row in the index; null where it holds none there. */
+  held: (node: string, room: PublicKeyHex) => number | null
   /** The room an invitation named gave no node: its relay refused it, or its first document is another node's or another owner's. */
   refused: (room: PublicKeyHex) => void
 }
@@ -284,8 +287,17 @@ export class Joins {
     return check.purpose === 'room-open' ? this.opened(room, relay, event.control as RoomOpen, found) : null
   }
 
-  /** The open of a room this computer asked to join, or followed found: the node made live, unless the open misfits. */
+  /**
+   * The open of a room this computer asked to join, or followed found: the node made live, unless the open misfits. A
+   * room found from the index's row, which the index no longer holds the node in, is forgotten: the stay that row held
+   * ended since, with its copy made (docs/plans/accepted-stay.md, R5), and a relay that still lets this computer in,
+   * before it heard a leave another computer of the person's still owes it, makes nothing live in that stay.
+   */
   private opened(room: PublicKeyHex, relay: string, open: RoomOpen, found: Found | undefined): LiveNode | null {
+    if (found !== undefined && found.owner === undefined && this.host.held(found.node, room) === null) {
+      this.forget(room)
+      return null
+    }
     const wrong = found === undefined ? null : misfit(found, open)
     if (wrong !== null) return this.giveUp(room, found, wrong)
     return this.make(room, relay, open, found)
@@ -293,9 +305,10 @@ export class Joins {
 
   /**
    * The relay refused `room`. One an invitation named gives no node: the owner took this person out since, or the
-   * room is elsewhere. A found node's files name a room that is no longer this person's once the relay handed over
-   * a removal or a leave of theirs before the refusal, and no grant of a later number after it (`endsLast`): the
-   * node ends here, with the grants heard. A refusal with nothing signed ends nothing.
+   * room is elsewhere. A found node ends the stay its room's row holds once the relay handed over, before the refusal,
+   * a removal of theirs numbered above that stay or a leave of theirs naming its grant or a later one (`endedSince`,
+   * docs/plans/accepted-stay.md, R5): the node ends here, with the grants heard. An old removal replayed alone, a
+   * refusal with nothing signed, and a room the index holds no stay in end nothing.
    */
   private refused(room: PublicKeyHex | undefined, code: string): null {
     if (code !== 'not-allowed' || room === undefined) return null
@@ -304,8 +317,8 @@ export class Joins {
     if (found === undefined || found.owner !== undefined) return null
     const { heard } = found
     found.heard = []
-    // Only a last turn that ends their stay ends the node: an old removal the relay hands over with a later grant ends nothing.
-    if (!endsLast(heard, this.host.person, (control) => controlOf(control, room, []).ok)) return null
+    const held = this.host.held(found.node, room)
+    if (held === null || !endedSince(heard, this.host.person, held, (control) => controlOf(control, room, []).ok)) return null
     this.forget(room)
     this.host.ended(found.node, room, heard)
     return null
@@ -461,6 +474,16 @@ export function lostRows(db: Database, state: NodeState, person: PublicKeyHex): 
 const makesRows = (db: Database, node: string, again: boolean): boolean => !holdsBlock(db, node) || (again && isStub(db, node))
 
 /**
+ * Whether `node` lands now: one still joining in a stay that runs, since the relay may hold documents back
+ * (docs/plans/accepted-stay.md, R2), or one whose rows the index lost (`again`). Never after a landing was refused, nor
+ * while its document doesn't hold the node yet.
+ */
+function landsNow(node: LiveNode, again: boolean): boolean {
+  if (node.landRefused || !node.document.has(node.state.node)) return false
+  return node.state.stage === 'joining' ? node.place !== 'behind' : again
+}
+
+/**
  * A joined node's rows made in the index, once its document holds the node
  * (D34). Answers how the node landed: false while the document is still
  * empty, for a block this index holds already as something else, and for
@@ -483,7 +506,7 @@ const makesRows = (db: Database, node: string, again: boolean): boolean => !hold
 export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () => T) => T, today: boolean): Promise<Landed> {
   const { state, document, host } = node
   const again = lostRows(ctx.db, state, host.actor.person)
-  if ((state.stage !== 'joining' && !again) || node.landRefused || !document.has(state.node)) return false
+  if (!landsNow(node, again)) return false
   const wrap = <T>(fn: () => T): T => asNoWindow(() => asSharing(ctx.db, fn))
   const { line } = ctx
   let landed: Landed = 'held'

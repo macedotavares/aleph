@@ -228,6 +228,16 @@ export function sharedRoomOf(db: Database, nodeId: string): SharedRoom | null {
 }
 
 /**
+ * The stay of the shared node `nodeId` this computer holds, where the index holds that node in `room`; null where it
+ * holds another room or none. What a member's computer judges its place against (`../sharing/standing.ts`), and what
+ * names a copy's ids when the stay ends (docs/plans/accepted-stay.md, R2 and decision 10).
+ */
+export function heldStay(db: Database, nodeId: string, room: string): number | null {
+  const row = sharedRoomOf(db, nodeId)
+  return row?.room === room ? row.stay : null
+}
+
+/**
  * The room the index holds the shared node `nodeId` in, and its owner where the room's row names one: a computer
  * learns the owner with the room, from the workspace's document. `ended` where the index marks the node ended, whose
  * room it keeps until the copy is made (`../sharing/manifest.ts`, `markEnded`). Null where the index holds no room for it.

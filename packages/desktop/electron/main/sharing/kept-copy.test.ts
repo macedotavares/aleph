@@ -6,7 +6,7 @@
 // is invented.
 
 import { existsSync } from 'node:fs'
-import { makeMemberGrant, makeMemberRemoval } from '@aleph/identity'
+import { makeMemberAccept, makeMemberGrant, makeMemberRemoval } from '@aleph/identity'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, present, type RoomControl } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -287,8 +287,9 @@ describe('Bea’s Aleph stopped while it made her copy', () => {
 })
 
 /** Bea's desktop: an index of the folder's files, with the trip plan as a node someone else shared, its room the laptop's, and no document of it. */
-function desktopOf(laptop: Member, hears?: (message: unknown) => unknown[]): Member {
-  const room = present(sharedRoomOf(laptop.db, TRIP))
+function desktopOf(laptop: Member, hears?: (message: unknown) => unknown[], stay?: number): Member {
+  const held = present(sharedRoomOf(laptop.db, TRIP))
+  const room = stay === undefined ? held : { ...held, stay }
   const d = member({
     actor: testActor(bea, beaDesktop, 'Bea Sousa', { holdsPersonKey: false }),
     relay: scene.relay.address,
@@ -367,33 +368,61 @@ describe('Bea’s other computer, which holds the folder’s files and no docume
 })
 
 describe('a relay that lies to Bea’s other computer', () => {
-  it('ends nothing with an old removal handed over before the grant that let her back in', async () => {
+  /**
+   * Bea's desktop holding the stay of the grant that let her in again after a removal, which she accepted, with a relay
+   * that hands over `replayed(removal, grant)` in place of the room's open, then a refusal, and nothing after.
+   */
+  async function liedTo(replayed: (removal: unknown, grant: unknown) => unknown[]): Promise<Member> {
     const { a, b } = await trio(scene)
     const node = live(a)
     const seed = present(node.keys.node)
     const seq = present(node.roster()).seq
     const room = node.room
-    // What the relay hands over in place of the room's open: a removal of Bea, the grant that let her in again after it, and a refusal.
-    const replayed = [
-      { type: 'control', room, n: 90, records: 0, control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 1, at: AT + 600_000 }) },
-      { type: 'control', room, n: 91, records: 0, control: makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 2, at: AT + 1_200_000 }) },
-      { type: 'error', room, code: 'not-allowed', message: 'Only the devices of the room’s members follow it.' },
-    ]
+    const removal = { type: 'control', room, n: 90, records: 0, control: makeMemberRemoval(seed, { person: bea.key, seq: seq + 1, at: AT + 600_000 }) }
+    const grant = {
+      type: 'control',
+      room,
+      n: 91,
+      records: 0,
+      control: makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 2, at: AT + 1_200_000 }),
+    }
+    const refusal = { type: 'error', room, code: 'not-allowed', message: 'Only the devices of the room’s members follow it.' }
     let lied = false
-    const d = desktopOf(b, (message) => {
-      const opens = (message as { control?: { purpose?: string } }).control?.purpose === 'room-open'
-      if (lied || !opens) return lied ? [] : [message]
-      lied = true
-      return replayed
-    })
+    const d = desktopOf(
+      b,
+      (message) => {
+        const opens = (message as { control?: { purpose?: string } }).control?.purpose === 'room-open'
+        if (lied || !opens) return lied ? [] : [message]
+        lied = true
+        return [...replayed(removal, grant), refusal]
+      },
+      seq + 2,
+    )
     await d.service.settle()
     await until('the relay lied to the desktop', () => lied)
     await new Promise((done) => setTimeout(done, 200))
     await d.service.settle()
-    expect(heldAs(d)?.state).not.toBe('ended')
-    expect(d.text(TRIP)).toBe('Trip plan')
-    expect(keptCopyOf(d)).toBeNull()
-    expect((await d.service.state()).ended).toEqual([])
+    return d
+  }
+
+  /** What `d` holds of the node's ending: whether it is marked ended, the node's row, a copy, the marks, its room's row and the notices. */
+  const endingOn = async (d: Member) => ({
+    ended: heldAs(d)?.state === 'ended',
+    trip: d.text(TRIP),
+    copy: keptCopyOf(d),
+    marks: d.db.prepare('SELECT count(*) FROM shared_stays_ended').pluck().get(),
+    room: sharedRoomOf(d.db, TRIP) !== null,
+    told: (await d.service.state()).ended,
+  })
+  const NOTHING = { ended: false, trip: 'Trip plan', copy: null, marks: 0, room: true, told: [] }
+
+  it('ends nothing with an old removal handed over before the grant that let her back in', async () => {
+    expect(await endingOn(await liedTo((removal, grant) => [removal, grant]))).toEqual(NOTHING)
+  })
+
+  // Case 4 of docs/plans/accepted-stay.md (#2250): the relay holds back the later grant.
+  it('ends nothing with an old removal replayed alone, the grant that let her back in held back', async () => {
+    expect(await endingOn(await liedTo((removal) => [removal]))).toEqual(NOTHING)
   })
 })
 
@@ -410,6 +439,7 @@ describe('a relay that lies to Bea', () => {
     expect(heldAs(b)).toEqual({ state: 'open', role: 'edit' })
   })
 
+  // She said yes to the grant that let her back in on another computer, so her laptop moves to that stay (docs/plans/accepted-stay.md, R2).
   it('ends nothing in the middle of a log that takes Bea out and lets her back in', async () => {
     const { a, b } = await trio(scene)
     const seed = live(a).keys.node ?? new Uint8Array(32)
@@ -432,11 +462,14 @@ describe('a relay that lies to Bea', () => {
       records: 0,
       control: makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 2, at: AT + 1_200_000 }),
     })
+    const accept = makeMemberAccept({ room: node.room, grant: seq + 2, at: AT + 1_800_000 }, beaDesktop.seed, beaDesktop.proof)
+    node.hear({ type: 'control', room: node.room, n: n + 3, records: 0, control: accept })
     node.hear({ type: 'caught-up', room: node.room })
     await node.idle()
     await new Promise((done) => setTimeout(done, 50))
     expect(b.service.peek(TRIP)).toBe(node)
     expect(heldAs(b)?.state).toBe('open')
+    expect(sharedRoomOf(b.db, TRIP)?.stay).toBe(seq + 2)
   })
 })
 

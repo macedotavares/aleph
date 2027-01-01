@@ -43,12 +43,30 @@ export function stayOf(controls: readonly HeardControl[], me: PublicKeyHex, hold
 }
 
 /**
- * Whether `me`'s stay in `controls` ended, read in `stayOf`'s order: a removal or a leave with no grant that adds them
- * again after it. A found computer ends its node only then, so an old removal handed over with the grant that let them
- * back in ends nothing (backlog #2250 asks more: a relay that holds back the later grant).
+ * The last stay of `me` in `controls` and whether it ended, read in `stayOf`'s order: what a computer holds its own stay
+ * against (`place.ts`, docs/plans/accepted-stay.md, R2). A stay of null is a log that grants them nothing.
  */
-export function endsLast(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): boolean {
-  return walk(controls, me, holds).ended
+export function lastStay(
+  controls: readonly HeardControl[],
+  me: PublicKeyHex,
+  holds: (control: RoomControl) => boolean,
+): { stay: number | null; ended: boolean } {
+  const { start, ended } = walk(controls, me, holds)
+  return { stay: start, ended }
+}
+
+/**
+ * Whether `controls` end the stay `stay` of `me`: a removal of theirs numbered above it, or a leave of theirs that names a
+ * grant numbered at or above it, each passing its check. A computer the relay refused ends the stay it holds only then
+ * (docs/plans/accepted-stay.md, R5), so an old removal a relay replays alone, from before the grant that began the stay,
+ * ends nothing (backlog #2250).
+ */
+export function endedSince(controls: readonly HeardControl[], me: PublicKeyHex, stay: number, holds: (control: RoomControl) => boolean): boolean {
+  return controls.some(({ control }) => {
+    const turn = turnOf(control, me)
+    if (turn === null || !turn.ends || !holds(control)) return false
+    return turn.left ? turn.seq >= stay : turn.seq > stay
+  })
 }
 
 /**

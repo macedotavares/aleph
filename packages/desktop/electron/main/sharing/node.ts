@@ -25,6 +25,7 @@ import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.j
 import { stayOf } from './kept-copy-id.js'
 import { setSharedNode } from './manifest.js'
 import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
+import type { Place } from './place.js'
 import { Projection } from './projection.js'
 import { Rows } from './translate.js'
 import { CheckpointAway } from './checkpoint-away.js'
@@ -110,6 +111,12 @@ export class LiveNode {
    * judged holds for what is typed offline, and the next line judges again.
    */
   caughtUp = false
+  /**
+   * Where this computer stands in the node against the stay it holds, as the last judgement on the line that stands
+   * found it (`standing.ts`, docs/plans/accepted-stay.md, R2): null until one ran on that line. Only a node that holds
+   * signs an accept (`accepted.ts`) or answers an invitation (`inbox.ts`).
+   */
+  place: Place | null = null
   /** The lines this node's room was followed on, counted, so a `caught-up` said on a line that dropped counts for nothing. */
   private lineNo = 0
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
@@ -254,6 +261,12 @@ export class LiveNode {
   lineUp(): void {
     this.lineNo += 1
     this.caughtUp = false
+    this.place = null
+  }
+
+  /** Whether the line to the relay is up, the log on it is whole, and this computer holds its stay there (R6 of docs/plans/accepted-stay.md). */
+  get settled(): boolean {
+    return this.place === 'holds' && this.caughtUp && this.host.client(this.state.relay).online
   }
 
   /** A message of this room from its relay. */
@@ -284,7 +297,13 @@ export class LiveNode {
     this.settleRole()
     this.save()
     await this.host.stand(this, false)
+    await this.landHeld()
     this.host.pump(this)
+  }
+
+  /** A node still joining whose stay was just judged to hold lands, with rows its document may hold already (`join.ts`). */
+  private async landHeld(): Promise<void> {
+    if (this.state.stage === 'joining' && this.place === 'holds') await this.host.land(this)
   }
 
   private async takeControl(event: Extract<RelayEvent, { type: 'control' }>): Promise<void> {
@@ -298,6 +317,7 @@ export class LiveNode {
     this.save()
     await this.drain()
     await this.host.stand(this, false)
+    await this.landHeld()
     this.host.pump(this)
   }
 

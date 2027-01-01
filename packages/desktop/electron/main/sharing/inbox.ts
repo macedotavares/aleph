@@ -14,6 +14,11 @@
 // read, and at once when a relay says so over a line that is up. Anyone else's
 // room that names the node's block is not followed. A node shared with them
 // again after it ended for them is a share like any first one.
+//
+// An invitation for a node open here is deleted only once the node holds its
+// stay on a line that is up, judged on the whole log (`LiveNode.settled`).
+// Until then it is neither deleted, shown nor followed, so a node that comes
+// back from a removal and a new share leaves the new share's request in place.
 
 import type { NetworkAnswer, PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
@@ -77,7 +82,9 @@ export class Inbox {
         const node = this.nodeOf(room)
         // A node the index marks ended answers no invitation: one that came after the ending waits for the person's word (backlog #2390).
         if (node === null || this.host.roomOf(node.id)?.ended === true) return null
-        return node.state.stage === 'open' ? 'open' : 'coming'
+        // Answered only where this computer holds the node's stay on a line that is up, its log whole: a node that was
+        // away through a removal and a new share would otherwise delete the new share's request (docs/plans/accepted-stay.md, R6).
+        return node.state.stage === 'open' && node.settled ? 'open' : 'coming'
       },
       roomOf: (node) => this.roomAway(node),
       revive: (invited) => this.take(invited),

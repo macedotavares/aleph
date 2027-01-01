@@ -232,6 +232,28 @@ grant that names them again. A member's Aleph therefore judges its own person's 
 relay said `caught-up` on that line (The line to a relay, below), and again at each
 control document that arrives after it.
 
+It judges against the stay it holds: the number of the grant that began the membership
+its person said yes to (`stay` in Where a computer keeps a room, below). It compares that
+number with the last stay the log names for the person, reading the grants, removals and
+leaves of theirs that pass their check in the order of their numbers, and whether that
+stay ended.
+
+| What the log shows                                                 | What the computer does                                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| The stay it holds, still standing                                  | Carries on, and writes an accept if the roster lacks one                               |
+| The stay it holds, ended                                           | Ends it, and keeps the copy that stay's ids give                                       |
+| A later stay, still standing, that an accept of the person's names | Marks the stay it held ended, holds the later one, and carries on in the same document |
+| A later stay that no accept of theirs names, or that ended too     | Ends the stay it held. The later share waits for the person's word                     |
+| An earlier stay, or none                                           | Nothing: the relay holds documents back                                                |
+
+A computer that holds no stay yet, because the person's yes to a node hasn't landed,
+holds the stay the log names while it stands, and records it when the node lands. The
+owner's computers always hold. A relay that refuses a follow acts on nothing but an
+ending: a computer with the room's row and no document ends the stay it holds only when
+the relay handed over a removal of its person numbered above that stay, or a leave of
+theirs naming that stay's grant or a later one, each passing its check. An old removal a
+relay replays alone ends nothing.
+
 ### Accepting
 
 A person named in a node by its owner has it only once they accept, and the owner reads
@@ -239,15 +261,25 @@ that they haven't yet until then. The accept is that word, kept in the room's lo
 every computer of the owner's reads the same answer, whichever of them was running when
 it was given.
 
-- **Who writes one.** The person's Aleph, signed by the device they accept on, when the
-  node opens there and the roster doesn't count them as having accepted: after they say
-  yes to a node they were named in, and after a request to join by an invitation was
-  granted. It names the grant that holds for them then.
-- **Once is enough.** A change of role gives the person a grant with a higher number,
-  and the accept of the earlier one still counts (rule 5). Another computer of theirs
-  that reads the accept in the log writes none. One that opens the node before the
-  accept reached it writes its own, and two accepts of one grant say the same thing.
-  Someone removed, or who left, and named again owes a new one.
+- **Who writes one.** The person's Aleph, signed by the device they accept on, and only
+  for the stay that computer holds by their word: the log is whole on a line that is up,
+  the last stay it names for them is the one the computer holds, and the roster doesn't
+  count them as having accepted. A computer comes to hold a stay in three ways: the
+  person's yes on it (an Accept, or a join by an invitation's link, recorded when the node
+  lands), an accept of theirs in the log that names a grant of a later stay, and the
+  record of a later stay of the same room that their other computer wrote into the
+  workspace's document (Where a computer keeps a room). It never moves to a later stay
+  because the log shows its grant. It names the grant that holds for them then. So an
+  accept in the log always means the person said yes, and a computer that was away
+  through a removal and a new share writes none for the new one.
+- **Once is enough.** A change of role gives the person a grant with a higher number
+  and keeps the stay, and the accept of the earlier one still counts (rule 5). Another
+  computer of theirs that reads the accept in the log writes none. One that opens the
+  node before the accept reached it writes its own, and two accepts of one grant say the
+  same thing. Someone removed, or who left, and named again owes a new one, which only
+  their yes to the new share writes. A log with no accept of theirs, as one a relay from
+  before the accept holds, gets one from the first of their computers that holds the
+  stay the log names.
 - **A no writes nothing in the room.** Declining a node, and blocking its owner, write
   no document and send the relay nothing. The owner can't tell either from someone who
   hasn't answered. A decline deletes the invitation from the person's inbox, which

@@ -129,10 +129,10 @@ Showing 25 of 155, most imported first.
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
 - `checkSigned` (function) packages/identity/src/statements.ts, 6 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 6 files
-- `roleOf` (function) packages/identity/src/shared-node.ts, 6 files
 - `verifyStatement` (function) packages/identity/src/statements.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
+- `roleOf` (function) packages/identity/src/shared-node.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
 - `signProfile` (function) packages/identity/src/profile.ts, 5 files
 - `NONCE_BYTES` (const) packages/identity/src/box.ts, 4 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2632, most imported first.
+Showing 60 of 2636, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 201 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files

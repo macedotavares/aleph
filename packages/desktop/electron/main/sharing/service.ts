@@ -36,7 +36,7 @@ import type { Ctx } from '../services/context.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { unsharedElsewhere } from './unshared.js'
 import { Endings, readNotices } from './endings.js'
-import { sharedCopyOf } from '../db/shared-rows.js'
+import { heldStay, sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch } from './line-watch.js'
@@ -93,8 +93,6 @@ interface Attached {
   joins: Joins
   /** The person's other computers as the identity listed them at the last settle (D23). */
   devices: readonly PublicKeyHex[]
-  /** The rooms this computer asked to follow with no document of its own: a node shared anew has another, and is asked for again (`followFound`). */
-  found: Set<string>
   /** The manifests this computer wrote, or found written, each by its node and what it holds (`writeManifests`). */
   manifests: Set<string>
   people: People
@@ -131,8 +129,6 @@ export class SharingService {
       if (this.attached?.nodes.delete(node.id) !== true) return false
       // A node that goes from this computer takes back the invitations it left (a held stop, once it goes), and whoever waits for it is told.
       if (how !== 'held') this.attached.inbox.sender.letGo(node)
-      // One another computer made the person's own is followed again if its room comes back, as an Undo of a held stop brings it.
-      if (how === 'elsewhere') this.attached.found.delete(node.room)
       this.attached.inbox.moved(node.room)
       return true
     },
@@ -250,14 +246,13 @@ export class SharingService {
    * workspace with no such node reads one statement and no file.
    */
   private followFound(attached: Attached, ctx: Ctx): void {
-    const found = foundNodes(ctx.db).filter(({ node, room }) => !attached.found.has(room) && !attached.nodes.has(node) && !this.sharing.has(node))
+    const found = foundNodes(ctx.db).filter(({ node }) => !attached.nodes.has(node) && !this.sharing.has(node))
     if (found.length === 0) return
     const kept = new Set(keptNodes(attached.indexDir))
     for (const { node, room, relay } of found) {
       // A node this computer keeps files for is opened from them, or noted when they don't open: it is never joined a second time.
       // One this person left, whose leave the relay doesn't hold yet, is not asked for again.
       if (kept.has(node) || this.endings.owes(room)) continue
-      attached.found.add(room)
       attached.joins.find(node, room, relay)
     }
   }
@@ -297,7 +292,6 @@ export class SharingService {
       }),
       nodes: new Map(),
       devices: actor.devices,
-      found: new Set(),
       manifests: new Set(),
       joins: new Joins({
         indexDir,
@@ -320,9 +314,8 @@ export class SharingService {
         changed: () => {
           this.deps.emit({ kind: 'changed' })
         },
-        ended: (node, room, controls) => {
-          void this.endings.found(node, room, controls).then((done) => done || attached.found.delete(room))
-        },
+        ended: (node, room, controls) => void this.endings.found(node, room, controls),
+        held: (node, room) => heldStay(attached.db, node, room),
         refused: (room) => {
           inbox.refused(room)
         },
@@ -522,6 +515,8 @@ export class SharingService {
         await stand(node, refused)
         // Who the room's log names changed, maybe: an invitation is left once its grant is there, and taken back at an accept.
         attached.inbox.sender.settle(node)
+        // An invitation for the node is answered once this computer holds its stay on a line that is up (`inbox.ts`).
+        attached.inbox.moved(node.room)
       },
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,

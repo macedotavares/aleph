@@ -300,6 +300,57 @@ describe('an invitation in an inbox', () => {
 })
 
 // What an invitation is against the room the index holds its node in (`againstHeld`). The rooms are keys of the test's parties.
+// Case 7 of docs/plans/accepted-stay.md (rule R6): an invitation for a node open here is answered only once the node
+// holds its stay on a line that is up, judged on the whole log.
+describe('an invitation for a node open on a computer that hasn’t judged its place yet', () => {
+  it('stays in the inbox unshown while the line is down, and while the relay holds back `caught-up`, and shows once the node judged', async () => {
+    const a = startAna()
+    let holding = false
+    const b = member({
+      actor: testActor(bea, beaLaptop, 'Bea Sousa'),
+      relay: relay.address,
+      text: EMPTY_WORKSPACE,
+      clock: () => Date.now(),
+      roots,
+      instance: { fetch: instance.fetch, home: ELSEWHERE },
+      hears: (message) => (holding && (message as { type?: string }).type === 'caught-up' ? [] : [message]),
+    })
+    members.push(b)
+    void b.service.settle()
+    await shareWithBea(a)
+    await accept(b, await requestAt(b))
+    await until('Bea’s index holds the node', () => b.text(FERRY) === 'Book the ferry')
+    const node = present(b.service.peek(TRIP))
+    const stay = present(sharedRoomOf(b.db, TRIP)).stay
+    b.offline()
+    await until('the laptop knows its line is down', () => !node.host.client(node.state.relay).online)
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    await until('the new invitation is in Bea’s inbox', async () => {
+      await a.service.inbox()
+      return inboxOfBea() === 1
+    })
+    // The line is down: the node is open here, and neither answers the invitation nor lets it show.
+    expect(await readAt(b)).toEqual([])
+    expect(inboxOfBea()).toBe(1)
+    // The line is up, and the relay holds back `caught-up`: the log is a part, and nothing is judged.
+    holding = true
+    b.online()
+    const regranted = (): boolean => node.state.controls.some(({ control }) => 'purpose' in control && control.purpose === 'member-grant' && control.seq > stay)
+    await until('the laptop heard the new grant', regranted)
+    expect(await readAt(b)).toEqual([])
+    expect(inboxOfBea()).toBe(1)
+    expect(b.service.peek(TRIP)).toBe(node)
+    // A line on which the relay says it: the stay the laptop held ended, and the new share is a request.
+    holding = false
+    b.offline()
+    b.online()
+    await until('the new share waits for Bea', async () => (await readAt(b)).some((request) => request.node === TRIP))
+    expect(b.service.peek(TRIP)).toBeNull()
+    expect(inboxOfBea()).toBe(1)
+  }, 60_000)
+})
+
 describe('an invitation against the room the index holds', () => {
   const held = { room: cai.key, owner: ana.key }
 

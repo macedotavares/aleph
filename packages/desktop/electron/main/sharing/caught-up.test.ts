@@ -10,11 +10,12 @@
 // the removal is put as the owner's computer would put one. Every name is
 // invented.
 
-import { makeMemberGrant, makeMemberRemoval, nextSeq } from '@aleph/identity'
+import { makeMemberAccept, makeMemberGrant, makeMemberRemoval, nextSeq } from '@aleph/identity'
 import type { RoomControl } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, bea, beaDesktop, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { sharedRoomOf } from '../db/shared-rows.js'
 import type { LiveNode } from './node.js'
 import { acceptRequest, requestAt, testInstance } from './test-instance.js'
 import { EMPTY_WORKSPACE, FERRY, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
@@ -81,14 +82,15 @@ function watched(node: LiveNode): string[] {
   return seen
 }
 
-/** Puts `controls` in the room as Ana's computer does, on a line of its own. */
-async function putAsOwner(room: string, controls: RoomControl[]): Promise<void> {
-  const owner = await connect(relay, anaDesktop)
+/** Puts `controls` in the room as `device`'s computer does, Ana's unless told, on a line of its own. */
+async function putAsOwner(room: string, controls: RoomControl[], device = anaDesktop): Promise<void> {
+  const owner = await connect(relay, device)
   for (const control of controls) expect(await owner.ask({ type: 'put-control', id: nextId(), room, control })).toMatchObject({ type: 'ack' })
   owner.close()
 }
 
 describe('a room’s log, read whole before a member’s place is judged', () => {
+  // Named again, she accepted on her desktop (docs/plans/accepted-stay.md, R2): the laptop moves to that stay and carries on.
   it('leaves someone removed and named again while they were away where they are: the removal is never acted on', async () => {
     const { a, b, atAna, atBea } = await shared()
     const seed = atAna.keys.node
@@ -100,13 +102,16 @@ describe('a room’s log, read whole before a member’s place is judged', () =>
       makeMemberGrant(seed, { person: bea.key, role: 'edit', seq: seq + 1, at: AT + 120_000 }),
     ])
     await until('Ana’s computer heard both', () => atAna.roster()?.seq === seq + 1)
+    await putAsOwner(atAna.room, [makeMemberAccept({ room: atAna.room, grant: seq + 1, at: AT + 180_000 }, beaDesktop.seed, beaDesktop.proof)], beaDesktop)
 
     const seen = watched(atBea)
     b.online()
     await until('Bea’s computer holds the whole log again', () => seen.some((line) => line.startsWith('caught-up')))
     // Read at the removal alone, the roster has no Bea, and her role would have fallen to view.
-    expect(seen).toEqual(['control: edit, part', 'control: edit, part', 'caught-up: edit, whole'])
+    expect(seen).toEqual(['control: edit, part', 'control: edit, part', 'control: edit, part', 'caught-up: edit, whole'])
     expect(atBea.roster()?.members.find((one) => one.person === bea.key)).toMatchObject({ role: 'edit', seq: seq + 1 })
+    expect(b.service.peek(TRIP)).toBe(atBea)
+    expect(sharedRoomOf(b.db, TRIP)?.stay).toBe(seq + 1)
 
     b.window(TRIP).type(FERRY, 0, 'Now: ')
     await until('Ana reads what Bea writes', () => a.text(FERRY) === 'Now: Book the ferry')
