@@ -33,7 +33,7 @@ import { getBlockProperties } from './block-properties.js'
 import { getPropertyDefinitions } from './property-definitions.js'
 import { readTaggedWindow } from './tagged-window.js'
 import { findCalendarChild } from './calendar-blocks.js'
-import { batchPlaceCounts } from './clone-rule.js'
+import { shownPlaceCounts } from './clone-rule.js'
 import { holdersReady } from './holders-kept.js'
 import { dayRef, idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
 import { searchAll } from './global-search.js'
@@ -682,7 +682,7 @@ async function readNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
       ...(tags.length > 0 ? { tags } : {}),
       ...(block.task ? { task: block.task === 'todo' ? 'open' : block.task } : {}),
       properties: propertiesOf(ctx, id),
-      places: batchPlaceCounts(ctx, [id]).get(id)?.places ?? 0,
+      places: shownPlaceCounts(ctx, [id]).get(id)?.places ?? 0,
       ...(search !== null ? { search: queryForApp(search.filter), lists: (await executeSearchQuery(ctx, id, search)).length } : {}),
       rows: rowsUnder(ctx, id, num(x, 'depth', 2, 4)),
     }),
