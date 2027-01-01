@@ -18,7 +18,8 @@ const testFiles = execFileSync('git', ['ls-files', '*.test.ts', '*.test.tsx', '*
   .filter((file) => file !== '' && file !== 'scripts/quality/temp-cleanup.test.ts')
 
 const MAKES = /\bmkdtemp(Sync)?\(/
-const REMOVES = /\b(rmSync|rm|rmdirSync)\(|rimraf/
+/** `removeRoots` is the sharing tests' own helper, which calls `rmSync` on each folder it is given. */
+const REMOVES = /\b(rmSync|rm|rmdirSync|removeRoots)\(|rimraf/
 /** A folder made on a line that starts at the left margin: as the module loads, in no test or hook. */
 const AT_LOAD = /^(export )?(const|let|var) [^\n]*\bmkdtemp(Sync)?\(/m
 
