@@ -289,7 +289,7 @@ Showing 60 of 2731, most imported first.
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 36 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
-- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 27 files
+- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 28 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 23 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 21 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files

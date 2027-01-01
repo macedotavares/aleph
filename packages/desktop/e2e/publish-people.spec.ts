@@ -110,6 +110,7 @@ test('a node shared with people can be everyone’s too, and one shared separate
     // A word typed inside: "Trip plan" says Release changes… after its text, centred on its line, and on its page and the page inside it.
     const words = (within: Locator): Locator => within.getByRole('button', { name: 'Release changes…', exact: true })
     await expect(words(rowIn(page, TRIP))).toHaveCount(0)
+    if ((await rowIn(page, FERRY).count()) === 0) await rowIn(page, TRIP).locator('.outline-item-toggle').first().click()
     await rowIn(page, FERRY).locator('.block-editor-input').click()
     await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' at noon')
@@ -137,7 +138,10 @@ test('a node shared with people can be everyone’s too, and one shared separate
     await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
     await expect(page.locator(`${MAIN} .shared-page-line`)).toContainText('Everyone can view')
     await expect(words(page.locator(`${MAIN} .shared-page-line`))).toBeVisible()
+    // "Summer" above it is behind too, and this page speaks for itself alone.
+    await expect(words(page.locator(`${MAIN} .sticky-trail`))).toHaveCount(0)
     if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/behind-page.png` })
+    await rowIn(page, FERRY).waitFor()
     await rowIn(page, FERRY).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Book the ferry at noon'])
     const onPath = words(page.locator(`${MAIN} .sticky-trail`))

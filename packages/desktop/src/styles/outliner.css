@@ -1536,8 +1536,13 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   --adds-room: calc(64px + 2 * var(--space-1));
 }
 
-.sticky-trail:not([data-stuck]) > .crumbs {
+.sticky-trail:not([data-stuck]) > :is(.crumbs, .release-words) {
   margin-right: calc(var(--view-room, 0px) + var(--adds-room, 0px));
+}
+
+/* Release changes… keeps that room for both, so the path folds short of it alone. */
+.sticky-trail:is([data-stuck], :not([data-stuck])) > .crumbs:has(+ .release-words) {
+  margin-right: var(--space-4);
 }
 
 /* A crumb that names a place it can't open. Matches the regular crumb's

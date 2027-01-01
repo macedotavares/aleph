@@ -6,8 +6,16 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { refreshPublished } from '../services/published-data-service.js'
 import { useBehindAbove } from './useBehindAbove.js'
 
-const ancestors = vi.hoisted(() => vi.fn((_: string) => Promise.resolve(['outer', 'inner'])))
-vi.mock('../services/local-data-service.js', () => ({ localDataService: { getBlockAncestors: ancestors } }))
+const ancestors = vi.hoisted(() => vi.fn((_: string) => Promise.resolve(['outer', 'inner', 'under'])))
+/** The instance the page itself is public on. */
+const own = vi.hoisted(() => ({ published: undefined as string | undefined }))
+vi.mock('./useBlock.js', () => ({ useBlock: (id: string) => ({ block: { id, content: '', kind: null, published: own.published } }) }))
+vi.mock('../services/local-data-service.js', () => ({
+  localDataService: {
+    getBlockAncestors: ancestors,
+    getBlock: (id: string) => Promise.resolve({ id, content: '', kind: null, published: id === 'under' ? undefined : 'aleph.example' }),
+  },
+}))
 
 async function behind(changed: string[]): Promise<void> {
   const view = { on: true, defaultInstance: 'aleph.example', accounts: [], name: null, changed, left: 0, progress: null }
@@ -29,12 +37,21 @@ describe('useBehindAbove', () => {
     expect(ancestors).not.toHaveBeenCalled()
   })
 
-  it('names the nearest node above, never the page itself, and nothing once it is released', async () => {
-    await behind(['page', 'outer', 'inner'])
+  it('leaves a page everyone can view to speak for itself', async () => {
+    own.published = 'aleph.example'
+    await behind(['outer'])
+    const { result } = renderHook(() => useBehindAbove('page'))
+    await act(() => Promise.resolve())
+    expect(result.current).toBeNull()
+    own.published = undefined
+  })
+
+  it('names the nearest public node above, and nothing once that one is released, whatever the one around it waits for', async () => {
+    await behind(['outer', 'inner'])
     const { result } = renderHook(() => useBehindAbove('page'))
     await act(() => Promise.resolve())
     expect(result.current).toBe('inner')
-    await behind(['page'])
+    await behind(['outer'])
     expect(result.current).toBeNull()
   })
 })

@@ -30,7 +30,8 @@ async function counting(app: ElectronApplication): Promise<() => Promise<Record<
     Reflect.set(globalThis, '__counts', counts)
     for (const [channel, handler] of handlers as Map<string, (...args: unknown[]) => unknown>)
       handlers.set(channel, (...args: unknown[]) => {
-        counts[channel] = (counts[channel] ?? 0) + 1
+        const name = channel === 'aleph:invoke' ? String(args[1]) : channel
+        counts[name] = (counts[name] ?? 0) + 1
         return handler(...args)
       })
   })
@@ -91,10 +92,9 @@ test('Network with 200 public nodes asks one call for the list and one for its r
     console.log(`[public nodes] none: ${none.ms} ms, ${sum(none.calls)} calls ${JSON.stringify(none.calls)}`)
     console.log(`[public nodes] ${NODES}: ${full.ms} ms, ${sum(full.calls)} calls ${JSON.stringify(full.calls)}`)
     expect(full.calls['published:list']).toBe(1)
-    const asked = Object.entries(full.calls).filter(([channel]) => channel.includes('node_entries'))
-    expect(asked.map(([, n]) => n)).toEqual([1])
+    expect(full.calls['node_entries']).toBe(1)
     // Nothing is asked once a node.
-    expect(Math.max(...Object.values(full.calls))).toBeLessThan(NODES / 10)
+    expect(sum(full.calls)).toBeLessThan(NODES / 10)
   } finally {
     await ws.close()
     await instance.stop()
