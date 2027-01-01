@@ -561,7 +561,8 @@ describe('a node a person joined that holds a node they don’t have', () => {
     expect(under(laptop, TRIP)).toHaveLength(2)
     // The files hold the node once it is placed.
     asWindow(1, () => createPlacement(ctxOf(desktop), TRIP, NOTES, positionAfterLast(ctxOf(desktop).db, NOTES)))
-    await until('the file holds its line', () => readFileSync(join(desktop.dir, sharedFile(TRIP)), 'utf8').includes(`[[id:${safe}][private node]]`), 30_000)
+    const file = join(desktop.dir, sharedFile(TRIP))
+    await until('the file holds its line', () => existsSync(file) && readFileSync(file, 'utf8').includes(`[[id:${safe}][private node]]`))
   }, 90_000)
 })
 
