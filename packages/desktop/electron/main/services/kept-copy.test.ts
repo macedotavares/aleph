@@ -45,7 +45,14 @@ const BAGS = '019b5a10-0000-7000-8000-00000000b004'
 const NOTES = '019b5a10-0000-7000-8000-00000000b005'
 
 /** The room of the node Ana shared with Bea, and the grant that began Bea's stay in it. */
-const THEIRS: SharedRoom = { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'cd'.repeat(32), theirs: true }
+const THEIRS: SharedRoom = {
+  room: 'ab'.repeat(32),
+  relay: 'wss://relay.example',
+  openedAt: '2026-12-30T09:00:00.000Z',
+  owner: 'cd'.repeat(32),
+  theirs: true,
+  stay: 1,
+}
 const STAY = 3
 const idOf = (id: string): string => copyIdOf(THEIRS.room, STAY, id)
 

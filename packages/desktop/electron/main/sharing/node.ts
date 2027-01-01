@@ -16,12 +16,13 @@
 // what an owner's or a member's device does for others is `node-duties.ts`.
 
 import { roleOf } from '@aleph/identity'
-import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, SharedNodePresence, SignedProfile } from '@aleph/shared'
+import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, RoomControl, SharedNodePresence, SignedProfile } from '@aleph/shared'
 import { sharedNodeOf } from '../db/shared-rows.js'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.js'
+import { stayOf } from './kept-copy-id.js'
 import { setSharedNode } from './manifest.js'
 import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
 import { Projection } from './projection.js'
@@ -328,6 +329,12 @@ export class LiveNode {
     if (!(await writeNodeKeys(this.dir, actor, this.keys))) this.host.note('keys', 'key-store')
   }
 
+  /** The number of the grant that began this person's membership, as the log held here names it (`stayOf`): 0 for the owner, whom no grant adds. */
+  stay(): number {
+    const holds = (control: RoomControl): boolean => controlOf(control, this.state.room, this.host.removals()).ok
+    return stayOf(this.state.controls, this.host.actor.person, holds) ?? 0
+  }
+
   /**
    * This person's role and the owner, as the roster gives them, written where the index and the windows read them.
    * Nothing is judged from a part of the log: until the relay said `caught-up`, what was last written stands.
@@ -359,6 +366,7 @@ export class LiveNode {
       openedAt: state.opened_at,
       state: 'open',
       theirs: state.owner !== this.host.actor.person,
+      stay: this.stay(),
     })
     this.host.manifests()
   }

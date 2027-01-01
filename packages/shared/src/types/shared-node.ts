@@ -320,7 +320,9 @@ export type OpenedRecord = ({ ok: true; bytes: Uint8Array } & RecordFacts) | { o
 
 /**
  * `.aleph/shared/<the node's block id>.json` (D9): what a load can't rebuild
- * and isn't secret. `node` is the node's key, the public half.
+ * and isn't secret. `node` is the node's key, the public half. `stay` is the
+ * number of the grant that began this person's membership of the node, and 0
+ * for a node they share (docs/plans/accepted-stay.md).
  */
 export interface SharedNodeManifest {
   v: 1
@@ -328,6 +330,7 @@ export interface SharedNodeManifest {
   /** The relay's address, `wss://…`, or `ws://…` on this computer or the local network (D40). */
   relay: string
   opened_at: string // '2026-12-23T10:15:00Z'
+  stay: number
 }
 
 /** An invitation by link (D32), which works once and for seven days (D33). `node` is the node's key. */

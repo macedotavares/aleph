@@ -597,7 +597,7 @@ describe('the node’s own place in the member’s outline (D34)', () => {
 
   /** The node as `owner` shared it: with this person where `theirs`, by this person otherwise. */
   const roomOf = (owner: string, theirs: boolean): void => {
-    setSharedRoom(db, TRIP, { room: 'trip-room', relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner, theirs })
+    setSharedRoom(db, TRIP, { room: 'trip-room', relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner, theirs, stay: theirs ? 1 : 0 })
   }
   /** The node as Bea shared it with this person, who may edit it or only view it. */
   const fromBea = (role: 'edit' | 'view'): void => {

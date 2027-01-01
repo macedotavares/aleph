@@ -440,7 +440,7 @@ async function makeInSlices(node: LiveNode, ctx: Ctx, line: WriteLinePort, how: 
   const { state, document, host } = node
   const write: WriteSteps<Map<string, string>> = { kind: 'join', total: document.size(), steps: steps() }
   function* steps(): Generator<number, Map<string, string>, void> {
-    const made = yield* makeRowsSteps(ctx, document, state.node, roomOf(state, host.actor.person), how)
+    const made = yield* makeRowsSteps(ctx, document, state.node, roomOf(state, host.actor.person, node.stay()), how)
     // The count the line ends on is the rows made: the document may hold records of rows no list places.
     write.total = made.size
     return made
@@ -465,13 +465,14 @@ async function recordMade(node: LiveNode, made: ReadonlyMap<string, string>): Pr
   }
 }
 
-/** A node's room as its state names it, for the index's row, with whose the node is for this computer's `person`. */
-const roomOf = (state: NodeState, person: PublicKeyHex): SharedRoom => ({
+/** A node's room as its state names it, for the index's row, with whose the node is for this computer's `person`, and the `stay` they hold. */
+const roomOf = (state: NodeState, person: PublicKeyHex, stay: number): SharedRoom => ({
   room: state.room,
   relay: state.relay,
   openedAt: state.opened_at,
   owner: state.owner,
   theirs: state.owner !== person,
+  stay,
 })
 
 /**
@@ -518,7 +519,7 @@ export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () 
   if (makesRows(ctx.db, state.node, again)) {
     const awaited = sharedRoomOf(ctx.db, state.node) !== null
     const landing: Landing = { today: today && !again }
-    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node, roomOf(state, host.actor.person), landing))
+    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node, roomOf(state, host.actor.person, node.stay()), landing))
     const made = line === undefined ? make() : document.size() < host.bigFrom ? await line.turn(make) : await makeInSlices(node, ctx, line, landing, wrap)
     if (made === null) return false
     await recordMade(node, made)

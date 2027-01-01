@@ -60,13 +60,21 @@ describe('the local state an old index hands a rebuild', () => {
 })
 
 describe('the shared nodes’ rooms through a rebuild', () => {
-  const ROOM = { node_id: 'id-trip', room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z', owner: 'cd'.repeat(32), theirs: 1 }
+  const ROOM = {
+    node_id: 'id-trip',
+    room: 'ab'.repeat(32),
+    relay: 'wss://relay.example',
+    opened_at: '2026-12-23T10:15:00Z',
+    owner: 'cd'.repeat(32),
+    theirs: 1,
+    stay: 2,
+  }
   const rooms = (of: Database) => of.prepare('SELECT * FROM shared_rooms').all()
 
   it('are read from the old index, written into the one built and carried into the one swapped in', () => {
-    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (@node_id, @room, @relay, @opened_at, @owner, @theirs)').run(
-      ROOM,
-    )
+    db.prepare(
+      'INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs, stay) VALUES (@node_id, @room, @relay, @opened_at, @owner, @theirs, @stay)',
+    ).run(ROOM)
     const local = readLocalState(db)
     expect(local?.rooms).toEqual([ROOM])
     buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, rooms: [ROOM] })
@@ -89,9 +97,22 @@ describe('the shared nodes’ rooms through a rebuild', () => {
   it('know nobody from an index made before whose a node is joined its room (v78)', () => {
     // An index from before these columns had none of the Graph's triggers on the rooms either (v79), and one of them reads `theirs`.
     db.exec('DROP TRIGGER graph_pending_room_insert; DROP TRIGGER graph_pending_room_delete; DROP TRIGGER graph_pending_room_theirs')
-    db.exec('ALTER TABLE shared_rooms DROP COLUMN owner; ALTER TABLE shared_rooms DROP COLUMN theirs')
+    db.exec('ALTER TABLE shared_rooms DROP COLUMN owner; ALTER TABLE shared_rooms DROP COLUMN theirs; ALTER TABLE shared_rooms DROP COLUMN stay')
     db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (?, ?, ?, ?)').run(ROOM.node_id, ROOM.room, ROOM.relay, ROOM.opened_at)
-    expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, owner: null, theirs: 0 }])
+    expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, owner: null, theirs: 0, stay: 0 }])
+  })
+
+  it('hold the stay at 0 from an index made before a room recorded one (v80)', () => {
+    db.exec('ALTER TABLE shared_rooms DROP COLUMN stay')
+    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (?, ?, ?, ?, ?, ?)').run(
+      ROOM.node_id,
+      ROOM.room,
+      ROOM.relay,
+      ROOM.opened_at,
+      ROOM.owner,
+      ROOM.theirs,
+    )
+    expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, stay: 0 }])
   })
 })
 

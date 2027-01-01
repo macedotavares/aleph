@@ -85,7 +85,7 @@ async function shareWithBea(a: Member, node = TRIP): Promise<void> {
 /** The room of Ana's trip plan, as a person's other computer's log would name it in Bea's index. */
 function roomOfTrip(a: Member): SharedRoom {
   const { room, state } = present(a.service.peek(TRIP))
-  return { room, relay: relay.address, openedAt: state.opened_at, owner: ana.key, theirs: true }
+  return { room, relay: relay.address, openedAt: state.opened_at, owner: ana.key, theirs: true, stay: 1 }
 }
 
 const requestsOf = async (one: Member): Promise<NetworkRequest[]> => (await one.service.state()).requests

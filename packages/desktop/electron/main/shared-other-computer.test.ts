@@ -293,6 +293,7 @@ describe('a node shared on the computer that doesn’t write the files', () => {
       node: state.room,
       relay: relay.address,
       opened_at: state.opened_at,
+      stay: 0,
     })
     await until('the node’s file holds its rows', () => readFileSync(join(dirs[0], sharedFile(TRIP)), 'utf8').includes('The harbour map'))
     await until('the home file holds a link line in the node’s place', () => !readFileSync(join(dirs[0], 'home.org'), 'utf8').includes('Book the ferry'))

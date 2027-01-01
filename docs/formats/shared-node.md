@@ -832,6 +832,7 @@ Rebuild Index keeps it.
 | `opened_at` | When the room was opened, as its open document gives it. |
 | `owner` | The owner's person key, a public key in hex, or null where this computer doesn't know it yet. |
 | `theirs` | 1 when someone else shared the node with this person, and 0 when this person shares it. |
+| `stay` | The number of the grant that began the membership this computer holds (migration v80; `docs/plans/accepted-stay.md`), and 0 for a node the person shares. |
 
 `owner` and `theirs` (migration v77; `docs/plans/network-1-people.md`, 1b.1) are the same on
 every computer of the person. A room the row names is followed unasked, a room someone other than
@@ -840,7 +841,7 @@ its known owner opened for the node's block brings nothing in (`againstHeld`), a
 in the node and whether it holds the node's document.
 
 A node placed in the person's outline also has a manifest in the folder,
-`.aleph/shared/<node>.json`, which holds `v` (1), `node`, `relay` and `opened_at`. The save
+`.aleph/shared/<node>.json`, which holds `v` (1), `node`, `relay`, `opened_at` and `stay`. The save
 lands it in the same list of renames as the node's file and the line that places it, and
 removes it with the file when the last place goes.
 

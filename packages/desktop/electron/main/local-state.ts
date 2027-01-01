@@ -63,6 +63,7 @@ interface RoomRow {
   opened_at: string
   owner: string | null
   theirs: number
+  stay: number
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
@@ -112,21 +113,23 @@ function readSettingsIfAny(db: Database): LocalState['settings'] {
 
 /**
  * The shared nodes' rooms an index keeps, when it is one that keeps them (migration v76), with whose each node is
- * where the index has the columns (v78). An index made before them gives null and 0.
+ * where the index has the columns (v78) and the stay this computer holds where it has that one (v80). An index made
+ * before them gives null, 0 and 0.
  */
 function readRoomsIfAny(db: Database): RoomRow[] {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_rooms'").pluck().get() !== undefined
   if (!has) return []
-  const whose = db.prepare("SELECT 1 FROM pragma_table_info('shared_rooms') WHERE name = 'theirs'").pluck().get() !== undefined
-  const columns = whose ? 'owner, theirs' : 'NULL AS owner, 0 AS theirs'
-  return db.prepare(`SELECT node_id, room, relay, opened_at, ${columns} FROM shared_rooms`).all() as RoomRow[]
+  const column = db.prepare("SELECT 1 FROM pragma_table_info('shared_rooms') WHERE name = ?")
+  const whose = column.get('theirs') !== undefined ? 'owner, theirs' : 'NULL AS owner, 0 AS theirs'
+  const stay = column.get('stay') !== undefined ? 'stay' : '0 AS stay'
+  return db.prepare(`SELECT node_id, room, relay, opened_at, ${whose}, ${stay} FROM shared_rooms`).all() as RoomRow[]
 }
 
 /** `rooms` written into `db`, in place of what it holds. */
 function keepRooms(db: Database, rooms: readonly RoomRow[]): void {
   db.prepare('DELETE FROM shared_rooms').run()
-  const room = db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (?, ?, ?, ?, ?, ?)')
-  for (const r of rooms) room.run(r.node_id, r.room, r.relay, r.opened_at, r.owner, r.theirs)
+  const room = db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs, stay) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  for (const r of rooms) room.run(r.node_id, r.room, r.relay, r.opened_at, r.owner, r.theirs, r.stay)
 }
 
 /** The files an index held back, when it is one that keeps them (EA13b). */

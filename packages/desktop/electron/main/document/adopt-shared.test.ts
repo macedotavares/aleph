@@ -18,7 +18,7 @@ import { DocumentSide } from './document-side.js'
 import { importAsJob } from '../../../test-support/take-job.js'
 import { exchange, indexHolds, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 
-const ROOM: SharedRoom = { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-26T10:00:00.000Z', owner: null, theirs: false }
+const ROOM: SharedRoom = { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-26T10:00:00.000Z', owner: null, theirs: false, stay: 0 }
 
 const row = (d: Device, text: string, parent: string): string => createBlock(d.ctx, text, null, parent, positionAfterLast(d.ctx.db, parent)).block.id
 const ids = (d: Device, sql: string, ...args: string[]): string[] =>

@@ -202,7 +202,10 @@ export function isTheirs(db: Database, nodeId: string): boolean {
  * yet), and whether someone else shared it with this person. The workspace's
  * document keeps the row, so a person's other computers learn of the node
  * and of whose it is from it (docs/plans/shared-node.md, D9, D11;
- * docs/plans/network-1-people.md, 1b.1).
+ * docs/plans/network-1-people.md, 1b.1). `stay` is the stay of the node this
+ * computer holds: the number of the grant that began the person's membership
+ * (`../sharing/kept-copy-id.ts`, `stayOf`), and 0 for a node they share
+ * (docs/plans/accepted-stay.md).
  */
 export interface SharedRoom {
   room: string
@@ -210,11 +213,12 @@ export interface SharedRoom {
   openedAt: string
   owner: string | null
   theirs: boolean
+  stay: number
 }
 
 /** The room of the shared node `nodeId`, or null where the index holds none. */
 export function sharedRoomOf(db: Database, nodeId: string): SharedRoom | null {
-  const row = statement(db, 'SELECT room, relay, opened_at AS openedAt, owner, theirs FROM shared_rooms WHERE node_id = ?').get(nodeId) as
+  const row = statement(db, 'SELECT room, relay, opened_at AS openedAt, owner, theirs, stay FROM shared_rooms WHERE node_id = ?').get(nodeId) as
     | (Omit<SharedRoom, 'theirs'> & { theirs: number })
     | undefined
   return row === undefined ? null : { ...row, theirs: row.theirs === 1 }
@@ -237,11 +241,11 @@ export function sharedCopyOf(db: Database, nodeId: string): { room: string; owne
 export function setSharedRoom(db: Database, nodeId: string, room: SharedRoom): void {
   statement(
     db,
-    `INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (@node, @room, @relay, @openedAt, @owner, @theirs)
+    `INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs, stay) VALUES (@node, @room, @relay, @openedAt, @owner, @theirs, @stay)
      ON CONFLICT(node_id) DO UPDATE SET room = excluded.room, relay = excluded.relay, opened_at = excluded.opened_at,
-       owner = excluded.owner, theirs = excluded.theirs
+       owner = excluded.owner, theirs = excluded.theirs, stay = excluded.stay
      WHERE room IS NOT excluded.room OR relay IS NOT excluded.relay OR opened_at IS NOT excluded.opened_at
-       OR owner IS NOT excluded.owner OR theirs IS NOT excluded.theirs`,
-  ).run({ node: nodeId, room: room.room, relay: room.relay, openedAt: room.openedAt, owner: room.owner, theirs: room.theirs ? 1 : 0 })
+       OR owner IS NOT excluded.owner OR theirs IS NOT excluded.theirs OR stay IS NOT excluded.stay`,
+  ).run({ node: nodeId, room: room.room, relay: room.relay, openedAt: room.openedAt, owner: room.owner, theirs: room.theirs ? 1 : 0, stay: room.stay })
   forgetShared(db)
 }

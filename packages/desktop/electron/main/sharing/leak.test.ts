@@ -128,11 +128,11 @@ describe('what leaves a shared node’s key store', () => {
 
     for (const one of [a, b]) {
       const folderFiles = filesUnder(one.folder).map((path) => relative(one.folder, path))
-      // The folder holds the node's file and its manifest, and the manifest holds four public facts.
+      // The folder holds the node's file and its manifest, and the manifest holds five public facts.
       expect(folderFiles).toContain(join('shared', `${TRIP}.org`))
       expect(folderFiles).toContain(join('.aleph', 'shared', `${TRIP}.json`))
       const manifest = JSON.parse(readFileSync(join(one.folder, '.aleph', 'shared', `${TRIP}.json`), 'utf8')) as Record<string, unknown>
-      expect(Object.keys(manifest).sort()).toEqual(['node', 'opened_at', 'relay', 'v'])
+      expect(Object.keys(manifest).sort()).toEqual(['node', 'opened_at', 'relay', 'stay', 'v'])
       expect(manifest['node']).toBe(link.node)
       // The folder holds none of the files that hold keys, sealed or not.
       expect(folderFiles.filter((path) => /keys\.sealed|state\.json|joins\.json|doc\.db/u.test(path))).toEqual([])

@@ -116,7 +116,7 @@ export class HeldStops {
     this.taking.add(id)
     try {
       await this.host.write(ctx, () => {
-        moveHomeToShared(ctx, id, { room: state.room, relay: state.relay, openedAt: state.opened_at, owner: state.owner, theirs: false })
+        moveHomeToShared(ctx, id, { room: state.room, relay: state.relay, openedAt: state.opened_at, owner: state.owner, theirs: false, stay: 0 })
       })
     } catch (error) {
       // why: the write rolled back whole; the stop goes as it was asked, and the error's kind is noted alone.

@@ -385,7 +385,14 @@ describe('what placing costs a save', () => {
   it("with someone else's node, a save reads its blocks once, whatever its number of files and walks", async () => {
     const cost = async (months: number) => {
       const ctx = workspace(70, true, months)
-      setSharedRoom(ctx.db, TRIP, { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: true })
+      setSharedRoom(ctx.db, TRIP, {
+        room: 'cd'.repeat(32),
+        relay: 'wss://relay.example',
+        openedAt: '2026-10-01T09:00:00.000Z',
+        owner: null,
+        theirs: true,
+        stay: 1,
+      })
       tagged(ctx, 70)
       return saving(ctx, () => {
         revise(ctx, 70)
@@ -412,7 +419,14 @@ describe('what placing costs a save', () => {
       updateBlock(ctx, FERRY, 'Book the ferry early', null)
       expect(writer.render().files.has(sharedFile(TRIP))).toBe(true)
       // Someone else's now, and taken out of Home: no file holds the node until the person places it again.
-      setSharedRoom(ctx.db, TRIP, { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: true })
+      setSharedRoom(ctx.db, TRIP, {
+        room: 'cd'.repeat(32),
+        relay: 'wss://relay.example',
+        openedAt: '2026-10-01T09:00:00.000Z',
+        owner: null,
+        theirs: true,
+        stay: 1,
+      })
       const home = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, HOME_BLOCK_ID) as string
       removePlacement(ctx, home)
       updateBlock(ctx, FERRY, 'Book the ferry today', null)
@@ -428,7 +442,14 @@ describe('what placing costs a save', () => {
 
   it('a save that writes no shared/ file builds no manifest: no statement, and no name beside its files', async () => {
     const ctx = workspace(100, true)
-    setSharedRoom(ctx.db, TRIP, { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: false })
+    setSharedRoom(ctx.db, TRIP, {
+      room: 'ab'.repeat(32),
+      relay: 'wss://relay.example',
+      openedAt: '2026-10-01T09:00:00.000Z',
+      owner: null,
+      theirs: false,
+      stay: 0,
+    })
     // A folder that holds no manifest yet.
     const folder = mkdtempSync(join(tmpdir(), 'aleph-shared-manifest-cost-'))
     dirs.push(folder)
@@ -506,7 +527,14 @@ describe('what placing costs a read, and a member’s delete', () => {
       for (const [i, position] of generateNKeysBetween(null, null, rows).entries()) {
         createBlock(ctx, `Row ${i + 1}`, null, FERRY, position, { id: row(i + 1) })
       }
-      moveHomeToShared(ctx, TRIP, { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: true })
+      moveHomeToShared(ctx, TRIP, {
+        room: 'ab'.repeat(32),
+        relay: 'wss://relay.example',
+        openedAt: '2026-10-01T09:00:00.000Z',
+        owner: null,
+        theirs: true,
+        stay: 1,
+      })
       ctx.db
         .prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, 'edit', 'open') ON CONFLICT(node_id) DO UPDATE SET role = excluded.role")
         .run(TRIP)
@@ -551,7 +579,14 @@ describe("what leaving out an unplaced node costs the Graph's settle (docs/plans
         createBlock(ctx, `Row ${i + 1}`, null, FERRY, position, { id: row(i + 1) })
       }
       createBlock(ctx, 'Mine', null, HOME_BLOCK_ID, 'zz', { id: MINE })
-      moveHomeToShared(ctx, TRIP, { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner: null, theirs: true })
+      moveHomeToShared(ctx, TRIP, {
+        room: 'ab'.repeat(32),
+        relay: 'wss://relay.example',
+        openedAt: '2026-10-01T09:00:00.000Z',
+        owner: null,
+        theirs: true,
+        stay: 1,
+      })
       removePlacement(ctx, ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, HOME_BLOCK_ID) as string)
       settleGraph(ctx.db)
       updateBlock(ctx, MINE, `Mine, see [[id:${row(1)}][Row 1]]`, null)

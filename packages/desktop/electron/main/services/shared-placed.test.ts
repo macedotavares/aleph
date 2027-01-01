@@ -53,7 +53,14 @@ const SOURCE =
   h(3, `Notes, with [[id:${GARDEN}][Garden plan]]`, NOTES)
 
 /** The room of a node someone else shared with the person. */
-const THEIRS: SharedRoom = { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'cd'.repeat(32), theirs: true }
+const THEIRS: SharedRoom = {
+  room: 'ab'.repeat(32),
+  relay: 'wss://relay.example',
+  openedAt: '2026-12-30T09:00:00.000Z',
+  owner: 'cd'.repeat(32),
+  theirs: true,
+  stay: 1,
+}
 
 let dir: string
 let db: Database

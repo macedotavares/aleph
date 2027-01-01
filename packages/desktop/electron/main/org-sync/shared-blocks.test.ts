@@ -222,13 +222,17 @@ describe('the shared nodes an open lists', () => {
     expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: TRIP, role: null, state: 'found' }])
     expect(db.prepare('SELECT COUNT(*) FROM shared_rooms').pluck().get()).toBe(0)
     expect(foundNodes(db)).toEqual([])
-    writeFileSync(
-      join(folder, '.aleph', 'shared', `${TRIP}.json`),
-      JSON.stringify({ v: 1, node: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' }),
-    )
+    const facts = { v: 1, node: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' }
+    // A manifest without a whole number for its stay is no manifest.
+    for (const stay of [undefined, '2', 1.5, -1]) {
+      writeFileSync(join(folder, '.aleph', 'shared', `${TRIP}.json`), JSON.stringify({ ...facts, stay }))
+      settleSharedNodes(db, folder)
+      expect(db.prepare('SELECT COUNT(*) FROM shared_rooms').pluck().get()).toBe(0)
+    }
+    writeFileSync(join(folder, '.aleph', 'shared', `${TRIP}.json`), JSON.stringify({ ...facts, stay: 2 }))
     settleSharedNodes(db, folder)
     expect(db.prepare('SELECT * FROM shared_rooms').all()).toEqual([
-      { node_id: TRIP, room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z', owner: null, theirs: 0 },
+      { node_id: TRIP, room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z', owner: null, theirs: 0, stay: 2 },
     ])
     expect(db.prepare('SELECT state FROM shared_nodes WHERE node_id = ?').pluck().get(TRIP)).toBe('found')
     expect(foundNodes(db)).toEqual([{ node: TRIP, room: 'ab'.repeat(32), relay: 'wss://relay.example' }])
@@ -245,13 +249,19 @@ describe('the shared nodes an open lists', () => {
     // A folder that holds `home.org` is a workspace: a manifest is written into no other.
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, 'home.org'), '')
-    moveHomeToShared(ctx, TRIP, { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-23T10:15:00Z', owner: null, theirs: false })
+    moveHomeToShared(ctx, TRIP, { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-23T10:15:00Z', owner: null, theirs: false, stay: 0 })
     const written = new Set<string>()
     writeManifests(db, folder, false, written)
     expect(existsSync(path)).toBe(false)
     expect(written.size).toBe(0)
     writeManifests(db, folder, true, written)
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ v: 1, node: 'cd'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' })
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+      v: 1,
+      node: 'cd'.repeat(32),
+      relay: 'wss://relay.example',
+      opened_at: '2026-12-23T10:15:00Z',
+      stay: 0,
+    })
     // The file is read no more once it holds the row.
     rmSync(path)
     writeManifests(db, folder, true, written)

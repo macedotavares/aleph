@@ -73,9 +73,11 @@ function writeRoom(db: Database, side: DocumentSide, node: string): boolean {
   // A row the document holds half of leaves the index's as it is.
   if (room === null || relay === null || openedAt === null) return false
   const theirs = value?.['theirs'] === 1
+  const stay = typeof value?.['stay'] === 'number' ? value['stay'] : 0
   const had = sharedRoomOf(db, node)
-  if (had !== null && had.room === room && had.relay === relay && had.openedAt === openedAt && had.owner === owner && had.theirs === theirs) return false
-  setSharedRoom(db, node, { room, relay, openedAt, owner, theirs })
+  const same = had !== null && had.room === room && had.relay === relay && had.openedAt === openedAt
+  if (same && had.owner === owner && had.theirs === theirs && had.stay === stay) return false
+  setSharedRoom(db, node, { room, relay, openedAt, owner, theirs, stay })
   return true
 }
 
