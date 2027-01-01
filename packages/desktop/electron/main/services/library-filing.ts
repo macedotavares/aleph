@@ -41,7 +41,7 @@ import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
-import { exceptTheirsHomeSql, isTheirs, sharesAny } from '../db/shared-rows.js'
+import { exceptTheirsHomeSql, isTheirs, sharedTogether, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, homeless, ownFieldsBelowArm, rowsBelowArm, standingNowhere } from './node-places.js'
 import { notCode } from './code-blocks.js'
@@ -970,8 +970,8 @@ export function fileUnplacedRows(db: Database, blockIds: readonly string[]): voi
  * it in a ring no file writes, and the next open would drop it with its rows:
  * it doesn't count, so the node's last place outside its own subtree is its
  * last place (backlog #1981, `belowAlone`). A value names the node wherever
- * its holder stands, and keeps it, filed in the Library. A node someone else
- * shared is never trashed: it stays in Network (docs/plans/network.md, rule 20).
+ * its holder stands, and keeps it, filed in the Library. A node someone else shared is never trashed: it stays in Network
+ * (docs/plans/network.md, rule 20). A row's other place in its shared node counts, the node placed or not (#2415).
  */
 export function deleteDecision(db: Database, placementId: string): { blockId: string; parentId: string | null; outcome: 'detach' | 'trash' } {
   const p = statement(db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
@@ -983,7 +983,7 @@ export function deleteDecision(db: Database, placementId: string): { blockId: st
   }
   if (p.parent_id === FAVORITES_BLOCK_ID) return { blockId: p.block_id, parentId: p.parent_id, outcome: 'detach' }
   const live = livenessOf(db)
-  const holding: Liveness = { has: (id) => live.has(id) && !belowAlone(db, id, p.block_id) }
+  const holding: Liveness = { has: (id) => (live.has(id) || sharedTogether(db, p.block_id, id)) && !belowAlone(db, id, p.block_id) }
   const remaining = placesOutsideLibrary(db, p.block_id, holding, placementId)
   const values = fieldCount(db, p.block_id)
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(p.block_id) as string

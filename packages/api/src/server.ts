@@ -3,7 +3,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { attachRelay, openRelayStore, relayAddressOf, type RelayStore } from '@aleph/relay'
+import { answerBackUps, attachRelay, openRelayStore, relayAddressOf, type RelayStore } from '@aleph/relay'
 import type { DeviceRemoval } from '@aleph/shared'
 import type { InstanceConfig } from './config.js'
 import { openDatabase } from './db/open.js'
@@ -52,17 +52,20 @@ function listen(server: Server, port: number, host: string): Promise<void> {
  * own `relay.db` beside `instance.db`, its address from the instance's, and the instance's
  * names and removals for its rules. The two databases stay apart, as their roles do.
  */
-function relayOn(server: Server, { config, databasePath, clock, log }: Options, store: Store) {
+async function relayOn(server: Server, { config, databasePath, clock, log }: Options, store: Store) {
   if (config.relay === null) return null
-  const relayStore: RelayStore = openRelayStore(databasePath === ':memory:' ? ':memory:' : path.join(path.dirname(databasePath), 'relay.db'))
+  const file = databasePath === ':memory:' ? null : path.join(path.dirname(databasePath), 'relay.db')
+  const relayStore: RelayStore = openRelayStore(file ?? ':memory:')
   const address = relayAddressOf(config.publicOrigin)
   const instance = {
     holdsName: (person: string) => currentOf(store, person) !== undefined,
     removalsOf: (person: string) => store.removalsOf(person).map((bytes) => documentIn(bytes) as DeviceRemoval),
   }
   const relay = attachRelay(server, { store: relayStore, clock, log, config: config.relay, address: () => address, instance })
+  const backUps = file === null ? null : await answerBackUps(file, relayStore.copyTo, log)
   return {
     async close(): Promise<void> {
+      await backUps?.close()
       await relay.close()
       relayStore.close()
     },
@@ -87,9 +90,9 @@ export async function startInstance(options: Options): Promise<{ origin: string;
   const pages = makePages(services, settings)
   const server = createServer(makeRequestHandler(makeHandlers(services, config), pages.answer, { requestBytes: settings.limits.request_bytes, log }))
   server.requestTimeout = REQUEST_TIMEOUT_MS
-  let relay: ReturnType<typeof relayOn> = null
+  let relay: Awaited<ReturnType<typeof relayOn>> = null
   try {
-    relay = relayOn(server, options, store)
+    relay = await relayOn(server, options, store)
     await listen(server, config.port, config.host)
   } catch (error) {
     await relay?.close()

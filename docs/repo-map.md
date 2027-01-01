@@ -154,7 +154,7 @@ Showing 25 of 158, most imported first.
 
 ## packages/api
 
-Showing 15 of 106, most imported first.
+Showing 15 of 107, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 11 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 10 files
@@ -164,22 +164,25 @@ Showing 15 of 106, most imported first.
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 6 files
 - `Services` (interface) packages/api/src/routers/types.ts, 6 files
 - `html` (function) packages/api/src/pages/html.ts, 6 files
+- `InstanceConfig` (interface) packages/api/src/config.ts, 5 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 5 files
 - `Signers` (type) packages/api/src/services/signers.ts, 5 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 5 files
-- `InstanceConfig` (interface) packages/api/src/config.ts, 4 files
 - `PageAnswer` (interface) packages/api/src/http/respond.ts, 4 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 4 files
 - `storable` (function) packages/api/src/services/documents.ts, 4 files
 
 ## packages/relay
 
-Showing 15 of 39, most imported first.
+Showing 15 of 44, most imported first.
 
 - `RelayConfig` (interface) packages/relay/src/config.ts, 3 files
 - `RelayStore` (type) packages/relay/src/store.ts, 3 files
 - `RoomContext` (interface) packages/relay/src/rooms.ts, 2 files
+- `answerBackUps` (function) packages/relay/src/backup.ts, 2 files
+- `askForBackUp` (function) packages/relay/src/backup.ts, 2 files
 - `attachRelay` (function) packages/relay/src/server.ts, 2 files
+- `copyDatabase` (function) packages/relay/src/backup.ts, 2 files
 - `openRelayStore` (function) packages/relay/src/store.ts, 2 files
 - `relayAddressOf` (const) packages/relay/src/config.ts, 2 files
 - `workspaceHolding` (function) packages/relay/src/data-folder.ts, 2 files
@@ -188,9 +191,6 @@ Showing 15 of 39, most imported first.
 - `Caller` (interface) packages/relay/src/rooms.ts, 1 file
 - `Hub` (interface) packages/relay/src/session.ts, 1 file
 - `Line` (interface) packages/relay/src/session.ts, 1 file
-- `Refusal` (interface) packages/relay/src/rooms.ts, 1 file
-- `RelayInstance` (interface) packages/relay/src/rooms.ts, 1 file
-- `RoomRow` (interface) packages/relay/src/store.ts, 1 file
 
 ## packages/embeddings
 
@@ -219,7 +219,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2655, most imported first.
+Showing 60 of 2656, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 202 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files

@@ -1,14 +1,15 @@
 // The relay alone (docs/plans/shared-node.md, D35): it reads its configuration, opens
 // `relay.db` in `ALEPH_DATA_DIR`, listens on `PORT` and `HOST`, prints where, and closes when
-// it is told to stop. Its lines go to standard output and its reason for not starting to
-// standard error.
+// it is told to stop. With `back-up` after it, it asks the relay running on that folder for a
+// copy of its database and ends. Its lines go to standard output and its reason for not
+// starting to standard error.
 
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { now } from '@aleph/shared'
-import { readStandalone } from './config.js'
-import { attachRelay, openRelayStore, relayAddressOf } from './server.js'
+import { readStandalone, type StandaloneConfig } from './config.js'
+import { answerBackUps, askForBackUp, attachRelay, openRelayStore, relayAddressOf } from './server.js'
 
 const log = (line: string): void => {
   process.stdout.write(`${line}\n`)
@@ -20,9 +21,9 @@ function giveUp(reason: string): never {
   process.exit(1)
 }
 
-try {
-  const config = readStandalone(process.env)
-  const store = openRelayStore(path.join(config.dataDir, 'relay.db'))
+async function serve(config: StandaloneConfig): Promise<void> {
+  const file = path.join(config.dataDir, 'relay.db')
+  const store = openRelayStore(file)
   // The relay answers nothing over plain HTTP but its health.
   const server = createServer((request, response) => {
     response.writeHead(request.url === '/health' ? 200 : 404, { 'content-type': 'text/plain; charset=utf-8' }).end()
@@ -35,12 +36,22 @@ try {
   const address = relayAddressOf(config.publicOrigin ?? `http://localhost:${port}`)
   const relay = attachRelay(server, { store, clock: now, log, config: config.relay, address: () => address })
   log(`The relay is listening on port ${port} of ${config.host}, and devices reach it at ${address}`)
+  const backUps = await answerBackUps(file, store.copyTo, log)
   const stop = async (): Promise<void> => {
+    await backUps.close()
     await relay.close()
     server.close()
     store.close()
   }
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => void stop())
+}
+
+try {
+  const config = readStandalone(process.env)
+  const [order] = process.argv.slice(2)
+  if (order === undefined) await serve(config)
+  else if (order === 'back-up') log(`Copied to ${await askForBackUp(config.dataDir)}`)
+  else giveUp(`The relay knows one order, back-up, and was given ${order}.`)
 } catch (error) {
   // why: the reason is the operator's to read, printed by `giveUp`, and the process ends with it.
   giveUp(error instanceof Error ? error.message : String(error))

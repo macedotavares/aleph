@@ -16,6 +16,7 @@ const USAGE = `The orders an operator can give:
   takedown <address> --reason "…" [--note "…"]   Takes a node down, with every node under it.
   let-back <address>                             Puts a node that was taken down back on its address.
   takedowns                                      Lists what is down.
+  back-up                                        Copies the databases into the folder backup, beside them.
 
 <address> is the node's page. Its author reads the reason, and anyone can through the instance's API.
 Only you can read the note.`

@@ -4,10 +4,11 @@
 
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as pause } from 'node:timers/promises'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
@@ -71,6 +72,7 @@ it(
       ALEPH_PUBLIC_ORIGIN: `http://localhost:${port}`,
       ALEPH_DATA_DIR: path.join(folder, 'data'),
       ALEPH_SOURCE_URL: 'https://example.org/source',
+      ALEPH_RELAY: 'on',
     }
     running = spawn(process.execPath, [bundle], { cwd: folder, env })
     for (const stream of [running.stdout, running.stderr]) stream?.on('data', (text: Buffer) => (printed += text.toString()))
@@ -85,6 +87,14 @@ it(
     expect(order('takedowns')).toMatchObject({ status: 0, stdout: 'Nothing is down.\n' })
     const refused = order('takedown', `http://localhost:${port}/@ana/node`, '--reason', 'It lists where people live.')
     expect(refused).toMatchObject({ status: 1, stderr: `Nobody on localhost:${port} goes by @ana.\n` })
+    expect(order('back-up')).toMatchObject({ status: 0, stderr: '' })
+    const copies = path.join(folder, 'data', 'backup')
+    expect(readdirSync(copies).sort()).toEqual(['instance.db', 'relay.db'])
+    for (const [name, table] of Object.entries({ 'instance.db': 'blocks', 'relay.db': 'rooms' })) {
+      const copy = new DatabaseSync(path.join(copies, name), { readOnly: true })
+      expect(copy.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).toContainEqual({ name: table })
+      copy.close()
+    }
     await stop()
   },
   2 * START_MS,

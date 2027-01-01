@@ -1,9 +1,10 @@
 // The instance's entry: it checks the Node it runs on, reads its configuration, starts, and
 // closes when it is told to stop. With words after it, it does that order of the operator's
-// (`operator.ts`) on the instance's database and ends.
+// (`operator.ts`, and `back-up.ts` for a copy of the databases) and ends.
 
 import path from 'node:path'
 import { now } from '@aleph/shared'
+import { backUp } from './back-up.js'
 import { readConfig, type InstanceConfig } from './config.js'
 import { openDatabase } from './db/open.js'
 import { makeStore } from './db/store.js'
@@ -39,7 +40,8 @@ try {
   const config = readConfig(process.env)
   const databasePath = path.join(config.dataDir, 'instance.db')
   const words = process.argv.slice(2)
-  if (words.length > 0) order(words, config, databasePath)
+  if (words[0] === 'back-up') console.info(await backUp(config))
+  else if (words.length > 0) order(words, config, databasePath)
   else await serve(config, databasePath)
 } catch (error) {
   // why: the reason is the operator's to read, printed by `giveUp`, and the process ends with it.
