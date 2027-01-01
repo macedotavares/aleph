@@ -756,11 +756,31 @@ their shape. A relay's address is `wss://`, or `ws://` for `localhost`, `127.0.0
 
 ### A connection
 
-1. The relay sends `challenge`.
-2. The device sends `hello` (The hello, above).
+1. The relay sends `challenge`, with the versions of the messages it speaks (below).
+2. The device sends `hello` (The hello, above), with the version the line goes on in.
 3. The relay sends `welcome`, with the `person` and `device` it took from the hello and the
    `limits` it holds rooms to. Any other message before the hello is refused (`no-hello`),
    and a hello that fails closes the connection (code 1008).
+
+**The versions of the line.** People update Aleph and operators update their relay on
+different days, so each says what it speaks before anything else is read:
+
+```json
+{ "type": "challenge", "protocol": { "oldest": 1, "newest": 1 }, "challenge": "…" }
+{ "type": "hello", "protocol": 1, "hello": { … } }
+```
+
+A version is an integer from 1, and this file describes version 1. The device takes the
+newest version both speak. When they share none, it signs nothing, closes the line and says
+which side is older: this Aleph, when the relay's `oldest` is above its own newest, or else
+the relay. It tries again every 30 seconds at most, since the relay may be updated meanwhile,
+and the node and what waits to be sent stay as they are. The relay refuses a hello in a
+version outside its range (`bad-protocol`) and closes the connection (code 1008). Every later
+version keeps these two messages readable: `type`, `protocol` and the `challenge` of the
+first, and `type` and `protocol` of the second. Neither signature covers the version, because
+only the two ends of the line read it. A change that an older side would misread raises
+`newest`, and `oldest` once the older messages are no longer understood
+(`packages/shared/src/relay-protocol.ts`).
 
 A connection then follows any number of rooms. Bytes travel in standard base64. A request
 carries `id`, the sender's own number, and the relay answers it with `ack` (with `n`, the
@@ -822,7 +842,7 @@ The limits, unless the operator sets others:
 | Rooms of one owner                  | 100        | `too-many-rooms`       |
 
 The other refusals are `unknown-room`, `room-exists`, `not-allowed`, `not-editor`,
-`bad-document`, `bad-hello`, `no-hello`, `bad-covers`, `no-knock`, `stale-epoch`,
+`bad-document`, `bad-hello`, `bad-protocol`, `no-hello`, `bad-covers`, `no-knock`, `stale-epoch`,
 `unknown-epoch`, `malformed`, `internal`, and the reasons of the change's check in
 [signed-block.md](signed-block.md). A handler that fails on a message answers `internal` with
 the request's `id`. The relay writes a record, a control document, a wrap or an owner wrap to disk before it

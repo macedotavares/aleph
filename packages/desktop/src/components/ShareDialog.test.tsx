@@ -194,6 +194,17 @@ describe('Share…', () => {
     expect(button('Copy invitation link')).toHaveProperty('disabled', false)
   })
 
+  it('says to update Aleph before a node is shared through a newer relay', async () => {
+    const fake = fakeSharing()
+    fake.nodes = []
+    fake.reachable = false
+    fake.apart = 'aleph-older'
+    await show(shareTrip)
+    await wait(1100)
+    expect(screen.getByText(/needs a newer version of Aleph\. Update Aleph on this computer/)).toBeTruthy()
+    expect(screen.queryByText(UNREACHABLE)).toBeNull()
+  })
+
   it('waits for the node’s key on the owner’s other computer, and invites once it arrives', async () => {
     const fake = fakeSharing()
     fake.nodes = [node({ keyed: false })]

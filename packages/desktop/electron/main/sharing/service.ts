@@ -22,7 +22,7 @@ import {
   type NetworkAction,
   type NetworkAnswer,
   type PublicKeyHex,
-  type RelayLimits,
+  type RelayReach,
   type SharedInvitation,
   type SharedJoin,
   type SharedNodeDetails,
@@ -59,7 +59,8 @@ import {
 } from './node-store.js'
 import { LiveNode, type NodeHost } from './node.js'
 import { People } from './people.js'
-import { relayClient, timer, welcomedWithin, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { timer, webSocket, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { RelayLines } from './relay-lines.js'
 import { holdsBlock, isSharedNode } from './rows.js'
 import type { SharingDeps } from './service-deps.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
@@ -73,16 +74,6 @@ export type { SharingDeps } from './service-deps.js'
 
 /** How long the removals this computer knows are read once for. */
 const REMOVALS_MS = 10_000
-
-/** How long a share waits for the relay to welcome this computer before it leaves the node unshared. */
-const REACH_MS = 4000
-
-/** This computer's line to one relay, what the relay said its limits are, and who waits for its welcome. */
-interface HeldClient {
-  client: RelayClient
-  limits: RelayLimits | null
-  welcomed: Set<() => void>
-}
 
 /** The open workspace, as the service holds on to it. */
 interface Attached {
@@ -110,7 +101,31 @@ const shows = (attached: Attached): boolean =>
 
 export class SharingService {
   private attached: Attached | null = null
-  private readonly clients = new Map<string, HeldClient>()
+  private readonly relays = new RelayLines({
+    dial: (url) => (this.deps.dial ?? webSocket)(url),
+    wait: (ms, then) => this.wait(ms, then),
+    hello: async (challenge, relay) => (await this.attached?.actor.hello({ challenge, relay })) ?? null,
+    on: (relay, event) => {
+      this.route(relay, event)
+    },
+    up: (relay) => {
+      for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) greet(node)
+      // A line that came up says the network is back: what waits for an instance is tried now.
+      this.attached?.inbox.wake()
+      this.deps.emit({ kind: 'changed' })
+    },
+    down: () => {
+      this.attached?.inbox.moved()
+      this.deps.emit({ kind: 'changed' })
+    },
+    apart: () => {
+      this.deps.emit({ kind: 'changed' })
+    },
+    stranded: () => {
+      this.lines?.stranded()
+    },
+    asked: (relay) => this.probing.size > 0 && relay === this.deps.relayUrl(),
+  })
   /** The windows that asked whether the relay new nodes go through answers (`reach`). */
   private readonly probing = new Set<number>()
   private settling: Promise<void> = Promise.resolve()
@@ -147,14 +162,14 @@ export class SharingService {
     },
     deps: () => this.deps,
     indexDir: () => this.attached?.indexDir ?? null,
-    client: (relay) => this.client(relay),
+    client: (relay) => this.relays.to(relay),
     people: () => this.attached?.people ?? null,
   })
 
   constructor(private readonly deps: SharingDeps) {
     this.clock = deps.clock ?? Date.now
     this.wait = deps.wait ?? timer
-    const lines = (): RelayClient[] => [...this.clients.values()].map((held) => held.client)
+    const lines = (): RelayClient[] => this.relays.all()
     // An inbox is on an instance, and someone with no shared node has no line to hear the network's return on: a wake reads it.
     this.lines = deps.system === undefined ? null : new LineWatch(deps.system, lines, this.wait, () => this.attached?.inbox.wake())
   }
@@ -301,7 +316,7 @@ export class SharingService {
         answerCard: (answer) => actor.answerCard(answer),
         clock: this.clock,
         wait: this.wait,
-        client: (relay) => this.client(relay),
+        client: (relay) => this.relays.to(relay),
         follows: (room) => this.nodeOfRoom(room) !== null,
         adopt: (dir, state) => {
           // One this person asked for with a link is theirs from then on, and its owner is someone they know (docs/plans/network.md, rule 22).
@@ -348,11 +363,15 @@ export class SharingService {
       wait: this.wait,
       nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
       joins: () => attached().joins,
-      roomOf: (node) => sharedCopyOf(attached().db, node),
+      roomOf: (node) => {
+        const held = sharedCopyOf(attached().db, node)
+        return held === null ? null : { ...held, ended: held.ended || this.endings.runs(node) }
+      },
       discard: (node) => this.endings.takeOff(node, false),
       title: (node) => titleOf(attached().db, node),
-      reached: (relay) => this.reached(relay),
-      online: (relay) => this.clients.get(relay)?.client.online ?? false,
+      reached: (relay) => this.relays.reached(relay),
+      whyAway: (relay) => this.relays.whyAway(relay),
+      online: (relay) => this.relays.online(relay),
       unused: (relay) => {
         this.dropUnused(relay)
       },
@@ -503,8 +522,8 @@ export class SharingService {
       asNoWindow: this.deps.asNoWindow,
       announce: this.deps.announce,
       touched: () => attached.touched,
-      client: (relay) => this.client(relay),
-      limits: (relay) => this.clients.get(relay)?.limits ?? null,
+      client: (relay) => this.relays.to(relay),
+      limits: (relay) => this.relays.limits(relay),
       emit: this.deps.emit,
       removals: () => this.knownRemovals(attached.actor),
       devices: () => attached.devices,
@@ -573,54 +592,10 @@ export class SharingService {
     attached.inbox.stop()
     for (const node of attached.nodes.values()) await node.stop(index)
     if (index) attached.touched.uninstall()
-    for (const { client } of this.clients.values()) client.stop()
-    this.clients.clear()
+    this.relays.stopAll()
   }
 
   // --- the relay -------------------------------------------------------------------
-
-  private client(relay: string): RelayClient {
-    const had = this.clients.get(relay)
-    if (had !== undefined) return had.client
-    const held: HeldClient = {
-      limits: null,
-      welcomed: new Set(),
-      client: relayClient({
-        url: relay,
-        ...(this.deps.dial === undefined ? {} : { dial: this.deps.dial }),
-        wait: this.wait,
-        hello: async (challenge) => (await this.attached?.actor.hello({ challenge, relay })) ?? null,
-        on: (event) => {
-          this.route(relay, event)
-        },
-        up: (limits) => {
-          held.limits = limits
-          for (const then of [...held.welcomed]) then()
-          for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) greet(node)
-          // A line that came up says the network is back: what waits for an instance is tried now.
-          this.attached?.inbox.wake()
-          this.deps.emit({ kind: 'changed' })
-        },
-        down: () => {
-          this.attached?.inbox.moved()
-          this.deps.emit({ kind: 'changed' })
-        },
-        stranded: () => {
-          this.lines?.stranded()
-        },
-        waiting: () => held.welcomed.size > 0 || (this.probing.size > 0 && relay === this.deps.relayUrl()),
-      }),
-    }
-    this.clients.set(relay, held)
-    return held.client
-  }
-
-  /** Whether the relay at `relay` welcomes this computer within `REACH_MS`: at once when its line is up. */
-  private reached(relay: string): Promise<boolean> {
-    const client = this.client(relay)
-    const held = this.clients.get(relay)
-    return held === undefined ? Promise.resolve(false) : welcomedWithin(client, held.welcomed, this.wait, REACH_MS)
-  }
 
   /** Stops the line to `relay` when no live node, no request to join and no window's question uses it. */
   private dropUnused(relay: string): void {
@@ -632,8 +607,7 @@ export class SharingService {
       this.sharing.size > 0 ||
       this.endings.uses(relay)
     if (used) return
-    this.clients.get(relay)?.client.stop()
-    this.clients.delete(relay)
+    this.relays.stop(relay)
   }
 
   private nodeOfRoom(room: string | undefined): LiveNode | null {
@@ -725,9 +699,10 @@ export class SharingService {
     if (!holdsBlock(ctx.db, nodeId)) return { ok: false, reason: 'not-found' }
     if (sharedNodeOf(ctx.db, nodeId) !== null) return { ok: false, reason: 'already-shared' }
     // A node is shared only once its relay answers: one shared while it can't would have no link to give.
-    if (!(await this.reached(relay))) {
+    if (!(await this.relays.reached(relay))) {
+      const reason = this.relays.whyAway(relay)
       this.dropUnused(relay)
-      return { ok: false, reason: 'unreachable' }
+      return { ok: false, reason }
     }
     let dir: string
     try {
@@ -764,7 +739,7 @@ export class SharingService {
   private bigShare(indexDir: string, relay: string): BigShare | null {
     const jobs = this.deps.jobs?.() ?? null
     if (jobs === null) return null
-    const most = recordBytes(this.clients.get(relay)?.limits ?? null)
+    const most = recordBytes(this.relays.limits(relay))
     return { jobs, indexDir, most, from: this.deps.bigFrom ?? BIG_NODE_ROWS }
   }
 
@@ -824,16 +799,16 @@ export class SharingService {
    * once when it only waits, and kept while any window asks, and the window hears `changed` when it comes up or goes
    * down. No room is opened and no node changes.
    */
-  async reach(windowId: number): Promise<SharingResult<{ online: boolean }>> {
+  async reach(windowId: number): Promise<SharingResult<RelayReach>> {
     const ready = await this.ready()
     if (!ready.ok) return ready
     const relay = this.deps.relayUrl()
     if (relay === null || !isRelayUrl(relay)) return { ok: false, reason: 'no-relay' }
     this.probing.add(windowId)
-    const client = this.client(relay)
+    const client = this.relays.to(relay)
     client.start()
     client.dialNow()
-    return { ok: true, online: client.online }
+    return { ok: true, online: client.online, apart: client.apart }
   }
 
   /** A window no longer asks whether the relay answers: the line goes when nothing else uses it. */
@@ -863,7 +838,8 @@ export class SharingService {
       node: state.node,
       title: titleOf(ctx.db, node),
       relay: state.relay,
-      online: this.clients.get(state.relay)?.client.online ?? false,
+      online: this.relays.online(state.relay),
+      apart: this.relays.apart(state.relay),
       opened: state.opened,
       owner: state.owner,
       role,
@@ -887,7 +863,11 @@ export class SharingService {
     if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [], ended: [] }
     const { attached, ctx } = ready
     const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
-    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list() }
+    const joins = attached.joins.list().map((join) => {
+      const apart = this.relays.apart(join.relay)
+      return apart === null ? join : { ...join, apart }
+    })
+    return { nodes, joins, requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list() }
   }
 
   /**

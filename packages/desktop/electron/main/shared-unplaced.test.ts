@@ -35,6 +35,8 @@ import { createPlacement, removePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { unplacedNodes } from './services/shared-placed.js'
 import { sharedCopyOf } from './db/shared-rows.js'
+import { LABELS_REST_MS } from './sharing/projection.js'
+import type { Wait } from './sharing/relay-client.js'
 import { testInstance, type TestInstance } from './sharing/test-instance.js'
 import { orgWriteStaging } from './workspace-folder.js'
 import {
@@ -63,6 +65,9 @@ const TEXTS = ['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map'
 const OF_NODE = [...TEXTS.slice(1), `:ID: ${TRIP}`]
 /** A line of Ana's that names the node by its title: her pin, or her link. */
 const TITLED = `[[id:${TRIP}][Trip plan]]`
+/** The node's title once Bea renames it, and Ana's link labelled by it. */
+const RENAMED = 'Trip plan, May'
+const RENAMED_LINK = `[[id:${TRIP}][${RENAMED}]]`
 /** A text of Ana's own, which every store that is read for the node's texts has to show: a read that can't find it proves nothing. */
 const OWN = 'Notes for the trip'
 
@@ -104,9 +109,9 @@ afterEach(async () => {
 
 const all = (): Computers => ({ root, relay: relay.address, person: ana, name: 'Ana Lima', made: computers, listeners, git: GIT, instance: instance.fetch })
 
-/** Bea's computer, with her trip plan. */
-const beaWithTrip = (): Member =>
-  member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots, wait: patient, instance })
+/** Bea's computer, with her trip plan as `text` writes it. */
+const beaWithTrip = (text = TRIP_WORKSPACE): Member =>
+  member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text, clock: Date.now, roots, wait: patient, instance })
 
 const text = (one: Computer, id: string) => ctxOf(one).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const typeOn = (one: Computer, id: string, words: string) => asWindow(1, () => updateBlock(ctxOf(one), id, words, null))
@@ -230,9 +235,9 @@ interface Scene {
   seen: Set<string>
 }
 
-/** Ana's two computers, and Bea's trip plan shared with Ana's handle and accepted on the desktop: it stands in no place. */
-async function accepted(): Promise<Scene> {
-  const made = await twoSynced(all(), WORKSPACE, [
+/** Ana's two computers, and Bea's trip plan, as `trip` writes it, shared with Ana's handle and accepted on the desktop: it stands in no place. */
+async function accepted(trip = TRIP_WORKSPACE, wait?: Wait): Promise<Scene> {
+  const made = await twoSynced(wait === undefined ? all() : { ...all(), wait }, WORKSPACE, [
     [anaDesktop, { devices: () => [anaLaptop.key] }],
     [anaLaptop, { devices: () => [anaDesktop.key] }],
   ])
@@ -243,7 +248,7 @@ async function accepted(): Promise<Scene> {
   typeOn(desktop, NOTES, OWN)
   await until('the desktop writes the files', () => desktop.session.writesFiles() && !laptop.session.writesFiles())
   await until('the laptop holds what the desktop typed', () => text(laptop, NOTES) === OWN)
-  const b = beaWithTrip()
+  const b = beaWithTrip(trip)
   others.push(b)
   await shareWithAna(b)
   // Both of Ana's computers read the request from her inbox.
@@ -277,6 +282,31 @@ function folderHoldsNode(dir: string): boolean {
   if (!existsSync(file) || !existsSync(join(dir, manifest(TRIP)))) return false
   const node = readFileSync(file, 'utf8')
   return TEXTS.every((words) => node.includes(words)) && readFileSync(join(dir, 'home.org'), 'utf8').includes(`[[id:${TRIP}]`)
+}
+
+/**
+ * Bea's rename reached both of Ana's computers, and each relabelled Ana's link once: her row reads the new title on
+ * both, in the desktop's file too, and still does once both have settled, whatever the workspace's document carried
+ * between them.
+ */
+async function relabelledOnBoth(desktop: Computer, laptop: Computer, dir: string): Promise<void> {
+  const row = `${OWN} ${RENAMED_LINK}`
+  await until('both hold the new title', () => text(desktop, TRIP) === RENAMED && text(laptop, TRIP) === RENAMED)
+  await until('both relabelled Ana’s link', () => text(desktop, NOTES) === row && text(laptop, NOTES) === row)
+  await until('the desktop wrote her row', () => fileText(dir, 'home.org').includes(RENAMED_LINK))
+  for (const one of [desktop, laptop]) await one.service.settle()
+  await new Promise((done) => setTimeout(done, 1500))
+  desktop.session.flush()
+  for (const one of [desktop, laptop]) expect(text(one, NOTES)).toBe(row)
+  // The workspace's document keeps her link as the link alone, a label that follows its node: the relabel on each
+  // computer was no change between them, so neither wrote over the other.
+  for (const one of [desktop, laptop]) {
+    const held = documentOf(one)
+    expect(held).toContain(`${OWN} [[id:${TRIP}]]`)
+    expect(held).not.toContain(`[[id:${TRIP}][`)
+  }
+  expect(fileText(dir, 'home.org')).not.toContain(TITLED)
+  expect(fileText(dir, 'home.org')).toContain(RENAMED_LINK)
 }
 
 describe('a node shared with someone, before they place it', () => {
@@ -441,7 +471,7 @@ describe('a node shared with someone, before they place it', () => {
   }, 120_000)
 
   it('changes none of their files by a link out of it or a link to it, until it is placed', async () => {
-    const { desktop, laptop, dirs, seen } = await accepted()
+    const { desktop, laptop, dirs, b, seen } = await accepted()
     await until('the laptop holds the node too', () => holdsUnplaced(laptop))
     desktop.session.flush()
     const before = new Map(
@@ -487,21 +517,147 @@ describe('a node shared with someone, before they place it', () => {
     expect(existsSync(join(dirs[0], sharedFile(TRIP)))).toBe(false)
     expect(filesHolding(dirs[0], TEXTS.slice(1))).toEqual([])
 
+    // Bea renames the node: Ana's link takes the new title, on both of her computers and in her file (#2281).
+    b.window(TRIP).type(TRIP, 'Trip plan'.length, ', May')
+    await relabelledOnBoth(desktop, laptop, dirs[0])
+    expect(fileText(dirs[0], 'home.org').split(`[[id:${TRIP}]`)).toHaveLength(2)
+    expect(existsSync(join(dirs[0], sharedFile(TRIP)))).toBe(false)
+
     // An index built again from those files reads Ana's link as a link to a node the folder lacks. The node takes its place back.
     desktop.session.open(desktop.session.getStatus(), { rebuild: true })
     await until('the index is built again', () => desktop.session.getStatus().status === 'ready' && desktop.session.getCtx() !== null)
     await desktop.service.settle()
-    await until('the node is back', () => holdsUnplaced(desktop, [TEXTS[0], linked, TEXTS[2], TEXTS[3]]))
+    await until('the node is back', () => holdsUnplaced(desktop, [RENAMED, linked, TEXTS[2], TEXTS[3]]))
     desktop.session.flush()
     expect(existsSync(join(dirs[0], sharedFile(TRIP)))).toBe(false)
     expect(filesHolding(dirs[0], TEXTS.slice(1))).toEqual([])
-    expect([...seen].filter((hit) => !hit.includes('home.org: Trip plan'))).toEqual([])
+    // The title stands in Ana's link, in her file and in the phone's snapshot a save writes 10 s after it; no text of a row.
+    expect([...seen].filter((hit) => !hit.endsWith(': Trip plan'))).toEqual([])
 
     // Placed, it is in her files, with the row that links out of it.
     place(desktop)
     await desktop.service.settle()
     await until('the desktop’s files hold the node whole', () => folderHoldsNode(dirs[0]))
     expect(readFileSync(join(dirs[0], sharedFile(TRIP)), 'utf8')).toContain(`[[id:${LIST}]`)
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+})
+
+describe('a node someone else shared, renamed by them (#2281)', () => {
+  it('placed, relabels the person’s links to it on both of their computers and in their files', async () => {
+    const { desktop, laptop, dirs, b } = await accepted()
+    await until('the laptop holds the node too', () => holdsUnplaced(laptop))
+    typeOn(desktop, NOTES, `${OWN} ${TITLED}`)
+    place(desktop)
+    await desktop.service.settle()
+    await until('the desktop’s files hold the node whole', () => folderHoldsNode(dirs[0]))
+    await until('the laptop holds the link and the place', () => text(laptop, NOTES) === `${OWN} ${TITLED}` && placesOf(laptop, TRIP).includes(NOTES))
+
+    b.window(TRIP).type(TRIP, 'Trip plan'.length, ', May')
+    await relabelledOnBoth(desktop, laptop, dirs[0])
+    await until('the node’s file holds the new title', () => fileText(dirs[0], sharedFile(TRIP)).includes(`${RENAMED}\n`))
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+
+  it('changes no row of a shared node and none of the node’s other names, and sends nothing back to Bea', async () => {
+    // Bea's node names itself in one of its rows, and she gave it the other name she then renames it to. A row of
+    // her own links to it too.
+    const mentioning = `Pack the maps for ${TITLED}`
+    const top = heading(3, 'Trip plan', TRIP)
+    const trip = TRIP_WORKSPACE.replace(top, top.replace(':END:', `:ALIASES: "${RENAMED}"\n:END:`))
+      .replace(heading(4, 'Pack the maps', PACK), heading(4, mentioning, PACK))
+      .replace(heading(3, 'Notes', NOTES), heading(3, `Notes ${TITLED}`, NOTES))
+    const { desktop, laptop, dirs, b } = await accepted(trip)
+    await until('the laptop holds the node too', () => text(laptop, MAPS) === TEXTS[3] && text(laptop, PACK)?.includes(TRIP) === true)
+    typeOn(desktop, NOTES, `${OWN} ${TITLED}`)
+    await until('the laptop holds Ana’s link', () => text(laptop, NOTES) === `${OWN} ${TITLED}`)
+    const aliases = (db: ReturnType<typeof ctxOf>['db']): string | null =>
+      db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(TRIP) as string | null
+    const ours = [desktop, laptop].map((one) => ({ pack: text(one, PACK), names: aliases(ctxOf(one).db) }))
+    const beas = { pack: b.text(PACK), names: aliases(b.db) }
+    expect(beas).toEqual({ pack: mentioning, names: JSON.stringify([RENAMED]) })
+    for (const one of [desktop, laptop]) await one.service.settle()
+    await b.service.settle()
+    const document = present(b.service.peek(TRIP)).document
+    const before = document.counters()
+
+    const window = b.window(TRIP)
+    window.type(TRIP, 'Trip plan'.length, ', May')
+    await relabelledOnBoth(desktop, laptop, dirs[0])
+    // Bea's own row follows her rename, made in her window, as Ana's do.
+    await until('Bea’s own link follows', () => b.text(NOTES) === `Notes ${RENAMED_LINK}`)
+    await b.service.settle()
+    // The row of the node that names it, and the node's other names, are as they were, on every computer.
+    expect([desktop, laptop].map((one) => ({ pack: text(one, PACK), names: aliases(ctxOf(one).db) }))).toEqual(ours)
+    expect({ pack: b.text(PACK), names: aliases(b.db) }).toEqual(beas)
+    // Bea's document gained her window's rename and nothing from Ana's computers.
+    const after = document.counters()
+    expect([...after].filter(([peer, counter]) => before.get(peer) !== counter).map(([peer]) => peer)).toEqual([window.doc.peerIdStr])
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
+  }, 120_000)
+})
+
+/** The services' quick timer, a fiftieth of each wait, with the rest a shared row's labels wait for left whole: each of Bea's letters reaches Ana well within it. */
+const restWhole: Wait = (ms, then) => {
+  const handle = setTimeout(then, ms === LABELS_REST_MS ? ms : Math.ceil(ms / 50))
+  return () => {
+    clearTimeout(handle)
+  }
+}
+
+/** Every text `id` takes on `one` from now, read when called: a temporary trigger of its index's connection records each write. */
+function writesOf(one: Computer, id: string): () => string[] {
+  const { db } = ctxOf(one)
+  db.exec('CREATE TEMP TABLE IF NOT EXISTS row_writes (id TEXT, content TEXT)')
+  db.exec(
+    'CREATE TEMP TRIGGER IF NOT EXISTS row_writes_kept AFTER UPDATE OF content ON main.blocks WHEN NEW.content IS NOT OLD.content ' +
+      'BEGIN INSERT INTO row_writes (id, content) VALUES (NEW.id, NEW.content); END',
+  )
+  return () => db.prepare('SELECT content FROM row_writes WHERE id = ? ORDER BY rowid').pluck().all(id) as string[]
+}
+
+describe('a node someone else shared, renamed by them as they type (#2421)', () => {
+  it('relabels the person’s links once, when the typing rests, and leaves a label of theirs alone', async () => {
+    const { desktop, laptop, dirs, b } = await accepted(TRIP_WORKSPACE, restWhole)
+    await until('the laptop holds the node too', () => holdsUnplaced(laptop))
+    typeOn(desktop, NOTES, `${OWN} ${TITLED}`)
+    // A label of Ana's own, equal to one of the names Bea's typing passes through.
+    const hers = `Harbour list [[id:${TRIP}][Trip plan, M]]`
+    typeOn(desktop, LIST, hers)
+    place(desktop)
+    await desktop.service.settle()
+    await until('the desktop’s files hold the node whole', () => folderHoldsNode(dirs[0]))
+    await until(
+      'the laptop holds her links and the place',
+      () => text(laptop, NOTES) === `${OWN} ${TITLED}` && text(laptop, LIST) === hers && placesOf(laptop, TRIP).includes(NOTES),
+    )
+    const writes = [desktop, laptop].map((one) => writesOf(one, NOTES))
+
+    // Bea types ", May" a letter at a time, each letter written on both of Ana's computers before the next: a pass
+    // each. A row's text is kept without the space it ends on.
+    const window = b.window(TRIP)
+    let typed = 'Trip plan'
+    for (const letter of ', May') {
+      window.type(TRIP, typed.length, letter)
+      typed += letter
+      const held = typed.trimEnd()
+      await until(`both hold “${held}”`, () => text(desktop, TRIP) === held && text(laptop, TRIP) === held)
+    }
+    const row = `${OWN} ${RENAMED_LINK}`
+    await until('both relabelled Ana’s link', () => text(desktop, NOTES) === row && text(laptop, NOTES) === row)
+    await until('the desktop wrote her row', () => fileText(dirs[0], 'home.org').includes(RENAMED_LINK))
+    for (const one of [desktop, laptop]) await one.service.settle()
+    desktop.session.flush()
+    // Each computer wrote her row once, with the name the typing ended on, and kept her own label as she wrote it.
+    for (const written of writes) expect(written()).toEqual([row])
+    for (const one of [desktop, laptop]) expect(text(one, LIST)).toBe(hers)
+    expect(fileText(dirs[0], 'home.org')).toContain(hers)
+    // The workspace's document holds her link as the link alone on both computers: the relabel was no change between them.
+    for (const one of [desktop, laptop]) {
+      const held = documentOf(one)
+      expect(held).toContain(`${OWN} [[id:${TRIP}]]`)
+      expect(held).not.toContain(`${OWN} [[id:${TRIP}][`)
+    }
     for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
   }, 120_000)
 })

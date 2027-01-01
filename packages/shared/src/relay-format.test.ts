@@ -84,7 +84,11 @@ function changed(value: object, path: string, to: unknown): unknown {
 }
 
 const C = {
-  hello: { type: 'hello', hello: { hello: { v: 1, challenge: 'e1'.repeat(32), relay: 'wss://relay.example/v1/relay' }, sig: SIG, signer: SIGNER } },
+  hello: {
+    type: 'hello',
+    protocol: 1,
+    hello: { hello: { v: 1, challenge: 'e1'.repeat(32), relay: 'wss://relay.example/v1/relay' }, sig: SIG, signer: SIGNER },
+  },
   open: { type: 'open', id: 1, room: ROOM, control: OPEN },
   follow: { type: 'follow', room: ROOM, control: 0, record: 0 },
   grant: { type: 'put-control', id: 2, room: ROOM, control: GRANT },
@@ -126,7 +130,7 @@ const CLIENT: Array<[string, RelayClientMessage]> = [
 ]
 
 const S = {
-  challenge: { type: 'challenge', challenge: 'e1'.repeat(32) },
+  challenge: { type: 'challenge', protocol: { oldest: 1, newest: 2 }, challenge: 'e1'.repeat(32) },
   welcome: {
     type: 'welcome',
     person: BEA,
@@ -297,6 +301,8 @@ describe('the shape of a relay message', () => {
   })
 
   it.each<[string, RelayServerMessage, string, unknown, string]>([
+    ['a challenge that names no versions', S.challenge, 'protocol', undefined, 'protocol is not an object'],
+    ['versions the wrong way round', S.challenge, 'protocol', { oldest: 3, newest: 2 }, 'protocol.oldest is above protocol.newest'],
     ['a challenge too short', S.challenge, 'challenge', 'e1', 'challenge is not 64 lowercase hex characters'],
     ['a welcome with a limit missing', S.welcome, 'limits.knock', undefined, 'limits.knock is not an integer from 0 to 9007199254740991'],
     ['a welcome with no limits', S.welcome, 'limits', undefined, 'limits is not an object'],

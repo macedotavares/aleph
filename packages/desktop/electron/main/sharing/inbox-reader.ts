@@ -97,7 +97,7 @@ export interface ReaderHost {
 
 const keyOf = (from: PublicKeyHex, room: PublicKeyHex): string => `${from} ${room}`
 
-/** A shared node's room as the index holds it, its owner where its manifest names one, and whether the index marks the node ended. */
+/** A shared node's room as the index holds it, its owner where its manifest names one, and whether the node ended: the index marks it, or its ending runs now. */
 export interface HeldRoom {
   room: PublicKeyHex
   owner: PublicKeyHex | null

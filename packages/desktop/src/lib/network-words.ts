@@ -2,10 +2,10 @@
 // network.md, rules 21, 22 and 25), in one place so the windows and the tests
 // read them alike.
 
-import type { MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, SharedEnding, SharedNodeDetails } from '@aleph/shared'
+import type { MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, RelayApart, SharedEnding, SharedNodeDetails } from '@aleph/shared'
 import { cutName, namesInWords } from './name-words.js'
 import { EVERYONE } from './published-words.js'
-import { relayHost, shareFailure } from './sharing-words.js'
+import { apartLine, relayHost, shareFailure } from './sharing-words.js'
 
 const ROLE_WORDS = { edit: 'can edit', view: 'can view' } as const
 
@@ -138,6 +138,9 @@ export function endingFailure(reason: NetworkFailure): string {
 export const relayAwayLine = (relay: string): string =>
   `Aleph can’t reach the relay at ${relayHost(relay)}. What’s shared here may be out of date, and what you write goes out once it can.`
 
+/** Network's line while the relay and this Aleph share no version of their messages. */
+export const relayApartLine = (relay: string, apart: RelayApart): string => `${apartLine(relay, apart)} What you write goes out after that.`
+
 /** Network's line while the person's own instance is out of reach, where nodes shared with them wait unseen. */
 export const inboxAwayLine = (domain: string): string => `Aleph can’t reach your instance at ${domain}. Nodes people share with you show here once it can.`
 
@@ -193,6 +196,10 @@ export function networkFailure(reason: NetworkFailure): string {
       return 'Only the node’s owner can share it.'
     case 'unreachable':
       return 'Aleph can’t reach the relay. Try again in a moment.'
+    case 'aleph-older':
+      return 'The relay needs a newer version of Aleph. Update Aleph, then try again.'
+    case 'relay-older':
+      return 'This Aleph needs a newer relay. Whoever runs the relay has to update it first.'
     case 'not-found':
       return 'This node is no longer here.'
     default:

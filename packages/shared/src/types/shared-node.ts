@@ -1,3 +1,4 @@
+import type { RelayApart } from '../relay-protocol.js'
 import type { PublicKeyHex, SignatureHex, SignerProof, Statement } from './identity.js'
 import type { ChangeRefusal, SignedProfile } from './published.js'
 import type { TagColorName } from './tag-color.js'
@@ -478,7 +479,8 @@ export interface SharedNodeOpen {
  * no name for others to see. `no-workspace`: no workspace is open.
  * `no-relay`: no relay's address is set, or it isn't one the app connects to
  * (D40). `unreachable`: the relay didn't welcome this computer in time, so
- * the node was left unshared. `not-found`, `not-shareable`, `already-shared`,
+ * the node was left unshared. `aleph-older`, `relay-older`: the two share no
+ * version of their messages, and this side has to be updated. `not-found`, `not-shareable`, `already-shared`,
  * `not-shared` and `not-owner` are about the node named. `bad-link`: the text
  * is no invitation link. `already-member`: this person is in that node
  * already, or asked to be.
@@ -491,6 +493,7 @@ export type SharingFailure =
   | 'no-workspace'
   | 'no-relay'
   | 'unreachable'
+  | RelayApart
   | 'not-found'
   | 'not-shareable'
   | 'already-shared'
@@ -527,6 +530,12 @@ export interface NodeMember {
   waiting?: true
 }
 
+/** Whether the relay new nodes go through answers, and the side that is behind where the two share no version of their messages. */
+export interface RelayReach {
+  online: boolean
+  apart: RelayApart | null
+}
+
 /** What the Share window shows of one shared node beside its members: the relay, whether it answers now, and the owner's open invitations. */
 export interface SharedNodeDetails {
   /** The shared node's block id. */
@@ -536,6 +545,8 @@ export interface SharedNodeDetails {
   relay: string
   /** This computer is connected to the relay now. */
   online: boolean
+  /** The side that has to be updated before the relay and this Aleph understand each other, null while nothing says so. */
+  apart: RelayApart | null
   /** The room is open on the relay, so a link works. False until the owner's Aleph first reaches it. */
   opened: boolean
   /** The owner's person key. */
@@ -586,6 +597,8 @@ export interface SharedJoin {
    * seven days passed with no answer (D33).
    */
   state: 'waiting' | 'used' | 'ended'
+  /** The side that has to be updated before the request can reach its owner; absent while nothing says so. */
+  apart?: RelayApart
   /**
    * The inviter's name, from the card the owner's answer carries (`JoinAnswer`).
    * Absent while the request waits: the link names nobody, so a leaked link

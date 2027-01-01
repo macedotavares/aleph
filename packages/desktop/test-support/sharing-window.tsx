@@ -15,6 +15,7 @@ import type {
   PublishingResult,
   PublishPlan,
   SharedEnding,
+  RelayApart,
   SharedJoin,
   SharedNodeDetails,
   SharingResult,
@@ -41,6 +42,7 @@ export function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
     title: 'Trip plan',
     relay: 'wss://relay.example',
     online: true,
+    apart: null,
     opened: true,
     owner: ANA_PERSON,
     role: 'edit',
@@ -64,6 +66,7 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     name: 'Ana Lima' as string | null,
     relay: 'wss://relay.example' as string | null,
     reachable: true,
+    apart: null as RelayApart | null,
     nodes: [] as SharedNodeDetails[],
     /** The shared nodes this computer holds no document of yet. */
     awaited: [] as string[],
@@ -141,7 +144,7 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     sharingAwaited: () => Promise.resolve(fake.awaited),
     sharingReach: () => {
       fake.asked.push('reach')
-      return Promise.resolve(fake.relay === null ? { ok: false, reason: 'no-relay' } : { ok: true, online: fake.reachable })
+      return Promise.resolve(fake.relay === null ? { ok: false, reason: 'no-relay' } : { ok: true, online: fake.reachable, apart: fake.apart })
     },
     sharingUnreach: () => {
       fake.asked.push('unreach')

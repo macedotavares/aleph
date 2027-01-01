@@ -54,6 +54,7 @@ import type { WorkspaceJobs } from '../workspace-jobs.js'
 import type { PublicNodes } from './audience.js'
 import type { SystemSignals } from './line-watch.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
+import { REACH_MS } from './relay-lines.js'
 import { SharingService, type SharingDeps, type SharingEvent } from './service.js'
 
 export const ZONE = hostTimeZone()
@@ -171,9 +172,13 @@ export const nobody = (root: string): SharingDeps['people'] => ({
   fetch: noInstance,
 })
 
-/** A wait a fiftieth as long as the one asked for: the service's 300 ms and 30 s pass in a test's time. */
+/**
+ * A wait a fiftieth as long as the one asked for: the service's 300 ms and 30 s pass in a test's time. The limit on a
+ * relay's welcome passes in a second: a fiftieth of it is less than a busy machine takes to open a socket, and a share
+ * then answers that the relay can't be reached (backlog #2411).
+ */
 export const quickWait: Wait = (ms, then) => {
-  const handle = setTimeout(then, Math.ceil(ms / 50))
+  const handle = setTimeout(then, ms === REACH_MS ? 1000 : Math.ceil(ms / 50))
   return () => {
     clearTimeout(handle)
   }

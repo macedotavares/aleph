@@ -59,6 +59,7 @@ function node(n: number, title: string, over: Partial<SharedNodeDetails> = {}): 
     title,
     relay: 'wss://relay.example',
     online: true,
+    apart: null,
     opened: true,
     owner: ANA_PERSON,
     role: 'edit',
@@ -253,6 +254,16 @@ describe('Network', () => {
     await press('Accept')
     expect(currentToast()?.text).toBe('That didn’t work. Try again.')
     expect(jump).not.toHaveBeenCalled()
+  })
+
+  it('says which side to update when the relay and this Aleph share no version', async () => {
+    render(<NetworkView />)
+    tell({ nodes: [{ ...node(2, 'Reading list'), online: false, apart: 'aleph-older' }] })
+    await wait(1100)
+    const update = 'Update Aleph on this computer to go on with shared nodes. What you write goes out after that.'
+    expect(screen.getByText(`The relay at relay.example needs a newer version of Aleph. ${update}`)).toBeTruthy()
+    tell({ nodes: [{ ...node(2, 'Reading list'), online: false, apart: 'relay-older' }] })
+    expect(screen.getByText(/^This Aleph needs a newer relay than the one at relay\.example\. Whoever runs that relay has to update it/)).toBeTruthy()
   })
 
   it('says the relay is away once it has been for a second, and takes the line back', async () => {

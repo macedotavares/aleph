@@ -17,6 +17,14 @@
 // before the first deferred save to the text it has now. Another write of the
 // text before that end (Enter's split) relabels at once from that text too,
 // and its undo leaves the labels waiting again (`typedFrom`).
+//
+// Another member's typing waits the same way (#2421). The projection writes a
+// shared row at each pause of theirs (`sharing/projection.ts`), so its writes
+// defer the person's own labels (`ownLabelsWait`), in scope `own`, which the
+// deferral carries to its settle; the projection settles them once the row's
+// text rests. A write of the text by another path before then relabels the
+// person's own rows up to the text the projection wrote, and its own relabel
+// goes on from there (`takeDeferredLabels`).
 
 import type { Database } from 'better-sqlite3'
 import { formatOrgLink, type RelabelReceipt, now as clockNow } from '@aleph/shared'
@@ -27,7 +35,22 @@ import { namesColumn, readNames } from './names.js'
 import { labelFollows, shownLabel } from './value-labels.js'
 
 /** One label's change: a block's text, or a value's label, before and after. */
-interface Change { id: string; before: string; after: string }
+interface Change {
+  id: string
+  before: string
+  after: string
+}
+
+/**
+ * Whose rows a relabel writes. `own`: the person's own alone, none of a
+ * shared node's rows (`shared_blocks`), which are its members' text and
+ * travel through its document, for a rename that reached this computer from
+ * that document (`sharing/projection.ts`).
+ */
+type RelabelScope = 'all' | 'own'
+
+/** The condition that keeps a relabel to the person's own rows: `column` names a row outside every shared node. */
+const holders = (scope: RelabelScope, column: string): string => (scope === 'own' ? ` AND ${column} NOT IN (SELECT block_id FROM shared_blocks)` : '')
 
 /**
  * Every `[[id:<id>][from]]` in another block's text, as `[[id:<id>][to]]`.
@@ -36,7 +59,7 @@ interface Change { id: string; before: string; after: string }
  * the node alone, and the document keeps a label that follows as the link
  * alone, so a rename is one change between devices (EA13, question 9).
  */
-export function rewriteMentionLabels(db: Database, id: string, from: string, to: string): Change[] {
+export function rewriteMentionLabels(db: Database, id: string, from: string, to: string, scope: RelabelScope = 'all'): Change[] {
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
@@ -48,7 +71,7 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
       WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
         AND b.id NOT IN (SELECT block_id FROM trash)
         AND ${notCode('b')}
-        AND b.id != ?`,
+        AND b.id != ?${holders(scope, 'b.id')}`,
   ).all(id, id) as Array<{ id: string; content: string }>
   const update = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
   const touched: Change[] = []
@@ -86,10 +109,16 @@ export function rewriteValueLabels(db: Database, id: string, from: string, to: s
  * names a typing passes through take none. Returns each label it emptied.
  */
 export function followRenamedLabels(db: Database, id: string, toContent: string, kind: string | null, now: number): Change[] {
+  return followLabels(db, id, { content: toContent, kind }, now, 'all')
+}
+
+/** `followRenamedLabels` on the holders `scope` names. */
+function followLabels(db: Database, id: string, to: NamedText, now: number, scope: RelabelScope): Change[] {
   const rows = statement(
     db,
     "SELECT v.id, v.value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != '' " +
-      "AND NOT EXISTS (SELECT 1 FROM property_definitions pd WHERE pd.id = bp.property_id AND pd.type = 'date')",
+      "AND NOT EXISTS (SELECT 1 FROM property_definitions pd WHERE pd.id = bp.property_id AND pd.type = 'date')" +
+      holders(scope, 'bp.block_id'),
   ).all(id) as Array<{
     id: string
     value: string
@@ -97,7 +126,7 @@ export function followRenamedLabels(db: Database, id: string, toContent: string,
   const empty = statement(db, "UPDATE block_property_values SET value = '', updated_at = ? WHERE id = ?")
   const touched: Change[] = []
   for (const r of rows) {
-    if (!labelFollows(r.value, toContent, kind)) continue
+    if (!labelFollows(r.value, to.content, to.kind)) continue
     empty.run(now, r.id)
     touched.push({ id: r.id, before: r.value, after: '' })
   }
@@ -105,7 +134,12 @@ export function followRenamedLabels(db: Database, id: string, toContent: string,
 }
 
 /** A trail's end, `:FROM:` or `:TO:`, whose label changed. */
-interface TrailChange { id: string; end: 'from' | 'to'; before: string; after: string }
+interface TrailChange {
+  id: string
+  end: 'from' | 'to'
+  before: string
+  after: string
+}
 
 /**
  * The trails whose question names `id` labelled `from` take `to`, as a
@@ -113,10 +147,15 @@ interface TrailChange { id: string; end: 'from' | 'to'; before: string; after: s
  * it changed.
  */
 export function rewriteTrailLabels(db: Database, id: string, from: string, to: string, now: number): TrailChange[] {
+  return trailLabels(db, id, { from, to }, now, 'all')
+}
+
+/** `rewriteTrailLabels` in the trails `scope` names. */
+function trailLabels(db: Database, id: string, { from, to }: { from: string; to: string }, now: number, scope: RelabelScope): TrailChange[] {
   if (from === '' || from === to) return []
   const touched: TrailChange[] = []
   for (const end of ['from', 'to'] as const) {
-    const which = `WHERE ${end}_id = ? AND ${end}_label = ?`
+    const which = `WHERE ${end}_id = ? AND ${end}_label = ?${holders(scope, 'block_id')}`
     const rows = statement(db, `SELECT block_id FROM block_trails ${which}`, { pluck: true }).all(id, from) as string[]
     if (rows.length === 0) continue
     statement(db, `UPDATE block_trails SET ${end}_label = ?, updated_at = ? ${which}`).run(to, now, id, from)
@@ -126,7 +165,10 @@ export function rewriteTrailLabels(db: Database, id: string, from: string, to: s
 }
 
 /** A block's text and its kind, which its name is read from together (`blockLabel`). */
-export interface NamedText { content: string; kind: string | null }
+export interface NamedText {
+  content: string
+  kind: string | null
+}
 
 /**
  * The block's main name went from `from`'s to `to`'s, each read under its
@@ -140,13 +182,39 @@ export interface NamedText { content: string; kind: string | null }
  * (`restoreLabels`), or null when nothing did.
  */
 export function relabelRename(db: Database, id: string, from: NamedText, to: NamedText, now: number): RelabelReceipt | null {
+  return relabel(db, id, { from, to }, now, 'all')
+}
+
+/**
+ * A rename that reached this computer from a shared node's document
+ * (`sharing/projection.ts`, #2281): `relabelRename` in the person's own rows
+ * alone, the node's names left as they are. The node and the rows of shared
+ * nodes are the members' text, and travel through their documents.
+ */
+export function relabelOwnRows(db: Database, id: string, from: NamedText, to: NamedText, now: number): RelabelReceipt | null {
+  return relabel(db, id, { from, to }, now, 'own')
+}
+
+/** The relabel `relabelRename` and `relabelOwnRows` make, in the rows `scope` names; the node's other names follow in scope `all` alone. */
+function relabel(db: Database, id: string, { from, to }: { from: NamedText; to: NamedText }, now: number, scope: RelabelScope): RelabelReceipt | null {
   if (from.content === to.content && from.kind === to.kind) return null
-  const values = followRenamedLabels(db, id, to.content, to.kind, now)
+  const values = followLabels(db, id, to, now, scope)
   // A rewrite from an empty name changes nothing.
   const old = from.content !== '' ? blockLabel(from.content, from.kind) : ''
   const main = blockLabel(to.content, to.kind)
-  const texts = rewriteMentionLabels(db, id, old, main)
-  const trails = rewriteTrailLabels(db, id, old, main, now)
+  const texts = rewriteMentionLabels(db, id, old, main, scope)
+  const trails = trailLabels(db, id, { from: old, to: main }, now, scope)
+  const namesChange = scope === 'all' ? followMainName(db, id, old, main) : null
+  if (texts.length === 0 && values.length === 0 && trails.length === 0 && namesChange === null) return null
+  return { blockId: id, content: to.content, texts, values, trails, names: namesChange }
+}
+
+/**
+ * The node's other names after its main name went from `old` to `main`: one
+ * the main name now equals is dropped, and a place keeps the name it had.
+ * What changed, or null.
+ */
+function followMainName(db: Database, id: string, old: string, main: string): RelabelReceipt['names'] {
   const row = statement(db, 'SELECT aliases, geo FROM blocks WHERE id = ?').get(id) as { aliases: string | null; geo: string | null } | undefined
   const column = row?.aliases ?? null
   const names = readNames(column)
@@ -154,14 +222,10 @@ export function relabelRename(db: Database, id: string, from: NamedText, to: Nam
   // (docs/plans/own-tags-and-fields.md): the lookup that named it Porto
   // finds your Oporto by it, and a search for Porto too.
   const keepOld = row?.geo != null && old !== '' && old !== main && !names.includes(old)
-  let namesChange: RelabelReceipt['names'] = null
-  if (names.includes(main) || keepOld) {
-    const after = namesColumn([...names.filter((n) => n !== main), ...(keepOld ? [old] : [])])
-    statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(after, id)
-    namesChange = { before: column, after }
-  }
-  if (texts.length === 0 && values.length === 0 && trails.length === 0 && namesChange === null) return null
-  return { blockId: id, content: to.content, texts, values, trails, names: namesChange }
+  if (!names.includes(main) && !keepOld) return null
+  const after = namesColumn([...names.filter((n) => n !== main), ...(keepOld ? [old] : [])])
+  statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(after, id)
+  return { before: column, after }
 }
 
 /**
@@ -191,22 +255,13 @@ export function restoreLabels(ctx: Ctx, receipt: RelabelReceipt): void {
     const value = statement(db, 'UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ? AND value = ?')
     for (const v of receipt.values) value.run(v.before, now, v.id, v.after)
     for (const t of receipt.trails) {
-      statement(db, `UPDATE block_trails SET ${t.end}_label = ?, updated_at = ? WHERE block_id = ? AND ${t.end}_label = ?`).run(
-        t.before,
-        now,
-        t.id,
-        t.after,
-      )
+      statement(db, `UPDATE block_trails SET ${t.end}_label = ?, updated_at = ? WHERE block_id = ? AND ${t.end}_label = ?`).run(t.before, now, t.id, t.after)
     }
     if (receipt.names !== null) {
-      statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ? AND aliases IS ?').run(
-        receipt.names.before,
-        receipt.blockId,
-        receipt.names.after,
-      )
+      statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ? AND aliases IS ?').run(receipt.names.before, receipt.blockId, receipt.names.after)
     }
   })()
-  if (receipt.typedFrom !== undefined) deferredOf(db).set(receipt.blockId, receipt.typedFrom)
+  if (receipt.typedFrom !== undefined) deferredOf(db).set(receipt.blockId, { from: receipt.typedFrom, scope: 'all' })
   ctx.requestOrgSync()
 }
 
@@ -254,13 +309,24 @@ export function takeRelabelReceipt(db: Database, id: string): RelabelReceipt | n
 
 // --- labels that wait for the edit's end -----------------------------------
 
-/** Per open index: block id -> its text before the first deferred save. */
-const deferred = new WeakMap<Database, Map<string, string>>()
+/**
+ * Labels that wait: the text before the first deferred save, and whose rows
+ * their settle relabels. A wait of scope `own` is the projection's, and keeps
+ * the text its last write left (`upTo`).
+ */
+interface Deferral {
+  from: string
+  scope: RelabelScope
+  upTo?: string
+}
+
+/** Per open index: block id -> its labels' wait. */
+const deferred = new WeakMap<Database, Map<string, Deferral>>()
 
 /** Per open index: block id -> the text a write took from its typing's labels, until its receipt carries it (`keepRelabelReceipt`). */
 const usedUp = new WeakMap<Database, Map<string, string>>()
 
-function deferredOf(db: Database): Map<string, string> {
+function deferredOf(db: Database): Map<string, Deferral> {
   let map = deferred.get(db)
   if (map === undefined) {
     map = new Map()
@@ -272,8 +338,31 @@ function deferredOf(db: Database): Map<string, string> {
 /** A typing save: the labels wait, from the text the block had before the first. */
 export function deferLabels(db: Database, id: string, fromContent: string): void {
   const map = deferredOf(db)
-  if (!map.has(id)) map.set(id, fromContent)
+  if (!map.has(id)) map.set(id, { from: fromContent, scope: 'all' })
   usedUp.get(db)?.delete(id)
+}
+
+/**
+ * The projection's write of a shared row's text, `write`, which returns the
+ * text it left (#2421): the person's own labels wait, from the text before
+ * the first such write, `from` when none waits. The wait is lifted around the
+ * write, so the write's own relabel finds none, and set again after it, in
+ * scope `own`. A write that fails leaves the wait as it was.
+ */
+export function ownLabelsWait(db: Database, id: string, from: string, write: () => string): string {
+  const map = deferredOf(db)
+  const waiting = map.get(id)
+  map.delete(id)
+  let upTo: string
+  try {
+    upTo = write()
+  } catch (error) {
+    if (waiting !== undefined) map.set(id, waiting)
+    throw error
+  }
+  map.set(id, { from: waiting?.from ?? from, scope: 'own', upTo })
+  usedUp.get(db)?.delete(id)
+  return upTo
 }
 
 /**
@@ -309,36 +398,46 @@ export function labelsDeferred(db: Database): boolean {
 
 /** The text a block's labels still read while its typing defers them; undefined when none wait. */
 export function deferredLabelsFrom(db: Database, id: string): string | undefined {
-  return deferred.get(db)?.get(id)
+  return deferred.get(db)?.get(id)?.from
+}
+
+/** The block's wait, cleared. One of a typing is held for the write's receipt (`keepRelabelReceipt`). */
+function takeWait(db: Database, id: string): Deferral | undefined {
+  const map = deferred.get(db)
+  const waiting = map?.get(id)
+  map?.delete(id)
+  if (waiting === undefined || waiting.scope === 'own') usedUp.get(db)?.delete(id)
+  else {
+    let used = usedUp.get(db)
+    if (used === undefined) usedUp.set(db, (used = new Map<string, string>()))
+    used.set(id, waiting.from)
+  }
+  return waiting
 }
 
 /**
  * The text the block's labels still read, if its typing deferred them. Clears
- * it, and holds it for the write's receipt (`keepRelabelReceipt`).
+ * it, and holds it for the write's receipt (`keepRelabelReceipt`). A wait of
+ * the projection's settles here, the person's own rows relabelled up to the
+ * text it wrote, which the caller's relabel goes on from (#2421).
  */
 export function takeDeferredLabels(db: Database, id: string): string | undefined {
-  const map = deferred.get(db)
-  const from = map?.get(id)
-  map?.delete(id)
-  if (from === undefined) usedUp.get(db)?.delete(id)
-  else {
-    let used = usedUp.get(db)
-    if (used === undefined) usedUp.set(db, (used = new Map<string, string>()))
-    used.set(id, from)
-  }
-  return from
+  const waiting = takeWait(db, id)
+  if (waiting?.scope !== 'own' || waiting.upTo === undefined) return waiting?.from
+  const kind = (statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined) ?? null
+  relabelOwnRows(db, id, { content: waiting.from, kind }, { content: waiting.upTo, kind }, clockNow())
+  return waiting.upTo
 }
 
-/** The edit ended: the labels the typing deferred follow, once. Returns what changed. */
+/** The edit ended, or a shared row's text rested: the labels that waited follow, once, in the rows their wait names. Returns what changed. */
 export function settleLabels(ctx: Ctx, id: string): RelabelReceipt | null {
-  const from = takeDeferredLabels(ctx.db, id)
+  const waiting = takeWait(ctx.db, id)
   usedUp.get(ctx.db)?.delete(id)
-  if (from === undefined) return null
-  const row = statement(ctx.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as
-    | { content: string; kind: string | null }
-    | undefined
+  if (waiting === undefined) return null
+  const row = statement(ctx.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
   if (row === undefined) return null
-  const receipt = ctx.db.transaction(() => relabelRename(ctx.db, id, { content: from, kind: row.kind }, row, clockNow()))()
+  const from = { content: waiting.from, kind: row.kind }
+  const receipt = ctx.db.transaction(() => relabel(ctx.db, id, { from, to: row }, clockNow(), waiting.scope))()
   ctx.requestOrgSync()
   return receipt
 }
@@ -350,7 +449,7 @@ export function deferredIds(db: Database): string[] {
 
 /** Each block whose typing defers its labels, with the text they still read: a large save's job defers them too (#1789). */
 export function deferredLabels(db: Database): Array<[string, string]> {
-  return [...(deferred.get(db)?.entries() ?? [])]
+  return [...(deferred.get(db)?.entries() ?? [])].map(([id, waiting]) => [id, waiting.from])
 }
 
 /** Every block whose labels still wait: the workspace is closing. */

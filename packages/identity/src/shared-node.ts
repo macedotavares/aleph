@@ -11,6 +11,7 @@ import {
   NODE_AUDIENCES,
   OWNER_WRAP_PURPOSE,
   RELAY_HELLO_PURPOSE,
+  RELAY_PROTOCOLS,
   relayClientMessageProblems,
   ROOM_OPEN_PURPOSE,
   WRAP_PURPOSE,
@@ -723,7 +724,8 @@ export function makeRelayHello(input: { challenge: string; relay: string }, devi
  * with `known.removals`, whose reason comes back as it is.
  */
 export function checkRelayHello(value: unknown, expected: { challenge: string; relay: string }, known: Known): HelloCheck {
-  if (!isRecord(value) || relayClientMessageProblems({ type: 'hello', hello: value }).length > 0) return { ok: false, reason: 'malformed' }
+  if (!isRecord(value) || relayClientMessageProblems({ type: 'hello', protocol: RELAY_PROTOCOLS.newest, hello: value }).length > 0)
+    return { ok: false, reason: 'malformed' }
   const hello = value.hello as Record<string, unknown>
   if (hello.challenge !== expected.challenge || hello.relay !== expected.relay) return { ok: false, reason: 'bad-hello' }
   const signed = checkSigned({ purpose: RELAY_HELLO_PURPOSE, body: hello, sig: value.sig as SignatureHex, signer: value.signer as SignerProof }, known.removals)

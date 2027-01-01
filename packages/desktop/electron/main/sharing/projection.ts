@@ -13,6 +13,20 @@
 // `PASS_MS` and leaves the rest for the next turn: a member's change of
 // thousands of rows held the main process 0.9 ms a row in one turn.
 //
+// A row renamed relabels the person's own mentions, values and trails of it
+// (#2281), and nothing inside a shared node's rows or of the row itself: those
+// are the members' text. It does so once, when the row's text rests (#2421):
+// a member typing a new name with pauses makes a pass at each, and a relabel
+// at each would rewrite the person's rows with every partial name, and take a
+// label of theirs that equals one as following the name. So a pass's write
+// defers the labels (`ownLabelsWait`), from the text before the first, and
+// `LABELS_REST_MS` after the row's last change they follow (`settleLabels`),
+// as no window. A close settles what still waits (`stop`, and the session's
+// `settleAllLabels`). Each of the person's computers relabels its own index.
+// The workspace's document keeps a label that follows its node as the link
+// alone (`document/reader.ts`, which reads a waiting label as following too),
+// so the relabel is no change between them.
+//
 // At each row's write the text the index took and a hash of it are kept
 // beside the document (`setWritten`), once the index holds the pass. They are
 // what D42 reads: an edit made by another path is merged from that text, in a
@@ -36,12 +50,20 @@ import { statement } from '../db/statements.js'
 import { updateBlock } from '../services/block-edits.js'
 import { blockLabel } from '../services/code-blocks.js'
 import type { Ctx } from '../services/context.js'
+import { deferredAsTheyStand, deferredLabelsFrom, ownLabelsWait, settleLabels } from '../services/labels.js'
 import { asSharing } from '../services/shared-guard.js'
 import type { Wait } from './relay-client.js'
 import type { DocumentPoint, SharedDocument } from './shared-document.js'
 
 /** How long after the last change the rows are written. */
 export const PROJECTION_WAIT_MS = 300
+
+/**
+ * How long a row's text rests, with no new change to it from the document,
+ * before the person's own labels follow its name (#2421): the pause that ends
+ * a step of the window's own typing (`TYPING_PAUSE_MS`, the History's).
+ */
+export const LABELS_REST_MS = 2000
 
 /** How long a pass writes rows before the write line's other callers get their turn, ms. */
 const PASS_MS = 20
@@ -126,6 +148,8 @@ export class Projection {
   private unchecked = true
   /** How many times a row was let go unwritten: a check that one happened during doesn't say the index holds every text. */
   private losses = 0
+  /** The rows whose person's own labels wait for their text to rest, each with what cancels the wait that settles them. */
+  private readonly resting = new Map<string, () => void>()
 
   constructor(private readonly host: ProjectionHost) {}
 
@@ -135,6 +159,8 @@ export class Projection {
     for (const id of ids) {
       this.changed.add(id)
       any = true
+      // A new change: the row's text hasn't rested yet.
+      if (this.resting.has(id)) this.rest(id)
     }
     if (any) this.soon()
   }
@@ -158,6 +184,33 @@ export class Projection {
         this.host.failed()
       })
     })
+  }
+
+  /** The person's own labels of `id` follow its name once its text rests for `LABELS_REST_MS`, counted again from now. */
+  private rest(id: string): void {
+    if (this.stopped) return
+    this.resting.get(id)?.()
+    this.resting.set(
+      id,
+      this.host.wait(LABELS_REST_MS, () => {
+        this.resting.delete(id)
+        this.settle([id]).catch(() => {
+          this.host.failed()
+        })
+      }),
+    )
+  }
+
+  /**
+   * The person's own labels of `ids` follow the names their texts hold now,
+   * once, in a turn of the write line and as no window: no undo step of
+   * theirs, as the pass's write makes none.
+   */
+  private async settle(ids: readonly string[]): Promise<void> {
+    const ctx = this.host.ctx()
+    const run = (): boolean => this.host.asNoWindow(() => ids.map((id) => settleLabels(ctx, id)).some((receipt) => receipt !== null))
+    const changed = ctx.line === undefined ? run() : await ctx.line.turn(run)
+    if (changed) this.host.announce()
   }
 
   /** Whether rows wait for their write. */
@@ -190,21 +243,26 @@ export class Projection {
     const { document, passing } = this.host
     const ctx = this.host.ctx()
     const labelOf = labelsOf(ctx.db)
-    const stored = statement(ctx.db, 'SELECT content, type FROM blocks WHERE id = ?')
+    const stored = statement(ctx.db, 'SELECT content, type, kind FROM blocks WHERE id = ?')
     const shared = statement(ctx.db, 'SELECT 1 FROM shared_blocks WHERE block_id = ?')
     const at = document.point()
     const began = performance.now()
     const took: Array<[id: string, text: string]> = []
+    // The labels that waited, for a pass the index takes nothing of.
+    const waitAgain = deferredAsTheyStand(ctx.db)
     let wrote = 0
     let refused = 0
     /** The document's text of a row written where the index differs: the text the index holds then, or null for a row with nowhere to take it. */
     const row = (id: string): string | null => {
       const content = document.rowContent(id, labelOf)
-      const held = stored.get(id) as { content: string; type: string | null } | undefined
+      const held = stored.get(id) as { content: string; type: string | null; kind: string | null } | undefined
       // A row this index doesn't hold as the node's (structure is SN2's) has nowhere to take the text.
       if (content === null || held === undefined || shared.get(id) === undefined) return null
       if (held.content === content) return content
-      const now = ctx.db.transaction(() => updateBlock(ctx, id, content, held.type, { labels: 'keep' }).content)()
+      // The person's own links to the row follow its new name once its text rests (#2421); the row and the rows of shared nodes are the members' (#2281).
+      const now = ownLabelsWait(ctx.db, id, held.content, () =>
+        ctx.db.transaction(() => updateBlock(ctx, id, content, held.type, { labels: 'keep' }).content)(),
+      )
       wrote++
       return now
     }
@@ -229,9 +287,12 @@ export class Projection {
       })
     } catch (error) {
       // The index took nothing of this pass, and its rows were let go.
+      waitAgain()
       this.lost()
       throw error
     }
+    // Each row written, or whose labels still wait, rests from now.
+    for (const [id] of took) if (deferredLabelsFrom(ctx.db, id) !== undefined) this.rest(id)
     if (refused > 0) this.lost()
     const settled = this.changed.size === 0 && !this.unchecked
     document.transaction(() => {
@@ -395,9 +456,13 @@ export class Projection {
     return document.setTextFrom(id, content, untouched ? null : written.text)
   }
 
-  /** The last pass, then no more. */
+  /** The last pass, and the labels that wait for a row's rest follow now; then no more. */
   async stop(): Promise<void> {
     await this.flush()
+    const waiting = [...this.resting.keys()]
+    for (const cancel of this.resting.values()) cancel()
+    this.resting.clear()
     this.stopped = true
+    if (waiting.length > 0) await this.settle(waiting)
   }
 }
