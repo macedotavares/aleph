@@ -595,6 +595,8 @@ describe('a node of many rows, joined', () => {
     expect(sharedRows(sliced)).toEqual(sharedRows(whole))
     expect(sharedRows(sliced)).toHaveLength(ROWS)
     expect(rowsOf(sliced)).toEqual(rowsOf(whole))
+    // A joined node lands in no file (docs/plans/network.md, rule 13): placed, each writes the owner's file.
+    for (const one of [sliced, whole]) one.place(PLAN)
     expect(sliced.sharedFile(PLAN)).toBe(whole.sharedFile(PLAN))
     expect(sliced.sharedFile(PLAN)).toBe(owner.sharedFile(PLAN))
     expect(writtenOf(sliced)).toEqual(writtenOf(whole))

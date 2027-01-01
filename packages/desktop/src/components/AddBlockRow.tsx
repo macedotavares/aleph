@@ -11,6 +11,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowTravel } from '../contexts/RowTravel.js'
 import { localDataService } from '../services/local-data-service.js'
 import { saveFilesAsAssets } from '../lib/attachments.js'
+import { takeInvitationPaste } from '../lib/invitation-paste.js'
 import { ContextMenu } from './ContextMenu.js'
 import { MenuEntry } from './MenuEntry.js'
 
@@ -190,7 +191,9 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
   // holding them (an image pasted into an empty field becomes its value);
   // a line of text starts the entry, as typing it would. Cmd+V reaches the
   // row as a paste event, the app menu's Paste the same.
+  // An invitation link opens the join and starts no entry (#2303).
   const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    if (takeInvitationPaste(e)) return
     const text = e.clipboardData.getData('text/plain')
     const files = Array.from(e.clipboardData.files)
     if (files.length > 0 && text === '' && onAttachFiles !== undefined) {

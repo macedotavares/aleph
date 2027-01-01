@@ -27,6 +27,13 @@ describe('a name in a sentence', () => {
     }
   })
 
+  it('says where a node joined by its link is: in Network, with who shares it', () => {
+    expect(joinedToast('Trip plan', 'Ana Lima')).toBe('Joined Trip plan from Ana Lima. It’s in Network.')
+    expect(joinedToast(LONG, 'Ana Lima')).toBe(`Joined ${cutName(LONG)} from Ana Lima. It’s in Network.`)
+    expect(joinedToast('', 'Ana Lima')).toBe('Joined a shared node from Ana Lima. It’s in Network.')
+    expect(joinedToast('Trip plan', undefined)).toBe('Joined Trip plan. It’s in Network.')
+  })
+
   it('is one of up to three in a list, and counted past them', () => {
     expect(namesInWords(['Ana'])).toBe('Ana')
     expect(namesInWords(['Ana', 'Bea', 'Cai'])).toBe('Ana, Bea and Cai')

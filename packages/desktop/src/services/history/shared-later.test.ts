@@ -97,6 +97,16 @@ describe('an undo of a step in a shared node (D45)', () => {
     expect(historyStore.hasRedo()).toBe(false)
   })
 
+  it('undoes a Restore though Bea typed in one of its rows since, as the document keeps her words', async () => {
+    const texts = [{ id: 'row-ferry', before: 'Book the ferry on Friday', after: 'Book the ferry' }]
+    const receipt = { blocks: ['row-ferry'], parents: [], before: {}, after: {}, restored: 1, copied: 0, unfiled: [], left: [], shared: { node: NODE, texts } }
+    historyStore.recordStep('restore', [{ kind: 'restoreVersion', receipt, pageId: NODE }], NODE)
+    names = ['Bea Sousa']
+    await historyStore.undo()
+    expect(replayed()).toEqual(['undoRestoreVersion'])
+    expect(asked).toEqual([])
+  })
+
   it('asks nothing for typing, which the copy undoes, nor for a step on rows of no shared node', async () => {
     historyStore.recordStep('typing', [{ kind: 'sharedText', blockId: 'row-ferry', node: NODE }], 'row-ferry')
     historyStore.recordStep(

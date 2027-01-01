@@ -38,13 +38,15 @@ export function person(scene: Scene, who: Who, options: Partial<MemberOptions> =
   return made
 }
 
-/** `who` joined to Ana's trip plan by a link of their own, holding the same document. */
+/** `who` joined to Ana's trip plan by a link of their own, holding the same document, and placed it last on their Home. */
 async function joined(scene: Scene, a: Member, who: Who, count: number): Promise<Member> {
   const b = person(scene, who)
   const invited = await a.service.invite(TRIP)
   if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
   expect(await b.service.join(invited.link)).toEqual({ ok: true })
   await until(`${who}’s index holds the node`, () => b.text(MAPS) !== undefined)
+  // It lands in Network alone (docs/plans/network.md, rule 13): each places it in their outline, as the cases here need.
+  b.place(TRIP)
   await until(`${who} and Ana see ${String(count)} members`, () => membersOf(a) === count && membersOf(b) === count)
   await until(`${who}’s document is Ana’s`, () => documentOf(a, TRIP) === documentOf(b, TRIP))
   return b

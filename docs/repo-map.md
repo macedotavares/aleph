@@ -216,7 +216,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2651, most imported first.
+Showing 60 of 2650, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 202 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
@@ -225,9 +225,9 @@ Showing 60 of 2651, most imported first.
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
-- `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 18 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 17 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 17 files
+- `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 17 files
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 15 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
@@ -281,7 +281,7 @@ Showing 60 of 2651, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2734, most imported first.
+Showing 60 of 2736, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 163 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files
@@ -296,9 +296,9 @@ Showing 60 of 2734, most imported first.
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 28 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 23 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 21 files
+- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 21 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
-- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 19 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files

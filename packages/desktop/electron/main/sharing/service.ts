@@ -535,7 +535,7 @@ export class SharingService {
   }
 
   private async land(attached: Attached, node: LiveNode, ctx: Ctx): Promise<void> {
-    const landed = await landJoin(node, ctx, this.deps.asNoWindow, attached.joins.has(node.state.room))
+    const landed = await landJoin(node, ctx, this.deps.asNoWindow)
     // Whoever accepted the node hears how its landing went, and an invitation it answers is deleted (`inbox.ts`).
     if (landed === false) {
       if (node.landRefused) attached.inbox.moved(node.room)

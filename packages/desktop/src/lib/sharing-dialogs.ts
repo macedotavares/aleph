@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from 'react'
 import type { PublicKeyHex } from '@aleph/shared'
+import { identityAvailable } from '../services/identity-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { openPublish } from './publish-open.js'
 
@@ -47,6 +48,9 @@ export const openShare = (node: string, domain?: string): void => {
 export const openJoin = (link = ''): void => {
   show({ kind: 'join', link })
 }
+
+/** Whether this window draws the Join window: sharing is on, and `SharingDialogs` is mounted (quick capture mounts none). */
+export const joinCanOpen = (): boolean => identityAvailable() && listeners.size > 0
 
 /** Asks before a node's sharing ends: a person taken out, the node left, its sharing stopped, or the node deleted by its owner. */
 export const openEnding = (asked: EndingAsked): void => {

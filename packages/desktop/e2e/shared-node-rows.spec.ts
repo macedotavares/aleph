@@ -4,7 +4,7 @@
 // Bea pastes or duplicates in the node reach Ana's window, unless they carry a tag or Bea can only view (#2393).
 // `electron/main/sharing/outside-rows.test.ts`, `connection-rows.test.ts` and `pasted-rows.test.ts` hold the other
 // paths in one process.
-// Every name is invented.
+// Bea places the node first where a case reads her file: it lands in Network alone, in none of her files. Every name is invented.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -149,35 +149,38 @@ test.describe('rows of a shared node changed outside its rows, between two apps'
   test.describe.configure({ timeout: 300_000 })
 
   test('a heading Bea adds, moves and deletes in her shared file outside Aleph reaches Ana’s window', async () => {
-    await withPair(async (pair) => {
-      const { a, b } = pair
-      // Added after the ferry, with no drawer, as a person types it in Emacs.
-      await editOutside(pair, (text) => {
-        const ferry = headingOf(text, FERRY)
-        return text.replace(ferry, `${ferry}${starsOf(ferry)} Check the tide\n`)
-      })
-      await expect
-        .poll(() => texts(a, TRIP), { timeout: 15_000 })
-        .toEqual(['Book the ferry', 'Check the tide', expect.stringContaining('Pack'), 'Call the harbour office'])
-      const tide = present((await under(a, TRIP))[1]).id
-      await expect(rowEditor(a, tide)).toBeVisible()
-      await expect.poll(() => ids(b, TRIP)).toEqual(await ids(a, TRIP))
+    await withPair(
+      async (pair) => {
+        const { a, b } = pair
+        // Added after the ferry, with no drawer, as a person types it in Emacs.
+        await editOutside(pair, (text) => {
+          const ferry = headingOf(text, FERRY)
+          return text.replace(ferry, `${ferry}${starsOf(ferry)} Check the tide\n`)
+        })
+        await expect
+          .poll(() => texts(a, TRIP), { timeout: 15_000 })
+          .toEqual(['Book the ferry', 'Check the tide', expect.stringContaining('Pack'), 'Call the harbour office'])
+        const tide = present((await under(a, TRIP))[1]).id
+        await expect(rowEditor(a, tide)).toBeVisible()
+        await expect.poll(() => ids(b, TRIP)).toEqual(await ids(a, TRIP))
 
-      // The harbour office goes to the top.
-      await editOutside(pair, (text) => {
-        const call = headingOf(text, CALL)
-        const ferry = headingOf(text, FERRY)
-        return text.replace(call, '').replace(ferry, `${call}${ferry}`)
-      })
-      await expect.poll(() => ids(a, TRIP), { timeout: 15_000 }).toEqual([CALL, FERRY, tide, PACK])
-      await expect.poll(() => ids(b, TRIP)).toEqual([CALL, FERRY, tide, PACK])
+        // The harbour office goes to the top.
+        await editOutside(pair, (text) => {
+          const call = headingOf(text, CALL)
+          const ferry = headingOf(text, FERRY)
+          return text.replace(call, '').replace(ferry, `${call}${ferry}`)
+        })
+        await expect.poll(() => ids(a, TRIP), { timeout: 15_000 }).toEqual([CALL, FERRY, tide, PACK])
+        await expect.poll(() => ids(b, TRIP)).toEqual([CALL, FERRY, tide, PACK])
 
-      // The ferry goes.
-      await editOutside(pair, (text) => text.replace(headingOf(text, FERRY), ''))
-      await expect.poll(() => ids(a, TRIP), { timeout: 15_000 }).toEqual([CALL, tide, PACK])
-      await expect(rowEditor(a, FERRY)).toHaveCount(0)
-      await expect.poll(() => ids(b, TRIP)).toEqual([CALL, tide, PACK])
-    })
+        // The ferry goes.
+        await editOutside(pair, (text) => text.replace(headingOf(text, FERRY), ''))
+        await expect.poll(() => ids(a, TRIP), { timeout: 15_000 }).toEqual([CALL, tide, PACK])
+        await expect(rowEditor(a, FERRY)).toHaveCount(0)
+        await expect.poll(() => ids(b, TRIP)).toEqual([CALL, tide, PACK])
+      },
+      { placed: true },
+    )
   })
 
   test('a row Ana drags inside the node stands where she let it go in Bea’s window too', async () => {

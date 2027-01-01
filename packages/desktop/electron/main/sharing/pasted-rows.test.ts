@@ -56,6 +56,8 @@ async function pair(): Promise<{ a: Member; b: Member }> {
   if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
   expect(await b.service.join(invited.link)).toEqual({ ok: true })
   await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
+  // It lands in Network alone (docs/plans/network.md, rule 13): Bea places it in her outline, so her files hold it.
+  b.place(TRIP)
   await until('both see two members', async () => (await a.service.nodes())[0]?.members.length === 2 && (await b.service.nodes())[0]?.members.length === 2)
   await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP))
   return { a, b }
