@@ -25,7 +25,7 @@ export interface Scene {
 }
 
 /** One person's computer, on the scene's relay. */
-function person(scene: Scene, who: Who, options: Partial<MemberOptions> = {}): Member {
+export function person(scene: Scene, who: Who, options: Partial<MemberOptions> = {}): Member {
   const made = member({
     actor: ACTORS[who](),
     relay: scene.relay.address,
@@ -50,9 +50,9 @@ async function joined(scene: Scene, a: Member, who: Who, count: number): Promise
   return b
 }
 
-/** Ana with the trip plan shared, and Bea and Cai joined to it. */
-export async function trio(scene: Scene): Promise<{ a: Member; b: Member; c: Member }> {
-  const a = person(scene, 'ana')
+/** Ana with the trip plan shared, and Bea and Cai joined to it. Ana's computer is made with `options`. */
+export async function trio(scene: Scene, options: Partial<MemberOptions> = {}): Promise<{ a: Member; b: Member; c: Member }> {
+  const a = person(scene, 'ana', options)
   expect(await a.service.share(TRIP)).toEqual({ ok: true })
   await until('the relay holds the room', async () => (await a.service.nodes())[0]?.opened === true)
   const b = await joined(scene, a, 'bea', 2)
@@ -87,3 +87,14 @@ export const purposesOf = (scene: Scene, room: string): string[] =>
     if (doc['wrap'] !== undefined) return 'wrap'
     return doc['accept'] === undefined ? 'member-leave' : 'member-accept'
   })
+
+/**
+ * The root of the copy `one` keeps of the trip plan once it ended for them (docs/plans/kept-copy.md): a node of
+ * their own named Trip plan under another id. Null while the node is live, marked or held in any way, and where
+ * they keep none.
+ */
+export function keptCopyOf(one: Member): string | null {
+  if (one.service.peek(TRIP) !== null || heldAs(one) !== null || one.text(TRIP) !== undefined) return null
+  const ids = one.db.prepare("SELECT id FROM blocks WHERE content = 'Trip plan' AND id NOT IN (SELECT block_id FROM shared_blocks)").pluck().all() as string[]
+  return ids.length === 1 ? (ids[0] ?? null) : null
+}

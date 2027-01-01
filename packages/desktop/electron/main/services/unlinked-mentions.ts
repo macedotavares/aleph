@@ -6,7 +6,7 @@ import { blankLinkSpans, holdsInOrder, searchWords, type UnlinkedMentions, type 
 import { Buffer } from 'node:buffer'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { requireRow, pluckAll, rawAll, rawGet } from './sql-rows.js'
+import { pluckAll, rawAll, rawGet } from './sql-rows.js'
 import { UNDER_SHARED_SQL, leftOutOfReferences } from './shared-placed.js'
 import { referenceEntries, entryRows, LISTED_MENTION_SQL, placesWindows, type WindowAsked } from './references.js'
 import { searchText } from '../db/search-words.js'
@@ -81,7 +81,10 @@ function unlinkedPlaces(ctx: Ctx, blockId: string): readonly string[] {
   // page has "Tagged with this" for what carries it, and a field's page
   // "Used by tags" for the tags that bind it.
   if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return []
-  const [, underShared] = requireRow(rawGet(ctx.db, `SELECT content, ${UNDER_SHARED_SQL} FROM blocks WHERE id = ?`, blockId)) as [string, number]
+  // A block a change just took out of the index names nothing: its page reads again and lists none, as its References do.
+  const row = rawGet(ctx.db, `SELECT content, ${UNDER_SHARED_SQL} FROM blocks WHERE id = ?`, blockId) as [string, number] | undefined
+  if (row === undefined) return []
+  const [, underShared] = row
   const kept = ctx.unlinked?.placesOf(blockId) ?? null
   if (kept !== null) return withoutLeftOut(ctx, kept, leftOutOfReferences(ctx.db, underShared, blockId))
   const rule = mentionMatch(ctx, blockId)

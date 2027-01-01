@@ -1,33 +1,44 @@
-// A shared node's room as a take brings it (`shared_rooms`, docs/plans/shared-node.md, D9, D11): what the applier
-// does first, before it reads which records the take left out.
+// A shared node's stays as a take brings them (`shared_stays` and `shared_stays_ended`, docs/plans/accepted-stay.md,
+// R4): what the applier does first, before it reads which records the take left out. The room's row
+// (`shared_rooms`) is this computer's own, and here it is written from the stays.
 //
-// The workspace's document keeps no record of a shared block (D5), so the log of the computer that shared a node
-// carries the share as records deleted, with the room's row. A computer that wrote those deletes into its index
-// dropped the node's rows as rows gone for good. Here the room's row is written first, and a node this index holds
-// as the person's own is given its home under the Shared node in the same transaction (`adoptSharedNode`): its
-// rows then read as their shared node's document's to keep, and the take leaves them and the lists under them as
-// they stand. The sharing service follows the room once the take has landed (`session/devices.ts`, `roomsTaken`).
+// The workspace's document keeps no record of a shared block (docs/plans/shared-node.md, D5), so the log of the
+// computer that shared a node carries the share as records deleted, with the node's stay. A computer that wrote those
+// deletes into its index dropped the node's rows as rows gone for good. Here the room's row is written first, from
+// the stay the node is in now, and a node this index holds as the person's own is given its home under the Shared
+// node in the same transaction (`adoptSharedNode`): its rows then read as their shared node's document's to keep, and
+// the take leaves them and the lists under them as they stand. The sharing service follows the room once the take
+// has landed (`session/devices.ts`, `roomsTaken`).
 //
-// A take un-shares a node the same way round (docs/plans/shared-node.md, SN4 step 3): the computer that stopped
-// sharing it, or sent a copy it kept to the Trash, deleted the room's row and wrote the node's records back into the
-// workspace's document. Here the node's home leaves the Shared node first (`moveHomeFromShared`), so its rows read
-// as the workspace's own before the take's records are read, and the take writes them as any row's. Left shared
-// here, this computer's translator took the records out of the document again, and every computer lost the rows.
-// The sharing service lets the node's document go once the take has landed (`../sharing/unshared.ts`).
+// Only a mark ends a stay here (decision 8). A stay's row missing from the document ends nothing. When the stay this
+// index holds is marked and the person accepted a later stay of the same room, the row moves to it and nothing ends
+// (decision 9). When no later stay stands, the stay ended:
+//
+// - The person's own node ends the way round a share does (docs/plans/shared-node.md, SN4 step 3): the computer that
+//   stopped sharing it wrote the node's records back into the workspace's document. Its home leaves the Shared node
+//   first (`moveHomeFromShared`), so its rows read as the workspace's own before the take's records are read, and the
+//   take writes them as any row's. Left shared here, this computer's translator took the records out of the document
+//   again, and every computer lost the rows. A stay of it in another room, shared since, is then written. The sharing
+//   service lets the node's document go once the take has landed (`../sharing/unshared.ts`).
+// - Someone else's node is marked `ended` (docs/plans/kept-copy.md, decision 11), and its rows and its room's row stay
+//   in this index as they stand: the sharing service makes the copy under the ids of the stay the row names
+//   (`../sharing/endings.ts`, `finishEnded`), and points what only this computer holds at it.
 
 import type { Database } from 'better-sqlite3'
 import { present, type DocumentEntry } from '@aleph/shared'
-import { setSharedRoom, sharedRoomOf } from '../db/shared-rows.js'
+import { currentStay, setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
 import { adoptSharedNode, moveHomeFromShared, type AdoptedRow } from '../services/shared-home.js'
+import { markEnded } from '../sharing/manifest.js'
 import type { DocumentSide } from './document-side.js'
 import { SETTINGS, type DocumentReader } from './reader.js'
 
-const ROOMS = present(SETTINGS.find((t) => t.table === 'shared_rooms'))
+const STAYS = present(SETTINGS.find((t) => t.table === 'shared_stays'))
+const ENDED = present(SETTINGS.find((t) => t.table === 'shared_stays_ended'))
 const TRASH = present(SETTINGS.find((t) => t.table === 'trash'))
 
-/** What the adoption of a take's rooms did. */
+/** What the adoption of a take's stays did. */
 export interface Adopted {
   /** The rooms' rows written, and the Trash's entries written ahead of the take's own write of the Trash. */
   settings: number
@@ -37,35 +48,73 @@ export interface Adopted {
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
-/**
- * A node whose room the document no longer holds, and this index holds as shared, made the workspace's own again:
- * its home leaves the Shared node and its room's row goes, in the take's transaction. Whether it was.
- */
-function unshare(db: Database, side: DocumentSide, node: string): boolean {
-  if (side.settings(ROOMS, node).length > 0 || sharedRoomOf(db, node) === null) return false
-  return asSharing(db, () => moveHomeFromShared({ db, requestOrgSync: () => undefined }, node)) !== false
+/** A stay's key as the document keeps it, `<node>/<room>/<stay>`. */
+const keyOf = (node: string, room: string, stay: number): string => `${node}/${room}/${String(stay)}`
+
+/** What the document says of the node `node`: its stays, each as a room's row would hold it, and the keys of the stays that ended. */
+interface Stays {
+  stays: SharedRoom[]
+  ended: Set<string>
 }
 
 /**
- * The room the document holds for `node` written into the index where it reads differently, whose the node is
- * included; whether it was. The document leaves a null column out of its row, so an owner it lacks reads as unknown.
+ * The node's stays and marks as the document holds them. The document leaves a null column out of its row, so an owner
+ * it lacks reads as unknown. A row the document holds half of is left out.
  */
-function writeRoom(db: Database, side: DocumentSide, node: string): boolean {
-  const value = side.settings(ROOMS, node)[0]?.value
-  const [room, relay, openedAt, owner] = [text(value?.['room']), text(value?.['relay']), text(value?.['opened_at']), text(value?.['owner'])]
-  // A row the document holds half of leaves the index's as it is.
-  if (room === null || relay === null || openedAt === null) return false
-  const theirs = value?.['theirs'] === 1
-  const had = sharedRoomOf(db, node)
-  if (had !== null && had.room === room && had.relay === relay && had.openedAt === openedAt && had.owner === owner && had.theirs === theirs) return false
-  setSharedRoom(db, node, { room, relay, openedAt, owner, theirs })
-  return true
+function staysIn(side: DocumentSide, node: string): Stays {
+  const stays: SharedRoom[] = []
+  for (const { key, value } of side.settings(STAYS, node)) {
+    const [, room, number] = key.split('/')
+    const stay = Number(number)
+    const [relay, openedAt] = [text(value['relay']), text(value['opened_at'])]
+    if (room === undefined || !Number.isSafeInteger(stay) || relay === null || openedAt === null) continue
+    stays.push({ room, relay, openedAt, owner: text(value['owner']), theirs: value['theirs'] === 1, stay })
+  }
+  return { stays, ended: new Set(side.settings(ENDED, node).map(({ key }) => key)) }
+}
+
+const sameRoom = (a: SharedRoom, b: SharedRoom): boolean =>
+  a.room === b.room && a.relay === b.relay && a.openedAt === b.openedAt && a.owner === b.owner && a.theirs === b.theirs && a.stay === b.stay
+
+/**
+ * Rule R4 for one node whose stays the take named, in the take's transaction. `had` is the room's row the index holds.
+ * Answers what it did: `wrote` a room's row, `ended` the stay the row names, or `same`.
+ */
+function adoptStays(db: Database, node: string, had: SharedRoom | null, { stays, ended }: Stays): 'wrote' | 'ended' | 'same' {
+  const current = currentStay(stays.filter((one) => !ended.has(keyOf(node, one.room, one.stay))))
+  if (had === null) {
+    if (current === null) return 'same'
+    setSharedRoom(db, node, current)
+    return 'wrote'
+  }
+  // A later stay of the room the index holds, which the person accepted on another computer: the row moves to it, and nothing ends.
+  if (current !== null && current.room === had.room && current.stay > had.stay) {
+    setSharedRoom(db, node, current)
+    return 'wrote'
+  }
+  if (ended.has(keyOf(node, had.room, had.stay))) {
+    if (had.theirs) {
+      markEnded(db, node)
+      return 'ended'
+    }
+    // A node this index never gave its home under the Shared node loses its room's row all the same.
+    if (asSharing(db, () => moveHomeFromShared({ db, requestOrgSync: () => undefined }, node)) === false)
+      statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(node)
+    if (current !== null && current.room !== had.room) setSharedRoom(db, node, current)
+    return 'wrote'
+  }
+  const same = stays.find((one) => one.room === had.room && one.stay === had.stay && !ended.has(keyOf(node, one.room, one.stay)))
+  if (same === undefined || sameRoom(same, had)) return 'same'
+  setSharedRoom(db, node, same)
+  return 'wrote'
 }
 
 /**
- * The rooms a take named (`rooms`, by their nodes), written, and each node this index holds as the person's own
- * given its home under the Shared node. A row under it that the document still keeps a record of is the workspace's
- * own: its place there goes, unless the Trash holds it, and its filing follows with the take's other rows placed.
+ * The nodes whose stays a take named (`stays` and `ended`, by their nodes), each brought to rule R4, and each node this
+ * index holds a room for and holds as the person's own given its home under the Shared node. A row under it that the
+ * document still keeps a record of is the workspace's own: its place there goes, unless the Trash holds it, and its
+ * filing follows with the take's other rows placed. The room's row is written with `setSharedRoom` alone: the take
+ * writes the two tables of stays itself afterwards.
  *
  * A row the document names in the Trash goes into the index's Trash here, ahead of the take's own write of the
  * Trash, which comes after the records and, in a landing in parts, in a later part. The Trash's file writes such a
@@ -73,9 +122,16 @@ function writeRoom(db: Database, side: DocumentSide, node: string): boolean {
  * keeping its record. Left for the later write, the row read as a shared block in between, and the translator took
  * its record out of the document on every computer.
  */
-export function adoptRooms(db: Database, side: DocumentSide, rooms: ReadonlySet<string> | undefined, now: number): Adopted {
+export function adoptRooms(
+  db: Database,
+  side: DocumentSide,
+  stays: ReadonlySet<string> | undefined,
+  ended: ReadonlySet<string> | undefined,
+  now: number,
+): Adopted {
   const adopted: Adopted = { settings: 0, unplaced: [] }
-  if (rooms === undefined || rooms.size === 0) return adopted
+  const nodes = new Set([...(stays ?? []), ...(ended ?? [])])
+  if (nodes.size === 0) return adopted
   const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ?')
   const trash = statement(db, 'INSERT OR IGNORE INTO trash (block_id, trashed_at) VALUES (?, ?)')
   const rowIs = (id: string): AdoptedRow => {
@@ -87,13 +143,10 @@ export function adoptRooms(db: Database, side: DocumentSide, rooms: ReadonlySet<
     adopted.settings += trash.run(id, typeof at === 'number' ? at : now).changes
     return 'trashed'
   }
-  for (const node of rooms) {
-    if (unshare(db, side, node)) {
-      adopted.settings++
-      continue
-    }
-    if (writeRoom(db, side, node)) adopted.settings++
-    if (sharedRoomOf(db, node) === null) continue
+  for (const node of nodes) {
+    const did = adoptStays(db, node, sharedRoomOf(db, node), staysIn(side, node))
+    if (did !== 'same') adopted.settings++
+    if (did === 'ended' || sharedRoomOf(db, node) === null) continue
     const out = asSharing(db, () => adoptSharedNode(db, node, rowIs))
     if (out !== false) adopted.unplaced.push(...out)
   }
@@ -113,12 +166,17 @@ export function ownRowsListed(db: Database, reader: DocumentReader, entries: rea
 }
 
 /**
- * A take's rooms named in the first part of a landing in parts (`document.ts`, `applyPart`): the applier moves a
- * node's home before any part reads a record of its rows, which the take leaves out of the document. How many it named.
+ * A take's stays and marks named in the first part of a landing in parts (`document.ts`, `applyPart`): the applier
+ * moves a node's home before any part reads a record of its rows, which the take leaves out of the document. How many
+ * it named.
  */
 export function roomsFirst(settings: ReadonlyMap<string, ReadonlySet<string>>, into: Map<string, Set<string>>): number {
-  const rooms = settings.get('shared_rooms')
-  if (rooms === undefined || rooms.size === 0) return 0
-  into.set('shared_rooms', new Set(rooms))
-  return rooms.size
+  let named = 0
+  for (const table of ['shared_stays', 'shared_stays_ended']) {
+    const nodes = settings.get(table)
+    if (nodes === undefined || nodes.size === 0) continue
+    into.set(table, new Set(nodes))
+    named += nodes.size
+  }
+  return named
 }

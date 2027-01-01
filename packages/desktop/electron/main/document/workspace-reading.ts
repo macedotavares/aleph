@@ -22,6 +22,7 @@ import { mergeList, mergeRecord, mergeRows } from './three-way.js'
 import { recordHash, writeRecord, type Beside, type Reading, type Slots, type TranslatorPart } from './translator.js'
 import type { DocumentChanges } from './triggers.js'
 import { readWaiting } from './waiting.js'
+import { readWaitingValues, withWaitingValues, type WaitingValues } from './waiting-values.js'
 
 /** What is in one list and not the other. */
 function apart(a: readonly string[], b: readonly string[]): string[] {
@@ -199,8 +200,10 @@ export class WorkspaceReading implements TranslatorPart<BlockRecord> {
       waits: this.waits(),
       basis: (parent, list) => this.indexLists.holds(parent, list),
     }
-    for (const id of named.blocks) this.readWhole(id, out)
-    const stamped = this.timesAlone(named.timeOnly, slots, out)
+    // A holder whose value waits for its block reads with that value, where its record has it (#2128, `waiting-values.ts`).
+    const waits = readWaitingValues(this.store)
+    for (const id of named.blocks) this.readWhole(id, slots, waits, out)
+    const stamped = this.timesAlone(named.timeOnly, slots, waits, out)
     for (const parent of named.listed) if (parent !== LIBRARY_BLOCK_ID) out.lists.set(parent, this.indexLists.read(parent))
     this.settingsOf(named, get, out)
     if (beside?.was !== undefined) againstWas(beside, beside.was, out, (id) => this.store.doc(bucketOf(id, this.store.n)))
@@ -375,8 +378,13 @@ export class WorkspaceReading implements TranslatorPart<BlockRecord> {
   }
 
   /** A record read again, and kept where it reads differently from what the document holds. */
-  private readWhole(id: string, out: Reading<BlockRecord>): void {
-    const rec = this.reader.block(id)
+  private readWhole(id: string, slots: Slots, waits: WaitingValues, out: Reading<BlockRecord>): void {
+    const rec = withWaitingValues(
+      this.reader.block(id),
+      waits.get(id),
+      () => recordIn(slots.docFor(id, 'record'), id),
+      (b) => statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true }).get(b) !== undefined,
+    )
     const was = this.store.projection(id)
     const hash = rec === null ? null : recordHash(rec)
     if ((was?.hash ?? null) === hash) {
@@ -393,13 +401,13 @@ export class WorkspaceReading implements TranslatorPart<BlockRecord> {
    * or whose record keeps no time, is read whole: this path makes no
    * record, and leaves none half written.
    */
-  private timesAlone(timeOnly: ReadonlySet<string>, slots: Slots, out: Reading<BlockRecord>): Map<string, number> {
+  private timesAlone(timeOnly: ReadonlySet<string>, slots: Slots, waits: WaitingValues, out: Reading<BlockRecord>): Map<string, number> {
     const stamped = new Map<string, number>()
     const times = this.reader.updatedTimes([...timeOnly])
     for (const id of timeOnly) {
       const at = times.get(id)
       const had = at === undefined ? undefined : updatedIn(slots.docFor(id, 'record'), id)
-      if (at === undefined || had === undefined) this.readWhole(id, out)
+      if (at === undefined || had === undefined) this.readWhole(id, slots, waits, out)
       else if (had !== at) stamped.set(id, at)
     }
     return stamped

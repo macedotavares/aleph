@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { publicKeyOf } from '@aleph/identity'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HOME_BLOCK_ID } from '@aleph/shared'
-import { ana, anaDesktop, anaLaptop, bea } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { exchange, settled, withDevices } from '../../../test-support/devices.js'
 import { isTheirs, sharedCopyOf, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
@@ -20,8 +20,9 @@ import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import { asSharing } from '../services/shared-guard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
+import { settleSharedNodes } from './manifest.js'
 import { isSharedNode } from './rows.js'
-import { FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+import { EMPTY_WORKSPACE, FERRY, MAPS, PACK, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay
@@ -53,19 +54,45 @@ describe('a shared node’s room in the index', () => {
     members.push(a)
     expect(await a.service.share(TRIP)).toEqual({ ok: true })
     const state = a.service.peek(TRIP)?.state
-    expect(sharedRoomOf(a.db, TRIP)).toEqual({ room: state?.room, relay: relay.address, openedAt: state?.opened_at, owner: ana.key, theirs: false })
+    expect(sharedRoomOf(a.db, TRIP)).toEqual({ room: state?.room, relay: relay.address, openedAt: state?.opened_at, owner: ana.key, theirs: false, stay: 0 })
     // Another computer writes the files: this one writes no manifest (D11).
     await a.service.settle()
     expect(existsSync(manifestOf(a))).toBe(false)
     // The role comes here, and the next settle writes it from the row.
     writes = true
     await a.service.settle()
-    expect(JSON.parse(readFileSync(manifestOf(a), 'utf8'))).toEqual({ v: 1, node: state?.room, relay: relay.address, opened_at: state?.opened_at })
+    expect(JSON.parse(readFileSync(manifestOf(a), 'utf8'))).toEqual({ v: 1, node: state?.room, relay: relay.address, opened_at: state?.opened_at, stay: 0 })
     // A manifest that holds the row is read no more.
     rmSync(manifestOf(a))
     await a.service.settle()
     expect(existsSync(manifestOf(a))).toBe(false)
     expect(a.notes).toEqual([])
+  })
+
+  it('records the stay Bea’s join by a link began, in her row and her manifest, and 0 for Ana’s own node', async () => {
+    const a = member({ actor: testActor(ana, anaDesktop, 'Ana Lima'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Sousa'), relay: relay.address, text: EMPTY_WORKSPACE, clock: Date.now, roots })
+    members.push(a, b)
+    expect(await a.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the room', async () => (await a.service.nodes())[0]?.opened === true)
+    const invited = await a.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await b.service.join(invited.link)).toEqual({ ok: true })
+    await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
+    // The grant that let Bea in is the first statement of the node's key after the open.
+    expect(sharedRoomOf(b.db, TRIP)?.stay).toBe(1)
+    await b.service.settle()
+    await a.service.settle()
+    expect(JSON.parse(readFileSync(manifestOf(b), 'utf8'))).toMatchObject({ stay: 1 })
+    expect(sharedRoomOf(a.db, TRIP)?.stay).toBe(0)
+    expect(JSON.parse(readFileSync(manifestOf(a), 'utf8'))).toMatchObject({ stay: 0 })
+
+    // A computer set up beside a copy of the folder holds no row, and reads the stay from the manifest.
+    b.db.prepare('DELETE FROM shared_rooms').run()
+    settleSharedNodes(b.db, b.folder)
+    expect(sharedRoomOf(b.db, TRIP)?.stay).toBe(1)
+    expect(a.notes).toEqual([])
+    expect(b.notes).toEqual([])
   })
 
   it('makes a node the index holds as the person’s own a shared one, and its room is followed', async () => {
@@ -118,15 +145,22 @@ describe('a shared node’s room in the index', () => {
       exchange([a, b])
       expect(isTheirs(b.ctx.db, node)).toBe(false)
       // Bea shared the node with Ana, and Ana's first computer holds its room: whose it is goes in the same row.
-      const room: SharedRoom = { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: bea.key, theirs: true }
+      const room: SharedRoom = {
+        room: 'cd'.repeat(32),
+        relay: 'wss://relay.example',
+        openedAt: '2026-12-30T09:00:00.000Z',
+        owner: bea.key,
+        theirs: true,
+        stay: 3,
+      }
       asSharing(a.ctx.db, () => moveHomeToShared(a.ctx, node, room))
       settled(a)
-      expect(sharedCopyOf(a.ctx.db, node)).toEqual({ room: room.room, owner: bea.key })
+      expect(sharedCopyOf(a.ctx.db, node)).toEqual({ room: room.room, owner: bea.key, ended: false })
 
       // The second computer learns of the node from the document alone: no sharing service told it anything.
       exchange([a, b])
       expect(sharedRoomOf(b.ctx.db, node)).toEqual(room)
-      expect(sharedCopyOf(b.ctx.db, node)).toEqual({ room: room.room, owner: bea.key })
+      expect(sharedCopyOf(b.ctx.db, node)).toEqual({ room: room.room, owner: bea.key, ended: false })
       expect(isTheirs(b.ctx.db, node)).toBe(true)
     })
   })

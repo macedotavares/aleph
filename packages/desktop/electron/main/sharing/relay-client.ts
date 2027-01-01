@@ -141,7 +141,9 @@ export const webSocket: Dial = (url) => {
   socket.onerror = (event) => made.onerror?.(event)
   return made
 }
-const timer: Wait = (ms, then) => {
+
+/** The timer a wait runs on in the app: a test hands in one of its own. */
+export const timer: Wait = (ms, then) => {
   const handle = setTimeout(then, ms)
   return () => {
     clearTimeout(handle)

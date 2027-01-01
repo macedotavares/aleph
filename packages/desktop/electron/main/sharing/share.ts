@@ -213,7 +213,7 @@ export async function shareNode(input: ShareInput): Promise<{ ok: true; shared: 
   try {
     const line = big !== undefined && reaches(ctx.db, nodeId, big.from) ? ctx.line : undefined
     // The room goes into the index with the move, so the workspace's document takes both at once (D11).
-    const sharing: Sharing = { ...input, room: { room, relay, openedAt: state.opened_at, owner: actor.person, theirs: false } }
+    const sharing: Sharing = { ...input, room: { room, relay, openedAt: state.opened_at, owner: actor.person, theirs: false, stay: 0 } }
     if (line !== undefined && big !== undefined) await moveAndBuildAway(sharing, peer, line, big)
     else await moveAndBuild(sharing, peer)
   } catch (error) {

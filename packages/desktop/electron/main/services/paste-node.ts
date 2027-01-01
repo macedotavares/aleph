@@ -24,7 +24,7 @@ import { AppError, type Ctx } from './context.js'
 import { namesColumn, normalizeNames } from './names.js'
 import { isInsideItself } from './placement-edits.js'
 import { stripOrgLinks } from './org-links.js'
-import { drawerFieldRow, fieldOfKey, groupDrawerValues, type FieldLookups } from './drawer-fields.js'
+import { drawerFieldRow, drawerKeysHere, fieldOfKey, groupDrawerValues, type FieldLookups } from './drawer-fields.js'
 import { isEmptied } from './taken-rows.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
 import { readDrawerView, writeViewRow } from './views.js'
@@ -245,7 +245,7 @@ function writeKindRows(db: Database, block: FragmentNode['block'], blockId: stri
 /** The drawer's values and hidden marks, as the loader writes them (load.ts). */
 function writeFields(ctx: Ctx, blockId: string, block: FragmentNode['block'], run: Run): void {
   const { db } = ctx
-  const { properties, tags, hiddenKeys } = block
+  const { tags, hiddenKeys } = block
   const { lookups, now } = run
   const insertProp = statement(
     db,
@@ -260,7 +260,8 @@ function writeFields(ctx: Ctx, blockId: string, block: FragmentNode['block'], ru
     'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   )
   const canonicalTags = tags.map(canonicalTagName)
-  for (const [key, parsedRaw] of groupDrawerValues(properties)) {
+  // Keys first, so two lines that come to read alike are one field's.
+  for (const [key, parsedRaw] of groupDrawerValues(drawerKeysHere(lookups, block))) {
     // Each value the line lists, as a load reads it.
     const values = parsedRaw.map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
     if (values.length === 0) continue

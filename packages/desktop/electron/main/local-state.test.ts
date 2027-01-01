@@ -2,8 +2,8 @@
 // one the folder lacks (backlog #2019, docs/plans/returning-files.md, decision 11), apart from the `.aleph/` copies'
 // records it already carried. And what a rebuild names for the shared record (#2031): the blocks the old index held
 // that the new one lacks (`droppedBy`), kept to Aleph's last write of the files when the rebuild can't vouch for the
-// old index (`lastWriteIds`). And the shared nodes' rooms (docs/plans/shared-node.md, D9, D11), which the workspace's
-// document keeps and a rebuild of the files can't read where the folder lacks the manifest still.
+// old index (`lastWriteIds`). And the shared nodes' rooms (docs/plans/shared-node.md, D9, D11), which a rebuild of the
+// files can't read where the folder lacks the manifest still, and their stays, which the workspace's document keeps.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,13 +60,21 @@ describe('the local state an old index hands a rebuild', () => {
 })
 
 describe('the shared nodes’ rooms through a rebuild', () => {
-  const ROOM = { node_id: 'id-trip', room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z', owner: 'cd'.repeat(32), theirs: 1 }
+  const ROOM = {
+    node_id: 'id-trip',
+    room: 'ab'.repeat(32),
+    relay: 'wss://relay.example',
+    opened_at: '2026-12-23T10:15:00Z',
+    owner: 'cd'.repeat(32),
+    theirs: 1,
+    stay: 2,
+  }
   const rooms = (of: Database) => of.prepare('SELECT * FROM shared_rooms').all()
 
   it('are read from the old index, written into the one built and carried into the one swapped in', () => {
-    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (@node_id, @room, @relay, @opened_at, @owner, @theirs)').run(
-      ROOM,
-    )
+    db.prepare(
+      'INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs, stay) VALUES (@node_id, @room, @relay, @opened_at, @owner, @theirs, @stay)',
+    ).run(ROOM)
     const local = readLocalState(db)
     expect(local?.rooms).toEqual([ROOM])
     buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, rooms: [ROOM] })
@@ -89,9 +97,62 @@ describe('the shared nodes’ rooms through a rebuild', () => {
   it('know nobody from an index made before whose a node is joined its room (v78)', () => {
     // An index from before these columns had none of the Graph's triggers on the rooms either (v79), and one of them reads `theirs`.
     db.exec('DROP TRIGGER graph_pending_room_insert; DROP TRIGGER graph_pending_room_delete; DROP TRIGGER graph_pending_room_theirs')
-    db.exec('ALTER TABLE shared_rooms DROP COLUMN owner; ALTER TABLE shared_rooms DROP COLUMN theirs')
+    db.exec('ALTER TABLE shared_rooms DROP COLUMN owner; ALTER TABLE shared_rooms DROP COLUMN theirs; ALTER TABLE shared_rooms DROP COLUMN stay')
     db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (?, ?, ?, ?)').run(ROOM.node_id, ROOM.room, ROOM.relay, ROOM.opened_at)
-    expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, owner: null, theirs: 0 }])
+    expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, owner: null, theirs: 0, stay: 0 }])
+  })
+
+  it('hold the stay at 0 from an index made before a room recorded one (v80)', () => {
+    db.exec('ALTER TABLE shared_rooms DROP COLUMN stay')
+    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (?, ?, ?, ?, ?, ?)').run(
+      ROOM.node_id,
+      ROOM.room,
+      ROOM.relay,
+      ROOM.opened_at,
+      ROOM.owner,
+      ROOM.theirs,
+    )
+    expect(readLocalState(db)?.rooms).toEqual([{ ...ROOM, stay: 0 }])
+  })
+})
+
+// The stays the person holds and those that ended (docs/plans/accepted-stay.md, 6.2): the workspace's document keeps
+// them, and a rebuild carries them beside the rooms.
+describe('the shared nodes’ stays through a rebuild', () => {
+  const HELD = {
+    node_id: 'id-trip',
+    room: 'ab'.repeat(32),
+    stay: 3,
+    relay: 'wss://relay.example',
+    opened_at: '2026-12-23T10:15:00Z',
+    owner: 'cd'.repeat(32),
+    theirs: 1,
+  }
+  const ENDED = { node_id: 'id-trip', room: 'ab'.repeat(32), stay: 1, by_choice: 0 }
+  const stays = (of: Database) => [of.prepare('SELECT * FROM shared_stays').all(), of.prepare('SELECT * FROM shared_stays_ended').all()]
+
+  it('are read from the old index, written into the one built and carried into the one swapped in', () => {
+    db.prepare(
+      'INSERT INTO shared_stays (node_id, room, stay, relay, opened_at, owner, theirs) VALUES (@node_id, @room, @stay, @relay, @opened_at, @owner, @theirs)',
+    ).run(HELD)
+    db.prepare('INSERT INTO shared_stays_ended (node_id, room, stay, by_choice) VALUES (@node_id, @room, @stay, @by_choice)').run(ENDED)
+    const local = readLocalState(db)
+    expect(local?.stays).toEqual({ held: [HELD], ended: [ENDED] })
+    buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, stays: { held: [HELD], ended: [ENDED] } })
+    const built = openDatabase(root, 'built.db')
+    try {
+      expect(stays(built)).toEqual([[HELD], [ENDED]])
+      built.exec('DELETE FROM shared_stays; DELETE FROM shared_stays_ended')
+      carryLocalState(built, db)
+      expect(stays(built)).toEqual([[HELD], [ENDED]])
+    } finally {
+      built.close()
+    }
+  })
+
+  it('are none from an index made before them (v81)', () => {
+    db.exec('DROP TABLE shared_stays; DROP TABLE shared_stays_ended')
+    expect(readLocalState(db)?.stays).toEqual({ held: [], ended: [] })
   })
 })
 

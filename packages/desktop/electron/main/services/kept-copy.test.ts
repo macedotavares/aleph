@@ -45,7 +45,14 @@ const BAGS = '019b5a10-0000-7000-8000-00000000b004'
 const NOTES = '019b5a10-0000-7000-8000-00000000b005'
 
 /** The room of the node Ana shared with Bea, and the grant that began Bea's stay in it. */
-const THEIRS: SharedRoom = { room: 'ab'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'cd'.repeat(32), theirs: true }
+const THEIRS: SharedRoom = {
+  room: 'ab'.repeat(32),
+  relay: 'wss://relay.example',
+  openedAt: '2026-12-30T09:00:00.000Z',
+  owner: 'cd'.repeat(32),
+  theirs: true,
+  stay: 1,
+}
 const STAY = 3
 const idOf = (id: string): string => copyIdOf(THEIRS.room, STAY, id)
 
@@ -85,8 +92,14 @@ const keep = (rows = true, ids: (id: string) => string = idOf): void => {
 }
 
 /**
- * The index's tables, the virtual ones left out, whose rows hold any of `ids`, once the kept counts, days, graph,
- * pins and fields are brought up to their logs, as every read brings them first.
+ * The tables that keep a stay of a node by its id after the node is gone: the person's other computers read there that
+ * the stay was held and that it ended (docs/plans/accepted-stay.md, 6.2), and a mark stays for good.
+ */
+const STAYS = new Set(['shared_stays', 'shared_stays_ended'])
+
+/**
+ * The index's tables, the virtual ones and the stays left out, whose rows hold any of `ids`, once the kept counts,
+ * days, graph, pins and fields are brought up to their logs, as every read brings them first.
  */
 function tablesNaming(ids: readonly string[]): string[] {
   settleCounts(db)
@@ -96,6 +109,7 @@ function tablesNaming(ids: readonly string[]): string[] {
   settleOwedFields(db)
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name").pluck().all() as string[]
   return tables.filter((table) => {
+    if (STAYS.has(table)) return false
     const rows = JSON.stringify(db.prepare(`SELECT * FROM "${table}"`).raw().all())
     return ids.some((id) => rows.includes(id))
   })
@@ -391,6 +405,108 @@ function arriveCopy(old: readonly string[]): void {
   const tables = taken.tables.map(([table, rows]): [string, Row[]] => [table, rows.filter((row) => row['parent_id'] !== SHARED_BLOCK_ID).map(copied)])
   insertTaken(db, { root: idOf(TRIP), tables })
 }
+
+describe('a row of another shared node that names the node', () => {
+  const GUIDE = '019b5a10-0000-7000-8000-00000000b006'
+
+  /** Holidays shared too, with Trip plan listed in it, and a row in it whose text, field, search and trail name rows of Trip plan. */
+  function shareHolidays(): { search: string; trail: string } {
+    createBlock(ctx, `Read of [[id:${FERRY}][Book the ferry]]`, null, HOLIDAYS, 'a9', { id: GUIDE })
+    addPropertyValue(ctx, { id: fieldRowId(GUIDE, price), blockId: GUIDE, propertyId: price }, 'Book the ferry', FERRY)
+    const [search, trail] = [searchNaming(FERRY), trailTo(FERRY)]
+    db.prepare('UPDATE placements SET parent_id = ? WHERE block_id IN (?, ?)').run(GUIDE, search, trail)
+    moveHomeToShared(ctx, HOLIDAYS, { ...THEIRS, room: 'ef'.repeat(32) })
+    expect(sharedOf(HOLIDAYS)).toEqual(expect.arrayContaining([GUIDE, search, trail]))
+    return { search, trail }
+  }
+
+  /** What Holidays' rows say, as everyone in it reads them. */
+  function expectAsItWas({ search, trail }: { search: string; trail: string }): void {
+    expect(contentOf(GUIDE)).toBe(`Read of [[id:${FERRY}][Book the ferry]]`)
+    expect(db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(search)).toContain(FERRY)
+    expect(db.prepare('SELECT to_id FROM block_trails WHERE block_id = ?').pluck().get(trail)).toBe(FERRY)
+    // The node is gone here, so the field holds the line that names it, in a block of Holidays'.
+    const value = db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().get(fieldRowId(GUIDE, price)) as string
+    expect(contentOf(value)).toBe(`[[id:${FERRY}]]`)
+    expect(sharedOf(HOLIDAYS)).toContain(value)
+  }
+
+  it('stays as it is when the person keeps a copy, which is filed in their Library when Trip plan stood there alone', () => {
+    const named = shareHolidays()
+    keep()
+    expectAsItWas(named)
+    expect(placesOf(idOf(TRIP))).toEqual([LIBRARY_BLOCK_ID])
+    expect(sharedOf(HOLIDAYS)).not.toContain(idOf(TRIP))
+    expect(contentOf(idOf(FERRY))).toBe('Book the ferry')
+  })
+
+  it('stays as it is from the Trash too, where it went from the other node, and comes back to it so', () => {
+    const named = shareHolidays()
+    trashBlock(ctx, GUIDE)
+    expect(sharedOf(HOLIDAYS)).not.toContain(GUIDE)
+    keep()
+    restoreBlock(ctx, GUIDE)
+    expect(placesOf(GUIDE)).toEqual([HOLIDAYS])
+    expectAsItWas(named)
+  })
+
+  it('stays as it is when it went to the Trash before the row above it did', () => {
+    const under = '019b5a10-0000-7000-8000-00000000b007'
+    const text = `Then [[id:${FERRY}][Book the ferry]]`
+    createBlock(ctx, 'After lunch', null, HOLIDAYS, 'b1', { id: GUIDE })
+    createBlock(ctx, text, null, GUIDE, 'a0', { id: under })
+    moveHomeToShared(ctx, HOLIDAYS, { ...THEIRS, room: 'ef'.repeat(32) })
+    trashBlock(ctx, under)
+    trashBlock(ctx, GUIDE)
+    keep()
+    restoreBlock(ctx, GUIDE)
+    restoreBlock(ctx, under)
+    expect(contentOf(under)).toBe(text)
+    expect(sharedOf(HOLIDAYS)).toContain(under)
+  })
+
+  it('is the person’s own in the Trash when it went from their outline', () => {
+    updateBlock(ctx, NOTES, `Notes on [[id:${FERRY}][Book the ferry]]`, null)
+    shareHolidays()
+    trashBlock(ctx, NOTES)
+    keep()
+    expect(contentOf(NOTES)).toBe(`Notes on [[id:${idOf(FERRY)}][Book the ferry]]`)
+  })
+
+  it('stays as it is when nothing is kept', () => {
+    const named = shareHolidays()
+    db.transaction(() => {
+      asSharing(db, () => {
+        dropSharedNode(ctx, TRIP)
+      })
+    })()
+    expect(contentOf(FERRY)).toBeUndefined()
+    expectAsItWas(named)
+  })
+
+  it('leaves files that a full load reads the field from again', () => {
+    const named = shareHolidays()
+    keep()
+    const { files } = renderFolder(db)
+    const again = mkdtempSync(join(tmpdir(), 'aleph-kept-copy-load-'))
+    const loaded = openDatabase(again)
+    try {
+      loadWorkspace(loaded, joinFolder(files).text, { zone: ZONE })
+      const value = loaded
+        .prepare(
+          'SELECT b.content FROM block_property_values v JOIN block_properties p ON p.id = v.property_id JOIN blocks b ON b.id = v.ref_block_id WHERE p.block_id = ?',
+        )
+        .pluck()
+        .get(GUIDE)
+      expect(value).toBe(`[[id:${FERRY}]]`)
+      expect(loaded.prepare('SELECT 1 FROM blocks WHERE id = ?').get(FERRY)).toBeUndefined()
+    } finally {
+      loaded.close()
+      rmSync(again, { recursive: true, force: true })
+    }
+    expectAsItWas(named)
+  })
+})
 
 describe('dropSharedNode', () => {
   it('leaves no row of the node, and touches no row outside it', () => {

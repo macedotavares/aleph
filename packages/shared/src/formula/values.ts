@@ -39,6 +39,7 @@ export const ERRORS = {
   divZero: fail('#DIV/0!', 'division-by-zero'),
   listsDiffer: fail('#VALUE!', 'lists-differ'),
   trashed: fail('#REF!', 'trashed'),
+  notShared: fail('#REF!', 'not-shared'),
   cycle: fail('#REF!', 'cycle'),
   fieldGone: fail('#REF!', 'field-gone'),
   unknownField: fail('#NAME?', 'unknown-field'),

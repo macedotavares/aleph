@@ -112,3 +112,30 @@ describe('a failure toast', () => {
     expect(currentToast()).not.toHaveProperty('failed')
   })
 })
+
+describe('a toast that hears when it leaves (the Undo notice of a held stop)', () => {
+  it('hears it once when its time ends, and once when another toast takes its place, a status among them', () => {
+    const left = vi.fn()
+    const notice = showToast('Stopped sharing Trip plan', [], { left })
+    expect(present(currentToast())).not.toHaveProperty('answered')
+    dismissToast(notice)
+    dismissToast(notice)
+    expect(left).toHaveBeenCalledTimes(1)
+    const again = vi.fn()
+    showToast('Deleted Trip plan and stopped sharing it', [], { left: again })
+    showToast('Link copied')
+    expect(again).toHaveBeenCalledTimes(1)
+    const third = vi.fn()
+    showToast('Stopped sharing Trip plan', [], { left: third })
+    showStatus('Adding 10 of 60 nodes…')
+    expect(third).toHaveBeenCalledTimes(1)
+  })
+
+  it('hears nothing while it shows, also when it took the place of a status', () => {
+    showStatus('Adding 10 of 60 nodes…')
+    const left = vi.fn()
+    showToast('Stopped sharing Trip plan', [], { left })
+    expect(left).not.toHaveBeenCalled()
+    expect(currentToast()).toMatchObject({ text: 'Stopped sharing Trip plan' })
+  })
+})

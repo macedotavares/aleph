@@ -359,14 +359,16 @@ export const controlsAfter = (ctx: RoomContext, room: PublicKeyHex, from: number
   ctx.store.controls(room, from).map((control) => ({ n: control.n, records: control.records, control: parse(control.document) }))
 
 /**
- * The documents after `from` that ended `person`'s time in `room`: each removal the room's key signed about them, and
- * each leave of their own. A device refused at its follow is handed them, so it acts on what was signed and never on
- * the relay's refusal alone (SN4 step 3). Someone the room never named is handed none.
+ * The documents after `from` that began and ended `person`'s time in `room`, in the log's order: each grant and each
+ * removal the room's key signed about them, and each leave of their own. A device refused at its follow is handed
+ * them, so it acts on what was signed and never on the relay's refusal alone (SN4 step 3), and it can tell which of
+ * its stays in the room ended, which names the copy it keeps (docs/plans/kept-copy.md). Each was sent to that person
+ * when it was stored, and a grant names only them and their role. Someone the room never named is handed none.
  */
 export const endingsFor = (ctx: RoomContext, room: PublicKeyHex, person: PublicKeyHex, from: number) =>
   controlsAfter(ctx, room, from).filter(({ control }) => {
     if (!isRecord(control)) return false
-    if (control['purpose'] === 'member-removal') return control['subject'] === person
+    if (control['purpose'] === 'member-removal' || control['purpose'] === 'member-grant') return control['subject'] === person
     return isRecord(control['leave']) && control['leave']['person'] === person
   })
 

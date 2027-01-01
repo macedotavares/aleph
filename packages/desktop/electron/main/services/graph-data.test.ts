@@ -378,7 +378,7 @@ describe('a node someone else shared (docs/plans/network-1-people.md, 1b.3)', ()
     `*** Trip plan  :trip:\n${drawer(TRIP)}**** Book the ferry with [[id:${ANA}][Ana]]\n${drawer(FERRY)}**** Ask about [[id:${TRIP}][Trip plan]]\n${drawer(ASK)}*** Met on`,
   )
   /** The room of a node someone else shared: the owner's key is invented. */
-  const ROOM: SharedRoom = { room: 'c1'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'b1'.repeat(32), theirs: true }
+  const ROOM: SharedRoom = { room: 'c1'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: 'b1'.repeat(32), theirs: true, stay: 1 }
   const ROOM2: SharedRoom = { ...ROOM, room: 'c2'.repeat(32) }
   const homePlace = (ctx: Ctx, id: string) =>
     ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, HOME_ID) as string

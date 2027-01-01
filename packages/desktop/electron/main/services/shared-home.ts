@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { SHARED_BLOCK_ID, SHARED_LABEL, startsSharedFile } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween, now as clockNow } from '@aleph/shared'
-import { isTheirs, setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
+import { holdStay, isTheirs, type SharedRoom } from '../db/shared-rows.js'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { fillSharedBlocks, fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
@@ -70,7 +70,8 @@ export function sharedHomePlace(ctx: Ctx, nodeId: string): { parent: string; pos
  * heading stands under it, are written in `shared/<its id>.org` from the next
  * save, its places in the outline are link lines, and its blocks join
  * `shared_blocks`. The blocks that joined. With `room`, the node's room is
- * written to `shared_rooms` in the same transaction. Refused for a block that
+ * written to `shared_rooms` in the same transaction, and its stay to
+ * `shared_stays` (`holdStay`). Refused for a block that
  * can't be a shared node: one that isn't there, an anchor, a year, a month or
  * a day, a tag or a property, one in the Trash, one whose id names no file,
  * and a block of a node shared already.
@@ -192,7 +193,8 @@ export function* moveHomeToSharedSteps(ctx: Ctx, nodeId: string, room?: SharedRo
   reconcileLibraryFiling(ctx, nodeId)
   const { joined } = yield* fillSharedBlocksSteps(db)
   statement(db, 'INSERT OR IGNORE INTO shared_nodes (node_id) VALUES (?)').run(nodeId)
-  if (room !== undefined) setSharedRoom(db, nodeId, room)
+  // The room's row, and the stay it names as the person's, which their other computers follow (docs/plans/accepted-stay.md).
+  if (room !== undefined) holdStay(db, nodeId, room)
   // Nor is the Library a place of a node someone else shared, which a stub a load filed there leaves: from a take that
   // brings its room, or from the sharing service (docs/plans/network-1-people.md, 1b.1, point 9).
   if (isTheirs(db, nodeId)) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(nodeId, LIBRARY_BLOCK_ID)

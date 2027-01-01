@@ -50,10 +50,9 @@ export interface RenderingToDelete {
  *   asks first, through the dialog this hook returns.
  *
  * - A shared node's delete is refused by the main process (backlog #2229).
- *   Its owner is then asked, since deleting it stops sharing it, and a copy
- *   of a node no longer shared goes to the Trash (`lib/shared-delete.ts`).
- *   For anyone else the toast says why, and `onRefused` rings the surface's
- *   row or title.
+ *   Its owner is then asked, since deleting it stops sharing it
+ *   (`lib/shared-delete.ts`). For anyone else the toast says why, and
+ *   `onRefused` rings the surface's row or title.
  *
  * `deleteRendering` resolves `'deleted'` once the delete has landed,
  * `'confirming'` when it opened a dialog, or `'refused'` when a shared node
@@ -97,7 +96,7 @@ export function useDeleteRendering(onDeleted?: () => void, onRefused?: () => voi
         await maybeCollapseWrapper(r.parentBlockId, r.parentPlacementId, r.grandparentBlockId, bump)
       }, r.blockId)
     } catch (err) {
-      // A shared node its owner deletes asks first, and a copy of one no longer shared goes (`lib/shared-delete.ts`).
+      // A shared node its owner deletes asks first (`lib/shared-delete.ts`).
       if (deleteGoesOn(err, r.blockId, refresh)) return 'confirming'
       // why: a shared node's refusal is an answer, shown as its toast; any other failure is the caller's.
       if (!toastSharedLock(err)) throw err

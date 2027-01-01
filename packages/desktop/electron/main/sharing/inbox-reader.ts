@@ -87,10 +87,8 @@ export interface ReaderHost {
   wait: Wait
   /** How the node of `room` stands on this computer: `open` once its rows are made, `coming` before, null with none. */
   holds: (room: PublicKeyHex) => 'open' | 'coming' | null
-  /** Whether the index holds `node` as a shared node: a copy this person kept of one they were in before, or one they accepted on another computer. */
-  kept: (node: string) => boolean
-  /** The room the index holds the shared node `node` in, and its owner where its manifest names one; null with none. */
-  copyOf: (node: string) => Copy | null
+  /** The room the index holds the shared node `node` in while the node isn't live here, and its owner where its manifest names one; null otherwise. */
+  roomOf: (node: string) => HeldRoom | null
   /** Follows the room of `invited` and lands its node, with no word asked of the person. */
   revive: (invited: Invited) => Promise<NetworkAnswer>
   changed: () => void
@@ -99,21 +97,26 @@ export interface ReaderHost {
 
 const keyOf = (from: PublicKeyHex, room: PublicKeyHex): string => `${from} ${room}`
 
-/** A shared node as the index holds it: its room, and its owner where its manifest names one. */
-export interface Copy {
+/** A shared node's room as the index holds it, its owner where its manifest names one, and whether the index marks the node ended. */
+export interface HeldRoom {
   room: PublicKeyHex
   owner: PublicKeyHex | null
+  ended: boolean
 }
 
 /**
- * Whether `room`, which `from` says is the node of `copy`, is that node's own: true for the copy's own room, which
- * only the node's key opens, and for a room its owner opened, as they do when they share a node again after a stop.
- * False for a room someone else opened for its block, and null when this computer can't tell: it knows another room
- * for the node, and not yet its owner.
+ * What `room`, which `from` says is a node's, is against the room the index holds that node in (`held`). `accepted`
+ * for that same room, which only the node's key opens: the person said yes on another computer of theirs, whose log
+ * brought the room, so it is followed unasked. `forged` for a room someone other than the node's owner opened for its
+ * block, since following it would put that person's rows in the node with no word asked. Null for any other, which
+ * waits for the person's word as any share does, and where the index holds no room. Null too for the same room of a
+ * node the index marks ended: the owner shared it with the person again after the ending, and that share waits for
+ * their word once the copy is made, as a first one does (backlog #2390).
  */
-export function ownsCopy(copy: Copy, room: PublicKeyHex, from: PublicKeyHex): boolean | null {
-  if (copy.room === room || copy.owner === from) return true
-  return copy.owner === null ? null : false
+export function againstHeld(held: HeldRoom | null, room: PublicKeyHex, from: PublicKeyHex): 'accepted' | 'forged' | null {
+  if (held === null) return null
+  if (held.room === room) return held.ended ? null : 'accepted'
+  return held.owner !== null && held.owner !== from ? 'forged' : null
 }
 
 /** `domain`, when its answer says it couldn't be reached; null for any other answer. */
@@ -140,7 +143,7 @@ export class InboxReader {
   private cancelNext: (() => void) | null = null
   /** The rooms a relay announced that a read was sent after, once a run each. */
   private readonly chased = new Set<PublicKeyHex>()
-  /** The invitations to a node this person keeps a copy of whose room was followed in this run, by their signature. */
+  /** The invitations whose room was followed unasked in this run, by their signature. */
   private readonly revived = new Set<string>()
   private restoring: Promise<void> = Promise.resolve()
   private stopped = false
@@ -359,12 +362,13 @@ export class InboxReader {
   }
 
   /**
-   * Whether the person still has a word to give on `invited`, which is pending: its sender isn't blocked and its node
-   * isn't here. They gave their word before on a node they keep a copy of, which is followed again unasked (`settle`).
+   * Whether the person still has a word to give on `invited`, which is pending: its sender isn't blocked, its node
+   * isn't here, and the index holds no room that answers it (`againstHeld`).
    */
   private waits(invited: Invited): boolean {
-    const { people, holds, kept } = this.host
-    return !people.of(invited.from).blocked && holds(invited.room) === null && !kept(invited.node)
+    const { people, holds, roomOf } = this.host
+    if (people.of(invited.from).blocked || holds(invited.room) !== null) return false
+    return againstHeld(roomOf(invited.node), invited.room, invited.from) === null
   }
 
   /**
@@ -389,26 +393,23 @@ export class InboxReader {
 
   /**
    * The invitations whose node is open on this computer are deleted from the inbox: the person accepted here, or on
-   * another computer of theirs whose accept reached this one through the workspace. An invitation to a node they keep
-   * a copy of, shared with them once more by its owner, has its room followed, so the copy goes live again where they
-   * put it (`ownsCopy`). One that names a room someone else opened for the copy's block is a forgery, since following
-   * it would put that person's rows in the copy with no word asked: it shows nowhere and is deleted. Called when a
-   * node lands too.
+   * another computer of theirs whose accept reached this one through the workspace. One whose room the index holds,
+   * with the node not here yet, has that room followed. One that names a room someone else opened for the block of a
+   * node the index holds is a forgery: it shows nowhere and is deleted (`againstHeld`). Called when a node lands too.
    */
   settle(): void {
     for (const invited of this.pending()) {
       const holds = this.host.holds(invited.room)
       if (holds === 'open') this.answer(invited)
-      else if (holds === null && this.host.kept(invited.node)) this.renew(invited)
+      else if (holds === null) this.unasked(invited)
     }
   }
 
-  /** An invitation to a node this person keeps a copy of: followed when it names the node's own room, deleted when it names someone else's. */
-  private renew(invited: Invited): void {
-    const copy = this.host.copyOf(invited.node)
-    const owns = copy === null ? null : ownsCopy(copy, invited.room, invited.from)
-    if (owns === true) this.revive(invited)
-    else if (owns === false) {
+  /** What is done with `invited` with no word asked of the person: nothing, for one that waits for theirs. */
+  private unasked(invited: Invited): void {
+    const against = againstHeld(this.host.roomOf(invited.node), invited.room, invited.from)
+    if (against === 'accepted') this.revive(invited)
+    else if (against === 'forged') {
       this.host.note('inbox', 'bad-owner')
       this.answer(invited)
     }

@@ -183,8 +183,9 @@ const WATCHED: readonly Watch[] = [
   { table: 'asset_widths', names: (r) => [{ kind: 's:asset_widths', id: `${r}.block_id` }] },
   { table: 'cover_positions', names: (r) => [{ kind: 's:cover_positions', id: `${r}.block_id` }] },
   { table: 'workspace_settings', names: (r) => [{ kind: 's:workspace_settings', id: `${r}.key` }] },
-  // A shared node's room, which the person's other computers follow (D9, D11).
-  { table: 'shared_rooms', names: (r) => [{ kind: 's:shared_rooms', id: `${r}.node_id` }] },
+  // A shared node's stays and the stays that ended, by which the person's other computers follow it (docs/plans/accepted-stay.md).
+  { table: 'shared_stays', names: (r) => [{ kind: 's:shared_stays', id: `${r}.node_id` }] },
+  { table: 'shared_stays_ended', names: (r) => [{ kind: 's:shared_stays_ended', id: `${r}.node_id` }] },
   // A block that joined a shared node, or left one (docs/plans/shared-node.md, D5): its record and the list
   // under it leave the workspace's document, or come back to it.
   {

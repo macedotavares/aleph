@@ -30,7 +30,8 @@ const SETTINGS_TABLES = [
   'graph_node_positions',
   'org_preamble',
   'property_definitions',
-  'shared_rooms',
+  'shared_stays',
+  'shared_stays_ended',
   'tag_children',
   'tag_clippings',
   'tag_colors',
@@ -100,7 +101,8 @@ const DERIVED: Record<string, string> = {
   shared_blocks:
     "the blocks a shared node's file writes, derived from the places under the Shared node; the node's own document carries them (docs/plans/shared-node.md, D5)",
   shared_nodes:
-    "what this computer's sharing service read of each shared node (its role, its owner, whether its document is here); the room is in shared_rooms, which the document keeps",
+    "what this computer's sharing service read of each shared node (its role, whether its document is here); the stays the person holds are in shared_stays, which the document keeps",
+  shared_rooms: 'what this computer holds of each room; the take writes it from `shared_stays`',
   tag_carriers: 'the tags in use, derived from block_tags',
   tag_lineage: 'each live tag with the tags it extends, derived from tag_extends',
   value_fields: 'which fields name each node, derived from the values',

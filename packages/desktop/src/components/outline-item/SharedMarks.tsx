@@ -7,25 +7,26 @@
 //                      member's colour while they have the node open and in
 //                      the muted ink while they don't; beside them, the
 //                      "not yet sent" mark once a change has waited 2 s.
-//   SharedRowMarks     over a row's text: each other member's caret, a line in
-//                      their colour with a flag naming them for 2 s after it
-//                      moves and on hover, and their selection as a tint of
+//   SharedRowMarks     over a row's text: each other member's caret, the
+//                      user's own in their colour, with a flag naming them
+//                      for 2 s after it moves and on hover, and their selection as a tint of
 //                      their colour behind the text; and each mention of a
 //                      node this workspace doesn't hold drawn grey, taking no
 //                      click and naming whose node it is.
 //
 // The motion (design-system, Motion): the discs and the mark fade in and out
-// over `quick`; a caret's line moves with no animation (motion rule 1) and
-// its flag fades over `quick`; a selection's tint and a private mention
+// over `quick`; a caret's line moves with no animation (motion rule 1),
+// is solid for a moment and then breathes, as the user's own does, and its flag fades over `quick`; a selection's tint and a private mention
 // change at once. The sizes come from the bullet's box and the type scale's
 // smallest step (`styles/shared.css`).
 
 import { useHistoryInView } from '../../contexts/HistoryContext.js'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react'
-import type { MemberRole, SharedMember, SharedNodeView, TagColorName } from '@aleph/shared'
+import { dateOfId, nowDate, type MemberRole, type SharedMember, type SharedNodeView, type TagColorName } from '@aleph/shared'
 import { Icon } from '../Icon.js'
 import { MOTION, tween } from '../../lib/motion.js'
+import { CARET_HOLD_MS, chooseCaretBox, editorPlaces, type CaretBox } from '../../lib/drawn-caret.js'
 import { sharedRange } from '../../lib/shared-offsets.js'
 import { tagTintVar } from '../../lib/tag-tint.js'
 import {
@@ -108,7 +109,9 @@ interface DrawnCaret {
   key: string
   name: string
   colour: TagColorName
-  left: number
+  /** The selection it stands for: a new one is a move, which holds the line solid. */
+  at: string
+  x: number
   top: number
   height: number
   flag: boolean
@@ -119,20 +122,64 @@ function editorOf(host: HTMLElement | null, blockId: string): HTMLElement | null
   return host?.closest('.outline-item-row')?.querySelector<HTMLElement>(`.block-editor-input[data-block-id="${CSS.escape(blockId)}"]`) ?? null
 }
 
-/** Where a collapsed range stands on screen; the editor's first line where the range has no box (an empty row). */
-function caretBox(range: Range, editor: HTMLElement): { left: number; top: number; height: number } {
+/** Where a caret at `offset` stands on screen: measured as the user's own is, on its line and as tall as the selection's band. */
+function caretBox(editor: HTMLElement, offset: number): CaretBox {
+  const range = sharedRange(editor, offset, offset)
   // A document with no layout (a test's) has no boxes for a range.
-  const rects = typeof range.getClientRects === 'function' ? range.getClientRects() : []
-  const rect = rects.length > 0 ? rects[rects.length - 1] : undefined
-  if (rect !== undefined && rect.height > 0) return { left: rect.left, top: rect.top, height: rect.height }
-  const box = editor.getBoundingClientRect()
-  const style = getComputedStyle(editor)
-  const line = Number.parseFloat(style.lineHeight)
-  return {
-    left: box.left + (Number.parseFloat(style.paddingLeft) || 0),
-    top: box.top + (Number.parseFloat(style.paddingTop) || 0),
-    height: Number.isFinite(line) ? line : box.height,
-  }
+  const box =
+    typeof range.getClientRects === 'function' ? chooseCaretBox(editorPlaces(editor, range.startContainer, range.startOffset), { kind: 'none' }) : null
+  return box ?? { x: 0, top: 0, height: 0 }
+}
+
+/** `px` on a whole device pixel, as the user's own caret is placed. */
+const onPixel = (px: string): string => `round(${px}, ${String(1 / (window.devicePixelRatio || 1))}px)`
+
+/** How far to a caret's side the pointer still asks for its name, in pixels. */
+const POINTER_REACH = 5
+
+/**
+ * The key of the caret the pointer is on or beside, or null. The carets take
+ * no pointer themselves, so a press beside one lands in the text; the row
+ * hears the pointer move, and only while it draws a caret.
+ */
+function useCaretUnderPointer(host: RefObject<HTMLElement | null>, drawn: readonly DrawnCaret[]): string | null {
+  const [near, setNear] = useState<string | null>(null)
+  const pointer = useRef<{ clientX: number; clientY: number } | null>(null)
+  useEffect(() => {
+    const row = host.current?.closest<HTMLElement>('.outline-item-row')
+    const look = () => {
+      const origin = host.current?.getBoundingClientRect()
+      if (origin === undefined || pointer.current === null) {
+        setNear(null)
+        return
+      }
+      const [x, y] = [pointer.current.clientX - origin.left, pointer.current.clientY - origin.top]
+      const under = drawn.find((caret) => Math.abs(x - caret.x) <= POINTER_REACH && y >= caret.top && y <= caret.top + caret.height)
+      setNear(under?.key ?? null)
+    }
+    const move = ({ clientX, clientY }: PointerEvent) => {
+      pointer.current = { clientX, clientY }
+      look()
+    }
+    const leave = () => {
+      pointer.current = null
+      look()
+    }
+    // With no caret left to name, the row stops hearing the pointer, and where it was is forgotten.
+    if (row == null || drawn.length === 0) {
+      leave()
+      return
+    }
+    // A caret that moved may have come to the pointer, or left it.
+    look()
+    row.addEventListener('pointermove', move, { passive: true })
+    row.addEventListener('pointerleave', leave)
+    return () => {
+      row.removeEventListener('pointermove', move)
+      row.removeEventListener('pointerleave', leave)
+    }
+  }, [host, drawn])
+  return near
 }
 
 /** The member a caret belongs to, from the node's roster. */
@@ -162,10 +209,15 @@ function setTints(owner: object, ranges: ReadonlyMap<TagColorName, Range[]>): vo
   }
 }
 
-/** Draws each mention in `editor` of a node this workspace doesn't hold as a private one (D4): grey, no click, and why. */
-function markPrivate(editor: HTMLElement, reads: SharedRowReads, words: string): void {
+/**
+ * Draws each mention in `editor` of a node this workspace doesn't hold as a private one (D4): grey, no click, and why.
+ * A mention of a day of another year says the year after it, as a day the Calendar holds has it (`lib/day-years.ts`).
+ */
+function markMentions(editor: HTMLElement, reads: SharedRowReads, words: string): void {
   for (const pill of editor.querySelectorAll<HTMLElement>('.inline-link[data-link-id]')) {
     const id = pill.dataset['linkId'] ?? ''
+    const date = dateOfId(id)
+    if (date !== null && date.d !== null && date.y !== nowDate().getFullYear()) pill.dataset['year'] = String(date.y)
     if (reads.isPrivate(id)) {
       pill.dataset['private'] = ''
       // The tooltip layer moves a title it shows to `data-tip`: written once, it is left alone.
@@ -176,6 +228,9 @@ function markPrivate(editor: HTMLElement, reads: SharedRowReads, words: string):
     }
   }
 }
+
+/** What a formula in a sentence shows by an attribute, with no change to the text: its value, and whether it is open. */
+const SHOWN_BY = ['data-formula-value', 'class']
 
 /** The marks over the text of row `blockId`, in the shared node `node`: on the live page alone, since nobody types in a past version. */
 export function SharedRowMarks(props: { blockId: string; node: string } & Sources) {
@@ -190,7 +245,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
   const [stir, setStir] = useState(0)
   const moved = useRef(new Map<string, { at: string; until: number }>())
 
-  // What the marks read changes: the copy (a caret, a card, a label), the editor's text, or its width.
+  // What the marks read changes: the copy (a caret, a card, a label), the editor's text, what a formula in it shows, or its width.
   useEffect(() => {
     const again = () => {
       setStir((n) => n + 1)
@@ -198,7 +253,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
     const stop = reads.watch(again)
     const editor = editorOf(host.current, blockId)
     const observer = new MutationObserver(again)
-    if (editor !== null) observer.observe(editor, { childList: true, characterData: true, subtree: true })
+    if (editor !== null) observer.observe(editor, { childList: true, characterData: true, subtree: true, attributeFilter: SHOWN_BY })
     const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(again)
     if (editor !== null) resized?.observe(editor)
     return () => {
@@ -212,7 +267,7 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
     const editor = editorOf(host.current, blockId)
     const origin = host.current?.getBoundingClientRect()
     if (editor === null || origin === undefined || view === null) return
-    markPrivate(editor, reads, privateNodeWords(othersOf(view)))
+    markMentions(editor, reads, privateNodeWords(othersOf(view)))
     const now = Date.now()
     const next: DrawnCaret[] = []
     const ranges = new Map<TagColorName, Range[]>()
@@ -224,12 +279,13 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
       const was = moved.current.get(key)
       const until = was?.at === at ? was.until : now + FLAG_SHOWS_MS
       moved.current.set(key, { at, until })
-      const box = caretBox(sharedRange(editor, caret.end, caret.end), editor)
+      const box = caretBox(editor, caret.end)
       next.push({
         key,
         name: member.name,
         colour: member.colour,
-        left: box.left - origin.left,
+        at,
+        x: box.x - origin.left,
         top: box.top - origin.top,
         height: box.height,
         flag: until > now,
@@ -263,18 +319,32 @@ function RowCarets({ blockId, node, replica, store }: { blockId: string; node: s
     [],
   )
 
+  const near = useCaretUnderPointer(host, drawn)
   return (
     <span ref={host} className="shared-carets" aria-hidden="true">
       {drawn.map((caret) => (
-        <span
-          key={caret.key}
-          className="shared-caret"
-          data-flag={caret.flag ? '' : undefined}
-          style={{ ...colourStyle(caret.colour), left: caret.left, top: caret.top, height: caret.height }}
-        >
-          <span className="shared-flag">{caret.name}</span>
-        </span>
+        <MemberCaret key={caret.key} caret={caret} flag={caret.flag || caret.key === near} />
       ))}
+    </span>
+  )
+}
+
+/** Another member's caret: the user's own in their colour, with their name above it while `flag`. */
+function MemberCaret({ caret, flag }: { caret: DrawnCaret; flag: boolean }) {
+  return (
+    <span
+      className="shared-caret"
+      data-flag={flag ? '' : undefined}
+      style={{
+        ...colourStyle(caret.colour),
+        left: onPixel(`${String(caret.x)}px - var(--caret-width) / 2`),
+        top: onPixel(`${String(caret.top)}px`),
+        height: caret.height,
+      }}
+    >
+      {/* A move makes a new line, so its breath starts again after the hold. */}
+      <span key={caret.at} className="shared-caret-line" style={{ animationDelay: `${String(CARET_HOLD_MS)}ms` }} />
+      <span className="shared-flag">{caret.name}</span>
     </span>
   )
 }

@@ -31,7 +31,7 @@ const PLAN: PublishPlan = {
 const calls = vi.hoisted(() => ({ plan: vi.fn(), send: vi.fn(), look: vi.fn(), cancel: vi.fn(), openInBrowser: vi.fn() }))
 vi.mock('../hooks/usePublished.js', () => ({
   publishedCalls: calls,
-  usePublishedView: () => ({ name: 'Ana Lima', accounts: [], progress: null, defaultInstance: 'instance.test' }) as unknown as PublishedView,
+  usePublishedView: (): PublishedView => ({ on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null }),
 }))
 vi.mock('../hooks/useBlock.js', () => ({ useBlock: () => ({ block: null }) }))
 

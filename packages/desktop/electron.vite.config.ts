@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { alephVersion } from './scripts/aleph-version.mjs'
 import { emojiDataPlugin } from './scripts/emoji-data.js'
 import { packagedCspPlugin } from './scripts/packaged-csp.js'
+import { appPageScriptGuard } from './scripts/app-page-script.js'
 import { appPageStylesheetGuard } from './scripts/app-page-stylesheet.js'
 import { pageOwnBuild } from './scripts/page-own-build.js'
 import { thirdPartyNotices } from './scripts/third-party-notices.js'
@@ -86,18 +87,32 @@ export default defineConfig({
     // (electron/main/page-ends.ts) is built on its own, after the app, into
     // the same folder: as a second entry of this build it shared the design
     // system's stylesheets with the app's page, which then linked them first
-    // and lost its cascade's order (backlog #1865). The guard fails a build
-    // whose app page links any stylesheet but its own.
+    // and lost its cascade's order (backlog #1865). The guards fail a build
+    // whose app page links any stylesheet but its own, or whose startup script
+    // holds pdf.js, is not minified or has lost its names (#2317).
     plugins: [
       react(),
       emojiDataPlugin(),
       packagedCspPlugin(),
       appPageStylesheetGuard(),
+      appPageScriptGuard(),
       thirdPartyNotices('renderer'),
       pageOwnBuild('window-gone.html', () => [packagedCspPlugin(), thirdPartyNotices('window-gone')]),
     ],
     define: VERSION,
+    esbuild: { minifyIdentifiers: false, minifySyntax: false, minifyWhitespace: true },
     build: {
+      // Minified (#2317) by its whitespace and comments alone (`esbuild`,
+      // above), so every name stays as written: the audit counts renders by
+      // component and a stack in the logs names its functions. Identifier
+      // minification would rename them, and syntax minification drops the name
+      // of a function expression, which is how a `forwardRef` or `memo`
+      // component is named. esbuild's `keepNames` would keep them all, at a
+      // `defineProperty` for every closure made. The stylesheet is left as
+      // written: minified, a quarter of its custom properties' values are
+      // rewritten (`400ms` as `.4s`, `* 0.2` as `/5`), and code reads them.
+      minify: 'esbuild',
+      cssMinify: false,
       // The app's page alone: every module it imports, and nothing another page does.
       rollupOptions: { input: { index: 'index.html' } },
       // Chromium 152 ships with Electron 44, so the old `chrome105` target

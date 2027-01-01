@@ -17,7 +17,7 @@ import {
 import { statement } from '../db/statements.js'
 import { readDrawerView } from '../services/views.js'
 import { definitionIds, readBindings, readDefinitions, readTree, type DefinitionHeading, type TagBindings, type TreeBlock } from './load.js'
-import { fieldOfKey, type FieldLookups } from '../services/drawer-fields.js'
+import { drawerKeysHere, fieldOfKey, type FieldLookups } from '../services/drawer-fields.js'
 import type { WorkspaceTexts, Entry, Read } from './reload-types.js'
 import { inNamedOrder } from './place-order.js'
 import { joinRepeatedDates } from './repeated-dates.js'
@@ -120,9 +120,11 @@ function sameNames(x: ReadonlyMap<string, string>, y: ReadonlyMap<string, string
 /** Whether a heading's drawer keys (its values, hidden fields and view) name other fields under `y`. */
 export function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookups): boolean {
   const named = (l: FieldLookups, id: string | null) => (id === null ? null : `${id} ${l.propDefNames.get(id) ?? l.trashedDefNames.get(id) ?? ''}`)
-  // A value's, a hidden mark's and a view's key name a live definition, or one in the trash by its id (`fieldOfKey`).
-  const reads = (k: string) => named(x, fieldOfKey(x, k)) !== named(y, fieldOfKey(y, k))
-  if (h.properties.some(([k]) => reads(k)) || h.hiddenKeys.some(reads)) return true
+  // A value's, a hidden mark's and a view's key name a live definition, or one in the trash by its id (`fieldOfKey`). A value's
+  // key reads as a load reads it (`drawerKeysHere`): one naming a definition this workspace lacks goes by its heading's name.
+  const reads = (kx: string, ky = kx) => kx !== ky || named(x, fieldOfKey(x, kx)) !== named(y, fieldOfKey(y, ky))
+  const keysY = drawerKeysHere(y, h)
+  if (drawerKeysHere(x, h).some(([k], i) => reads(k, keysY[i]?.[0])) || h.hiddenKeys.some((k) => reads(k))) return true
   if (h.viewSort === null && h.viewGroup === null && h.viewShow === null && h.viewPicture === null) return false
   // A layout names no field, so it reads the same under either; a card's picture may.
   const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, (key) => fieldOfKey(l, key)))

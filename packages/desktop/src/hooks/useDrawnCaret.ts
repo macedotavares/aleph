@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import {
+  CARET_HOLD_MS,
   chooseCaretBox,
   editorPlaces,
   fieldPlaces,
@@ -15,11 +16,6 @@ import { noteDrawnLine } from '../lib/caret-drawn-line.js'
 
 // Keys that move nothing alone: they leave the line a gesture chose.
 const MODIFIERS = new Set(['Shift', 'Meta', 'Control', 'Alt', 'CapsLock', 'Fn'])
-
-// How long the caret stays solid after it last moved, before the breath
-// starts on its fade (Miguel's pick, 2026-10-06: 600 ms, and the breath's own
-// solid half second after it, read as a long pause).
-const CARET_HOLD_MS = 350
 
 /** Where a focused element's caret is measured from. */
 type CaretSource = 'editor' | 'field' | 'slot'
@@ -149,6 +145,9 @@ export function useDrawnCaret(): void {
         attributes: true,
         attributeFilter: ['data-slot', 'data-selected', 'data-formula-open', 'data-formula-value'],
       })
+      // A box or an icon that comes to the row or goes moves the first line alone, and no size changes (#2363).
+      const row = el.closest('.outline-item-row')
+      if (row) mutations.observe(row, { childList: true })
     }
 
     const forget = () => {

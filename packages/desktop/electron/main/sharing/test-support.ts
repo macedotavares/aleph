@@ -196,6 +196,8 @@ export interface Member {
   online(): void
   /** How many sockets this computer opened. */
   dials(): number
+  /** Says the index's rows changed, as the app's change sets do: a test writes them itself. */
+  indexChanged(): void
   /** Writes the index's files into the workspace's folder, as a save does. */
   saveFiles(): void
   /** The text of the shared node's file, as a save of this index writes it. */
@@ -228,6 +230,8 @@ export interface MemberOptions {
   instance?: { fetch: typeof fetch; held?: boolean; home?: string }
   /** The service's timer, in place of the one that passes every wait in a fiftieth of its time. */
   wait?: Wait
+  /** What this computer hears in place of a message its relay sends, as parsed JSON: none drops it, as a relay of another version would never send it, and others stand for a relay that lies. */
+  hears?: (message: unknown) => unknown[]
 }
 
 /** A workspace of a test: its folder, its folder in app data and its index, under one temporary root. */
@@ -260,6 +264,24 @@ function peopleOf(root: string, instance: MemberOptions['instance']): SharingDep
   return { ...nobody(root), home: () => instance.home ?? TEST_INSTANCE, held: () => instance.held !== false, fetch: instance.fetch }
 }
 
+/** `socket` as a computer that hears what `hears` makes of each of its relay's messages: the handler the line sets is wrapped as it is set. */
+function heardOnly(socket: RelaySocket, hears: (message: unknown) => unknown[]): RelaySocket {
+  let heard: RelaySocket['onmessage'] = null
+  Object.defineProperty(socket, 'onmessage', {
+    get: () => heard,
+    set: (handler: RelaySocket['onmessage']) => {
+      heard =
+        handler === null
+          ? null
+          : (event) => {
+              const text = typeof event.data === 'string' ? event.data : Buffer.from(event.data as ArrayBuffer).toString('utf8')
+              for (const message of hears(JSON.parse(text) as unknown)) handler({ data: JSON.stringify(message) })
+            }
+    },
+  })
+  return socket
+}
+
 /** A member's computer over a workspace loaded from `text`. Its folders go when the test removes `roots`. */
 export function member(options: MemberOptions): Member {
   const { root, folder, indexDir, db, ctx } = options.workspace ?? testWorkspace(options.text, options.roots)
@@ -270,13 +292,14 @@ export function member(options: MemberOptions): Member {
   const windows: TestWindow[] = []
   let cut = false
   let dialled = 0
+  const changes = new Set<() => void>()
   const sockets = new Set<RelaySocket>()
   const dial: Dial = (url) => {
     if (cut) throw new Error('offline')
     dialled += 1
     const socket = webSocket(url)
     sockets.add(socket)
-    return socket
+    return options.hears === undefined ? socket : heardOnly(socket, options.hears)
   }
   const service = new SharingService({
     on: true,
@@ -287,6 +310,10 @@ export function member(options: MemberOptions): Member {
     relayUrl: () => options.relay,
     asNoWindow: (fn) => fn(),
     announce: () => undefined,
+    onChange: (heard) => {
+      changes.add(heard)
+      return () => changes.delete(heard)
+    },
     emit(event) {
       events.push(event)
       if (event.kind === 'update') for (const window of windows) if (event.to.includes(window.id) && event.node === window.node) window.take(event.update)
@@ -318,6 +345,9 @@ export function member(options: MemberOptions): Member {
       cut = false
     },
     dials: () => dialled,
+    indexChanged() {
+      for (const heard of [...changes]) heard()
+    },
     saveFiles() {
       for (const [path, text] of renderFolder(db).files) {
         mkdirSync(dirname(join(folder, path)), { recursive: true })

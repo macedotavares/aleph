@@ -7,19 +7,12 @@
 
 import { describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, hostTimeZone, present } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, present } from '@aleph/shared'
 import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import { movePlacement } from '../services/placement-edits.js'
-import { compactUnwritten } from '../org-sync/compact.js'
-import { renderWorkspace } from '../org-sync/sync.js'
-import { renderTrash } from '../org-sync/trash-render.js'
-import { leftOut } from '../org-file-state.js'
-import { unwrittenBeside } from '../workspace-trash.js'
-import { DocumentTriggers } from './triggers.js'
-import type { DocumentRecord } from './folder.js'
-import { dropsAtThisOpen, readUnplaced } from './unplaced.js'
-import { exchange, rebuiltFrom, reopened, same, savedTexts, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { readUnplaced } from './unplaced.js'
+import { exchange, halfOnly, rebuiltFrom, restarted, same, savedTexts, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { download, evict } from '../../../test-support/icloud-placeholders.js'
 import { importAsJob } from '../../../test-support/take-job.js'
 import { VALUE_GESTURES } from '../../../test-support/values-left.js'
@@ -36,36 +29,6 @@ function rowApart(d: Device, text: string, parent: string = HOME_BLOCK_ID): stri
     if (bucket(d, id) !== bucket(d, parent)) return id
   }
   throw new Error('no row landed in a bucket of its own')
-}
-
-/** `a`'s newest log written again without the records of `held`'s bucket: half of what it wrote. Returns the bringing of the rest. */
-function halfOnly(a: Device, held: string): () => void {
-  const log = present(a.doc.folder.logs().at(-1))
-  const read = a.doc.folder.readLog(log.path)
-  const back: DocumentRecord[] = read.records.filter(([b]) => b === bucket(a, held))
-  expect(back.length).toBeGreaterThan(0)
-  a.doc.folder.removeLog(log.path)
-  a.doc.folder.append(
-    read.records.filter(([b]) => b !== bucket(a, held)),
-    a.clock.now,
-    hostTimeZone(),
-    read.seed,
-  )
-  return () => {
-    a.doc.folder.append(back, a.clock.now, hostTimeZone(), null)
-  }
-}
-
-/** `d` quits and opens again on its kept index: the open drops what its files leave out, as `settleKept` does, the document's triggers installed first (#114). */
-function restarted(d: Device): void {
-  const saved = renderWorkspace(d.ctx.db)
-  const unwritten = unwrittenBeside(d.ctx.db, leftOut(d.ctx.db, saved.written), renderTrash(d.ctx.db, saved.written))
-  reopened(d, () => {
-    new DocumentTriggers(d.ctx.db).install()
-    compactUnwritten(d.ctx.db, dropsAtThisOpen(d.ctx.db, present(d.dir), unwritten), d.clock.now)
-  })
-  d.doc.changed()
-  settled(d)
 }
 
 describe('a block taken from another computer without its place', () => {

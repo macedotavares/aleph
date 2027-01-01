@@ -13,7 +13,9 @@ import { offerSharedVersions, type SharedVersion, type SharedVersionsPort } from
 import type { LiveNode } from './node.js'
 import type { People } from './people.js'
 import { labelsOf } from './projection.js'
-import type { DocumentChange, DocumentPoint } from './shared-document.js'
+import type { DocumentChange, DocumentPoint, SharedDocument } from './shared-document.js'
+import type { NodeState } from './node-store.js'
+import type { Actor } from '../identity/actor.js'
 
 /** The pause that ends one person's version. */
 const PAUSE_MS = 5 * 60_000
@@ -90,12 +92,34 @@ function pointIn(id: string): DocumentPoint {
     })
 }
 
+/** A node's document and state as this computer holds them, live or not, and who this computer acts for. */
+export interface HeldNode {
+  /** Only what says whose a peer is: this computer's peers, the devices behind the others, and who each device is. */
+  state: Pick<NodeState, 'own' | 'peers' | 'persons'>
+  document: SharedDocument
+  actor: Pick<Actor, 'person' | 'devices'>
+}
+
+const heldOf = (node: LiveNode): HeldNode => ({ state: node.state, document: node.document, actor: node.host.actor })
+
 /** The person each device is that wrote in the node: as its records named them, and where none did, as the cards do. */
-function personOf(node: LiveNode): (device: PublicKeyHex | undefined) => PublicKeyHex | undefined {
-  const { actor } = node.host
+function personOf({ state, document, actor }: HeldNode): (device: PublicKeyHex | undefined) => PublicKeyHex | undefined {
   const cards = new Map<PublicKeyHex, PublicKeyHex>(actor.devices.map((device) => [device, actor.person]))
-  for (const [person, card] of node.document.members()) cards.set(card.signer.device, person)
-  return (device) => (device === undefined ? undefined : (node.state.persons?.[device] ?? cards.get(device)))
+  for (const [person, card] of document.members()) cards.set(card.signer.device, person)
+  return (device) => (device === undefined ? undefined : (state.persons?.[device] ?? cards.get(device)))
+}
+
+/** Whether a Loro peer of the node's document is this person's: this computer's own, or one a device of theirs wrote with. */
+function mineOf(held: HeldNode): (peer: string) => boolean {
+  const person = personOf(held)
+  const { state, document, actor } = held
+  return (peer) => peer === document.peer || state.own[peer] !== undefined || person(state.peers[peer]) === actor.person
+}
+
+/** Whether this person wrote in a row of the node, on any computer of theirs (docs/plans/kept-copy.md, decision 6). */
+export function wroteIn(held: HeldNode): boolean {
+  const mine = mineOf(held)
+  return held.document.changes().some((change) => change.rows.length > 0 && mine(change.peer))
 }
 
 /**
@@ -110,10 +134,9 @@ export async function laterBy(node: LiveNode | null, since: Uint8Array, rows: re
   if (node === null || rows.length === 0) return []
   let keys: PublicKeyHex[] = []
   await node.enqueue(() => {
-    const { state, document, host } = node
-    const person = personOf(node)
-    const you = host.actor.person
-    const mine = (peer: string): boolean => peer === document.peer || state.own[peer] !== undefined || person(state.peers[peer]) === you
+    const { state, document } = node
+    const person = personOf(heldOf(node))
+    const mine = mineOf(heldOf(node))
     keys = [...new Set((document.othersSince(since, new Set(rows), mine) ?? []).map((peer) => person(state.peers[peer]) ?? ''))].sort()
   })
   return keys
@@ -122,7 +145,7 @@ export async function laterBy(node: LiveNode | null, since: Uint8Array, rows: re
 /** The versions of `node`, newest first. */
 function versionsOf(node: LiveNode, people: People): SharedVersion[] {
   const { document, state, host } = node
-  const person = personOf(node)
+  const person = personOf(heldOf(node))
   const cards = document.members()
   const nameOf = (key: string): string | null => (key === host.actor.person ? null : (cards.get(key)?.profile.name ?? people.of(key).name ?? ''))
   return versionRuns(document.changes(), (peer) => person(state.peers[peer]) ?? '')

@@ -464,10 +464,11 @@ export function useRowContent(
     },
   })
   const { handleChipKeyDown, handleChipClipboard, selectChip, clearChipSelection } = webPill
-  // A chip's single click waits out the double-click window (the collapse
-  // gesture's own grace), so a rename never flickers the figure. The wait
-  // belongs to ONE chip: a click on another flushes it at once, so two
-  // quick clicks open two figures.
+  // A chip whose file has no figure waits out the double-click window before
+  // its file opens in its own app, which takes the window, so a rename's
+  // first press never launches it (a figure answers the press at once, U4
+  // Step 28). The wait belongs to ONE chip: a press on another flushes it at
+  // once, so two quick presses open two files.
   const chipClickPending = useRef<{ path: string; timer: ReturnType<typeof setTimeout>; fire: () => void } | null>(null)
   const settleChipClick = useCallback((forPath: string | null) => {
     const pending = chipClickPending.current
@@ -476,10 +477,11 @@ export function useRowContent(
     chipClickPending.current = null
     if (pending.path !== forPath) pending.fire()
   }, [])
-  // Enter on the selected chip is the click (useChipSelection): an image
-  // toggles its figure — collapsed means deselected, the click's own rule —
-  // and any other file opens in its OS app. A pending click on the same
-  // chip clears without firing first, so click-then-Enter toggles once.
+  // Enter on the selected chip is the click (useChipSelection): a figure
+  // toggles (collapsed means deselected, the click's own rule) and any other
+  // file opens in its OS app. A pending click on the same chip, which only a
+  // file with no figure has, clears without firing first, so click-then-Enter
+  // opens it once.
   activateChipRef.current = (chip: HTMLElement) => {
     const path = chip.dataset['filePath']
     if (!path || chip.dataset['renaming'] === 'true') return
@@ -493,8 +495,7 @@ export function useRowContent(
     }
   }
   // A renamed file: the main process moved its links, this row's among them
-  // (docs/plans/clones-pills-links.md); carry the per-path toggle to the new
-  // path.
+  // (docs/plans/clones-pills-links.md); carry the per-path toggle to the new path.
   const onChipRenamed = useCallback(
     (renamed: ChipRenameResult | null) => {
       if (renamed === null) return
@@ -861,6 +862,7 @@ export function useRowContent(
     content: liveBlockContent,
     divRef,
     assist: formulaAssist,
+    sharedNode: decoration.shared?.node,
   })
   // A built row (backlog #31, D11): its parts around the editor, or its built text at rest, and a press on a read-only one opens its fields (#1521).
   const openFields = useCallback(() => {
@@ -871,6 +873,7 @@ export function useRowContent(
   const built = useRowBuilt({ block: liveBlock ?? item.block, editing: editingFrom !== null, readOnly, divRef, after: formula.cell, onOpenFields: openFields })
   const cellClass = [
     'block-title-cell',
+    ownsText && !isCodeKind && 'is-text', // Its lines run under the row's icon and box (#2363, outliner.css).
     inlineTags && 'has-inline-tags',
     drawsFormula && 'is-formula',
     formula.rest && 'is-formula-rest',

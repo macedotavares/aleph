@@ -134,7 +134,7 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
         onFocusChange?.(true)
         edit.begin(note)
       }}
-      onInput={(e) => { edit.change(e.currentTarget.value) }}
+      onInput={(e) => { edit.change(e.currentTarget.value, e.nativeEvent) }}
       onBlur={(e) => {
         const empty = e.currentTarget.value.trim() === ''
         onFocusChange?.(false)

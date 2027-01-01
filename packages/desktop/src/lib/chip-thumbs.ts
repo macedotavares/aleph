@@ -5,7 +5,9 @@
 // before shows the PDF's mark, and the picture goes onto every chip of the
 // file on the page as it arrives. pdf.js draws from the file's bytes, so
 // the canvas can be read back as an image. pdf.js loads with the first
-// PDF chip, as the viewer's does, not with every text that draws a link.
+// PDF chip (`pdf-load.ts`), not with every text that draws a link.
+
+import { loadPdfJs } from './pdf-load.js'
 
 /** The thumbnail's side in device pixels: the 14px square at three times. */
 const SIDE = 42
@@ -34,7 +36,7 @@ export function pdfChipThumb(path: string, url: string): string | null {
 /** The top of the first page, as wide as the square, read as a PNG. */
 async function draw(url: string): Promise<string | null> {
   try {
-    const { loadPdf } = await import('./pdf.js')
+    const { loadPdf } = await loadPdfJs()
     const page = await (await loadPdf(url)).getPage(1)
     const base = page.getViewport({ scale: 1 })
     const viewport = page.getViewport({ scale: SIDE / base.width })

@@ -97,7 +97,7 @@ is the device's proof and the body names the room.
 | Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                 | Says                                                       |
 | -------------- | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Room open      | `room-open`      | the node's key                                               | `seq`, always 0; `subject`, the owner's person key; `node`, the shared node's block id                                        | This room is open, for this node, and this person owns it. |
-| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`                                                              | This person is a member, with this role.                   |
+| Member grant   | `member-grant`   | the node's key                                               | `seq`, from 1; `subject`, a person key; `role`, `edit` or `view`; for a role change, `changes`, the `seq` of the grant it replaces | This person is a member, with this role.                   |
 | Member removal | `member-removal` | the node's key                                               | `seq`, from 1; `subject`, a person key                                                                                        | This person is no longer a member.                         |
 | Epoch          | `epoch`          | the node's key                                               | `seq`, from 1; `epoch`, an integer from 1 (no `subject`)                                                                      | A new content key starts here.                             |
 | Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, grant, left_at }`, where `grant` is the number of the statement that makes them a member           | This person leaves the room.                               |
@@ -188,10 +188,13 @@ documents numbered before it.
    no roster. Its `subject` is the owner, a member with `edit` at number 0. A second
    open changes nothing.
 2. Every grant, removal and leave that passes its check is a claim about one person at
-   one number: a grant's and a removal's `seq`, and a leave's `grant`. For each person,
-   the claim with the highest number holds.
+   one number: a grant's and a removal's `seq`, and for a leave the highest number of
+   the membership it gives up, which is its `grant` and every grant of the same person
+   whose chain of `changes` reaches that grant, at any depth, through grants of theirs
+   that pass their check. For each person, the claim with the highest number holds.
 3. At one number, a removal or a leave holds over a grant, and of two grants `view` holds
-   over `edit`. The roster is then the same in every order of the documents.
+   over `edit`. Every document is read before a claim is weighed, so the roster is the
+   same in every order of the documents.
 4. A person whose holding claim is a grant is a member, with its role, its number as
    `seq` and, as `since`, its `issued_at`. A person whose holding claim is a removal or
    a leave is not.
@@ -209,15 +212,18 @@ so a leave signed by a device that was removed afterwards no longer ends its per
 membership.
 
 **A leave names its grant** because a member's device can't take a number of the node's
-key. It gives up the membership that the statement numbered `grant` gave. A grant with
-a higher number, signed after the owner heard of the leave or before, makes the person
-a member again.
+key. It gives up the membership that the statement numbered `grant` gave.
 
-**A leave that crosses a grant is said again.** A leave signed before its device heard of a
-later grant gives up the grant before, and the person is a member still. Their Aleph reads
-the log whole, finds a leave of theirs stored after the grant that stands, and signs a
-leave for that grant. A grant the relay stored after the leave is the owner naming the
-person again, and asks for no second leave.
+**A grant that changes a role names the grant it changes.** When the owner changes what a
+member may do, the new grant carries `changes`: the `seq` of the grant that stood for that
+person, which is below its own `seq` (a reader refuses any other value as `malformed`). A
+grant that adds someone, by an invitation or a join, carries none. A leave signed before
+its device heard of a role change names the grant before, and still gives up the role
+change, since that grant names it: the leave holds as it arrives, in any order, and is
+never said twice. A grant with no `changes`, after a leave or a removal, is the owner
+naming the person again, and a leave that arrives late does not end it. A `changes` that
+names no grant of the same person breaks the chain, and its grant counts as one that
+adds them. A log written before `changes` existed reads as it did.
 
 **When a member judges their place.** A device that follows a room is sent the log in
 the relay's order, so someone removed and named again meets the removal before the
@@ -226,6 +232,28 @@ grant that names them again. A member's Aleph therefore judges its own person's 
 relay said `caught-up` on that line (The line to a relay, below), and again at each
 control document that arrives after it.
 
+It judges against the stay it holds: the number of the grant that began the membership
+its person said yes to (`stay` in Where a computer keeps a room, below). It compares that
+number with the last stay the log names for the person, reading the grants, removals and
+leaves of theirs that pass their check in the order of their numbers, and whether that
+stay ended.
+
+| What the log shows                                                 | What the computer does                                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| The stay it holds, still standing                                  | Carries on, and writes an accept if the roster lacks one                               |
+| The stay it holds, ended                                           | Ends it, and keeps the copy that stay's ids give                                       |
+| A later stay, still standing, that an accept of the person's names | Marks the stay it held ended, holds the later one, and carries on in the same document |
+| A later stay that no accept of theirs names, or that ended too     | Ends the stay it held. The later share waits for the person's word                     |
+| An earlier stay, or none                                           | Nothing: the relay holds documents back                                                |
+
+A computer that holds no stay yet, because the person's yes to a node hasn't landed,
+holds the stay the log names while it stands, and records it when the node lands. The
+owner's computers always hold. A relay that refuses a follow acts on nothing but an
+ending: a computer with the room's row and no document ends the stay it holds only when
+the relay handed over a removal of its person numbered above that stay, or a leave of
+theirs naming that stay's grant or a later one, each passing its check. An old removal a
+relay replays alone ends nothing.
+
 ### Accepting
 
 A person named in a node by its owner has it only once they accept, and the owner reads
@@ -233,15 +261,25 @@ that they haven't yet until then. The accept is that word, kept in the room's lo
 every computer of the owner's reads the same answer, whichever of them was running when
 it was given.
 
-- **Who writes one.** The person's Aleph, signed by the device they accept on, when the
-  node opens there and the roster doesn't count them as having accepted: after they say
-  yes to a node they were named in, and after a request to join by an invitation was
-  granted. It names the grant that holds for them then.
-- **Once is enough.** A change of role gives the person a grant with a higher number,
-  and the accept of the earlier one still counts (rule 5). Another computer of theirs
-  that reads the accept in the log writes none. One that opens the node before the
-  accept reached it writes its own, and two accepts of one grant say the same thing.
-  Someone removed, or who left, and named again owes a new one.
+- **Who writes one.** The person's Aleph, signed by the device they accept on, and only
+  for the stay that computer holds by their word: the log is whole on a line that is up,
+  the last stay it names for them is the one the computer holds, and the roster doesn't
+  count them as having accepted. A computer comes to hold a stay in three ways: the
+  person's yes on it (an Accept, or a join by an invitation's link, recorded when the node
+  lands), an accept of theirs in the log that names a grant of a later stay, and the
+  record of a later stay of the same room that their other computer wrote into the
+  workspace's document (Where a computer keeps a room). It never moves to a later stay
+  because the log shows its grant. It names the grant that holds for them then. So an
+  accept in the log always means the person said yes, and a computer that was away
+  through a removal and a new share writes none for the new one.
+- **Once is enough.** A change of role gives the person a grant with a higher number
+  and keeps the stay, and the accept of the earlier one still counts (rule 5). Another
+  computer of theirs that reads the accept in the log writes none. One that opens the
+  node before the accept reached it writes its own, and two accepts of one grant say the
+  same thing. Someone removed, or who left, and named again owes a new one, which only
+  their yes to the new share writes. A log with no accept of theirs, as one a relay from
+  before the accept holds, gets one from the first of their computers that holds the
+  stay the log names.
 - **A no writes nothing in the room.** Declining a node, and blocking its owner, write
   no document and send the relay nothing. The owner can't tell either from someone who
   hasn't answered. A decline deletes the invitation from the person's inbox, which
@@ -719,7 +757,7 @@ welcome, and a record sent twice is taken twice and reads the same.
 | A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                     |
-| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each removal about them and each leave of theirs after `control`. |
+| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each grant and each removal about them and each leave of theirs after `control`, in the log's order. |
 | `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave, an accept or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave, an accept or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                         |
 | `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                         |
 | `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -731,7 +769,7 @@ welcome, and a record sent twice is taken twice and reads the same.
 The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
 record when it was stored), `caught-up`, `record` (with `n`, `envelope`, `bytes` and `covers` for a
 checkpoint), `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A former member acts on the removal or the leave it is
-handed, which it checks as any control document, and never on `not-allowed` alone. An owner who stops sharing a node
+handed, and reads from the grants which of its stays ended, which it checks as any control document, and never on `not-allowed` alone. An owner who stops sharing a node
 puts a removal for every other member, each with the next number of the node's key, and no epoch after them: nothing
 is written in the room again. A device that left a room, or stopped sharing one, keeps the documents it signed until
 the relay answers each, and puts them with no follow. The relay sends `granted`, with the
@@ -814,9 +852,22 @@ line of about 85 kbit/s or more brings a frame within those 25 seconds.
 
 ## Where a computer keeps a room
 
-A computer keeps each room it knows in its index, in `shared_rooms`, one row a node. The
-workspace's document carries the row to the person's other computers as a settings row, and a
-Rebuild Index keeps it.
+A computer keeps each room it knows in its index, in `shared_rooms`, one row a node. That row is
+the computer's own. The person's other computers learn of a node from two tables the workspace's
+document carries as settings rows, `shared_stays` and `shared_stays_ended`, and a take writes the
+row from them. A Rebuild Index keeps all three.
+
+A stay is one membership of the person in the node, named by the number of the grant that began it.
+A change of role keeps the stay, and a grant that follows a removal or a leave begins a new one. The
+person's own node has stay 0, the number of the room's open.
+
+| Table | What it holds |
+|---|---|
+| `shared_rooms` (this computer's own) | The room and the stay this computer holds or follows for the node. |
+| `shared_stays` (carried by the document) | One row for each stay the person holds: they accepted it, or for stay 0 they shared the node. |
+| `shared_stays_ended` (carried by the document) | One row for each stay that ended for the person, a mark. |
+
+`shared_rooms` has these columns:
 
 | Column | What it holds |
 |---|---|
@@ -826,15 +877,45 @@ Rebuild Index keeps it.
 | `opened_at` | When the room was opened, as its open document gives it. |
 | `owner` | The owner's person key, a public key in hex, or null where this computer doesn't know it yet. |
 | `theirs` | 1 when someone else shared the node with this person, and 0 when this person shares it. |
+| `stay` | The number of the grant that began the membership this computer holds (migration v80; `docs/plans/accepted-stay.md`), and 0 for a node the person shares. |
+
+`shared_stays` (migration v81) is keyed by `node_id`, `room` and `stay`, and holds `relay`,
+`opened_at`, `owner` and `theirs` as `shared_rooms` does. `shared_stays_ended` has the same key and
+one column, `by_choice`, which is 1 when the person chose the ending (a leave, or their own stop)
+and 0 when someone took them out. The room is part of the key because a stop followed by a new
+share opens a new room, whose grants start at 1 again. Rows of two stays therefore never meet under
+one key, so the document's rule that the last writer of a row wins can't set one stay against
+another.
+
+Only a mark ends a stay on another computer. A stay's row missing from the document ends nothing.
+An ending writes its mark in the write that marks the node ended, before the copy is made, and the
+room's row leaves with the copy. Marks stay for good, with one exception: the Undo of a stop
+deletes the owner's mark of stay 0, on the computer that made the stop, while its notice shows.
+
+A take reads the stays and marks of each node it names. The node's current stay is the one that no
+mark ends, of the room opened last, and in that room the highest number. Then:
+
+| The index holds | The document says | The take does |
+|---|---|---|
+| No room for the node | A current stay | Writes the room's row from it, and adopts the node. |
+| A room and stay | A mark for that stay, and a current stay of the same room with a higher number | Moves the row's stay. Nothing ends. |
+| A room and stay | A mark for that stay, and no such later stay | Marks someone else's node ended. Takes the person's own node home, then writes a current stay in another room. |
+| A room and stay | No mark for it, and a current stay of the same room with a higher number | Moves the row's stay. |
+| A room and stay | The same stay | Writes the columns that differ. |
+| A room and stay | Nothing about it | Nothing. |
+
+The copy of a node that ends takes its ids from the stay the room's row holds. A computer that
+holds the row of a marked node and no document of it therefore makes the copy by itself, with no
+word from the relay.
 
 `owner` and `theirs` (migration v77; `docs/plans/network-1-people.md`, 1b.1) are the same on
-every computer of the person. A copy the person keeps is followed only into its own room or a
-room its known owner opened (`ownsCopy`), and a node with `theirs` set reaches the person's
-files only while they place it. What is each computer's own stays in `shared_nodes`: its role
-in the node and whether it holds the node's document.
+every computer of the person. A room the row names is followed unasked, a room someone other than
+its known owner opened for the node's block brings nothing in (`againstHeld`), and a node with
+`theirs` set reaches the person's files only while they place it. What else is each computer's own
+stays in `shared_nodes`: its role in the node and whether it holds the node's document.
 
 A node placed in the person's outline also has a manifest in the folder,
-`.aleph/shared/<node>.json`, which holds `v` (1), `node`, `relay` and `opened_at`. The save
+`.aleph/shared/<node>.json`, which holds `v` (1), `node`, `relay`, `opened_at` and `stay`. The save
 lands it in the same list of renames as the node's file and the line that places it, and
 removes it with the file when the last place goes.
 

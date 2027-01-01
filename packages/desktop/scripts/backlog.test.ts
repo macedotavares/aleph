@@ -1,12 +1,14 @@
 // The backlog script (`pnpm backlog`) on a folder whose files Aleph marked as it saved them (#1845,
-// docs/plans/sync-order.md): it reads the text without the mark, and what it writes carries none, so a
-// running Aleph reads its write as an edit made outside. Every folder here is a temporary one.
+// docs/plans/sync-order.md): it reads the text without the mark, and each file it writes ends with the mark it
+// was read with (#2324), so a running Aleph reads its write as an edit made outside on that version. A file read
+// with no mark is written with none. Every folder here is a temporary one.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { splitWrittenMark, writtenMarkLine } from '@aleph/org'
+import { present } from '@aleph/shared'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import { writeFolderText } from '../electron/main/org-sync/test-support.js'
 import { blobId } from '../electron/main/org-file-state.js'
@@ -40,6 +42,15 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
+/** `pnpm backlog apply` of `ops` on the folder, as a session runs it. */
+function apply(ops: unknown[]): void {
+  execFileSync(
+    join(import.meta.dirname, '..', 'node_modules', '.bin', 'tsx'),
+    [join(import.meta.dirname, 'backlog.ts'), 'apply', JSON.stringify(ops), '--workspace', folder],
+    { env: { ...process.env, ALEPH_WORKSPACE: '' }, stdio: 'pipe', timeout: 60_000 },
+  )
+}
+
 describe('the backlog script on a folder Aleph marked', () => {
   it('loads it, reading each file without its mark', () => {
     const files = readFiles(folder)
@@ -48,22 +59,22 @@ describe('the backlog script on a folder Aleph marked', () => {
     expect(rows).toContain('A note worth keeping')
   })
 
-  it('writes the files it changes with no mark, and leaves the others as Aleph wrote them', () => {
-    const ops = JSON.stringify([{ op: 'text', id: NOTE, text: 'Renamed by the script' }])
-    execFileSync(
-      join(import.meta.dirname, '..', 'node_modules', '.bin', 'tsx'),
-      [join(import.meta.dirname, 'backlog.ts'), 'apply', ops, '--workspace', folder],
-      {
-        env: { ...process.env, ALEPH_WORKSPACE: '' },
-        stdio: 'pipe',
-        timeout: 60_000,
-      },
-    )
-    const home = readFileSync(join(folder, 'home.org'), 'utf8')
-    expect(home).toContain('Renamed by the script')
-    expect(splitWrittenMark(home).mark).toBeNull()
+  it('writes a file it changes with the mark it read, and leaves the others as Aleph wrote them', () => {
+    const read = splitWrittenMark(present(marked.get('home.org'))).mark
+    apply([{ op: 'text', id: NOTE, text: 'Renamed by the script' }])
+    const home = splitWrittenMark(readFileSync(join(folder, 'home.org'), 'utf8'))
+    expect(home.body).toContain('Renamed by the script')
+    expect(home.mark).toBe(read)
     const others = [...marked].filter(([path]) => path !== 'home.org')
     expect(others.length).toBeGreaterThan(0)
     expect(others.map(([path]) => readFileSync(join(folder, path), 'utf8'))).toEqual(others.map(([, text]) => text))
+  }, 60_000)
+
+  it('writes a file it read with no mark with none', () => {
+    writeFileSync(join(folder, 'home.org'), splitWrittenMark(present(marked.get('home.org'))).body)
+    apply([{ op: 'text', id: NOTE, text: 'Renamed by the script' }])
+    const home = readFileSync(join(folder, 'home.org'), 'utf8')
+    expect(home).toContain('Renamed by the script')
+    expect(splitWrittenMark(home).mark).toBeNull()
   }, 60_000)
 })

@@ -243,7 +243,11 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // it merged, so they run as v75 to v79 after it, in the order they were built. A load still writes what 69 writes:
 // with `shared_nodes`, `shared_blocks`, `shared_rooms` and `graph_unplaced` left out, the corpus reads main's digest
 // for 69, 6de125b713fec402, so the digest moves for those four empty tables alone.
-const RECORDED = { version: 69, digest: '0c4fc69d2f161524' }
+// And again with migration v81 (docs/plans/accepted-stay.md, step 2): `shared_stays` and `shared_stays_ended`, the
+// stays a person holds of each shared node and those that ended. No load of the files fills them: a share, a join, an
+// ending and a take of the workspace's document do. The corpus holds no shared node, so both are empty, and a kept
+// index migrated to v81 holds what a load builds.
+const RECORDED = { version: 69, digest: '156480354be68e2b' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

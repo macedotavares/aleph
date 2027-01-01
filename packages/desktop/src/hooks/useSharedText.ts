@@ -4,6 +4,7 @@ import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { breakTextEdit, restartTextEdit } from '../services/history/index.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
 import { windowReplica, type SharedReplica } from '../services/shared-replica.js'
+import type { CaretHolder } from '../services/shared-carry.js'
 import type { SharedAnchor, SharedBinder, SharedHold, SharedRow } from '../services/shared-row.js'
 import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { selectShared, sharedSelection } from '../lib/shared-offsets.js'
@@ -120,7 +121,8 @@ class EditorBinding implements SharedBinder {
   private hold: Hold | null = null
   private endTimer: ReturnType<typeof setTimeout> | null = null
   private menuTimer: ReturnType<typeof setInterval> | null = null
-  private anchor: SharedAnchor | null = null
+  /** The selection held across a change from elsewhere, with the text and the offsets it had. */
+  private kept: { anchor: SharedAnchor; text: string; at: [number, number] } | null = null
   private stopped = false
 
   constructor(
@@ -161,16 +163,17 @@ class EditorBinding implements SharedBinder {
       this.startHold('menu')
       return
     }
-    const selection = this.focused() ? sharedSelection(this.el) : null
-    if (selection !== null) this.anchor = row.anchor(selection[0], selection[1])
+    const at = this.selection()
+    if (at !== null) this.kept = { anchor: row.anchor(at[0], at[1]), text: row.read().text, at }
   }
 
   afterRemote(changed: boolean): void {
-    const anchor = this.anchor
-    this.anchor = null
+    const kept = this.kept
+    this.kept = null
     const row = this.row
     if (row === null) return
-    const where = anchor === null ? null : row.resolve(anchor)
+    const gone = kept !== null && row.isGone(kept.anchor)
+    const where = kept === null ? null : row.resolve(kept.anchor)
     if (!changed || this.hold !== null) return
     const content = this.draw(row.read(), where)
     if (content !== null && this.focused()) {
@@ -178,6 +181,22 @@ class EditorBinding implements SharedBinder {
       breakTextEdit(this.blockId)
       restartTextEdit(this.blockId, content)
     }
+    const fell = gone ? this.selection() : null
+    if (kept !== null && fell !== null) row.caretLost(this, kept.text, kept.at, fell)
+  }
+
+  /** The selection in the editor, as shared offsets; null while it hasn't the focus. */
+  selection(): [number, number] | null {
+    return this.focused() ? sharedSelection(this.el) : null
+  }
+
+  beside(other: CaretHolder): boolean {
+    return other instanceof EditorBinding && other.el.closest('.app-main') === this.el.closest('.app-main')
+  }
+
+  takeCaret(start: number, end: number): void {
+    this.el.focus()
+    selectShared(this.el, start, end)
   }
 
   released(): void {
@@ -343,8 +362,8 @@ class EditorBinding implements SharedBinder {
   }
 
   private forgetAnchor(): void {
-    if (this.anchor !== null) this.row?.resolve(this.anchor)
-    this.anchor = null
+    if (this.kept !== null) this.row?.resolve(this.kept.anchor)
+    this.kept = null
   }
 
   // --- presence and events ----------------------------------------------------------

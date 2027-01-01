@@ -16,6 +16,8 @@ import { v76 } from './migrations/v76.js'
 import { v77 } from './migrations/v77.js'
 import { v78 } from './migrations/v78.js'
 import { v79 } from './migrations/v79.js'
+import { v80 } from './migrations/v80.js'
+import { v81 } from './migrations/v81.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -214,10 +216,50 @@ describe('v78, whose a shared node is', () => {
   })
 })
 
+// The stay of a shared node a computer holds (docs/plans/accepted-stay.md, step 1): v80 adds `stay` to each room's row.
+describe('v80, the stay a computer holds', () => {
+  it('adds the column to each room it holds, at 0', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('ALTER TABLE shared_rooms DROP COLUMN stay')
+      db.prepare("INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES ('n1', 'k1', 'wss://relay.example', '2026-12-23T10:15:00Z')").run()
+      db.transaction(() => {
+        v80(db)
+      })()
+      expect(db.prepare('SELECT node_id, room, stay FROM shared_rooms').all()).toEqual([{ node_id: 'n1', room: 'k1', stay: 0 }])
+      db.close()
+    })
+  })
+})
+
+// How a person's computers tell each other by stay (docs/plans/accepted-stay.md, step 2): v81 makes the two tables, keyed
+// by the node, the room and the stay, whose stay reads back a number whatever it was written as.
+describe('v81, the stays a person holds and those that ended', () => {
+  it('makes both tables empty, and keeps each stay by its node, its room and its number', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_stays; DROP TABLE shared_stays_ended')
+      db.transaction(() => {
+        v81(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM shared_stays').pluck().get()).toBe(0)
+      const mark = db.prepare('INSERT OR IGNORE INTO shared_stays_ended (node_id, room, stay, by_choice) VALUES (?, ?, ?, ?)')
+      mark.run('n1', 'k1', '1', 1)
+      mark.run('n1', 'k1', 1, 0)
+      mark.run('n1', 'k1', 3, 0)
+      expect(db.prepare('SELECT stay, by_choice FROM shared_stays_ended ORDER BY stay').all()).toEqual([
+        { stay: 1, by_choice: 1 },
+        { stay: 3, by_choice: 0 },
+      ])
+      db.close()
+    })
+  })
+})
+
 // The nodes the Graph leaves out (docs/plans/network-1-people.md, 1b.3): v79 makes the table the Graph keeps them in, and
 // logs a node whose room alone changes whose it is, which no write to the node's places says.
 describe('v79, the nodes the Graph leaves out', () => {
-  const room: SharedRoom = { room: 'k1', relay: 'wss://relay.example', openedAt: '2026-12-30T10:15:00Z', owner: 'o1', theirs: true }
+  const room: SharedRoom = { room: 'k1', relay: 'wss://relay.example', openedAt: '2026-12-30T10:15:00Z', owner: 'o1', theirs: true, stay: 1 }
 
   it('makes the table, and logs a node each time its room says, or stops saying, that someone else shared it', () => {
     withDir((dir) => {

@@ -7,9 +7,14 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NetworkRequest } from '@aleph/shared'
-import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
+import { present, type NetworkRequest } from '@aleph/shared'
+import { ana, anaDesktop, bea, beaDesktop, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import { asSharing } from '../services/shared-guard.js'
+import { moveHomeToShared } from '../services/shared-home.js'
+import { copyIdOf } from './kept-copy-id.js'
+import { keptCopyOf } from './test-endings.js'
 import { EMPTY_WORKSPACE, FERRY, NOTES, TEST_INSTANCE, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 import { acceptRequest, readInbox, requestAt, testInstance, type TestInstance } from './test-instance.js'
 
@@ -340,5 +345,67 @@ describe('a node shared with a handle', () => {
     await accept(b, await requestAt(b))
     expect(await b.service.network({ do: 'share', node: TRIP, person: 'ca'.repeat(32), role: 'edit' })).toEqual({ ok: false, reason: 'not-owner' })
     expect(await b.service.network({ do: 'accept', room: 'ab'.repeat(32), from: ana.key })).toEqual({ ok: false, reason: 'not-found' })
+  }, 60_000)
+})
+
+// Case 8 of docs/plans/accepted-stay.md: a room's log with no accept of Bea's, as a relay from before the accept holds
+// one. The first computer of hers that holds the stay the log names signs it, and one that finds a later grant in the
+// log, which she never said yes to, signs nothing.
+describe('a room whose log holds no accept of Bea’s', () => {
+  /** The grants Bea's accepts in the room's log name, as the relay stores them. */
+  const acceptsInLog = (room: string): number[] =>
+    relay.store
+      .controls(room, 0)
+      .map((held) => JSON.parse(new TextDecoder().decode(held.document)) as { accept?: { person: string; grant: number } })
+      .flatMap(({ accept }) => (accept?.person === bea.key ? [accept.grant] : []))
+
+  /** A desktop of Bea's with the folder's files and no document of the trip plan, holding it in the room and stay of `held`. */
+  function desktopHolding(held: SharedRoom): Member {
+    const actor = testActor(bea, beaDesktop, 'Bea Sousa', { holdsPersonKey: false })
+    const d = member({ actor, relay: relay.address, text: TRIP_WORKSPACE, clock: () => Date.now(), roots, instance })
+    members.push(d)
+    asSharing(d.db, () => moveHomeToShared(d.ctx, TRIP, held))
+    return d
+  }
+
+  it('gets one from a computer of hers that holds the stay, and none from one that finds itself granted again', async () => {
+    const a = start('ana')
+    // Bea's laptop never hears the relay say the log is whole, so it never judges its place, and never signs.
+    const b = member({
+      actor: testActor(bea, beaLaptop, 'Bea Sousa'),
+      relay: relay.address,
+      text: EMPTY_WORKSPACE,
+      clock: () => Date.now(),
+      roots,
+      instance,
+      hears: (message) => ((message as { type?: string }).type === 'caught-up' ? [] : [message]),
+    })
+    members.push(b)
+    void b.service.settle()
+    await shareWithBea(a)
+    expect(await accept(b, await requestAt(b))).toEqual({ ok: true, node: TRIP })
+    const held = present(sharedRoomOf(b.db, TRIP))
+    b.offline()
+    expect(acceptsInLog(held.room)).toEqual([])
+    const d = desktopHolding(held)
+    await d.service.settle()
+    await until('the desktop that holds her stay signed her accept', () => acceptsInLog(held.room).length === 1)
+    expect(acceptsInLog(held.room)).toEqual([held.stay])
+    await until('Ana reads that Bea has it', async () => (await beaAtAna(a))?.waiting === undefined)
+    d.offline()
+    // Ana takes her out and names her again, and a computer of hers that still holds the first stay finds the room.
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    await shareWithBea(a)
+    await until('Ana reads that Bea hasn’t accepted yet', async () => (await beaAtAna(a))?.waiting !== undefined)
+    // The relay holds the new grant, so it lets that computer in: a refusal would hand it the removal instead.
+    await until('the relay holds the new grant', () => a.service.peek(TRIP)?.state.pending.length === 0)
+    const e = desktopHolding(held)
+    await e.service.settle()
+    await until('that computer ended the stay it held', async () => {
+      await e.service.settle()
+      return e.service.peek(TRIP) === null && keptCopyOf(e) === copyIdOf(held.room, held.stay, TRIP)
+    })
+    expect(acceptsInLog(held.room)).toEqual([held.stay])
+    expect((await beaAtAna(a))?.waiting).toBeDefined()
   }, 60_000)
 })

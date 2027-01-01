@@ -19,6 +19,7 @@
 // a presence store for the members' carets (D18).
 
 import {
+  dateLabelOfId,
   fromSharedText,
   labelOf,
   markChanges,
@@ -46,6 +47,7 @@ import { flattenOrgLabel } from '@aleph/org'
 import { setSharedLater, type SharedLater } from './history/shared-later.js'
 import { setSharedTextSteps, type SharedTextSteps } from './history/shared-text-step.js'
 import { rawLocalDataService } from './local-data-service.js'
+import { CaretCarry } from './shared-carry.js'
 import { windowSharedNodes } from './shared-nodes.js'
 import { restyle, RowHandle, sameRow, type Binding, type SharedBinder, type SharedCaret, type SharedRow } from './shared-row.js'
 
@@ -149,6 +151,15 @@ class NodeCopy {
   private readonly kinds = new Map<string, BlockKind | null>()
   readonly bindings = new Map<string, Set<Binding>>()
   private readonly queue: Uint8Array[] = []
+  /** The carets that wait for the row a split moved their letters into (#2356). */
+  readonly carry: CaretCarry = new CaretCarry(
+    (row, start, end) => {
+      const handle = new RowHandle(this, row)
+      const anchor = handle.anchor(start, end)
+      return { resolve: () => handle.resolve(anchor) }
+    },
+    (row) => [...(this.bindings.get(row) ?? [])].map((b) => b.binder),
+  )
   /** The rows the change under way changed, from Loro's events, which arrive as it runs. */
   private readonly changed = new Set<string>()
   private readonly off: Array<() => void> = []
@@ -225,6 +236,7 @@ class NodeCopy {
     doc.import(snapshot)
     doc.subscribe((batch) => {
       for (const id of batch.events.map((event) => rowOfTextPath(event.path))) if (id !== null) this.changed.add(id)
+      if (batch.by === 'import') this.noteBegun(batch.events)
       if (batch.events.some((event) => event.path[0] === SHARED_MEMBERS)) this.stirred()
     })
     doc.subscribeLocalUpdates((update) => {
@@ -253,8 +265,19 @@ class NodeCopy {
     return doc
   }
 
+  /** Tells the carry which rows' texts began in a change from elsewhere: all there is in them was put in by it. */
+  private noteBegun(events: readonly LoroBase64.LoroEvent[]): void {
+    for (const { path, diff } of events) {
+      const id = rowOfTextPath(path)
+      if (id === null || diff.type !== 'text') continue
+      const put = diff.diff.map((part) => part.insert ?? '').join('')
+      if (put !== '' && put === this.read(id).text) this.carry.textBegan(id, put)
+    }
+  }
+
   close(): void {
     if (this.state === 'closed') return
+    this.carry.drop()
     const wasOpen = this.state === 'open'
     this.state = 'closed'
     for (const stop of this.off.splice(0)) stop()
@@ -328,6 +351,11 @@ class NodeCopy {
   positionOf(cursor: LoroBase64.Cursor): number | null {
     const pos = this.doc?.getCursorPos(cursor)
     return pos === undefined ? null : pos.offset + (pos.side === 1 ? 1 : 0)
+  }
+
+  /** Whether the character a caret's cursor is held by is gone (`positionOf`). */
+  isGone(cursor: LoroBase64.Cursor): boolean {
+    return this.doc?.getCursorPos(cursor)?.side === -1
   }
 
   /** A change this window makes: it joins the open step, which the history ends (D17). */
@@ -448,6 +476,7 @@ class NodeCopy {
         }
       }
     })
+    this.carry.settle()
   }
 
   /**
@@ -865,8 +894,10 @@ export function createSharedReplica(deps: ReplicaDeps): SharedReplica {
   return new Copies(deps)
 }
 
-/** A node's label for a mention, as the index gives it; null for a node it doesn't hold. */
+/** A node's label for a mention, as the index gives it; a date's own words, whether or not the index holds it; null for a node it doesn't hold. */
 async function indexLabel(id: string): Promise<string | null> {
+  const date = dateLabelOfId(id)
+  if (date !== null) return date
   try {
     const block = await rawLocalDataService.getBlock(id)
     return labelOf(block.content, block.kind, flattenOrgLabel)
@@ -883,7 +914,7 @@ function windowBridge(): SharedBridge {
   const store = windowSharedNodes()
   return {
     ...sharedIpc,
-    nodes: () => Promise.resolve(store.liveRoles()),
+    nodes: () => Promise.resolve(store.roles()),
     onChanged: store.subscribe,
   }
 }
@@ -907,7 +938,7 @@ export function windowReplica(): SharedReplica {
  * write. Where no node is shared, nothing is asked.
  */
 export function writeAtKey(ops: readonly OutlineOp[]): void {
-  if (windowSharedNodes().liveRoles().size === 0) return
+  if (windowSharedNodes().roles().size === 0) return
   const made: MadeRow[] = []
   const texts: Array<{ id: string; content: string }> = []
   for (const op of ops) {

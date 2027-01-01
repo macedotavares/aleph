@@ -7,9 +7,8 @@ import { HOME_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
-  type ActivityVia, dateOfId, present,
+  type ActivityVia, present,
   now, nowDate, weekStartOf } from '@aleph/shared'
-import { SHARED_BLOCK_ID } from '@aleph/org'
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
@@ -20,36 +19,23 @@ import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { MOTION } from '../lib/motion.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
+import { nodeBecame, onEndedNodes } from '../services/ended-nodes.js'
+import {
+  blockView,
+  isSameView,
+  jumpPathFrom,
+  jumpPlace,
+  sectionForRoot,
+  sectionRoot,
+  settledTab,
+  settling,
+  viewBlocks,
+  viewsOf,
+  type AppView,
+  type Section,
+} from './view-places.js'
 
-export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'map' | 'network' | 'trash'
-
-export type AppView =
-  | { type: 'section'; section: Section; focusBlockId?: string }
-  /**
-   * The weekly review (docs/plans/weekly-review.md): the week that starts on
-   * `week`, a Monday's date, or this week for null, which moves on with the
-   * days.
-   */
-  | { type: 'review'; week: string | null }
-  | {
-      type: 'block'
-      rootId: string
-      blockId: string
-      /**
-       * The place the page shows the block through, root first: the title's
-       * row menu acts on the placement under its last entry, and its first
-       * is the root.
-       */
-      hoistStack: string[]
-      /**
-       * Where the way you came starts in `hoistStack`: the path above the
-       * page is the stack from here on (docs/plans/library-out-of-paths.md,
-       * §1). 0 for a walk from a section's root, `hoistStack.length` for a
-       * jump (a link, Cmd+F, the graph, a pin), which shows no path.
-       */
-      pathFrom: number
-    }
-  /** "Connect X to Y" (TQ1, docs/plans/trail-queries.md): the paths between two blocks. */
+export { heldBlocks, jumpPathFrom, jumpPlace, seenPathFrom, settledView, type AppView, type Section } from './view-places.js'
 
 /**
  * How the current view was reached: Back, Forward and a return to a tab give
@@ -88,6 +74,12 @@ interface NavigationContextValue {
   jumpToBlock: (blockId: string, via: JumpVia, opts?: { fresh?: boolean }) => Promise<boolean>
   /** The jump's first half: where it goes, read now, and pushed when the caller says (History's switch). */
   readJump: (blockId: string) => Promise<((via: JumpVia, opts?: { fresh?: boolean }) => void) | null>
+  /**
+   * The node `node` stopped being shared with this person, who keeps `copy` of
+   * it, or nothing: every place remembered of it, or of a row under it, goes on
+   * from there, in each tab, section and side pane (#2395, `settling`).
+   */
+  nodeBecame: (node: string, copy: string | null) => void
   navigateBack: () => void
   navigateForward: () => void
   canGoBack: boolean
@@ -141,18 +133,6 @@ interface NavigationContextValue {
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
 
-// Maps a section-anchor block id (first element of a full ancestor path)
-// to the Section it belongs to, for sidebar highlighting.
-function sectionForRoot(rootId: string): Section {
-  if (rootId === HOME_BLOCK_ID) return 'home'
-  if (rootId === DAYS_BLOCK_ID) return 'calendar'
-  if (rootId === LIBRARY_BLOCK_ID) return 'library'
-  if (rootId === TAGS_BLOCK_ID) return 'tags'
-  if (rootId === PROPERTIES_BLOCK_ID) return 'properties'
-  if (rootId === SHARED_BLOCK_ID) return 'network'
-  return 'library'
-}
-
 /**
  * The section a view is in. A page you didn't walk to through the Library
  * (or Pinned) is in no section: a tagged node a link opened marks nothing,
@@ -186,47 +166,6 @@ function viewReport(view: AppView, via: ActivityVia): ActivityReport {
 }
 
 /**
- * Where the path starts on one you saw (a References entry's, or the
- * place Move to… sent a block): all of it, but for a Library or Pinned at
- * its head. You didn't come through those; a list's path leaves them out,
- * and only a walk from the Library page itself starts its path with
- * "Library" (docs/plans/library-out-of-paths.md, §1).
- */
-export function seenPathFrom(path: string[]): number {
-  return path[0] === LIBRARY_BLOCK_ID || path[0] === FAVORITES_BLOCK_ID ? 1 : 0
-}
-
-/**
- * Where a jump's path starts in the stack it opens with: at its end, so no
- * path, except on a page with a frame of its own. A year, month or day keeps
- * Calendar › year › month, and a tag or a property keeps Tags or Properties.
- */
-export function jumpPathFrom(stack: string[]): number {
-  const root = stack[0]
-  if (root === DAYS_BLOCK_ID && stack.length <= 3) return 0
-  if (root === SHARED_BLOCK_ID && stack.length === 1) return 0
-  if ((root === TAGS_BLOCK_ID || root === PROPERTIES_BLOCK_ID) && stack.length === 1) return 0
-  return stack.length
-}
-
-/**
- * Where a jump opens a node, from its breadcrumbs: through its one place
- * outside the Library and the pins, with that place as the path, the path
- * stopping at the nearest node the Library holds; a node the Library holds,
- * or one with no such place or several, where it lives, with no path
- * (Miguel's answers of 2026-10-08 and 2026-10-28;
- * docs/plans/library-out-of-paths.md). Every jump takes it: a link, Cmd+F,
- * the graph, a pin, Recent, the side pane.
- */
-export function jumpPlace(crumbs: { ancestors: string[]; solePlace?: string[]; solePathFrom?: number }): { stack: string[]; pathFrom: number } {
-  if (crumbs.solePlace !== undefined && crumbs.solePlace.length > 0) {
-    return { stack: crumbs.solePlace, pathFrom: crumbs.solePathFrom ?? 0 }
-  }
-  return { stack: crumbs.ancestors, pathFrom: jumpPathFrom(crumbs.ancestors) }
-}
-
-/** A section's landing view. */
-/**
  * A view of a calendar day: its path runs Calendar › year › month, as every
  * day's does, which is how the outline knows a day (`getBlockRole`).
  */
@@ -242,34 +181,8 @@ export function isCalendarDayView(view: AppView): boolean {
   return view.type === 'block' && view.hoistStack.length === 3 && view.hoistStack[0] === DAYS_BLOCK_ID
 }
 
-function sectionRoot(section: Section): AppView {
-  return { type: 'section', section }
-}
-
 /** The browser's view transitions, where it has them (not jsdom). */
 type StartViewTransition = (update: () => Promise<void>) => { finished: Promise<void>; skipTransition: () => void }
-
-function isSameView(a: AppView, b: AppView): boolean {
-  if (a.type !== b.type) return false
-  if (a.type === 'review' && b.type === 'review') return a.week === b.week
-  if (a.type === 'section' && b.type === 'section') {
-    if (a.section !== b.section) return false
-    // Two graph views with different focus targets are distinct so the
-    // history stack records the focus change.
-    return a.focusBlockId === (b).focusBlockId
-  }
-  // A block seen from two sections is two views: a tagged node opened by a
-  // link sits under the Library, the same node hoisted in Home under Home.
-  // Read as one, Home's sidebar row, returning to that node, did nothing.
-  // So is a block walked to and the same block jumped to: one has a path.
-  if (a.type === 'block' && b.type === 'block') {
-    return a.blockId === b.blockId
-      && a.rootId === b.rootId
-      && a.pathFrom === b.pathFrom
-      && a.hoistStack.join('/') === b.hoistStack.join('/')
-  }
-  return false
-}
 
 /** A tab as the tab bar shows it: its view. */
 export interface TabSummary {
@@ -309,60 +222,6 @@ function atMost(work: Promise<unknown>, ms: number): Promise<void> {
     }
     work.then(done, done)
   })
-}
-
-/** The view a block opens in: its home path, as a jump opens it. */
-export function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
-  if (fullPath.length === 0) {
-    if (blockId === DAYS_BLOCK_ID) return { type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 }
-    if (blockId === LIBRARY_BLOCK_ID) return { type: 'section', section: 'library' }
-    if (blockId === HOME_BLOCK_ID) return { type: 'section', section: 'home' }
-    if (blockId === PROPERTIES_BLOCK_ID) return { type: 'section', section: 'properties' }
-    if (blockId === TAGS_BLOCK_ID) return { type: 'section', section: 'tags' }
-    if (blockId === SHARED_BLOCK_ID) return { type: 'section', section: 'network' }
-    return null
-  }
-  return { type: 'block', rootId: present(fullPath[0]), blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
-}
-
-/**
- * Which of `ids` the index holds, with a Calendar day made again where it is
- * gone: an open drops a day the files leave out, holding no row (backlog
- * #1350), and a view on it stays on its date, as a visit to it makes it. A
- * day made again by its date takes its date's id (`dayBlockId`), so the view
- * finds it; in a past version none is made, and the view moves up its path.
- */
-export async function heldBlocks(ids: readonly string[]): Promise<Set<string>> {
-  const held = new Set(ids.length === 0 ? [] : await localDataService.existingBlocks([...ids]))
-  for (const id of ids) {
-    const date = held.has(id) ? null : dateOfId(id)
-    const d = date?.d ?? null
-    if (date === null || d === null) continue
-    try {
-      const path = await localDataService.getOrCreateDate(date.y, date.m, d)
-      for (const made of [path.yearId, path.monthId, path.dayId]) held.add(made)
-    } catch {
-      // why: a past version finds no day it doesn't hold; the view moves up its path, as for any node gone.
-    }
-  }
-  return held
-}
-
-/**
- * Where a view goes once its node is gone: an edit outside Aleph deleted it,
- * and the reload took it from the index (the backlog, 2026-10-23). The
- * nearest place on its path `held` still holds, or its section's start. A
- * view whose node is held stays as it is.
- */
-export function settledView(view: AppView, held: ReadonlySet<string>): AppView {
-  if (view.type !== 'block' || held.has(view.blockId)) return view
-  for (let i = view.hoistStack.length - 1; i >= 0; i--) {
-    const id = present(view.hoistStack[i])
-    if (!held.has(id)) continue
-    const up = blockView(id, view.hoistStack.slice(0, i), Math.min(view.pathFrom, i))
-    if (up !== null) return up
-  }
-  return sectionRoot(sectionForRoot(view.rootId))
 }
 
 /**
@@ -817,18 +676,10 @@ export function NavigationProvider({
     const last = closedRef.current[closedRef.current.length - 1]
     if (last === undefined) return
     closedRef.current = closedRef.current.slice(0, -1)
-    const views = [last.tab.view, ...last.tab.back, ...last.tab.forward, ...Object.values(last.tab.sections)]
-    const ids = [...new Set(views.flatMap(v => (v.type === 'block' ? [v.blockId, ...v.hoistStack] : [])))]
-    // A node deleted since the tab closed moves its views up their paths, as a reload does.
-    void heldBlocks(ids).then(held => {
-      const settle = (v: AppView) => settledView(v, held)
-      const tab: TabState = {
-        id: newTabId(),
-        view: settle(last.tab.view),
-        back: last.tab.back.map(settle),
-        forward: last.tab.forward.map(settle),
-        sections: Object.fromEntries(Object.entries(last.tab.sections).map(([s, v]) => [s, settle(v)])),
-      }
+    const ids = [...new Set(viewsOf(last.tab).flatMap(viewBlocks))]
+    // A node gone since the tab closed moves its views, as a reload does.
+    void settling(ids).then(settled => {
+      const tab: TabState = { ...(settled === null ? last.tab : settledTab(last.tab, settled)), id: newTabId() }
       const all = withActive()
       const at = Math.min(last.at, all.length)
       showTab([...all.slice(0, at), tab, ...all.slice(at)], tab)
@@ -853,35 +704,30 @@ export function NavigationProvider({
     })
   }, [])
 
-  // A node an edit outside Aleph deleted (the backlog, 2026-10-23), or one
-  // deleted for good from anywhere (#2049): once a reload or the delete's
-  // change set lands, every view on it, on screen or kept by a tab, a section or
-  // the way back and forward, moves up its path to the nearest place still
-  // there (`settledView`). The page on screen fades to it, as a section
-  // switch does. A version in History is left to History, whose close reads
-  // everything again.
-  const settleTabs = useCallback((named: ReadonlySet<string> | null = null) => {
-    if (historyScope() !== null) return
-    const blockIds = (all: TabState[]) => [
-      ...new Set(
-        all
-          .flatMap(t => [t.view, ...t.back, ...t.forward, ...Object.values(t.sections)])
-          .flatMap(v => (v.type === 'block' ? [v.blockId, ...v.hoistStack] : [])),
-      ),
-    ]
-    const ids = blockIds(withActive())
+  // A node an edit outside Aleph deleted (the backlog, 2026-10-23), one
+  // deleted for good from anywhere (#2049), or one no longer shared with this
+  // person (#2395): once a reload, the delete's change set or the word of the
+  // ending lands, every view on it, on screen or kept by a tab, a section or
+  // the way back and forward, moves (`settling`). The page on screen fades to
+  // where it goes, as a section switch does. A version in History is left to
+  // History, whose close reads everything again. An ending gives it nothing to
+  // read, so there the places behind the page in view move all the same. One
+  // ending or delete can set the places moving twice over, and only the last
+  // asked lands, so the page fades once.
+  const settleTurn = useRef(0)
+  const settleTabs = useCallback((named: ReadonlySet<string> | null = null, ended = false) => {
+    const leftToHistory = () => !ended && historyScope() !== null
+    if (leftToHistory()) return
+    const ids = [...new Set(withActive().flatMap(viewsOf).flatMap(viewBlocks))]
     // A change set that names none of them took none of them.
     if (ids.length === 0 || (named !== null && !ids.some(id => named.has(id)))) return
-    void heldBlocks(ids).then(held => {
-      if (ids.every(id => held.has(id)) || historyScope() !== null) return
-      const settle = (v: AppView) => settledView(v, held)
-      const all = withActive().map(t => ({
-        ...t,
-        view: settle(t.view),
-        back: t.back.map(settle),
-        forward: t.forward.map(settle),
-        sections: Object.fromEntries(Object.entries(t.sections).map(([s, v]) => [s, settle(v)])),
-      }))
+    const turn = ++settleTurn.current
+    void settling(ids).then(settled => {
+      if (turn !== settleTurn.current || settled === null || leftToHistory()) return
+      const all = withActive().map(t => {
+        const to = settledTab(t, settled)
+        return t.id === activeTabRef.current && historyScope() !== null ? { ...to, view: t.view } : to
+      })
       const active = all.find(t => t.id === activeTabRef.current)
       if (active === undefined) return
       setTabs(all)
@@ -897,6 +743,7 @@ export function NavigationProvider({
   }, [withActive, crossFade])
   useEffect(() => localDataService.onWorkspaceReloaded(() => { settleTabs() }), [settleTabs])
   useEffect(() => localDataService.onTrashChange(settleTabs), [settleTabs])
+  useEffect(() => onEndedNodes(nodes => { settleTabs(nodes, true) }), [settleTabs])
   // The tabs kept at the last launch may show a node deleted since, on
   // another computer or in an edit outside Aleph: they settle as a reload's do.
   const settledAtStart = useRef(kept === null)
@@ -935,6 +782,7 @@ export function NavigationProvider({
     navigateToBlock,
     jumpToBlock,
     readJump,
+    nodeBecame,
     navigateBack,
     navigateForward,
     canGoBack,

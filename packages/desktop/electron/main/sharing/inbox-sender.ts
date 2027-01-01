@@ -116,6 +116,14 @@ export class InboxSender {
     for (const { person } of node.state.inbox ?? []) this.takeBack(node, person)
   }
 
+  /**
+   * The same for a node that went from this computer with its invitations kept in its state on disk, the room's `queue`:
+   * a stop held while its Undo notice showed, which an Undo would have made live again with them (`held-stop.ts`).
+   */
+  letGoKept(room: PublicKeyHex, queue: readonly KeptInvite[]): void {
+    for (const entry of queue) if (entry.left !== undefined) this.owe(room, entry, entry.left)
+  }
+
   /** The entry for `person` taken out of the node's state, and the invitation it left, if any, owed a delete. */
   private takeBack(node: LiveNode, person: PublicKeyHex): void {
     const queue = node.state.inbox ?? []
@@ -123,11 +131,11 @@ export class InboxSender {
     if (entry === undefined) return
     node.state.inbox = queue.filter((held) => held !== entry)
     if (!node.closed) node.save()
-    if (entry.left !== undefined) this.owe(node, entry, entry.left)
+    if (entry.left !== undefined) this.owe(node.room, entry, entry.left)
   }
 
-  private owe(node: LiveNode, { person, domain }: KeptInvite, sentAt: string): void {
-    this.host.deletes.add({ domain, person, from: this.host.actor.person, room: node.room, sent_at: sentAt })
+  private owe(room: PublicKeyHex, { person, domain }: KeptInvite, sentAt: string): void {
+    this.host.deletes.add({ domain, person, from: this.host.actor.person, room, sent_at: sentAt })
   }
 
   /** One node's invitations. True when one is still owed that an instance didn't take. */
@@ -180,7 +188,7 @@ export class InboxSender {
     }
     const sentAt = invitation.invitation.sent_at
     // The owner may have taken them out, or stopped sharing the node, while the instance answered: what was left is taken back.
-    if (node.closed || !(node.state.inbox ?? []).includes(entry)) this.owe(node, entry, sentAt)
+    if (node.closed || !(node.state.inbox ?? []).includes(entry)) this.owe(node.room, entry, sentAt)
     else {
       entry.left = sentAt
       node.save()

@@ -1,14 +1,16 @@
 // The document's side of an import (`applier.ts`): each record, list and settings row as its bucket holds it now, and
-// what the applier writes down in the store before the index commits a change (`stranded.ts`, `unplaced.ts`).
+// what the applier writes down in the store before the index commits a change (`stranded.ts`, `unplaced.ts`,
+// `waiting-values.ts`).
 
 import type { Database } from 'better-sqlite3'
 import { bucketOf, type DocumentEntry } from '@aleph/shared'
-import { listIn, recordIn, rowsIn } from './doc-read.js'
+import { deletedIn, listIn, recordIn, rowsIn } from './doc-read.js'
 import type { Loro } from './loro.js'
 import type { BlockRecord, SettingsRow, SettingsTable } from './reader.js'
 import { TAKING_META, type BucketStore, type Projection } from './store.js'
 import { noteStranded } from './stranded.js'
 import { noteUnplaced, type Placed } from './unplaced.js'
+import { holdersAwaiting, noteWaitingValues, readWaitingValues, type WaitingValues } from './waiting-values.js'
 
 /** The document's side: each record, list and settings row as its bucket holds it now. */
 export class DocumentSide {
@@ -45,6 +47,21 @@ export class DocumentSide {
   /** A parent's child list, in order. */
   list(parent: string): DocumentEntry[] {
     return listIn(this.doc(parent), parent)
+  }
+
+  /** Whether the document deleted `id`'s record for good, as against never holding it (`deletedIn`). */
+  deleted(id: string): boolean {
+    return deletedIn(this.doc(id), id)
+  }
+
+  /** `ids`, with each holder whose values wait for one of them (#2128, `waiting-values.ts`): it is read again with them. */
+  withAwaiting(ids: ReadonlySet<string>): Set<string> {
+    return new Set([...ids, ...holdersAwaiting(readWaitingValues(this.store), ids)])
+  }
+
+  /** The holders in `read` wait for what `late` names of them, written down before the index commits (`noteWaitingValues`); what waits after. */
+  valuesWait(read: Iterable<string>, late: WaitingValues): WaitingValues {
+    return noteWaitingValues(this.store, read, late)
   }
 
   /** What the document holds for each block, as the translator reads it against the index. */

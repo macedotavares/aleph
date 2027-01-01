@@ -34,6 +34,7 @@ import type { Ctx } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { nextTask, recordWritten, type ProjectionHost } from './projection.js'
 import type { RowRecord, SharedDocument } from './shared-document.js'
+import { keepRefused, refusedOf, refuses, type Refused } from './refused.js'
 import { SharedLists, type ListsWrote } from './shared-lists.js'
 import { ofNode, placesOf, rowsUnder, SharedReading } from './shared-reading.js'
 
@@ -60,6 +61,8 @@ export interface RowsHost extends Pick<ProjectionHost, 'ctx' | 'node' | 'documen
   texts: (ids: string[]) => void
   /** Runs `task` on the node's own line, after everything queued before it: nothing else reaches the document meanwhile. */
   line: (task: () => Promise<void>) => void
+  /** The rows refused, by their parent, told to the triggers: a block that goes names the lists that wait for its id. */
+  refused: (refused: Refused) => void
   /** The node's lists the index changed that `touched.ts` recorded and nothing has read yet: read and cleared. */
   touched: () => string[]
 }
@@ -78,21 +81,23 @@ interface Engine {
  * How a list of the node's rows reads in the index against the document: alike, or otherwise (`differs`), which the
  * index writes into the document; and the rows the document holds a record of that the index doesn't hold (`lost`, a
  * Rebuild Index from files that lacked them), which the document writes into the index. A line to a block of another
- * member's is left out.
+ * member's is left out, and so is a row this computer refuses (`refused.ts`), which `refused` says the list holds.
  */
-function compared(db: Database, node: string, parent: string, document: SharedDocument): { differs: boolean; lost: string[] } {
+function compared(db: Database, node: string, parent: string, document: SharedDocument): { differs: boolean; lost: string[]; refused: boolean } {
   const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
   const here = placesOf(db, node, parent).map((place) => place.block)
   const seen = new Set<string>()
   const there: string[] = []
   const lost: string[] = []
+  let refused = false
   for (const entry of document.children(parent)) {
     if (seen.has(entry.b)) continue
     seen.add(entry.b)
-    if (held.get(entry.b) !== undefined) there.push(entry.b)
+    if (refuses(db, node, entry)) refused = true
+    else if (held.get(entry.b) !== undefined) there.push(entry.b)
     else if (entry.r !== 1 && document.has(entry.b)) lost.push(entry.b)
   }
-  return { differs: here.length !== there.length || here.some((b, i) => b !== there[i]), lost }
+  return { differs: here.length !== there.length || here.some((b, i) => b !== there[i]), lost, refused }
 }
 
 /** The record of a take the index hasn't taken, as the node's store keeps it. */
@@ -111,6 +116,8 @@ export class Rows {
   private readonly named = new Set<string>()
   /** The lists waiting for a row whose record hasn't come: written again at every take. */
   private waits: Set<string>
+  /** The rows this computer refuses, by the parent that lists them (`refused.ts`). */
+  private readonly refused: Refused
   private engine: Engine | null = null
   /** The rows a start's check found the index lost, kept in the document while it writes the index's lists there. */
   private lost: ReadonlySet<string> = new Set()
@@ -119,6 +126,7 @@ export class Rows {
 
   constructor(private readonly host: RowsHost) {
     this.waits = new Set(JSON.parse(host.document.meta(WAITING) ?? '[]') as string[])
+    this.refused = refusedOf(host.document)
   }
 
   /** Lists the index changed: written into the document at the event loop's next turn. */
@@ -140,13 +148,19 @@ export class Rows {
     return this.named.size > 0
   }
 
-  /** The lists the index changed written into the document now, in a turn of the write line. */
+  /** Whether the index let go of a block that kept a row of the node out: the row is taken now. */
+  private freed(): boolean {
+    const held = statement(this.host.ctx().db, 'SELECT 1 FROM blocks WHERE id = ?')
+    return [...this.refused.values()].some((ids) => [...ids].some((id) => held.get(id) === undefined))
+  }
+
+  /** The lists the index changed written into the document now, in a turn of the write line, and the rows it lets in at last taken. */
   async settle(): Promise<void> {
     this.cancel?.()
     this.cancel = null
     await this.inTurn(() => {
       this.translate()
-      return false
+      return this.freed() && this.land(noNames())
     })
   }
 
@@ -177,8 +191,8 @@ export class Rows {
   private engineOf(db: Database): Engine {
     if (this.engine?.db === db) return this.engine
     const { node, document, device, clock } = this.host
-    const reading = new SharedReading(db, node, document, (b) => this.lost.has(b))
-    const lists = new SharedLists(this.host.ctx, node, document, this.host.writes)
+    const reading = new SharedReading(db, node, document, (b) => this.lost.has(b), this.refused)
+    const lists = new SharedLists(this.host.ctx, node, document, this.host.writes, this.refused)
     this.engine = {
       db,
       reading,
@@ -243,7 +257,9 @@ export class Rows {
     document.transaction(() => {
       document.setMeta(TAKING, null)
       document.setMeta(WAITING, this.waits.size === 0 ? null : JSON.stringify([...this.waits]))
+      keepRefused(document, this.refused)
     })
+    this.host.refused(this.refused)
     if (document.gainedSince(before)) this.host.merged([document.peer], document.updatesSince(before))
     else document.save()
     return wrote.wrote
@@ -293,6 +309,7 @@ export class Rows {
    */
   async check(): Promise<void> {
     const { document, node } = this.host
+    this.host.refused(this.refused)
     const taking = takingOf(document)
     if (taking !== null || this.waits.size > 0) await this.inTurn(() => this.land(taking ?? noNames()))
     const db = (): Database => this.host.ctx().db
@@ -303,18 +320,32 @@ export class Rows {
     for (const id of held) parents.add(id)
     const read = await this.compareAll(parents)
     if (read === null) return
-    const { differing, missing, lost } = read
+    const { differing, missing, lost, refused } = read
     const writes = this.host.writes()
     this.lost = lost
+    // The refused rows are named before the index's own lists go into the document, which keeps their entries.
+    if (refused) this.nameRefused(missing.lists)
     try {
       if (writes && differing.size > 0) {
         this.mark(differing)
         await this.settle()
       }
-      if (!writes || lost.size > 0) await this.inTurn(() => this.land(missing))
+      if (!writes || lost.size > 0 || refused) await this.inTurn(() => this.land(missing))
     } finally {
       this.lost = new Set()
     }
+  }
+
+  /** The rows each of `parents` lists and this computer refuses, kept as the applier keeps them. */
+  private nameRefused(parents: Iterable<string>): void {
+    const { document, node } = this.host
+    const { db } = this.host.ctx()
+    for (const parent of parents) {
+      const ids = document.children(parent).filter((entry) => refuses(db, node, entry))
+      if (ids.length > 0) this.refused.set(parent, new Set(ids.map((entry) => entry.b)))
+    }
+    keepRefused(document, this.refused)
+    this.host.refused(this.refused)
   }
 
   /**
@@ -323,24 +354,26 @@ export class Rows {
    * who views, every one that differs), and the rows the index lost. Null
    * once the node stopped.
    */
-  private async compareAll(parents: Iterable<string>): Promise<{ differing: Set<string>; missing: DocumentNames; lost: Set<string> } | null> {
+  private async compareAll(parents: Iterable<string>): Promise<{ differing: Set<string>; missing: DocumentNames; lost: Set<string>; refused: boolean } | null> {
     const { document, node } = this.host
     const differing = new Set<string>()
     const missing = noNames()
     const lost = new Set<string>()
+    let refused = false
     let began = performance.now()
     for (const parent of parents) {
       const db = this.host.ctx().db
-      const how = ofNode(db, node, parent) ? compared(db, node, parent, document) : { differs: false, lost: [] }
+      const how = ofNode(db, node, parent) ? compared(db, node, parent, document) : { differs: false, lost: [], refused: false }
       if (how.differs) differing.add(parent)
       for (const b of how.lost) lost.add(b)
-      if (how.differs || how.lost.length > 0) missing.lists.add(parent)
+      if (how.refused) refused = true
+      if (how.differs || how.lost.length > 0 || how.refused) missing.lists.add(parent)
       if (performance.now() - began < CHECK_MS) continue
       await nextTask()
       if (this.stopped) return null
       began = performance.now()
     }
-    return { differing, missing, lost }
+    return { differing, missing, lost, refused }
   }
 
   /** The last translate, then no more. */

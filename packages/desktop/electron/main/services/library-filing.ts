@@ -41,7 +41,7 @@ import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
-import { exceptTheirsHomeSql, isTheirs } from '../db/shared-rows.js'
+import { exceptTheirsHomeSql, isTheirs, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, homeless, ownFieldsBelowArm, rowsBelowArm, standingNowhere } from './node-places.js'
 import { notCode } from './code-blocks.js'
@@ -652,8 +652,26 @@ function addLibraryPlacement(db: Database, blockId: string): void {
   fileInLibrary(db, blockId)
 }
 
-function removeLibraryPlacement(db: Database, blockId: string): void {
+/** The Library's entry of a node with one place left, taken away: that place is its home from here on, unless it stands in a shared node. */
+export function removeLibraryPlacement(db: Database, blockId: string): void {
+  if (standsInSharedNode(db, blockId)) return
   statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, LIBRARY_BLOCK_ID)
+}
+
+/**
+ * Whether a place of `blockId` stands inside a shared node. A filed node there keeps its own audience (network.md, rule
+ * 9): without its entry that place would be its home, and its rows would go to everyone in the node (backlog #2392).
+ */
+function standsInSharedNode(db: Database, blockId: string): boolean {
+  if (!sharesAny(db)) return false
+  const above = statement(
+    db,
+    `WITH RECURSIVE up(id) AS (
+       SELECT parent_id FROM placements WHERE block_id = @blockId AND parent_id IS NOT NULL
+       UNION SELECT p.parent_id FROM up JOIN placements p ON p.block_id = up.id WHERE p.parent_id IS NOT NULL)
+     SELECT 1 FROM up WHERE id = '${SHARED_BLOCK_ID}'`,
+  )
+  return above.get({ blockId }) !== undefined
 }
 
 /**

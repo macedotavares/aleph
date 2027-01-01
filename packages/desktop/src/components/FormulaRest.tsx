@@ -1,5 +1,6 @@
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { formulaOptionsOfNumbers, formulaRowShown, type FormulaValue, type KeptFormula } from '@aleph/shared'
+import { sharerOf } from '../lib/unshared-words.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
 
 // A formula row's two looks inside its content cell (FX2,
@@ -66,7 +67,7 @@ export function FormulaRest({ content, kept, onPress }: { content: string; kept:
       </span>
     )
   }
-  const { name, shown } = formulaRowShown(content, kept.value, options)
+  const { name, shown } = formulaRowShown(content, kept.value, options, sharerOf(kept.value))
   return (
     <span className="formula-rest" data-formula-state={shown.error === undefined ? 'value' : 'error'} onMouseDown={onMouseDown}>
       {name !== null && <span className="formula-name">{name}</span>}

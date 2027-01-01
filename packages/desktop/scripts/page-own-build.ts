@@ -30,6 +30,8 @@ export function pageOwnBuild(html: string, plugins: () => Plugin[]): Plugin {
         mode: app.mode,
         logLevel: 'warn',
         plugins: plugins(),
+        // Minified as the app's page is (electron.vite.config.ts).
+        esbuild: app.esbuild,
         build: {
           // The app's own folder, which this build must not empty.
           outDir: app.build.outDir,
@@ -37,6 +39,7 @@ export function pageOwnBuild(html: string, plugins: () => Plugin[]): Plugin {
           target: app.build.target,
           assetsInlineLimit: app.build.assetsInlineLimit,
           minify: app.build.minify,
+          cssMinify: app.build.cssMinify,
           rollupOptions: { input: html },
         },
       })

@@ -5,7 +5,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { makeDrawn } from '../services/drawn-edits.js'
 import { drawnEntry } from '../lib/drawn-rows.js'
 import { editorTextOf } from '../lib/built-row.js'
-import { beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, storedTextOf, updateTextEdit } from '../services/history/index.js'
 import {
   caretInInlineCode,
   charInInlineCode,
@@ -342,25 +342,25 @@ export function useBlockEditor({
     [blockId, bump, dropSave],
   )
 
-  // The save 300 ms after the last edit; the typing run holds the text
-  // until then.
-  const scheduleSave = useCallback((serialized: string) => {
-    if (saveTimer.current) clearTimeout(saveTimer.current)
+  // The save 300 ms after the last edit; none of a text `stored` already (an undo's), kept as its own, trimmed as the index is.
+  const scheduleSave = useCallback((serialized: string, stored?: string) => {
+    dropSave()
+    if (serialized === stored) { nameTakenRef.current = false; setNameTaken(null); outsideStored.current(codeRef.current ? serialized : serialized.trimEnd()); return }
     pendingSave.current = serialized
     saveTimer.current = setTimeout(() => {
       saveTimer.current = null
       pendingSave.current = null
       void saveContent(serialized)
     }, 300)
-  }, [saveContent])
+  }, [dropSave, saveContent])
 
   // An edit in a code block, the browser's or the editor's own (C3).
-  const codeChanged = useCallback(() => {
+  const codeChanged = useCallback((stored?: string) => {
     const el = divRef.current
     if (!el) return
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
-    scheduleSave(serialized)
+    scheduleSave(serialized, stored)
   }, [blockId, divRef, scheduleSave])
 
   // A code block's keys (C3). True when the key was the code block's;
@@ -1181,7 +1181,7 @@ export function useBlockEditor({
     if (codeRef.current) {
       // A composition's DOM is the browser's until it ends.
       if (!(e.nativeEvent as InputEvent).isComposing) normalizeCode(el)
-      codeChanged()
+      codeChanged(storedTextOf(e.nativeEvent))
       return
     }
     // "```" alone on a plain row makes it a code block (C3), before inline
@@ -1298,7 +1298,7 @@ export function useBlockEditor({
     // the last debounced save.
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
-    scheduleSave(serialized)
+    scheduleSave(serialized, storedTextOf(e.nativeEvent))
   }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, formulaTyped, onTaskPrefix, onFieldPrefix, refuseTag, dropSave, scheduleSave, codeChanged, mentions, closeSlash])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to

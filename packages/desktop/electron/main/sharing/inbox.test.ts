@@ -7,10 +7,14 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NetworkRequest } from '@aleph/shared'
+import { HOME_BLOCK_ID, present, type NetworkRequest } from '@aleph/shared'
 import { ana, anaDesktop, bea, beaDesktop, beaLaptop, cai, caiLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
-import { heldAs } from './test-endings.js'
+import { setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import { createBlock } from '../services/block-edits.js'
+import { positionAfterLast } from '../services/positions.js'
+import { againstHeld } from './inbox-reader.js'
+import { keptCopyOf } from './test-endings.js'
 import { acceptRequest, readInbox, requestAt, testInstance, type TestInstance } from './test-instance.js'
 import { EMPTY_WORKSPACE, FERRY, NOTES, TEST_INSTANCE, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
@@ -76,6 +80,12 @@ async function shareWithBea(a: Member, node = TRIP): Promise<void> {
   const found = await a.service.network({ do: 'find', typed: `@bea@${ELSEWHERE}` })
   if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
   expect(await a.service.network({ do: 'share', node, person: found.person.person, role: 'edit' })).toEqual({ ok: true, node })
+}
+
+/** The room of Ana's trip plan, as a person's other computer's log would name it in Bea's index. */
+function roomOfTrip(a: Member): SharedRoom {
+  const { room, state } = present(a.service.peek(TRIP))
+  return { room, relay: relay.address, openedAt: state.opened_at, owner: ana.key, theirs: true, stay: 1 }
 }
 
 const requestsOf = async (one: Member): Promise<NetworkRequest[]> => (await one.service.state()).requests
@@ -228,57 +238,131 @@ describe('an invitation in an inbox', () => {
     expect(instance.count('/inbox/read')).toBeGreaterThan(reads)
   }, 60_000)
 
-  it('is not waited for by a copy the person kept, which goes live again at the relay’s word while a line is open', async () => {
+  it('waits as any share for a node the person kept a copy of, with nothing followed at the relay’s word', async () => {
     const [a, b] = [startAna(), startBea()]
     await shareWithBea(a)
     await accept(b, await requestAt(b))
+    // A second node keeps a line to the relay open, so Bea's Aleph hears the relay say she was named.
     await shareWithBea(a, NOTES)
     await accept(b, await requestAt(b))
+    createBlock(b.ctx, `Packing: [[id:${TRIP}][Trip plan]]`, null, HOME_BLOCK_ID, positionAfterLast(b.db, HOME_BLOCK_ID))
     expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
-    await until('Bea keeps a copy of the trip plan', () => heldAs(b)?.state === 'ended' && b.service.peek(TRIP) === null)
-    a.window(TRIP).type(FERRY, 0, 'Early: ')
-    await until('Ana’s words are in her index', () => a.text(FERRY)?.startsWith('Early: ') === true)
-    // No instance answers, so no invitation is left and none is read: the relay's word is all Bea's Aleph has.
-    instance.away = true
+    await until('Bea keeps a copy of the trip plan', () => keptCopyOf(b) !== null)
+    const copy = keptCopyOf(b)
     expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
-    await until('the copy is live again', () => heldAs(b)?.state === 'open' && b.service.peek(TRIP)?.writing() !== null)
-    await until('Bea reads what she missed', () => b.text(FERRY)?.startsWith('Early: ') === true)
-    expect(await requestsOf(b)).toEqual([])
-    expect(inboxOfBea()).toBe(0)
-    // Once the instance answers, an invitation Ana's Aleph still left is no request: the node is open, and it is deleted.
-    instance.away = false
-    await until('nothing waits in Bea’s inbox', async () => {
-      await a.service.inbox()
-      return (await readAt(b)).length === 0 && inboxOfBea() === 0
-    })
+    await until('the share waits for Bea', async () => (await requestsOf(b)).some(({ node }) => node === TRIP))
+    await b.service.settle()
+    expect(b.service.peek(TRIP)).toBeNull()
+    expect(b.text(TRIP)).toBeUndefined()
+    const [request] = await requestsOf(b)
+    if (request === undefined) throw new Error('no request')
+    expect(await accept(b, request)).toEqual({ ok: true, node: TRIP })
+    expect(b.text(FERRY)).toBe('Book the ferry')
+    expect(keptCopyOf(b)).toBeNull()
+    expect(b.text(copy ?? '')).toBe('Trip plan')
   }, 60_000)
 
-  it('brings nothing into a copy the person kept from a room someone else opened for its block, and is deleted', async () => {
+  it('asks nothing for a node accepted on another computer, whose room the index holds, and follows it', async () => {
     const [a, b] = [startAna(), startBea()]
     await shareWithBea(a)
-    await accept(b, await requestAt(b))
-    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
-    await until('Bea keeps a copy of the trip plan', () => heldAs(b)?.state === 'ended' && b.service.peek(TRIP) === null)
-    await until('Ana took her invitation back', async () => {
-      await a.service.inbox()
-      return inboxOfBea() === 0
-    })
+    await requestAt(b)
+    // What the person's other computer's log brings: the room of the node they accepted there.
+    setSharedRoom(b.db, TRIP, roomOfTrip(a))
+    // It is no request, not even before the node is here.
+    expect(await readAt(b)).toEqual([])
+    await until('the node is open here', () => b.text(FERRY) === 'Book the ferry' && b.service.peek(TRIP)?.state.stage === 'open')
+    await until('the invitation is answered', async () => (await readAt(b)).length === 0 && inboxOfBea() === 0)
+    expect(await requestsOf(b)).toEqual([])
+  }, 60_000)
+
+  it('brings nothing into a node whose room the index holds from a room someone else opened for its block, and is deleted', async () => {
+    const [a, b] = [startAna(), startBea()]
+    expect(await a.service.share(TRIP)).toEqual({ ok: true })
+    // Bea's index names Ana's room, and no line to the relay is up, so nothing of it is here yet.
+    b.offline()
+    const room = roomOfTrip(a)
+    setSharedRoom(b.db, TRIP, room)
     // Cai's workspace holds a heading with the trip plan's block, which she shares with Bea from a room of her own.
     const c = startCai()
     const found = await c.service.network({ do: 'find', typed: `@bea@${ELSEWHERE}` })
     if (!found.ok || found.person === undefined) throw new Error('Bea was not found')
     expect(await c.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
-    c.window(TRIP).type(FERRY, 0, 'Cai: ')
-    await until('Cai’s words are in her index', () => c.text(FERRY)?.startsWith('Cai: ') === true)
     await until('Cai’s invitation is in Bea’s inbox', async () => {
       await c.service.inbox()
       return inboxOfBea() === 1
     })
-    expect(await readAt(b)).toEqual([])
     await until('Bea’s Aleph deleted it', async () => (await readAt(b)).length === 0 && inboxOfBea() === 0)
-    await b.service.settle()
-    expect(heldAs(b)?.state).toBe('ended')
+    expect(b.notes).toContain('[sharing] inbox: bad-owner')
     expect(b.service.peek(TRIP)).toBeNull()
-    expect(b.text(FERRY)?.startsWith('Cai: ')).toBe(false)
+    expect(b.text(FERRY)).toBeUndefined()
+    expect(sharedRoomOf(b.db, TRIP)).toEqual(room)
   }, 60_000)
+})
+
+// What an invitation is against the room the index holds its node in (`againstHeld`). The rooms are keys of the test's parties.
+// Case 7 of docs/plans/accepted-stay.md (rule R6): an invitation for a node open here is answered only once the node
+// holds its stay on a line that is up, judged on the whole log.
+describe('an invitation for a node open on a computer that hasn’t judged its place yet', () => {
+  it('stays in the inbox unshown while the line is down, and while the relay holds back `caught-up`, and shows once the node judged', async () => {
+    const a = startAna()
+    let holding = false
+    const b = member({
+      actor: testActor(bea, beaLaptop, 'Bea Sousa'),
+      relay: relay.address,
+      text: EMPTY_WORKSPACE,
+      clock: () => Date.now(),
+      roots,
+      instance: { fetch: instance.fetch, home: ELSEWHERE },
+      hears: (message) => (holding && (message as { type?: string }).type === 'caught-up' ? [] : [message]),
+    })
+    members.push(b)
+    void b.service.settle()
+    await shareWithBea(a)
+    await accept(b, await requestAt(b))
+    await until('Bea’s index holds the node', () => b.text(FERRY) === 'Book the ferry')
+    const node = present(b.service.peek(TRIP))
+    const stay = present(sharedRoomOf(b.db, TRIP)).stay
+    b.offline()
+    await until('the laptop knows its line is down', () => !node.host.client(node.state.relay).online)
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    expect(await a.service.network({ do: 'share', node: TRIP, person: bea.key, role: 'edit' })).toEqual({ ok: true, node: TRIP })
+    await until('the new invitation is in Bea’s inbox', async () => {
+      await a.service.inbox()
+      return inboxOfBea() === 1
+    })
+    // The line is down: the node is open here, and neither answers the invitation nor lets it show.
+    expect(await readAt(b)).toEqual([])
+    expect(inboxOfBea()).toBe(1)
+    // The line is up, and the relay holds back `caught-up`: the log is a part, and nothing is judged.
+    holding = true
+    b.online()
+    const regranted = (): boolean => node.state.controls.some(({ control }) => 'purpose' in control && control.purpose === 'member-grant' && control.seq > stay)
+    await until('the laptop heard the new grant', regranted)
+    expect(await readAt(b)).toEqual([])
+    expect(inboxOfBea()).toBe(1)
+    expect(b.service.peek(TRIP)).toBe(node)
+    // A line on which the relay says it: the stay the laptop held ended, and the new share is a request.
+    holding = false
+    b.offline()
+    b.online()
+    await until('the new share waits for Bea', async () => (await readAt(b)).some((request) => request.node === TRIP))
+    expect(b.service.peek(TRIP)).toBeNull()
+    expect(inboxOfBea()).toBe(1)
+  }, 60_000)
+})
+
+describe('an invitation against the room the index holds', () => {
+  const held = { room: cai.key, owner: ana.key }
+
+  it('is followed unasked for the same room, which the person accepted on another computer', () => {
+    expect(againstHeld({ ...held, ended: false }, cai.key, ana.key)).toBe('accepted')
+  })
+
+  it('waits for the person’s word for the same room of a node the index marks ended, since it was shared again after the ending (#2390)', () => {
+    expect(againstHeld({ ...held, ended: true }, cai.key, ana.key)).toBeNull()
+  })
+
+  it('is a forgery from someone other than the owner, ended or not', () => {
+    for (const ended of [false, true]) expect(againstHeld({ ...held, ended }, bea.key, bea.key)).toBe('forged')
+  })
 })

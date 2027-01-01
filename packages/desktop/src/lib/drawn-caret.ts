@@ -15,6 +15,13 @@
 import { sideRect } from './caret-lines.js'
 import { present } from '@aleph/shared'
 
+/**
+ * How long a caret stays solid after it last moved, before the breath
+ * starts on its fade (Miguel's pick, 2026-10-06: 600 ms, and the breath's own
+ * solid half second after it, read as a long pause).
+ */
+export const CARET_HOLD_MS = 350
+
 /** The caret's box: the boundary's x, and its band's top and height. */
 export interface CaretBox {
   x: number
@@ -252,6 +259,8 @@ function measureInMirror(el: HTMLElement, text: string, offset: number, singleLi
   const content = contentBox(el, cs)
   const m = mirrorFor()
   for (const key of COPIED) m.style[key] = cs[key]
+  // An inline element's box starts past its line's indent already (a row after its icon or box, #2363).
+  if (cs.display === 'inline') m.style.textIndent = '0'
   m.style.width = `${content.width}px`
   if (singleLine) {
     m.style.whiteSpace = 'pre'

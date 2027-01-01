@@ -49,11 +49,19 @@ const CHANGES_THE_NODE = new Set([
 ])
 
 /** The entries that change where a row stands, or make a place for it. The shared node's own place is the member's. */
-const CHANGES_ITS_PLACE = new Set(['move-to', 'bring-back', 'duplicate', 'wrap', 'pin'])
+const CHANGES_ITS_PLACE = new Set(['bring-back', 'wrap', 'pin'])
 
-/** Whether the menu entry `id` can be kept on the shared node itself, or on a row `inside` one. */
-export function sharedTakes(id: string, inside: boolean): boolean {
+/**
+ * The entries a row inside a shared node offers to someone who can edit it (SN2 step 5): Move to… moves the row as a
+ * drag does, inside the node, out of it or into another place, and Duplicate asks the main process, which says in the
+ * toast's words why a shared node doesn't take it yet. Someone who can only view isn't offered them.
+ */
+const FOR_AN_EDITOR = new Set(['move-to', 'duplicate'])
+
+/** Whether the menu entry `id` can be kept on the shared node itself, or on a row `inside` one, by someone who `edits` the node. */
+export function sharedTakes(id: string, inside: boolean, edits = true): boolean {
   if (CHANGES_THE_NODE.has(id) || id.startsWith('set-field-')) return false
+  if (inside && FOR_AN_EDITOR.has(id)) return edits
   return !(inside && CHANGES_ITS_PLACE.has(id))
 }
 

@@ -146,6 +146,8 @@ const RECORD = [
   'shared_blocks',
   'shared_nodes',
   'shared_rooms',
+  'shared_stays',
+  'shared_stays_ended',
   'block_names',
   'asset_widths',
 ]
@@ -597,7 +599,7 @@ describe('the node’s own place in the member’s outline (D34)', () => {
 
   /** The node as `owner` shared it: with this person where `theirs`, by this person otherwise. */
   const roomOf = (owner: string, theirs: boolean): void => {
-    setSharedRoom(db, TRIP, { room: 'trip-room', relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner, theirs })
+    setSharedRoom(db, TRIP, { room: 'trip-room', relay: 'wss://relay.example', openedAt: '2026-10-01T09:00:00.000Z', owner, theirs, stay: theirs ? 1 : 0 })
   }
   /** The node as Bea shared it with this person, who may edit it or only view it. */
   const fromBea = (role: 'edit' | 'view'): void => {
@@ -663,22 +665,29 @@ describe('the node’s own place in the member’s outline (D34)', () => {
   })
 
   // Any other node a `trash` would only detach stays, and the edit is refused: the window took its row away as trashed.
-  it('keeps a place the outline’s trash would only take away, of a row of the person’s own or of a copy no longer shared', () => {
+  it('keeps a place the outline’s trash would only take away, of a row of the person’s own', () => {
     fromBea('edit')
     HANDLERS['create_placement']?.(ctx, { blockId: NOTES, parentId: LIST, position: 'a0', isReference: false, placementId: 'p-notes' })
-    HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: LIST, position: 'a1', isReference: false, placementId: 'p-trip' })
-    db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
     const count = (): number => db.prepare('SELECT COUNT(*) FROM placements').pluck().get() as number
     const before = count()
-    const cases: Array<[string, string]> = [
-      [NOTES, placementOf(NOTES, HOME_BLOCK_ID)],
-      [TRIP, placementOf(TRIP, HOME_BLOCK_ID)],
-    ]
-    for (const [blockId, placementId] of cases) {
-      const { error } = attempt(() => HANDLERS['apply_outline_edit']?.(ctx, edit({ kind: 'trash', blockId, placementId, parentId: HOME_BLOCK_ID })))
-      expect([blockId, error?.includes('The row is held elsewhere, and stays')]).toEqual([blockId, true])
-    }
+    const { error } = attempt(() =>
+      HANDLERS['apply_outline_edit']?.(ctx, edit({ kind: 'trash', blockId: NOTES, placementId: placementOf(NOTES, HOME_BLOCK_ID), parentId: HOME_BLOCK_ID })),
+    )
+    expect(error?.includes('The row is held elsewhere, and stays')).toBe(true)
     expect(count()).toBe(before)
+  })
+
+  // A node marked ended is someone else's still, while its copy is made (docs/plans/kept-copy.md, step 3, change 8): the
+  // outline's trash is refused nothing, and changes nothing, since the guard keeps every place and row for the copy.
+  it('changes nothing of a node marked ended at the outline’s trash, and refuses nothing', () => {
+    fromBea('edit')
+    HANDLERS['create_placement']?.(ctx, { blockId: TRIP, parentId: LIST, position: 'a1', isReference: false, placementId: 'p-trip' })
+    db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
+    const [was, rows] = [sorted(), rowPlaces()]
+    const { error } = attempt(() => HANDLERS['apply_outline_edit']?.(ctx, trashEdit(placementOf(TRIP, HOME_BLOCK_ID))))
+    expect(error).toBeNull()
+    expect(sorted()).toEqual(was)
+    expect(rowPlaces()).toEqual(rows)
   })
 
   it.each([
@@ -727,9 +736,9 @@ describe('the node’s own place in the member’s outline (D34)', () => {
     expect(places()).toEqual([SHARED_BLOCK_ID])
   })
 
-  // A copy no longer shared is the person's own to keep or send to the Trash (rule 19), and nothing else holds its rows: its last
-  // place is refused here, which the window takes to the Trash as a node of theirs (`src/lib/shared-delete.ts`).
-  it('keeps the last place of a copy no longer shared, so its Delete sends it to the Trash and never loses it', () => {
+  // A node marked ended is waiting for this person's copy to be made, which takes the places the node has
+  // (docs/plans/kept-copy.md), so its last place is refused until then.
+  it('keeps the last place of a node marked ended until its copy is made, so a Delete loses nothing', () => {
     fromBea('edit')
     db.prepare("UPDATE shared_nodes SET state = 'ended', role = 'view' WHERE node_id = ?").run(TRIP)
     const last = placementOf(TRIP, HOME_BLOCK_ID)

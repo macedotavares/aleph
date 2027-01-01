@@ -35,12 +35,12 @@ import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { unsharedElsewhere } from './unshared.js'
-import { Endings } from './endings.js'
-import { sharedCopyOf, sharedRoomOf } from '../db/shared-rows.js'
+import { Endings, readNotices } from './endings.js'
+import { heldStay, sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch } from './line-watch.js'
-import { adoptOwnNodes, awaitedNodes, endedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
+import { adoptOwnNodes, awaitedNodes, foundNodes, isEnded, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
@@ -58,7 +58,7 @@ import {
 } from './node-store.js'
 import { LiveNode, type NodeHost } from './node.js'
 import { People } from './people.js'
-import { relayClient, welcomedWithin, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { relayClient, timer, welcomedWithin, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode } from './rows.js'
 import type { SharingDeps } from './service-deps.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
@@ -83,13 +83,6 @@ interface HeldClient {
   welcomed: Set<() => void>
 }
 
-const timer: Wait = (ms, then) => {
-  const handle = setTimeout(then, ms)
-  return () => {
-    clearTimeout(handle)
-  }
-}
-
 /** The open workspace, as the service holds on to it. */
 interface Attached {
   indexDir: string
@@ -100,8 +93,6 @@ interface Attached {
   joins: Joins
   /** The person's other computers as the identity listed them at the last settle (D23). */
   devices: readonly PublicKeyHex[]
-  /** The rooms this computer asked to follow with no document of its own: a node shared anew has another, and is asked for again (`followFound`). */
-  found: Set<string>
   /** The manifests this computer wrote, or found written, each by its node and what it holds (`writeManifests`). */
   manifests: Set<string>
   people: People
@@ -114,7 +105,7 @@ const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T
 
 /** Whether the windows are shown anything of `attached`: a node, a request to join, or someone this person knows. A workspace with neither tells them nothing as it opens or closes. */
 const shows = (attached: Attached): boolean =>
-  attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0 || endedNodes(attached.db).length > 0
+  attached.nodes.size > 0 || attached.joins.list().length > 0 || attached.people.all().length > 0 || readNotices(attached.indexDir).length > 0
 
 export class SharingService {
   private attached: Attached | null = null
@@ -134,13 +125,15 @@ export class SharingService {
   private readonly endings = new Endings({
     nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
     ctx: () => (this.deps.getCtx()?.indexDir === this.attached?.indexDir ? this.deps.getCtx() : null),
-    release: (node) => {
+    release: (node, how) => {
       if (this.attached?.nodes.delete(node.id) !== true) return false
-      // A node that goes from this computer takes back the invitations it left, and whoever waits for it is told.
-      this.attached.inbox.sender.letGo(node)
+      // A node that goes from this computer takes back the invitations it left (a held stop, once it goes), and whoever waits for it is told.
+      if (how !== 'held') this.attached.inbox.sender.letGo(node)
       this.attached.inbox.moved(node.room)
       return true
     },
+    reopen: (ctx, id) => (this.attached === null ? Promise.resolve() : this.openKept(ctx, this.attached, id)),
+    sender: () => this.attached?.inbox.sender ?? null,
     unused: (relay) => {
       this.dropUnused(relay)
     },
@@ -200,7 +193,7 @@ export class SharingService {
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
     const attached = this.attached
     if (attached === null) return
-    await this.endings.letGo(ctx)
+    await this.endings.settle(ctx)
     this.settleManifests(attached)
     this.settleDevices(attached, actor)
     this.followFound(attached, ctx)
@@ -247,20 +240,19 @@ export class SharingService {
   /**
    * The shared nodes whose room the index names and this computer keeps no document of (`foundNodes`): each room is
    * followed with no request, since this person is a member already (`Joins.find`). The index learns of a room from
-   * the workspace's document, which the person's other computers write (`shared_rooms`), or from the manifest in the
+   * the workspace's document, which the person's other computers write (`shared_stays`), or from the manifest in the
    * folder at an open. It is how a person's other computer takes the relay's changes into its own index (D11), and
    * how an owner's other computer, or one set up from the recovery sheet, comes to hold the node's key (D23). A
    * workspace with no such node reads one statement and no file.
    */
   private followFound(attached: Attached, ctx: Ctx): void {
-    const found = foundNodes(ctx.db).filter(({ node, room }) => !attached.found.has(room) && !attached.nodes.has(node) && !this.sharing.has(node))
+    const found = foundNodes(ctx.db).filter(({ node }) => !attached.nodes.has(node) && !this.sharing.has(node))
     if (found.length === 0) return
     const kept = new Set(keptNodes(attached.indexDir))
     for (const { node, room, relay } of found) {
       // A node this computer keeps files for is opened from them, or noted when they don't open: it is never joined a second time.
       // One this person left, whose leave the relay doesn't hold yet, is not asked for again.
       if (kept.has(node) || this.endings.owes(room)) continue
-      attached.found.add(room)
       attached.joins.find(node, room, relay)
     }
   }
@@ -300,7 +292,6 @@ export class SharingService {
       }),
       nodes: new Map(),
       devices: actor.devices,
-      found: new Set(),
       manifests: new Set(),
       joins: new Joins({
         indexDir,
@@ -323,9 +314,8 @@ export class SharingService {
         changed: () => {
           this.deps.emit({ kind: 'changed' })
         },
-        ended: (node) => {
-          this.endings.found(node)
-        },
+        ended: (node, room, controls) => void this.endings.found(node, room, controls),
+        held: (node, room) => heldStay(attached.db, node, room),
         refused: (room) => {
           inbox.refused(room)
         },
@@ -335,7 +325,7 @@ export class SharingService {
     await this.endings.finish(ctx, indexDir)
     offerVersions(attached)
     // A node whose share runs now is no leftover of a stop: its share makes it live.
-    for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)
+    for (const id of keptNodes(indexDir)) if (!this.sharing.has(id) && !isEnded(ctx.db, id)) await this.openKept(ctx, attached, id)
     attached.joins.start()
     this.endings.start()
     inbox.start()
@@ -356,8 +346,8 @@ export class SharingService {
       wait: this.wait,
       nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
       joins: () => attached().joins,
-      kept: (node) => sharedRoomOf(attached().db, node) !== null,
-      copyOf: (node) => sharedCopyOf(attached().db, node),
+      roomOf: (node) => sharedCopyOf(attached().db, node),
+      discard: (node) => this.endings.takeOff(node, false),
       title: (node) => titleOf(attached().db, node),
       reached: (relay) => this.reached(relay),
       online: (relay) => this.clients.get(relay)?.client.online ?? false,
@@ -525,6 +515,8 @@ export class SharingService {
         await stand(node, refused)
         // Who the room's log names changed, maybe: an invitation is left once its grant is there, and taken back at an accept.
         attached.inbox.sender.settle(node)
+        // An invitation for the node is answered once this computer holds its stay on a line that is up (`inbox.ts`).
+        attached.inbox.moved(node.room)
       },
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
@@ -570,6 +562,7 @@ export class SharingService {
   private async detach(index: boolean): Promise<void> {
     const attached = this.attached
     if (attached === null) return
+    this.endings.letHeldGo()
     this.attached = null
     this.cancelTouched?.()
     this.cancelTouched = null
@@ -646,12 +639,12 @@ export class SharingService {
   }
 
   private route(relay: string, event: RelayEvent): void {
-    // A relay's word that this person was named in a room: a reason to read their inbox, or to follow a copy they keep (`inbox.ts`).
+    // A relay's word that this person was named in a room: a reason to read their inbox, or to follow a room the index holds (`inbox.ts`).
     if (event.type === 'granted') {
       this.attached?.inbox.granted(event, relay)
       return
     }
-    const node = this.nodeOfRoom(event.room) ?? this.attached?.joins.hear(event) ?? null
+    const node = this.endings.live(this.nodeOfRoom(event.room)) ?? this.attached?.joins.hear(event) ?? null
     node?.hear(event)
   }
 
@@ -890,7 +883,7 @@ export class SharingService {
     if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [], ended: [] }
     const { attached, ctx } = ready
     const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
-    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list(ctx) }
+    return { nodes, joins: attached.joins.list(), requests: attached.network.requests(), people: attached.people.all(), ended: this.endings.list() }
   }
 
   /**

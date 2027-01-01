@@ -62,9 +62,14 @@ export interface RoomOpen extends Statement<'room-open'>, Numbered {
   node: string
 }
 
-/** The node's key (`issuer`) makes the person `subject` a member who may `role`. */
+/**
+ * The node's key (`issuer`) makes the person `subject` a member who may `role`. A grant that changes what a member may
+ * do names the grant it replaces in `changes`, a number below its own `seq`; one that adds someone carries none. A
+ * leave of a grant gives up every grant that names it through `changes`, at any depth (`rosterOf`).
+ */
 export interface MemberGrant extends Statement<'member-grant'>, Numbered {
   role: MemberRole
+  changes?: number
 }
 
 /**
@@ -315,7 +320,9 @@ export type OpenedRecord = ({ ok: true; bytes: Uint8Array } & RecordFacts) | { o
 
 /**
  * `.aleph/shared/<the node's block id>.json` (D9): what a load can't rebuild
- * and isn't secret. `node` is the node's key, the public half.
+ * and isn't secret. `node` is the node's key, the public half. `stay` is the
+ * number of the grant that began this person's membership of the node, and 0
+ * for a node they share (docs/plans/accepted-stay.md).
  */
 export interface SharedNodeManifest {
   v: 1
@@ -323,6 +330,7 @@ export interface SharedNodeManifest {
   /** The relay's address, `wss://…`, or `ws://…` on this computer or the local network (D40). */
   relay: string
   opened_at: string // '2026-12-23T10:15:00Z'
+  stay: number
 }
 
 /** An invitation by link (D32), which works once and for seven days (D33). `node` is the node's key. */
@@ -380,18 +388,25 @@ export const SHARED_VIEW_ONLY = 'You can view this node. Its owner can let you e
 export const SHARED_NODE_STAYS =
   'A shared node can’t be deleted here. Its owner deletes it on its own, which stops sharing it. Someone it’s shared with leaves it: Share… in its menu, then Leave….'
 /**
- * What any change says in a copy of a node that is no longer shared with this
- * person (docs/plans/network.md, rule 19): its owner took them out or stopped
- * sharing it, or they left it.
+ * What a change says in a node that is no longer shared with this person, in the moment while their Aleph makes it
+ * their own copy (docs/plans/kept-copy.md): its owner took them out or stopped sharing it, or they left it.
  */
-export const SHARED_ENDED = 'This node is no longer shared with you. Your copy stays as it is.'
+export const SHARED_ENDED = 'This node is no longer shared with you. Aleph is making your copy.'
 /** Every refusal a shared node gives, in the words its toast shows. */
 export const SHARED_REFUSALS: readonly string[] = [SHARED_NOT_YET, SHARED_VIEW_ONLY, SHARED_NODE_STAYS, SHARED_ENDED]
 
-/** A node that is no longer shared with this person, of which they keep a copy that stays as it is (rule 19). */
+/**
+ * A node that is no longer shared with this person, told once on each of their computers and held until they answer
+ * it (docs/plans/kept-copy.md, decision 14).
+ */
 export interface SharedEnding {
   /** The node's block id. */
   node: string
+  /**
+   * The root of the copy they keep, an ordinary node of their own; null while this computer holds none, because they
+   * keep none or because the copy their other computer made hasn't arrived.
+   */
+  copy: string | null
   /** The node's name as plain text, '' for an unnamed one. */
   title: string
   /** Who shared it, null where the index never learned. */

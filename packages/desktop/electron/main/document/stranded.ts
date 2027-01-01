@@ -8,12 +8,12 @@
 // to say the children were there. On one that never did, the document's child list of a node gone for good names them.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, bucketOf, dateOfId, isSchemaContainerKind, yearOfId } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, bucketOf, isSchemaContainerKind } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { fileUnderNothing } from '../services/library-filing.js'
 import { FIELD_HOLDERS_SQL } from '../services/node-places.js'
 import { trashBlock } from '../services/trash.js'
-import { listIn, recordIn } from './doc-read.js'
+import { deletedIn, listIn, recordIn } from './doc-read.js'
 import type { BucketStore } from './store.js'
 
 /** The store's meta key that keeps the ids. */
@@ -39,23 +39,11 @@ export function noteStranded(db: Database, store: BucketStore, gone: readonly st
   if (left.length > 0) store.setMeta(STRANDED_META, JSON.stringify([...new Set([...strandedIds(store), ...left])]))
 }
 
-/** Whether `id`'s record was deleted, as against never seen: a delete leaves its writer's mark in the bucket. */
-function deletedForGood(store: BucketStore, id: string): boolean {
-  // An empty year, month or day keeps no record, and comes back with its first row.
-  if (dateOfId(id) !== null || yearOfId(id) !== null) return false
-  const blocks = store.doc(bucketOf(id, store.n)).getMap('blocks')
-  try {
-    return blocks.get(id) === undefined && blocks.getLastEditor(id) !== undefined
-  } finally {
-    blocks.free()
-  }
-}
-
 /** The blocks the document lists under a node gone for good, of the lists a take left waiting. */
 function listedUnderGone(db: Database, store: BucketStore, waiting: readonly string[]): string[] {
   const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
   return waiting
-    .filter((parent) => held.get(parent) === undefined && deletedForGood(store, parent))
+    .filter((parent) => held.get(parent) === undefined && deletedIn(store.doc(bucketOf(parent, store.n)), parent))
     .flatMap((parent) => listIn(store.doc(bucketOf(parent, store.n)), parent).map((e) => e.b))
 }
 

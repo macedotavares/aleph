@@ -49,7 +49,7 @@ export function takesDelete(id: string): boolean {
 /** Whether what the menu's `entry` does to the block `id` is kept: in a shared node, which takes none of what SN3 brings yet, not every one is (backlog #2195). */
 export function menuKeeps(id: string, entry: string): boolean {
   const inside = insideSharedNode(id)
-  return !(inside || windowSharedNodes().roles().has(id)) || sharedTakes(entry, inside)
+  return !(inside || windowSharedNodes().roles().has(id)) || sharedTakes(entry, inside, takesDelete(id))
 }
 
 /** Keeps what was read in step while `on`. Mounted once, by `SharingDialogs`. */

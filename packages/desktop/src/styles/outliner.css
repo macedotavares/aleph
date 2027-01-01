@@ -924,11 +924,48 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    (`.task-checkbox`). What stands under the text starts there: its note, its
    figures and a web embed. Your Inbox, 2026-10-27. */
 .outline-item-row {
-  --text-inset: 24px;
+  /* What a task's box and an icon take of the text's first line, the box's
+     2px margin left out (#2363, `.is-text` below). */
+  --row-lead: 0px;
+  --text-inset: calc(24px + var(--row-lead));
 }
 
 .outline-item-row.has-task {
-  --text-inset: calc(24px + 2px + 14px + 6px);
+  --row-lead: calc(14px + 6px);
+  --text-inset: calc(24px + 2px + var(--row-lead));
+}
+
+/* A row's icon or a task's box stands in the first line of its text, and the
+   lines below start under it, so the row reads as one paragraph (#2363, your
+   Inbox of 2026-12-31), as a page's title does (#2221). The cell reaches back
+   under the marks, and its first line alone is indented past them, so the
+   text starts where it did and a one-line row looks as it did. The bullet and
+   a list's number keep their columns. A first word wider than the room beside
+   the marks breaks there. The indent is the text's: it is inherited, so what
+   is laid out in a box of its own inside the text (a chip, a figure, a count)
+   takes none. */
+.outline-item-row:is(.has-task, :has(> .node-icon--row)) > .block-title-cell.is-text {
+  margin-left: calc(-1 * var(--row-lead));
+  text-indent: var(--row-lead);
+}
+
+.outline-item-row:is(.has-task, :has(> .node-icon--row)) > .is-text > :not(.block-editor-input, .pill-row-slot, .pill-with-tag-query, .pill-widget),
+.outline-item-row:is(.has-task, :has(> .node-icon--row)) > .is-text .block-tag-input-wrapper,
+.outline-item-row:is(.has-task, :has(> .node-icon--row)) > .is-text :is(.block-editor-input, .pill-widget) > *,
+.outline-item-row:is(.has-task, :has(> .node-icon--row)) > .is-text :is(.block-editor-input, .pill-widget)::after {
+  text-indent: 0;
+}
+
+/* A file's chip is one box on its line: it keeps to the room beside the
+   marks, where a wider one would leave them on a line of their own. */
+.outline-item-row:is(.has-task, :has(> .node-icon--row)) > .is-text .file-chip {
+  max-width: calc(100% - var(--row-lead));
+}
+
+/* The marks stand over the cell that reaches under them, and take their presses. */
+.outline-item-row:has(> .is-text) > :is(.task-checkbox, .node-icon--row) {
+  position: relative;
+  z-index: 1;
 }
 
 /* A block's note (O6): its own line under the row's text, in the text column,
@@ -3375,8 +3412,8 @@ span.file-chip-thumb {
 
 /* The image (2026-11-17): placed and sized by its view (`useZoomPan`), at
    its own pixels' size scaled, never a transform's scale, so it stays sharp
-   at every zoom. A step (a button, a key, a double-click) eases over
-   `base`; a pinch, a scroll and a drag follow the pointer each frame. */
+   at every zoom. A step (a button, a key, a click) eases over `base`;
+   a pinch, the wheel and a drag follow the pointer each frame. */
 .attachment-lightbox-image {
   position: absolute;
   left: 0;
@@ -3418,8 +3455,9 @@ span.file-chip-thumb {
   cursor: zoom-out;
 }
 
-.attachment-lightbox-image.is-grab {
-  cursor: grab;
+/* A step that can't go: the arrow, over the backdrop's own magnifier. */
+.attachment-lightbox-image.is-no-step {
+  cursor: default;
 }
 
 .attachment-lightbox.is-panning,
@@ -4423,6 +4461,17 @@ span.file-chip-thumb {
   text-overflow: ellipsis;
   flex: 1;
   min-width: 0;
+}
+
+/* What the others in a shared node see of a node they don't have
+   (`usePrivateHint`), at the line's end: the path gives way to it first. */
+.suggestion-row-note {
+  margin-left: auto;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A formula picker's row (FX3, design-system D150): the title, then at the
@@ -8846,11 +8895,11 @@ button.day-heading-label:hover {
 /* What stands under a row's text (its note, its figures) starts where the
    text does, past a task's box. */
 .outline-item.doc-row > .outline-item-row {
-  --text-inset: 0px;
+  --text-inset: var(--row-lead);
 }
 
 .outline-item.doc-row > .outline-item-row.has-task {
-  --text-inset: calc(2px + 14px + 6px);
+  --text-inset: calc(2px + var(--row-lead));
 }
 
 .outline-item.doc-row > .outline-item-children::before,
@@ -9223,11 +9272,11 @@ button.day-heading-label:hover {
 }
 
 .outline-item-row:has(> .node-icon--row) {
-  --text-inset: calc(24px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+  --row-lead: calc(var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
 }
 
 .outline-item-row.has-task:has(> .node-icon--row) {
-  --text-inset: calc(24px + 2px + 14px + 6px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+  --row-lead: calc(14px + 6px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
 }
 
 /* The page's icon, before its title: a ghost Button the caret never enters,

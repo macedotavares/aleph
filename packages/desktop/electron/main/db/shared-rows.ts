@@ -2,7 +2,9 @@
 // (`services/shared-guard.ts`) and the document's reader
 // (`document/reader.ts`): whether the workspace shares a node at all, and
 // which shared node a block belongs to. And the rows of `shared_rooms`: each
-// shared node's room, and whose the node is.
+// shared node's room, whose the node is and the stay of it this computer
+// holds; and the rows by which the person's computers tell each other which
+// stays they accepted (`shared_stays`) and which ended (`shared_stays_ended`).
 //
 // Inside a transaction each answer is read once and kept by the transaction's
 // unit (`./transaction-units.ts`), which is what makes a write of a thousand
@@ -199,10 +201,14 @@ export function isTheirs(db: Database, nodeId: string): boolean {
  * room is named for, its relay's address and when it was opened, which is
  * what `.aleph/shared/<node>.json` holds in the folder. With them, whose the
  * node is: the owner's person key (null where this computer doesn't know it
- * yet), and whether someone else shared it with this person. The workspace's
- * document keeps the row, so a person's other computers learn of the node
- * and of whose it is from it (docs/plans/shared-node.md, D9, D11;
- * docs/plans/network-1-people.md, 1b.1).
+ * yet), and whether someone else shared it with this person
+ * (docs/plans/network-1-people.md, 1b.1). The row is this computer's own: the
+ * person's other computers learn of the node from its stays
+ * (`shared_stays`, which the workspace's document carries), and a take writes
+ * the row from them (`../document/adopt-shared.ts`). `stay` is the stay of the node this
+ * computer holds: the number of the grant that began the person's membership
+ * (`../sharing/kept-copy-id.ts`, `stayOf`), and 0 for a node they share
+ * (docs/plans/accepted-stay.md).
  */
 export interface SharedRoom {
   room: string
@@ -210,34 +216,119 @@ export interface SharedRoom {
   openedAt: string
   owner: string | null
   theirs: boolean
+  stay: number
 }
 
 /** The room of the shared node `nodeId`, or null where the index holds none. */
 export function sharedRoomOf(db: Database, nodeId: string): SharedRoom | null {
-  const row = statement(db, 'SELECT room, relay, opened_at AS openedAt, owner, theirs FROM shared_rooms WHERE node_id = ?').get(nodeId) as
+  const row = statement(db, 'SELECT room, relay, opened_at AS openedAt, owner, theirs, stay FROM shared_rooms WHERE node_id = ?').get(nodeId) as
     | (Omit<SharedRoom, 'theirs'> & { theirs: number })
     | undefined
   return row === undefined ? null : { ...row, theirs: row.theirs === 1 }
 }
 
 /**
- * The room the index holds the shared node `nodeId` in, and its owner where the room's row names one: a computer
- * learns the owner with the room, from the workspace's document. Null where the index holds no room for it.
+ * The stay of the shared node `nodeId` this computer holds, where the index holds that node in `room`; null where it
+ * holds another room or none. What a member's computer judges its place against (`../sharing/standing.ts`), and what
+ * names a copy's ids when the stay ends (docs/plans/accepted-stay.md, R2 and decision 10).
  */
-export function sharedCopyOf(db: Database, nodeId: string): { room: string; owner: string | null } | null {
-  const row = statement(db, 'SELECT room, owner FROM shared_rooms WHERE node_id = ?').get(nodeId) as { room: string; owner: string | null } | undefined
-  return row ?? null
+export function heldStay(db: Database, nodeId: string, room: string): number | null {
+  const row = sharedRoomOf(db, nodeId)
+  return row?.room === room ? row.stay : null
+}
+
+/**
+ * The room the index holds the shared node `nodeId` in, and its owner where the room's row names one: a computer
+ * learns the owner with the room, from the workspace's document. `ended` where the index marks the node ended, whose
+ * room it keeps until the copy is made (`../sharing/manifest.ts`, `markEnded`). Null where the index holds no room for it.
+ */
+export function sharedCopyOf(db: Database, nodeId: string): { room: string; owner: string | null; ended: boolean } | null {
+  const row = statement(
+    db,
+    "SELECT r.room, r.owner, EXISTS (SELECT 1 FROM shared_nodes n WHERE n.node_id = r.node_id AND n.state = 'ended') AS ended FROM shared_rooms r WHERE r.node_id = ?",
+  ).get(nodeId) as { room: string; owner: string | null; ended: number } | undefined
+  return row === undefined ? null : { room: row.room, owner: row.owner, ended: row.ended === 1 }
 }
 
 /** The room of the shared node `nodeId` written where the index holds none, or another. Whose the node is may change with it. */
 export function setSharedRoom(db: Database, nodeId: string, room: SharedRoom): void {
   statement(
     db,
-    `INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs) VALUES (@node, @room, @relay, @openedAt, @owner, @theirs)
+    `INSERT INTO shared_rooms (node_id, room, relay, opened_at, owner, theirs, stay) VALUES (@node, @room, @relay, @openedAt, @owner, @theirs, @stay)
      ON CONFLICT(node_id) DO UPDATE SET room = excluded.room, relay = excluded.relay, opened_at = excluded.opened_at,
-       owner = excluded.owner, theirs = excluded.theirs
+       owner = excluded.owner, theirs = excluded.theirs, stay = excluded.stay
      WHERE room IS NOT excluded.room OR relay IS NOT excluded.relay OR opened_at IS NOT excluded.opened_at
-       OR owner IS NOT excluded.owner OR theirs IS NOT excluded.theirs`,
-  ).run({ node: nodeId, room: room.room, relay: room.relay, openedAt: room.openedAt, owner: room.owner, theirs: room.theirs ? 1 : 0 })
+       OR owner IS NOT excluded.owner OR theirs IS NOT excluded.theirs OR stay IS NOT excluded.stay`,
+  ).run({ node: nodeId, room: room.room, relay: room.relay, openedAt: room.openedAt, owner: room.owner, theirs: room.theirs ? 1 : 0, stay: room.stay })
   forgetShared(db)
+}
+
+/**
+ * The room of the shared node `nodeId` written as `setSharedRoom` writes it, and the stay it names recorded as held by
+ * this person (`shared_stays`, docs/plans/accepted-stay.md, 6.2): each only where it reads differently, so a write of a
+ * room that stands changes nothing the workspace's document hears of. The stay's row says to the person's other
+ * computers that they accepted this stay, or for stay 0 that they shared the node.
+ */
+export function holdStay(db: Database, nodeId: string, room: SharedRoom): void {
+  setSharedRoom(db, nodeId, room)
+  statement(
+    db,
+    `INSERT INTO shared_stays (node_id, room, stay, relay, opened_at, owner, theirs) VALUES (@node, @room, @stay, @relay, @openedAt, @owner, @theirs)
+     ON CONFLICT(node_id, room, stay) DO UPDATE SET relay = excluded.relay, opened_at = excluded.opened_at, owner = excluded.owner, theirs = excluded.theirs
+     WHERE relay IS NOT excluded.relay OR opened_at IS NOT excluded.opened_at OR owner IS NOT excluded.owner OR theirs IS NOT excluded.theirs`,
+  ).run({ node: nodeId, room: room.room, stay: room.stay, relay: room.relay, openedAt: room.openedAt, owner: room.owner, theirs: room.theirs ? 1 : 0 })
+}
+
+/**
+ * The stay `stay` of the node `nodeId` in `room` marked ended for this person (`shared_stays_ended`), with whether they
+ * chose it: a leave, or their own stop. A mark that stands is kept as it is. A mark is the one thing that ends a stay on
+ * the person's other computers (docs/plans/accepted-stay.md, decision 8).
+ */
+export function endStay(db: Database, nodeId: string, room: string, stay: number, byChoice: boolean): void {
+  statement(db, 'INSERT OR IGNORE INTO shared_stays_ended (node_id, room, stay, by_choice) VALUES (?, ?, ?, ?)').run(nodeId, room, stay, byChoice ? 1 : 0)
+}
+
+/** The mark that the stay `stay` of `nodeId` in `room` ended taken away: only the Undo of a stop does it (`../sharing/held-stop.ts`). */
+export function unendStay(db: Database, nodeId: string, room: string, stay: number): void {
+  statement(db, 'DELETE FROM shared_stays_ended WHERE node_id = ? AND room = ? AND stay = ?').run(nodeId, room, stay)
+}
+
+/** The mark that the stay `stay` of `nodeId` in `room` ended, with whether the person chose it; null where none stands. */
+export function stayEnding(db: Database, nodeId: string, room: string, stay: number): { byChoice: boolean } | null {
+  const byChoice = statement(db, 'SELECT by_choice FROM shared_stays_ended WHERE node_id = ? AND room = ? AND stay = ?', { pluck: true }).get(
+    nodeId,
+    room,
+    stay,
+  ) as number | undefined
+  return byChoice === undefined ? null : { byChoice: byChoice === 1 }
+}
+
+/**
+ * The stay a node is in now, among `stays` that no mark ends: the one of the room opened last, and in that room the
+ * highest number (docs/plans/accepted-stay.md, R4). Null where none is left. The take reads it from the workspace's
+ * document (`../document/adopt-shared.ts`) and an ending from the index (`roomFromStays`).
+ */
+export function currentStay(stays: readonly SharedRoom[]): SharedRoom | null {
+  let best: SharedRoom | null = null
+  for (const stay of stays) {
+    if (best === null || stay.openedAt > best.openedAt || (stay.openedAt === best.openedAt && stay.stay > best.stay)) best = stay
+  }
+  return best
+}
+
+/**
+ * The room's row of the node `nodeId` written from its current stay (`currentStay`) where the index holds no room for
+ * it: after an ending, a later stay the person accepted on another computer is followed here. Whether it wrote.
+ */
+export function roomFromStays(db: Database, nodeId: string): boolean {
+  if (sharedRoomOf(db, nodeId) !== null) return false
+  const rows = statement(
+    db,
+    `SELECT s.room, s.relay, s.opened_at AS openedAt, s.owner, s.theirs, s.stay FROM shared_stays s WHERE s.node_id = ?
+     AND NOT EXISTS (SELECT 1 FROM shared_stays_ended e WHERE e.node_id = s.node_id AND e.room = s.room AND e.stay = s.stay)`,
+  ).all(nodeId) as Array<Omit<SharedRoom, 'theirs'> & { theirs: number }>
+  const current = currentStay(rows.map((row) => ({ ...row, theirs: row.theirs === 1 })))
+  if (current === null) return false
+  setSharedRoom(db, nodeId, current)
+  return true
 }

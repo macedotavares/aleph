@@ -49,7 +49,7 @@ afterEach(() => {
 })
 
 /** A window where identity is on (or off, with `{ available: false }`), told at its load that one node is shared, which its reader edits or can only view. */
-async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit', publishing = false) {
+async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit', publishing = false, ended: object[] = []) {
   vi.stubGlobal('aleph', {
     publishing,
     publishedState: () =>
@@ -59,7 +59,7 @@ async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' =
     identityState: () => Promise.resolve(view),
     onIdentityChanged: () => () => {},
     onSharingChanged: (callback: (state: unknown) => void) => {
-      callback({ nodes: [{ node: SHARED, role }], joins: [], requests: [], people: [], ended: [] })
+      callback({ nodes: [{ node: SHARED, role }], joins: [], requests: [], people: [], ended })
       return () => {}
     },
   })
@@ -97,6 +97,13 @@ describe('where Share… is offered', () => {
     stop()
     // What is left of the set-up, and the window after it, are `PublishHost`'s (`PublishHost.share.test.tsx`).
     expect(heard).toEqual([{ blockId: OUTSIDE, at: 'share' }])
+  })
+
+  // docs/plans/kept-copy.md: the copy of a node no longer shared with this person is a node of their own.
+  it('is offered on a copy kept of a node no longer shared', async () => {
+    await identity(READY_VIEW, 'edit', false, [{ node: INSIDE, title: 'Trip plan', owner: null, copy: OUTSIDE }])
+    expect(share(OUTSIDE)).toBeDefined()
+    expect(share(INSIDE)).toBeDefined()
   })
 
   it('is off inside a shared node, and stays on the shared node itself', async () => {

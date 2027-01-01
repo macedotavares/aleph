@@ -66,8 +66,10 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     /** The shared nodes this computer holds no document of yet. */
     awaited: [] as string[],
     joins: [] as SharedJoin[],
-    /** The copies Ana keeps of nodes no longer shared with her. */
+    /** The notices of nodes no longer shared with Ana, each with the copy she keeps where she keeps one. */
     ended: [] as SharedEnding[],
+    /** The copy a leave answers with, null where Ana keeps nothing. */
+    copy: null as string | null,
     /** The people Ana shares with, and who each handle names at the instance. */
     people: [] as NetworkPerson[],
     handles: {} as Record<string, NetworkPerson>,
@@ -172,7 +174,12 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
         const person = fake.handles[action.typed]
         return Promise.resolve(person === undefined ? { ok: false, reason: 'nobody' } : { ok: true, person })
       }
+      if (action.do === 'told') {
+        fake.ended = fake.ended.filter((ending) => ending.node !== action.node)
+        fake.emit()
+      }
       const [held = node()] = fake.nodes
+      if (action.do === 'leave') return Promise.resolve({ ok: true, node: held.node, copy: fake.copy })
       if (action.do === 'role') {
         fake.nodes = [{ ...held, members: held.members.map((member) => (member.person === action.person ? { ...member, role: action.role } : member)) }]
         fake.emit()

@@ -137,6 +137,12 @@ input[type='number'],
   position: absolute;
   left: 0;
   top: 0;
+}
+/* The line itself, one look for every caret: the user's own, and another
+   member's in a shared node, which sets `--caret-color` to their colour
+   (`.shared-caret`, shared.css). */
+.drawn-caret,
+.shared-caret-line {
   width: var(--caret-width);
   border-radius: calc(var(--caret-width) / 2);
   corner-shape: round;
@@ -181,7 +187,8 @@ input[type='number'],
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .drawn-caret {
+  .drawn-caret,
+  .shared-caret-line {
     animation: aleph-caret-blink 1.06s step-end infinite;
   }
 }

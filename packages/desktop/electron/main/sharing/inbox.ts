@@ -9,19 +9,23 @@
 // An inbox is on an instance, so none of this needs a line to a relay. A relay
 // is reached when this person accepts a node, and from then on for that node.
 //
-// A node this person keeps a copy of, shared with them once more by its owner,
-// asks them nothing: they said yes to it before, and the copy is where they
-// put it. Anyone else's room that names the copy's block is not followed. Its
-// room is followed again when the invitation is read, and at once when a relay
-// says so over a line that is up, which is the one way it reaches someone with
-// no handle before their next start.
+// A node this person accepted on another computer, whose room their log brought
+// to this one, asks them nothing: its room is followed when the invitation is
+// read, and at once when a relay says so over a line that is up. Anyone else's
+// room that names the node's block is not followed. A node shared with them
+// again after it ended for them is a share like any first one.
+//
+// An invitation for a node open here is deleted only once the node holds its
+// stay on a line that is up, judged on the whole log (`LiveNode.settled`).
+// Until then it is neither deleted, shown nor followed, so a node that comes
+// back from a removal and a new share leaves the new share's request in place.
 
 import type { NetworkAnswer, PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import { Arrivals, takeInvited } from './arrival.js'
 import { InboxHeld } from './inbox-held.js'
 import { InboxDeletes } from './inbox-owed.js'
-import { InboxReader, ownsCopy, type Copy, type Invited } from './inbox-reader.js'
+import { InboxReader, againstHeld, type HeldRoom, type Invited } from './inbox-reader.js'
 import { InboxSender } from './inbox-sender.js'
 import type { Joins } from './join.js'
 import type { LiveNode } from './node.js'
@@ -42,10 +46,10 @@ export interface InboxHost {
   wait: Wait
   nodes: () => ReadonlyMap<string, LiveNode>
   joins: () => Joins
-  /** Whether the index holds `node` as a shared node, live here or not. */
-  kept: (node: string) => boolean
-  /** The room the index holds the shared node `node` in, and its owner where its manifest names one; null with none. */
-  copyOf: (node: string) => Copy | null
+  /** The room the index holds the shared node `node` in, live here or not, and its owner where its manifest names one; null with none. */
+  roomOf: (node: string) => HeldRoom | null
+  /** `node` leaves this computer with its files, for an accept whose rows couldn't be made (`arrival.ts`). */
+  discard: (node: LiveNode) => Promise<void>
   /** The node's name as plain text. */
   title: (node: LiveNode) => string
   reached: (relay: string) => Promise<boolean>
@@ -76,10 +80,13 @@ export class Inbox {
       wait,
       holds: (room) => {
         const node = this.nodeOf(room)
-        return node === null ? null : node.state.stage === 'open' ? 'open' : 'coming'
+        // A node the index marks ended answers no invitation: one that came after the ending waits for the person's word (backlog #2390).
+        if (node === null || this.host.roomOf(node.id)?.ended === true) return null
+        // Answered only where this computer holds the node's stay on a line that is up, its log whole: a node that was
+        // away through a removal and a new share would otherwise delete the new share's request (docs/plans/accepted-stay.md, R6).
+        return node.state.stage === 'open' && node.settled ? 'open' : 'coming'
       },
-      kept: (node) => host.kept(node) && !host.nodes().has(node),
-      copyOf: host.copyOf,
+      roomOf: (node) => this.roomAway(node),
       revive: (invited) => this.take(invited),
       changed: host.changed,
       note,
@@ -126,17 +133,22 @@ export class Inbox {
     this.reader.settle()
   }
 
+  /** The room the index holds the shared node `node` in while the node isn't live here; null otherwise. */
+  private roomAway(node: string): HeldRoom | null {
+    return this.host.nodes().has(node) ? null : this.host.roomOf(node)
+  }
+
   /**
-   * A relay says this person was named in a room. The room of a node they keep a copy of is followed at once when it
-   * is the copy's own (`ownsCopy`), and its open is held to the owner the relay names (`Joins.find`): anyone else's
-   * room that names the block brings nothing into the copy. Any other room brings nothing in either: it is a reason
-   * to read their inbox now, where the invitation is.
+   * A relay says this person was named in a room. A node's own room that the index holds, accepted on another computer
+   * of theirs, is followed at once, held to the owner the relay names (`Joins.find`). A room someone else opened for
+   * that node's block brings nothing in (`againstHeld`). Any other room brings nothing in either: it is a reason to
+   * read their inbox now, where the invitation is.
    */
   granted({ room, node, owner }: Extract<RelayServerMessage, { type: 'granted' }>, relay: string): void {
     const { host } = this
-    const copy = host.copyOf(node)
-    if (copy === null || host.nodes().has(node)) this.reader.granted(room)
-    else if (ownsCopy(copy, room, owner) !== true) host.note('inbox', 'bad-owner')
+    const against = againstHeld(this.roomAway(node), room, owner)
+    if (against === null) this.reader.granted(room)
+    else if (against === 'forged') host.note('inbox', 'bad-owner')
     else if (!host.people.of(owner).blocked) host.joins().find(node, room, relay, owner)
   }
 
@@ -157,6 +169,7 @@ export class Inbox {
         online: host.online,
         unused: host.unused,
         nodeOf: (room) => this.nodeOf(room),
+        discard: host.discard,
       },
       invited,
     )

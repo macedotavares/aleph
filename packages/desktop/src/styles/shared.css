@@ -87,7 +87,8 @@
 }
 
 /* The other members' carets over a row's text: a layer over the row that
-   takes no pointer, each caret a line in its member's colour. */
+   takes no pointer, so a press on a caret lands in the text under it. Each
+   caret is Aleph's own (`.drawn-caret`, global.css) in its member's colour. */
 .shared-carets {
   position: absolute;
   inset: 0;
@@ -95,23 +96,18 @@
 }
 
 .shared-caret {
+  --caret-color: var(--shared-colour);
   position: absolute;
-  width: var(--space-1);
-  margin-left: calc(var(--space-1) / -2);
-  background: var(--shared-colour);
-  border-radius: var(--radius-full);
-  corner-shape: round;
-  /* The line is hovered through a wider strip, so its flag can be asked for. */
-  pointer-events: auto;
+  width: var(--caret-width);
 }
-.shared-caret::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline: calc(var(--space-2) * -1);
+/* The line breathes apart from the name, which would fade with it. */
+.shared-caret-line {
+  display: block;
+  height: 100%;
 }
 
-/* The member's name over their caret: for 2 s after it moves, and on hover. */
+/* The member's name over their caret: for 2 s after it moves, and
+   while the pointer is near it (`useCaretUnderPointer`). */
 .shared-flag {
   position: absolute;
   bottom: 100%;
@@ -128,8 +124,7 @@
   transition: opacity var(--motion-quick) var(--ease-out);
   pointer-events: none;
 }
-.shared-caret[data-flag] > .shared-flag,
-.shared-caret:hover > .shared-flag {
+.shared-caret[data-flag] > .shared-flag {
   opacity: 1;
 }
 /* A row's own rows are clipped at their edges (`CollapsibleBody`'s
@@ -189,4 +184,10 @@
 }
 .inline-link[data-private]:hover {
   border-bottom-color: var(--ink-ghost);
+}
+
+/* A mention of a day of another year that this Calendar may not have made:
+   the year after the day, as `lib/day-years.ts` draws it for one it has. */
+.inline-link[data-year]::after {
+  content: ' ' attr(data-year);
 }

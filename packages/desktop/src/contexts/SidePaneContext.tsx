@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { localDataService } from '../services/local-data-service.js'
-import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
+import { onEndedNodes } from '../services/ended-nodes.js'
+import { NO_TABS, dropTab, orderTabs, putTab, retool, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
 import type { HelperTool } from './HelperPaneContext.js'
-import { blockView, heldBlocks, jumpPlace, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
+import { useNavigationContext, type AppView } from './NavigationContext.js'
+import { NOTHING_KEPT, pageOf, settling, viewBlocks } from './view-places.js'
 import { useEndWritingMode } from './WritingModeContext.js'
 import { keepSide, readKeptSide, type KeptSide } from '../lib/kept-tabs.js'
 
@@ -169,22 +170,25 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
   const handles = useRef(new Map<SideViewId, SidePaneHandle>())
   const opens = useRef(0)
   // The pane as the last launch left it, once its nodes are checked: a page
-  // whose node is gone moves up its path, as a reload moves it, and a tool
-  // asking about a node gone closes. A pane opened before the check lands
+  // whose node is gone moves as a reload moves it, and a tool asking about a
+  // node gone closes, unless that node ended with a copy, which it asks of. A pane opened before the check lands
   // stays as it was opened.
   useEffect(() => {
     if (keepAs === null) return
     const kept: KeptSide | null = readKeptSide(keepAs)
     if (kept === null) return
     let gone = false
-    const ids = [...new Set(kept.tabs.flatMap((t) => (t.kind === 'tool' ? [t.tool.from] : t.view.type === 'block' ? [t.view.blockId, ...t.view.hoistStack] : [])))]
-    void heldBlocks(ids).then((held) => {
+    const ids = [...new Set(kept.tabs.flatMap((t) => (t.kind === 'tool' ? [t.tool.from] : viewBlocks(t.view))))]
+    void settling(ids).then((settled) => {
       if (gone || stateRef.current.tabs.length > 0) return
-      const tabs: SideTab[] = kept.tabs.flatMap((t): SideTab[] =>
-        t.kind === 'view'
-          ? [{ kind: 'view', id: t.id, key: ++opens.current, view: settledView(t.view, held) }]
-          : held.has(t.tool.from) ? [{ kind: 'tool', id: t.id, key: ++opens.current, tool: t.tool }] : [],
-      )
+      const tabs: SideTab[] = kept.tabs.flatMap((t): SideTab[] => {
+        if (t.kind === 'view') {
+          const view = settled === null ? t.view : (settled.view(t.view) ?? NOTHING_KEPT)
+          return [{ kind: 'view', id: t.id, key: ++opens.current, view }]
+        }
+        const from = settled === null ? t.tool.from : settled.block(t.tool.from)
+        return from === null ? [] : [{ kind: 'tool', id: t.id, key: ++opens.current, tool: { ...t.tool, from } }]
+      })
       if (tabs.length === 0) return
       const ids = new Set<SideTabId>(tabs.map((t) => t.id))
       const recent = kept.recent.filter((r) => ids.has(r))
@@ -196,17 +200,6 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
   const refocus = useRef(false)
   const [infos, setInfos] = useState<SideInfos>(NO_INFOS)
 
-  /** The view a page opens on, where it lives; null when it has none (gone, or trashed). */
-  const viewOf = useCallback(async (blockId: string): Promise<AppView | null> => {
-    let place: { stack: string[]; pathFrom: number }
-    try {
-      place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
-    } catch {
-      return null // why: in the trash, or gone.
-    }
-    return blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
-  }, [])
-
   /** A view tab walks to the block, or is made on it. */
   const openIn = useCallback(async (id: SideViewId, blockId: string, opts?: { fresh?: boolean }) => {
     const handle = handles.current.get(id)
@@ -216,11 +209,11 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
       await handle.jumpToBlock(blockId, opts)
       return
     }
-    const view = await viewOf(blockId)
+    const view = await pageOf(blockId)
     if (view === null) return
     endWriting()
     commit(putTab(stateRef.current, { kind: 'view', id, key: ++opens.current, view }))
-  }, [commit, viewOf, endWriting])
+  }, [commit, endWriting])
 
   const openToSide = useCallback((blockId: string) => openIn('page', blockId), [openIn])
   const openFromMap = useCallback((blockId: string) => openIn('map', blockId, { fresh: true }), [openIn])
@@ -229,6 +222,15 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
     endWriting()
     commit(putTab(stateRef.current, { kind: 'tool', id: tool.kind, key: ++opens.current, tool }))
   }, [commit, endWriting])
+
+  // A view tab moves its own places (its navigation hears it); a tool's question is the pane's to move.
+  useEffect(() => onEndedNodes(() => {
+    const froms = stateRef.current.tabs.flatMap((t) => (t.kind === 'tool' ? [t.tool.from] : []))
+    if (froms.length === 0) return
+    void settling(froms).then((settled) => {
+      if (settled !== null) commit(retool(stateRef.current, settled.block, () => ++opens.current))
+    }, () => {})
+  }), [commit])
 
   const switchTab = useCallback((id: SideTabId) => { commit(showTab(stateRef.current, id)) }, [commit])
 

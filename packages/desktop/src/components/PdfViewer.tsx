@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { AnnotationMode, type PDFDocumentProxy } from 'pdfjs-dist'
-import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
+// Types alone: the library comes on demand (`pdf-load.ts`, #2317). Its
+// stylesheet stays here, in the app's own, at this place in the cascade.
+import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { EventBus, PDFViewer as PdfJsViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type Clipping, type NoterPlace, present } from '@aleph/shared'
 import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
@@ -13,7 +15,7 @@ import { isQuickLookSpace } from '../lib/quick-look.js'
 import { popFrom } from '../lib/overlay-motion.js'
 import type { Point } from '../lib/zoom-pan.js'
 import { TextInput } from './buttons/TextInput.js'
-import { drawPage, loadPdf } from '../lib/pdf.js'
+import { drawPage, heldPdfJs, loadPdfJs } from '../lib/pdf-load.js'
 import { findPassage } from '../lib/pdf-passage.js'
 import { paneCentre } from '../lib/pdf-motion.js'
 import { assetUrl } from '../lib/render-links.js'
@@ -361,16 +363,33 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     }
   }, [clippings, paint])
 
+  // pdf.js, in hand at once when a figure or a chip of a PDF has drawn. A
+  // press before that opens the sheet all the same, and its pages follow.
+  const [pdfjs, setPdfjs] = useState(heldPdfJs)
+  useEffect(() => {
+    if (pdfjs !== null) return
+    let cancelled = false
+    void loadPdfJs()
+      .then(module => {
+        if (!cancelled) setPdfjs(module)
+      })
+      .catch((e: unknown) => { console.error('[pdf] pdf.js could not be loaded', e) })
+    return () => {
+      cancelled = true
+    }
+  }, [pdfjs])
+
   // pdf.js's viewer, wired to the pane; the document comes from the figure's load.
   useEffect(() => {
     const container = containerRef.current
-    if (!container) return
+    if (!container || pdfjs === null) return
+    const { AnnotationMode, EventBus, PDFFindController, PDFLinkService, PDFViewer, loadPdf } = pdfjs
     const eventBus = new EventBus()
     const linkService = new PDFLinkService({ eventBus })
     const findController = new PDFFindController({ eventBus, linkService })
     // Annotations drawn on the page, a PDF's own links as a layer over it; no
     // form widgets, whose chrome the vendor sheet leaves out.
-    const viewer = new PdfJsViewer({ container, eventBus, linkService, findController, textLayerMode: 1, annotationMode: AnnotationMode.ENABLE })
+    const viewer = new PDFViewer({ container, eventBus, linkService, findController, textLayerMode: 1, annotationMode: AnnotationMode.ENABLE })
     linkService.setViewer(viewer)
     viewerRef.current = viewer
     busRef.current = eventBus
@@ -428,7 +447,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
       busRef.current = null
       docRef.current = null
     }
-  }, [url, paint])
+  }, [url, paint, pdfjs])
 
   // A selection in the pages: the Clip button at its end, once the pointer is up.
   useEffect(() => {

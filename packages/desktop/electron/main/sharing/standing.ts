@@ -7,65 +7,70 @@
 // what ended the membership. Before that it holds a part of the log, in the order the relay stored it, and the
 // numbers of the node's key decide only over the whole: a removal may stand before the grant numbered above it. The
 // roster is read from documents the node's key or the member's own device signed, so a relay that refuses with
-// nothing signed ends nothing here.
+// nothing signed ends nothing here. A leave holds over the role changes the owner signed before hearing it, since
+// each names the grant it changes (`rosterOf`): it is never said twice.
+//
+// A member's computer judges against the stay it holds, the one its person said yes to (`shared_rooms.stay`,
+// docs/plans/accepted-stay.md, R1 and R2), and never moves to a later stay because the log shows its grant. A later
+// stay it moves to only where an accept of theirs names it, said on another computer of theirs; any other later stay
+// ends the stay it holds, and the new share waits for their word as a request. On a refusal it acts only on an ending.
 //
 // On the owner's computers the same moment is where a key the log holds for this computer is opened, and where a
 // new epoch is started after someone left (`removal.ts`).
 
-import { roleOf } from '@aleph/identity'
+import type { RoomControl } from '@aleph/shared'
+import { heldStay } from '../db/shared-rows.js'
 import { controlOf } from './envelope.js'
+import { lastStay } from './kept-copy-id.js'
 import type { LiveNode } from './node.js'
+import { placeOf, type Place } from './place.js'
 import { recoverKeys, rekeyIfOwed } from './removal.js'
-
-/** Whether the documents heard say this person is no longer in the room. Never for its owner, whom no document takes out. */
-function isOut(node: LiveNode): boolean {
-  const roster = node.roster()
-  const me = node.host.actor.person
-  return roster !== null && roster.owner !== me && roleOf(roster, me) === null
-}
-
-/**
- * The number of the grant that stands for this person when a leave of theirs is stored after it, null otherwise. A
- * leave gives up the grant it names. One signed before its computer heard that the owner changed what the person
- * may do names the grant before, so by the numbers the person is in the room still, by a grant the owner signed
- * without knowing they left: the relay stored it first. A grant stored after the leave is the owner naming them
- * again, and gives no number here.
- */
-function leftSince(node: LiveNode): number | null {
-  const { controls, room } = node.state
-  const me = node.host.actor.person
-  const mine = node.roster()?.members.find((member) => member.person === me)
-  if (mine === undefined || mine.seq === 0) return null
-  let granted = 0
-  let left = 0
-  for (const { n, control } of controls) {
-    if ('leave' in control) {
-      if (control.leave.person === me && controlOf(control, room, node.host.removals()).ok) left = Math.max(left, n)
-    } else if ('purpose' in control && control.purpose === 'member-grant' && control.subject === me && control.seq === mine.seq) granted = Math.max(granted, n)
-  }
-  return left > granted ? mine.seq : null
-}
 
 /** What `stand` asks of the service when the log says where this person stands (`endings.ts`). */
 export interface Stands {
-  /** The node ended for this person: it is taken off this computer, or kept as a copy. */
+  /** The node ended for this person: it is taken off this computer, and they keep a copy of their own where they kept it (`endings.ts`). */
   ended: (node: LiveNode) => void
-  /** This person left, and a grant the owner signed before hearing it keeps them in: the leave is said again for the grant numbered `grant`. */
-  left: (node: LiveNode, grant: number) => void
+  /** The person accepted the later stay `stay` on another computer: this one ends the stay it held and holds that one, in the same document. */
+  moved: (node: LiveNode, stay: number) => Promise<void>
 }
 
-/** `NodeHost.stand`, with what the service does when the node ended for this person. */
+/**
+ * Where this person stands in `node` against the stay this computer holds (docs/plans/accepted-stay.md, R2), with the
+ * stay the log names last; null where nothing is judged: an open node the index holds no room's row of.
+ */
+function placeHere(node: LiveNode): { place: Place; stay: number | null } | null {
+  const { state, host } = node
+  const roster = node.roster()
+  if (roster === null) return null
+  // No document takes the owner out: their computers always hold.
+  if (roster.owner === host.actor.person) return { place: 'holds', stay: 0 }
+  const held = heldStay(host.ctx().db, state.node, state.room)
+  // A node still joining with no row has no held stay yet: its landing records the stay the log names.
+  if (held === null && state.stage === 'open') return null
+  const holds = (control: RoomControl): boolean => controlOf(control, state.room, host.removals()).ok
+  const now = lastStay(state.controls, host.actor.person, holds)
+  const accepted = roster.members.find((member) => member.person === host.actor.person)?.accepted === true
+  return { place: placeOf(held, now, accepted), stay: now.stay }
+}
+
+/** `NodeHost.stand`, with what the service does when the node ended for this person, or moved to a later stay of theirs. */
 export const standing =
   (stands: Stands) =>
   async (node: LiveNode, refused: boolean): Promise<void> => {
     await recoverKeys(node)
     if (!node.caughtUp && !refused) return
-    if (isOut(node)) {
-      stands.ended(node)
+    const judged = placeHere(node)
+    if (judged === null) return
+    // A refusal holds a part of the log: it ends a stay the log shows ended, and decides nothing else.
+    if (refused) {
+      if (judged.place === 'ended') stands.ended(node)
       return
     }
-    if (!node.caughtUp) return
-    const grant = leftSince(node)
-    if (grant === null) await rekeyIfOwed(node)
-    else stands.left(node, grant)
+    node.place = judged.place
+    if (judged.place === 'ended') stands.ended(node)
+    else if (judged.place === 'moved' && judged.stay !== null) {
+      await stands.moved(node, judged.stay)
+      node.place = 'holds'
+    }
+    if (node.place === 'holds') await rekeyIfOwed(node)
   }

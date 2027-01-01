@@ -6,7 +6,7 @@ import { makeMemberGrant, makeMemberLeave, makeMemberRemoval, makeRoomOpen } fro
 import { startsSharedFile } from '@aleph/org'
 import { newBlockId, timeOfId, type RoomControl } from '@aleph/shared'
 import { ana, bea, beaLaptop, cai, tripPlan } from '../../../../relay/src/test-support/parties.js'
-import { copyIdOf, stayOf } from './kept-copy-id.js'
+import { choseToLeave, copyIdOf, endedSince, lastStay, stayOf } from './kept-copy-id.js'
 import type { HeardControl } from './node-store.js'
 
 const AT = Date.parse('2026-12-31T10:00:00Z')
@@ -19,6 +19,8 @@ const PLAIN = '3f2b8c1e-9a4d-4e6b-b1c7-52d0a9e8f413'
 const open = makeRoomOpen(tripPlan.seed, { owner: ana.key, node: NODE, at: AT })
 const grant = (seq: number, role: 'edit' | 'view' = 'edit', person = bea.key) => makeMemberGrant(tripPlan.seed, { person, role, seq, at: AT + seq })
 const removal = (seq: number, person = bea.key) => makeMemberRemoval(tripPlan.seed, { person, seq, at: AT + seq })
+/** A grant numbered `seq` that changes what Bea may do, naming the grant `changes` it replaces. */
+const changing = (seq: number, changes: number, person = bea.key) => makeMemberGrant(tripPlan.seed, { person, role: 'view', seq, at: AT + seq, changes })
 const leave = (named: number) => makeMemberLeave({ room: ROOM, grant: named, at: AT + named }, beaLaptop.seed, beaLaptop.proof)
 
 /** The room's log after its open, in the order the relay stored the documents. */
@@ -81,6 +83,117 @@ describe('the stay a copy belongs to', () => {
     expect(stayOf(log(grant(1), forged, grant(3)), bea.key, (control) => control !== forged)).toBe(1)
     const unsigned = grant(1)
     expect(stayOf(log(unsigned), bea.key, (control) => control !== unsigned)).toBeNull()
+  })
+})
+
+// A grant that changes a role names the grant it changes (docs/plans/kept-copy.md, step 3, second amendment).
+describe('the stay a copy belongs to, with grants that change a role', () => {
+  it('stays the first and ended when Bea’s leave of grant 1 crosses a grant 3 that changes grant 1, in any order', () => {
+    for (const docs of [
+      [grant(1), leave(1), changing(3, 1)],
+      [grant(1), changing(3, 1), leave(1)],
+      [changing(3, 1), leave(1), grant(1)],
+    ]) {
+      expect(stay(...docs)).toBe(1)
+      expect(lastStay(log(...docs), bea.key, () => true)).toEqual({ stay: 1, ended: true })
+    }
+  })
+
+  it('follows a chain: grant 5 changes 3, which changes 1, and a leave of 3 ends the stay of grant 1', () => {
+    const docs = [grant(1), changing(3, 1), leave(3), changing(5, 3)]
+    expect(stay(...docs)).toBe(1)
+    expect(lastStay(log(...docs), bea.key, () => true)).toEqual({ stay: 1, ended: true })
+  })
+
+  it('starts a new stay at a grant that adds Bea again after her leave, and at one that changes no grant of hers', () => {
+    expect(stay(grant(1), leave(1), grant(3))).toBe(3)
+    expect(lastStay(log(grant(1), leave(1), grant(3)), bea.key, () => true)).toEqual({ stay: 3, ended: false })
+    expect(stay(grant(1, 'edit', cai.key), grant(2), leave(2), changing(3, 1))).toBe(3)
+  })
+
+  it('keeps Bea in the stay a grant added after a removal, whatever her late leave of grant 1 says', () => {
+    const docs = [grant(1), removal(2), grant(3), leave(1)]
+    expect(stay(...docs)).toBe(3)
+    expect(lastStay(log(...docs), bea.key, () => true)).toEqual({ stay: 3, ended: false })
+  })
+})
+
+// A computer the relay refused ends the stay it holds only when this holds (`join.ts`, docs/plans/accepted-stay.md, R5).
+describe('whether what the relay handed over ends the stay Bea’s computer holds', () => {
+  const ends = (stay: number, ...controls: RoomControl[]) => endedSince(log(...controls), bea.key, stay, () => true)
+
+  it('does at a removal of hers numbered above the stay, or a leave that names its grant or a later one', () => {
+    expect(ends(1, grant(1), removal(2))).toBe(true)
+    expect(ends(1, grant(1), leave(1))).toBe(true)
+    expect(ends(1, grant(1), changing(3, 1), leave(3))).toBe(true)
+    expect(ends(3, grant(1), removal(2), grant(3), removal(4))).toBe(true)
+  })
+
+  it('does not at an old removal or leave from before the grant that began the stay, whatever is held back after it', () => {
+    expect(ends(3, grant(1), removal(2))).toBe(false)
+    expect(ends(3, removal(2))).toBe(false)
+    expect(ends(3, leave(1))).toBe(false)
+    expect(ends(3, grant(3), removal(2), grant(1))).toBe(false)
+  })
+
+  it('does not for a log that names no ending of hers, nor for the endings of someone else', () => {
+    expect(ends(1, grant(1))).toBe(false)
+    expect(ends(1)).toBe(false)
+    expect(ends(1, grant(1), removal(2, cai.key))).toBe(false)
+  })
+
+  it('does not for an ending that fails its check', () => {
+    const forged = removal(2)
+    expect(endedSince(log(grant(1), forged), bea.key, 1, (control) => control !== forged)).toBe(false)
+  })
+})
+
+// What a computer holds its own stay against (`place.ts`): the last stay of hers the log names, and whether it ended.
+describe('the last stay of Bea’s the log names', () => {
+  const last = (...controls: RoomControl[]) => lastStay(log(...controls), bea.key, () => true)
+
+  it('is her one grant, standing, or ended by a removal or a leave', () => {
+    expect(last(grant(1))).toEqual({ stay: 1, ended: false })
+    expect(last(grant(1), removal(2))).toEqual({ stay: 1, ended: true })
+    expect(last(grant(1), leave(1))).toEqual({ stay: 1, ended: true })
+  })
+
+  it('is the grant that let her in again after a removal, in whatever order the relay stored them', () => {
+    expect(last(grant(1), removal(2), grant(3))).toEqual({ stay: 3, ended: false })
+    expect(last(grant(3), removal(2), grant(1))).toEqual({ stay: 3, ended: false })
+    expect(last(grant(1), removal(2), grant(3), removal(4))).toEqual({ stay: 3, ended: true })
+  })
+
+  it('is none for a log that grants her nothing, or a grant that fails its check', () => {
+    expect(last()).toEqual({ stay: null, ended: false })
+    expect(last(grant(1, 'edit', cai.key))).toEqual({ stay: null, ended: false })
+    const forged = grant(1)
+    expect(lastStay(log(forged), bea.key, (control) => control !== forged)).toEqual({ stay: null, ended: false })
+  })
+})
+
+// A leave Bea chose is told on none of her computers (docs/plans/kept-copy.md, decision 14).
+describe('whether the stay that ended holds a leave Bea chose', () => {
+  const chose = (...controls: RoomControl[]) => choseToLeave(log(...controls), bea.key, () => true)
+
+  it('does at her leave, also where a change of role or a removal crossed it, in any order', () => {
+    expect(chose(grant(1), leave(1))).toBe(true)
+    expect(chose(grant(1), leave(1), changing(3, 1))).toBe(true)
+    expect(chose(changing(3, 1), leave(1), grant(1))).toBe(true)
+    expect(chose(grant(1), leave(1), removal(2))).toBe(true)
+    expect(chose(removal(2), grant(1), leave(1))).toBe(true)
+  })
+
+  it('does not at a removal, a stay she never ended, or an old leave of a stay she was let into again after', () => {
+    expect(chose(grant(1), removal(2))).toBe(false)
+    expect(chose(grant(1))).toBe(false)
+    expect(chose(grant(1), leave(1), grant(3))).toBe(false)
+    expect(chose(grant(1), leave(1), grant(3), removal(4))).toBe(false)
+  })
+
+  it('does not for a leave that fails its check', () => {
+    const forged = leave(1)
+    expect(choseToLeave(log(grant(1), forged, removal(2)), bea.key, (control) => control !== forged)).toBe(false)
   })
 })
 

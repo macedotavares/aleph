@@ -323,6 +323,9 @@ describe('the sharing channels', () => {
       { do: 'leave', node: NODE },
       { do: 'stop', node: NODE },
       { do: 'stop', node: NODE, trash: true },
+      { do: 'stop', node: NODE, trash: true, hold: true },
+      { do: 'release-stop', node: NODE },
+      { do: 'take-back-stop', node: NODE },
     ])
       expect(refused('sharing:network', action)).toBeNull()
     for (const action of [
@@ -334,6 +337,9 @@ describe('the sharing channels', () => {
       { do: 'leave' },
       { do: 'stop', node: '../../etc' },
       { do: 'stop', node: NODE, trash: 'yes' },
+      { do: 'stop', node: NODE, hold: 'yes' },
+      { do: 'release-stop' },
+      { do: 'take-back-stop', node: '../../etc' },
       { do: 'find' },
       { do: 'find', typed: 'a'.repeat(321) },
       { do: 'share', node: NODE, person: KEY, role: 'own' },

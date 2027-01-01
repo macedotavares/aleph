@@ -32,12 +32,14 @@ export interface ErrorDetail {
   readonly tag?: string
   /** `title`: what a tag's text formula reads beyond its row (`titleReadProblem`, backlog #31); none for its formula row, which has no value of its own. */
   readonly titleRead?: TitleRead
+  /** `not-shared`: the one other member of the shared node; none where it has more. */
+  readonly sharer?: string
 }
 
 /** The longest stretch of the formula's text a parse error quotes. */
 const REST_LENGTH = 12
 
-const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unknown-field' | 'no-ancestor' | 'untagged' | 'title'>, string>> = {
+const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unknown-field' | 'no-ancestor' | 'untagged' | 'title' | 'not-shared'>, string>> = {
   arguments: 'A function here is given too many or too few values.',
   'not-a-number': 'A value here isn’t a number. Link a node that holds one.',
   'list-as-value': 'A list is here where one value goes. SUM(…) adds it up, and COUNT(…) counts it.',
@@ -145,6 +147,7 @@ export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): 
   }
   if (why === 'no-ancestor' || why === 'untagged') return ancestorMissingWords(why, detail)
   if (why === 'title') return titleWords(detail.titleRead)
+  if (why === 'not-shared') return `This formula reads a node ${detail.sharer ?? 'another member'} hasn’t shared.`
   if (why === 'unknown-field') {
     const name = detail.fieldName === undefined || detail.fieldName === '' ? 'A name in brackets' : `“${detail.fieldName}”`
     return `${name} isn’t linked to a property. Type it again and pick it from the list.`

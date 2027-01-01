@@ -1,7 +1,8 @@
 // What one bucket holds, read as plain values (`DocumentSide` in `document-side.ts`; backlog #1378, `rejoin.ts`): a block's
-// record, a parent's child list, an owner's settings rows; and whether two such values are the same.
+// record, a parent's child list, an owner's settings rows, the mark a deleted record leaves; and whether two such values
+// are the same.
 
-import { present, type DocumentEntry, type DocumentField } from '@aleph/shared'
+import { dateOfId, present, yearOfId, type DocumentEntry, type DocumentField } from '@aleph/shared'
 import { release, type Loro } from './loro.js'
 import type { BlockRecord, OwnValue, SettingsRow, SettingsTable } from './reader.js'
 
@@ -44,6 +45,22 @@ export function recordIn(doc: Loro.LoroDoc, id: string): BlockRecord | null {
     own: own as Record<string, OwnValue>,
     tags: Object.keys((tags as object | undefined) ?? {}).sort(),
     fields: new Map(Object.entries((fields as Record<string, DocumentField> | undefined) ?? {})),
+  }
+}
+
+/**
+ * Whether `doc` deleted `id`'s record, as against never holding it: a delete leaves its writer's mark in the bucket
+ * (#1956, #2128). An empty year, month or day keeps no record and comes back with its first row: never deleted.
+ */
+export function deletedIn(doc: Loro.LoroDoc, id: string): boolean {
+  if (dateOfId(id) !== null || yearOfId(id) !== null) return false
+  const blocks = doc.getMap('blocks')
+  try {
+    const m = blocks.get(id)
+    release(m)
+    return m === undefined && blocks.getLastEditor(id) !== undefined
+  } finally {
+    blocks.free()
   }
 }
 

@@ -26,11 +26,17 @@ import { ShareDialog } from './ShareDialog.js'
 export function SharingDialogs() {
   const on = identityAvailable()
   const dialog = useSharingDialog()
-  const { jumpToBlock } = useNavigationContext()
+  const { jumpToBlock, nodeBecame } = useNavigationContext()
   useShareStateUpkeep(on)
   useViewOnlyNotice()
-  useEndedNotice((node) => {
-    void jumpToBlock(node, 'link')
+  useEndedNotice({
+    open: (copy) => {
+      void jumpToBlock(copy, 'link')
+    },
+    // Every place on a node that ended, or on a row in it, goes to the copy, or where none was kept to Network or its section's page.
+    follow: ({ node, copy }) => {
+      nodeBecame(node, copy)
+    },
   })
   useJoinLanding(on, (node) => {
     closeSharingDialog()
@@ -53,7 +59,18 @@ export function SharingDialogs() {
       : [],
   )
   if (!on || dialog === null) return null
-  if (dialog.kind === 'end') return <EndSharingDialog key={`${dialog.how}:${dialog.node}`} asked={dialog} onClose={closeSharingDialog} />
+  if (dialog.kind === 'end')
+    return (
+      <EndSharingDialog
+        key={`${dialog.how}:${dialog.node}`}
+        asked={dialog}
+        onClose={closeSharingDialog}
+        // A leave the person chose has no notice, so the window that asked goes on from here as a notice would have it.
+        onLeft={(copy) => {
+          nodeBecame(dialog.node, copy)
+        }}
+      />
+    )
   return dialog.kind === 'share' ? (
     <ShareDialog key={dialog.node} nodeId={dialog.node} onClose={closeSharingDialog} />
   ) : (

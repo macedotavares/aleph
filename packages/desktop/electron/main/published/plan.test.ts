@@ -154,6 +154,7 @@ describe('a shared node under the node', () => {
     room: 'b2'.repeat(32),
     relay: 'wss://relay.test',
     openedAt: '2026-12-30T10:00:00Z',
+    stay: 1,
     owner: theirs ? 'c3'.repeat(32) : ANA,
     theirs,
   })

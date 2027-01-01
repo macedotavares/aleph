@@ -26,7 +26,15 @@ async function opened(w: HubWindow, id = CALL): Promise<SharedRow> {
 }
 
 const plain = (text: string): SharedRowText => ({ text, spans: [] })
-const quiet = (): SharedBinder => ({ flush: vi.fn(), beforeRemote: vi.fn(), afterRemote: vi.fn(), released: vi.fn() })
+const quiet = (): SharedBinder => ({
+  flush: vi.fn(),
+  beforeRemote: vi.fn(),
+  afterRemote: vi.fn(),
+  released: vi.fn(),
+  selection: () => null,
+  beside: () => false,
+  takeCaret: vi.fn(),
+})
 
 describe('the window copy of a shared node', () => {
   it('loads Loro where a shown row is shared, and reads its text with its marks', async () => {

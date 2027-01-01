@@ -10,7 +10,7 @@
 // it.
 
 import { FIELDS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
-import type { RestoredBlock } from '@aleph/shared'
+import { dateLabelOfId, type RestoredBlock } from '@aleph/shared'
 import { getTagContainer, syncTagTemplate } from './tag-blocks.js'
 import { fieldsParentsOfBlock, reconcileTagFields } from './typed-field-rows.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
@@ -285,15 +285,15 @@ function joinRestoredTag(ctx: Ctx, blockId: string): string | null {
  * Whether `blockId` is no live block: in the trash, or gone for good, as a
  * row Aleph took away as it tidied the outline is (`takeAwayForGood`). A row
  * an undo or a redo takes away that way blurs on its way out, and its blur
- * must see it gone.
+ * must see it gone. A year, a month or a day the Calendar hasn't made is no
+ * block gone: a visit makes it (a shared row can mention one).
  */
 export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
-  const trashed =
-    (ctx.db
-      .prepare('SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?) OR NOT EXISTS(SELECT 1 FROM blocks WHERE id = ?)')
-      .pluck()
-      .get(blockId, blockId) as number | undefined) ?? 0
-  return trashed !== 0
+  const [trashed, held] = ctx.db
+    .prepare('SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?), EXISTS(SELECT 1 FROM blocks WHERE id = ?)')
+    .raw()
+    .get(blockId, blockId) as [number, number]
+  return trashed === 1 || (held === 0 && dateLabelOfId(blockId) === null)
 }
 
 /**

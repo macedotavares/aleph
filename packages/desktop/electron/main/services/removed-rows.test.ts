@@ -68,6 +68,8 @@ describe('a row of one link, swapped for its node', () => {
     expect(rowOf(row.block.id)).toEqual({ block: undefined, placements: [] })
     expect(inTrash(row.block.id)).toBe(0)
     expect(isBlockTrashed(ctx, row.block.id)).toBe(true)
+    // A day the Calendar hasn't made is no block gone.
+    expect(isBlockTrashed(ctx, '00000000-0000-0000-0003-000020270115')).toBe(false)
 
     restoreRemovedRow(ctx, present(swapped.removed))
     removePlacement(ctx, swapped.placement.id)

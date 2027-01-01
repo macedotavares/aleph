@@ -2183,20 +2183,12 @@
       "count": 1
     }
   },
-  "packages/desktop/src/components/settings/StorageSection.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/components/settings/WorkspaceSettingsSection.tsx": {
     "max-lines-per-function": {
       "count": 1
     }
   },
   "packages/desktop/src/contexts/DataVersion.tsx": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
     "complexity": {
       "count": 3
     },

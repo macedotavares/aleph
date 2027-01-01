@@ -17,6 +17,7 @@
 // this module imports neither `editor-dom.ts` nor `render-links.ts`, which import it.
 
 import { errorDetail, formulaShown, inlineCellKey, parseFormula, readInlineFormulaAt, type Emphasis, type KeptFormula } from '@aleph/shared'
+import { sharerOf } from './unshared-words.js'
 import { keptInlineBody, shownInlineBody, workspaceFormulaOptions } from './formula-text.js'
 import { appendFieldChip, fieldChipHtml, fieldPartText, formulaTextParts, writtenText, type BodyPiece, type FieldPart } from './formula-field-dom.js'
 
@@ -152,7 +153,7 @@ function paintOf(stored: string, kept: KeptFormula | undefined): { state: string
   if (kept === undefined || 'pending' in kept) return { state: 'pending', value: '…', words: null, name: PENDING_NAME }
   const options = workspaceFormulaOptions()
   const text = `=${shownInlineBody(stored)}`
-  const shown = formulaShown(kept.value, options, errorDetail(text, parseFormula(text, options)))
+  const shown = formulaShown(kept.value, options, { ...errorDetail(text, parseFormula(text, options)), ...sharerOf(kept.value) })
   if (shown.error !== undefined) return { state: 'error', value: shown.error.code, words: shown.error.words, name: `${shown.error.code} ${shown.error.words}` }
   // An empty result shows the formula's text, faint, as a surface with no painter does.
   if (shown.text === '') return { state: 'empty', value: null, words: null, name: null }

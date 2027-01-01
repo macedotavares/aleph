@@ -11,7 +11,7 @@ import { parseFormula } from './parse.js'
 import { formulaShown, type FormulaShown } from './shown.js'
 import { formulaShownText } from './stored.js'
 import { titleReadProblem } from './tree.js'
-import { errorDetail } from './words.js'
+import { errorDetail, type ErrorDetail } from './words.js'
 
 /** A formula row at rest: its name as plain text (null when it has none), and its result. */
 export interface FormulaRowShown {
@@ -19,13 +19,13 @@ export interface FormulaRowShown {
   readonly shown: FormulaShown
 }
 
-/** What the formula row whose stored text is `stored` shows at rest, its result `value` (one value, or a list in words), in the workspace's marks. */
-export function formulaRowShown(stored: string, value: FormulaResult, options: FormulaOptions): FormulaRowShown {
+/** What the formula row whose stored text is `stored` shows at rest, its result `value` (one value, or a list in words), in the workspace's marks. `known` names what the formula's text doesn't, for an error's words. */
+export function formulaRowShown(stored: string, value: FormulaResult, options: FormulaOptions, known?: ErrorDetail): FormulaRowShown {
   const named = (parseFormula(stored, FILE_FORMULA_OPTIONS)?.name ?? null) !== null
   const shownText = formulaShownText(stored, options)
   return {
     name: named ? labelOf(stored, FORMULA_KIND, contentToPlainText) : null,
-    shown: formulaShown(value, options, errorDetail(shownText, parseFormula(shownText, options))),
+    shown: formulaShown(value, options, { ...errorDetail(shownText, parseFormula(shownText, options)), ...known }),
   }
 }
 

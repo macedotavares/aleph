@@ -16,14 +16,16 @@
 // what an owner's or a member's device does for others is `node-duties.ts`.
 
 import { roleOf } from '@aleph/identity'
-import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, SharedNodePresence, SignedProfile } from '@aleph/shared'
+import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, RoomControl, SharedNodePresence, SignedProfile } from '@aleph/shared'
 import { sharedNodeOf } from '../db/shared-rows.js'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.js'
+import { stayOf } from './kept-copy-id.js'
 import { setSharedNode } from './manifest.js'
 import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
+import type { Place } from './place.js'
 import { Projection } from './projection.js'
 import { Rows } from './translate.js'
 import { CheckpointAway } from './checkpoint-away.js'
@@ -97,7 +99,7 @@ export class LiveNode {
   seen: number
   /** The relay refused a checkpoint for a reason another try meets again: none is written until the next start. */
   checkpointRefused = false
-  /** A join's rows could not be made in this run: the next start tries again (`join.ts`). Also set where this person left the node as its copy was going live, so no row is made (`endings.ts`). */
+  /** A join's rows could not be made in this run, which an accept answers as failed (`join.ts`, `arrival.ts`). Also set where this person left the node as its copy was going live, so no row is made (`endings.ts`). */
   landRefused = false
   /** The relay refused an owner wrap for a reason another try meets again: none is sent until the next start (`node-send.ts`). */
   ownerWrapsRefused = false
@@ -109,6 +111,12 @@ export class LiveNode {
    * judged holds for what is typed offline, and the next line judges again.
    */
   caughtUp = false
+  /**
+   * Where this computer stands in the node against the stay it holds, as the last judgement on the line that stands
+   * found it (`standing.ts`, docs/plans/accepted-stay.md, R2): null until one ran on that line. Only a node that holds
+   * signs an accept (`accepted.ts`) or answers an invitation (`inbox.ts`).
+   */
+  place: Place | null = null
   /** The lines this node's room was followed on, counted, so a `caught-up` said on a line that dropped counts for nothing. */
   private lineNo = 0
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
@@ -174,6 +182,9 @@ export class LiveNode {
       },
       line: (task) => {
         void this.enqueue(task)
+      },
+      refused: (refused) => {
+        host.touched().refuse(state.node, refused)
       },
       touched: () => {
         const db = host.ctx().db
@@ -250,6 +261,12 @@ export class LiveNode {
   lineUp(): void {
     this.lineNo += 1
     this.caughtUp = false
+    this.place = null
+  }
+
+  /** Whether the line to the relay is up, the log on it is whole, and this computer holds its stay there (R6 of docs/plans/accepted-stay.md). */
+  get settled(): boolean {
+    return this.place === 'holds' && this.caughtUp && this.host.client(this.state.relay).online
   }
 
   /** A message of this room from its relay. */
@@ -280,7 +297,13 @@ export class LiveNode {
     this.settleRole()
     this.save()
     await this.host.stand(this, false)
+    await this.landHeld()
     this.host.pump(this)
+  }
+
+  /** A node still joining whose stay was just judged to hold lands, with rows its document may hold already (`join.ts`). */
+  private async landHeld(): Promise<void> {
+    if (this.state.stage === 'joining' && this.place === 'holds') await this.host.land(this)
   }
 
   private async takeControl(event: Extract<RelayEvent, { type: 'control' }>): Promise<void> {
@@ -294,6 +317,7 @@ export class LiveNode {
     this.save()
     await this.drain()
     await this.host.stand(this, false)
+    await this.landHeld()
     this.host.pump(this)
   }
 
@@ -323,6 +347,12 @@ export class LiveNode {
     if (key === null) return
     this.keys.epochs.set(epoch, key)
     if (!(await writeNodeKeys(this.dir, actor, this.keys))) this.host.note('keys', 'key-store')
+  }
+
+  /** The number of the grant that began this person's membership, as the log held here names it (`stayOf`): 0 for the owner, whom no grant adds. */
+  stay(): number {
+    const holds = (control: RoomControl): boolean => controlOf(control, this.state.room, this.host.removals()).ok
+    return stayOf(this.state.controls, this.host.actor.person, holds) ?? 0
   }
 
   /**
@@ -356,6 +386,7 @@ export class LiveNode {
       openedAt: state.opened_at,
       state: 'open',
       theirs: state.owner !== this.host.actor.person,
+      stay: this.stay(),
     })
     this.host.manifests()
   }

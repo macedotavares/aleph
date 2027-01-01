@@ -42,6 +42,7 @@ const THEIRS_ROOM: SharedRoom = {
   openedAt: '2026-12-30T09:00:00.000Z',
   owner: 'ab'.repeat(32),
   theirs: true,
+  stay: 1,
 }
 
 /** The places of `id` in the person's outline: under a parent that gives a node someone else shared one (`NO_PLACE`). */
@@ -184,7 +185,14 @@ export const THEIRS_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: 
   [
     'a node already in the files becomes someone else’s through its room, then the person’s own again (1b.1)',
     (ctx, check) => {
-      const room: SharedRoom = { room: 'ef'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-30T09:00:00.000Z', owner: null, theirs: false }
+      const room: SharedRoom = {
+        room: 'ef'.repeat(32),
+        relay: 'wss://relay.example',
+        openedAt: '2026-12-30T09:00:00.000Z',
+        owner: null,
+        theirs: false,
+        stay: 0,
+      }
       moveHomeToShared(ctx, PROJECT, room)
       check('the node shared, its room in the index')
       // The node keeps its home under the Shared node alone, which a node someone else shared doesn't count as a place.

@@ -58,7 +58,7 @@ import { carriedTagsAndAncestors, loadTagExtends, restLineageTriggers, type Pend
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { reconcileTaskFieldsAtLoad, writeTagTasks } from '../services/tag-tasks.js'
 import { restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
-import { drawerFieldRow, fieldOfKey, groupDrawerValues, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
+import { drawerFieldRow, drawerKeysHere, fieldOfKey, groupDrawerValues, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { noteBuiltKeys, restBuildsOwedTriggers, settleBuiltRows, type BuiltKeys } from '../services/built-rows.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
@@ -979,7 +979,7 @@ export function* writeTreeSteps(
       if (block.textBy === 'formula') insertTagTextFormula.run(blockId) // Its rows' text built by a formula (docs/plans/built-text.md, D1).
     } else noteBuiltKeys(lookups.pendingBuilt, blockId, block) // A row's built-text keys, settled once its tags are in (D6).
 
-    for (const [key, parsedRaw] of groupDrawerValues(block.properties)) {
+    for (const [key, parsedRaw] of groupDrawerValues(drawerKeysHere(lookups, block))) {
       // Each value the line lists, one listed twice twice: the file holds
       // what the index wrote, and a save after the load writes it back
       // (EA13d; until then a load kept one, and that save dropped the other).

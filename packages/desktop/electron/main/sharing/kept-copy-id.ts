@@ -8,16 +8,22 @@ import { createHash } from 'node:crypto'
 import type { PublicKeyHex, RoomControl } from '@aleph/shared'
 import type { HeardControl } from './node-store.js'
 
-/** A grant or an ending of one person, by the number of the node's key it stands at. */
+/** A grant or an ending of one person, by the number of the node's key it stands at, and for a grant the number it changes. */
 interface Turn {
   seq: number
   ends: boolean
+  /** An ending that is a leave of their own. */
+  left: boolean
+  changes: number | null
 }
 
 function turnOf(control: RoomControl, me: PublicKeyHex): Turn | null {
-  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true } : null
+  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true, left: true, changes: null } : null
   if (!('purpose' in control) || (control.purpose !== 'member-grant' && control.purpose !== 'member-removal')) return null
-  return control.subject === me ? { seq: control.seq, ends: control.purpose === 'member-removal' } : null
+  if (control.subject !== me) return null
+  return control.purpose === 'member-grant'
+    ? { seq: control.seq, ends: false, left: false, changes: control.changes ?? null }
+    : { seq: control.seq, ends: true, left: false, changes: null }
 }
 
 /**
@@ -26,11 +32,58 @@ function turnOf(control: RoomControl, me: PublicKeyHex): Turn | null {
  * nothing. `holds` says whether a document passes its check; one that doesn't counts for nothing.
  *
  * The documents are read in the order of their numbers, whatever order the relay stored them in, with a removal or
- * a leave after the grant of its number. Only a later grant starts a new stay: an ending by itself closes nothing,
- * so several in a row (a leave and the removal of an owner who hadn't heard of it, two computers' removals, one
- * document stored twice) end the one stay.
+ * a leave after the grant of its number. Only a later grant that adds them starts a new stay: an ending by itself
+ * closes nothing, so several in a row (a leave and the removal of an owner who hadn't heard of it, two computers'
+ * removals, one document stored twice) end the one stay. A grant that changes a grant of the stay (its `changes`,
+ * `rosterOf`) belongs to that stay, and after an ending it leaves the stay ended: the role change Ana signed before
+ * she heard Bea's leave starts nothing.
  */
 export function stayOf(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): number | null {
+  return walk(controls, me, holds).start
+}
+
+/**
+ * The last stay of `me` in `controls` and whether it ended, read in `stayOf`'s order: what a computer holds its own stay
+ * against (`place.ts`, docs/plans/accepted-stay.md, R2). A stay of null is a log that grants them nothing.
+ */
+export function lastStay(
+  controls: readonly HeardControl[],
+  me: PublicKeyHex,
+  holds: (control: RoomControl) => boolean,
+): { stay: number | null; ended: boolean } {
+  const { start, ended } = walk(controls, me, holds)
+  return { stay: start, ended }
+}
+
+/**
+ * Whether `controls` end the stay `stay` of `me`: a removal of theirs numbered above it, or a leave of theirs that names a
+ * grant numbered at or above it, each passing its check. A computer the relay refused ends the stay it holds only then
+ * (docs/plans/accepted-stay.md, R5), so an old removal a relay replays alone, from before the grant that began the stay,
+ * ends nothing (backlog #2250).
+ */
+export function endedSince(controls: readonly HeardControl[], me: PublicKeyHex, stay: number, holds: (control: RoomControl) => boolean): boolean {
+  return controls.some(({ control }) => {
+    const turn = turnOf(control, me)
+    if (turn === null || !turn.ends || !holds(control)) return false
+    return turn.left ? turn.seq >= stay : turn.seq > stay
+  })
+}
+
+/**
+ * Whether the last stay of `me` in `controls` holds a leave of their own: they chose to go, so none of their computers
+ * tells them of the ending. A removal the owner signed before hearing of the leave, or a change of role that crossed
+ * it, changes nothing of that.
+ */
+export function choseToLeave(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): boolean {
+  return walk(controls, me, holds).left
+}
+
+/** `me`'s turns in `controls` read in order: the number that began the last stay, whether that stay ended, and whether by a leave of theirs. */
+function walk(
+  controls: readonly HeardControl[],
+  me: PublicKeyHex,
+  holds: (control: RoomControl) => boolean,
+): { start: number | null; ended: boolean; left: boolean } {
   const turns: Turn[] = []
   for (const { control } of controls) {
     const turn = turnOf(control, me)
@@ -39,14 +92,22 @@ export function stayOf(controls: readonly HeardControl[], me: PublicKeyHex, hold
   turns.sort((a, b) => a.seq - b.seq || Number(a.ends) - Number(b.ends))
   let start: number | null = null
   let ended = false
+  let left = false
+  // The grants of the stay that runs, by number, which a grant that changes one of them continues.
+  let stay = new Set<number>()
   for (const turn of turns) {
-    if (turn.ends) ended = true
+    if (turn.ends) {
+      ended = true
+      left ||= turn.left
+    } else if (turn.changes !== null && stay.has(turn.changes)) stay.add(turn.seq)
     else if (start === null || ended) {
       start = turn.seq
       ended = false
-    }
+      left = false
+      stay = new Set([turn.seq])
+    } else stay.add(turn.seq)
   }
-  return start
+  return { start, ended, left }
 }
 
 const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/iu

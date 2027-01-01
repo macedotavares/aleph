@@ -258,7 +258,7 @@ describe('the node’s key on the owner’s computers (D23)', () => {
     owner.close()
     await until('Bea’s computer heard the removal', () => node.roster()?.members.some((one) => one.person === bea.key) === false)
 
-    // Removed, her computer lets the node go and keeps a copy (`frozen-copy.test.ts`): it opens no wrap it kept or is handed.
+    // Removed, her computer lets the node go and keeps a copy of her own (`kept-copy.test.ts`): it opens no wrap it kept or is handed.
     await until('Bea’s computer let the node go', () => b.service.peek(TRIP) === null)
     for (const wrap of stored(room)) {
       expect(await b.actor.openOwnerWrap(wrap, room)).toBeNull()

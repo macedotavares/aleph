@@ -24,10 +24,12 @@ import {
   agree,
   askToJoin,
   bothShow,
+  caretLook,
   closeShare,
   indexed,
   listen,
   openTrip,
+  ownCaret,
   pressEnter,
   reporting,
   rowEditor,
@@ -36,6 +38,7 @@ import {
   selected,
   selectIn,
   shareTrip,
+  stillCarets,
   tripRow,
   typeAt,
   unlockKey,
@@ -216,6 +219,50 @@ test.describe('a shared node between two apps', () => {
     })
   })
 
+  test('a day Ana mentions reads as that day to Bea, whose Calendar hasn’t made it, and opens there', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      const year = new Date().getFullYear() + 2
+      await typeAt(a, FERRY, 'Book the ferry'.length, ` for @15 January ${String(year)}`)
+      const day = a.locator('.mention-autocomplete-item').filter({ hasText: '15 January' }).first()
+      await expect(day).toBeVisible()
+      // Everyone names a day alike, so the menu has nothing to say of who sees it.
+      await expect(day.locator('.suggestion-row-note')).toHaveCount(0)
+      await day.click()
+      for (const page of [a, b]) {
+        const pill = rowEditor(page, FERRY).locator('.inline-link')
+        await expect(pill).toHaveText(/^\w+day, 15 January$/, { timeout: 15_000 })
+        await expect(pill).toHaveAttribute('data-link-id', `00000000-0000-0000-0003-0000${String(year)}0115`)
+        await expect(pill).not.toHaveAttribute('data-private', '')
+        await expect(pill).not.toHaveAttribute('data-trashed', 'true')
+        expect(await pill.evaluate((el) => getComputedStyle(el, '::after').content)).toBe(`" ${String(year)}"`)
+      }
+      await agree(pair)
+      await rowEditor(b, FERRY).locator('.inline-link').click()
+      await expect(b.locator(`${MAIN} .section-title`).first()).toContainText('15 January')
+    })
+  })
+
+  test('a formula of Bea’s that reads a node of hers alone says so to Ana, and names Bea', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await typeAt(b, FERRY, 'Book the ferry'.length, ' {=@Garden')
+      const choice = b.locator('.formula-picker [role="option"]').filter({ hasText: 'Garden jobs' }).first()
+      await expect(choice).toBeVisible()
+      await expect(choice.locator('.suggestion-row-note')).toHaveText(`${ANA} sees: private node`)
+      await choice.click()
+      await b.keyboard.type('*2}', { delay: 40 })
+      const chip = rowEditor(a, FERRY).locator('[data-formula-key]')
+      await expect(chip).toHaveAttribute('data-formula-value', '#REF!', { timeout: 15_000 })
+      await expect(chip).toHaveAttribute('data-formula-words', `This formula reads a node ${BEA} hasn’t shared.`)
+      await expect(chip.locator('.inline-link')).toHaveAttribute('data-private', '')
+      // Bea's caret stands after the formula, wherever its result ends: the row was measured before it came.
+      const right = async (at: Locator) => at.evaluate((el) => el.getBoundingClientRect().right)
+      await expect.poll(async () => (await right(a.locator('.shared-caret-line'))) - (await right(chip))).toBeGreaterThan(-3)
+      await agree(pair)
+    })
+  })
+
   test('bold made by Ana while Bea types inside the same words holds Bea’s letters, in both apps', async () => {
     await withPair(async (pair) => {
       const { a, b } = pair
@@ -308,6 +355,8 @@ test.describe('a shared node between two apps', () => {
       await typeAt(b, FERRY, 'Book the ferry'.length, ' with @Ga')
       const choice = b.locator('.mention-autocomplete-item').filter({ hasText: 'Garden jobs' }).first()
       await choice.waitFor()
+      // The menu says what Ana will see of a node she doesn't have.
+      await expect(choice.locator('.suggestion-row-note')).toHaveText(`${ANA} sees: private node`)
       // While the menu is open the row sends none of its own text either: Ana has what Bea typed before it opened.
       await expect.poll(() => rowText(a, FERRY)).toMatch(/^Book the ferry with @?$/)
       await typeAt(a, FERRY, 0, 'Please ')
@@ -336,6 +385,7 @@ test.describe('a shared node between two apps', () => {
       const row = rowEditor(b, FERRY)
       for (const theme of THEMES) {
         await setTheme(b, theme)
+        await stillCarets(b)
         expectWithin('Ana’s caret against the "B" beside it', theme, centre(await elementInk(b, caret, 1)) - centre(await textInk(b, row, 'B')))
       }
       await setTheme(b, 'light')
@@ -344,7 +394,12 @@ test.describe('a shared node between two apps', () => {
       await selectIn(b, FERRY, 'Book'.length)
       const beas = a.locator(`${MAIN} .outline-item-row[data-row-block-id="${FERRY}"] .shared-caret`)
       await expect(beas).toHaveCount(1)
-      await beas.hover()
+      // The name comes for the pointer beside the caret, which takes no press itself.
+      await expect(beas).not.toHaveAttribute('data-flag', '', { timeout: 5000 })
+      const line = present(await beas.boundingBox())
+      await a.mouse.move(line.x + line.width / 2, line.y + line.height / 2)
+      await expect(beas).toHaveAttribute('data-flag', '')
+      await expect(beas.locator('.shared-flag')).toHaveCSS('opacity', '1')
       const flag = present(await beas.locator('.shared-flag').boundingBox())
       expect(flag.y, 'the name stands past its list’s edge').toBeLessThan(
         present(await beas.locator('xpath=ancestor::*[contains(@class,"outline-item-children")][1]').boundingBox()).y,
@@ -366,6 +421,45 @@ test.describe('a shared node between two apps', () => {
           theme,
           centre(await discLetterInk(a, disc)) - centre(await textInk(a, tripRow(a).locator('.block-editor-input').first(), 'T')),
         )
+      }
+      await setTheme(a, 'light')
+    })
+  })
+
+  // Bea's caret is Aleph's own in her colour (#2343): measured against Ana's own caret, at the same letter of the same row.
+  test('Bea’s caret has the look and the motion of Ana’s own, in Bea’s colour, and a press on it lands in the text', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      const at = 'Book'.length
+      const beas = a.locator(`${MAIN} .outline-item-row[data-row-block-id="${FERRY}"] .shared-caret`)
+      const own = a.locator('.drawn-caret')
+      for (const theme of THEMES) {
+        await setTheme(a, theme)
+        await selectIn(a, FERRY, at)
+        await expect(own).toBeVisible()
+        await stillCarets(a)
+        const mine = { look: await caretLook(own), box: present(await own.boundingBox()), ink: await elementInk(a, own, 1) }
+        // Ana goes to another row, and Bea puts her caret where Ana's was.
+        await selectIn(a, CALL, 0)
+        await selectIn(b, FERRY, at)
+        await expect(beas).toHaveCount(1)
+        await expect(beas).not.toHaveAttribute('data-flag', '', { timeout: 5000 })
+        await stillCarets(a)
+        const line = beas.locator('.shared-caret-line')
+        const hers = { look: await caretLook(line), box: present(await line.boundingBox()), ink: await elementInk(a, line, 1) }
+        const { colour: myColour, ...myLook } = mine.look
+        const { colour: herColour, ...herLook } = hers.look
+        expect(herLook, `${theme}: the shape and the breath`).toEqual(myLook)
+        expect(herColour, `${theme}: her colour`).not.toBe(myColour)
+        for (const side of ['x', 'y', 'width', 'height'] as const)
+          expect(Math.abs(hers.box[side] - mine.box[side]), `${theme}: ${side} of the box`).toBeLessThanOrEqual(0.5)
+        for (const edge of ['left', 'right', 'top', 'bottom'] as const)
+          expect(Math.abs(hers.ink[edge] - mine.ink[edge]), `${theme}: ${edge} of the ink`).toBeLessThanOrEqual(0.5)
+
+        // A press on her caret puts Ana's own there.
+        await a.mouse.click(hers.box.x + hers.box.width / 2, hers.box.y + hers.box.height / 2)
+        await expect.poll(() => ownCaret(a)).toEqual({ row: FERRY, at })
+        await b.locator(`${MAIN} .outline-item-row[data-row-block-id="${CALL}"] .block-editor-input`).click()
       }
       await setTheme(a, 'light')
     })
@@ -481,18 +575,35 @@ test.describe('a shared node between two apps', () => {
         await selectIn(b, tail.id, at)
         await sameCaret(b, a, tail.id, at)
       }
-      // Ana splits the row before Bea's caret, after "harbour": Bea's letters go to the new row, and her caret stands where they were.
+      // Ana splits the row before Bea's caret, after "harbour": Bea's letters go to the new row, and her caret goes with them (#2356).
       await selectIn(b, tail.id, 'harbour off'.length)
       await sameCaret(b, a, tail.id, 'harbour off'.length)
       await selectIn(a, tail.id, 'harbour'.length)
       const office = await pressEnter(a, tail.id)
       await bothShow(pair, tail.id, 'harbour')
       await bothShow(pair, office.id, 'office')
-      await sameCaret(b, a, tail.id, 'harbour'.length)
-      // Ana types before Bea's caret: it keeps its letter in both apps.
-      await typeAt(a, tail.id, 0, 'the ')
-      await bothShow(pair, tail.id, 'the harbour')
-      await sameCaret(b, a, tail.id, 'the harbour'.length)
+      await sameCaret(b, a, office.id, 'off'.length)
+      // Ana types before Bea's caret: it keeps its letter in both apps, and Bea types on from it.
+      await typeAt(a, office.id, 0, 'the ')
+      await bothShow(pair, office.id, 'the office')
+      await sameCaret(b, a, office.id, 'the off'.length)
+      await b.keyboard.type('-')
+      await bothShow(pair, office.id, 'the off-ice')
+
+      // The other way round: Bea splits before Ana's caret. A caret before the split stays.
+      await selectIn(a, FERRY, 'Book the fer'.length)
+      await sameCaret(a, b, FERRY, 'Book the fer'.length)
+      await selectIn(b, FERRY, 'Book'.length)
+      const ferry = await pressEnter(b, FERRY)
+      await bothShow(pair, ferry.id, 'the ferry')
+      await sameCaret(a, b, ferry.id, 'the fer'.length)
+      await selectIn(a, ferry.id, 'th'.length)
+      await sameCaret(a, b, ferry.id, 'th'.length)
+      await selectIn(b, ferry.id, 'the'.length)
+      const last = await pressEnter(b, ferry.id)
+      await bothShow(pair, last.id, 'ferry')
+      await sameCaret(a, b, ferry.id, 'th'.length)
+      await agree(pair)
     })
   })
 

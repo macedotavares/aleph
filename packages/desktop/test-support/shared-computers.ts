@@ -9,11 +9,11 @@ import { join } from 'node:path'
 import { present, type NetworkRequest } from '@aleph/shared'
 import type { Device, Key } from '../../relay/src/test-support/parties.js'
 import type { Actor } from '../electron/main/identity/actor.js'
-import { asWindow } from '../electron/main/ipc/graph-changed.js'
+import { asWindow, onChangeSet } from '../electron/main/ipc/graph-changed.js'
 import { writeFolderText } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { onRoomsTaken } from '../electron/main/sharing/manifest.js'
-import { webSocket } from '../electron/main/sharing/relay-client.js'
+import { webSocket, type RelaySocket, type Wait } from '../electron/main/sharing/relay-client.js'
 import { SharingService } from '../electron/main/sharing/service.js'
 import { nobody, quickWait, testActor } from '../electron/main/sharing/test-support.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../electron/main/workspace-session.js'
@@ -33,6 +33,9 @@ export interface Computer {
   notes: string[]
   /** Run around each write the sharing service makes with no window, where a test sets them: the moments a stop could fall on. */
   around: { before?: () => void; after?: () => void }
+  /** Cuts its lines to the relay, and keeps it from dialling again until `online`. */
+  offline(): void
+  online(): void
 }
 
 /** What every computer of a test shares. */
@@ -51,6 +54,8 @@ export interface Computers {
   git?: string
   /** The instance the person holds a handle on (`testInstance`), where a node shared with it is left in their inbox. Without it they hold none. */
   instance?: typeof fetch
+  /** The services' timer, in place of the one that passes every wait in a fiftieth of its time. */
+  wait?: Wait
 }
 
 export const ctxOf = (one: Computer): Ctx => present(one.session.getCtx())
@@ -93,6 +98,8 @@ export async function startComputer(
   const app = join(all.root, `app-${name}`)
   const notes: string[] = []
   const around: Computer['around'] = {}
+  const sockets = new Set<RelaySocket>()
+  let cut = false
   // The app settles its sharing service at each reload and at each change of the workspace's status (`index.ts`).
   const settle = (): void => void service.settle()
   const session = createWorkspaceSession(
@@ -127,11 +134,17 @@ export async function startComputer(
       }
     },
     announce: () => undefined,
+    onChange: onChangeSet,
     emit: () => undefined,
     // On an instance the person holds a handle, so a node shared with it waits in their inbox for each of their computers.
     people: all.instance === undefined ? nobody(app) : { ...nobody(app), held: () => true, fetch: all.instance },
-    dial: (url) => webSocket(url),
-    wait: quickWait,
+    dial: (url) => {
+      if (cut) throw new Error('offline')
+      const socket = webSocket(url)
+      sockets.add(socket)
+      return socket
+    },
+    wait: all.wait ?? quickWait,
     log: (line) => notes.push(line),
     placed: () => {
       session.takeSoon()
@@ -144,7 +157,15 @@ export async function startComputer(
     }),
   )
   session.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
-  const made = { session, service, dir, app, actor, notes, around }
+  const offline = (): void => {
+    cut = true
+    for (const socket of sockets) socket.close()
+    sockets.clear()
+  }
+  const online = (): void => {
+    cut = false
+  }
+  const made = { session, service, dir, app, actor, notes, around, offline, online }
   all.made.push(made)
   await watchArmed(dir)
   await service.settle()
