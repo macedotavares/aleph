@@ -506,6 +506,46 @@ describe('a node shared with someone, before they place it', () => {
   }, 120_000)
 })
 
+describe('a node someone joined by its link', () => {
+  it('lands in Network alone, in none of their files, until they place it', async () => {
+    const dir = join(root, 'copy-a')
+    mkdirSync(dir, { recursive: true })
+    writeFolderText(dir, WORKSPACE)
+    const desktop = await startComputer(all(), 'desktop', dir, anaDesktop)
+    const seen = watchFolders([dir])
+    typeOn(desktop, NOTES, OWN)
+    await until('the desktop writes the files', () => desktop.session.writesFiles())
+    // Bea shares her trip plan and sends Ana a link, which Ana joins by.
+    const b = beaWithTrip()
+    others.push(b)
+    expect(await b.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
+    const invited = await b.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+    await until('the node lands under the Shared node alone', () => holdsUnplaced(desktop), 45_000)
+    expect((await desktop.service.nodes())[0]).toMatchObject({ node: TRIP, owner: bea.key, role: 'edit', opened: true })
+    expect(await desktop.service.joins()).toEqual([])
+    // No file holds its heading, its rows or a line to it: not the day's file, not its own file, not its manifest.
+    desktop.session.flush()
+    await until('the desktop wrote Ana’s row', () => fileText(dir, 'home.org').includes(OWN))
+    expect(existsSync(join(dir, sharedFile(TRIP)))).toBe(false)
+    expect(existsSync(join(dir, manifest(TRIP)))).toBe(false)
+    expect(filesHolding(dir, [...TEXTS, `:ID: ${TRIP}`, `[[id:${TRIP}]`])).toEqual([])
+    expect([...seen]).toEqual([])
+    if (watching !== null) clearInterval(watching)
+    watching = null
+
+    // Ana places it from Network: the files hold it whole.
+    place(desktop)
+    await desktop.service.settle()
+    await until('the files hold the node whole', () => folderHoldsNode(dir))
+    expect(unplacedNodes(ctxOf(desktop).db)).toEqual(new Set())
+    expect(desktop.notes).toEqual([])
+    expect(b.notes).toEqual([])
+  }, 120_000)
+})
+
 /** What a stop leaves on the disk at one moment: the folder and the computer's app data, each copied whole. */
 interface Stop {
   name: string

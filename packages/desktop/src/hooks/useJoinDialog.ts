@@ -139,8 +139,8 @@ export function useJoinDialog(initialLink: string): JoinWindow {
 }
 
 /**
- * Says when a node this computer asked to join has landed on today's page, and
- * hands `onLand` the node so it opens. A window says it for its own requests,
+ * Says when a node this computer asked to join has landed in Network, and
+ * hands `onLand` the node so its page opens. A window says it for its own requests,
  * and the focused window for one made before it opened, such as before a
  * restart.
  */

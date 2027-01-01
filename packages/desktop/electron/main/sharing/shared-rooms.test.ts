@@ -81,6 +81,10 @@ describe('a shared node’s room in the index', () => {
     await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
     // The grant that let Bea in is the first statement of the node's key after the open.
     expect(sharedRoomOf(b.db, TRIP)?.stay).toBe(1)
+    // It lands in Network alone (docs/plans/network.md, rule 13), with no manifest until Bea places it.
+    await b.service.settle()
+    expect(existsSync(manifestOf(b))).toBe(false)
+    b.place(TRIP)
     await b.service.settle()
     await a.service.settle()
     expect(JSON.parse(readFileSync(manifestOf(b), 'utf8'))).toMatchObject({ stay: 1 })

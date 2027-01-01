@@ -1,5 +1,5 @@
 // Placing a node someone shared from the window (docs/plans/network-1-people.md, 1b.2). Ana shares "Trip plan" and Bea joins it
-// by link, then takes her one place of it away, so the node stands under Network alone. Every case starts there. Move to…, in a
+// by link, where it lands under Network alone, in no place of hers (docs/plans/network.md, rule 13). Every case starts there. Move to…, in a
 // With me row's menu or in the node's title, a drag out of Network (into a page, into a folded row, onto a tab) and a paste of
 // the node's link on an empty row each make one more place and leave the home alone, so Network keeps listing the node. The line
 // over its row and under its title says "Not in your outline" until then, and one Undo takes the place away. A drag over
@@ -28,11 +28,14 @@ import {
   BEA_TREE,
   CAMPING,
   FERRY,
+  GARDEN,
   MAIN,
   TRIP,
   askToJoin,
   closeShare,
   copied,
+  notebookRoot,
+  placeTrip,
   rowEditor,
   showTrip,
   tripRow,
@@ -42,7 +45,6 @@ import {
 } from './shared-node-support.js'
 import { gotoSection, workspaceText } from './workspace.js'
 
-const GARDEN = '7b000000-0000-4000-8000-000000000001'
 const RECIPES = '7b000000-0000-4000-8000-000000000002'
 const SOUPS = '7b000000-0000-4000-8000-000000000003'
 const LEEK = '7b000000-0000-4000-8000-000000000004'
@@ -115,38 +117,28 @@ const held = (pair: Pair, id = TRIP): boolean => existsSync(join(pair.wb.dir, 's
 const recipes = (after: string): RegExp => new RegExp(`\\*\\*\\* Recipes to try\\n\\*\\*\\*\\* Soups\\n\\*\\*\\*\\*\\* Leek and potato\\n${after}`)
 const LINK = `\\[\\[id:${TRIP}\\]`
 
-/**
- * Sends away the toast that says `title` was taken out, so that the next one read is the next gesture's. A toast
- * with a button holds until a key or a press answers it.
- */
-async function dismiss(page: Page, title = 'Trip plan'): Promise<void> {
-  await expect(toast(page, takenOutWords(title))).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(toasts(page)).toHaveCount(0, { timeout: 15_000 })
-}
-
 async function deleteByMenu(page: Page, on: Locator): Promise<void> {
   await on.click({ button: 'right' })
   await page.locator('.block-context-menu').getByText('Delete block', { exact: true }).click()
 }
 
-/** From the node's title, Bea takes her one place of it away, on today's page where it landed when she joined. */
-async function takeOut(pair: Pair, id = TRIP): Promise<void> {
+/** From the node's title, Bea takes her one place of it away, which `placeTrip` gave it in her "Garden jobs". */
+async function takeOut(pair: Pair): Promise<void> {
   const { b } = pair
   await deleteByMenu(b, b.locator(`${MAIN} .hoist-title`))
-  await expect.poll(() => links(pair, id)).toBe(0)
-  await expect.poll(() => held(pair, id)).toBe(false)
+  await expect.poll(() => links(pair)).toBe(0)
+  await expect.poll(() => held(pair)).toBe(false)
 }
 
-/** Takes the node out, waits for what that says to leave, and shows Network. */
+/** Shows Network, where the node Bea joined stands alone: her files hold nothing of it. */
 async function startUnplaced(pair: Pair): Promise<void> {
-  await takeOut(pair)
-  await dismiss(pair.b)
+  expect(links(pair)).toBe(0)
+  expect(held(pair)).toBe(false)
   await gotoSection(pair.b, 'Network')
   await expect(about(pair.b)).toHaveText(line(true))
 }
 
-/** Ana shares her "Camping list" too and Bea joins it, then takes it out, so that With me lists two nodes. */
+/** Ana shares her "Camping list" too and Bea joins it, so that With me lists two nodes, neither placed. */
 async function secondNode(pair: Pair): Promise<void> {
   const { a, b } = pair
   await rowEditor(a, CAMPING).click({ button: 'right' })
@@ -161,8 +153,8 @@ async function secondNode(pair: Pair): Promise<void> {
   await closeShare(a)
   await askToJoin(b, link, null)
   await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Camping list'], { timeout: 45_000 })
-  await takeOut(pair, CAMPING)
-  await dismiss(b, 'Camping list')
+  expect(links(pair, CAMPING)).toBe(0)
+  expect(held(pair, CAMPING)).toBe(false)
 }
 
 /** Move to… in the menu of `on`, with "Recipes to try" picked. */
@@ -352,8 +344,8 @@ placing('the line in With me and under the title says the node isn’t in her ou
   await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
   await expect(titleLine(b)).toHaveText(line(true))
 
-  // The delete undone places the node again, and both lines follow.
-  await b.keyboard.press('ControlOrMeta+z')
+  // Placed from the title, and both lines follow.
+  await moveToRecipes(b, b.locator(`${MAIN} .hoist-title`))
   await expect(titleLine(b)).toHaveText(line(false))
   await gotoSection(b, 'Network')
   await expect(about(b)).toHaveText(line(false))
@@ -450,8 +442,7 @@ placing('a drag onto the folded Soups places the node there and says so', async 
 
 placing('a drag onto a tab places the node at the end of its page and says so, with Show', async (pair) => {
   const { b } = pair
-  await takeOut(pair)
-  await dismiss(b)
+  await startUnplaced(pair)
   await gotoSection(b, 'Notebook')
   await rowEditor(b, GARDEN).click({ button: 'right' })
   await menuItem(b, 'Open in new tab').click()
@@ -476,8 +467,6 @@ placing('a drag onto a tab places the node at the end of its page and says so, w
 
 placing('a drag over Network’s own list shows no line and changes nothing', async (pair) => {
   const { b } = pair
-  await takeOut(pair)
-  await dismiss(b)
   await secondNode(pair)
   await gotoSection(b, 'Network')
   await expect(about(b)).toHaveText(line(true))
@@ -527,15 +516,19 @@ placing(
 
 placing('Delete of the node’s last place, Undo and Redo leave her outline, With me and her folder agreeing', async (pair) => {
   const { b } = pair
+  const inGarden = b.locator(`${MAIN} .outline-item-row[data-parent-block-id="${GARDEN}"][data-row-block-id="${TRIP}"]`)
   const agrees = async (placed: boolean): Promise<void> => {
-    await gotoSection(b, 'Calendar')
-    await expect(tripRow(b)).toHaveCount(placed ? 1 : 0, { timeout: 15_000 })
+    await expect.poll(() => held(pair)).toBe(placed)
+    await expect.poll(() => links(pair)).toBe(placed ? 1 : 0)
+    await notebookRoot(b)
+    // "Garden jobs" starts folded once it holds a row.
+    if (placed && (await inGarden.count()) === 0) await mainRow(b, GARDEN).locator('.outline-item-toggle').first().click()
+    await expect(inGarden).toHaveCount(placed ? 1 : 0, { timeout: 15_000 })
     await gotoSection(b, 'Network')
     await expect(listed(b)).toBeVisible()
     await expect(about(b)).toHaveText(line(!placed))
-    await expect.poll(() => held(pair)).toBe(placed)
-    await expect.poll(() => links(pair)).toBe(placed ? 1 : 0)
   }
+  await placeTrip(pair)
   await takeOut(pair)
   await agrees(false)
   await b.keyboard.press('ControlOrMeta+z')
@@ -599,6 +592,7 @@ placing('the node’s link pasted alone on an empty row becomes the node in one 
 
 placing('taking the node out of its last place says it stays in Network, and Show opens Network', async (pair) => {
   const { b } = pair
+  await placeTrip(pair)
   await takeOut(pair)
   const said = toast(b, takenOutWords('Trip plan'))
   await expect(said).toBeVisible()
