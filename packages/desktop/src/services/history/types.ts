@@ -7,6 +7,7 @@ import type {
   PublicKeyHex,
   RelinkedFromTrash,
   TagTextBy,
+  TakenOut,
   TrashValueFrom,
 } from '@aleph/shared'
 import type {
@@ -112,7 +113,9 @@ export type Command =
   // A block brought back from the Trash view (TV1): undo puts it back in the trash.
   // With what it put back, its undo takes the links out again and keeps the
   // row and field a value's entry left (docs/plans/restore-puts-links-back.md).
-  | { kind: 'restoreFromTrash'; blockId: string; relinked?: RelinkedFromTrash; from?: TrashValueFrom }
+  // A Restore that brought a row of a shared node back outside it gave it ids of its own (`takenOut`,
+  // docs/plans/moved-out-row.md): its undo takes them back before the row goes to the Trash under its old id.
+  | { kind: 'restoreFromTrash'; blockId: string; relinked?: RelinkedFromTrash; from?: TrashValueFrom; takenOut?: TakenOut }
   | {
       kind: 'createPlacement'
       placementId: string
@@ -144,6 +147,12 @@ export type Command =
        * away as it moves the row back; redo fills again with the same ids.
        */
       fill?: string
+      /**
+       * The move took the row out of a shared node, which gave it ids of its own (docs/plans/moved-out-row.md): undo
+       * moves it back under its new ids and takes them back first, and redo moves it under the ids above again and
+       * keeps the main process's new answer (`taken-out-step.ts`).
+       */
+      takenOut?: TakenOut
     }
   // `receipt` names the tag's block, when the tag was new, and the Template
   // rows the tag seeded: undo takes them away with the tag. Redo tags again

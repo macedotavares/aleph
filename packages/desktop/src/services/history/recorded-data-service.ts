@@ -1,4 +1,4 @@
-import type { TrashRestoreUndo, ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, KeepTrailRequest, MoveFill, NewRowOpts, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp, UnreadFile } from '@aleph/shared'
+import type { TakenOut, TrashRestoreUndo, ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, KeepTrailRequest, MoveFill, NewRowOpts, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp, UnreadFile } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -154,13 +154,14 @@ export class RecordedLocalDataService implements LocalDataService {
     // The typing so far is a step of its own, before the Restore's.
     flushTextEdit()
     const restored = await this.raw.restoreFromTrash(blockId)
-    const { relinked, from } = restored
+    const { relinked, from, takenOut } = restored
     // The rows it relinked show their links, open in an editor too.
     if (relinked !== null) mirrorBlockTexts(relinked.mentions.map((m) => ({ id: m.blockId, content: m.linked })), (id, content) => { historyStore.rebaseText(id, content) })
-    if (restored.joinedInto === null) historyStore.run({ kind: 'restoreFromTrash', blockId, ...(relinked ? { relinked } : {}), ...(from ? { from } : {}) }, blockId)
+    // A row whose place in its shared node is gone came back under ids of its own, which its undo takes back (docs/plans/moved-out-row.md).
+    if (restored.joinedInto === null) historyStore.run({ kind: 'restoreFromTrash', blockId, ...(relinked ? { relinked } : {}), ...(from ? { from } : {}), ...(takenOut ? { takenOut } : {}) }, blockId)
     return restored
   }
-  unrestoreFromTrash(undo: TrashRestoreUndo) { return this.raw.unrestoreFromTrash(undo) }
+  unrestoreFromTrash(undo: TrashRestoreUndo, takeBack?: TakenOut) { return this.raw.unrestoreFromTrash(undo, takeBack) }
   // Gone for good: no undo step, as the view asks first.
   deleteForGood(ids: string[]) { return this.raw.deleteForGood(ids) }
   emptyTrash() { return this.raw.emptyTrash() }
@@ -282,8 +283,9 @@ export class RecordedLocalDataService implements LocalDataService {
     restoringLibrary?: boolean,
     fill?: MoveFill,
     asRecorded?: boolean,
+    takeBack?: TakenOut,
   ) {
-    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill, asRecorded)
+    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill, asRecorded, takeBack)
   }
   // Recorded at the key by `editAtKey` (../outline-edit.ts), which knows the step.
   applyOutlineEdit(edit: OutlineEdit) {

@@ -11,6 +11,7 @@ import { markTouched } from '../../lib/undo-mark.js'
 import { boxesMade } from '../../lib/box-made.js'
 import { announceStaysInLibrary } from '../../lib/stays-in-library.js'
 import { announceTakenOut } from '../../lib/taken-out.js'
+import { takenOutLanded } from '../taken-out-rows.js'
 
 /**
  * Helpers for mutations whose inverse needs pre-state that the data-service
@@ -45,7 +46,7 @@ export async function recordMovePlacement(
   // names that fill, which the undo takes away.
   const fill = newParentId !== oldParentId ? crypto.randomUUID() : undefined
   const placed = await svc().movePlacement(placementId, newParentId, newPos, false, false, fill === undefined ? {} : { fill })
-  const move: Command = {
+  const move: Extract<Command, { kind: 'movePlacement' }> = {
     kind: 'movePlacement',
     placementId,
     oldParentId,
@@ -55,7 +56,15 @@ export async function recordMovePlacement(
     newPos: newPos === LAST_POSITION ? placed.position : newPos,
     ...(fill !== undefined ? { fill } : {}),
   }
-  const { unwrapped } = placed
+  // The move took the row out of a shared node, which gave it ids of its own
+  // (docs/plans/moved-out-row.md): the step keeps them for its undo, and the
+  // window shows the rows under them. Its answer names a wrapper it emptied.
+  const { takenOut } = placed
+  if (takenOut !== undefined) {
+    move.takenOut = takenOut
+    takenOutLanded(takenOut)
+  }
+  const unwrapped = takenOut?.unwrapped ?? placed.unwrapped
   if (unwrapped === undefined) {
     historyStore.run(move)
     return

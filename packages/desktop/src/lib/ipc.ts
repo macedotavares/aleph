@@ -4,7 +4,7 @@ import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 import { answered, noteAnswer } from './calls-in-flight.js'
 import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, MovedPlacement, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, HeldRows, MadeUnder, NewRowOpts, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, MovedPlacement, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, TakenOut, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -909,8 +909,9 @@ export async function movePlacement(
   restoringLibrary = false,
   fill: MoveFill = {},
   asRecorded = false,
+  takeBack?: TakenOut,
 ): Promise<MovedPlacement> {
-  return invoke<MovedPlacement>('move_placement', { placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, ...fill, asRecorded })
+  return invoke<MovedPlacement>('move_placement', { placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, ...fill, asRecorded, ...(takeBack ? { takeBack } : {}) })
 }
 
 /** The lists under `parentIds` as they would read after `edit`, which the main process rolls back (P4, read ahead); null when refused. */
@@ -1066,8 +1067,9 @@ export async function reifyPlacementToWrapper(
   return invoke<BlockWithPlacement>('reify_placement_to_wrapper', { placementId })
 }
 
-export async function trashBlock(blockId: string): Promise<void> {
-  return invoke<undefined>('trash_block', { blockId })
+/** With `takeBack`, a Restore's undo: the rows it gave ids of its own take the old ones back first (docs/plans/moved-out-row.md). */
+export async function trashBlock(blockId: string, takeBack?: TakenOut): Promise<void> {
+  return invoke<undefined>('trash_block', { blockId, ...(takeBack ? { takeBack } : {}) })
 }
 
 export async function pinBlock(blockId: string): Promise<Placement> {

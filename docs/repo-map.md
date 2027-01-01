@@ -277,7 +277,7 @@ Showing 60 of 2682, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2743, most imported first.
+Showing 60 of 2751, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 162 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
@@ -290,7 +290,7 @@ Showing 60 of 2743, most imported first.
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
-- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 23 files
+- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 24 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 21 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 21 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
@@ -312,18 +312,19 @@ Showing 60 of 2743, most imported first.
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files
+- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `AppView` (type) packages/desktop/src/contexts/view-places.ts, 13 files
+- `Command` (type) packages/desktop/src/services/history/types.ts, 13 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 13 files
-- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 13 files
-- `Command` (type) packages/desktop/src/services/history/types.ts, 12 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 12 files
+- `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 12 files
 - `createRowAt` (function) packages/desktop/src/lib/new-row.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 12 files
@@ -331,7 +332,6 @@ Showing 60 of 2743, most imported first.
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 11 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 11 files
-- `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
 - `shareIpc` (const) packages/desktop/src/lib/shared-ipc.ts, 11 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 11 files

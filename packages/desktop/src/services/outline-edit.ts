@@ -5,8 +5,7 @@
 // rows go back where the main process keeps them, and the step goes.
 
 import { contentKind, FORMULA_KIND, isLongWriteCancelled, restoredOwnLists, textOpLabels, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
-import type { EditLanding } from '../contexts/DataVersion.js'
-import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit, bridgeShownList } from './data-version-bridge.js'
+import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit, bridgeShownList, type EditLanding } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
 import { unwrappedCommand } from './history/record.js'
 import type { Command, ReplayExtras } from './history/types.js'
@@ -16,6 +15,7 @@ import { ringRowBell } from '../lib/row-bell.js'
 import { drawnAhead, drawnCommand } from './drawn-edits.js'
 import { keptFormula } from '../lib/formula-text.js'
 import { writeAtKey } from './shared-replica.js'
+import { takenOutLanded } from './taken-out-rows.js'
 
 export interface AtKey extends EditLanding {
   /** The undo step's label. */
@@ -113,18 +113,38 @@ export function editAtKey(made: AtKey): boolean {
       if (command?.kind === 'setTaskState' && 'fields' in receipt && receipt.fields.length > 0) command.fields = receipt.fields
       if (command?.kind === 'setFieldOnBlocks' && 'rows' in receipt) command.receipt = receipt
       if (command?.kind === 'convertToClone' && 'placement' in receipt) command.removed = receipt
-      // A wrapper a move left empty, which no op of the edit turned: the
-      // main process turned it back into its node's clone, and the step
-      // keeps that after the move, for its undo to make the wrapper again.
-      if (command?.kind !== 'movePlacement' || !('wrapperId' in receipt)) return
-      heldRows.swapped(receipt.wrapperId, receipt.canonicalId)
-      unwrapped.push([command, unwrappedCommand(receipt)])
+      if (command?.kind !== 'movePlacement') return
+      const unwrap = moveAnswered(command, receipt)
+      if (unwrap !== null) unwrapped.push([command, unwrap])
     })
     for (const [move, unwrap] of unwrapped) step?.commands.splice(step.commands.indexOf(move) + 1, 0, unwrap)
   }, () => {
     if (step !== null) historyStore.dropStep(step)
   })
   return true
+}
+
+/**
+ * What the main process answered for a move made at the key, kept in its
+ * command, and the turn of a wrapper it emptied, as a command of the step's
+ * own, or null.
+ */
+function moveAnswered(command: Extract<Command, { kind: 'movePlacement' }>, receipt: NonNullable<OutlineEditAnswer['receipts'][number]>): Command | null {
+  // A move that took its row out of a shared node gave it ids of its
+  // own (docs/plans/moved-out-row.md): the step keeps them for its undo,
+  // and the window shows the rows under them as the same rows.
+  const taken = 'blocks' in receipt ? receipt : null
+  if (taken !== null) {
+    command.takenOut = taken
+    takenOutLanded(taken)
+  }
+  // A wrapper a move left empty, which no op of the edit turned: the
+  // main process turned it back into its node's clone, and the step
+  // keeps that after the move, for its undo to make the wrapper again.
+  const wrapper = taken?.unwrapped ?? ('wrapperId' in receipt ? receipt : null)
+  if (wrapper === null) return null
+  heldRows.swapped(wrapper.wrapperId, wrapper.canonicalId)
+  return unwrappedCommand(wrapper)
 }
 
 /**

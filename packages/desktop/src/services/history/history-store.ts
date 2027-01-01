@@ -23,6 +23,7 @@ import { ringRowBell } from '../../lib/row-bell.js'
 import { laterLeft } from '../../lib/network-words.js'
 import { showToast } from '../../lib/toast.js'
 import { laterNames, pointNow, sharedPointOf } from './shared-later.js'
+import { movesAnswered, undoMoveOp } from './taken-out-step.js'
 
 /** A block id as a step's commands name it. */
 const BLOCK_ID = /[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}/g
@@ -86,7 +87,11 @@ class HistoryStore {
         this.future.push(batch)
       }
       this.revertText(ops)
-    }, dir === 'redo' ? { answered: (answer) => { learnLabels(batch.commands, ops, answer) } } : { under: batch.under })
+    }, {
+      // What the main process answered: a redo's labels (#1837), and the ids a move's take-out gave (`taken-out-step.ts`).
+      answered: (answer) => { if (dir === 'redo') learnLabels(batch.commands, ops, answer); movesAnswered(batch.commands, ops, dir, answer) },
+      under: dir === 'undo' ? batch.under : undefined,
+    })
     if (!landed) return false
     this.replayCaret = null
     this.coalescerSuspend?.()
@@ -799,6 +804,9 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
     switch (c.kind) {
       case 'movePlacement': {
         if (c.blockId === undefined) return null
+        // A move that took its row out of a shared node goes back under the row's new ids, taken back first.
+        const back = undo ? undoMoveOp(c) : null
+        if (back !== null) { ops.push(back); break }
         const [from, to] = undo
           ? [{ parentId: c.newParentId, position: c.newPos }, { parentId: c.oldParentId, position: c.oldPos }]
           : [{ parentId: c.oldParentId, position: c.oldPos }, { parentId: c.newParentId, position: c.newPos }]

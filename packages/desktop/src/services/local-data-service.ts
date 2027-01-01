@@ -1,4 +1,4 @@
-import type { FieldOffer, RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
+import type { FieldOffer, RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TakenOut, TrashRestoreUndo } from '@aleph/shared'
 import type { ChildPlace, ChildrenWindowRead, MadeUnder, NewRowOpts, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, MovedPlacement, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
@@ -84,6 +84,7 @@ import { onTrashChange } from './trash-changes.js'
 import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
 import * as trashIpc from '../lib/trash-ipc.js'
+import { resolveRow } from './taken-out-rows.js'
 import { fieldOffers } from '../lib/field-offers-ipc.js'
 import { getCalendarTags, getDrawnTemplate } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
@@ -188,6 +189,8 @@ export interface LocalDataService {
     fill?: MoveFill,
     /** Only history replay sets this: a wrapper the move empties stays, as the step holds its unwrap apart. */
     asRecorded?: boolean,
+    /** Only an undo sets this: the rows a take-out gave ids of its own take the old ones back first (docs/plans/moved-out-row.md). */
+    takeBack?: TakenOut,
   ): Promise<MovedPlacement>
   /** A row's gesture as the window made it at the key (P4): one transaction, refused whole. */
   applyOutlineEdit(edit: OutlineEdit): Promise<OutlineEditAnswer>
@@ -317,7 +320,8 @@ export interface LocalDataService {
   /** The blocks edited most recently: a node picker's list before anything is typed. */
   recentBlocks(): Promise<BlockWithPlacement[]>
   findPropertyOwner(blockId: string): Promise<string | null>
-  trashBlock(blockId: string): Promise<void>
+  /** With `takeBack`, a Restore's undo: the rows it gave ids of its own take the old ones back first. */
+  trashBlock(blockId: string, takeBack?: TakenOut): Promise<void>
   removePlacement(placementId: string): Promise<void>
   /** Delete one rendering: detach it, or trash the node when it was the last place. */
   deleteRendering(placementId: string): Promise<DeletedRendering>
@@ -395,7 +399,7 @@ export interface LocalDataService {
    */
   restoreFromTrash(blockId: string): Promise<RestoredFromTrash>
   /** The undo of `restoreFromTrash`: the links plain again, the block in the Trash with its records. */
-  unrestoreFromTrash(undo: TrashRestoreUndo): Promise<void>
+  unrestoreFromTrash(undo: TrashRestoreUndo, takeBack?: TakenOut): Promise<void>
   deleteForGood(ids: string[]): Promise<void>
   emptyTrash(): Promise<void>
   isBlockTrashed(blockId: string): Promise<boolean>
@@ -582,7 +586,8 @@ class ElectronLocalDataService implements LocalDataService {
   createSourceSearch(defId: string) { return ipc.createSourceSearch(defId) }
   createFieldFormula(defId: string) { return createFieldFormula(defId) }
   updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts) {
-    return ipc.updateBlock(id, content, blockType, opts)
+    // A save that still names a row a take-out renamed a moment ago goes to its new id (docs/plans/moved-out-row.md).
+    return ipc.updateBlock(resolveRow(id), content, blockType, opts)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   getChildUnder(parentId: string, blockId: string) { return ipc.getChildUnder(parentId, blockId) }
@@ -612,8 +617,9 @@ class ElectronLocalDataService implements LocalDataService {
     restoringLibrary?: boolean,
     fill?: MoveFill,
     asRecorded?: boolean,
+    takeBack?: TakenOut,
   ) {
-    return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill, asRecorded)
+    return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill, asRecorded, takeBack)
   }
   applyOutlineEdit(edit: OutlineEdit) { return ipc.applyOutlineEdit(edit) }
   madeUnder(ids: string[]) { return ipc.madeUnder(ids) }
@@ -709,7 +715,7 @@ class ElectronLocalDataService implements LocalDataService {
   listDevices() { return ipc.listDevices() }
   recentBlocks() { return ipc.recentBlocks() }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }
-  trashBlock(blockId: string) { return ipc.trashBlock(blockId) }
+  trashBlock(blockId: string, takeBack?: TakenOut) { return ipc.trashBlock(blockId, takeBack) }
   removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
   deleteRendering(placementId: string) { return ipc.deleteRendering(placementId) }
   deleteRenderings(placementIds: string[]) { return ipc.deleteRenderings(placementIds) }
@@ -741,7 +747,7 @@ class ElectronLocalDataService implements LocalDataService {
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return ipc.onLongWrite(callback) }
   cancelLongWrite(id: number) { return ipc.cancelLongWrite(id) }
   restoreFromTrash(blockId: string) { return trashIpc.restoreFromTrash(blockId) }
-  unrestoreFromTrash(undo: TrashRestoreUndo) { return trashIpc.unrestoreFromTrash(undo) }
+  unrestoreFromTrash(undo: TrashRestoreUndo, takeBack?: TakenOut) { return trashIpc.unrestoreFromTrash(undo, takeBack) }
   deleteForGood(ids: string[]) { return ipc.deleteForGood(ids) }
   emptyTrash() { return ipc.emptyTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
