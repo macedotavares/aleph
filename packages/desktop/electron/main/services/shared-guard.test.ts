@@ -313,9 +313,11 @@ const CASES: Case[] = [
   { channel: 'set_row_building', args: (t) => ({ blockId: t.id, on: false, text: null }), refused: true },
   // Tags.
   { channel: 'add_tag', args: (t) => ({ blockId: t.id, tag: 'errand' }), refused: true },
-  { channel: 'remove_tag', args: (t) => ({ blockId: t.id, tag: 'errand' }), refused: true },
+  // A tag on a shared row is this person's own until step 1c: it comes off in their index and files alone, by its
+  // name (backlog #2428), so these change nothing of a row that carries none. One that does: 'takes a local tag off'.
+  { channel: 'remove_tag', args: (t) => ({ blockId: t.id, tag: 'errand' }) },
   { channel: 'add_tag_to_blocks', args: (t) => ({ tag: 'errand', blockIds: [t.id] }), refused: true },
-  { channel: 'remove_tag_from_blocks', args: (t) => ({ tag: 'errand', blockIds: [t.id] }), refused: true },
+  { channel: 'remove_tag_from_blocks', args: (t) => ({ tag: 'errand', blockIds: [t.id] }) },
   { channel: 'clear_template_marks', args: (t) => ({ blockIds: [t.id] }) },
   // Properties.
   { channel: 'add_property_value', args: (t) => ({ field: t.field, value: 'East quay', refBlockId: null }), refused: true },
@@ -494,6 +496,26 @@ describe('every gesture against a shared node', () => {
     expect(() => {
       movePlacement(ctx, placementOf(MAPS, FERRY), PACK, 'a0')
     }).toThrow(SHARED_VIEW_ONLY)
+  })
+
+  it.each(['edit', 'view'] as const)('takes a local tag off a shared row by its name alone, for a member who can %s', (role) => {
+    /** A line that isn't the tag itself: its row in `block_tags`, and the count of its rows the index keeps. */
+    const notTags = (line: string): boolean => !line.startsWith('block_tags ') && !line.startsWith('count_changes ')
+    db.prepare("INSERT INTO shared_nodes (node_id, role, state) VALUES (?, ?, 'open') ON CONFLICT(node_id) DO UPDATE SET role = excluded.role").run(TRIP, role)
+    for (const [channel, args] of [
+      ['remove_tag', { blockId: FERRY, tag: 'errand' }],
+      ['remove_tag_from_blocks', { tag: 'errand', blockIds: [FERRY] }],
+    ] as const) {
+      // Her tag, as a load of her file puts one she typed in another editor there.
+      db.prepare('INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(FERRY, 'errand', AT)
+      const before = held().filter(notTags)
+      HANDLERS[channel]?.(ctx, args)
+      expect(db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(FERRY)).toEqual([])
+      // Nothing else of the node changed but the tag on the row's heading in her file.
+      const after = held().filter(notTags)
+      expect(after.slice(0, -1)).toEqual(before.slice(0, -1))
+      expect(after.at(-1)).toBe(before.at(-1)?.replace(/ +:errand:/, ''))
+    }
   })
 
   it('refuses a past version put back on a shared row', () => {
