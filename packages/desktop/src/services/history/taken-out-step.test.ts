@@ -4,12 +4,14 @@
 // replay at the key and the main process's. The Trash's Restore that took a row out goes back the same way. The main
 // process is a stand-in that keeps what it was sent.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { present, type OutlineEditAnswer, type OutlineOp, type TakenOut } from '@aleph/shared'
 import { recordingService, type Recorder } from '../../../test-support/recording-service.js'
 import type { ReplayExtras } from './types.js'
 import { historyStore } from './history-store.js'
-import { resolveRow, takenBackLanded } from '../taken-out-rows.js'
+import { setBumpBridge } from '../data-version-bridge.js'
+import { resolveRow, ROW_RENAMED_EVENT, takenBackLanded, type RowRenamed } from '../taken-out-rows.js'
+import { getCursorOffsetWithin, setEditorContent } from '../../lib/editor-dom.js'
 
 // Bea moves "Book the ferry" out of Ana's Trip plan into her Notebook.
 const TRIP = '0190c000-0000-7000-8000-000000000001'
@@ -100,6 +102,84 @@ describe('a move made at the key that took its row out', () => {
     await historyStore.redo()
     present(sent.at(-1)?.extras?.answered)({ receipts: [null] })
     expect(step.commands[0]).not.toHaveProperty('takenOut')
+  })
+})
+
+// The window landed the undo at the key under the row's new ids, so until the main process answers, the row it shows
+// in Trip plan has the new id; the answer swaps it to the old one. The caret goes into the row under whichever id it
+// has when the frame comes, at the offset it had when Bea pressed the key, and stays in it through the swap.
+describe('the caret, when the undo of that move takes its row back at the key', () => {
+  let frames: Array<() => void>
+  let renamed: RowRenamed[]
+  let answered: (answer: OutlineEditAnswer) => void
+  const hear = (e: Event) => {
+    renamed.push((e as CustomEvent<RowRenamed>).detail)
+  }
+  /** The next frame's callbacks, run. */
+  const frame = () => {
+    const due = frames
+    frames = []
+    for (const run of due) run()
+  }
+  /** A row's editor on the page, as the outline draws it. */
+  const editor = (blockId: string): HTMLDivElement => {
+    const el = document.createElement('div')
+    el.dataset['blockId'] = blockId
+    el.tabIndex = 0
+    setEditorContent(el, 'Book the ferry')
+    document.body.appendChild(el)
+    return el
+  }
+
+  beforeEach(() => {
+    frames = []
+    renamed = []
+    answered = () => {}
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run))
+    setBumpBridge({
+      bump: (_topics, afterNotify) => afterNotify?.(),
+      hear: () => {},
+      notify: () => {},
+      landEdit: () => null,
+      settleEdit: () => {},
+      editRows: () => undefined,
+      shownList: () => undefined,
+    })
+    historyStore.setReplayAtKey((_ops, _rows, _primary, _refused, extras) => {
+      answered = extras?.answered ?? answered
+      return true
+    })
+    window.addEventListener(ROW_RENAMED_EVENT, hear)
+    const step = present(historyStore.recordStep('shift-tab', [{ ...MOVE, takenOut: TAKEN }], FERRY, 4))
+    step.rows = new Map()
+  })
+
+  afterEach(() => {
+    window.removeEventListener(ROW_RENAMED_EVENT, hear)
+    setBumpBridge(null)
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('goes into the row under its new id when the frame comes before the answer, and follows it to the old id', async () => {
+    const own = editor(FERRY_OWN)
+    await historyStore.undo()
+    frame()
+    expect(document.activeElement).toBe(own)
+    expect(getCursorOffsetWithin(own)).toBe(4)
+    answered({ receipts: [null] })
+    expect(renamed).toEqual([{ from: FERRY_OWN, to: FERRY, col: 4 }])
+  })
+
+  it('goes into the row under its old id when the answer comes before the frame', async () => {
+    const own = editor(FERRY_OWN)
+    await historyStore.undo()
+    own.remove()
+    answered({ receipts: [null] })
+    const back = editor(FERRY)
+    frame()
+    expect(document.activeElement).toBe(back)
+    expect(getCursorOffsetWithin(back)).toBe(4)
   })
 })
 
