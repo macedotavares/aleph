@@ -22,10 +22,11 @@ async function read(shown: number): Promise<PublishedList | null> {
 /**
  * Settings' list of published nodes (docs/plans/n4-publish.md, 4.12): a page of
  * `PUBLISHED_PAGE` rows, read again each time publishing says it changed, and a
- * page more at each `more`. Null until the first answer.
+ * page more at each `more`. Network's By me asks for the whole list, one call
+ * for a thousand nodes. Null until the first answer.
  */
-export function usePublishedList(): { list: PublishedList | null; more: () => void } {
-  const [shown, setShown] = useState(PUBLISHED_PAGE)
+export function usePublishedList(page = PUBLISHED_PAGE): { list: PublishedList | null; more: () => void } {
+  const [shown, setShown] = useState(page)
   const [list, setList] = useState<PublishedList | null>(null)
   // A newer read makes an older one's answer moot.
   const turn = useRef(0)
@@ -39,7 +40,7 @@ export function usePublishedList(): { list: PublishedList | null; more: () => vo
     return publishedCalls.onChanged(() => void reload())
   }, [reload])
   const more = useCallback(() => {
-    setShown((n) => n + PUBLISHED_PAGE)
-  }, [])
+    setShown((n) => n + page)
+  }, [page])
   return { list, more }
 }

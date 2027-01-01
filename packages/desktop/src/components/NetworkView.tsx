@@ -1,6 +1,6 @@
 // Network (docs/plans/network.md, rules 21 and 22; docs/plans/
 // network-1-people.md, step 1a.5): what others share with this person, what
-// they share, the requests that wait for their word, and the people they
+// they share with people or with everyone, the requests that wait for their word, and the people they
 // blocked. Everything comes from the window's store, so the page asks nothing
 // as it opens and follows each change the main process sends.
 //
@@ -21,8 +21,9 @@
 
 import type { ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import type { NetworkRequest } from '@aleph/shared'
+import type { NetworkRequest, PublishedEntry } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useByMe, type MyNode } from '../hooks/useByMe.js'
 import { useNetwork, type NetworkPage } from '../hooks/useNetwork.js'
 import {
   ACCEPT,
@@ -46,6 +47,8 @@ import {
   requestTitle,
   withMeLine,
 } from '../lib/network-words.js'
+import { openPublish } from '../lib/publish-open.js'
+import { BUTTONS, BY_ME_LINE, SETTINGS_WORDS } from '../lib/published-words.js'
 import { openShare } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -121,8 +124,39 @@ function Blocked({ page }: { page: NetworkPage }) {
   )
 }
 
+/** Over a node in By me that everyone can view. While readers are behind, its row says Release changes…. */
+function openLine({ open }: MyNode): string | undefined {
+  return open === null || open.state === 'in-trash' || open.state === 'gone' ? undefined : BY_ME_LINE[open.state]
+}
+
+/** The nodes that left the notes and are still public, each with the question that takes it down. */
+function LeftPublic({ nodes }: { nodes: readonly PublishedEntry[] }) {
+  if (nodes.length === 0) return null
+  return (
+    <ul className="network-list">
+      {nodes.map(({ root, title, state, domain }) => (
+        <li key={root} className="network-row">
+          <div className="network-row-words">
+            <span className="network-title">{title === '' ? 'Untitled' : title}</span>
+            <span className="network-about">{SETTINGS_WORDS.state[state]}</span>
+          </div>
+          <Button
+            variant="text"
+            onClick={() => {
+              openPublish(root, 'take-down', { domain })
+            }}
+          >
+            {BUTTONS.takeDownAsk}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function NetworkView() {
   const page = useNetwork()
+  const byMe = useByMe(page.byMe)
   const { jumpToBlock } = useNavigationContext()
   const open = (node: string): void => {
     void jumpToBlock(node, 'link')
@@ -160,10 +194,12 @@ export function NetworkView() {
           <NetworkRows nodes={page.withMe} onOpen={open} about={withMeLine} />
         </Group>
         <Group title={BY_ME}>
-          {page.byMe.length === 0 && <EmptyState size="list">{BY_ME_EMPTY}</EmptyState>}
+          {byMe.nodes.length + byMe.left.length === 0 && <EmptyState size="list">{BY_ME_EMPTY}</EmptyState>}
           <NetworkRows
-            nodes={page.byMe}
+            nodes={byMe.nodes}
+            elsewhere={byMe.elsewhere}
             onOpen={open}
+            about={openLine}
             end={({ node }) => (
               <Button
                 variant="text"
@@ -175,6 +211,7 @@ export function NetworkView() {
               </Button>
             )}
           />
+          <LeftPublic nodes={byMe.left} />
         </Group>
         {page.blocked.length > 0 && (
           <Group title={BLOCKED}>

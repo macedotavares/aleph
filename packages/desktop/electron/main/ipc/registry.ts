@@ -80,6 +80,7 @@ import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
 import * as searchQueries from '../services/search-queries.js'
 import * as tagReplace from '../services/tag-replace.js'
+import { nodeEntries } from '../services/references.js'
 import * as related from '../services/related.js'
 import * as trailAnswer from '../services/trail-answer.js'
 import * as trailCandidates from '../services/trail-candidates.js'
@@ -606,6 +607,7 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- the weekly review (docs/plans/weekly-review.md) ----------------------
   week_review: (c, x) => weekReviews.weekReview(c, a(x, 'week')),
+  node_entries: (c, x) => nodeEntries(c, a<string[]>(x, 'ids')),
   week_review_group: (c, x) => weekReviews.weekReviewGroup(c, a(x, 'week'), a(x, 'list'), a(x, 'tag')),
 
   // --- a node's history (H2, docs/plans/history.md) ---------------------------

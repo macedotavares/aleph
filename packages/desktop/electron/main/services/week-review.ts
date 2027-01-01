@@ -32,10 +32,9 @@ import { statement } from '../db/statements.js'
 import { readIndexZone } from '../org-file-state.js'
 import { CALENDAR_BLOCK_IDS_SQL, isCalendarBlock } from './calendar-blocks.js'
 import { AppError, type Ctx } from './context.js'
-import { canonicalPlaces } from './holders.js'
 import { liveAmong } from './library-filing.js'
 import { GRAIN_RADIUS } from './places.js'
-import { placementEntries } from './references.js'
+import { nodeEntries } from './references.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -184,16 +183,11 @@ function byTag(listed: readonly Listed[]): Array<{ tag: string | null; ids: stri
     .sort((a, b) => Number(a.tag === null) - Number(b.tag === null) || b.ids.length - a.ids.length || (a.tag ?? '').localeCompare(b.tag ?? ''))
 }
 
-/** The rows of `ids`, each as a list's entry at its own place, in their order. */
-function entriesOf(ctx: Ctx, ids: readonly string[]): ReferenceEntry[] {
-  return placementEntries(ctx, canonicalPlaces(ctx, ids).places)
-}
-
 /** Each tag's group with its first rows, all the groups' rows read together. */
 function groupsOf(ctx: Ctx, listed: readonly Listed[]): WeekTagGroup[] {
   const groups = byTag(listed)
   const entries = new Map(
-    entriesOf(
+    nodeEntries(
       ctx,
       groups.flatMap((g) => g.ids.slice(0, WEEK_TAG_SHOWN)),
     ).map((e) => [e.block.id, e]),
@@ -243,7 +237,7 @@ function visitsIn(ctx: Ctx, w: Week): WeekReview['visits'] {
   )
   const counted = seen.filter((p) => live.has(p.page)).slice(0, WEEK_NAMED_CAP)
   const entries = new Map(
-    entriesOf(
+    nodeEntries(
       ctx,
       counted.map((p) => p.page),
     ).map((e) => [e.block.id, e]),
@@ -272,7 +266,7 @@ export function weekReview(ctx: Ctx, asked: string | null): WeekReview {
 export function weekReviewGroup(ctx: Ctx, asked: string, list: WeekList, tag: string | null): ReferenceEntry[] {
   const w = weekOf(ctx, asked)
   const listed = list === 'finished' ? finishedIn(ctx, w) : namedIn(ctx, w)
-  return entriesOf(
+  return nodeEntries(
     ctx,
     byTag(listed)
       .find((g) => g.tag === tag)

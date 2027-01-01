@@ -404,6 +404,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   list_recent_nodes: READ,
   week_review: READ,
   week_review_group: READ,
+  node_entries: READ,
   // A node's history (H2): opening a version reads; a Restore is an action.
   history_versions: READ,
   history_open: READ,

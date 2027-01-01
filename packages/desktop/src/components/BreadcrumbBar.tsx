@@ -17,7 +17,9 @@ import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { useShownText } from '../hooks/useShownText.js'
 import { calendarLevelAt } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
+import { useBehindAbove } from '../hooks/useBehindAbove.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
+import { ReleaseOnPath } from './outline-item/ReleaseWords.js'
 
 // The anchors' names, one map for the app (`ANCHOR_LABELS`, `lib/sections.ts`).
 const ROOT_LABELS = ANCHOR_LABELS
@@ -174,7 +176,8 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
         : crumb(r.blockId, hoistStack.length + 1 + i, r.rowKey, () => { scrollToRow(wrapRef.current, r.rowKey) }, false),
     ),
   ]
-  const shown = crumbs.length > 0 || trailing != null
+  const behind = useBehindAbove(hoistedBlockId)
+  const shown = crumbs.length > 0 || trailing != null || behind !== null
 
   return (
     // With no path, the trail takes no room in the page until it holds
@@ -183,13 +186,14 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
       ref={wrapRef}
       className={
         trailing != null ? 'sticky-trail sticky-trail--controls'
-          : visible.length > 0 ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'
+          : visible.length > 0 || behind !== null ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'
       }
       data-stuck={stuck && shown ? 'true' : undefined}
     >
       {crumbs.length > 0 && (
         <CrumbPath>{crumbs}</CrumbPath>
       )}
+      {behind !== null && <ReleaseOnPath blockId={behind} />}
       {trailing != null && <div className="sticky-trail-trailing">{trailing}</div>}
     </div>
   )

@@ -11,6 +11,7 @@ import { Fragment } from 'react'
 import { displayTagName, type BuiltText } from '@aleph/shared'
 import { useTagColorsContext } from '../../contexts/TagColorsContext.js'
 import { TagChip } from '../TagChip.js'
+import { ReleaseWords } from './ReleaseWords.js'
 
 interface RowTagChipsProps {
   /** The tags the row shows, by name. */
@@ -22,9 +23,11 @@ interface RowTagChipsProps {
   onOpen: (tag: string) => void
   /** Takes a tag off the row; absent where the row is only read. */
   onRemove?: ((tag: string) => unknown) | undefined
+  /** The node, where everyone can view it: whether its readers are behind follows its tags. */
+  released: { blockId: string; domain: string } | null
 }
 
-export function RowTagChips({ tags, built, pillCaret, onOpen, onRemove }: RowTagChipsProps) {
+export function RowTagChips({ tags, built, pillCaret, onOpen, onRemove, released }: RowTagChipsProps) {
   const notBuilding = useNotBuildingWords(built)
   return (
     <span className="block-tags-inline">
@@ -41,6 +44,7 @@ export function RowTagChips({ tags, built, pillCaret, onOpen, onRemove }: RowTag
           />
         </Fragment>
       ))}
+      {released !== null && <ReleaseWords {...released} />}
       {pillCaret && <span className="caret-slot caret-after-tags" data-caret-after-tags="" aria-hidden />}
     </span>
   )

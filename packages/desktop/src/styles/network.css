@@ -96,6 +96,11 @@
   margin-inline: calc(-1 * var(--space-2));
 }
 
+/* Release changes… has no room of its own around it. */
+.shared-page-line .release-words {
+  margin-inline: 0;
+}
+
 .network-key-line {
   display: flex;
   align-items: center;

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
 import { identityAvailable } from '../../hooks/useIdentity.js'
@@ -75,6 +76,21 @@ export function usePublishedPresence(fact: MarkFact): MarkPresence | null {
   }, [])
   // A press opens the Share window, so there is no mark where sharing isn't offered.
   return current.shown === null || !identityAvailable() ? null : { ...current.shown, onLeft }
+}
+
+/**
+ * What a row draws of its node's public copy (docs/plans/n4-publish.md, D21): the globe after the row's details, held
+ * through its leaving fade, and `released`, which its text's run turns into Release changes… while readers are behind.
+ */
+export function useRowPublished(item: Pick<BlockWithPlacement, 'block' | 'facts'>, liveBlock: Block | null, on: boolean) {
+  const publishedFact: MarkFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
+  const mark = usePublishedPresence(on ? publishedFact : undefined)
+  const blockId = item.block.id
+  return {
+    publishedFact,
+    publishedMark: mark === null ? null : <PublishedMark blockId={blockId} {...mark} />,
+    released: mark === null || mark.phase === 'leave' ? null : { blockId, domain: mark.domain },
+  }
 }
 
 interface PublishedMarkProps extends MarkPresence {

@@ -73,7 +73,7 @@ import { editorTextOf } from '../../lib/built-row.js'
 import { shownFormula } from '../../lib/formula-text.js'
 import type { Point } from '../../lib/zoom-pan.js'
 import { pressCardBlank } from '../LaidOutChildren.js'
-import { PublishedMark, usePublishedPresence } from './PublishedMark.js'
+import { useRowPublished } from './PublishedMark.js'
 
 export function useRowContent(
   props: OutlineItemProps,
@@ -624,14 +624,10 @@ export function useRowContent(
         <ViewChip blockId={item.block.id} view={item.block.view} />
       </div>
     ) : undefined
-  // The fields its list shows (`:SHOW:`), at the row's end: after its tags,
-  // inside their group, so the two wrap together and stay pushed right.
-  // A card's fields stand one a line under its text (docs/plans/page-layouts.md).
+  // The fields its list shows (`:SHOW:`), at the row's end: in its tags' group, so the two wrap together and stay pushed
+  // right. A card's stand one a line under its text (docs/plans/page-layouts.md).
   const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} stacked={fromShape.listDress === 'card'} /> : null
-  // The globe on a node you published (docs/plans/n4-publish.md, D21), after the row's details, held through its leaving fade.
-  const publishedFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
-  const mark = usePublishedPresence(decoration.published ? publishedFact : undefined)
-  const publishedMark = mark !== null ? <PublishedMark blockId={item.block.id} {...mark} /> : null
+  const { publishedFact, publishedMark, released } = useRowPublished(item, liveBlock, decoration.published)
   // The name is kept in the editor, unsaved, so the user can change it; this says why it did not stick.
   const nameTakenChip =
     nameTaken !== null ? (
@@ -840,15 +836,11 @@ export function useRowContent(
     delegateKeyDown: handleKeyDownWithMention,
   })
 
-  // The tags follow the text's last word and wrap with it, each on its own
-  // (your answers of 2026-10-29 and 2026-11-13): the text cell lays out its
-  // text and the chips in one run of lines, so the browser places them, at
-  // every key, in the frame the text changes. A typed cell and a code block
-  // keep theirs at the row's right edge, as a code block's text isn't a
-  // line of words.
-  const inlineTags = shownTags.length > 0 && decoration.contentCell === null && !isCodeKind
-  // A pill row's widget stands in the text cell where the editor would, its
-  // tags after it.
+  // The tags, and Release changes… after them, follow the text's last word and wrap with it (your answers of 2026-10-29
+  // and 2026-11-13): one run of lines, which the browser places in the frame the text changes. A typed cell and a code
+  // block, whose text isn't a line of words, keep their tags at the row's right edge.
+  const inlineTags = (shownTags.length > 0 || released !== null) && decoration.contentCell === null && !isCodeKind
+  // A pill row's widget stands in the text cell where the editor would, its tags after it.
   const pillInCell = isPill && !isEditingPill
   // A surface's own cell (the sidebar's name) stands in place of the text, so nothing that draws the text joins it (#2360).
   const ownsText = decoration.contentCell === null
@@ -883,7 +875,14 @@ export function useRowContent(
     .join(' ')
   // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
   const inlineTagChips = inlineTags ? (
-    <RowTagChips tags={shownTags} built={liveBuilt} pillCaret={pillInCell || isVirtualPill} onOpen={navigateToTag} onRemove={removeShownTag} />
+    <RowTagChips
+      tags={shownTags}
+      built={liveBuilt}
+      released={released}
+      pillCaret={pillInCell || isVirtualPill}
+      onOpen={navigateToTag}
+      onRemove={removeShownTag}
+    />
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
   // tags, or beside a line the tags pushed down) puts the caret in the text,
@@ -961,6 +960,7 @@ export function useRowContent(
     nameTakenChip,
     publishedFact,
     publishedMark,
+    released,
     lightbox,
     linkCardKey,
     linkCardOpen,

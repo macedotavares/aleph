@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
+import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, PublishedEntry, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
 import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
 import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
+import { onPublishOpen, type PublishOpen } from '../lib/publish-open.js'
+import { refreshPublished } from '../services/published-data-service.js'
 import { followSharing } from '../services/shared-nodes.js'
 import { NetworkView } from './NetworkView.js'
 import { SharedPageLine } from './SharedPageLine.js'
@@ -21,6 +23,9 @@ const jump = vi.fn(() => Promise.resolve())
 /** The nodes the person's outline holds nowhere, as their rows under the Shared node and the title's hook tell it. */
 const unplaced = vi.hoisted(() => new Set<string>())
 vi.mock('../hooks/useNotPlaced.js', () => ({ useNotPlaced: (node: string) => unplaced.has(node) }))
+/** The instance each of the person's own nodes is public on, as its mark says. */
+const marks = vi.hoisted(() => new Map<string, string>())
+vi.mock('../hooks/useBlock.js', () => ({ useBlock: (node: string) => ({ block: { id: node, content: '', kind: null, published: marks.get(node) } }) }))
 vi.mock('../contexts/NavigationContext.js', () => ({
   useNavigationContext: () => ({ jumpToBlock: jump, activeSection: 'home', navigateToSection: vi.fn() }),
 }))
@@ -28,15 +33,17 @@ vi.mock('./outliner/OutlinerShell.js', () => ({ OutlinerShell: ({ children }: { 
 vi.mock('./NetworkRows.js', () => ({
   NetworkRows: ({
     nodes,
+    elsewhere = [],
     about,
     end,
   }: {
     nodes: SharedNodeDetails[]
-    about?: (node: SharedNodeDetails, notPlaced: boolean) => string
+    elsewhere?: string[]
+    about?: (node: SharedNodeDetails, notPlaced: boolean) => string | undefined
     end?: (node: SharedNodeDetails) => ReactNode
   }) =>
     nodes.map((node) => (
-      <div key={node.node} data-testid="row">
+      <div key={node.node} data-testid="row" data-elsewhere={elsewhere.includes(node.node)}>
         {node.title} {about?.(node, unplaced.has(node.node))}
         {end?.(node)}
       </div>
@@ -83,14 +90,25 @@ const EMPTY: SharingState = { nodes: [], joins: [], requests: [], people: [], en
 let tell: (state: Partial<SharingState>) => void = () => undefined
 let calls: NetworkAction[] = []
 let answer: NetworkAnswer = { ok: true }
+/** What publishing lists on this computer, how often it was asked, and the nodes whose readers are behind. */
+const open = { entries: [] as PublishedEntry[], asked: 0, changed: [] as string[] }
 
 beforeEach(async () => {
   calls = []
   answer = { ok: true }
   unplaced.clear()
+  marks.clear()
+  Object.assign(open, { entries: [], asked: 0, changed: [] })
   localStorage.clear()
   vi.stubGlobal('aleph', {
     identity: true,
+    publishedList: () => {
+      open.asked += 1
+      return Promise.resolve({ entries: open.entries, total: open.entries.length })
+    },
+    publishedState: () =>
+      Promise.resolve({ on: true, defaultInstance: 'aleph.example', accounts: [], name: null, changed: open.changed, left: 0, progress: null }),
+    onPublishedChanged: () => () => undefined,
     identityState: () => Promise.resolve(READY_VIEW),
     onIdentityChanged: () => () => undefined,
     onSharingChanged: (callback: (state: SharingState) => void) => {
@@ -280,6 +298,7 @@ describe('Network', () => {
       let changed: () => void = () => undefined
       vi.stubGlobal('aleph', {
         identity: true,
+        publishedList: () => Promise.resolve({ entries: [], total: 0 }),
         identityState: () => Promise.resolve(view),
         onIdentityChanged: (callback: () => void) => {
           changed = callback
@@ -317,6 +336,7 @@ describe('Network', () => {
     let view: IdentityView = locked
     vi.stubGlobal('aleph', {
       identity: true,
+      publishedList: () => Promise.resolve({ entries: [], total: 0 }),
       identityState: () => Promise.resolve(view),
       identityUnlock: () => {
         view = { ...NONE_VIEW, keyStore: 'passphrase', request }
@@ -346,6 +366,7 @@ describe('Network', () => {
   it('says what waits while the key is locked, with the way to unlock it', async () => {
     vi.stubGlobal('aleph', {
       identity: true,
+      publishedList: () => Promise.resolve({ entries: [], total: 0 }),
       identityState: () => Promise.resolve({ ...READY_VIEW, keyStore: 'passphrase', locked: true }),
       onIdentityChanged: () => () => undefined,
       onSharingChanged: () => () => undefined,
@@ -356,6 +377,62 @@ describe('Network', () => {
     expect(screen.getByText('Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.')).toBeTruthy()
     await press('Unlock…')
     expect(screen.getByRole('alertdialog').textContent).toContain('Passphrase')
+  })
+})
+
+describe('By me, with the nodes everyone can view', () => {
+  const entry = (n: number, title: string, state: PublishedEntry['state']): PublishedEntry => ({
+    root: id(n),
+    title,
+    domain: 'aleph.example',
+    address: null,
+    state,
+    publishedAt: null,
+  })
+
+  it('lists each once by title, says how its readers stand, and asks one call for all of them', async () => {
+    open.entries = [entry(1, 'Trip plan', 'in-step'), entry(2, 'Apples', 'changed'), entry(3, 'Maps', 'unmarked')]
+    render(<NetworkView />)
+    await wait(0)
+    tell({ nodes: [node(1, 'Trip plan'), node(4, 'Budget')] })
+    const rows = within(screen.getByRole('region', { name: 'By me' })).getAllByTestId('row')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Apples Everyone can viewShare…',
+      'Budget Share…',
+      'Maps Still public. Its mark is gone from your notes.Share…',
+      'Trip plan Everyone can view · Readers have your latest versionShare…',
+    ])
+    // The two nobody is named in have their homes elsewhere than under the Shared node.
+    expect(rows.map((row) => row.dataset['elsewhere'])).toEqual(['true', 'false', 'true', 'false'])
+    expect(open.asked).toBe(1)
+  })
+
+  it('keeps one that left the notes, with the question that takes it down', async () => {
+    open.entries = [entry(1, 'Trip plan', 'in-trash')]
+    render(<NetworkView />)
+    await wait(0)
+    const byMe = screen.getByRole('region', { name: 'By me' })
+    expect(byMe.textContent).toContain('In the Trash, and still public')
+    const heard: PublishOpen[] = []
+    const stop = onPublishOpen((ask) => heard.push(ask))
+    fireEvent.click(within(byMe).getByRole('button', { name: 'Stop sharing…' }))
+    stop()
+    expect(heard).toEqual([{ blockId: id(1), at: 'take-down', domain: 'aleph.example' }])
+  })
+})
+
+describe('the line under the title of a node everyone can view', () => {
+  it('says so all the time, with Release changes… only while readers are behind', async () => {
+    marks.set(id(1), 'aleph.example')
+    await act(() => refreshPublished())
+    const { container } = render(<SharedPageLine blockId={id(1)} />)
+    expect(container.textContent).toBe('Everyone can viewShare…')
+    open.changed = [id(1)]
+    await act(() => refreshPublished())
+    expect(container.textContent).toBe('Everyone can view Release changes…Share…')
+    open.changed = []
+    await act(() => refreshPublished())
+    expect(container.textContent).toBe('Everyone can viewShare…')
   })
 })
 

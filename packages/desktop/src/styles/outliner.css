@@ -1453,6 +1453,12 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   align-items: center;
 }
 
+/* Release changes…, where the page is inside a node whose readers are behind. */
+.sticky-trail > .release-words {
+  flex: none;
+  margin-inline-start: auto;
+}
+
 .sticky-trail > .crumbs {
   flex: 1;
   padding: 0;

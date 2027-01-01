@@ -12,6 +12,9 @@ import { cutName } from './name-words.js'
 import { digits } from './status-words.js'
 import { formatBytes } from './byte-size.js'
 
+/** The choice, and how a node stands once it is made. */
+const CAN_VIEW = 'Everyone can view'
+
 export const BUTTONS = {
   continue: 'Continue',
   cancel: 'Cancel',
@@ -46,6 +49,7 @@ export const TOASTS = {
 export const MARK = {
   inStep: 'Everyone can view this',
   changed: 'Everyone can view this. Readers don’t have your latest changes yet.',
+  release: 'Release changes…',
 }
 
 /** "@ana@instance.test". */
@@ -98,7 +102,7 @@ export const EVERYONE = {
   /** Where nobody can be named in the node, a day of the Calendar. */
   headingAlone: 'Who can open it',
   noOne: 'No one',
-  canView: 'Everyone can view',
+  canView: CAN_VIEW,
   reading: 'Reading the node…',
   /** `all` counts the node and every node under it. */
   opens: (all: number): string => `Press Share to make ${all <= 1 ? 'this node' : `this node and ${under(all - 1)}`} public.`,
@@ -190,13 +194,22 @@ export const SETTINGS_WORDS = {
   list: 'Public nodes',
   /** The line under a public node's title. */
   state: {
-    'in-step': 'Everyone can view',
-    unknown: 'Everyone can view',
+    'in-step': CAN_VIEW,
+    unknown: CAN_VIEW,
     changed: 'Everyone can view. Readers don’t have your latest changes yet.',
     'in-trash': 'In the Trash, and still public',
     gone: 'No longer in this workspace, and still public',
     unmarked: 'Still public. Its mark is gone from your notes.',
   },
+}
+
+/** Over a node in Network's By me that everyone can view: how its readers stand. */
+export const BY_ME_LINE: Record<'in-step' | 'unknown' | 'changed' | 'unmarked', string> = {
+  'in-step': 'Everyone can view · Readers have your latest version',
+  unknown: CAN_VIEW,
+  // Its row says Release changes….
+  changed: CAN_VIEW,
+  unmarked: 'Still public. Its mark is gone from your notes.',
 }
 
 export const REMOVE = {

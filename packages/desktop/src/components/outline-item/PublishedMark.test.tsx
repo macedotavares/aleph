@@ -5,6 +5,7 @@ import { refreshPublished } from '../../services/published-data-service.js'
 import { onPublishOpen, type PublishOpen } from '../../lib/publish-open.js'
 import { MARK } from '../../lib/published-words.js'
 import { PublishedMark, usePublishedPresence, type MarkFact } from './PublishedMark.js'
+import { ReleaseWords } from './ReleaseWords.js'
 
 // The published mark (docs/plans/n4-publish.md, 4.12 and step 13): how a row
 // holds it as its node's fact comes and goes, which fade each change plays,
@@ -154,5 +155,21 @@ describe('PublishedMark', () => {
     animationEnds(mark)
     stop()
     expect(left).toHaveBeenCalled()
+  })
+})
+
+describe('Release changes… after a row’s text', () => {
+  it('stands only while readers are behind, and a press opens the Share window', async () => {
+    await viewWith([])
+    const { container } = render(<ReleaseWords blockId={NODE} domain={DOMAIN} />)
+    expect(container.textContent).toBe('')
+    await viewWith([NODE])
+    const heard: PublishOpen[] = []
+    const stop = onPublishOpen((open) => heard.push(open))
+    fireEvent.click(screen.getByRole('button', { name: 'Release changes…' }))
+    stop()
+    expect(heard).toEqual([{ blockId: NODE, at: 'share', domain: DOMAIN }])
+    await viewWith([])
+    expect(container.textContent).toBe('')
   })
 })

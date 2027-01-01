@@ -186,6 +186,11 @@ export function placementEntries(ctx: Ctx, placementIds: readonly string[]): Ref
   return referenceEntries(ctx, entryRows(ctx, placementIds))
 }
 
+/** Entries for the nodes of `ids`, each at its own place, in their order; one in no place has none. */
+export function nodeEntries(ctx: Ctx, ids: readonly string[]): ReferenceEntry[] {
+  return placementEntries(ctx, canonicalPlaces(ctx, ids).places)
+}
+
 /** Windows of a list held as its entries' places, in order: their rows built for the windows alone. */
 export function placesWindows(ctx: Ctx, places: readonly string[], windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
   return windows.map(([start, count]) => {
