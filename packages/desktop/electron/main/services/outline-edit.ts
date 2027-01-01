@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type FieldOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type SetFieldReceipt, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, type Unwrapped, now } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type FieldOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type SetFieldReceipt, type TaskOp, type TakenOut, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, type Unwrapped, now } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, setBlockNote } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
@@ -378,8 +378,11 @@ function applyReify(ctx: Ctx, op: ReifyOp): void {
   }
 }
 
-/** The move; the wrapper it left empty and turned back into its node's clone, which its undo makes again. */
-function applyMove(ctx: Ctx, op: MoveOp, kept: KeptWrappers): Unwrapped | null {
+/**
+ * The move; the wrapper it left empty and turned back into its node's clone, which its undo makes again, or what it
+ * changed where it took the row out of a shared node (docs/plans/moved-out-row.md).
+ */
+function applyMove(ctx: Ctx, op: MoveOp, kept: KeptWrappers): Unwrapped | TakenOut | null {
   const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
@@ -389,13 +392,14 @@ function applyMove(ctx: Ctx, op: MoveOp, kept: KeptWrappers): Unwrapped | null {
   // An undo's move back takes away what the move filled (./field-from-parent.ts).
   if (op.unfill !== undefined) unfillOnMove(ctx, op.blockId, op.unfill)
   const keep = kept === 'all' || (op.from.parentId !== null && kept.has(op.from.parentId))
-  const placed = movePlacement(ctx, op.placementId, op.to.parentId, op.to.position, false, false, keep ? 'keep' : undefined)
+  const placed = movePlacement(ctx, op.placementId, op.to.parentId, op.to.position, false, false, keep ? 'keep' : undefined, op.takeBack)
   if (placed.parentId !== op.to.parentId || placed.position !== op.to.position) {
     throw AppError.invalidInput(`The row went somewhere else than the edit put it: ${op.placementId}`)
   }
   // A gesture's move under a new parent fills the row's fields switched on
   // to fill from the row above; the window's lists take them with the
   // change set (your answer of 2026-11-16).
-  if (op.fill !== undefined && op.to.parentId !== op.from.parentId) fillOnMove(ctx, op.blockId, op.to.parentId, op.fill)
-  return placed.unwrapped ?? null
+  // The row at its place now: a take-out gave it a new id, and a take-back its old one.
+  if (op.fill !== undefined && op.to.parentId !== op.from.parentId) fillOnMove(ctx, placed.blockId, op.to.parentId, op.fill)
+  return placed.takenOut ?? placed.unwrapped ?? null
 }

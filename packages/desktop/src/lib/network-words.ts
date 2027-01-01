@@ -178,6 +178,27 @@ export function rolesChanged(changed: ReadonlyArray<{ name: string; role: Member
 /** The toast once people have the node, and the hover of a shared node's bullet. */
 export const sharedWith = (names: readonly string[]): string => `Shared with ${namesInWords(names)}`
 
+/** A node inside another by its name in a list, one with none among them. */
+const insideNames = (titles: readonly string[]): string => namesInWords(titles.map((title) => (title === '' ? 'an unnamed node' : title)))
+
+/**
+ * The nodes inside a shared one, by title, that the people in it see as "private node". `names` are the people who
+ * have none of them; null where they differ in which ones they have.
+ */
+export function insideLine(titles: readonly string[], names: readonly string[] | null): string {
+  const one = titles.length === 1
+  const nodes = one ? '1 node inside isn’t' : `${titles.length.toLocaleString('en')} nodes inside aren’t`
+  const sees = names === null ? 'Anyone without one of them sees' : 'They see'
+  return `${nodes} shared with ${names === null ? 'everyone here' : namesInWords(names)}: ${insideNames(titles)}. ${sees} “private node” in ${one || names === null ? 'its' : 'their'} place.`
+}
+
+/** The switch that shares them too: `count` of the `all` the line names are this person's to share. */
+export const shareInsideLabel = (count: number, all: number): string =>
+  count < all ? 'Share the ones that are yours too' : count === 1 ? 'Share it with them too' : 'Share them too'
+
+/** The toast once the window shared the nodes inside alone. */
+export const insideShared = (titles: readonly string[], names: readonly string[]): string => `Shared ${insideNames(titles)} with ${namesInWords(names)}`
+
 /** An answer to a request, or an unblock, that didn't go through. */
 export const answerFailure = (reason: NetworkFailure): string => (reason === 'failed' ? 'That didn’t work. Try again.' : networkFailure(reason))
 

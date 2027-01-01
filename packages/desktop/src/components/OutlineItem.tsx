@@ -874,6 +874,8 @@ function OutlineItemRow(props: OutlineItemProps) {
               {hasChildren && !collapsed && (
                 <LaidOutChildren nodeId={item.block.id} document={childDocument} layout={childListLayout} tabs={tabs}>
                   <ChildEntries
+                    parentId={item.block.id}
+                    ancestorIds={ancestorIds}
                     entries={entries}
                     children={children}
                     listedChildren={listedChildren}

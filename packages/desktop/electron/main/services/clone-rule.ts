@@ -4,6 +4,11 @@
 // (`finishRows`), a row no list brought (`isClonePlacement`), a value's cell
 // (`getPlaceCount`), the Library's filing (`library-filing.ts`), the kept
 // counts search reads (`kept-counts.ts`) and the phone's snapshot.
+//
+// Two counts. `batchPlaceCounts` takes every place, and whatever keeps or
+// trashes a node by its places asks it. `shownPlaceCounts` is what a person
+// sees: it leaves out the places inside a node someone else shared while
+// their outline doesn't hold that node (`./shared-placed.ts`).
 
 import type { Database } from 'better-sqlite3'
 import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, present } from '@aleph/shared'
@@ -11,6 +16,7 @@ import { rawAll } from './sql-rows.js'
 import { notCode } from './code-blocks.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import { keptPlaces } from './kept-counts.js'
+import { leavesOut, unplacedRows } from './shared-placed.js'
 
 /**
  * A stand-in, as a SQL condition on the block aliased `alias` (the source of
@@ -40,7 +46,7 @@ export const linkOnlyRow = (alias: string): string =>
  * are.
  */
 export function cloneRule(parentId: string | null, isReference: boolean, counted: PlaceCount | undefined): boolean {
-  if (counted === undefined || parentId === LIBRARY_BLOCK_ID || counted.places < 2) return false
+  if (counted === undefined || parentId === LIBRARY_BLOCK_ID || placesAt(counted, parentId) < 2) return false
   return !counted.apart || isReference
 }
 
@@ -55,7 +61,17 @@ export interface PlaceCount {
   places: number
   filed: boolean
   apart: boolean
+  /** The places `shownPlaceCounts` left out of `places`, where it left any: how many, and the rows they stand under. */
+  unseen?: { places: number; under: ReadonlySet<string> }
 }
+
+/**
+ * The places the node's row under `parentId` shows. A row that is itself one
+ * of the places left out is read on its own node's page, which reads as any
+ * page does: it counts every place, as that page's References do.
+ */
+export const placesAt = (counted: PlaceCount, parentId: string | null): number =>
+  parentId !== null && counted.unseen?.under.has(parentId) === true ? counted.places + counted.unseen.places : counted.places
 
 /**
  * Each block's places outside the Library, and whether it is filed there
@@ -69,12 +85,44 @@ export interface PlaceCount {
  * older rule.
  */
 export function batchPlaceCounts(ctx: { db: Database }, blockIds: readonly string[]): Map<string, PlaceCount> {
+  return everyPlace(ctx, blockIds).counts
+}
+
+/**
+ * `batchPlaceCounts` as a person sees it: less the places inside a node
+ * someone else shared that their outline holds nowhere, which are in no file
+ * of theirs (macedotavares/aleph-backlog#2330). For what a row draws, and
+ * never for a guard: a node's last place is judged by every place. Where
+ * nothing stands under the Shared node it runs no statement more.
+ */
+export function shownPlaceCounts(ctx: { db: Database }, blockIds: readonly string[]): Map<string, PlaceCount> {
+  const { counts, underShared } = everyPlace(ctx, blockIds)
+  const rows = underShared ? unplacedRows(ctx.db) : null
+  if (rows === null || rows.size === 0) return counts
+  const theirs = JSON.stringify([...rows.keys()])
+  const asked = JSON.stringify([...counts].filter(([, c]) => c.places > 0).map(([id]) => id))
+  const left = new Map<string, string[]>()
+  for (const [target, row] of rawAll(ctx.db, PLACES_INSIDE_SQL, theirs, asked, theirs, asked, theirs, asked) as Array<[string, string]>) {
+    if (!leavesOut(rows, row, target)) continue
+    const held = left.get(target)
+    if (held === undefined) left.set(target, [row])
+    else held.push(row)
+  }
+  for (const [target, under] of left) {
+    const counted = present(counts.get(target))
+    counts.set(target, { ...counted, places: counted.places - under.length, unseen: { places: under.length, under: new Set(under) } })
+  }
+  return counts
+}
+
+/** `batchPlaceCounts`, with whether anything stands under the Shared node (`keptPlaces`). */
+function everyPlace(ctx: { db: Database }, blockIds: readonly string[]): { counts: Map<string, PlaceCount>; underShared: boolean } {
   const out = new Map<string, PlaceCount>()
-  if (blockIds.length === 0) return out
+  if (blockIds.length === 0) return { counts: out, underShared: false }
   // A block listed twice (a mention with two placements) is counted once,
   // and each has a count, none at first.
   const ids = [...new Set(blockIds)]
-  const kept = keptPlaces(ctx.db, ids)
+  const { kept, underShared } = keptPlaces(ctx.db, ids)
   for (const id of ids) {
     const k = kept.get(id)
     out.set(id, { places: k?.places ?? 0, filed: k?.filed ?? false, apart: false })
@@ -95,7 +143,7 @@ export function batchPlaceCounts(ctx: { db: Database }, blockIds: readonly strin
     for (const id of rawAll(ctx.db, APART_SQL, JSON.stringify(twice)).map((r) => r[0] as string)) present(out.get(id)).apart = true
     for (const id of twice) if (ANCHOR_BLOCK_IDS.has(id)) present(out.get(id)).apart = true
   }
-  return out
+  return { counts: out, underShared }
 }
 
 /** Of the ids bound as a JSON array, the blocks with homes of their own (`PlaceCount.apart`). */
@@ -125,3 +173,29 @@ const STAND_IN_PLACES_SQL = `
      AND b.id != l.target
      AND ${linkOnlyRow('b')}
    GROUP BY l.target, b.id`
+
+/**
+ * Each place, as `block_places` counts them, that one of the rows bound
+ * first gives one of the nodes bound second, the pair bound once for each
+ * kind of place, with the row it stands under or whose field holds it: the
+ * node's own rows, the stand-ins naming it, and the fields that hold it.
+ * Walked from the rows, so a node many links name costs no more: each `+`
+ * keeps SQLite from seeking every pair of a row and a node, a million of
+ * them for a list of 1,000 rows beside a node of 1,000.
+ */
+const PLACES_INSIDE_SQL = `
+  SELECT p.block_id, p.parent_id FROM placements p
+   WHERE p.parent_id IN (SELECT value FROM json_each(?)) AND +p.block_id IN (SELECT value FROM json_each(?))
+     AND p.parent_id NOT IN (SELECT block_id FROM trash)
+  UNION ALL
+  SELECT l.target, p.parent_id FROM placements p
+   CROSS JOIN block_links l ON l.source_id = p.block_id
+   CROSS JOIN blocks b ON b.id = l.source_id
+   WHERE p.parent_id IN (SELECT value FROM json_each(?)) AND +l.target IN (SELECT value FROM json_each(?))
+     AND p.parent_id NOT IN (SELECT block_id FROM trash)
+     AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
+     AND b.id != l.target AND ${linkOnlyRow('b')}
+  UNION ALL
+  SELECT v.ref_block_id, bp.block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
+   WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND +v.ref_block_id IN (SELECT value FROM json_each(?))
+     AND bp.block_id NOT IN (SELECT block_id FROM trash)`

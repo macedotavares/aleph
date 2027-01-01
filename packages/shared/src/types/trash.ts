@@ -49,13 +49,6 @@ export interface TrashValueFrom {
   key: string | null
 }
 
-/** What the Trash's Restore did: a tag's join, the links it put back, and the row and field a value's entry came from. */
-export interface RestoredFromTrash {
-  joinedInto: string | null
-  relinked: RelinkedFromTrash | null
-  from: TrashValueFrom | null
-}
-
 /** What an undo of the Trash's Restore puts back. */
 export interface TrashRestoreUndo {
   blockId: string

@@ -4,7 +4,7 @@
 // everywhere made plain, and names the row and field a value's entry left.
 // And an undo's values taken away with the nodes made for them, for good.
 
-import type { RestoredFromTrash, TrashRestoreUndo } from '@aleph/shared'
+import type { RestoredFromTrash, TakenOut, TrashRestoreUndo } from '@aleph/shared'
 import { invoke } from './ipc.js'
 
 /** Restore from the Trash view: the block back, and the links its record names put back where they read as the delete left them. */
@@ -12,9 +12,12 @@ export async function restoreFromTrash(blockId: string): Promise<RestoredFromTra
   return invoke<RestoredFromTrash>('restore_from_trash', { blockId })
 }
 
-/** The undo of `restoreFromTrash`: the links it put back plain again, the block in the Trash, its records with it. */
-export async function unrestoreFromTrash(undo: TrashRestoreUndo): Promise<void> {
-  return invoke<undefined>('unrestore_from_trash', { ...undo })
+/**
+ * The undo of `restoreFromTrash`: the links it put back plain again, the block in the Trash, its records with it. With
+ * `takeBack`, the rows the Restore gave ids of its own take the old ones back first (docs/plans/moved-out-row.md).
+ */
+export async function unrestoreFromTrash(undo: TrashRestoreUndo, takeBack?: TakenOut): Promise<void> {
+  return invoke<undefined>('unrestore_from_trash', { ...undo, ...(takeBack ? { takeBack } : {}) })
 }
 
 /** The undo of values a write made on its own (a tag's defaults, a field's default filled in): each goes, with the node made for it (backlog #1857). */

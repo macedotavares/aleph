@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { acceleratorOf, captureDay, isPhoneCapture, newCaptureDraft, QUICK_CAPTURE_KEYS } from './capture.js'
+import { formatInviteLink } from '../shared-node-link.js'
+import { acceleratorOf, captureDay, draftToSave, isPhoneCapture, newCaptureDraft, QUICK_CAPTURE_KEYS } from './capture.js'
 
 const ID = 'c0000000-0000-4000-a000-000000000001'
 const capture = (patch: Record<string, unknown> = {}) => ({
@@ -40,6 +41,24 @@ describe('isPhoneCapture', () => {
     for (const day of ['2026-02-30', '2026-13-01', '20-10-2026', '2026-10-20 ', '2026-10-20T09:00', '2026-10-20/2026-10-21', 20261020]) {
       expect(isPhoneCapture(capture({ day }))).toBe(false)
     }
+  })
+})
+
+// backlog #2430: an invitation carries what joins its node, so the draft's file never holds one.
+describe('draftToSave', () => {
+  const LINK = formatInviteLink({ relay: 'wss://relay.example/v1/relay', node: 'ab'.repeat(32), invite: 'cd'.repeat(16), secret: 'ef'.repeat(32) })
+  const TAG = LINK.replace(/[^\p{L}\p{N}]+/gu, '_')
+  const draft = { ...newCaptureDraft('00000000-0000-4000-8000-000000000001', 1), content: 'Call Ana', note: 'on Friday', tags: ['garden'] }
+
+  it('leaves an invitation link out of the text, the note and the tags, and keeps the rest', () => {
+    const held = { ...draft, content: `Call Ana ${LINK}, then ${LINK}`, note: `from [[${LINK}][Ana]]`, tags: ['garden', TAG] }
+    const saved = draftToSave(held)
+    expect(saved).toEqual({ ...draft, content: 'Call Ana , then ', note: 'from [[][Ana]]' })
+    expect(JSON.stringify(saved)).not.toContain('ef'.repeat(32))
+  })
+
+  it('keeps a draft with no invitation as it is', () => {
+    expect(draftToSave(draft)).toEqual(draft)
   })
 })
 

@@ -492,7 +492,7 @@ describe('the person’s own labels of a row a member renames as they type (#242
     })
   })
 
-  it('follow at once from the text another path writes before the rest, and no row of a shared node moves', async () => {
+  it('follow at once from the text another path writes before the rest, the mention in a row of the node with them', async () => {
     await run(async (s) => {
       updateBlock(s.ctx, NOTES, `Notes ${link('Trip plan')}`, null)
       const ferry = `Book the ferry for ${link('Trip plan')}`
@@ -501,8 +501,9 @@ describe('the person’s own labels of a row a member renames as they type (#242
       // The person writes the row's text herself, by another path, before it rests.
       updateBlock(s.ctx, TRIP, 'Trip plan, May', null)
       expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan, May')}`)
-      // The row of the node names it by the name before the typing, which her write never read: it stays.
-      expect(s.text(FERRY)).toBe(ferry)
+      // The row of the node names it by the name before the typing, and follows to the name she wrote: the document
+      // holds its mention as the node's id alone, labelled on each computer (#2420).
+      expect(s.text(FERRY)).toBe(`Book the ferry for ${link('Trip plan, May')}`)
       // The rest then finds nothing waiting, and tells the windows nothing.
       s.ran.length = 0
       await rested(s)

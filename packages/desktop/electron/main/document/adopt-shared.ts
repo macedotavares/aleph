@@ -168,7 +168,9 @@ export function ownRowsListed(db: Database, reader: DocumentReader, entries: rea
 /**
  * A take's stays and marks named in the first part of a landing in parts (`document.ts`, `applyPart`): the applier
  * moves a node's home before any part reads a record of its rows, which the take leaves out of the document. How many
- * it named.
+ * it named. The rows the person moved out of a node (`shared_taken_out`) land in their turn: a row the node's document
+ * drops before its mark lands goes to the Trash, and the settle after the landing takes it out for good
+ * (`../sharing/endings.ts`, `dropTakenOut`), as `shared-taken-out.test.ts` holds for a mark that comes late.
  */
 export function roomsFirst(settings: ReadonlyMap<string, ReadonlySet<string>>, into: Map<string, Set<string>>): number {
   let named = 0

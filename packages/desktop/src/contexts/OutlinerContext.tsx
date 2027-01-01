@@ -5,6 +5,7 @@ import { placeCaretOnLine } from '../lib/caret-lines.js'
 import { ROW_FOCUSABLE, RowsModel } from '../lib/visible-rows.js'
 import { RowPins } from '../lib/row-pins.js'
 import { present } from '@aleph/shared'
+import { ROW_RENAMED_EVENT, type RowRenamed } from '../services/taken-out-rows.js'
 
 /**
  * Raised on the outline's container when focus is asked for a block no
@@ -289,6 +290,21 @@ export function OutlinerProvider({
       pendingFocusCol.current = null
     }
   }, [])
+
+  // The row the caret is in took ids of its own as it left a shared node
+  // (docs/plans/moved-out-row.md, `taken-out-rows.ts`): the new row mounts in
+  // its place, and the caret goes into it at the offset it had. An outline
+  // that doesn't show the row leaves it be.
+  useEffect(() => {
+    const renamed = (e: Event) => {
+      const { from, to, col } = (e as CustomEvent<RowRenamed>).detail
+      if (!focusMap.current.has(from)) return
+      settleMove(from)
+      requestFocus(to, col ?? undefined)
+    }
+    window.addEventListener(ROW_RENAMED_EVENT, renamed)
+    return () => { window.removeEventListener(ROW_RENAMED_EVENT, renamed) }
+  }, [requestFocus, settleMove])
 
   const blurSuppressDepth = useRef(0)
 

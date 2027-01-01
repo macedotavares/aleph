@@ -41,6 +41,7 @@ import { statement } from '../db/statements.js'
 import { SerializeModel, globalsChanged, readGlobals, type FileScope, type Globals } from './serialize-data.js'
 import { TextParts, type OrgText } from './text-parts.js'
 import { IndexWalk } from './index-walk.js'
+import { childLists } from './private-reads.js'
 import { RowPlans, type RowsView } from './row-plans.js'
 import { LIBRARY_FILE, MONTH_FILE, YEAR_FILE, endsHome, minRowLevel, rendersByPages, sharedFileOf, sharedIdOf } from './file-kinds.js'
 
@@ -659,7 +660,6 @@ class FileScopeWalk extends IndexWalk {
    * those through a file's request alone, so nothing is read ahead into them.
    */
   private readonly filesUnder = new Set<string>([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, SHARED_BLOCK_ID])
-  private readonly listsOf: Statement
   private readonly valuesOf: Statement
   private readonly rowsOf: Statement
   /**
@@ -675,11 +675,6 @@ class FileScopeWalk extends IndexWalk {
 
   constructor(db: Database) {
     super(db)
-    this.listsOf = statement(
-      db,
-      'SELECT parent_id AS parent, block_id AS child FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
-        'AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY parent_id, position, rowid',
-    )
     this.valuesOf = statement(
       db,
       'SELECT DISTINCT bp.block_id AS holder, v.ref_block_id AS ref FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
@@ -713,7 +708,7 @@ class FileScopeWalk extends IndexWalk {
       this.valuesHeld.set(b, [])
     }
     const unplanned = plans.size === 0 ? json : JSON.stringify(batch.filter(b => !plans.has(b)))
-    for (const r of this.listsOf.all(unplanned) as Array<{ parent: string; child: string }>) present(this.lists.get(r.parent)).push(r.child)
+    for (const r of childLists(this.db, 'IN (SELECT value FROM json_each(@parents))', this.reads.privates().size > 0).all({ parents: unplanned }) as Array<{ parent: string; child: string }>) present(this.lists.get(r.parent)).push(r.child)
     for (const r of this.valuesOf.all(json) as Array<{ holder: string; ref: string }>) present(this.valuesHeld.get(r.holder)).push(r.ref)
     for (const b of this.rowsOf.all(json) as string[]) this.rows.add(b)
     this.readNextLevel(deep, batch.slice(deep.length), plans)
@@ -785,7 +780,7 @@ class FileScopeWalk extends IndexWalk {
     const empty: string[] = []
     this.held = held
     this.strays = false
-    this.plans = rows === undefined ? null : new RowPlans(this.db, rows)
+    this.plans = rows === undefined ? null : new RowPlans(this.db, rows, this.reads.privates().size > 0)
     const plans = this.plans
     try {
       for (const path of paths) {
@@ -907,7 +902,7 @@ class FileScopeWalk extends IndexWalk {
         this.pages.set(path, month)
         pages = month
       }
-      pages = pages.filter(id => this.written({ parent_id: LIBRARY_BLOCK_ID, block_id: id })) // a node someone else shared has no place in the Library (`writtenPlace`)
+      pages = pages.filter(id => this.reads.written({ parent_id: LIBRARY_BLOCK_ID, block_id: id })) // a node someone else shared has no place in the Library (`writtenPlace`)
       const open = pages.filter(id => !this.held(id, LIBRARY_BLOCK_ID))
       this.readPlaces(open)
       for (const id of open) if (!this.elsewhere(id, LIBRARY_BLOCK_ID)) this.ahead.add(id)

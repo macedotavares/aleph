@@ -29,6 +29,7 @@ import { SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { restTriggers } from '../db/triggers.js'
 import { linkOnlyRow } from './clone-rule.js'
+import { UNDER_SHARED_SQL } from './shared-placed.js'
 
 /** A row of the log: what a write did, by the triggers' kinds. */
 interface Change {
@@ -432,22 +433,31 @@ function settlePlaces(db: Database, changes: readonly Change[]): void {
  */
 const HEAVY_VALUES = 1_000
 
+/** A last row with no block, where something stands under the Shared node. */
+const SHARED_ROW = `UNION ALL SELECT NULL, 0, 0 WHERE ${UNDER_SHARED_SQL}`
+
 /**
  * Each id's places and whether the Library files it, as the clone rule counts
  * them, read from `block_places`, settled first. An id with no row (neither
- * placed nor named by a value) is absent.
+ * placed nor named by a value) is absent. `underShared` says whether anything
+ * stands under the Shared node (`UNDER_SHARED_SQL`), learnt from the same
+ * statement, for the count a row shows (`shownPlaceCounts`).
  */
-export function keptPlaces(db: Database, ids: readonly string[]): Map<string, { places: number; filed: boolean }> {
-  const out = new Map<string, { places: number; filed: boolean }>()
-  if (ids.length === 0) return out
+export function keptPlaces(db: Database, ids: readonly string[]): { kept: Map<string, { places: number; filed: boolean }>; underShared: boolean } {
+  const kept = new Map<string, { places: number; filed: boolean }>()
+  let underShared = false
+  if (ids.length === 0) return { kept, underShared }
   const among = list(ids)
   // While a load rests the log's triggers, the table waits for its fill:
   // the same count, made from the tables for these ids. A load rests them
   // inside its transaction, so one that failed has them back.
   if (resting.has(db) && !db.inTransaction) resting.delete(db)
   const rows = resting.has(db)
-    ? statement(db, placesSql(true, 'join', false), { raw: true }).all(among, among, among)
-    : (settleCounts(db), statement(db, `SELECT block_id, places, filed FROM block_places WHERE block_id ${IN}`, { raw: true }).all(among))
-  for (const [id, places, filed] of rows as Array<[string, number, number]>) out.set(id, { places, filed: filed === 1 })
-  return out
+    ? statement(db, `${placesSql(true, 'join', false)} ${SHARED_ROW}`, { raw: true }).all(among, among, among)
+    : (settleCounts(db), statement(db, `SELECT block_id, places, filed FROM block_places WHERE block_id ${IN} ${SHARED_ROW}`, { raw: true }).all(among))
+  for (const [id, places, filed] of rows as Array<[string | null, number, number]>) {
+    if (id === null) underShared = true
+    else kept.set(id, { places, filed: filed === 1 })
+  }
+  return { kept, underShared }
 }

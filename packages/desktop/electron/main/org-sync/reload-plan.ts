@@ -284,7 +284,7 @@ export function* planReloadSteps(
   // its neighbours: a row added to a long list writes one place. A list the
   // index holds otherwise than the text is written whole. A file a list
   // needs is asked for here, so no write is rolled back for it.
-  const listWrites: Array<{ parent: string; middle: Array<{ id: string; block: string }>; at: Map<number, string> }> = []
+  const listWrites: Array<{ parent: string; middle: Array<{ id: string; block: string }>; at: Map<number, string>; whole: boolean }> = []
   /** Pages of a list that spans files, left out of a file read in part, that the index holds between a list write's two neighbours: asked by heading. */
   const runAsks = new Map<string, Set<string>>()
   /** Blocks placed again: a list's middle, before and after. */
@@ -380,7 +380,7 @@ export function* planReloadSteps(
         at.set(slot, between === null ? indexToKey(slot) : present(between[slot - start]))
         placed.add(present(is[slot]).block)
       }
-      listWrites.push({ parent, middle, at })
+      listWrites.push({ parent, middle, at, whole: between === null })
     }
   }
 
@@ -587,8 +587,11 @@ export function* planReloadSteps(
     const kept = new Map<string, string>()
     const keys = new Map<string, Map<number, string>>()
     const dropPlace = statement(db, 'DELETE FROM placements WHERE id = ?')
+    const dropPrivates = statement(db, 'DELETE FROM private_places WHERE parent_id = ?')
     for (const list of listWrites) {
       let left = 0
+      // A list written whole reads its lines to nodes the folder lacks anew too (./private-lines.ts). One written in part has none among the rows it writes.
+      if (list.whole) dropPrivates.run(list.parent)
       for (const r of list.middle) {
         kept.set(`${r.block} ${list.parent}`, r.id)
         dropPlace.run(r.id)

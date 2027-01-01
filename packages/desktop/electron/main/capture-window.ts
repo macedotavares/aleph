@@ -20,6 +20,7 @@ import {
   acceleratorOf,
   CAPTURE_BOX_WIDTH,
   CAPTURE_SHADOW_ROOM,
+  draftToSave,
   isBlankDraft,
   isCaptureDraft,
   QUICK_CAPTURE_ACTION,
@@ -45,6 +46,8 @@ export interface QuickCaptureDeps {
   load: (win: BrowserWindow, hash: string) => void
   /** No window is ever shown (`ALEPH_BACKGROUND`). */
   background: boolean
+  /** An invitation link pasted here (#2414): the main window's Join window opens with it. False where none takes it. */
+  openInvitation: (link: string) => boolean
 }
 
 let deps: QuickCaptureDeps | null = null
@@ -247,12 +250,13 @@ function readDraft(): CaptureDraft | null {
   }
 }
 
-/** Keep the draft; a blank one, or none (landed, thrown away), removes the file. */
+/** Keep the draft, any invitation link left out of it; a blank one, or none (landed, thrown away), removes the file. */
 function writeDraft(draft: unknown): void {
   const file = deps?.draftFile() ?? null
   if (file === null) return
   try {
-    if (isCaptureDraft(draft) && !isBlankDraft(draft)) writeFileSync(file, `${JSON.stringify(draft)}\n`, 'utf8')
+    const saved = isCaptureDraft(draft) ? draftToSave(draft) : null
+    if (saved !== null && !isBlankDraft(saved)) writeFileSync(file, `${JSON.stringify(saved)}\n`, 'utf8')
     else rmSync(file, { force: true })
   } catch (err) {
     console.error('[capture] the draft was not saved', err)
@@ -290,5 +294,11 @@ export function installQuickCapture(d: QuickCaptureDeps): void {
     if (!isCaptureWindow(w) || w === null) return
     w.setIgnoreMouseEvents(through === true, { forward: true })
   })
+  // This window draws no Join window, so a link pasted in it goes on to the main
+  // window (#2414). It is a secret: nothing here keeps or logs it. The main
+  // window coming forward takes the keys, which puts this one away.
+  handleFromApp('aleph:capture_join', (event, link: unknown) =>
+    isCaptureWindow(BrowserWindow.fromWebContents(event.sender)) && typeof link === 'string' && d.openInvitation(link),
+  )
   handleFromApp('aleph:capture_key_status', () => status)
 }

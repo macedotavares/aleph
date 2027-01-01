@@ -15,7 +15,7 @@
 // again. An undo's move back fills nothing.
 
 import { createHash } from 'node:crypto'
-import { newBlockId, picksNodes, readValuesMode, type MoveFill, type MovedPlacement, type PrimitiveType, present, now as clockNow } from '@aleph/shared'
+import { newBlockId, picksNodes, readValuesMode, type MoveFill, type MovedPlacement, type PrimitiveType, type TakenOut, present, now as clockNow } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -24,6 +24,7 @@ import { takeValueBack } from './value-removal.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { fieldRowId } from './tag-fields.js'
 import { movePlacement } from './placement-edits.js'
+import { withoutShared } from './shared-guard.js'
 import { stripOrgLinks } from './org-links.js'
 
 const PLUCK = { pluck: true }
@@ -56,11 +57,14 @@ export function fillFromParent(ctx: Ctx, blockId: string, tag: string): string[]
  * A row a gesture put under `parentId`: each empty field its tags bring
  * that is switched on takes that parent's values, or the parent itself when
  * it is a value the field takes, the values' ids made from `token`. The ids
- * written.
+ * written. A row of a shared node takes none: its tags don't travel in the
+ * node until step 1c, so they give its rows nothing, and the move goes
+ * through (docs/plans/network.md, rule 35; backlog #2424).
  */
 export function fillOnMove(ctx: Ctx, blockId: string, parentId: string | null, token: string): string[] {
   const { db } = ctx
   if (parentId === null || parentId === LIBRARY_BLOCK_ID || parentId === FAVORITES_BLOCK_ID) return []
+  if (withoutShared(db, [blockId]).length === 0) return []
   if (statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', PLUCK).get(parentId) !== undefined) return []
   const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', PLUCK).all(blockId) as string[]
   if (tags.length === 0) return []
@@ -101,6 +105,8 @@ export function unfillOnMove(ctx: Ctx, blockId: string, token: string): void {
  * `unfill` on an undo's move back. A move within one parent fills nothing.
  * `asRecorded`: an undo's or a redo's, which turns no wrapper it empties
  * back into a clone, as its step holds that as a step of its own.
+ * `takeBack`: an undo's move back of a row a take-out gave new ids
+ * (`movePlacement`).
  */
 export function moveFilling(
   ctx: Ctx,
@@ -111,15 +117,17 @@ export function moveFilling(
   restoringLibrary: boolean,
   fill: MoveFill,
   asRecorded = false,
+  takeBack?: TakenOut,
 ): MovedPlacement {
   return ctx.db.transaction((): MovedPlacement => {
     const before = statement(ctx.db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
       | { block_id: string; parent_id: string | null }
       | undefined
     if (before !== undefined && fill.unfill !== undefined) unfillOnMove(ctx, before.block_id, fill.unfill)
-    const placed = movePlacement(ctx, placementId, parentId, position, undoingPromotion, restoringLibrary, asRecorded ? 'keep' : undefined)
+    const placed = movePlacement(ctx, placementId, parentId, position, undoingPromotion, restoringLibrary, asRecorded ? 'keep' : undefined, takeBack)
+    // The row at its place now: a take-out gave it a new id.
     if (before !== undefined && fill.fill !== undefined && placed.parentId !== before.parent_id) {
-      fillOnMove(ctx, before.block_id, placed.parentId, fill.fill)
+      fillOnMove(ctx, placed.blockId, placed.parentId, fill.fill)
     }
     return placed
   })()

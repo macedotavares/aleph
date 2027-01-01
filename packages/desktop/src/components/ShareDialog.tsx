@@ -28,6 +28,7 @@ import { Select } from './buttons/Select.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareAddPerson } from './ShareAddPerson.js'
+import { ShareInside } from './ShareInside.js'
 import { SharingField } from './SharingField.js'
 
 /** What someone may do in the node, for its owner to choose. */
@@ -110,6 +111,7 @@ function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
       )}
       {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} onDone={share.shareAll} />}
       <SharePeople share={share} nodeId={nodeId} />
+      <ShareInside inside={share.inside} disabled={share.addDisabled} />
       {share.line !== null && (
         <p key={share.line} className="share-line" role="status">
           {share.line}
