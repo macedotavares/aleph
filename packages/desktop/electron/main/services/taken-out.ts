@@ -131,9 +131,10 @@ function nodeRowsUnder(db: Database, node: string, root: string): string[] {
 /**
  * The rows in the Trash whose first place is under one of `rows`, with the rows held under them and the nodes their
  * fields held, leaving out one filed in the Library: they went to the Trash from where `rows` stand, as the shared
- * rows read them (`sharedRows`). None of `rows` is in the answer.
+ * rows read them (`sharedRows`). None of `rows` is in the answer. The kept copy reads it too, for the rows sent to the
+ * Trash from the node that ends (`kept-copy.ts`).
  */
-function trashedUnder(db: Database, rows: readonly string[]): string[] {
+export function trashedUnder(db: Database, rows: readonly string[]): string[] {
   if (rows.length === 0) return []
   return statement(
     db,

@@ -11,6 +11,11 @@
 //
 // A row of another shared node is no note of the person's: what it says reaches everyone in that node, whoever wrote
 // it. So an ending leaves its list, text, fields and trails as they are, naming the node that ended (backlog #2397).
+//
+// A row the person sent to the Trash from the node is still the node's row, and every other member holds it under its
+// old id, in the node or in their Trash. So it takes a copy id with the node's rows, and a restore brings it back into
+// the copy under that id (docs/plans/moved-out-row.md, decision 15). A row in the Trash that went there from another
+// shared node stays that node's, under its own id.
 
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
@@ -19,6 +24,8 @@ import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { fileIfOrphaned, fileUnplacedRows, liveAmong, reconcileLibraryFiling } from './library-filing.js'
 import { deleteSteps, keepNamed, reIdSteps, sharedRows, type Progress } from './re-id.js'
+import { trashedUnder } from './taken-out.js'
+import { inIndex } from './taken-rows.js'
 
 /** The blocks of the shared node `node`: its own block and every row its file writes. */
 function blocksOf(db: Database, node: string): string[] {
@@ -58,28 +65,41 @@ const FROM_OUTSIDE = `CASE l.source_kind WHEN 'value' THEN EXISTS (
   ELSE l.source_id NOT ${IN_R} END`
 
 /**
- * The copy made as a large write's steps (`write-line.ts`): the shared node's rows made again under the copy's ids
- * (`idOf`, `reIdSteps` in `re-id.ts`), with the node's rows and its room taken out of the index, and the copy filed
- * in the Library when it has no place (`fileCopy`). `rows` false is for a computer whose copy's rows arrived already
- * from another computer of the person's (the plan's decision 11): it makes no row, and points what it alone still
- * holds at the copy.
+ * The copy made as a large write's steps (`write-line.ts`): the shared node's rows, and the rows the person sent to
+ * the Trash from it (`trashedUnder`), made again under the copy's ids (`idOf`, `reIdSteps` in `re-id.ts`), with the
+ * node's rows and its room taken out of the index, and the copy filed in the Library when it has no place
+ * (`fileCopy`). `rows` false is for a computer whose copy's rows arrived already from another computer of the
+ * person's (the plan's decision 11): it makes none of the node's rows, and points what it alone still holds at the
+ * copy. A row in its Trash whose copy didn't arrive is made still: the Trash can differ between two computers until
+ * their logs meet.
  *
  * Yields how many of the node's rows are done after every 500 (a row is half done once its old row went and done
- * once its copy is made). Throws, so the caller's write rolls back whole, when a row of the index still names an
- * old id after it, or when the copy holds fewer rows than the node did.
+ * once its copy is made), the rows in the Trash counted in with them. Throws, so the caller's write rolls back whole,
+ * when a row of the index still names an old id after it, or when the copy holds fewer rows than the node did.
  */
 export function* keepCopySteps(ctx: Ctx, node: string, idOf: (id: string) => string, rows: boolean): Generator<number, void, void> {
   const { db } = ctx
   const blocks = blocksOf(db, node)
-  const map = yield* reIdSteps(ctx, blocks, idOf, () => sharedRows(db, node), {
+  const others = new Set(sharedRows(db, node))
+  const trashed = trashedUnder(db, blocks).filter((id) => !others.has(id))
+  const all = [...blocks, ...trashed]
+  const steps = reIdSteps(ctx, all, idOf, () => sharedRows(db, node), {
     root: node,
-    make: rows,
+    make: rows ? true : trashed.filter((id) => !inIndex(db, idOf(id))),
     // The node's home, and the lists of other shared nodes.
-    not: (others) => new Set([SHARED_BLOCK_ID, ...others]),
-    drop: (progress) => dropSteps(db, node, blocks, progress),
+    not: (apart) => new Set([SHARED_BLOCK_ID, ...apart]),
+    drop: (progress) => dropSteps(db, node, all, progress),
     errors: { named: 'The kept copy left a row naming the shared node.', fewer: 'The kept copy holds fewer rows than the shared node.' },
   })
-  fileCopy(ctx, map.get(node) ?? node)
+  for (;;) {
+    const step = steps.next()
+    if (step.done === true) {
+      fileCopy(ctx, step.value.get(node) ?? node)
+      return
+    }
+    // Told as a share of the node's rows, the total the caller gives a long write (`rowsOf` in `../sharing/endings.ts`).
+    yield Math.floor((step.value * blocks.length) / all.length)
+  }
 }
 
 /**
@@ -103,10 +123,10 @@ export function dropSharedNode(ctx: Ctx, node: string): void {
   ctx.requestOrgSync()
 }
 
-/** The node's rows deleted with what they own and their Trash rows (`deleteSteps`), then its room. */
-function* dropSteps(db: Database, node: string, blocks: readonly string[], progress: Progress): Generator<number, void, void> {
-  keepNamed(db, JSON.stringify(blocks), JSON.stringify(sharedRows(db, node)))
-  yield* deleteSteps(db, blocks, progress)
+/** The node's rows `rows` deleted with what they own and their Trash rows (`deleteSteps`), then its room. */
+function* dropSteps(db: Database, node: string, rows: readonly string[], progress: Progress): Generator<number, void, void> {
+  keepNamed(db, JSON.stringify(rows), JSON.stringify(sharedRows(db, node)))
+  yield* deleteSteps(db, rows, progress)
   statement(db, 'DELETE FROM shared_nodes WHERE node_id = ?').run(node)
   statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(node)
 }

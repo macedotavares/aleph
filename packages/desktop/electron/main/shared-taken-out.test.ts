@@ -372,29 +372,30 @@ describe('a row moved out of a shared node on one of the person’s computers', 
     await until('Bea holds the maps in her Trash again', () => inBeasTrash(b, PACK), 30_000)
   }, 120_000)
 
-  // Step 6 of docs/plans/moved-out-row.md builds this: the kept copy gives a row sent to the Trash from the node a
-  // copy id. Until then the row keeps its old id there, so the case fails, and step 6 makes it an `it`.
-  it.fails(
-    'sent to the Trash before the node ends, restores into the copy under the same copy id on both computers',
-    async () => {
-      const { desktop, laptop, b, room } = await joinedOnBoth()
-      const id = (old: string): string => copyIdOf(room, 1, old)
-      asWindow(1, () => {
-        trashBlock(ctxOf(desktop), FERRY)
-      })
-      await until('the laptop holds the ferry in its Trash', () => inTrash(laptop, FERRY), 30_000)
-      expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
-      for (const one of [desktop, laptop]) await until('each made the copy', () => text(one, id(TRIP)) === 'Trip plan', 30_000)
-      for (const one of [desktop, laptop]) {
-        await until('the Trash holds the ferry under its copy id', () => inTrash(one, id(FERRY)), 30_000)
-        expect(namedIn(one, [FERRY])).toEqual([])
-      }
-      asWindow(1, () => restoreBlock(ctxOf(desktop), id(FERRY)))
-      for (const one of [desktop, laptop]) {
-        await until('the ferry is back under the copy', () => under(one, id(TRIP)).includes('Book the ferry'), 30_000)
-        expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
-      }
-    },
-    120_000,
-  )
+  // The kept copy gives a row sent to the Trash from the node a copy id (docs/plans/moved-out-row.md, step 6), the same
+  // on each computer, so a restore on one reaches the other under it.
+  it('sent to the Trash before the node ends, restores into the copy under the same copy id on both computers', async () => {
+    const { desktop, laptop, b, room } = await joinedOnBoth()
+    const id = (old: string): string => copyIdOf(room, 1, old)
+    asWindow(1, () => {
+      trashBlock(ctxOf(desktop), FERRY)
+    })
+    await until('the laptop holds the ferry in its Trash', () => inTrash(laptop, FERRY), 30_000)
+    expect(await b.service.network({ do: 'remove', node: TRIP, person: ana.key })).toMatchObject({ ok: true })
+    for (const one of [desktop, laptop]) await until('each made the copy', () => text(one, id(TRIP)) === 'Trip plan', 30_000)
+    for (const one of [desktop, laptop]) {
+      await until('the Trash holds the ferry under its copy id', () => inTrash(one, id(FERRY)), 30_000)
+      expect(namedIn(one, [FERRY])).toEqual([])
+    }
+    // Each computer made the copy as it heard of the ending, and wrote the ferry's Trash entry under its copy id. A
+    // restore on the desktop before the laptop's entry reaches it can lose to that entry once it arrives, so the
+    // laptop types a line after its copy, and the desktop holding that line has taken the laptop's copy too.
+    asWindow(1, () => updateBlock(ctxOf(laptop), NOTES, 'Notes for the trip, packed', null))
+    await until('the desktop took the laptop’s copy', () => text(desktop, NOTES) === 'Notes for the trip, packed', 30_000)
+    asWindow(1, () => restoreBlock(ctxOf(desktop), id(FERRY)))
+    for (const one of [desktop, laptop]) {
+      await until('the ferry is back under the copy', () => under(one, id(TRIP)).includes('Book the ferry'), 30_000)
+      expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
+    }
+  }, 120_000)
 })

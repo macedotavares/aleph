@@ -52,8 +52,11 @@ export interface Progress {
 interface ReIdParts {
   /** The block what is made is settled under (`insertTaken`). */
   root: string
-  /** False on a computer whose new rows arrived already from another computer of the person's: nothing is made. */
-  make: boolean
+  /**
+   * Which rows are made: all of them (true), none (false, on a computer whose new rows arrived already from another
+   * computer of the person's), or the rows listed, the rest having arrived.
+   */
+  make: boolean | readonly string[]
   /** The parents under which no place of a renumbered row is made again, from the blocks left as they are. */
   not: (apart: readonly string[]) => ReadonlySet<unknown>
   /** What takes the old rows out, where the caller has more to do than `deleteSteps`. */
@@ -71,9 +74,9 @@ interface ReIdParts {
  * and trails are left as they are. It is asked before the write and again for the check. Answers the new id of
  * each block of `rows`.
  *
- * Yields how many of the rows are done after every 500 (a row is half done once its old row went and done once its
- * new one is made). Throws, so the caller's write rolls back whole, when a row of the index still names an old id
- * after it, or when fewer rows came back than went.
+ * Yields how many of the rows are done after every 500 (a row made again is half done once its old row went and done
+ * once its new one is made). Throws, so the caller's write rolls back whole, when a row of the index still names an
+ * old id after it, or when fewer rows came back than it made.
  */
 export function* reIdSteps(
   ctx: Ctx,
@@ -85,7 +88,8 @@ export function* reIdSteps(
   const { db } = ctx
   const map = new Map(rows.map((id) => [id, parts.known?.get(id) ?? idOf(id)]))
   const ids = JSON.stringify(rows)
-  const taken = parts.make ? readTaken(db, parts.root, rows) : null
+  const made = parts.make === true ? rows : parts.make === false ? [] : parts.make
+  const taken = made.length > 0 ? readTaken(db, parts.root, made) : null
   const others = apart()
   // No note of the person's: the rows themselves, and the blocks the caller leaves as they are.
   const skipped = JSON.stringify([...rows, ...others])
@@ -94,7 +98,8 @@ export function* reIdSteps(
   // Every row made takes an id derived from its old one: a block's, a place's, a field's and a value's.
   const own = ownIdsOf([...(taken?.tables ?? []), ['placements', [...around.above, ...around.below]]], map, idOf)
   const rewrite = rewriterOf(new Map([...map, ...own, ...(parts.known ?? [])]))
-  const progress = { done: 0, step: parts.make ? 0.5 : 1 }
+  // A row is done once its old row went and its new one, if it is made, is there: the steps add up to one row each.
+  const progress = { done: 0, step: made.length === 0 ? 1 : rows.length / (rows.length + made.length) }
   yield* parts.drop?.(progress) ?? deleteSteps(db, rows, progress)
   if (taken !== null) yield* insertSteps(db, taken, parts.not(others), rewrite, progress)
   placeAround(db, around, rewrite)
@@ -102,7 +107,7 @@ export function* reIdSteps(
   const holds = statement(db, 'UPDATE block_property_values SET ref_block_id = ? WHERE id = ?')
   for (const [value, ref] of fields) holds.run(map.get(ref) ?? ref, value)
   ctx.requestOrgSync()
-  checkReId(db, ids, JSON.stringify(apart()), parts.make ? [...map.values()] : null, parts.errors)
+  checkReId(db, ids, JSON.stringify(apart()), made.length > 0 ? made.map((id) => map.get(id) ?? id) : null, parts.errors)
   return map
 }
 
