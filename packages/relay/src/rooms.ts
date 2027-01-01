@@ -152,13 +152,22 @@ function wrapNoteOf(doc: unknown): { epoch: number; recipient: PublicKeyHex; kin
   return wrap === undefined ? undefined : { epoch: wrap['epoch'] as number, recipient: wrap['to'] as PublicKeyHex, kind: wrap['kind'] as 'person' | 'device' }
 }
 
+/** Where a control document stands in its room's log, and whether it stood there before this put. */
+interface PutControl {
+  n: number
+  records: number
+  purpose: ControlPurpose
+  again: boolean
+}
+
 /**
  * Adds a control document to `room`'s log: a grant, a removal, an epoch, a leave, an accept or
  * a wrap that passes its check (D24 to D27), put by whom `mayPutControl` allows. A grant to someone
  * new is held to the room's members, and every document to the room's bytes. An epoch is the
- * one after the room's own. A grant answers the person's knock in the same write.
+ * one after the room's own. A grant answers the person's knock in the same write. A document the log holds already,
+ * sent again by a device whose line dropped before the answer, is answered with its own number and stored once (`again`).
  */
-export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<{ n: number; records: number; purpose: ControlPurpose }> {
+export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<PutControl> {
   const found = roomOf(ctx, room)
   if (!found.ok) return found
   const { row } = found
@@ -170,6 +179,9 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   const roster = rosterNow(ctx, row)
   const refused = mayPutControl(caller, row, roster, check)
   if (refused !== null) return refused
+  const bytes = bytesOf(doc)
+  const held = ctx.store.controlHeld(room, bytes)
+  if (held !== undefined) return { ok: true, n: held.n, records: held.records, purpose: check.purpose, again: true }
   const { limits } = ctx.config
   const subject = (doc as { subject?: PublicKeyHex }).subject
   if (check.purpose === 'member-grant' && subject !== undefined && !isMember(roster, subject) && (roster?.members.length ?? 0) >= limits.members) {
@@ -179,14 +191,13 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   if (check.purpose === 'epoch' && (doc as { epoch: number }).epoch !== (roster?.epoch ?? 0) + 1) {
     return refuse('stale-epoch', 'An epoch document starts the epoch after the room’s own.')
   }
-  const bytes = bytesOf(doc)
   if (row.bytes + bytes.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
   const { store } = ctx
   const n = store.transaction(() => {
     if (check.purpose === 'member-grant' && subject !== undefined) store.dropKnock(room, subject)
     return store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(doc))
   })
-  return { ok: true, n, records: row.records, purpose: check.purpose }
+  return { ok: true, n, records: row.records, purpose: check.purpose, again: false }
 }
 
 /** The relay's code for a record's refusal: a member's own reasons under the relay's names (`types/relay.ts`). */

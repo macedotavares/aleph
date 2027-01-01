@@ -217,9 +217,12 @@ describe('Ana stops sharing the trip plan', () => {
   it('offline: her node is hers at once, and the removals reach the room after a start in between', async () => {
     const { a, b, c } = await trio(scene)
     a.offline()
+    // The key Ana's computer wraps for a device that just joined may still wait for the relay: it goes ahead of the two removals.
+    await live(a).idle()
+    const waiting = live(a).state.pending.length
     expect(await a.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
     expect(heldAs(a)).toBeNull()
-    expect(await a.service.owed()).toBe(2)
+    expect(await a.service.owed()).toBe(waiting + 2)
     a.online()
     const a2 = await startedAgain(a)
     await until('Bea and Cai each keep a copy', () => keeps(b) && keeps(c))
