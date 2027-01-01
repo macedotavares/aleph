@@ -18,6 +18,7 @@ import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { loadTagByName } from './tag-lineage.js'
 import { assertTag } from './tag-marks.js'
+import { sharedNodeOf } from './shared-guard.js'
 import { now as clockNow } from '@aleph/shared/clock'
 
 /** A tag block's `:CHILDREN:` as the file names it, for the load. */
@@ -63,9 +64,14 @@ export function setTagChildTag(ctx: Ctx, tagId: string, childId: string | null):
   ctx.requestOrgSync()
 }
 
-/** The tags a row made under `parentId` takes: each of the parent's tags' child tag, once. */
+/**
+ * The tags a row made under `parentId` takes: each of the parent's tags' child tag, once. None inside a shared node
+ * (backlog #2409): a tag doesn't travel in one until step 1c (docs/plans/network-1-people.md), so a tag a member
+ * carries there in their files alone gives the node's new rows nothing. Every row made (`applyChildTags`) and the
+ * window's read ahead of one (`madeUnder`, ./outline-edit.ts) ask here.
+ */
 export function childTagsUnder(ctx: Ctx, parentId: string): string[] {
-  return statement(
+  const tags = statement(
     ctx.db,
     'SELECT DISTINCT child.content FROM block_tags bt ' +
       'JOIN placements tp ON tp.parent_id = ? ' +
@@ -77,6 +83,7 @@ export function childTagsUnder(ctx: Ctx, parentId: string): string[] {
       'ORDER BY bt.tag, child.content',
     { pluck: true },
   ).all(TAGS_BLOCK_ID, parentId) as string[]
+  return tags.length === 0 || sharedNodeOf(ctx.db, parentId) === null ? tags : []
 }
 
 /** A row just made under `parentId` takes its child tags; returns the tags it took. */

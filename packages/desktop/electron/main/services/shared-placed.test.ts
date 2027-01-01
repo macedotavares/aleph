@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID, joinFolder, sharedFile, splitText } from '@aleph/org'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { renderFiles } from '../org-sync/file-scope.js'
@@ -21,6 +21,7 @@ import { recentBlocks, searchBlocks } from './block-search.js'
 import { getChildren, getChildUnder } from './child-rows.js'
 import type { Ctx } from './context.js'
 import { getPinnedBlocks, pinBlock, unpinBlock } from './favorites.js'
+import { relabelOwnRows, writtenLabel } from './labels.js'
 import { liveAmong } from './library-filing.js'
 import { readChildrenWindow } from './list-window.js'
 import { createPlacement } from './placement-edits.js'
@@ -219,5 +220,66 @@ describe('a node someone else shared, adopted from a stub a load filed in the Li
     const { files } = renderFolder(db)
     expect(holding(files, `:ID: ${GARDEN}`)).toEqual([])
     expect(files.get('home.org')).toContain(`[[id:${GARDEN}][Garden plan]]`)
+  })
+})
+
+describe('a rename of a node someone else shared, as its document brings it (#2281)', () => {
+  const RENAMED = 'Trip plan, May'
+  const WAY = '019b5a10-0000-7000-8000-00000000b006'
+  const PACKING = '019b5a10-0000-7000-8000-00000000b007'
+  const ABOUT = '019b5a10-0000-7000-8000-00000000b008'
+  const link = (label: string) => `[[id:${TRIP}][${label}]]`
+  const drawer = (id: string, extra: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+  /** The node names itself in a row, and has the other name it is renamed to. The person's Notes link to it and name it in a field, a trail starts at it, and a row names it in a field by the new name. */
+  const NAMED =
+    h(1, 'Root', ROOT_BLOCK_ID) +
+    h(2, 'Home', HOME_BLOCK_ID) +
+    `*** Trip plan\n${drawer(TRIP, `:ALIASES: "${RENAMED}"\n`)}` +
+    h(4, `Book the ferry for ${link('Trip plan')}`, FERRY) +
+    `*** Notes on ${link('Trip plan')}\n${drawer(NOTES, `:about: ${link('Trip plan')}\n`)}` +
+    `*** A way there\n${drawer(WAY, `:KIND: trail\n:FROM: ${link('Trip plan')}\n:TO: [[id:${NOTES}][Notes]]\n`)}` +
+    `*** Packing\n${drawer(PACKING, `:about: ${link(RENAMED)}\n`)}` +
+    h(2, 'Properties', PROPERTIES_BLOCK_ID) +
+    `*** about\n${drawer(ABOUT, ':TYPE: free\n')}`
+
+  beforeEach(() => {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+    dir = mkdtempSync(join(tmpdir(), 'aleph-shared-placed-'))
+    db = openDatabase(dir)
+    ctx = { db, requestOrgSync: () => {} }
+    loadWorkspace(db, joinFolder(splitText(NAMED, ZONE)).text, { zone: ZONE })
+    moveHomeToShared(ctx, TRIP, THEIRS)
+  })
+
+  const stored = (holder: string): string =>
+    db
+      .prepare('SELECT v.value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
+      .pluck()
+      .get(holder) as string
+  const valueId = (holder: string): string =>
+    db.prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?').pluck().get(holder) as string
+  const textOf = (id: string): string => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+
+  it('relabels the person’s own mention, trail and values of it, and no row of the node and none of its names', () => {
+    // The Notes' field names the node by its name, so its label follows, stored empty; the Packing's is its own.
+    expect([stored(NOTES), stored(PACKING)]).toEqual(['', RENAMED])
+    const aliases = db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(TRIP)
+    // The projection's write, as `sharing/projection.ts` makes it.
+    asSharing(db, () => updateBlock(ctx, TRIP, RENAMED, null, { labels: 'keep' }))
+    const receipt = relabelOwnRows(db, TRIP, { content: 'Trip plan', kind: null }, { content: RENAMED, kind: null }, 1)
+
+    expect(textOf(NOTES)).toBe(`Notes on ${link(RENAMED)}`)
+    expect(db.prepare('SELECT from_label FROM block_trails WHERE block_id = ?').pluck().get(WAY)).toBe(RENAMED)
+    // A value's label that follows is read from the node: it needs no write, and reads the new name.
+    expect(stored(NOTES)).toBe('')
+    expect(writtenLabel(db, valueId(NOTES))).toBe(RENAMED)
+    // The Packing's label of its own is the new name now, so it follows from here on.
+    expect(stored(PACKING)).toBe('')
+    // The node's row that names it, and the node's other names, are the members' and stay as they were.
+    expect(textOf(FERRY)).toBe(`Book the ferry for ${link('Trip plan')}`)
+    expect(db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(TRIP)).toBe(aliases)
+    expect(present(receipt).names).toBeNull()
+    expect(present(receipt).texts.map((t) => t.id)).toEqual([NOTES])
   })
 })
