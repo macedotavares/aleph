@@ -84,7 +84,7 @@ export function* keepCopySteps(ctx: Ctx, node: string, idOf: (id: string) => str
   const others = new Set(sharedRows(db, node))
   const trashed = trashedUnder(db, blocks).filter((id) => !others.has(id))
   const all = [...blocks, ...trashed]
-  const joins = joinsOf(db, all)
+  const joins = yield* joinsOf(db, all)
   const makes = rows ? all : trashed.filter((id) => !inIndex(db, idOf(id)))
   const steps = reIdSteps(ctx, all, idOf, () => sharedRows(db, node), {
     root: node,

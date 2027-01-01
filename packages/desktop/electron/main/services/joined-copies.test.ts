@@ -12,12 +12,12 @@ import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present }
 import { openDatabase } from '../db/index.js'
 import { endStay, type SharedRoom } from '../db/shared-rows.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { copyIdOf } from '../sharing/kept-copy-id.js'
+import { copyIdOf, takenOutIdOf } from '../sharing/kept-copy-id.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { keepCopySteps } from './kept-copy.js'
-import { createPlacement } from './placement-edits.js'
+import { createPlacement, movePlacement } from './placement-edits.js'
 import { positionAfterLast } from './positions.js'
 import { createPropertyDefinition } from './property-definitions.js'
 import { asSharing } from './shared-guard.js'
@@ -261,6 +261,64 @@ describe('the copy of Trip plan, made after Notes ended', () => {
     expect(textOf(w, DIARY)).toBe(hers)
     end(w, TRIP)
     expect(textOf(w, DIARY)).toBe(hers)
+  })
+})
+
+// backlog #2435: Bea moves "My own words" out of Notes, which gives it an id of its own, and Trip plan goes on naming the old one.
+describe('the copy of Trip plan, which names a row Bea moved out of Notes', () => {
+  const moved = (n: number): string => takenOutIdOf(present(ROOMS.get(NOTES)).room, 1, OWN, n)
+  /** The row without Camping list under it, so what leaves is the row alone. */
+  const alone = ({ db }: World): void => {
+    db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(CAMPING, OWN)
+  }
+  const moveOut = ({ db, ctx }: World): void => {
+    // The world filed the row in the Library before Notes was shared; a row of a node shared with her has the one place.
+    asSharing(db, () => db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(OWN, LIBRARY_BLOCK_ID))
+    const place = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(OWN, NOTES) as string
+    movePlacement(ctx, place, HOLIDAYS, positionAfterLast(db, HOLIDAYS))
+  }
+  /** Another member puts the row back in Notes under its old id. */
+  const putBack = ({ db, ctx }: World): void => {
+    asSharing(db, () => createBlock(ctx, 'My own words', null, NOTES, 'a8', { id: OWN }))
+  }
+  const names = (w: World, own: string): void => {
+    expect(textOf(w, copy(TRIP, FERRY))).toContain(`[[id:${own}][My own words]]`)
+    expect(heldBy(w, copy(TRIP, FERRY))).toEqual([own])
+  }
+
+  it.each([
+    ['while Notes is still shared', [TRIP]],
+    ['once Notes ended too', [NOTES, TRIP]],
+  ])('names it by the id it has now, %s', (_, order) => {
+    const w = world((made) => {
+      nameOwn(made)
+      alone(made)
+    })
+    moveOut(w)
+    expect(textOf(w, FERRY)).toContain(`[[id:${OWN}]`)
+    for (const node of order) end(w, node)
+    names(w, moved(0))
+    expect(w.db.prepare('SELECT to_id FROM block_trails WHERE block_id = ?').pluck().get(copy(TRIP, TRAIL))).toBe(moved(0))
+  })
+
+  it('names the row that left last, where it was put back and moved out again', () => {
+    const w = world(alone)
+    moveOut(w)
+    putBack(w)
+    moveOut(w)
+    expect([textOf(w, moved(0)), textOf(w, moved(1))]).toEqual(['My own words', 'My own words'])
+    end(w, TRIP)
+    names(w, moved(1))
+  })
+
+  it('names the copy of the row, where it was put back and Notes then ended', () => {
+    const w = world(alone)
+    moveOut(w)
+    putBack(w)
+    end(w, NOTES)
+    end(w, TRIP)
+    expect(textOf(w, moved(0))).toBe('My own words')
+    names(w, copy(NOTES, OWN))
   })
 })
 
