@@ -59,6 +59,7 @@ import {
   type RelayErrorCode,
   type RelayHello,
   type RelayLimits,
+  type RelayMarks,
   type RelayPart,
   type RelayProtocols,
   type RelayServerMessage,
@@ -83,8 +84,22 @@ export type Wait = (ms: number, then: () => void) => () => void
 /** A request the relay answers with an `ack` or an `error`: every message with an `id`, written without it. */
 export type RelayRequest = RelayClientMessage extends infer M ? (M extends { id: number } ? Omit<M, 'id'> : never) : never
 
+/** What a device holds of a room, as its follow names it: the last numbers it heard, and their marks. */
+export interface Heard {
+  control: number
+  record: number
+  marks: RelayMarks
+}
+/** A followed room: the numbers to follow it from, and for a live node a promise of its events so far taken in. */
+interface Following {
+  from: () => Heard
+  settled?: () => Promise<void>
+}
+/** A room this computer holds nothing of. */
+export const NOTHING_HEARD: Heard = { control: 0, record: 0, marks: { control: null, record: null } }
+
 /** The relay's answer to a request. `closed` is this line's own: it was stopped before the relay answered. */
-export type RelayAnswer = { ok: true; n: number } | { ok: false; code: RelayErrorCode | 'closed' }
+export type RelayAnswer = { ok: true; n: number; mark: string | null } | { ok: false; code: RelayErrorCode | 'closed' }
 
 /** A message the relay sends a follower: everything but the hello's two, a request's answer and the line's own. */
 export type RelayEvent = Exclude<RelayServerMessage, RelayPart | { type: 'challenge' | 'welcome' | 'ack' | 'pong' | 'part-ack' }>
@@ -201,7 +216,9 @@ export class RelayClient {
   private unanswered = 0
   private nextId = 1
   /** Each followed room, with the numbers to follow it from. */
-  private readonly rooms = new Map<PublicKeyHex, () => { control: number; record: number }>()
+  private readonly rooms = new Map<PublicKeyHex, Following>()
+  /** The rooms not followed yet on the line that stands: what came on the line before is still being taken in, and their requests wait behind the follow. */
+  private readonly settling = new Set<PublicKeyHex>()
   /** The requests with no answer yet, in the order made. */
   private readonly outbox = new Map<number, Waiting>()
   private readonly dial: Dial
@@ -327,6 +344,7 @@ export class RelayClient {
   }
 
   private endLimits(): void {
+    this.settling.clear()
     this.cancelDialLimit?.()
     this.cancelDialLimit = null
     this.cancelBeat?.()
@@ -349,7 +367,7 @@ export class RelayClient {
   private read(event: Exclude<RelayServerMessage, RelayPart>): void {
     if (event.type === 'challenge') void this.answer(event.challenge, event.protocol)
     else if (event.type === 'welcome') this.welcome(event.limits)
-    else if (event.type === 'ack') this.settle(event.id, { ok: true, n: event.n })
+    else if (event.type === 'ack') this.settle(event.id, { ok: true, n: event.n, mark: event.mark })
     else if (event.type === 'part-ack') this.progressed()
     else if (event.type === 'pong') return
     else if (event.type === 'error' && event.id !== undefined) this.settle(event.id, { ok: false, code: event.code })
@@ -403,9 +421,29 @@ export class RelayClient {
     this.delay = FIRST_WAIT_MS
     this.cancelDialLimit?.()
     this.cancelDialLimit = null
-    for (const [room, from] of this.rooms) this.write({ type: 'follow', room, ...from() })
-    for (const waiting of this.outbox.values()) this.ask(waiting)
+    for (const [room, { from, settled }] of this.rooms) {
+      if (settled === undefined) this.write({ type: 'follow', room, ...from() })
+      else void this.followSettled(room, settled)
+    }
+    for (const waiting of this.outbox.values()) if (!this.settling.has(waiting.message.room)) this.ask(waiting)
     this.options.up?.(limits)
+  }
+
+  /**
+   * Follows `room` on the line that stands once `settled` says that what the lines before it brought was taken in, then
+   * sends the room's requests. A follow that named numbers from the middle of that would have the relay send again what
+   * is on its way in, or, on a relay put back to an older copy, leave out what took the same numbers.
+   */
+  private async followSettled(room: PublicKeyHex, settled: () => Promise<void>): Promise<void> {
+    const { socket } = this
+    this.settling.add(room)
+    await settled()
+    // A line that dropped meanwhile leaves the room to the next one's welcome.
+    if (this.socket !== socket) return
+    this.settling.delete(room)
+    const following = this.rooms.get(room)
+    if (following !== undefined) this.write({ type: 'follow', room, ...following.from() })
+    for (const waiting of this.outbox.values()) if (waiting.message.room === room) this.ask(waiting)
   }
 
   private settle(id: number, answer: RelayAnswer): void {
@@ -446,11 +484,12 @@ export class RelayClient {
   /**
    * Follows `room` from the numbers `from` answers, now when the line is up
    * and again after every welcome. A room followed already is asked again
-   * from its numbers: how a request to join learns of its grant.
+   * from its numbers: how a request to join learns of its grant. After a welcome the follow
+   * waits for `settled`, and the room's requests wait behind it.
    */
-  follow(room: PublicKeyHex, from: () => { control: number; record: number }): void {
-    this.rooms.set(room, from)
-    if (this.welcomed) this.write({ type: 'follow', room, ...from() })
+  follow(room: PublicKeyHex, from: () => Heard, settled?: () => Promise<void>): void {
+    this.rooms.set(room, { from, ...(settled === undefined ? {} : { settled }) })
+    if (this.welcomed && !this.settling.has(room)) this.write({ type: 'follow', room, ...from() })
   }
 
   /** Stops following `room` at the next welcome. The relay keeps this line's follow until it drops. */
@@ -466,8 +505,8 @@ export class RelayClient {
     return new Promise((settle) => {
       const waiting: Waiting = { message: full, settle }
       this.outbox.set(id, waiting)
-      if (this.welcomed) this.ask(waiting)
-      else this.hurry()
+      if (!this.welcomed) this.hurry()
+      else if (!this.settling.has(message.room)) this.ask(waiting)
     })
   }
 

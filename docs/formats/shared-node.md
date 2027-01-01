@@ -367,8 +367,9 @@ checkpoint's envelope is the peer of the copy that wrote it, and is not checked 
 the snapshot, which holds every member's operations.
 
 A device sends the operations that build a node as update records before its first
-checkpoint, since a relay serves a checkpoint only to a follower whose last record is
-below the number the checkpoint covers.
+checkpoint, since a checkpoint stands for records the room holds. It writes none while its
+document holds operations that wait for ones they build on, because the snapshot would leave
+them out and the relay drops the records a checkpoint covers.
 
 ### What a presence update holds
 
@@ -752,11 +753,12 @@ their shape. A relay's address is `wss://`, or `ws://` for `localhost`, `127.0.0
 different days, so each says what it speaks before anything else is read:
 
 ```json
-{ "type": "challenge", "protocol": { "oldest": 1, "newest": 1 }, "challenge": "…" }
-{ "type": "hello", "protocol": 1, "hello": { … } }
+{ "type": "challenge", "protocol": { "oldest": 2, "newest": 2 }, "challenge": "…" }
+{ "type": "hello", "protocol": 2, "hello": { … } }
 ```
 
-A version is an integer from 1, and this file describes version 1. The device takes the
+A version is an integer from 1, and this file describes version 2, which brought the marks (below). Version 1 was
+spoken in development alone. The device takes the
 newest version both speak. When they share none, it signs nothing, closes the line and says
 which side is older: this Aleph, when the relay's `oldest` is above its own newest, or else
 the relay. It tries again every 30 seconds at most, since the relay may be updated meanwhile,
@@ -770,38 +772,42 @@ only the two ends of the line read it. A change that an older side would misread
 
 A connection then follows any number of rooms. Bytes travel in standard base64. A request
 carries `id`, the sender's own number, and the relay answers it with `ack` (with `n`, the
-number it gave what it stored) or with `error` (with `code` and one English sentence for a
+number it gave what it stored, and `mark`, below) or with `error` (with `code` and one English sentence for a
 developer). A request with no answer when the line drops is sent again after the next
 welcome, and a record sent twice is taken twice and reads the same.
 
-| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each grant and each removal about them and each leave of theirs after `control`, in the log's order. |
-| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave, an accept or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave, an accept or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                                                            |
-| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                                                            |
-| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                                                                                                                                                                                                |
-| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `put-owner-wrap` with `id`, `room` and `wrap`                                                    | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                                                                                                                                                                                                   |
-| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| A device sends                                                                                                                                                     | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` with `id`, `room` and `control`, the room's open                                                                                                            | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `follow` with `room`, `control` and `record`, the last numbers the device holds (0 for none), and `marks`, `{ control, record }`, the mark of each (null for none) | For a member's device: sends the control documents after `control`, then `caught-up`, then the records after `record`. A device whose `record` is below the checkpoint's own number gets the checkpoint, in its place by number, and of the records after the ones it covers those the device hasn't heard. A device that is ahead of the relay is sent `went-back` and then everything from the start (below). The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. Someone who was a member is first sent, as `control`, each grant and each removal about them and each leave of theirs after `control`, in the log's order. |
+| `put-control` with `id`, `room` and `control`                                                                                                                      | Stores a grant, a removal, an epoch, a leave, an accept or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave, an accept or a wrap from a member's own. An epoch is the one after the room's own (`stale-epoch` otherwise), so of two started at once the first holds. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                                                                                                                                                                                           |
+| `put-back` with `id`, `room` and `controls`, at most 200 control documents                                                                                         | Takes back what the relay lost (A relay put back to an older copy, below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers` and `covers_mark`                                                              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers` and that record's mark (null for none). The number lies between the room's checkpoint and the room's last record, so a checkpoint is always written by a device that took the one before it, and the mark is the room's own for that number (`bad-covers` otherwise). The relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                                    |
+| `presence` with `room`, `epoch` and `bytes`                                                                                                                        | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `knock` with `id`, `room` and `request`                                                                                                                            | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `turn-away` with `id`, `room` and `answer`                                                                                                                         | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `put-owner-wrap` with `id`, `room` and `wrap`                                                                                                                      | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                                                                                                                                                                                                                                                                                                                                  |
+| `ping`                                                                                                                                                             | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
-record when it was stored), `caught-up`, `record` (with `n`, `envelope`, `bytes` and `covers` for a
+The relay sends a follower `control` (with `n`, `mark`, and `records`, the number of the room's last
+record when it was stored), `caught-up`, `record` (with `n`, `mark`, `envelope`, `bytes` and `covers` for a
 checkpoint), `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A former member acts on the removal or the leave it is
 handed, and reads from the grants which of its stays ended, which it checks as any control document, and never on `not-allowed` alone. An owner who stops sharing a node
 puts a removal for every other member, each with the next number of the node's key, and no epoch after them: nothing
 is written in the room again. A device that left a room, or stopped sharing one, keeps the documents it signed until
-the relay answers each, and puts them with no follow. The relay sends `granted`, with the
+the relay answers each, and puts them with no follow. It keeps them after that too, each with the mark
+of its `ack`, and says them again when the relay turns out to have lost them (below). The relay sends `granted`, with the
 `room`, its `node` and its `owner`, to a person's devices for each room whose owner named
 that person a member: after their welcome, and at the wrap for the person's own key to those
-that don't follow the room yet. It brings nothing in: Aleph takes it as a reason to read the person's inbox at once ([instance-api.md](instance-api.md), What Aleph does with an inbox), where the invitation to that room is. A `needs-wrap` names, by the
+that don't follow the room yet. An owner's devices are sent it after their welcome for each of their own rooms that has
+another member, which is how they hear that a relay lost the end of a sharing. It brings nothing in: Aleph takes it as a reason to read the person's inbox at once ([instance-api.md](instance-api.md), What Aleph does with an inbox), where the invitation to that room is. A `needs-wrap` names, by the
 statement its person signed, each connected member's device that follows the room and has no
 wrap of the current epoch's key, and every follower hears it, so that a device that holds the
 key wraps it for them (D26). The relay sends it when a device follows and when a control
 document is added.
 
-**`caught-up`** is `{ "type": "caught-up", "room": "…" }`. The relay sends it once for each
+**`caught-up`** is `{ "type": "caught-up", "room": "…", "control": { "n": 9, "mark": "…" }, "record": { "n": 41, "mark": "…" } }`,
+where `control` and `record` are the last of each that the room holds (`n` 0 and `mark` null for none). The relay sends it once for each
 `follow` it allows, after the last control document that follow replays and before the first
 record, and alone when the device held every control document already. A room's log is
 replayed in the order it was stored, so someone removed and named again is sent the removal
@@ -833,6 +839,69 @@ The other refusals are `unknown-room`, `room-exists`, `not-allowed`, `not-editor
 [signed-block.md](signed-block.md). A handler that fails on a message answers `internal` with
 the request's `id`. The relay writes a record, a control document, a wrap or an owner wrap to disk before it
 acknowledges it, and nothing that a restart would lose is held in memory.
+
+### A relay put back to an older copy
+
+An operator may put the relay's file back to a copy made earlier. The relay then counts on
+from where the copy ends, and gives out again numbers that devices have already heard for
+something else. Every member holds the whole node, so the members' devices bring back what
+the relay lost, and the relay only says that something is missing.
+
+**A mark** is 16 random bytes as 32 lowercase hex characters. The relay draws one for each
+control document, record and checkpoint it stores, sends it with the number, and answers it in
+the `ack`. The `mark` of an `ack` is null for what has no place in the two logs: an owner
+wrap, a request to join, an answer to one, and a `put-back`. A device keeps the mark of the
+last control document and of the last record it heard, and shows both when it follows. Two
+equal marks at one number mean that one store gave both, so all that came before is the same
+on both sides.
+
+**The relay judges a follow** by each of the two numbers:
+
+| The device's number                                     | What the relay concludes                       |
+| ------------------------------------------------------- | ---------------------------------------------- |
+| 0, or its mark is null                                  | Nothing                                        |
+| Above the room's last                                   | The relay went back                            |
+| One the relay holds a mark for                          | The relay went back, when the marks differ     |
+| One whose record a checkpoint replaced, so no mark left | Nothing. The device looks at what it is handed |
+
+When the relay went back by either number, it sends `{ "type": "went-back", "room": "…" }` and then both logs
+from the start, as to a device that holds nothing. A device whose person it no longer counts as a member is sent
+`went-back`, the grants and endings about that person from the start, and the refusal.
+
+**A device also finds it alone** in two ways, and then follows from the start by itself, with zeros and no marks:
+
+- `caught-up` names fewer records than the last one of its own that the relay acknowledged, or another mark at that
+  number.
+- It is handed a checkpoint that covers every record it heard and sent, and the snapshot lacks operations that went
+  into those records.
+
+**What the device then does.** It keeps its rows and its keys, sets aside the control documents it held, and
+takes the room from the start. The roster is read over both logs together, so nobody's place is judged by what the relay forgot.
+
+1. After `caught-up` it sends in `put-back` the documents the relay lacks: first those the node's key signed, by their
+   numbers with the ones about its own person ahead of them, and then the rest in the order they were held.
+2. After the last record `caught-up` named, it compares what the room's records hold with its own changes, and sends
+   those of its own that the room lacks as new records.
+3. When its document still holds something the room lacks, which another member wrote, it writes a checkpoint at once if its person
+   may edit. A relay hands its newest checkpoint to every device that hasn't heard that one, whatever else the device
+   heard, so these changes reach everyone.
+
+When the log it is handed names another document for an epoch it holds a key of, another of the owner's devices started
+that epoch again after the restore. The one in the log stands. The device drops the other with its key, and what was
+written under that key goes into the room again under the key that stands.
+
+**What `put-back` takes.** The relay reads the documents in the order sent. It takes each one that passes its
+check and that the log lacks by its bytes, whoever signed it and whoever brings it, because the signature says who
+decided. An epoch is taken as the one after the room's own, and a wrap or an accept from a member. A room's open is never
+taken this way. The relay passes over the rest in silence. The device's person has to be a member once these documents are counted,
+so a person whose own grant was lost brings it back (`not-allowed` otherwise, and nothing is stored). The limit on
+members refuses nothing here, and the limit on a room's bytes does (`room-full`). Each document taken goes to every follower, the sender
+included, as a new one does.
+
+**A refusal after a restore.** A device refused with `not-allowed` or `unknown-room` that holds the room's log sends
+what it holds once for each connection, and follows again. The owner's device opens an unknown room again with the open it
+holds. A device that left the room, or stopped sharing it, says so again when the relay's `granted`
+names that room. A request to join is sent again at each connection until it is answered.
 
 ### The parts of a long message
 

@@ -131,14 +131,15 @@ describe('a room’s log, read whole before a member’s place is judged', () =>
 
   it('counts a `caught-up` for the line it was said on, and for no line that came after', async () => {
     const { b, atBea } = await shared()
+    const nowhere = { n: 0, mark: null }
     b.offline()
     // Said on the line that dropped, and still waiting its turn when the next line comes up.
-    atBea.hear({ type: 'caught-up', room: atBea.room })
+    atBea.hear({ type: 'caught-up', room: atBea.room, control: nowhere, record: nowhere })
     atBea.lineUp()
     await atBea.idle()
     expect(atBea.caughtUp).toBe(false)
     expect(atBea.writing()).toBeNull()
-    atBea.hear({ type: 'caught-up', room: atBea.room })
+    atBea.hear({ type: 'caught-up', room: atBea.room, control: nowhere, record: nowhere })
     await atBea.idle()
     expect(atBea.caughtUp).toBe(true)
     expect(atBea.writing()).not.toBeNull()

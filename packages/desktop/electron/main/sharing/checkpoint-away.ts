@@ -29,6 +29,8 @@ import type { DocumentPoint } from './shared-document.js'
 /** What a checkpoint covers: the relay's last record the document held when its snapshot was asked for, and what the records since the last checkpoint counted then. */
 export interface Covered {
   covers: number
+  /** That record's mark, as the relay drew it. */
+  mark: string | null
   since: { records: number; bytes: number }
 }
 

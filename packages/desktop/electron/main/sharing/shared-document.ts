@@ -111,6 +111,13 @@ export function peersIn(bytes: Uint8Array): string[] | null {
   }
 }
 
+/** How far the update or snapshot `bytes` goes: for each Loro peer it holds operations of, the counter they start at and the one past the last. */
+export function spansIn(bytes: Uint8Array): Map<string, { from: number; end: number }> {
+  const { partialStartVersionVector: starts, partialEndVersionVector: ends } = loro.decodeImportBlobMeta(bytes, true)
+  const from = starts.toJSON()
+  return new Map([...ends.toJSON()].map(([peer, end]) => [peer, { from: from.get(peer) ?? 0, end }]))
+}
+
 /** A JSON text as the plain value a Loro map keeps. */
 const valueOf = (json: string): Loro.Value => JSON.parse(json) as Loro.Value
 
@@ -458,6 +465,11 @@ export class SharedDocument {
   take(update: Uint8Array): string[] {
     this.doc.commit()
     return this.takeWhole(update) ?? this.bring(update)
+  }
+
+  /** Whether operations taken in wait for ones they build on. A snapshot leaves them out. */
+  get incomplete(): boolean {
+    return this.doc.exportPendingUpdates() !== undefined
   }
 
   /** An import, with the rows whose text it changed. */

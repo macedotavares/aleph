@@ -125,7 +125,7 @@ function wrapped(node: LiveNode): Set<string> {
     const wrap = (control as { wrap?: { to?: unknown; epoch?: unknown } }).wrap
     if (wrap !== undefined) out.add(`${String(wrap.to)}:${String(wrap.epoch)}`)
   }
-  for (const held of node.state.controls) add(held.control)
+  for (const held of node.log) add(held.control)
   for (const control of node.state.pending) add(control)
   return out
 }
@@ -185,7 +185,7 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   // The owner answers once the log is whole and they write in it. The key is the one of the epoch this computer last
   // started, which may still wait for the relay with the removal that started it: a wrap of the epoch before would
   // give the person a key no record is sealed under from then on.
-  const epoch = node.rosters.said(state.room, state.controls, state.pending, host.removals())?.epoch
+  const epoch = node.said()?.epoch
   const epochKey = epoch === undefined ? undefined : keys.epochs.get(epoch)
   if (keys.node === null || node.writing() === null || epoch === undefined || epochKey === undefined) return
   // The card rides sealed in the request: it is the person's own only when their device signed it.
@@ -215,7 +215,7 @@ function mayHaveKey(node: LiveNode, person: PublicKeyHex, epoch: number): boolea
   const owner = node.roster()?.owner
   if (owner === undefined) return false
   if (person === owner) return true
-  return [...node.state.controls.map((held) => held.control), ...node.state.pending].some((control) => {
+  return [...node.log.map((held) => held.control), ...node.state.pending].some((control) => {
     const wrap = 'wrap' in control ? control.wrap : undefined
     if (wrap?.kind !== 'person' || wrap.to !== person || wrap.epoch !== epoch) return false
     const check = controlOf(control, node.room, node.host.removals())

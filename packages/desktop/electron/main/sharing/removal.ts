@@ -32,7 +32,7 @@ const endedBy = (control: RoomControl): PublicKeyHex | null => {
 }
 
 /** Every control document the node holds: the room's log as heard, then what this computer still has to send. */
-const everyControl = (node: LiveNode): RoomControl[] => [...node.state.controls.map(({ control }) => control), ...node.state.pending]
+const everyControl = (node: LiveNode): RoomControl[] => [...node.log.map(({ control }) => control), ...node.state.pending]
 
 /** The epoch after the last one any document started, heard or waiting. */
 const nextEpoch = (node: LiveNode): number => Math.max(0, ...everyControl(node).map((control) => epochOf(control) ?? 0)) + 1
@@ -132,6 +132,7 @@ function rekeyOwed(node: LiveNode): boolean {
 
 /** Starts a new epoch where the log owes one, on a computer that holds the node's key and has read the log to its end. */
 export async function rekeyIfOwed(node: LiveNode): Promise<void> {
-  if (node.keys.node === null || !node.caughtUp || !rekeyOwed(node)) return
+  // A node that mends has yet to put back what ends this question: it is asked again once it has (`mend.ts`).
+  if (node.keys.node === null || !node.caughtUp || node.state.mending !== undefined || !rekeyOwed(node)) return
   await removeMembers(node, [])
 }

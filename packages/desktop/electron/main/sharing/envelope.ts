@@ -66,6 +66,11 @@ export interface RoomKnown {
 export class Rosters {
   private readonly held = new Map<string, Roster | null>()
 
+  /** Forgets what was worked out: the log was set aside, and another takes its place. */
+  clear(): void {
+    this.held.clear()
+  }
+
   /** The roster the first `count` documents of `controls` give, with the removals `known`. */
   private of(room: PublicKeyHex, controls: readonly HeardControl[], count: number, known: readonly DeviceRemoval[]): Roster | null {
     const key = `${count}:${known.map((removal) => removal.subject).join(',')}`
