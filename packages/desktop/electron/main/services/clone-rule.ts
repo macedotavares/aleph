@@ -115,6 +115,18 @@ export function shownPlaceCounts(ctx: { db: Database }, blockIds: readonly strin
   return counts
 }
 
+/** For each node with places inside the nodes `unplaced` names, how many: what `shownPlaceCounts` leaves out, asked of every node at once. */
+export function unseenPlaceCounts(db: Database, unplaced: ReadonlySet<string>): ReadonlyMap<string, number> {
+  const out = new Map<string, number>()
+  if (unplaced.size === 0) return out
+  const rows = unplacedRows(db, unplaced)
+  const theirs = JSON.stringify([...rows.keys()])
+  for (const [target, row] of rawAll(db, EVERY_PLACE_INSIDE_SQL, theirs, theirs, theirs) as Array<[string | null, string]>) {
+    if (target !== null && leavesOut(rows, row, target)) out.set(target, (out.get(target) ?? 0) + 1)
+  }
+  return out
+}
+
 /** `batchPlaceCounts`, with whether anything stands under the Shared node (`keptPlaces`). */
 function everyPlace(ctx: { db: Database }, blockIds: readonly string[]): { counts: Map<string, PlaceCount>; underShared: boolean } {
   const out = new Map<string, PlaceCount>()
@@ -183,19 +195,24 @@ const STAND_IN_PLACES_SQL = `
  * keeps SQLite from seeking every pair of a row and a node, a million of
  * them for a list of 1,000 rows beside a node of 1,000.
  */
-const PLACES_INSIDE_SQL = `
+const placesInsideSql = (among: (node: string) => string): string => `
   SELECT p.block_id, p.parent_id FROM placements p
-   WHERE p.parent_id IN (SELECT value FROM json_each(?)) AND +p.block_id IN (SELECT value FROM json_each(?))
+   WHERE p.parent_id IN (SELECT value FROM json_each(?))${among('p.block_id')}
      AND p.parent_id NOT IN (SELECT block_id FROM trash)
   UNION ALL
   SELECT l.target, p.parent_id FROM placements p
    CROSS JOIN block_links l ON l.source_id = p.block_id
    CROSS JOIN blocks b ON b.id = l.source_id
-   WHERE p.parent_id IN (SELECT value FROM json_each(?)) AND +l.target IN (SELECT value FROM json_each(?))
+   WHERE p.parent_id IN (SELECT value FROM json_each(?))${among('l.target')}
      AND p.parent_id NOT IN (SELECT block_id FROM trash)
      AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
      AND b.id != l.target AND ${linkOnlyRow('b')}
   UNION ALL
   SELECT v.ref_block_id, bp.block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
-   WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND +v.ref_block_id IN (SELECT value FROM json_each(?))
+   WHERE bp.block_id IN (SELECT value FROM json_each(?))${among('v.ref_block_id')}
      AND bp.block_id NOT IN (SELECT block_id FROM trash)`
+
+const PLACES_INSIDE_SQL = placesInsideSql((node) => ` AND +${node} IN (SELECT value FROM json_each(?))`)
+
+/** The same of every node, the rows bound once for each kind of place. */
+const EVERY_PLACE_INSIDE_SQL = placesInsideSql(() => '')
