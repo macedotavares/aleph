@@ -230,13 +230,13 @@ Showing 60 of 2640, most imported first.
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
+- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 14 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 13 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
-- `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
