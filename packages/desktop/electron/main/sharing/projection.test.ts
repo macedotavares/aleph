@@ -7,12 +7,16 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { dirname } from 'node:path'
+import type { Database } from 'better-sqlite3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { joinFolder, splitText } from '@aleph/org'
 import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
 import { withIndex } from '../../../test-support/with-index.js'
 import { updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
+import { deferredLabelsFrom } from '../services/labels.js'
+import { openDatabase } from '../db/index.js'
 import { asSharing } from '../services/shared-guard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
 import { PRIVATE_NODE_LABEL } from '@aleph/shared'
@@ -56,6 +60,8 @@ interface Setup {
   other: SharedDocument
   /** Brings the other member's words into this document, as a record's bytes arrive. */
   takeOther: () => string[]
+  /** A projection over the same document and the index `db` opens, as the next start makes. */
+  again: (db: Database) => Projection
 }
 
 /** The trip plan shared in a fresh index, its document built from it, and a projection over both. */
@@ -88,7 +94,7 @@ function shared(ctx: Ctx): Setup {
       finish: () => undefined,
     },
   }
-  const projection = new Projection({
+  const host: ConstructorParameters<typeof Projection>[0] = {
     ctx: () => lined,
     node: TRIP,
     document,
@@ -107,7 +113,8 @@ function shared(ctx: Ctx): Setup {
         wait.cancelled = true
       }
     },
-  })
+  }
+  const projection = new Projection(host)
   const other = documentAt(2n)
   other.take(document.snapshot())
   let seen = document.version()
@@ -127,6 +134,7 @@ function shared(ctx: Ctx): Setup {
       seen = document.version()
       return ids
     },
+    again: (db) => new Projection({ ...host, ctx: () => ({ ...lined, db }) }),
   }
 }
 
@@ -519,6 +527,61 @@ describe('the person’s own labels of a row a member renames as they type (#242
       await s.projection.stop()
       expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan, May')}`)
       expect(rests(s).map((wait) => wait.cancelled)).toEqual([true])
+    })
+  })
+
+  const waiting = (db: Database) => db.prepare('SELECT id, from_text, scope, up_to FROM labels_waiting').all()
+
+  it('keep their wait in the index with the row’s text, and follow at the next start when a crash cut it short (#2427)', async () => {
+    await run(async (s) => {
+      updateBlock(s.ctx, NOTES, `Notes ${link('Trip plan')}`, null)
+      await typed(s, 'Trip plan, M')
+      await typed(s, 'Trip plan, May')
+      expect(waiting(s.ctx.db)).toEqual([{ id: TRIP, from_text: 'Trip plan', scope: 'own', up_to: 'Trip plan, May' }])
+      // A crash: the process ends before the rest, and the next one opens the index again.
+      const db = openDatabase(dirname(s.ctx.db.name))
+      try {
+        // Its first read sees the wait, so every reader takes her label as following.
+        expect(deferredLabelsFrom(db, TRIP)).toBe('Trip plan')
+        expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan')}`)
+        // The next start's check settles it, once, as no window, and the wait is cleared with it.
+        const next = s.again(db)
+        s.ran.length = 0
+        await next.reconcile(null)
+        expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTES)).toBe(`Notes ${link('Trip plan, May')}`)
+        expect(s.ran).toEqual(['turn', 'no window', 'announce'])
+        expect(waiting(db)).toEqual([])
+        // A start after that finds nothing waiting.
+        s.ran.length = 0
+        await s.again(db).reconcile(null)
+        expect(s.ran).toEqual([])
+      } finally {
+        db.close()
+      }
+    })
+  })
+
+  it('land with the row’s text or not at all (#2427)', async () => {
+    await run(async (s) => {
+      updateBlock(s.ctx, NOTES, `Notes ${link('Trip plan')}`, null)
+      // The wait's write refused: the row's write goes back with it, and the pass is noted.
+      s.ctx.db.exec("CREATE TEMP TRIGGER refuse_wait BEFORE INSERT ON labels_waiting BEGIN SELECT RAISE(ABORT, 'refused'); END")
+      s.other.setTextFrom(TRIP, 'Trip plan, May', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      expect(s.ran).toContain('failed')
+      expect(s.text(TRIP)).toBe('Trip plan')
+      expect(waiting(s.ctx.db)).toEqual([])
+      expect(deferredLabelsFrom(s.ctx.db, TRIP)).toBeUndefined()
+      // Let through, the next pass writes both, and the labels follow once the row rests.
+      s.ctx.db.exec('DROP TRIGGER refuse_wait')
+      s.projection.mark([TRIP])
+      await s.projection.flush()
+      expect(s.text(TRIP)).toBe('Trip plan, May')
+      expect(waiting(s.ctx.db)).toHaveLength(1)
+      await rested(s)
+      expect(s.text(NOTES)).toBe(`Notes ${link('Trip plan, May')}`)
+      expect(waiting(s.ctx.db)).toEqual([])
     })
   })
 })

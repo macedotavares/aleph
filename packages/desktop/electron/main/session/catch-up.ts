@@ -8,6 +8,7 @@ import { readLabelsNoteText, renderLabelsNote, writeLabelsNote } from '../labels
 import { type LabelStep } from '../org-sync/org-writer.js'
 import { type SessionOpen, WATCH_WAITS, WATCH_SETTLE_MS, recordedBlobs } from './context.js'
 import { buildsOwed } from '../services/built-settle.js'
+import { settleLeftTyping } from '../services/labels.js'
 
 /**
  * Between two steps of a rename's catch-up, the files its holders' headings
@@ -57,6 +58,15 @@ export function installCatchUp(s: SessionOpen): void {
    * (docs/plans/built-text.md, D9), so the save that writes a built holder's
    * heading writes its label with it, whose end arms it (`./builds.ts`).
    */
+  // A rename's typing an earlier session left waiting, in a crash, follows now, as a close would have made it (#2427):
+  // the saves and the writer are installed, and no window has typed yet.
+  settleLeftTyping({
+    db: s.db,
+    requestOrgSync: () => {
+      s.requestOrgSync()
+    },
+  })
+
   const waits = () => s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading() || s.buildsDue()
 
   s.armCatchUp = (ms = CATCH_UP_GAP_MS) => {
