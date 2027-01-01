@@ -133,9 +133,22 @@ describe('an invitation in an inbox', () => {
     const b = startBea()
     expect(await b.service.network({ do: 'look' })).toEqual({ ok: true })
     instance.away = true
-    expect(await b.service.network({ do: 'look' })).toEqual({ ok: true, inboxAway: ELSEWHERE })
+    expect(await b.service.network({ do: 'look' })).toEqual({ ok: true, inboxAway: { domain: ELSEWHERE, newer: false } })
     instance.away = false
     expect(await b.service.network({ do: 'look' })).toEqual({ ok: true })
+    expect(b.notes).toEqual([])
+  }, 60_000)
+
+  it('answers Network’s look with the person’s own instance while it speaks a later protocol, and keeps what it read before', async () => {
+    const [a, b] = [startAna(), startBea()]
+    await shareWithBea(a)
+    await requestAt(b)
+    instance.protocol = 2
+    expect(await b.service.network({ do: 'look' })).toEqual({ ok: true, inboxAway: { domain: ELSEWHERE, newer: true } })
+    expect((await b.service.state()).requests).toHaveLength(1)
+    instance.protocol = 1
+    expect(await b.service.network({ do: 'look' })).toEqual({ ok: true })
+    expect((await b.service.state()).requests).toHaveLength(1)
     expect(b.notes).toEqual([])
   }, 60_000)
 
