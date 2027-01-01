@@ -2,7 +2,7 @@
 // (docs/plans/shared-node.md, step 9), in one place so the windows, the toast
 // and the tests read them alike.
 
-import type { IdentityView, SharingFailure } from '@aleph/shared'
+import type { IdentityView, RelayApart, SharingFailure } from '@aleph/shared'
 import { cutName } from './name-words.js'
 
 export const SHARE_SENTENCE =
@@ -31,6 +31,12 @@ export function relayHost(relay: string): string {
 }
 
 export const unreachableLine = (relay: string): string => `Aleph can’t reach the relay at ${relayHost(relay)}. The link is ready once it does.`
+
+/** Which of the two has to be updated before this Aleph and the relay at `relay` understand each other. */
+export const apartLine = (relay: string, apart: RelayApart): string =>
+  apart === 'aleph-older'
+    ? `The relay at ${relayHost(relay)} needs a newer version of Aleph. Update Aleph on this computer to go on with shared nodes.`
+    : `This Aleph needs a newer relay than the one at ${relayHost(relay)}. Whoever runs that relay has to update it before shared nodes can go on.`
 
 /**
  * Why this computer's identity can't sign for a share or a join, or null when
@@ -91,7 +97,8 @@ export const joinedToast = (name: string, owner: string | undefined): string =>
 /** Why sharing a node, or making its link, didn't happen; null where the window says it otherwise, or there is nothing to say. */
 export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'invite' | 'cancel'): string | null {
   // A share of many nodes the person stopped: its status line says that nothing changed.
-  // The window's own line says the relay can't be reached, and the node stayed unshared.
+  // The window's own line says the relay can't be reached, or which side has to be updated, and the node stayed unshared.
+  if (reason === 'aleph-older' || reason === 'relay-older') return null
   if ((reason as string) === 'cancelled' || reason === 'sheet-unconfirmed' || reason === 'unreachable') return null
   if (reason === 'not-shareable') return 'This node can’t be shared.'
   if (reason === 'not-found') return step === 'cancel' ? 'That invitation was used or cancelled already.' : 'This node is no longer here.'

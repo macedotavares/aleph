@@ -38,6 +38,11 @@ function key(value: unknown, at: string, out: Out): void {
 function count(value: unknown, at: string, out: Out): void {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) out.push(`${at} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
 }
+/** A version of the line's messages: an integer from 1. */
+function protocol(value: unknown, at: string, out: Out): void {
+  count(value, at, out)
+  if (value === 0) out.push(`${at} is 0, and versions start at 1`)
+}
 function bytes(value: unknown, at: string, out: Out): void {
   if (typeof value !== 'string' || value.length % 4 !== 0 || !BASE64.test(value)) out.push(`${at} is not base64 with its padding`)
 }
@@ -260,6 +265,7 @@ const part: Rules = (m, _at, out) => {
 /** The rules of each message a member's Aleph sends, by its type. */
 const CLIENT: Readonly<Record<string, Rules>> = {
   hello: (m, _at, out) => {
+    protocol(m['protocol'], 'protocol', out)
     deviceSignedProblems(m['hello'], 'hello', undefined, HELLO, out)
   },
   open: (m, _at, out) => {
@@ -302,6 +308,12 @@ const CLIENT: Readonly<Record<string, Rules>> = {
 /** The rules of each message a relay sends, by its type. */
 const SERVER: Readonly<Record<string, Rules>> = {
   challenge: (m, _at, out) => {
+    const range = m['protocol']
+    if (isObj(range)) {
+      protocol(range['oldest'], 'protocol.oldest', out)
+      protocol(range['newest'], 'protocol.newest', out)
+      if (Number(range['oldest']) > Number(range['newest'])) out.push('protocol.oldest is above protocol.newest')
+    } else out.push('protocol is not an object')
     key(m['challenge'], 'challenge', out)
   },
   welcome: (m, _at, out) => {

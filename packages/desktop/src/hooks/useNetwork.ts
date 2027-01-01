@@ -10,7 +10,7 @@
 // the page takes that from the identity view the window keeps.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
+import type { InboxAway, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
 import { answerFailure } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showToast } from '../lib/toast.js'
@@ -27,9 +27,9 @@ export interface NetworkPage {
   requests: NetworkRequest[]
   blocked: NetworkPerson[]
   /** The relay out of reach for long enough to say it; null while every one answers. */
-  away: string | null
-  /** This person's own instance, which the last read of their inbox couldn't reach; null while it answers, and while `awaitingApproval`. */
-  inboxAway: string | null
+  away: Pick<SharedNodeDetails, 'relay' | 'apart'> | null
+  /** This person's own instance while their inbox can't be read there; null while it can, and while `awaitingApproval`. */
+  inboxAway: InboxAway | null
   /** This computer asked another of the person's computers to approve it, and the request is still alive. */
   awaitingApproval: boolean
   busy: boolean
@@ -76,7 +76,7 @@ function useAct(): Pick<NetworkPage, 'busy' | 'act'> {
 export function useNetwork(): NetworkPage {
   const store = windowSharedNodes()
   useSyncExternalStore(store.subscribe, store.changes)
-  const [inboxAway, setInboxAway] = useState<string | null>(null)
+  const [inboxAway, setInboxAway] = useState<InboxAway | null>(null)
   useEffect(() => {
     let alive = true
     const look = (): void => {
@@ -98,7 +98,7 @@ export function useNetwork(): NetworkPage {
   }, [])
   const nodes = [...store.nodes()].sort(byTitle)
   const requests = store.requests()
-  const down = nodes.find((node) => !node.online)?.relay ?? null
+  const down = nodes.find((node) => !node.online) ?? null
   const away = useLasting(down !== null)
   const awaitingApproval = useAwaitingApproval()
   return {

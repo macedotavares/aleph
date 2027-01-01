@@ -26,6 +26,7 @@ const node = (id: string, others: readonly string[]): SharedNodeDetails => ({
   title: '',
   relay: 'wss://relay.example.com',
   online: true,
+  apart: null,
   opened: true,
   owner: YOU,
   role: 'edit',

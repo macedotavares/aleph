@@ -197,6 +197,7 @@ export function useRowMenu(
     selection: menuBatch !== null ? () => selectionActionsRef.current?.selectedRows() ?? [] : null,
     hasRows: hasChildren,
     places: livePlaceCount,
+    placedUnseen: item.placedUnseen === true,
     tags: item.tags?.length ?? 0,
     bellFrom: () => menuRowRef.current,
     onWrapped: (made) => {

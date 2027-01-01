@@ -53,7 +53,8 @@ import { positionAfterLast } from '../services/positions.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import type { SystemSignals } from './line-watch.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
-import { REACH_MS, SharingService, type SharingDeps, type SharingEvent } from './service.js'
+import { REACH_MS } from './relay-lines.js'
+import { SharingService, type SharingDeps, type SharingEvent } from './service.js'
 
 export const ZONE = hostTimeZone()
 const STAMP = '[2026-09-30 Wed 12:00]'

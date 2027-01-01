@@ -94,13 +94,19 @@ export type NetworkFailure =
   /** The person goes by no handle on any instance, so they have no inbox to be told in. */
   | SharingFailure
 
+/** This person's own instance, whose last answer held no inbox this Aleph can read: it was out of reach, or it speaks a later protocol (`newer`), which takes a newer Aleph. */
+export interface InboxAway {
+  domain: string
+  newer: boolean
+}
+
 /**
  * A call's answer: the person a handle names, the node that was accepted, or that it was done. A leave answers with
- * `copy`, the id of the copy this person keeps, null where nothing was kept. A look answers with `inboxAway`, the
- * instance its read of this person's inbox couldn't reach, while one couldn't.
+ * `copy`, the id of the copy this person keeps, null where nothing was kept. A look answers with `inboxAway` while
+ * this person's inbox can't be read.
  */
 export type NetworkAnswer =
-  | { ok: true; person?: NetworkPerson; node?: string; copy?: string | null; inboxAway?: string }
+  | { ok: true; person?: NetworkPerson; node?: string; copy?: string | null; inboxAway?: InboxAway }
   | { ok: false; reason: NetworkFailure }
 
 /**

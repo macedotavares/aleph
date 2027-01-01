@@ -90,7 +90,7 @@ import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
 import { takesLook } from '../services/node-looks.js'
 import { listTagIcons } from '../services/tag-colors.js'
 import { libraryOrphans } from '../services/library-filing.js'
-import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
+import { cloneRule, shownPlaceCounts } from '../services/clone-rule.js'
 import { batchLinkOnlyTargets } from '../services/complete-rows.js'
 import { executeSearchQuery } from '../services/search.js'
 import { getSearchQuery } from '../services/search-queries.js'
@@ -318,7 +318,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   }
   const linkOnly = batchLinkOnlyTargets(ctx, linked)
   const targets = new Set(linkOnly.values())
-  const counts = batchPlaceCounts(ctx, [...candidates].filter(id => reached.has(id) || targets.has(id)))
+  const counts = shownPlaceCounts(ctx, [...candidates].filter(id => reached.has(id) || targets.has(id)))
 
   // A list in its view (V1): sorted, grouped, done tasks left out.
   const views = new Set(db.prepare('SELECT block_id FROM block_views').pluck().all() as string[])

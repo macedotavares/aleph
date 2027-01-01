@@ -37,9 +37,17 @@
 // computers open.
 
 import { checkInboxInvitation } from '@aleph/identity'
-import type { InboxInvitation, MemberRole, NetworkAnswer, NetworkRequest, PublicKeyHex } from '@aleph/shared'
+import {
+  INSTANCE_PROTOCOL,
+  type InboxAway,
+  type InboxInvitation,
+  type MemberRole,
+  type NetworkAnswer,
+  type NetworkRequest,
+  type PublicKeyHex,
+} from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
-import { clientFor } from '../published/client.js'
+import { clientFor, type PublishClient } from '../published/client.js'
 import type { InboxHeld } from './inbox-held.js'
 import type { InboxDeletes, OwedDelete } from './inbox-owed.js'
 import { InboxWait } from './inbox-wait.js'
@@ -119,8 +127,18 @@ export function againstHeld(held: HeldRoom | null, room: PublicKeyHex, from: Pub
   return held.owner !== null && held.owner !== from ? 'forged' : null
 }
 
-/** `domain`, when its answer says it couldn't be reached; null for any other answer. */
-const unreachedAt = (answer: { ok: boolean; code?: string }, domain: string): string | null => (answer.code === 'unreachable' ? domain : null)
+/**
+ * What keeps the inbox at `client`'s instance from being read, from the answer it gave; null when nothing of its own
+ * does. A later protocol may refuse the read in any way, `not-found` among them, so a refusal is followed by a read of
+ * the protocol the instance speaks.
+ */
+async function awayFrom(client: PublishClient, answer: { ok: boolean; code?: string }): Promise<InboxAway | null> {
+  const { domain } = client
+  if (answer.ok) return null
+  if (answer.code === 'unreachable') return { domain, newer: false }
+  const protocol = await client.protocol()
+  return protocol !== null && protocol > INSTANCE_PROTOCOL ? { domain, newer: true } : null
+}
 
 export class InboxReader {
   /** The invitations the last read answered that opened here, by sender and room. */
@@ -136,8 +154,8 @@ export class InboxReader {
   private again = false
   /** Whether the person went by a handle at the last read: with none there is no inbox, and nothing is asked. */
   private held = false
-  /** The instance the last read couldn't reach, which Network names; null once a read reaches it, and for someone with no inbox. */
-  private unreached: string | null = null
+  /** The instance whose inbox the last read couldn't read, which Network names; null once one could, and for someone with no inbox. */
+  private unread: InboxAway | null = null
   /** The wait after the next read that reaches no instance. */
   private awayMs = AWAY_FIRST_MS
   private cancelNext: (() => void) | null = null
@@ -217,6 +235,17 @@ export class InboxReader {
     })
   }
 
+  /** What a refused read leaves, `unread` already set from it. False when no instance answered. */
+  private refused(code: string): boolean {
+    if (code === 'unreachable') return false
+    // What a later protocol answers says nothing of the inbox, so what was read before stands until Aleph is updated.
+    if (this.unread?.newer === true) return true
+    // An instance from before the inbox answers `not-found`, and one this person left `not-registered`: neither holds anything to show.
+    if (code === 'not-found' || code === 'not-registered') this.keep(new Map())
+    else this.host.note('inbox', code)
+    return true
+  }
+
   /** One read. False when no instance answered it. */
   private async readOnce(): Promise<boolean> {
     const { host } = this
@@ -225,20 +254,16 @@ export class InboxReader {
     await this.restore()
     this.held = host.held()
     if (!this.held) {
-      this.unreached = null
+      this.unread = null
       this.keep(new Map())
       return true
     }
     const domain = host.home()
     const body = await host.actor.inboxRead({ domain, at: host.clock() })
-    const answer = await clientFor(domain, host.fetch).readInbox({ params: { person: host.actor.person }, body })
-    this.unreached = unreachedAt(answer, domain)
-    if (!answer.ok) {
-      // An instance from before the inbox answers `not-found`, and one this person left `not-registered`: neither holds anything to show.
-      if (answer.code === 'not-found' || answer.code === 'not-registered') this.keep(new Map())
-      else if (answer.code !== 'unreachable') host.note('inbox', answer.code)
-      return answer.code !== 'unreachable'
-    }
+    const client = clientFor(domain, host.fetch)
+    const answer = await client.readInbox({ params: { person: host.actor.person }, body })
+    this.unread = await awayFrom(client, answer)
+    if (!answer.ok) return this.refused(answer.code)
     const next = new Map<string, Invited>()
     const seen = new Map<string, Invited | null>()
     for (const invitation of answer.value.invitations) {
@@ -460,9 +485,9 @@ export class InboxReader {
     return this.reading ?? this.read()
   }
 
-  /** The instance this person's last read of their inbox couldn't reach, so a node shared with them may wait there unseen; null while it answers. */
-  away(): string | null {
-    return this.unreached
+  /** The instance this person's last read of their inbox got nothing it can read from, so a node shared with them may wait there unseen; null while it reads. */
+  away(): InboxAway | null {
+    return this.unread
   }
 
   /**

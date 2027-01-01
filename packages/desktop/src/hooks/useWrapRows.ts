@@ -96,6 +96,8 @@ interface WrapEntriesArgs {
   hasRows: boolean
   /** The places an edit reaches (`RowFacts.places`). */
   places: number
+  /** It has a place that count leaves out (`BlockWithPlacement.placedUnseen`): Unwrap, which deletes the row, judges by every place. */
+  placedUnseen: boolean
   /** How many tags the block carries. */
   tags: number
   /** Where a refused gesture rings (`ringRowBell`). */
@@ -113,7 +115,7 @@ interface WrapEntriesArgs {
  * is offered on a block with rows of its own, in one place, with no tag: a
  * clone's rows are every place's, and a tag's Template rows are the tag's.
  */
-export function useWrapEntries({ row, selection, hasRows, places, tags, bellFrom, onWrapped, onUnwrapped }: WrapEntriesArgs): {
+export function useWrapEntries({ row, selection, hasRows, places, placedUnseen, tags, bellFrom, onWrapped, onUnwrapped }: WrapEntriesArgs): {
   onWrap: (() => void) | undefined
   onUnwrap: (() => void) | undefined
 } {
@@ -128,7 +130,7 @@ export function useWrapEntries({ row, selection, hasRows, places, tags, bellFrom
             else onWrapped(made)
           })
         }
-  const unwraps = selection === null && hasRows && places <= 1 && tags === 0
+  const unwraps = selection === null && hasRows && places <= 1 && !placedUnseen && tags === 0
   const onUnwrap = unwraps
     ? () => {
         void unwrap(row).then((done) => {

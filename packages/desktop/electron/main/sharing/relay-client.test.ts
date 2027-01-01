@@ -11,7 +11,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeRelayHello } from '@aleph/identity'
-import { present, RELAY_FRAME_BYTES, type RelayClientMessage, type RelayLimits, type RelayServerMessage } from '@aleph/shared'
+import {
+  present,
+  RELAY_FRAME_BYTES,
+  RELAY_PROTOCOLS,
+  type RelayClientMessage,
+  type RelayLimits,
+  type RelayProtocols,
+  type RelayServerMessage,
+} from '@aleph/shared'
 import { anaDesktop, beaLaptop, tripPlan, type Device } from '../../../../relay/src/test-support/parties.js'
 import { grantOf, openOf, recordOf, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import {
@@ -215,14 +223,14 @@ class FakeSocket implements RelaySocket {
 
   /** The relay's challenge and, once the client said hello, its welcome. */
   async welcome(): Promise<void> {
-    this.say({ type: 'challenge', challenge: 'ab'.repeat(32) })
+    this.say({ type: 'challenge', protocol: RELAY_PROTOCOLS, challenge: 'ab'.repeat(32) })
     await until('the client says hello', () => this.sent.some((message) => message.type === 'hello'))
     this.say({ type: 'welcome', person: anaDesktop.person, device: anaDesktop.key, limits: LIMITS })
   }
 }
 
 /** A client over sockets the test drives, with the waits it asked for: each at the top of its range unless `random` says otherwise. */
-function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 'the line’s own' = () => 1) {
+function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 'the line’s own' = () => 1, protocols: RelayProtocols = RELAY_PROTOCOLS) {
   const someone = { waits: false }
   const sockets: FakeSocket[] = []
   const waits: Array<{ ms: number; then: () => void; cancelled: boolean }> = []
@@ -239,6 +247,7 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
   const heard: RelayEvent[] = []
   let downs = 0
   let strandings = 0
+  let parted = 0
   const client = relayClient({
     url: 'ws://localhost:1/v1/relay',
     hello: (challenge) =>
@@ -251,6 +260,10 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
       strandings += 1
     },
     waiting: () => someone.waits,
+    apart: () => {
+      parted += 1
+    },
+    protocols,
     ...(random === 'the line’s own' ? {} : { random }),
     dial: () => {
       const socket = new FakeSocket()
@@ -283,7 +296,7 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
     }
     return asked
   }
-  return { client, someone, sockets, waits, limits, fire, running, heard, last, refuse, downs: () => downs, strandings: () => strandings }
+  return { client, someone, sockets, waits, limits, fire, running, heard, last, refuse, downs: () => downs, strandings: () => strandings, parted: () => parted }
 }
 
 const aRecord = (): RelayRequest => asRequest(recordOf(anaDesktop, new Uint8Array([1])))
@@ -445,7 +458,7 @@ describe('a line that drops', () => {
     const first = line.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })
     const second = line.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1]))))
     line.client.start()
-    line.last().say({ type: 'challenge', challenge: 'ab'.repeat(32) })
+    line.last().say({ type: 'challenge', protocol: RELAY_PROTOCOLS, challenge: 'ab'.repeat(32) })
     await until('the client says hello', () => line.last().sent.length === 1)
     expect(line.last().sent.map((message) => message.type)).toEqual(['hello'])
     line.last().say({ type: 'welcome', person: anaDesktop.person, device: anaDesktop.key, limits: LIMITS })
@@ -571,7 +584,7 @@ describe('a line that drops', () => {
   it('drops the line when this computer can’t sign the hello, and dials again after the wait', async () => {
     const line = driven('cannot')
     line.client.start()
-    line.last().say({ type: 'challenge', challenge: 'ab'.repeat(32) })
+    line.last().say({ type: 'challenge', protocol: RELAY_PROTOCOLS, challenge: 'ab'.repeat(32) })
     await until('the line is dropped', () => line.last().closed)
     expect(line.client.online).toBe(false)
     expect(line.waits.at(-1)?.ms).toBe(FIRST_WAIT_MS)
@@ -639,6 +652,49 @@ function timed() {
 }
 
 const pingsOf = (socket: FakeSocket): number => socket.sent.filter((message) => message.type === 'ping').length
+
+describe('the versions of the messages', () => {
+  const challenge = 'ab'.repeat(32)
+  const newer: RelayProtocols = { oldest: RELAY_PROTOCOLS.newest + 1, newest: RELAY_PROTOCOLS.newest + 2 }
+
+  it('says hello in the newest both know', async () => {
+    const line = driven('signs', () => 1, { oldest: 1, newest: 3 })
+    line.client.start()
+    line.last().say({ type: 'challenge', protocol: { oldest: 2, newest: 5 }, challenge })
+    await until('the client says hello', () => line.last().sent.length > 0)
+    expect(line.last().sent[0]).toMatchObject({ type: 'hello', protocol: 3 })
+    expect(line.client.apart).toBeNull()
+  })
+
+  it('signs nothing for a relay that speaks only newer ones, says so once, and tries again every 30 s', () => {
+    const line = driven()
+    line.client.start()
+    void line.client.request(aRecord())
+    line.last().say({ type: 'challenge', protocol: newer, challenge })
+    expect(line.client.apart).toBe('aleph-older')
+    expect(line.last().sent).toEqual([])
+    expect(line.last().closed).toBe(true)
+    present(line.waits.at(-1)).then()
+    line.last().say({ type: 'challenge', protocol: newer, challenge })
+    expect(line.parted()).toBe(1)
+    void line.client.request(aRecord())
+    expect(line.waits.map((wait) => wait.ms)).toEqual([LONGEST_WAIT_MS, LONGEST_WAIT_MS])
+  })
+
+  it('names the relay as the older side, and sends what waited once the relay is updated', async () => {
+    const line = driven('signs', () => 1, newer)
+    line.client.start()
+    void line.client.request(aRecord())
+    line.last().say({ type: 'challenge', protocol: RELAY_PROTOCOLS, challenge })
+    expect(line.client.apart).toBe('relay-older')
+    present(line.waits.at(-1)).then()
+    line.last().say({ type: 'challenge', protocol: newer, challenge })
+    await until('the client says hello', () => line.last().sent.length > 0)
+    line.last().say({ type: 'welcome', person: anaDesktop.person, device: anaDesktop.key, limits: LIMITS })
+    expect(line.client.apart).toBeNull()
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'put-record'])
+  })
+})
 
 describe('the heartbeat', () => {
   it('notices a silent line within 25 s, and a waiting change goes on the next line within 5 s of it', async () => {

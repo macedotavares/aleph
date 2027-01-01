@@ -35,6 +35,7 @@ const details = (people: readonly string[]): SharedNodeDetails => ({
   keyed: true,
   invitations: [],
   unsent: 0,
+  apart: null,
 })
 
 /** Bea's grey row of `entry`, once her copy of the node has the members' names. */
