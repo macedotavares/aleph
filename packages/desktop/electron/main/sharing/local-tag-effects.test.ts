@@ -7,11 +7,13 @@
 //
 // The effects checked: the Template's copies (a Template row added, a tag extended), a field's default, the task
 // rule and a tick, the text a tag's formula builds, a field filled from the row above on a Tab, the tag's colour and
-// icon, a rename, a replace (refused), and a row made under the tagged row with every one of them switched on.
+// icon, a rename, a replace and its undo, and a row made under the tagged row with every one of them switched on.
 //
 // The relay runs in this process, over a real socket. `Date` is pinned, so both files stamp alike.
 
 import { randomUUID } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join as joinPath } from 'node:path'
 import { HOME_BLOCK_ID, SHARED_NOT_YET, TEMPLATE_KIND, newBlockId, present } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
@@ -28,7 +30,7 @@ import { createPropertyDefinition, updatePropertyDefinition } from '../services/
 import { ensureTagContainer, getOrCreateTagBlock } from '../services/tag-blocks.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { setTagColor } from '../services/tag-colors.js'
-import { addTag, renameTag } from '../services/tag-edits.js'
+import { addTag, putTagBackOnBlocks, removeTag, renameTag } from '../services/tag-edits.js'
 import { replaceTag } from '../services/tag-replace.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { fieldRowId } from '../services/tag-fields.js'
@@ -36,6 +38,7 @@ import { addTagProperty } from '../services/tag-schema.js'
 import { setTagTask } from '../services/tag-tasks.js'
 import { setTagTextBy } from '../services/tag-text.js'
 import { setTaskState } from '../services/task-state.js'
+import { restoreBlock } from '../services/trash.js'
 import { EMPTY_WORKSPACE, FERRY, PACK, TRIP, TRIP_WORKSPACE, documentOf, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const WEEKEND = '019b5a10-0000-7000-8000-00000000b041'
@@ -169,6 +172,17 @@ function tabUnder(ctx: Ctx, blockId: string, parent: string): void {
   })
 }
 
+/** The heading line of the row whose text is `text` in org text, leaving out a placement line (a link alone). */
+const headingOf = (org: string, text: string): string | undefined =>
+  org.split('\n').find((line) => /^\*+ /.test(line) && line.includes(text) && !/^\*+ \[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(line))
+
+/** The text of every org file in a member's workspace folder, one after another. */
+const filesOf = (one: Member): string =>
+  (readdirSync(one.folder, { recursive: true }) as string[])
+    .filter((name) => name.endsWith('.org'))
+    .map((name) => readFileSync(joinPath(one.folder, name), 'utf8'))
+    .join('\n')
+
 /** Every build the log holds, settled. */
 function buildAll(ctx: Ctx): void {
   settleBuilds(ctx.db)
@@ -291,12 +305,28 @@ describe('a local tag on a row of a shared node gives the node’s rows nothing'
     await documentsAgree(a, b, before)
   }, 60_000)
 
-  it('a replace of the tag by another is refused whole in the guard’s words, and changes nothing', async () => {
-    // Replace gives each carrier the other tag as a tag added through Aleph, which the node's row can't take yet.
-    const { a, b } = await pair()
+  it('a replace of the tag by another moves its name on the node’s row in her index alone, and its undo moves it back', async () => {
+    const { a, b, camping } = await pair()
     const before = documentOf(a, TRIP)
-    expect(() => replaceTag(b.ctx, 'camping', 'outdoors')).toThrow(SHARED_NOT_YET)
+    const replaced = replaceTag(b.ctx, 'camping', 'errand')
+    expect([tagsOf(b, PACK), tagsOf(b, WEEKEND), tagsOf(a, PACK)]).toEqual([['errand'], ['errand'], []])
+    b.saveFiles()
+    expect(headingOf(b.sharedFile(TRIP), 'Pack the maps')).toMatch(/:errand:$/)
+    expect(headingOf(filesOf(b), 'Weekend away')).toMatch(/:errand:$/)
+    await documentsAgree(a, b, before)
+
+    // The undo, as the window runs the replace's one step back (`recordReplaceTag`): the old tag and its carriers
+    // first, through the delete's undo, then the new tag off the rows that took it.
+    restoreBlock(b.ctx, camping)
+    putTagBackOnBlocks(
+      b.ctx,
+      'camping',
+      replaced.deleted.carriers.map((blockId) => ({ blockId })),
+    )
+    for (const { blockId } of [...replaced.added].reverse()) removeTag(b.ctx, blockId, 'errand')
     expect([tagsOf(b, PACK), tagsOf(b, WEEKEND), tagsOf(a, PACK)]).toEqual([['camping'], ['camping'], []])
+    b.saveFiles()
+    expect(headingOf(b.sharedFile(TRIP), 'Pack the maps')).toMatch(/:camping:$/)
     await documentsAgree(a, b, before)
   }, 60_000)
 

@@ -41,6 +41,7 @@ import { OWN_TAGS, type OwnTagRole } from '@aleph/shared'
 import { getTagChildTag, setTagChildTag } from './tag-children.js'
 import { trashBlock } from './trash.js'
 import { fieldCount } from './node-places.js'
+import { withoutShared } from './shared-guard.js'
 
 const live = 'id NOT IN (SELECT block_id FROM trash)'
 
@@ -81,15 +82,25 @@ interface TagPair {
   nextId: string
 }
 
-/** 1. The carriers take `next`. */
+/**
+ * 1. The carriers take `next`. A row of a shared node takes its name alone, in
+ * this person's index and files, as a rename gives it: until the network's
+ * step 1c a tag there is theirs and gives the node's rows nothing
+ * (docs/plans/network.md, rule 35, backlog #2428). It keeps `old` for the
+ * delete to take off, so the delete's undo puts `old` back on it bare.
+ */
 function carriersTakeNext(ctx: Ctx, old: string, next: string): ReplacedTag['added'] {
   const { db } = ctx
   const carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? AND implied = 0').pluck().all(old) as string[]
   const hasNext = db.prepare('SELECT 1 FROM block_tags WHERE block_id = ? AND tag = ? AND implied = 0').pluck()
+  const own = new Set(withoutShared(db, carriers))
+  const nameOnly = db.prepare('INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)')
+  const at = clockNow()
   const added: ReplacedTag['added'] = []
   for (const blockId of carriers) {
     if (hasNext.get(blockId, next) !== undefined) continue
-    added.push({ blockId, receipt: addTag(ctx, blockId, next) })
+    if (own.has(blockId)) added.push({ blockId, receipt: addTag(ctx, blockId, next) })
+    else nameOnly.run(blockId, next, at)
   }
   return added
 }
