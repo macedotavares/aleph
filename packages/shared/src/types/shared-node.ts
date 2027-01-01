@@ -26,6 +26,8 @@ export const MEMBER_LEAVE_PURPOSE = 'member-leave'
 export const MEMBER_ACCEPT_PURPOSE = 'member-accept'
 /** The purpose of the statement in which the node's key starts a new content key. */
 export const EPOCH_PURPOSE = 'epoch'
+/** The purpose of the statement in which the node's key says who can open the node beside its members. */
+export const NODE_AUDIENCE_PURPOSE = 'node-audience'
 /** The purpose a device signs a wrap of the content key under. */
 export const WRAP_PURPOSE = 'wrap'
 /** The purpose a device signs a request to join under. */
@@ -93,6 +95,29 @@ export interface EpochDoc {
   seq: number
   /** From 1: the room's open is epoch 0. */
   epoch: number
+  issued_at: string // '2026-12-23T10:15:00Z'
+  sig: SignatureHex // by the node's key
+}
+
+/** Who can open a node beside its members, narrowest first: nobody, or everyone, who read its public page. */
+export const NODE_AUDIENCES = ['people', 'everyone'] as const
+export type NodeAudience = (typeof NODE_AUDIENCES)[number]
+
+/**
+ * The node's key says who can open the node beside its members (docs/plans/network.md, rule 4), so that everyone in
+ * it knows. Of two, the higher `seq` holds, and at one number the narrower audience does. `domain` is the instance
+ * that serves the public page, there exactly when `audience` is `everyone`. The handle the page's address carries is
+ * left out: the log is kept for good, and a relay reads no handle in it after the page was taken down.
+ */
+export interface NodeAudienceDoc {
+  v: 1
+  purpose: 'node-audience'
+  /** The node's key: the room's name. */
+  issuer: PublicKeyHex
+  /** The number the node's key gave this statement, from 1. */
+  seq: number
+  audience: NodeAudience
+  domain?: string
   issued_at: string // '2026-12-23T10:15:00Z'
   sig: SignatureHex // by the node's key
 }
@@ -231,7 +256,7 @@ export type OwnerWrapRefusal = 'malformed' | 'wrong-room' | 'bad-signature'
 export type OwnerWrapCheck = { ok: true; to: PublicKeyHex; kind: 'person' | 'device' } | { ok: false; reason: OwnerWrapRefusal }
 
 /** The documents a room's control log holds, which the relay numbers and every member checks. A request to join travels apart, as a knock. */
-export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | MemberAccept | EpochDoc | KeyWrap
+export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | MemberAccept | EpochDoc | NodeAudienceDoc | KeyWrap
 
 /** A member as a room's control documents leave them. */
 export interface RosterMember {
@@ -258,10 +283,12 @@ export interface Roster {
   /** The highest number among the statements of the node's key that passed their check: the owner's next statement is numbered above it. */
   seq: number
   members: RosterMember[]
+  /** The instance that serves the node's public page, where the owner's last word is that everyone can view it; absent where only its people can open it. */
+  everyone?: { domain: string }
 }
 
-/** The purposes of a room's control documents: four the node's key signs, three a member's device signs. */
-export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'member-leave' | 'member-accept' | 'wrap'
+/** The purposes of a room's control documents: five the node's key signs, three a member's device signs. */
+export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'node-audience' | 'member-leave' | 'member-accept' | 'wrap'
 
 /**
  * Why a control document was refused: its shape (`malformed`), another room
@@ -522,6 +549,11 @@ export interface SharedNodeDetails {
    * their key, absent while it answered nothing.
    */
   members: NodeMember[]
+  /**
+   * Everyone can view the node, as its owner signed it in the room's log (`NodeAudienceDoc`): `address` is the public
+   * page's, null while the owner's handle on that instance isn't known here. Absent where only its people can open it.
+   */
+  everyone?: { address: string | null }
   /** The person using this Aleph. */
   you: PublicKeyHex
   /**

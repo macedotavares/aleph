@@ -103,6 +103,8 @@ export const EVERYONE = {
   headingAlone: 'Who can open it',
   noOne: 'No one',
   canView: CAN_VIEW,
+  /** To someone in a node its owner opened to everyone, who writes in it. */
+  openToAll: 'Everyone can view this node. They read it as it was when its owner last released changes.',
   reading: 'Reading the node…',
   /** `all` counts the node and every node under it. */
   opens: (all: number): string => `Press Share to make ${all <= 1 ? 'this node' : `this node and ${under(all - 1)}`} public.`,

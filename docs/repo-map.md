@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1325, most imported first.
+Showing 50 of 1328, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
@@ -117,7 +117,7 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 157, most imported first.
+Showing 25 of 158, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 13 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2643, most imported first.
+Showing 60 of 2648, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 202 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
@@ -229,11 +229,11 @@ Showing 60 of 2643, most imported first.
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
+- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 14 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
-- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 13 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
@@ -277,7 +277,7 @@ Showing 60 of 2643, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2731, most imported first.
+Showing 60 of 2732, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 163 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files

@@ -166,6 +166,12 @@ describe('Network', () => {
     expect(rows('By me')).toEqual(['Reading list Share…'])
   })
 
+  it('says on a With me row that everyone can view the node', () => {
+    render(<NetworkView />)
+    tell({ nodes: [{ ...fromBea(1, 'Trip plan'), everyone: { address: null } }] })
+    expect(within(group('With me') ?? document.body).getByTestId('row').textContent).toBe('Trip plan Bea Sousa · can edit · Everyone can view')
+  })
+
   it('says on a With me row that the node isn’t in the outline', () => {
     render(<NetworkView />)
     unplaced.add(id(3))

@@ -219,6 +219,93 @@
       "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013"
     },
     {
+      "name": "audience-everyone",
+      "says": "The node’s key says everyone can view the node, on an instance.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "node-audience",
+        "seq": 6,
+        "audience": "everyone",
+        "domain": "aleph.example",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "a286ac4e620dac193765beb8736bf561827b08d0148f1afeae4a2fd7d0fad36824b53863716a673f9e003a4dab86487f4f1a33abd9fb1b3506ce7a4d83713a05"
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "node-audience",
+      "person": null
+    },
+    {
+      "name": "audience-people",
+      "says": "The node’s key says only its people can open the node.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "node-audience",
+        "seq": 7,
+        "audience": "people",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "3d400f6adafad06fad66064876aa7d75df00adbcb9058d6d16ea235a2b547466c13ff8a15ea4452201e8f7d7b3a2d9e1fe91d2ae95cb245efa42427b985eba0f"
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "node-audience",
+      "person": null
+    },
+    {
+      "name": "audience-by-device",
+      "says": "An audience in the room’s name, signed by Bea’s laptop, who can edit.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "node-audience",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "seq": 9,
+        "audience": "everyone",
+        "domain": "aleph.example",
+        "sig": "bdfa43ccd79b7ff06ace2a404a11609a460f2c8bcca8ae847791d19b1fcfa17e63874778595b83b37454a381d79e99bc32806ad09818aece71c8be8a869c830c"
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "audience-no-domain",
+      "says": "Everyone, with no instance named.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "node-audience",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "seq": 9,
+        "audience": "everyone",
+        "sig": "8af5a82e4fe84669af2a074e82b4be3ff69b5da02c9a29d09a8ffec8f37030095dcbc9c5f8ad6e26ee15ebd9ed4e00d63cd5089a11fb4647ee2bd893a2b7870e"
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "audience-people-on-a-domain",
+      "says": "Only its people, with an instance named.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "node-audience",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "seq": 9,
+        "audience": "people",
+        "domain": "aleph.example",
+        "sig": "9a8a94277522fc2589e5de50b667d0f94de1bd05da66c4b559015c61ef35a587b1ba79eb18b64d94c8ce21af64bef3669999f7a8f321883b6dde56fdb4e2e808"
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
       "name": "grant-malformed",
       "says": "A grant whose role is admin, signed as it stands.",
       "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
@@ -2360,6 +2447,271 @@
             "person": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
             "role": "view",
             "seq": 2,
+            "since": "2026-12-23T10:05:00Z",
+            "accepted": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "everyone",
+      "says": "Ana made the node public.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "seq": 0,
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "seq": 1,
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "fd567cdc45da58bbef5cb5a2f73139018157c21f0304c41873f7dd2b3b8fad724bf8a6afb8520f6dc4982e1c095afeab974f3681e796057d443ee048449a4600"
+        },
+        {
+          "v": 1,
+          "purpose": "node-audience",
+          "seq": 6,
+          "audience": "everyone",
+          "domain": "aleph.example",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "a286ac4e620dac193765beb8736bf561827b08d0148f1afeae4a2fd7d0fad36824b53863716a673f9e003a4dab86487f4f1a33abd9fb1b3506ce7a4d83713a05"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "seq": 6,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "seq": 0,
+            "since": "2026-12-23T10:00:00Z",
+            "accepted": true
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "edit",
+            "seq": 1,
+            "since": "2026-12-23T10:05:00Z",
+            "accepted": false
+          }
+        ],
+        "everyone": {
+          "domain": "aleph.example"
+        }
+      }
+    },
+    {
+      "name": "everyone-then-people",
+      "says": "Ana made the node public and took its page down, in either order.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "seq": 0,
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "seq": 1,
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "fd567cdc45da58bbef5cb5a2f73139018157c21f0304c41873f7dd2b3b8fad724bf8a6afb8520f6dc4982e1c095afeab974f3681e796057d443ee048449a4600"
+        },
+        {
+          "v": 1,
+          "purpose": "node-audience",
+          "seq": 7,
+          "audience": "people",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "3d400f6adafad06fad66064876aa7d75df00adbcb9058d6d16ea235a2b547466c13ff8a15ea4452201e8f7d7b3a2d9e1fe91d2ae95cb245efa42427b985eba0f"
+        },
+        {
+          "v": 1,
+          "purpose": "node-audience",
+          "seq": 6,
+          "audience": "everyone",
+          "domain": "aleph.example",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "a286ac4e620dac193765beb8736bf561827b08d0148f1afeae4a2fd7d0fad36824b53863716a673f9e003a4dab86487f4f1a33abd9fb1b3506ce7a4d83713a05"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "seq": 7,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "seq": 0,
+            "since": "2026-12-23T10:00:00Z",
+            "accepted": true
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "edit",
+            "seq": 1,
+            "since": "2026-12-23T10:05:00Z",
+            "accepted": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "tie-audience",
+      "says": "Two of Ana’s computers say one thing each at one number: the narrower audience holds.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "seq": 0,
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "seq": 1,
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "fd567cdc45da58bbef5cb5a2f73139018157c21f0304c41873f7dd2b3b8fad724bf8a6afb8520f6dc4982e1c095afeab974f3681e796057d443ee048449a4600"
+        },
+        {
+          "v": 1,
+          "purpose": "node-audience",
+          "seq": 6,
+          "audience": "people",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "18e1e5ed5208bd5c7e1593a51b5a630dc99a0b1d19b07e9c4d28cf9545390180c778bc709f7e728f3ea4650020667ad99aabb51a9694f9003df7e3bf87f7c107"
+        },
+        {
+          "v": 1,
+          "purpose": "node-audience",
+          "seq": 6,
+          "audience": "everyone",
+          "domain": "aleph.example",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "a286ac4e620dac193765beb8736bf561827b08d0148f1afeae4a2fd7d0fad36824b53863716a673f9e003a4dab86487f4f1a33abd9fb1b3506ce7a4d83713a05"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "seq": 6,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "seq": 0,
+            "since": "2026-12-23T10:00:00Z",
+            "accepted": true
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "edit",
+            "seq": 1,
+            "since": "2026-12-23T10:05:00Z",
+            "accepted": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "forged-audience",
+      "says": "Bea’s laptop says everyone can view the node: it counts for nothing.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "seq": 0,
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "seq": 1,
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "fd567cdc45da58bbef5cb5a2f73139018157c21f0304c41873f7dd2b3b8fad724bf8a6afb8520f6dc4982e1c095afeab974f3681e796057d443ee048449a4600"
+        },
+        {
+          "v": 1,
+          "purpose": "node-audience",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "seq": 9,
+          "audience": "everyone",
+          "domain": "aleph.example",
+          "sig": "bdfa43ccd79b7ff06ace2a404a11609a460f2c8bcca8ae847791d19b1fcfa17e63874778595b83b37454a381d79e99bc32806ad09818aece71c8be8a869c830c"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "seq": 1,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "seq": 0,
+            "since": "2026-12-23T10:00:00Z",
+            "accepted": true
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "edit",
+            "seq": 1,
             "since": "2026-12-23T10:05:00Z",
             "accepted": false
           }

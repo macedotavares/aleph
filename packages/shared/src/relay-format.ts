@@ -10,10 +10,12 @@
 // over numbers and text covers the whole message, so one that passes has a
 // canonical form.
 
+import { DOMAIN } from './instance-format.js'
 import { signedChangeProblems } from './published-format.js'
 import { isRelayUrl } from './shared-node-link.js'
 import { deepProblems, HEX_64, ID, isObj, matches, proofProblems, SIGNATURE, statementShapeProblems, WORD, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
+import { NODE_AUDIENCES } from './types/shared-node.js'
 
 /**
  * Standard base64 with its padding, as bytes travel (and as Swift's `JSONEncoder` writes `Data`):
@@ -87,6 +89,14 @@ const KEY_SIGNED: Readonly<Record<string, Rules>> = {
     numbered(doc, at, out)
     count(doc['epoch'], field(at, 'epoch'), out)
     if (doc['epoch'] === 0) out.push(`${field(at, 'epoch')} is 0, which the room's open starts`)
+  },
+  'node-audience': (doc, at, out) => {
+    numbered(doc, at, out)
+    oneOf(doc['audience'], field(at, 'audience'), NODE_AUDIENCES, out)
+    // The instance is named exactly where a public page stands on one.
+    if (doc['audience'] === 'everyone') {
+      if (!matches(doc['domain'], DOMAIN)) out.push(`${field(at, 'domain')} is not an instance's domain`)
+    } else if (doc['domain'] !== undefined) out.push(`${field(at, 'domain')} is given where no public page stands`)
   },
 }
 

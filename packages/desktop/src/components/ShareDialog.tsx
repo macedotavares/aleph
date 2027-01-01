@@ -33,7 +33,7 @@ import { Select } from './buttons/Select.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareAddPerson } from './ShareAddPerson.js'
-import { ShareEveryone } from './ShareEveryone.js'
+import { OpenToEveryone, ShareEveryone } from './ShareEveryone.js'
 import { SharingField } from './SharingField.js'
 
 /** What someone may do in the node, for its owner to choose. */
@@ -136,6 +136,7 @@ function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
         </p>
       )}
       {share.everyone !== null && <ShareEveryone everyone={share.everyone} alone={share.alone} disabled={share.sharing} />}
+      {share.openToAll !== null && <OpenToEveryone address={share.openToAll.address} />}
     </>
   )
 }

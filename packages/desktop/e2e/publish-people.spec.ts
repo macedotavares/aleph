@@ -102,7 +102,10 @@ test('a node shared with people can be everyone’s too, and one shared separate
           return range.getBoundingClientRect().left
         }),
       )
-    expect(Math.abs((await left(buttonOf(page, 'Copy link'))) - (await left(dialogOf(page).locator('.publish-address'))))).toBeLessThanOrEqual(0.75)
+    // The window grows in as it opens, so the two are read until it stands still.
+    await expect
+      .poll(async () => Math.abs((await left(buttonOf(page, 'Copy link'))) - (await left(dialogOf(page).locator('.publish-address')))))
+      .toBeLessThanOrEqual(0.75)
     if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/public-dark.png` })
     await buttonOf(page, 'Done').click()
     await setTheme(page, 'light')

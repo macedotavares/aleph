@@ -29,6 +29,7 @@
 
 import { makeMemberGrant, nextSeq } from '@aleph/identity'
 import {
+  addressOf,
   plainInline,
   type MemberRole,
   type NetworkAction,
@@ -38,6 +39,7 @@ import {
   type PublicKeyHex,
   type RoomControl,
   type NodeMember,
+  type SharedNodeDetails,
 } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { waitsFor } from './accepted.js'
@@ -100,6 +102,17 @@ export function shownMembers(node: LiveNode, members: ReadonlyArray<{ person: Pu
 }
 
 /**
+ * That everyone can view `node`, as its owner said it, with the public page's address: the handle is read from the
+ * owner's own claim on that instance, since the log holds none, and the address is null until one is known.
+ */
+export function shownAudience(node: LiveNode, people: People): Pick<SharedNodeDetails, 'everyone'> {
+  const domain = node.roster()?.everyone?.domain
+  if (domain === undefined) return {}
+  const owner = people.of(node.state.owner)
+  return { everyone: { address: owner.handle === null || owner.domain !== domain ? null : addressOf(domain, owner.handle, node.id) } }
+}
+
+/**
  * What each person in the node may do, as the owner last said it: the roster of the room's log and of the statements
  * still on their way to the relay, placed by their numbers. Someone whose removal waits is no member here.
  */
@@ -117,8 +130,8 @@ export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: 
  */
 export const signedNext = (node: LiveNode): { seq: number; at: number } => ({ seq: nextSeq(node.roster(), node.state.pending), at: node.host.clock() })
 
-/** Queues what the owner says about the node's people, in one write, and sends it. */
-function say(node: LiveNode, ...controls: RoomControl[]): void {
+/** Queues what the owner says about the node, in one write, and sends it. */
+export function say(node: LiveNode, ...controls: RoomControl[]): void {
   node.state.pending.push(...controls)
   node.save()
   node.host.emit({ kind: 'changed' })

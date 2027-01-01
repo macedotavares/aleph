@@ -4,6 +4,7 @@
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
+import type { PublicNodes } from './audience.js'
 import type { SystemSignals } from './line-watch.js'
 import type { SharingEvent } from './node.js'
 import type { Dial, Wait } from './relay-client.js'
@@ -49,6 +50,8 @@ export interface SharingDeps {
    * person holds a handle there, by which others can share with them.
    */
   people: { dir: string; home: () => string; held: () => boolean; fetch: typeof fetch }
+  /** This person's public nodes, which the people in a shared one are told of (`audience.ts`); absent in a test that needs none. */
+  publicNodes?: PublicNodes
   /** Where a note goes: the console's warning, unless a test takes it. */
   log?: (line: string) => void
 }

@@ -165,6 +165,21 @@ describe('Share…', () => {
     expect(dialog()).toBeNull()
   })
 
+  it('tells a member who isn’t the owner that everyone can view it, and where, and never the owner twice', async () => {
+    const fake = fakeSharing()
+    fake.name = 'Bea Sousa'
+    const members = [
+      { person: ANA_PERSON, role: 'edit' as const, name: 'Ana Lima' },
+      { person: BEA_PERSON, role: 'edit' as const, name: 'Bea Sousa' },
+    ]
+    fake.nodes = [node({ you: BEA_PERSON, members, everyone: { address: 'https://aleph.example/@ana/trip' } })]
+    await show(shareTrip)
+    expect(screen.getByRole('region', { name: 'Everyone else' }).textContent).toContain('Everyone can view this node.')
+    expect(screen.getByText('https://aleph.example/@ana/trip')).toBeTruthy()
+    expect(button('Copy link')).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'Everyone else' })).toBeNull()
+  })
+
   it('keeps the button off while the relay can’t be reached, and turns it on once it can', async () => {
     const fake = fakeSharing()
     fake.nodes = [node({ online: false })]

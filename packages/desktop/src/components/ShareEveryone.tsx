@@ -44,6 +44,16 @@ const opening = (plan: PublishPlan, name: string | null): Array<string | null> =
 /** What a release shows of the private notes, and what it leaves out (docs/plans/network.md, rule 7). */
 const leftOut = (plan: PublishPlan): Array<string | null> => [EVERYONE.apart(plan.apart), EVERYONE.mentions(plan.mentions), EVERYONE.files(plan.files)]
 
+/** For someone in the node who isn't its owner: that everyone can view it, and where (docs/plans/network.md, rule 4). */
+export function OpenToEveryone({ address }: { address: string | null }) {
+  return (
+    <section className="share-everyone" aria-label={EVERYONE.heading}>
+      <p className="share-line">{EVERYONE.openToAll}</p>
+      {address !== null && <Address address={address} />}
+    </section>
+  )
+}
+
 function Address({ address }: { address: string }) {
   return (
     <>

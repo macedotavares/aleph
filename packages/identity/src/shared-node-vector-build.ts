@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   MEMBER_GRANT_PURPOSE,
+  NODE_AUDIENCE_PURPOSE,
   type ControlRefusal,
   type DeviceRemoval,
   type JoinRefusal,
@@ -30,6 +31,7 @@ import {
   makeMemberGrant,
   makeMemberLeave,
   makeMemberRemoval,
+  makeNodeAudience,
   makeOwnerWrapWith,
   makeRelayHello,
   makeRoomOpen,
@@ -210,6 +212,10 @@ function conversionVectors(): ConversionVector[] {
   return (Object.keys(seeds) as PartyName[]).map((party) => ({ party, x25519_public: hex(boxKeyOf(keys[party])), x25519_scalar: hex(boxSeedOf(seeds[party])) }))
 }
 
+/** The instance the bookshops' public page stands on. */
+const INSTANCE = 'aleph.example'
+const AUDIENCE = NODE_AUDIENCE_PURPOSE
+
 /** The documents of a room the cases are made of. */
 function roomDocuments() {
   const node = seeds.bookshops
@@ -219,6 +225,8 @@ function roomDocuments() {
     caiViews: makeMemberGrant(node, { person: keys.cai, role: 'view', seq: 2, at: GRANTED }),
     beaRemoved: makeMemberRemoval(node, { person: keys.bea, seq: 3, at: REMOVED }),
     epoch1: makeEpoch(node, { epoch: 1, seq: 4, at: REMOVED }),
+    everyone: makeNodeAudience(node, { domain: INSTANCE, seq: 6, at: REMOVED }),
+    peopleAlone: makeNodeAudience(node, { domain: null, seq: 7, at: REMOVED }),
     beaLeaves: makeMemberLeave({ room: ROOM, grant: 1, at: LEFT }, beaLaptop.seed, beaLaptop.proof),
     beaAccepts: makeMemberAccept({ room: ROOM, grant: 1, at: ACCEPTED }, beaLaptop.seed, beaLaptop.proof),
     wrapForBea: makeWrapWith({ room: ROOM, to: keys.bea, kind: 'person', epoch: 0, epochKey: bytesOfText(TEXTS.epoch0) }, anaDesktop.seed, anaDesktop.proof, {
@@ -274,6 +282,21 @@ function documentVectors(): DocumentVector[] {
     ok('epoch', 'The node’s key starts epoch 1.', d.epoch1, 'epoch', null),
     ok('leave', 'Bea’s laptop leaves the room for Bea.', d.beaLeaves, 'member-leave', keys.bea),
     ok('wrap', 'Ana’s desktop wraps epoch 0’s key for Bea.', d.wrapForBea, 'wrap', keys.ana),
+    ok('audience-everyone', 'The node’s key says everyone can view the node, on an instance.', d.everyone, AUDIENCE, null),
+    ok('audience-people', 'The node’s key says only its people can open the node.', d.peopleAlone, AUDIENCE, null),
+    no(
+      'audience-by-device',
+      'An audience in the room’s name, signed by Bea’s laptop, who can edit.',
+      signedAsItStands(beaLaptop.seed, AUDIENCE, { seq: 9, audience: 'everyone', domain: INSTANCE }),
+      BAD_SIGNATURE,
+    ),
+    no('audience-no-domain', 'Everyone, with no instance named.', signedAsItStands(seeds.bookshops, AUDIENCE, { seq: 9, audience: 'everyone' }), 'malformed'),
+    no(
+      'audience-people-on-a-domain',
+      'Only its people, with an instance named.',
+      signedAsItStands(seeds.bookshops, AUDIENCE, { seq: 9, audience: 'people', domain: INSTANCE }),
+      'malformed',
+    ),
     no('grant-malformed', 'A grant whose role is admin, signed as it stands.', grantSignedBy(seeds.bookshops, { role: 'admin' }), 'malformed'),
     no('epoch-zero', 'An epoch document for epoch 0, which the open starts.', { ...d.epoch1, epoch: 0 }, 'malformed'),
     no('grant-unnumbered', 'A grant with no number, signed by the node’s key as it stands.', grantSignedBy(seeds.bookshops, { seq: undefined }), 'malformed'),
@@ -410,6 +433,35 @@ function acceptRosterVectors(): RosterVector[] {
   ]
 }
 
+/** The cases of who can open the node beside its members (rule 8 of the roster). */
+function audienceRosterVectors(): RosterVector[] {
+  const d = roomDocuments()
+  const bea = member(keys.bea, 'edit', 1, GRANTED_AT)
+  const everyone = (seq: number): Roster => ({ ...rosterWith(0, seq, ANA_OWNS, bea), everyone: { domain: INSTANCE } })
+  const forged = signedAsItStands(beaLaptop.seed, AUDIENCE, { seq: 9, audience: 'everyone', domain: INSTANCE })
+  return [
+    rosterCase('everyone', 'Ana made the node public.', [d.open, d.beaEdits, d.everyone], everyone(6)),
+    rosterCase(
+      'everyone-then-people',
+      'Ana made the node public and took its page down, in either order.',
+      [d.open, d.beaEdits, d.peopleAlone, d.everyone],
+      rosterWith(0, 7, ANA_OWNS, bea),
+    ),
+    rosterCase(
+      'tie-audience',
+      'Two of Ana’s computers say one thing each at one number: the narrower audience holds.',
+      [d.open, d.beaEdits, makeNodeAudience(seeds.bookshops, { domain: null, seq: 6, at: REMOVED }), d.everyone],
+      rosterWith(0, 6, ANA_OWNS, bea),
+    ),
+    rosterCase(
+      'forged-audience',
+      'Bea’s laptop says everyone can view the node: it counts for nothing.',
+      [d.open, d.beaEdits, forged],
+      rosterWith(0, 1, ANA_OWNS, bea),
+    ),
+  ]
+}
+
 function rosterVectors(): RosterVector[] {
   const d = roomDocuments()
   const node = seeds.bookshops
@@ -492,6 +544,7 @@ function rosterVectors(): RosterVector[] {
     ),
     vector('no-open', 'A log whose first document is a grant opens no room.', [d.beaEdits, d.open], null),
     ...acceptRosterVectors(),
+    ...audienceRosterVectors(),
   ]
 }
 

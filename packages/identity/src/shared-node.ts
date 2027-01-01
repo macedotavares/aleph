@@ -7,6 +7,8 @@ import {
   MEMBER_GRANT_PURPOSE,
   MEMBER_LEAVE_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
+  NODE_AUDIENCE_PURPOSE,
+  NODE_AUDIENCES,
   OWNER_WRAP_PURPOSE,
   RELAY_HELLO_PURPOSE,
   relayClientMessageProblems,
@@ -31,6 +33,7 @@ import {
   type MemberLeave,
   type MemberRemoval,
   type MemberRole,
+  type NodeAudienceDoc,
   type OwnerWrap,
   type OwnerWrapCheck,
   type PublicKeyHex,
@@ -118,6 +121,20 @@ export function makeMemberRemoval(nodeSeed: Uint8Array, input: { person: PublicK
 export function makeEpoch(nodeSeed: Uint8Array, input: { epoch: number; seq: number; at: number }): EpochDoc {
   const doc: EpochDoc = signedByNode(nodeSeed, { purpose: EPOCH_PURPOSE, seq: input.seq, epoch: input.epoch }, input.at)
   return checked('makeEpoch', doc, doc.issuer)
+}
+
+/**
+ * The node's key says, as its statement number `seq`, that everyone can view the node on the instance at `domain`, or,
+ * with null, that only its people can open it (docs/plans/network.md, rule 4).
+ */
+export function makeNodeAudience(nodeSeed: Uint8Array, input: { domain: string | null; seq: number; at: number }): NodeAudienceDoc {
+  const { domain, seq, at } = input
+  const common = { purpose: NODE_AUDIENCE_PURPOSE as typeof NODE_AUDIENCE_PURPOSE, seq }
+  const doc: NodeAudienceDoc =
+    domain === null
+      ? signedByNode(nodeSeed, { ...common, audience: 'people' as const }, at)
+      : signedByNode(nodeSeed, { ...common, audience: 'everyone' as const, domain }, at)
+  return checked('makeNodeAudience', doc, doc.issuer)
 }
 
 // The documents a member's device signs.
@@ -281,6 +298,8 @@ interface Tally {
   epoch: number
   seq: number
   takings: Map<PublicKeyHex, Taking>
+  /** The audience that holds, null while the log names none. */
+  audience: NodeAudienceDoc | null
 }
 
 function takingOf(tally: Tally, person: PublicKeyHex): Taking {
@@ -336,11 +355,25 @@ function leaveReach(grants: ReadonlyMap<number, number | null> | undefined, gran
   return Math.max(...chain)
 }
 
-/** What one document that passed `checkControl` changes in the standings, the epoch, the highest number and the accepting. */
+/**
+ * Of two audiences the one that holds: the higher number's, and at one number, as two of the owner's computers sign
+ * before either hears the other, the narrower one's. Two that name different instances at one number take the lower
+ * name, so every reader answers the same in any order.
+ */
+function laterAudience(held: NodeAudienceDoc | null, doc: NodeAudienceDoc): NodeAudienceDoc {
+  if (held === null) return doc
+  if (doc.seq !== held.seq) return doc.seq > held.seq ? doc : held
+  const width = (one: NodeAudienceDoc): number => NODE_AUDIENCES.indexOf(one.audience)
+  if (width(doc) !== width(held)) return width(doc) < width(held) ? doc : held
+  return (doc.domain ?? '') < (held.domain ?? '') ? doc : held
+}
+
+/** What one document that passed `checkControl` changes in the standings, the epoch, the highest number, the audience and the accepting. */
 function applyControl(doc: RoomControl, standings: Map<PublicKeyHex, Standing>, tally: Tally, grants: Map<PublicKeyHex, Map<number, number | null>>): void {
   if ('accept' in doc) takingOf(tally, doc.accept.person).accepts.push(doc.accept.grant)
   if ('seq' in doc) tally.seq = Math.max(tally.seq, doc.seq)
   if ('epoch' in doc) tally.epoch = Math.max(tally.epoch, doc.epoch)
+  if ('audience' in doc) tally.audience = laterAudience(tally.audience, doc)
   const read = claimOf(doc)
   if (read === null) return
   // A leave gives up the membership it was signed in: the grant it names and every grant that changes it.
@@ -377,7 +410,7 @@ export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known
   const owner = open.subject
   const standings = new Map<PublicKeyHex, Standing>()
   stand(standings, { person: owner, seq: open.seq, stamp: open.issued_at, role: 'edit' })
-  const tally: Tally = { epoch: 0, seq: 0, takings: new Map() }
+  const tally: Tally = { epoch: 0, seq: 0, takings: new Map(), audience: null }
   const docs = rest.filter((doc): doc is RoomControl => {
     const check = checkControl(doc, room, known)
     return check.ok && check.purpose !== ROOM_OPEN_PURPOSE
@@ -389,7 +422,8 @@ export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known
     if (role !== null) members.push({ person, role, seq, since: stamp, accepted: person === owner || tookIt(tally, person) })
   }
   members.sort((a, b) => Number(b.person === owner) - Number(a.person === owner) || a.seq - b.seq || (a.person < b.person ? -1 : 1))
-  return { room, node: open.node, owner, epoch: tally.epoch, seq: tally.seq, members }
+  const domain = tally.audience?.domain
+  return { room, node: open.node, owner, epoch: tally.epoch, seq: tally.seq, members, ...(domain === undefined ? {} : { everyone: { domain } }) }
 }
 
 /**

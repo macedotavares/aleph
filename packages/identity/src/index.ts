@@ -45,6 +45,7 @@ export {
   makeMemberAccept,
   makeMemberLeave,
   makeMemberRemoval,
+  makeNodeAudience,
   makeOwnerWrap,
   makeRelayHello,
   makeRoomOpen,

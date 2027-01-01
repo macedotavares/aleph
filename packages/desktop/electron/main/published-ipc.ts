@@ -44,6 +44,8 @@ const OFF_VIEW: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, 
 
 interface Running {
   service: Promise<PublishedService | null>
+  /** The service once it is made. */
+  made?: PublishedService
   stopped: boolean
 }
 
@@ -118,13 +120,22 @@ function makeService(options: PublishedStart, identity: IdentityService): Publis
   return service
 }
 
+/**
+ * This person's public nodes, for the sharing service, which tells the people in a shared one (`sharing/audience.ts`).
+ * The service is made once the identity is read, so until then there are no notes to read.
+ */
+export const publicNodes = {
+  on: (node: string): string | null | undefined => running?.made?.publicOn(node),
+  read: (node: string, said: string | null): Promise<string | null | undefined> => running?.made?.publicNow(node, said) ?? Promise.resolve(undefined),
+}
+
 /** Registers the publishing channels, and with publishing on makes the service once the identity service is made. */
 export function startPublished(options: PublishedStart): void {
   if (identityOn(options.appName, options.env)) {
     const current: Running = { service: Promise.resolve(null), stopped: false }
     running = current
     current.service = options.identity
-      .then((identity) => (identity === null || current.stopped ? null : makeService(options, identity)))
+      .then((identity) => (identity === null || current.stopped ? null : (current.made = makeService(options, identity))))
       .catch((error: unknown) => {
         // why: no service means publishing answers as if it were off.
         logFailure('the start', error)

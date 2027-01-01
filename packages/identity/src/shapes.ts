@@ -5,6 +5,7 @@ import {
   JOIN_ANSWER_PURPOSE,
   MEMBER_GRANT_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
+  NODE_AUDIENCE_PURPOSE,
   OWNER_WRAP_PURPOSE,
   ROOM_OPEN_PURPOSE,
   SIGNING_PREFIX,
@@ -20,8 +21,8 @@ import { verifyBytes } from './keys.js'
 
 /**
  * The purposes of what no device's signature is: the person's statements, the publishing grant,
- * the request, and the two HMACs; then the six documents a shared node's key signs (the room's
- * open, a member's grant and removal, an epoch, the answer to a request its invitation can't
+ * the request, and the two HMACs; then the seven documents a shared node's key signs (the room's
+ * open, a member's grant and removal, an epoch, who can open the node, the answer to a request its invitation can't
  * take, and the wrap of the key itself for its owner) and the HMAC of a request to join.
  */
 export const PURPOSES = {
@@ -36,6 +37,7 @@ export const PURPOSES = {
   memberGrant: MEMBER_GRANT_PURPOSE,
   memberRemoval: MEMBER_REMOVAL_PURPOSE,
   epoch: EPOCH_PURPOSE,
+  nodeAudience: NODE_AUDIENCE_PURPOSE,
   joinAnswer: JOIN_ANSWER_PURPOSE,
   ownerWrap: OWNER_WRAP_PURPOSE,
   joinProof: 'join-request-proof',

@@ -35,13 +35,14 @@ import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { unsharedElsewhere } from './unshared.js'
+import { settleAudience } from './audience.js'
 import { Endings, readNotices } from './endings.js'
 import { heldStay, sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { LineWatch } from './line-watch.js'
 import { adoptOwnNodes, awaitedNodes, foundNodes, isEnded, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
-import { Network, membersNow, shownMembers, titleOf } from './network.js'
+import { Network, membersNow, shownAudience, shownMembers, titleOf } from './network.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
 import {
@@ -198,6 +199,7 @@ export class SharingService {
     this.settleDevices(attached, actor)
     this.followFound(attached, ctx)
     attached.inbox.reader.check()
+    for (const node of attached.nodes.values()) void settleAudience(node, this.deps.publicNodes)
   }
 
   /**
@@ -517,6 +519,7 @@ export class SharingService {
         attached.inbox.sender.settle(node)
         // An invitation for the node is answered once this computer holds its stay on a line that is up (`inbox.ts`).
         attached.inbox.moved(node.room)
+        void settleAudience(node, this.deps.publicNodes)
       },
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
@@ -865,6 +868,7 @@ export class SharingService {
       owner: state.owner,
       role,
       members: shownMembers(node, membersNow(node), people),
+      ...shownAudience(node, people),
       you,
       keyed: node.keys.node !== null,
       invitations: node.keys.node === null ? [] : openInvitations(node, this.clock()).map(shownInvitation),

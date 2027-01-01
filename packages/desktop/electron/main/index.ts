@@ -31,7 +31,7 @@ import { startUpdates } from './update-ipc.js'
 import { identityActor, identityService, startIdentity, stopIdentity } from './identity-ipc.js'
 import { readDomains } from './published/account.js'
 import { defaultInstance } from './published/config.js'
-import { startPublished, stopPublished } from './published-ipc.js'
+import { publicNodes, startPublished, stopPublished } from './published-ipc.js'
 import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
 import { identityWindowArgs } from './identity/gate.js'
 import { systemSignals } from './system-signals.js'
@@ -584,6 +584,7 @@ function bootstrap(): void {
     announce: notifyGraphChanged,
     jobs: () => workspaceJobs,
     system: systemSignals,
+    publicNodes,
     windows: () => BrowserWindow.getAllWindows(),
   })
   // Publishing (docs/plans/n4-publish.md): on exactly where identity is (D16).

@@ -136,6 +136,8 @@ export interface ShareWindow {
   unpick: (person: string) => void
   /** Who can open it beside the people; null for someone who can't choose, on a node that isn't theirs or is still on its way. */
   everyone: ShareEveryone | null
+  /** Everyone can view the node, for someone in it who isn't its owner: where its public page is. Null for anyone else. */
+  openToAll: NonNullable<SharedNodeDetails['everyone']> | null
   /** Nobody can be named in the node, so the window has Everyone else alone. */
   alone: boolean
   /** Something waits for the window's button, with Cancel beside it: someone to share with, rights to change, a handle still in the field, or a choice under Everyone else. */
@@ -574,6 +576,7 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
     people,
     ...naming,
     everyone,
+    openToAll: openToAll(node),
     alone: false,
     invitations: node?.invitations ?? [],
     owner,
@@ -584,6 +587,9 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
     ...(alone === true && { alone, name: dayTitle(audience, name), needsName: false, line: identityLine(identity, 'share') }),
   }
 }
+
+/** What someone in the node who isn't its owner is told of everyone else: the owner has the choice itself there. */
+const openToAll = (node: SharedNodeDetails | null): ShareWindow['openToAll'] => (node === null || node.owner === node.you ? null : (node.everyone ?? null))
 
 function endsBy(node: SharedNodeDetails | null, waiting: boolean): 'stop' | 'leave' | null {
   if (node === null || waiting) return null

@@ -46,11 +46,12 @@ const RESERVED = [
   'device-request',
   'device-request-proof',
   'device-approval-seal',
-  // A shared node's: the six documents its key signs, and the HMAC of a request to join.
+  // A shared node's: the seven documents its key signs, and the HMAC of a request to join.
   'room-open',
   'member-grant',
   'member-removal',
   'epoch',
+  'node-audience',
   'join-answer',
   'owner-wrap',
   'join-request-proof',

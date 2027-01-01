@@ -10,6 +10,7 @@ import type {
   MemberGrant,
   MemberLeave,
   MemberRemoval,
+  NodeAudienceDoc,
   OwnerWrap,
   RoomOpen,
 } from './types/shared-node.js'
@@ -33,6 +34,16 @@ const REMOVAL: MemberRemoval = { v: 1, purpose: 'member-removal', issuer: ROOM, 
 const EPOCH: EpochDoc = { v: 1, purpose: 'epoch', issuer: ROOM, seq: 3, epoch: 1, issued_at: AT, sig: SIG }
 const LEAVE: MemberLeave = { leave: { v: 1, room: ROOM, person: BEA, grant: 1, left_at: AT }, sig: SIG, signer: SIGNER }
 const ACCEPT: MemberAccept = { accept: { v: 1, room: ROOM, person: BEA, grant: 1, accepted_at: AT }, sig: SIG, signer: SIGNER }
+const AUDIENCE: NodeAudienceDoc = {
+  v: 1,
+  purpose: 'node-audience',
+  issuer: ROOM,
+  seq: 4,
+  audience: 'everyone',
+  domain: 'aleph.example',
+  issued_at: AT,
+  sig: SIG,
+}
 const WRAP: KeyWrap = { wrap: { v: 1, room: ROOM, to: BEA_LAPTOP, kind: 'device', epoch: 0, box: BYTES }, sig: SIG, signer: SIGNER }
 const REQUEST: JoinRequest = {
   request: { v: 1, room: ROOM, invite: 'c1'.repeat(16), person: BEA, proof: 'c2'.repeat(32), card: BYTES, requested_at: AT },
@@ -79,6 +90,7 @@ const C = {
   grant: { type: 'put-control', id: 2, room: ROOM, control: GRANT },
   removal: { type: 'put-control', id: 3, room: ROOM, control: REMOVAL },
   epoch: { type: 'put-control', id: 4, room: ROOM, control: EPOCH },
+  audience: { type: 'put-control', id: 4, room: ROOM, control: AUDIENCE },
   leave: { type: 'put-control', id: 5, room: ROOM, control: LEAVE },
   accept: { type: 'put-control', id: 5, room: ROOM, control: ACCEPT },
   wrap: { type: 'put-control', id: 6, room: ROOM, control: WRAP },
@@ -180,7 +192,7 @@ describe('the shape of a relay message', () => {
 
   it('never takes a join answer for a control document, nor a control document for an answer', () => {
     expect(relayClientMessageProblems({ type: 'put-control', id: 2, room: ROOM, control: ANSWER })).toEqual([
-      'control.purpose is not one of room-open, member-grant, member-removal, epoch',
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience',
     ])
     expect(relayClientMessageProblems({ type: 'turn-away', id: 2, room: ROOM, answer: GRANT })).toEqual(['answer.purpose is not one of join-answer'])
     expect(relayClientMessageProblems(changed(C.turnAway, 'answer.answer', 'maybe'))).toEqual(['answer.answer is not one of used, ended'])
@@ -189,7 +201,7 @@ describe('the shape of a relay message', () => {
 
   it('never takes an owner wrap for a control document or an answer, and holds its box to 92 bytes', () => {
     expect(relayClientMessageProblems({ type: 'put-control', id: 2, room: ROOM, control: OWNER_WRAP })).toEqual([
-      'control.purpose is not one of room-open, member-grant, member-removal, epoch',
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience',
     ])
     expect(relayClientMessageProblems({ type: 'turn-away', id: 2, room: ROOM, answer: OWNER_WRAP })).toEqual(['answer.purpose is not one of join-answer'])
     expect(relayClientMessageProblems({ type: 'put-owner-wrap', id: 2, room: ROOM, wrap: GRANT })).toEqual(['wrap.purpose is not one of owner-wrap'])
@@ -224,8 +236,11 @@ describe('the shape of a relay message', () => {
       C.grant,
       'control.purpose',
       'publish-grant',
-      'control.purpose is not one of room-open, member-grant, member-removal, epoch',
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch, node-audience',
     ],
+    ['an audience of no name this version knows', C.audience, 'control.audience', 'friends', 'control.audience is not one of people, everyone'],
+    ['everyone with no instance', C.audience, 'control.domain', undefined, "control.domain is not an instance's domain"],
+    ['an instance with its people alone', C.audience, 'control.audience', 'people', 'control.domain is given where no public page stands'],
     ['a grant of another role', C.grant, 'control.role', 'owner', 'control.role is not one of edit, view'],
     ['a grant with no time', C.grant, 'control.issued_at', 'today', 'control.issued_at is not a time such as 2026-12-23T10:15:00Z'],
     ['a grant with a short signature', C.grant, 'control.sig', 'f0', 'control.sig is not 128 lowercase hex characters'],

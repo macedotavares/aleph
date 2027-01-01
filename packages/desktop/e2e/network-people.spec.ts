@@ -549,3 +549,43 @@ test.describe('sharing with a person', () => {
     })
   })
 })
+
+test('someone in a node sees that everyone can view it once its owner says so, where, and when that ends', async () => {
+  await withStand(async (stand) => {
+    const { anas, beas } = await sharedByHandle(stand)
+    const [a, b] = [anas.page, beas.page]
+    const line = b.locator(`${MAIN} .shared-page-line .network-about`)
+    await expect(line).toContainText(`${ANA} · can edit`)
+
+    await openShareWindow(a)
+    const choice = dialogOf(a).getByRole('combobox', { name: 'Everyone else', exact: true })
+    await choice.selectOption('everyone')
+    await buttonOf(a, 'Share').click()
+    await expect(dialogOf(a)).toHaveCount(0, { timeout: 15_000 })
+
+    // Said on the node's page with no window opened, and the same in Network.
+    await expect(line).toContainText(`${ANA} · can edit · Everyone can view`, { timeout: 15_000 })
+    await b.locator(`${MAIN} .shared-page-line`).getByRole('button', { name: 'People…', exact: true }).click()
+    const all = dialogOf(b).getByRole('region', { name: 'Everyone else', exact: true })
+    await expect(all).toContainText('Everyone can view this node.')
+    const address = present(await all.locator('.publish-address').textContent())
+    expect(address).toBe(`http://${stand.relay.domain}/@ana/${TRIP}`)
+    expect((await fetch(address)).status).toBe(200)
+    await expect(dialogOf(b).getByRole('combobox', { name: 'Everyone else', exact: true })).toHaveCount(0)
+    for (const theme of ['light', 'dark']) {
+      await setTheme(b, theme)
+      if (process.env['SHOTS'] !== undefined) await b.screenshot({ path: `${process.env['SHOTS']}/told-${theme}.png` })
+    }
+    await buttonOf(b, 'Close').click()
+
+    // The page taken down, she is told that too.
+    await openShareWindow(a)
+    await choice.selectOption('no-one')
+    await dialogOf(a)
+      .getByRole('button', { name: /^(Done|Share)$/ })
+      .click()
+    await expect(dialogOf(a)).toHaveCount(0, { timeout: 15_000 })
+    await expect(line).not.toContainText('Everyone can view', { timeout: 15_000 })
+    expect((await fetch(address)).status).not.toBe(200)
+  })
+})

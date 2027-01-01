@@ -4,6 +4,7 @@
 
 import type { MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, SharedEnding, SharedNodeDetails } from '@aleph/shared'
 import { cutName, namesInWords } from './name-words.js'
+import { EVERYONE } from './published-words.js'
 import { relayHost, shareFailure } from './sharing-words.js'
 
 const ROLE_WORDS = { edit: 'can edit', view: 'can view' } as const
@@ -48,9 +49,9 @@ function ownerName(node: SharedNodeDetails): string {
 /** Said of a node someone shares with this person that their outline holds nowhere. */
 export const NOT_IN_OUTLINE = 'Not in your outline'
 
-/** Over a row in With me and under the node's title: who shares it, what this person may do in it, and whether their outline holds it nowhere. */
+/** Over a row in With me and under the node's title: who shares it, what this person may do in it, whether everyone can view it, and whether their outline holds it nowhere. */
 export const withMeLine = (node: SharedNodeDetails, notPlaced = false): string =>
-  `${ownerName(node)} · ${ROLE_WORDS[node.role]}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
+  `${ownerName(node)} · ${ROLE_WORDS[node.role]}${node.everyone === undefined ? '' : ` · ${EVERYONE.canView}`}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
 
 /** The toast when the owner took away the right to edit while this person's caret was in the node. */
 export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(node)} changed what you can do here. You can view this node now, not edit it.`

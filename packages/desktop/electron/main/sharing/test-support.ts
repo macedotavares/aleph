@@ -49,6 +49,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import type { Ctx, WriteLinePort } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
+import type { PublicNodes } from './audience.js'
 import type { SystemSignals } from './line-watch.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
 import { SharingService, type SharingDeps, type SharingEvent } from './service.js'
@@ -228,6 +229,8 @@ export interface MemberOptions {
   system?: SystemSignals
   /** The instance the test's people hold handles on (`testInstance` in `test-instance.ts`), and whether this person holds one. None unless given: nobody is found, and no inbox is read. */
   instance?: { fetch: typeof fetch; held?: boolean; home?: string }
+  /** This person's public nodes, which the people in a shared one are told of. */
+  publicNodes?: PublicNodes
   /** The service's timer, in place of the one that passes every wait in a fiftieth of its time. */
   wait?: Wait
   /** What this computer hears in place of a message its relay sends, as parsed JSON: none drops it, as a relay of another version would never send it, and others stand for a relay that lies. */
@@ -323,6 +326,7 @@ export function member(options: MemberOptions): Member {
     dial,
     wait: options.wait ?? quickWait,
     ...(options.system === undefined ? {} : { system: options.system }),
+    ...(options.publicNodes === undefined ? {} : { publicNodes: options.publicNodes }),
     ...(big === undefined ? {} : { jobs: () => big.jobs, bigFrom: big.from }),
     ...(options.toConsole === true ? {} : { log: (line: string) => notes.push(line) }),
   })

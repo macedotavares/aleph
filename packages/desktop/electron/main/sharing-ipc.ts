@@ -40,6 +40,7 @@ import { onChangeSet } from './ipc/graph-changed.js'
 import { handleFromApp } from './ipc/guard.js'
 import type { Actor } from './identity/actor.js'
 import type { Ctx } from './services/context.js'
+import type { PublicNodes } from './sharing/audience.js'
 import { sharingOn } from './sharing/gate.js'
 import type { SystemSignals } from './sharing/line-watch.js'
 import { onRoomsTaken } from './sharing/manifest.js'
@@ -96,6 +97,8 @@ export interface SharingStart {
   jobs: () => WorkspaceJobs | null
   /** What the system says of this computer's line out (`system-signals.ts`). Absent in a test that needs none. */
   system?: SystemSignals
+  /** This person's public nodes (`publicNodes` of `published-ipc.ts`). Absent in a test that needs none. */
+  publicNodes?: PublicNodes
   windows: () => readonly WindowLike[]
 }
 
@@ -353,6 +356,7 @@ export function startSharing(options: SharingStart): void {
       onChange: onChangeSet,
       jobs: options.jobs,
       people: options.people,
+      ...(options.publicNodes === undefined ? {} : { publicNodes: options.publicNodes }),
       ...(options.system === undefined ? {} : { system: options.system }),
       emit: (event) => {
         tell(options.windows, event)

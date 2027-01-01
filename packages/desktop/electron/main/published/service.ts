@@ -39,7 +39,7 @@ import { publishPlan, unpublishPlan } from './dialog.js'
 import { publishedList } from './list.js'
 import { resign, resignPlan, type Resigner } from './resign.js'
 import { send, unpublish, type Call, type Sender } from './send.js'
-import { readRoot, readRoots } from './store.js'
+import { holdsPublished, readRoot, readRoots } from './store.js'
 import { folderOf, PublishedWorkspace } from './workspace.js'
 
 /** The least time between two tellings of the view while a call reports its progress. */
@@ -274,6 +274,24 @@ export class PublishedService {
     return publishedList(at.db, { stateOf: (root) => at.keeper.stateOf(root), accountOn }, offset, limit)
   }
 
+  /** The instance `root` is public on by this computer's notes, null for none, undefined with no workspace or no identity (`../sharing/audience.ts`). */
+  publicOn(root: string): string | null | undefined {
+    const ground = this.ground()
+    if (!ground.ok) return undefined
+    const { at, person } = ground.value
+    return this.usedBy(at, person).find((domain) => holdsPublished(at.db, { domain, author: person }, root)) ?? null
+  }
+
+  /** The same once every instance the person uses was read again. Undefined where one can't be read, or where `said` is none this computer knows. */
+  async publicNow(root: string, said: string | null): Promise<string | null | undefined> {
+    const ground = this.ground()
+    if (!ground.ok) return undefined
+    const { at, person } = ground.value
+    if (said !== null && !this.usedBy(at, person).includes(said)) return undefined
+    const read = await at.keeper.reconcile()
+    return read.ok && !at.retired.signal.aborted ? this.publicOn(root) : undefined
+  }
+
   /** `published:resign-plan` (4.9): a reconcile, then what `device` published on every instance the person uses, sorted against the notes. */
   async resignPlan(device: PublicKeyHex): Promise<PublishingResult<ResignPlan>> {
     const ground = this.ground()
@@ -418,18 +436,23 @@ export class PublishedService {
     }
   }
 
-  /** What signing again on `at`'s workspace works with: every instance the person uses, the ones this computer has used and the ones its published nodes name. */
-  private resigner(at: PublishedWorkspace, person: PublicKeyHex): Resigner {
+  /** Every instance the person uses: the ones this computer has used and the ones its published nodes name. */
+  private usedBy(at: PublishedWorkspace, person: PublicKeyHex): string[] {
     const named = readRoots(at.db)
       .filter((root) => root.author === person)
       .map((root) => root.domain)
+    return [...new Set([...this.accounts.domains(), ...named])]
+  }
+
+  /** What signing again on `at`'s workspace works with. */
+  private resigner(at: PublishedWorkspace, person: PublicKeyHex): Resigner {
     return {
       db: at.db,
       getCtx: at.getCtx,
       identity: this.o.identity,
       clientFor: (domain) => this.accounts.clientFor(domain),
       author: person,
-      domains: [...new Set([...this.accounts.domains(), ...named])],
+      domains: this.usedBy(at, person),
       card: () => this.card(),
       clock: this.o.clock,
     }
