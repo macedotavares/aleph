@@ -1,8 +1,9 @@
-// The ids of the copy a member keeps of a shared node that ended for them (docs/plans/kept-copy.md, step 1): which
-// stay in the room ended, and the id each of its blocks takes in the copy.
+// The ids that rows of a shared node take when they become the person's own: those of the copy a member keeps of a
+// node that ended for them (docs/plans/kept-copy.md, step 1), with the stay that ended, and those of a row moved out
+// of a node (docs/plans/moved-out-row.md, section 6.2).
 //
-// Both are read from what every computer of one person holds alike, the room's signed log and the old ids, so two
-// computers that hear the ending apart make the same copy.
+// Each is read from what every computer of one person holds alike, the room's signed log and the old ids, so two
+// computers that act apart give the same ids.
 
 import { createHash } from 'node:crypto'
 import type { PublicKeyHex, RoomControl } from '@aleph/shared'
@@ -113,14 +114,25 @@ function walk(
 const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
 
 /**
- * The id the block `id` takes in the copy of the stay `stay` in `room`. A UUIDv7 keeps its time (`timeOfId`), so a
- * row of the copy still says when it was made; any other id gives a v4-shaped one. Changing what is hashed, or how
- * the hash fills the id, gives a second copy to a person whose computers run different versions.
+ * The id the block `id` takes in the copy of the stay `stay` in `room`. Changing what is hashed, or how the hash
+ * fills the id (`derivedId`), gives a second copy to a person whose computers run different versions.
  */
 export function copyIdOf(room: PublicKeyHex, stay: number, id: string): string {
-  const h = createHash('sha256')
-    .update(`aleph-kept-copy\n${room}\n${String(stay)}\n${id}`)
-    .digest('hex')
+  return derivedId(`aleph-kept-copy\n${room}\n${String(stay)}\n${id}`, id)
+}
+
+/**
+ * The id the block `id` takes when its row leaves the shared node of `room`, moved by a person in the stay `stay`
+ * (docs/plans/moved-out-row.md, section 6.2). `n` counts the take-outs of that row before this one, so a row that
+ * came back into the node and leaves again takes another id. Every computer of the person gives the same one.
+ */
+export function takenOutIdOf(room: string, stay: number, id: string, n: number): string {
+  return derivedId(`aleph-taken-out\n${room}\n${String(stay)}\n${String(n)}\n${id}`, id)
+}
+
+/** `seed`'s hash shaped as an id in place of `id`: a UUIDv7 keeps its time (`timeOfId`), and any other id gives a v4-shaped one. */
+function derivedId(seed: string, id: string): string {
+  const h = createHash('sha256').update(seed).digest('hex')
   const variant = (at: number): string => '89ab'.charAt(parseInt(h.charAt(at), 16) % 4)
   if (V7.test(id)) return `${id.slice(0, 13).toLowerCase()}-7${h.slice(0, 3)}-${variant(3)}${h.slice(4, 7)}-${h.slice(7, 19)}`
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(12, 15)}-${variant(15)}${h.slice(16, 19)}-${h.slice(19, 31)}`

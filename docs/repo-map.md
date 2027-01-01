@@ -74,7 +74,7 @@ Showing 3 of 3, most imported first.
 
 Showing 40 of 148, most imported first.
 
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 34 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 35 files
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 23 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 12 files
 - `joinFolder` (function) packages/org/src/folder.ts, 12 files
@@ -212,10 +212,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2636, most imported first.
+Showing 60 of 2640, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 201 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 202 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 196 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
