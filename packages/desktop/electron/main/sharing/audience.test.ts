@@ -8,10 +8,22 @@
 import { cpSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nextSeq, rosterOf, signBytes, signingBytes } from '@aleph/identity'
+import {
+  linkKeysOf,
+  linkSecretOf,
+  makeLinkJoin,
+  makeMemberGrant,
+  makeNodeAudience,
+  nextSeq,
+  nodeLinkOf,
+  rosterOf,
+  signBytes,
+  signingBytes,
+  type AudienceInput,
+} from '@aleph/identity'
 import type { NodeAudienceDoc } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { openDatabase } from '../db/index.js'
 import type { Actor } from '../identity/actor.js'
@@ -19,6 +31,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { readFolderText } from '../org-sync/test-support.js'
 import type { PublicNodes } from './audience.js'
 import { settleSharedNodes } from './manifest.js'
+import { say, signedNext } from './network.js'
 import { testInstance } from './test-instance.js'
 import {
   EMPTY_WORKSPACE,
@@ -206,5 +219,50 @@ describe('who can open a shared node beside its people', () => {
     const controls = (b.service.peek(TRIP)?.state.controls ?? []).map(({ control }) => control)
     expect(rosterOf(room, [...controls, forged], { removals: [] })?.everyone).toBeUndefined()
     expect(rosterOf(room, [...controls, forged], { removals: [] })?.seq).toBe(nextSeq(b.service.peek(TRIP)?.roster() ?? null, []) - 1)
+  })
+
+  describe('a word the relay refuses, since another of the owner’s computers spoke first', () => {
+    /** Ana's trip plan, whose link her laptop opened for editing in the room's log. */
+    async function openedElsewhere(publicNodes: PublicNodes) {
+      const { a } = await shared(publicNodes)
+      const node = a.service.peek(TRIP)
+      const seed = node?.keys.node
+      if (node === null || seed === undefined || seed === null) throw new Error('Ana’s desktop holds no key of the node')
+      const { room } = node.state
+      const line = await connect(relay, anaLaptop)
+      const says = (opens: AudienceInput) => makeNodeAudience(seed, { opens, turn: 1, after: 0, keeps: [], ...signedNext(node) })
+      const opened = says({ audience: 'link-edit', link: nodeLinkOf(seed, 1) })
+      expect(await line.ask({ type: 'put-control', id: nextId(), room, control: opened })).toMatchObject({ type: 'ack' })
+      await until('the desktop hears it', () => node.roster()?.audience?.audience === 'link-edit')
+      return { a, node, seed, room, says }
+    }
+
+    it('names someone who came by the link meanwhile with the place they have', async () => {
+      const { node, seed, room } = await openedElsewhere(notes())
+      const line = await connect(relay, caiLaptop)
+      const joined = makeLinkJoin({ room, turn: 1, at: AT }, linkKeysOf(linkSecretOf(seed, 1), room).seed, caiLaptop.seed, caiLaptop.proof)
+      expect(await line.ask({ type: 'put-control', id: nextId(), room, control: joined })).toMatchObject({ type: 'ack' })
+      await until('the desktop hears of Cai', () => node.roster()?.members.some(({ by_link }) => by_link === true) === true)
+      const stay = node.roster()?.members.find(({ person }) => person === cai.key)?.seq
+      say(node, makeMemberGrant(seed, { person: cai.key, role: 'view', ...signedNext(node) }))
+      const named = () =>
+        node.state.controls.flatMap(({ control }) =>
+          'purpose' in control && control.purpose === 'member-grant' && control.subject === cai.key ? [control] : [],
+        )
+      await until('the grant is in the log', () => named().length > 0)
+      expect(named().map(({ changes }) => changes)).toEqual([stay])
+      expect(node.roster()?.members.find(({ person }) => person === cai.key)).toMatchObject({ accepted: true, raised: true })
+      expect(node.state.pending).toEqual([])
+    })
+
+    it('looks again at who can open the node, and says it after the word that holds', async () => {
+      const held = notes()
+      const { a, node, says } = await openedElsewhere(held)
+      page.on = TEST_INSTANCE
+      held.told()
+      say(node, says({ audience: 'everyone', domain: TEST_INSTANCE }))
+      await until('the audience is in the log', () => node.roster()?.everyone !== undefined)
+      expect([audiences(a), node.roster()?.audience?.turn]).toEqual([['link-edit', 'everyone'], 2])
+    })
   })
 })

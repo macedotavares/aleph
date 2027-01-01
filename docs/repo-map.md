@@ -56,11 +56,11 @@ Showing 50 of 1366, most imported first.
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
+- `RoomControl` (type) packages/shared/src/types/shared-node.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 16 files
-- `IdentityView` (type) packages/shared/src/types/identity.ts, 16 files
 
 ## packages/look
 
@@ -124,7 +124,7 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 225, most imported first.
+Showing 25 of 227, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 19 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 14 files
@@ -138,6 +138,7 @@ Showing 25 of 225, most imported first.
 - `signBytes` (function) packages/identity/src/keys.ts, 7 files
 - `checkSigned` (function) packages/identity/src/statements.ts, 6 files
 - `keys` (const) packages/identity/src/vector-parties.ts, 6 files
+- `makeMemberGrant` (function) packages/identity/src/shared-node.ts, 6 files
 - `roleOf` (function) packages/identity/src/roster.ts, 6 files
 - `sealWith` (function) packages/identity/src/box.ts, 6 files
 - `seeds` (const) packages/identity/src/vector-parties.ts, 6 files
@@ -146,7 +147,6 @@ Showing 25 of 225, most imported first.
 - `PartyName` (type) packages/identity/src/vector-parties.ts, 5 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `at` (const) packages/identity/src/vector-parties.ts, 5 files
-- `makeMemberGrant` (function) packages/identity/src/shared-node.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
 - `removalOf` (const) packages/identity/src/vector-parties.ts, 5 files
 - `signProfile` (function) packages/identity/src/profile.ts, 5 files
@@ -174,7 +174,7 @@ Showing 15 of 107, most imported first.
 
 ## packages/relay
 
-Showing 15 of 49, most imported first.
+Showing 15 of 56, most imported first.
 
 - `RelayConfig` (interface) packages/relay/src/config.ts, 3 files
 - `RelayStore` (type) packages/relay/src/store.ts, 3 files

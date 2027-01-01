@@ -175,6 +175,7 @@ describe('the configuration', () => {
         'ALEPH_RELAY_DELAY_MS',
         'ALEPH_RELAY_KEYS',
         'ALEPH_RELAY_MAX_CHECKPOINT_BYTES',
+        'ALEPH_RELAY_MAX_JOINED',
         'ALEPH_RELAY_MAX_KNOCKS',
         'ALEPH_RELAY_MAX_KNOCK_BYTES',
         'ALEPH_RELAY_MAX_MEMBERS',

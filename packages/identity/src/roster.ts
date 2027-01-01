@@ -161,6 +161,13 @@ function countedJoin(openings: readonly Opening[], person: PublicKeyHex, taking:
 
 // The room.
 
+/** The audiences among a room's documents, each of which passed its check. */
+const audiencesOf = (docs: readonly RoomControl[]): NodeAudienceDoc[] =>
+  docs.filter((doc): doc is NodeAudienceDoc => 'purpose' in doc && doc.purpose === NODE_AUDIENCE_PURPOSE)
+
+/** Whether `join` is valid by the audiences among `docs`, documents that passed their check: whether it gives its person a stay, which may have ended. */
+export const joinIsValid = (docs: readonly RoomControl[], join: LinkJoin): boolean => validJoin(openingsOf(audiencesOf(docs)).openings, join) !== null
+
 /** What the documents of a room's log say before any is weighed. */
 interface Log {
   takings: Map<PublicKeyHex, Taking>
@@ -199,7 +206,7 @@ function noteTaking(takings: Map<PublicKeyHex, Taking>, openings: readonly Openi
 }
 
 function readLog(docs: readonly RoomControl[]): Log {
-  const { openings, lastLink } = openingsOf(docs.filter((doc): doc is NodeAudienceDoc => 'purpose' in doc && doc.purpose === NODE_AUDIENCE_PURPOSE))
+  const { openings, lastLink } = openingsOf(audiencesOf(docs))
   const log: Log = { takings: new Map(), openings, lastLink, epoch: 0, seq: 0 }
   for (const doc of docs) {
     noteTaking(log.takings, openings, doc)

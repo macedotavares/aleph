@@ -13,6 +13,7 @@ import {
   relayClientMessageProblems,
   relayMessageBound,
   RelayParts,
+  type ControlPurpose,
   type DeviceStatement,
   type KeyWrap,
   type PublicKeyHex,
@@ -151,7 +152,7 @@ function catchUp(hub: Hub, session: Session, heard: Message<'follow'>, row: Room
   }
 }
 
-/** After a removal or a leave: the sessions whose person is no longer a member stop following the room. */
+/** After a document that may end a membership: the sessions whose person is no longer a member stop following the room. */
 function dropFormerMembers(hub: Hub, room: PublicKeyHex): void {
   const row = hub.ctx.store.room(room)
   const roster = row === undefined ? null : rosterNow(hub.ctx, row)
@@ -179,9 +180,12 @@ function passOn(hub: Hub, room: PublicKeyHex, put: TakenBack, to: readonly Sessi
   if (purpose === 'wrap' && (control as KeyWrap).wrap.kind === 'person') tellGranted(hub, (control as KeyWrap).wrap.to, room)
 }
 
+/** The documents that may end someone's membership: an audience does for those who came by the link and aren't kept. */
+const ENDS: ReadonlySet<ControlPurpose> = new Set(['member-removal', 'member-leave', 'node-audience'])
+
 /** What a new document changes for who is connected: a former member follows no more, and a key some lack is asked for. */
 function settle(hub: Hub, room: PublicKeyHex, taken: ReadonlyArray<Pick<TakenBack, 'purpose'>>): void {
-  if (taken.some(({ purpose }) => purpose === 'member-removal' || purpose === 'member-leave')) dropFormerMembers(hub, room)
+  if (taken.some(({ purpose }) => ENDS.has(purpose))) dropFormerMembers(hub, room)
   if (taken.length > 0) askForWraps(hub, room)
 }
 
@@ -233,7 +237,7 @@ function makeHandlers(hub: Hub) {
       askForWraps(hub, m.room)
     },
     'put-control'(session, caller, m) {
-      const put = putControl(ctx, caller, m.room, m.control)
+      const put = putControl(ctx, caller, m.room, m.control, m.joins)
       // One the log held already went to the room's followers as it was stored.
       if (!answer(session, m, put) || put.again) return
       passOn(hub, m.room, { ...put, control: m.control }, followers(hub, m.room, session))

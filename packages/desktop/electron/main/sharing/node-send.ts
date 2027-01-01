@@ -39,8 +39,8 @@
 // Each acknowledgement takes off the changes it covers from the node's count
 // of what waits (`unsent.ts`), for the "not yet sent" mark.
 
-import { makeOwnerWrap } from '@aleph/identity'
-import type { PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
+import { makeMemberGrant, makeOwnerWrap, nextSeq } from '@aleph/identity'
+import type { MemberGrant, PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { sayAccepted } from './accepted.js'
 import { checkpointFrame, sealRecord } from './envelope.js'
 import { countSpans, endMend, lowerOwn, putLogBack, roomLacks } from './mend.js'
@@ -64,6 +64,14 @@ const isOpen = (control: RoomControl): control is RoomOpen => (control as { purp
 /** The answers after which a request is asked again later, unchanged. */
 const later = (answer: RelayAnswer): boolean => !answer.ok && (answer.code === 'closed' || answer.code === 'internal')
 
+/** Names someone again whom a grant would have added, and who had come by the link meanwhile: their stay goes on. */
+function grantAgain(node: LiveNode, { subject, role }: MemberGrant): void {
+  const came = node.said()?.members.find(({ person, by_link }) => person === subject && by_link === true)
+  if (came === undefined || node.keys.node === null) return
+  const seq = nextSeq(node.roster(), node.state.pending)
+  node.state.pending.push(makeMemberGrant(node.keys.node, { person: subject, role, changes: came.seq, seq, at: node.host.clock() }))
+}
+
 /** Sends the control documents that wait, in order. False when one must be asked again later. */
 async function sendControls(node: LiveNode, client: RelayClient): Promise<boolean> {
   const { state } = node
@@ -80,6 +88,7 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
       else if (!(opening && answer.code === 'room-exists')) node.host.note('control', answer.code)
       // An epoch the relay refused was started first by another of the owner's computers (`removal.ts`).
       if (!answer.ok && 'purpose' in control && control.purpose === 'epoch') await epochRefused(node, control.epoch)
+      if (!answer.ok && answer.code === 'already-member' && 'purpose' in control && control.purpose === 'member-grant') grantAgain(node, control)
       if (opening) {
         // An open the relay holds already was this computer's own, sent before a line dropped: the follow brings it back with its number.
         state.opened = true

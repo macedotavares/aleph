@@ -14,12 +14,15 @@ import {
   type DeviceRemoval,
   type JoinAnswer,
   type JoinRequest,
+  type MemberGrant,
   type OwnerWrap,
   type PublicKeyHex,
   type RecordRefusal,
   type RelayErrorCode,
   type RelayMarks,
   type RelayPlace,
+  type LinkAnswer,
+  type LinkJoin,
   type NodeAudienceDoc,
   type RoomControl,
   type Roster,
@@ -27,6 +30,7 @@ import {
   type SignerProof,
 } from '@aleph/shared'
 import type { RelayConfig } from './config.js'
+import { answerRefusal, audienceRefusal, isJoin, joinRefusal, takesLinkBack, type LinkRefusal, type LinkRoom } from './links.js'
 import type { RelayStore, RoomRow, Stored } from './store.js'
 
 /** What an instance the relay is attached to tells it: who holds a name there, and the removals of a person's devices it keeps. */
@@ -174,23 +178,53 @@ export function isAhead(ctx: RoomContext, row: RoomRow, heard: { control: number
   )
 }
 
-/** Whether a document lets someone in by a link. None is taken before the relay holds the rules for them (docs/plans/network-2-links.md, 2b, step 2). */
-const ofLink = (purpose: ControlPurpose, doc: unknown): boolean =>
-  purpose === 'link-answer' || purpose === 'link-join' || (purpose === 'node-audience' && (doc as NodeAudienceDoc).link !== undefined)
+const MIB = 1_048_576
+
+/**
+ * The bytes `caller` may fill the room to. The last part, room for one checkpoint and 1 MiB and never more than half, is
+ * for the owner's devices, so whoever else fills a room never stops its owner from closing a link and changing the key.
+ */
+const roomFor = (caller: Caller, owner: PublicKeyHex, { room, checkpoint }: RelayConfig['limits']): number =>
+  caller.person === owner ? room : room - Math.min(checkpoint + MIB, Math.floor(room / 2))
+
+/** What the rules of a link read of `row`'s room. */
+const linkRoomOf = (ctx: RoomContext, row: RoomRow, roster: Roster | null): LinkRoom => ({
+  roster,
+  docs: () => ctx.store.controls(row.room, 0).map((control) => parse(control.document) as RoomControl),
+  limits: ctx.config.limits,
+})
 
 /** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave, accept or wrap. */
-function mayPutControl(
-  caller: Caller,
-  row: RoomRow,
-  roster: Roster | null,
-  doc: unknown,
-  check: { purpose: ControlPurpose; person: PublicKeyHex | null },
-): Refusal | null {
+function mayPutControl(caller: Caller, row: RoomRow, roster: Roster | null, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): Refusal | null {
   if (check.purpose === 'room-open') return refuse(BAD_DOCUMENT, 'A room is opened once.')
-  if (ofLink(check.purpose, doc)) return refuse(BAD_DOCUMENT, 'This relay opens no node by a link yet.')
   if (check.person === null) return caller.person === row.owner ? null : refuse(NOT_ALLOWED, 'Only the owner’s devices put what the room’s key signs.')
-  if (check.person !== caller.person) return refuse(NOT_ALLOWED, 'A device puts only the leaves, accepts and wraps its own person signed.')
+  if (check.person !== caller.person) return refuse(NOT_ALLOWED, 'A device puts only the leaves, accepts, joins and wraps its own person signed.')
+  if (check.purpose === 'link-join') return null
   return isMember(roster, check.person) ? null : refuse(NOT_ALLOWED, 'Only a member leaves a room, accepts it or wraps its key.')
+}
+
+/** Why `room` can't take a document its signer may put, by what the room holds now; null where it can. `joins` is the message's. */
+function outOfPlace(room: LinkRoom, purpose: ControlPurpose, doc: unknown, joins: number | undefined): Refusal | null {
+  const { roster, limits } = room
+  if (purpose === 'member-grant') return grantRefusal(roster, doc as MemberGrant, limits.members)
+  // An epoch follows the room's own, one at a time: of two of the owner's computers that start one at the same moment, the first holds.
+  if (purpose === 'epoch' && (doc as { epoch: number }).epoch !== (roster?.epoch ?? 0) + 1) {
+    return refuse('stale-epoch', 'An epoch document starts the epoch after the room’s own.')
+  }
+  let refused: LinkRefusal | null = null
+  if (purpose === 'node-audience') refused = audienceRefusal(room, doc as NodeAudienceDoc, joins)
+  else if (purpose === 'link-answer') refused = answerRefusal(room, doc as LinkAnswer)
+  else if (purpose === 'link-join') refused = joinRefusal(room, doc as LinkJoin)
+  return refused === null ? null : refuse(...refused)
+}
+
+/** A grant names the stay of someone who is in by the link, so that the stay goes on, and adds nobody past the people an owner may name. */
+function grantRefusal(roster: Roster | null, { subject, changes }: MemberGrant, most: number): Refusal | null {
+  const named = roster?.members.filter((member) => member.by_link !== true) ?? []
+  const byLink = roster?.members.some((member) => member.person === subject && member.by_link === true) === true
+  if (byLink && changes === undefined) return refuse('already-member', 'The person is in by the link: the grant names the number they came in at.')
+  const adds = !named.some((member) => member.person === subject)
+  return adds && named.length >= most ? refuse('too-many-members', `A room has at most ${most} people its owner named here.`) : null
 }
 
 /** What a stored wrap adds for the question who lacks one. */
@@ -207,13 +241,12 @@ interface PutControl extends Stored {
 }
 
 /**
- * Adds a control document to `room`'s log: a grant, a removal, an epoch, a leave, an accept or
- * a wrap that passes its check (D24 to D27), put by whom `mayPutControl` allows. A grant to someone
- * new is held to the room's members, and every document to the room's bytes. An epoch is the
- * one after the room's own. A grant answers the person's knock in the same write. A document the log holds already,
+ * Adds a control document to `room`'s log that passes its check (D24 to D27), put by whom `mayPutControl`
+ * allows, in the place `outOfPlace` holds it to and in the room's bytes. `joins`, with an audience, is how many joins its
+ * signer had heard. A grant or a join answers the person's knock in the same write. A document the log holds already,
  * sent again by a device whose line dropped before the answer, is answered with its own number and stored once (`again`).
  */
-export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<PutControl> {
+export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown, joins?: number): Ruled<PutControl> {
   const found = roomOf(ctx, room)
   if (!found.ok) return found
   const { row } = found
@@ -223,24 +256,19 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
       ? refuse('malformed', 'The document is no control document of this room.')
       : refuse(BAD_DOCUMENT, `The document's check refused it (${check.reason}).`)
   const roster = rosterNow(ctx, row)
-  const refused = mayPutControl(caller, row, roster, doc, check)
+  const refused = mayPutControl(caller, row, roster, check)
   if (refused !== null) return refused
   const bytes = bytesOf(doc)
   const held = ctx.store.controlHeld(room, bytes)
   if (held !== undefined) return { ok: true, ...held, purpose: check.purpose, again: true }
-  const { limits } = ctx.config
-  const subject = (doc as { subject?: PublicKeyHex }).subject
-  if (check.purpose === 'member-grant' && subject !== undefined && !isMember(roster, subject) && (roster?.members.length ?? 0) >= limits.members) {
-    return refuse('too-many-members', `A room has at most ${limits.members} members here.`)
-  }
-  // An epoch follows the room's own, one at a time: of two of the owner's computers that start one at the same moment, the first holds.
-  if (check.purpose === 'epoch' && (doc as { epoch: number }).epoch !== (roster?.epoch ?? 0) + 1) {
-    return refuse('stale-epoch', 'An epoch document starts the epoch after the room’s own.')
-  }
-  if (row.bytes + bytes.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
+  const misplaced = outOfPlace(linkRoomOf(ctx, row, roster), check.purpose, doc, joins)
+  if (misplaced !== null) return misplaced
+  const most = roomFor(caller, row.owner, ctx.config.limits)
+  if (row.bytes + bytes.length > most) return refuse('room-full', `A room holds at most ${most} bytes here.`)
   const { store } = ctx
   const stored = store.transaction(() => {
-    if (check.purpose === 'member-grant' && subject !== undefined) store.dropKnock(room, subject)
+    const comesIn = check.purpose === 'member-grant' ? (doc as MemberGrant).subject : check.purpose === 'link-join' ? check.person : null
+    if (comesIn !== null) store.dropKnock(room, comesIn)
     return store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(doc))
   })
   return { ok: true, ...stored, records: row.records, purpose: check.purpose, again: false }
@@ -256,10 +284,13 @@ export interface TakenBack extends Stored {
 /**
  * Whether the room takes back a document that passed its check and that its log lacks. Its signature says who decided it,
  * so whoever holds it may bring it. An epoch is the one after the room's own, a wrap or an accept counts from a member
- * alone, and a room is opened by its own message.
+ * alone, a room is opened by its own message, and a link's documents have their own rule (`takesLinkBack`).
  */
-function takesBack(roster: Roster | null, doc: unknown, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): boolean {
-  if (check.purpose === 'room-open' || ofLink(check.purpose, doc)) return false
+function takesBack(room: LinkRoom, doc: RoomControl, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): boolean {
+  const { roster } = room
+  if (check.purpose === 'room-open') return false
+  if (check.purpose === 'node-audience' || check.purpose === 'link-answer' || check.purpose === 'link-join')
+    return takesLinkBack(room, doc as NodeAudienceDoc | LinkAnswer | LinkJoin)
   if (check.purpose === 'epoch') return (doc as { epoch: number }).epoch === (roster?.epoch ?? 0) + 1
   if (check.purpose === 'wrap' || check.purpose === 'member-accept') return check.person !== null && isMember(roster, check.person)
   return true
@@ -288,15 +319,17 @@ export function putBack(
   if (!found.ok) return found
   const { store, config } = ctx
   const rowNow = (): RoomRow => store.room(room) ?? found.row
+  const most = roomFor(caller, found.row.owner, config.limits)
   // Worked out again only after a document that can move it: most of a log is wraps, which ask for it and never do.
   let roster = rosterNow(ctx, found.row)
   const takeOne = (control: RoomControl): TakenBack[] => {
-    const check = checkControl(control, room, { removals: removalsFor(ctx, [signerPerson(control)]) })
+    // A join the log held stays valid when its computer was removed since, as the roster reads it.
+    const check = checkControl(control, room, { removals: isJoin(control) ? [] : removalsFor(ctx, [signerPerson(control)]) })
     if (!check.ok) return []
     const bytes = bytesOf(control)
     const row = rowNow()
-    if (store.controlHeld(room, bytes) !== undefined || !takesBack(roster, control, check)) return []
-    if (row.bytes + bytes.length > config.limits.room) throw new PutBackRefused(refuse('room-full', `A room holds at most ${config.limits.room} bytes here.`))
+    if (store.controlHeld(room, bytes) !== undefined || !takesBack(linkRoomOf(ctx, row, roster), control, check)) return []
+    if (row.bytes + bytes.length > most) throw new PutBackRefused(refuse('room-full', `A room holds at most ${most} bytes here.`))
     const stored = store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(control))
     if (check.purpose !== 'wrap' && check.purpose !== 'member-accept') roster = rosterNow(ctx, rowNow())
     return [{ ...stored, records: row.records, purpose: check.purpose, control }]
@@ -370,7 +403,8 @@ export function putRecord(ctx: RoomContext, caller: Caller, put: PutRecord): Rul
   const envelope = bytesOf(put.envelope)
   const { store } = ctx
   const freed = checkpoint ? store.bytesFreedBy(row.room, covers) : 0
-  if (row.bytes - freed + envelope.length + sealed.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
+  const most = roomFor(caller, row.owner, limits)
+  if (row.bytes - freed + envelope.length + sealed.length > most) return refuse('room-full', `A room holds at most ${most} bytes here.`)
   const record = { author: check.author, device: check.device, epoch: check.epoch, envelope, sealed }
   const at = stampOf(ctx.clock())
   const stored = store.transaction(() => (checkpoint ? store.putCheckpoint(row.room, record, covers, at) : store.putRecord(row.room, record, at)))
@@ -494,17 +528,23 @@ export const controlsAfter = (ctx: RoomContext, room: PublicKeyHex, from: number
 
 /**
  * The documents after `from` that began and ended `person`'s time in `room`, in the log's order: each grant and each
- * removal the room's key signed about them, and each leave of their own. A device refused at its follow is handed
+ * removal the room's key signed about them, each leave and each join of their own and, for someone who came by the link,
+ * each audience, since one that doesn't keep them ends their place. A device refused at its follow is handed
  * them, so it acts on what was signed and never on the relay's refusal alone (SN4 step 3), and it can tell which of
  * its stays in the room ended, which names the copy it keeps (docs/plans/kept-copy.md). Each was sent to that person
- * when it was stored, and a grant names only them and their role. Someone the room never named is handed none.
+ * when it was stored, and a grant names only them and their role. Someone who never was in the room is handed none.
  */
-export const endingsFor = (ctx: RoomContext, room: PublicKeyHex, person: PublicKeyHex, from: number) =>
-  controlsAfter(ctx, room, from).filter(({ control }) => {
-    if (!isRecord(control)) return false
+export function endingsFor(ctx: RoomContext, room: PublicKeyHex, person: PublicKeyHex, from: number) {
+  const isTheirs = (control: unknown): boolean => isJoin(control) && control.join.person === person
+  const all = controlsAfter(ctx, room, 0)
+  const joined = all.some(({ control }) => isTheirs(control))
+  return all.filter(({ n, control }) => {
+    if (n <= from || !isRecord(control)) return false
     if (control['purpose'] === 'member-removal' || control['purpose'] === 'member-grant') return control['subject'] === person
-    return isRecord(control['leave']) && control['leave']['person'] === person
+    if (control['purpose'] === 'node-audience') return joined
+    return isTheirs(control) || (isRecord(control['leave']) && control['leave']['person'] === person)
   })
+}
 
 /** A stored record as it travels: its envelope, and its sealed bytes as base64. */
 export const recordOut = (record: { envelope: Uint8Array; sealed: Uint8Array }) => ({

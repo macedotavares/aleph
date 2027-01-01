@@ -72,6 +72,7 @@ export function relayConfigOf(env: Env, origin: string): { config: RelayConfig; 
     checkpoint: limit('ALEPH_RELAY_MAX_CHECKPOINT_BYTES', 16 * MIB),
     room: limit('ALEPH_RELAY_MAX_ROOM_BYTES', 64 * MIB),
     members: limit('ALEPH_RELAY_MAX_MEMBERS', 64),
+    joined: limit('ALEPH_RELAY_MAX_JOINED', 500),
     knocks: limit('ALEPH_RELAY_MAX_KNOCKS', 16),
     knock: limit('ALEPH_RELAY_MAX_KNOCK_BYTES', 4096),
     rooms: limit('ALEPH_RELAY_MAX_ROOMS', 100),

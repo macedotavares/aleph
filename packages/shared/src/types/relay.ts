@@ -22,8 +22,10 @@ export interface RelayLimits {
   checkpoint: number
   /** All one room holds: its checkpoint, the records after it, its control documents, its wraps and its owner wraps (64 MiB). */
   room: number
-  /** The members of one room (64). */
+  /** The people its owner named in one room, the owner among them (64). */
   members: number
+  /** The people who ever joined by a link in one opening of it, those who left since among them (500). */
+  joined: number
   /** The requests to join one room that wait for an answer (16). */
   knocks: number
   /** One request to join (4 KiB). */
@@ -83,6 +85,14 @@ export type RelayErrorCode =
   | 'knock-too-large'
   | 'room-full'
   | 'too-many-members'
+  /** A join past the number one opening of a link takes. */
+  | 'too-many-joined'
+  /** A grant that names no stay, for someone who is in by the link, or a join of someone who is a member. */
+  | 'already-member'
+  /** An audience that doesn't follow the one that holds, or a join or a link's answer for another. */
+  | 'stale-turn'
+  /** An audience signed before its computer heard of everyone who joined. */
+  | 'more-joined'
   | 'too-many-knocks'
   | 'too-many-rooms'
   /** A turn-away for a person with no request waiting in the room. */
@@ -130,7 +140,8 @@ export type RelayClientMessage =
   | { type: 'open'; id: number; room: PublicKeyHex; control: RoomOpen }
   /** Follows a room from the last control document and the last record this device holds, 0 for none, with their marks. */
   | { type: 'follow'; room: PublicKeyHex; control: number; record: number; marks: RelayMarks }
-  | { type: 'put-control'; id: number; room: PublicKeyHex; control: RoomControl }
+  /** `joins`, with an audience, is how many joins of the room's log the computer that signed it had heard. */
+  | { type: 'put-control'; id: number; room: PublicKeyHex; control: RoomControl; joins?: number }
   /**
    * Control documents this device heard that the relay lost, at most 200, whoever signed them: the signature says who
    * decided, so any member may bring one back. The relay takes each that counts and passes over the rest.

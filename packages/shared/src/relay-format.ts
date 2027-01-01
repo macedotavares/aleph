@@ -365,7 +365,7 @@ function placeProblems(value: unknown, at: string, out: Out): void {
   else if (value['mark'] !== null) out.push(`${at}.mark is given where nothing is stored`)
 }
 
-const LIMITS = ['record', 'checkpoint', 'room', 'members', 'knocks', 'knock', 'rooms'] as const
+const LIMITS = ['record', 'checkpoint', 'room', 'members', 'joined', 'knocks', 'knock', 'rooms'] as const
 
 /** A part of a longer message, which either end sends. */
 const part: Rules = (m, _at, out) => {
@@ -401,6 +401,7 @@ const CLIENT: Readonly<Record<string, Rules>> = {
   },
   'put-control': (m, _at, out) => {
     count(m['id'], 'id', out)
+    if (m['joins'] !== undefined) count(m['joins'], 'joins', out)
     controlProblems(m['control'], 'control', m['room'], out)
   },
   'put-record': (m, _at, out) => {

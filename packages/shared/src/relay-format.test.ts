@@ -143,7 +143,7 @@ const S = {
     type: 'welcome',
     person: BEA,
     device: BEA_LAPTOP,
-    limits: { record: 1 << 20, checkpoint: 16 << 20, room: 64 << 20, members: 64, knocks: 16, knock: 4096, rooms: 100 },
+    limits: { record: 1 << 20, checkpoint: 16 << 20, room: 64 << 20, members: 64, joined: 500, knocks: 16, knock: 4096, rooms: 100 },
   },
   control: { type: 'control', room: ROOM, n: 1, mark: MARK, records: 0, control: OPEN },
   caughtUp: { type: 'caught-up', room: ROOM, control: { n: 1, mark: MARK }, record: { n: 0, mark: null } },

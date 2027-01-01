@@ -114,7 +114,7 @@ export function makeLinkAnswer(
 }
 
 /** Whether `answer` opens what the audience that holds lets a link open, by that audience's own link. */
-function answers(answer: LinkAnswer, { epoch, audience }: Roster): boolean {
+export function answerFits(answer: LinkAnswer, { epoch, audience }: Roster): boolean {
   if (answer.turn !== audience?.turn || answer.audience !== audience.digest) return false
   if (answer.opens === 'nothing') return true
   if (answer.link.number !== audience.link?.number || answer.link.public !== audience.link.public) return false
@@ -131,7 +131,7 @@ export function linkAnswerOf(roster: Roster, controls: readonly unknown[]): Link
   let held: LinkAnswer | null = null
   for (const doc of controls) {
     const check = checkControl(doc, roster.room, { removals: [] })
-    if (!check.ok || check.purpose !== LINK_ANSWER_PURPOSE || !answers(doc as LinkAnswer, roster)) continue
+    if (!check.ok || check.purpose !== LINK_ANSWER_PURPOSE || !answerFits(doc as LinkAnswer, roster)) continue
     held = held === null ? (doc as LinkAnswer) : laterAnswer(held, doc as LinkAnswer)
   }
   return held

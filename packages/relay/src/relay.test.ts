@@ -4,17 +4,11 @@
 // WebSocket. Every value is invented.
 
 import {
-  linkKeysOf,
-  linkSecretOf,
-  makeLinkAnswer,
-  makeLinkJoin,
   makeMemberAccept,
   makeMemberRemoval,
-  makeNodeAudience,
   makeRelayHello,
   makeRoomOpen,
   makeWrap,
-  nodeLinkOf,
   openOwnerWrap,
   roleOf,
   rosterOf,
@@ -121,25 +115,6 @@ describe('the hello', () => {
     const ana = await start()
     ana.send(followOf(0, 0, 'not a key'))
     expect(await ana.next('error')).toMatchObject({ code: 'malformed', message: expect.stringContaining('room') as string })
-  })
-})
-
-describe('a node opened by a link', () => {
-  it('has no document of it taken yet, from the owner or from someone who has the link', async () => {
-    const ana = await start()
-    await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })
-    const link = nodeLinkOf(tripPlan.seed, 1)
-    const edits = makeNodeAudience(tripPlan.seed, { opens: { audience: 'link-edit', link }, turn: 1, after: 0, keeps: [], seq: 1, at: AT })
-    const answer = makeLinkAnswer(tripPlan.seed, { to: { turn: 1, digest: 'd'.repeat(64) }, opens: { opens: 'nothing' }, seq: 2, at: AT })
-    const { seed } = linkKeysOf(linkSecretOf(tripPlan.seed, 1), room)
-    const join = makeLinkJoin({ room, turn: 1, at: AT }, seed, caiLaptop.seed, caiLaptop.proof)
-    const refused = { type: 'error', code: 'bad-document' }
-    for (const control of [edits, answer]) expect(await ana.ask({ type: 'put-control', id: nextId(), room, control })).toMatchObject(refused)
-    const atCai = await device(caiLaptop)
-    expect(await atCai.ask({ type: 'put-control', id: nextId(), room, control: join })).toMatchObject(refused)
-    // An audience with no link is the owner's to put, as before.
-    const people = makeNodeAudience(tripPlan.seed, { opens: { audience: 'people' }, turn: 1, after: 0, keeps: [], seq: 1, at: AT })
-    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: people })).toMatchObject({ type: 'ack', n: 2 })
   })
 })
 

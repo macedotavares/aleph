@@ -30,6 +30,7 @@ export {
   type SealPlace,
 } from './sealed-change.js'
 export {
+  answerFits,
   isRoomOf,
   joinHasLink,
   linkAnswerOf,
@@ -44,7 +45,7 @@ export {
   type LinkKeys,
   type LinkOpensInput,
 } from './node-link.js'
-export { nextSeq, nextTurn, roleOf, rosterOf } from './roster.js'
+export { joinIsValid, nextSeq, nextTurn, roleOf, rosterOf } from './roster.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'
 export {

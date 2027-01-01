@@ -42,7 +42,7 @@ import {
 import { until } from './test-support.js'
 
 const ROOM = tripPlan.key
-const LIMITS: RelayLimits = { record: 1, checkpoint: 1, room: 1, members: 1, knocks: 1, knock: 1, rooms: 1 }
+const LIMITS: RelayLimits = { record: 1, checkpoint: 1, room: 1, members: 1, joined: 1, knocks: 1, knock: 1, rooms: 1 }
 
 /** A request as the client takes one: a relay test's message without its number. */
 const asRequest = (message: RelayClientMessage): RelayRequest => {

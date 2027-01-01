@@ -14,7 +14,7 @@ describe('the relay’s configuration', () => {
       open: 'listed',
       keys: [],
       delayMs: 0,
-      limits: { record: 1_048_576, checkpoint: 16_777_216, room: 67_108_864, members: 64, knocks: 16, knock: 4096, rooms: 100 },
+      limits: { record: 1_048_576, checkpoint: 16_777_216, room: 67_108_864, members: 64, joined: 500, knocks: 16, knock: 4096, rooms: 100 },
     })
   })
 
