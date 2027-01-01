@@ -24,6 +24,7 @@ import { takeValueBack } from './value-removal.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { fieldRowId } from './tag-fields.js'
 import { movePlacement } from './placement-edits.js'
+import { withoutShared } from './shared-guard.js'
 import { stripOrgLinks } from './org-links.js'
 
 const PLUCK = { pluck: true }
@@ -56,11 +57,14 @@ export function fillFromParent(ctx: Ctx, blockId: string, tag: string): string[]
  * A row a gesture put under `parentId`: each empty field its tags bring
  * that is switched on takes that parent's values, or the parent itself when
  * it is a value the field takes, the values' ids made from `token`. The ids
- * written.
+ * written. A row of a shared node takes none: its tags don't travel in the
+ * node until step 1c, so they give its rows nothing, and the move goes
+ * through (docs/plans/network.md, rule 35; backlog #2424).
  */
 export function fillOnMove(ctx: Ctx, blockId: string, parentId: string | null, token: string): string[] {
   const { db } = ctx
   if (parentId === null || parentId === LIBRARY_BLOCK_ID || parentId === FAVORITES_BLOCK_ID) return []
+  if (withoutShared(db, [blockId]).length === 0) return []
   if (statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', PLUCK).get(parentId) !== undefined) return []
   const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', PLUCK).all(blockId) as string[]
   if (tags.length === 0) return []

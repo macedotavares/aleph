@@ -6,11 +6,15 @@
 // A row a tag builds carries that tag itself (`block_tags`, `implied` 0), is
 // no Calendar year, month or day and no anchor, has no kind of its own, and
 // is neither a tag nor a definition (D8). A tag that extends one with a
-// formula doesn't build with it: a row's tags are its own.
+// formula doesn't build with it: a row's tags are its own. A row of a shared
+// node is built by no tag: a tag doesn't travel in one until step 1c, so its
+// formula gives the node's rows nothing (docs/plans/network.md, rule 35;
+// backlog #2424), and a row with no line takes what anyone types as its text.
 
 import type { Database } from 'better-sqlite3'
 import { headingHash, type BuiltRowKeys, type OrgBlock } from '@aleph/org'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { notSharedSql } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { restTriggers } from '../db/triggers.js'
 
@@ -59,7 +63,7 @@ const carriersSql = (narrow: string) =>
   `SELECT bt.block_id AS block, t.id AS id, t.name AS name FROM (${FORMULA_TAGS}) t ` +
   'JOIN block_tags bt ON bt.tag = t.name AND bt.implied = 0 ' +
   'JOIN blocks b ON b.id = bt.block_id ' +
-  "WHERE b.kind IS NULL AND b.id NOT LIKE '00000000-0000-0000-%' " +
+  `WHERE b.kind IS NULL AND b.id NOT LIKE '00000000-0000-0000-%' AND ${notSharedSql('b.id')} ` +
   'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id = @tags) ' +
   `AND NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.id = b.id)${narrow}`
 
