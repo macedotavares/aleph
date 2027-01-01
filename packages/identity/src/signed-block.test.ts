@@ -162,6 +162,30 @@ describe('publishedBlock, the row’s five further parts', () => {
   })
 })
 
+describe('publishedBlock, a tag’s colour and a node’s place in the Calendar', () => {
+  const ferry = { id: row.id, author: ANA, content: row.content, ...times }
+
+  it('writes each colour as its name and its colour alone, and the calendar level, and the body signs and passes the check', () => {
+    const green = { name: 'ferry', color: 'green', icon: '🧭' }
+    const block = publishedBlock({ ...ferry, tags: ['ferry', 'script'], tagColors: [green], calendar: 'day' })
+    expect(block.tag_colors).toEqual([{ name: 'ferry', color: 'green' }])
+    expect(block.calendar).toBe('day')
+    expect(checkSignedBlock(signBlock(block, anaDesktop, anaDesktopProof), NONE)).toMatchObject({ ok: true, fingerprint: fingerprintOf(block) })
+  })
+
+  it('leaves out an empty list and a null level, so the block keeps the fingerprint it had before they joined the format', () => {
+    const block = publishedBlock({ ...ferry, tagColors: [], calendar: null })
+    expect(block).toEqual(row)
+    expect(fingerprintOf(block)).toBe(fingerprintOf(row))
+  })
+
+  it('throws for a colour of a tag the block does not carry', () => {
+    expect(() => publishedBlock({ ...ferry, tags: ['ferry'], tagColors: [{ name: 'garden', color: 'green' }] })).toThrow(
+      "publishedBlock: tag_colors[0].name is not one of the block's tags.",
+    )
+  })
+})
+
 describe('fingerprintOf', () => {
   it('is the SHA-256 of the body’s canonical JSON, whatever order its fields were given in', () => {
     const reordered = JSON.parse(

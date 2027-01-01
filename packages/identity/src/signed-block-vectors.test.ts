@@ -67,11 +67,11 @@ describe('the committed vectors', () => {
     expect(vectorProblems(committed)).toEqual([])
   })
 
-  it('hold 5 canonical, 54 block, 9 change and 44 profile cases, each with a name of its own', () => {
+  it('hold 5 canonical, 67 block, 9 change and 44 profile cases, each with a name of its own', () => {
     const groups = [committed.canonical, committed.blocks, committed.changes, committed.profiles]
-    expect(groups.map((group) => group.length)).toEqual([5, 54, 9, 44])
+    expect(groups.map((group) => group.length)).toEqual([5, 67, 9, 44])
     const names = groups.flat().map((vector) => vector.name)
-    expect(new Set(names).size).toBe(112)
+    expect(new Set(names).size).toBe(125)
   })
 
   it('refuse a block, a change and a card for every reason each has', () => {
@@ -146,8 +146,8 @@ describe('the committed vectors', () => {
       const signed = vector.signed as Signed
       expect(verifyBytes(signed.signer.device, signingBytes(purpose, signed[purpose]), signed.sig), vector.name).toBe(true)
     }
-    // Block cases 29 to 37, 39 to 42 and 45 to 54, two changes and 27 cards. The two with a lone surrogate are texts, since nothing can sign them.
-    expect(shaped).toHaveLength(52)
+    // Block cases 29 to 37, 39 to 42, 45 to 54 and 59 to 67, two changes and 27 cards. The two with a lone surrogate are texts, since nothing can sign them.
+    expect(shaped).toHaveLength(61)
   })
 
   it('name no member a key, a secret or a token, and hold no party’s seed', () => {

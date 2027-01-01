@@ -4,11 +4,13 @@ import {
   publishedBlockProblems,
   signedBlockProblems,
   type BlockCheck,
+  type CalendarLevel,
   type DeviceRemoval,
   type DigestHex,
   type PublicKeyHex,
   type PublishedBlock,
   type PublishedProperty,
+  type PublishedTagColor,
   type PublishedValue,
   type PublishGrant,
   type SignatureHex,
@@ -38,6 +40,10 @@ interface PublishedBlockInput {
   note?: string | null
   task?: 'todo' | 'done' | null
   tags?: readonly string[]
+  /** The colours of those tags that have one, in the order of `tags`. */
+  tagColors?: readonly PublishedTagColor[]
+  /** The node's place in the Calendar, when it is a year, a month or a day. */
+  calendar?: CalendarLevel | null
   icon?: string | null
   codeHeader?: string | null
   createdAt: number
@@ -49,15 +55,17 @@ function publishedValue({ type, raw, refBlockId }: ValueInput): PublishedValue {
   return typeof refBlockId === 'string' && refBlockId !== '' ? { type, raw, refBlockId } : { type, raw }
 }
 
-/** The row's five further parts (Q1 of docs/plans/n4-publish.md). */
-type BlockParts = Pick<PublishedBlock, 'note' | 'task' | 'tags' | 'icon' | 'code_header'>
+/** The row's further parts: the five of N4, its tags' colours and its place in the Calendar. */
+type BlockParts = Pick<PublishedBlock, 'note' | 'task' | 'tags' | 'tag_colors' | 'calendar' | 'icon' | 'code_header'>
 
-/** The row's further parts that say something: a null part, an empty text and an empty list of tags are left out. */
-function partsOf({ note, task, tags, icon, codeHeader }: PublishedBlockInput): BlockParts {
+/** The row's further parts that say something: a null part, an empty text and an empty list are left out. */
+function partsOf({ note, task, tags, tagColors, calendar, icon, codeHeader }: PublishedBlockInput): BlockParts {
   const parts: BlockParts = {}
   if (note != null && note !== '') parts.note = note
   if (task != null) parts.task = task
   if (tags !== undefined && tags.length > 0) parts.tags = [...tags]
+  if (tagColors !== undefined && tagColors.length > 0) parts.tag_colors = tagColors.map(({ name, color }) => ({ name, color }))
+  if (calendar != null) parts.calendar = calendar
   if (icon != null && icon !== '') parts.icon = icon
   if (codeHeader != null && codeHeader !== '') parts.code_header = codeHeader
   return parts
@@ -67,7 +75,8 @@ function partsOf({ note, task, tags, icon, codeHeader }: PublishedBlockInput): B
  * A block's body as every app writes it, so that two apps publishing the same row make the
  * same bytes and one version has one fingerprint. A field that says nothing is left out:
  * an empty or null `kind`, an empty `children`, a property with no values, `properties`
- * when none is left, and a null or empty `note`, `task`, `tags`, `icon` or `codeHeader`.
+ * when none is left, and a null or empty `note`, `task`, `tags`, `tagColors`, `calendar`,
+ * `icon` or `codeHeader`.
  * Each time is cut down to the whole second. Throws an `Error` that lists the shape check's
  * problems when the result has any.
  */

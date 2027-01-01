@@ -317,6 +317,45 @@ function partBlocks({ code }: Base): BlockVector[] {
   ]
 }
 
+/** Block cases 55 to 67: a tag's colour and a node's place in the Calendar, listed last so that no earlier case moves. */
+function colourBlocks({ code }: Base): BlockVector[] {
+  const input = { id: code.id, author: keys.ana, ...times }
+  const tagged = publishedBlock({
+    ...input,
+    content: 'Book the ferry',
+    tags: ['ferry', 'script'],
+    tagColors: [
+      { name: 'ferry', color: 'green' },
+      { name: 'script', color: '#3a7bd5' },
+    ],
+  })
+  const day = publishedBlock({ ...input, content: '2026-12-26 Saturday', calendar: 'day' })
+  const ferry = (color: string): object => ({ tag_colors: [{ name: 'ferry', color }] })
+  const passes = (name: string, says: string, body: PublishedBlock): BlockVector =>
+    passed(name, says, signBlock(body, desktop.seed, desktop.proof), answerOf(body, 'ana', 'ana'))
+  const malformed = (name: string, says: string, over: object): BlockVector => refused(name, says, signedBody({ ...tagged, ...over }), 'malformed')
+  return [
+    passes('tag-colors', 'A row with two tags, one in a palette colour and one in a hand-mixed colour.', tagged),
+    passes('tag-color-unknown', 'A tag in a colour word that Aleph doesn’t know, which a reader draws as no colour.', { ...tagged, ...ferry('ultramarine') }),
+    passes('calendar-day', 'A day of the Calendar, whose content is the heading in its author’s file.', day),
+    passes('calendar-unknown', 'A calendar word that Aleph doesn’t know, which a reader draws as an ordinary node.', { ...day, calendar: 'week' }),
+    malformed('malformed-tag-color-upper', 'A hand-mixed colour in capitals.', ferry('#3A7BD5')),
+    malformed('malformed-tag-color-short', 'A hand-mixed colour of three digits.', ferry('#3a7')),
+    malformed('malformed-tag-color-css', 'A colour that closes a style rule and opens another.', ferry('red;}body{display:none')),
+    malformed('malformed-tag-color-entry', 'A word where a tag’s name and colour go.', { tag_colors: ['green'] }),
+    malformed('malformed-tag-colors-empty', 'An empty list of colours, which is left out instead.', { tag_colors: [] }),
+    malformed('malformed-tag-colors-stranger', 'A colour for a tag the block doesn’t carry.', { tag_colors: [{ name: 'garden', color: 'green' }] }),
+    malformed('malformed-tag-colors-twice', 'One tag given two colours.', {
+      tag_colors: [
+        { name: 'ferry', color: 'green' },
+        { name: 'ferry', color: 'blue' },
+      ],
+    }),
+    refused('malformed-tag-colors-alone', 'Colours on a block with no tags.', signedBody({ ...day, ...ferry('green') }), 'malformed'),
+    refused('malformed-calendar', 'A calendar level of Day, with a capital.', signedBody({ ...day, calendar: 'Day' }), 'malformed'),
+  ]
+}
+
 const ROOM = 'trip-plan-0123456789abcdef'
 
 /** The change cases, with 89 fixed bytes, the size of a keystroke's update in the spike. */
@@ -620,6 +659,7 @@ export function buildSignedBlockVectors(): SignedBlockVectors {
       surrogateBlock(from),
       ...laterShapeBlocks(from),
       ...partBlocks(from),
+      ...colourBlocks(from),
     ],
     changes: changeVectors(),
     profiles: [

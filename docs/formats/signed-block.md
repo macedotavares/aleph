@@ -12,9 +12,8 @@ reference code. The types are in
 `packages/shared/src/types/published.ts`, and the checks that need no key are in
 `packages/shared/src/published-format.ts`. An instance stores a published block,
 serves it as JSON at its address and draws it as a page
-([instance-api.md](instance-api.md)). Nothing in Aleph's apps publishes one yet,
-so the rules here about what a publisher chooses to send are for code that isn't
-written.
+([instance-api.md](instance-api.md)). Aleph's desktop app publishes them, and the
+rules here about what a publisher chooses to send are the ones it follows.
 
 Every example here is invented and comes from the test vectors, so its keys,
 signatures and fingerprints are real.
@@ -85,6 +84,8 @@ This is a row, "Book the ferry", that Ana signed on her desktop computer:
 | `note`                     | optional: 1 to 4,000 characters, with no line break                              | The row's one-line note.                                                                      |
 | `task`                     | optional: `todo` or `done`                                                       | The row's task box, unticked or ticked.                                                       |
 | `tags`                     | optional: a list of names, at least one, none twice, each 1 to 128 characters    | The row's tags by name, in the order their chips show.                                        |
+| `tag_colors`               | optional: a list, at least one item, of `{ name, color }`                        | The colours of those tags that have one.                                                      |
+| `calendar`                 | optional: a word by the rule of `kind`                                           | The node's place in its author's Calendar: `year`, `month` or `day`.                          |
 | `icon`                     | optional: 1 to 32 characters, with no white space                                | The node's icon, the emoji drawn before its text.                                             |
 | `code_header`              | optional: 1 to 200 characters, with no line break                                | A code block's header, the text that follows `#+begin_src` in the org file.                   |
 | `created_at`, `updated_at` | `2026-12-23T10:15:00Z`                                                           | The block's two times in the workspace.                                                       |
@@ -96,13 +97,26 @@ as its author sees it, and `values` is a list of at least one
 string, and `refBlockId`, which only a value that is a node has, follows the rule
 of `id`.
 
+In `tag_colors`, `name` is one of the block's own `tags`, and no tag is named
+twice, so a block with colours has tags. `color` is a word by the rule of `kind`,
+which names a colour of Aleph's palette, or `#` and six lowercase hex digits for a
+colour the author mixed by hand. The palette's words are `neutral`, `purple`,
+`cyan`, `teal`, `magenta`, `red`, `maroon`, `green`, `blue`, `pink`, `yellow` and
+`aqua`.
+
+A `color` word or a `calendar` word that a reader doesn't know is well formed. The
+reader draws such a tag as one with no colour, and such a node as an ordinary one,
+and it does the same for a `calendar` node whose `content` doesn't read as a
+heading of that level. `content` stays the heading in the author's file, such as
+`2026-12-26 Saturday`, and a reader makes the words it shows from it.
+
 The lengths of `note`, of each tag, of `icon` and of `code_header` count Unicode
 code points, as a name's length does, so an emoji outside the basic plane counts
 once. A line break is any of U+000A to U+000D, U+0085, U+2028 and U+2029. White
 space is every character with Unicode's `White_Space` property, from the same
-Unicode 17.0 table the name's rules read. These five fields joined the format
-after its first version as optional fields, so a block without them has the
-bytes and the fingerprint it had before.
+Unicode 17.0 table the name's rules read. These five
+fields, and `tag_colors` and `calendar` later, joined the format after its first version as optional fields, so a
+block without them has the bytes and the fingerprint it had before.
 
 No id is `.` or `..`, in `id`, in `children` or in `refBlockId`. An instance
 serves a block at an address that ends in its id, and a URL reads either one,
@@ -116,7 +130,7 @@ Six rules hold across the whole body.
 
 - A field that says nothing is left out. `null` is refused in every field of the
   table above and in `type`, `raw` and `refBlockId`, and so is an empty list in
-  `children`, `properties`, `values` or `tags`.
+  `children`, `properties`, `values`, `tags` or `tag_colors`.
 - Every number anywhere in the body, inside a field the reader doesn't know too,
   is an integer from 0 to 2^53 - 1 (9007199254740991). A number is judged by its
   value, so `1.0` in a JSON text reads as `1`. A field's number travels as text,
@@ -149,6 +163,9 @@ this way.
   with no values, and `properties` when no property is left.
 - It leaves out a `note`, `task`, `icon` or `code_header` that is `null` or empty,
   and an empty list of `tags`.
+- It writes `tag_colors` in the order of `tags`, with an entry only for a tag that
+  has a colour, each as `name` and `color` alone. It writes `calendar` only for a
+  year, a month or a day of the Calendar.
 - It writes a value as `type`, `raw` and, when it is a string that isn't empty,
   `refBlockId`. Nothing else of a value travels, and neither does the row's
   `:ORIGIN:`.
@@ -158,9 +175,9 @@ Text is signed as the workspace holds it, and nothing normalises it.
 
 ### Text and links
 
-`content` is Org's inline syntax, with emphasis, inline code and links. The
-publishing step that decides which links stay isn't written. The instance's page
-draws a published block. These are the rules that both follow.
+`content` is Org's inline syntax, with emphasis, inline code and links. These are
+the rules that Aleph follows when it publishes and the instance's page follows
+when it draws.
 
 - A link to a block that the same author has published stays
   `[[id:<id>][label]]`.
@@ -622,7 +639,7 @@ signed.
 
 ## The test vectors
 
-`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 54
+`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 67
 block cases, 9 change cases and 44 profile cases, made from fixed seed texts. A
 party's seed is the SHA-256 of its `seed_text`, and `public` is the key of that
 seed. Ana (`ana`) has two computers, Bea is a member of a shared node whose key

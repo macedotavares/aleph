@@ -2145,6 +2145,499 @@
       },
       "removals": [],
       "expect": "malformed"
+    },
+    {
+      "name": "tag-colors",
+      "says": "A row with two tags, one in a palette colour and one in a hand-mixed colour.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            {
+              "name": "ferry",
+              "color": "green"
+            },
+            {
+              "name": "script",
+              "color": "#3a7bd5"
+            }
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "b67d0875241e7281170fdd1872245b4ca90d34587266f6369c673505829452157c998a1201c5473d675a9389ba7279add8a9ddece213d877449f30e0e5e3ae0f",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "ffffed3e5429107aaff1be52a660db4bfab54bfc662beecc50dc30b6ed67c2d5",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22636f6e74656e74223a22426f6f6b20746865206665727279222c22637265617465645f6174223a22323032362d31322d31305430393a30303a30305a222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303036222c227075626c69736865645f6174223a22323032362d31322d32335431303a31353a30305a222c227461675f636f6c6f7273223a5b7b22636f6c6f72223a22677265656e222c226e616d65223a226665727279227d2c7b22636f6c6f72223a2223336137626435222c226e616d65223a22736372697074227d5d2c2274616773223a5b226665727279222c22736372697074225d2c22757064617465645f6174223a22323032362d31322d31305430393a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "tag-color-unknown",
+      "says": "A tag in a colour word that Aleph doesn’t know, which a reader draws as no colour.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            {
+              "name": "ferry",
+              "color": "ultramarine"
+            }
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "269b69c71e6444518a9ccccbdf1b661d1255e39695014a0cf9f40e9ba711c57a84036850eba29f57e87ef339ead7fb0225f9ce6d6a21a3681db5ccc4f943ae03",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "9595ecfe097f2a0ffc35133e1d9fc5488b9a13858047e0ab0b9e7ee00bc032aa",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22636f6e74656e74223a22426f6f6b20746865206665727279222c22637265617465645f6174223a22323032362d31322d31305430393a30303a30305a222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303036222c227075626c69736865645f6174223a22323032362d31322d32335431303a31353a30305a222c227461675f636f6c6f7273223a5b7b22636f6c6f72223a22756c7472616d6172696e65222c226e616d65223a226665727279227d5d2c2274616773223a5b226665727279222c22736372697074225d2c22757064617465645f6174223a22323032362d31322d31305430393a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "calendar-day",
+      "says": "A day of the Calendar, whose content is the heading in its author’s file.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "2026-12-26 Saturday",
+          "calendar": "day",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "9368d39c9f7416aef0d35f56ef589f9a9fd1a081ec527468bb9035d0f890c961d53ebd9404c7e747e75c600faa13be5aa73379e73a5ce9d5121664f291890405",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "0552a4e6b3444c95e43ce810378503f8cd2fec0894090c412f01a354ebad0af5",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c2263616c656e646172223a22646179222c22636f6e74656e74223a22323032362d31322d3236205361747572646179222c22637265617465645f6174223a22323032362d31322d31305430393a30303a30305a222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303036222c227075626c69736865645f6174223a22323032362d31322d32335431303a31353a30305a222c22757064617465645f6174223a22323032362d31322d31305430393a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "calendar-unknown",
+      "says": "A calendar word that Aleph doesn’t know, which a reader draws as an ordinary node.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "2026-12-26 Saturday",
+          "calendar": "week",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "c10e4e08a50b547f33938c3ade02e62690c5db153ce56e00c26471bf02c42315cd7e7f97def05b8f49c4c2ae80034d5b3d8a5733f5a10436f567ade40bcfa50e",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "aff3c96943f9cbaf47f0d3020825cf388450dcbaddbe344e0813c5a0e567cd78",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c2263616c656e646172223a227765656b222c22636f6e74656e74223a22323032362d31322d3236205361747572646179222c22637265617465645f6174223a22323032362d31322d31305430393a30303a30305a222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303036222c227075626c69736865645f6174223a22323032362d31322d32335431303a31353a30305a222c22757064617465645f6174223a22323032362d31322d31305430393a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "malformed-tag-color-upper",
+      "says": "A hand-mixed colour in capitals.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            {
+              "name": "ferry",
+              "color": "#3A7BD5"
+            }
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "bbece658690fd7fa04654103f2b7617fb988ae8a467de4a9ab21892c9bcd2344218245ad7ac412d03028364c39cbcaa92387cfa629ee1cd8aef05c6197001405",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-color-short",
+      "says": "A hand-mixed colour of three digits.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            {
+              "name": "ferry",
+              "color": "#3a7"
+            }
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "82f3c775dced32cd34b4a664dd738c74a1bb0889adbbafb365e0f23bc3c365819a05cb4dfe92bd05f88e3893c7916a85f11d52396d9087e34c4d052c6553a70b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-color-css",
+      "says": "A colour that closes a style rule and opens another.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            {
+              "name": "ferry",
+              "color": "red;}body{display:none"
+            }
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "967e5e59dfe5568293d492427bfe540a24f7c811ded724a5d4d5a9a235ab3de6e1c735d5702f9fb337ead24cceffeb0eb45a20b9d549aa9e63d3abf5fb7a8809",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-color-entry",
+      "says": "A word where a tag’s name and colour go.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            "green"
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "2c2c168f563be1821df7307f0b11683ceb8acc9e2b1240cd32cea6fdedd86327704b1fa5bc7d86357872b1f4a8a62a808ec5b07af29c09aba9e5da58f4b3200f",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-colors-empty",
+      "says": "An empty list of colours, which is left out instead.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "674ba997b424073971d9dba7014f37753488d6edd4fb7acab474d4933b0f1abcafb0b321e238ccc48d57a0d0771bc4888753df5962b20687453ab63c6d9f3500",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-colors-stranger",
+      "says": "A colour for a tag the block doesn’t carry.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            {
+              "name": "garden",
+              "color": "green"
+            }
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "81011d7e583efbae7cc3fae08feabd50b7ae818691a9809143f7cbaea3b9d59b77ab463cef6bef8473a0812e5bf03570961c5c4da95fdfe8e17d332ed300ab09",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-colors-twice",
+      "says": "One tag given two colours.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "tag_colors": [
+            {
+              "name": "ferry",
+              "color": "green"
+            },
+            {
+              "name": "ferry",
+              "color": "blue"
+            }
+          ],
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "1db3455a77da5c0f9bf2c8f5ba804c1e0e35a988168e1cb87a3d8e2f0d65fc755b9daf05f8c9a7f75637ed36614970646193b6cbb2fc999b38fcc8d6b8020d01",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-colors-alone",
+      "says": "Colours on a block with no tags.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "2026-12-26 Saturday",
+          "calendar": "day",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z",
+          "tag_colors": [
+            {
+              "name": "ferry",
+              "color": "green"
+            }
+          ]
+        },
+        "sig": "357e334885e913e0303e506ea4da0b4f873972037dd63ac4c96758837b7571d181bd32158c2acacc9f7921d6ff14fa0d847b8a86ef1e59ea8aa28662a603c40e",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-calendar",
+      "says": "A calendar level of Day, with a capital.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "2026-12-26 Saturday",
+          "calendar": "Day",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "48f5f7eeb7da237aab2d6161ec1fe43e0700166c787b6fb2496f391d6fba1b1932f7e19d14c9a52d37e1f16aa7b17524b04765d5b9fdc58422ce92f9ee0c2809",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
     }
   ],
   "changes": [

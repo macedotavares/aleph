@@ -1355,7 +1355,7 @@ which differ when a sender takes an invitation back.
 A second implementation runs each case's check with its `removals`, compares the
 verdict with `expect`, and for a case that passes compares `author`, `signer`,
 `fingerprint`, `canonical_hex` and `signing_hex`. It checks the signatures in the
-file, and it doesn't have to make the same ones. The 54 block cases and the 44
+file, and it doesn't have to make the same ones. The 67 block cases and the 44
 card cases of `signed-block-vectors.json` hold the other two documents, and
 [signed-block.md](signed-block.md) says how to use them. The invitation's own
 cases are the `invitations` of `shared-node-vectors.json`
