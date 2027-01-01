@@ -19,6 +19,7 @@ vi.mock('../services/local-data-service.js', () => ({
     getBlock: (id: string) => Promise.resolve({ id, content: 'Trip plan', kind: null, published: notes.published }),
     getBlockAncestors: () => Promise.resolve([]),
     isCalendarBlock: () => Promise.resolve(notes.calendar),
+    getNodesInside: () => Promise.resolve([]),
   },
 }))
 resetSharingWindow()
