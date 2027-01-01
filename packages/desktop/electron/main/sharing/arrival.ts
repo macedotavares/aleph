@@ -21,7 +21,7 @@
 // than the window waits: it is answered with no node, and the node shows in
 // Network when it has landed.
 
-import type { NetworkAnswer, PublicKeyHex } from '@aleph/shared'
+import type { NetworkAnswer, PublicKeyHex, RelayApart } from '@aleph/shared'
 import type { Invited } from './inbox-reader.js'
 import type { Joins } from './join.js'
 import type { LiveNode } from './node.js'
@@ -86,6 +86,8 @@ export interface ArrivalHost {
   wait: Wait
   /** Whether the relay at `relay` welcomes this computer, within a few seconds. */
   reached: (relay: string) => Promise<boolean>
+  /** Why the relay didn't welcome this computer. */
+  whyAway: (relay: string) => RelayApart | 'unreachable'
   /** Whether the line to `relay` is up now. */
   online: (relay: string) => boolean
   /** The line to `relay` is stopped when nothing else uses it. */
@@ -96,7 +98,7 @@ export interface ArrivalHost {
   discard: (node: LiveNode) => Promise<void>
 }
 
-const refused = (reason: 'unreachable' | 'not-found' | 'failed'): NetworkAnswer => ({ ok: false, reason })
+const refused = (reason: RelayApart | 'unreachable' | 'not-found' | 'failed'): NetworkAnswer => ({ ok: false, reason })
 
 /** How the wait for a node's rows ended, or null while it goes on. */
 function landed(node: LiveNode): 'open' | 'failed' | null {
@@ -111,8 +113,9 @@ export async function takeInvited(host: ArrivalHost, invited: Invited): Promise<
   let node = host.nodeOf(room)
   if (node === null) {
     if (!(await host.reached(relay))) {
+      const reason = host.whyAway(relay)
       host.unused(relay)
-      return refused('unreachable')
+      return refused(reason)
     }
     arrivals.wasRefused(room)
     joins.find(id, room, relay, from)

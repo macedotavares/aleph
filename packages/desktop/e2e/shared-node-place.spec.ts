@@ -69,6 +69,7 @@ function line(notPlaced: boolean, role: 'edit' | 'view' = 'edit'): string {
     title: 'Trip plan',
     relay: '',
     online: true,
+    apart: null,
     opened: true,
     owner: 'ana',
     role,

@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1321, most imported first.
+Showing 50 of 1326, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 140 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2640, most imported first.
+Showing 60 of 2643, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 201 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
@@ -229,11 +229,11 @@ Showing 60 of 2640, most imported first.
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
+- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
-- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 13 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 13 files
@@ -277,7 +277,7 @@ Showing 60 of 2640, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2729, most imported first.
+Showing 60 of 2731, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files

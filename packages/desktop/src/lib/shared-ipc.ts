@@ -16,6 +16,7 @@ import type {
   SharedInvitation,
   SharedNodePresence,
   SharedNodeUpdate,
+  RelayReach,
   SharingProfile,
   SharingResult,
   SharingState,
@@ -84,7 +85,7 @@ export interface ShareBridge {
   /** The shared nodes another of the person's computers shared or joined, whose rows this computer is still getting from the relay. */
   awaited(): Promise<string[]>
   /** Whether the relay new nodes go through answers now, asked before a node is first shared; a new state follows when that changes. */
-  reach(): Promise<SharingResult<{ online: boolean }>>
+  reach(): Promise<SharingResult<RelayReach>>
   /** The window no longer asks whether the relay answers. */
   unreach(): void
   share(node: string): Promise<SharingResult>

@@ -4,6 +4,11 @@
 //
 //   the hello      the relay's challenge is signed by this device and sent
 //                  back; nothing else is sent before the relay's welcome.
+//   the version    the challenge names the versions of the messages the
+//                  relay speaks, and the hello the newest both know. With
+//                  none in common nothing is signed: the line says which
+//                  side is behind (`apart`), and dials again every 30 s at
+//                  most, since the relay may be updated meanwhile.
 //   the follows    each room is followed again after every welcome, from the
 //                  numbers its owner holds then, so nothing is asked twice
 //                  and nothing is missed.
@@ -42,16 +47,20 @@
 // rides this line, and its link is a secret.
 
 import {
+  protocolBetween,
+  RELAY_PROTOCOLS,
   relayFrames,
   relayMessageBound,
   RelayParts,
   relayServerMessageProblems,
   type PublicKeyHex,
+  type RelayApart,
   type RelayClientMessage,
   type RelayErrorCode,
   type RelayHello,
   type RelayLimits,
   type RelayPart,
+  type RelayProtocols,
   type RelayServerMessage,
 } from '@aleph/shared'
 
@@ -91,6 +100,10 @@ export interface RelayClientOptions {
   up?: (limits: RelayLimits) => void
   /** The line dropped. */
   down?: () => void
+  /** The relay and this Aleph were found to share no version of the messages, or a different side is behind than before. */
+  apart?: () => void
+  /** The versions of the messages this side speaks, for a test to set. */
+  protocols?: RelayProtocols
   /** The line is down with a request waiting. */
   stranded?: () => void
   /** Whether someone waits for the relay with no request made: a window that asks whether it answers, or a share. */
@@ -173,6 +186,7 @@ export class RelayClient {
   private socket: RelaySocket | null = null
   private welcomed = false
   private stopped = false
+  private behind: RelayApart | null = null
   private delay = FIRST_WAIT_MS
   private cancelWait: (() => void) | null = null
   /** How long the wait that runs was set for. */
@@ -205,6 +219,11 @@ export class RelayClient {
   /** Whether the relay welcomed this device on the line that stands. */
   get online(): boolean {
     return this.welcomed
+  }
+
+  /** The side that has to be updated before this line can go on, as the relay's last challenge had it; null while they share a version. */
+  get apart(): RelayApart | null {
+    return this.behind
   }
 
   /** Whether the line is down with a request that has no answer. */
@@ -262,7 +281,8 @@ export class RelayClient {
   private retry(): void {
     if (this.stopped || this.cancelWait !== null) return
     const waited = this.outbox.size > 0 || this.options.waiting?.() === true
-    const delay = Math.min(this.delay, waited ? WAITING_WAIT_MS : LONGEST_WAIT_MS)
+    // A side that is behind is mended by an update, so nobody gains from a quicker try.
+    const delay = this.behind !== null ? LONGEST_WAIT_MS : Math.min(this.delay, waited ? WAITING_WAIT_MS : LONGEST_WAIT_MS)
     this.delay = Math.min(this.delay * 2, LONGEST_WAIT_MS)
     this.dialAfter(delay)
     if (this.stranded) this.options.stranded?.()
@@ -278,7 +298,7 @@ export class RelayClient {
 
   /** A request was made with the line down: a wait longer than one with a request waiting is cut to that. */
   private hurry(): void {
-    if (this.cancelWait !== null && this.waitMs > WAITING_WAIT_MS) {
+    if (this.behind === null && this.cancelWait !== null && this.waitMs > WAITING_WAIT_MS) {
       this.cancelWait()
       this.dialAfter(WAITING_WAIT_MS)
     }
@@ -327,7 +347,7 @@ export class RelayClient {
 
   /** Acts on a whole message. */
   private read(event: Exclude<RelayServerMessage, RelayPart>): void {
-    if (event.type === 'challenge') void this.answer(event.challenge)
+    if (event.type === 'challenge') void this.answer(event.challenge, event.protocol)
     else if (event.type === 'welcome') this.welcome(event.limits)
     else if (event.type === 'ack') this.settle(event.id, { ok: true, n: event.n })
     else if (event.type === 'part-ack') this.progressed()
@@ -355,8 +375,17 @@ export class RelayClient {
     for (const waiting of this.outbox.values()) if (waiting.cancelLimit !== undefined) this.startLimit(waiting)
   }
 
-  private async answer(challenge: string): Promise<void> {
+  private async answer(challenge: string, theirs: RelayProtocols): Promise<void> {
     const socket = this.socket
+    const protocol = protocolBetween(this.options.protocols ?? RELAY_PROTOCOLS, theirs)
+    if (typeof protocol !== 'number') {
+      const news = this.behind !== protocol
+      this.behind = protocol
+      if (socket !== null) this.dropped(socket)
+      if (news) this.options.apart?.()
+      return
+    }
+    this.behind = null
     let hello: RelayHello | null = null
     try {
       hello = await this.options.hello(challenge)
@@ -365,7 +394,7 @@ export class RelayClient {
     }
     if (socket === null || this.socket !== socket) return
     if (hello === null) this.dropped(socket)
-    else this.write({ type: 'hello', hello })
+    else this.write({ type: 'hello', protocol, hello })
   }
 
   private welcome(limits: RelayLimits): void {
@@ -502,7 +531,7 @@ export function relayClient(options: RelayClientOptions): RelayClient {
 
 /**
  * Whether the relay welcomes this computer within `ms`: at once when `client`'s line is up. `welcomed` holds who waits
- * for the welcome, which the line's owner calls as it comes up.
+ * for the welcome, which the line's owner calls as it comes up, and as it finds that no version is shared.
  */
 export function welcomedWithin(client: RelayClient, welcomed: Set<() => void>, wait: Wait, ms: number): Promise<boolean> {
   client.start()
@@ -515,7 +544,7 @@ export function welcomedWithin(client: RelayClient, welcomed: Set<() => void>, w
       resolve(answer)
     }
     const then = (): void => {
-      done(true)
+      done(client.online)
     }
     welcomed.add(then)
     const cancel = wait(ms, () => {

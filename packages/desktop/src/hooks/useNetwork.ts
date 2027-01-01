@@ -27,7 +27,7 @@ export interface NetworkPage {
   requests: NetworkRequest[]
   blocked: NetworkPerson[]
   /** The relay out of reach for long enough to say it; null while every one answers. */
-  away: string | null
+  away: Pick<SharedNodeDetails, 'relay' | 'apart'> | null
   /** This person's own instance, which the last read of their inbox couldn't reach; null while it answers, and while `awaitingApproval`. */
   inboxAway: string | null
   /** This computer asked another of the person's computers to approve it, and the request is still alive. */
@@ -98,7 +98,7 @@ export function useNetwork(): NetworkPage {
   }, [])
   const nodes = [...store.nodes()].sort(byTitle)
   const requests = store.requests()
-  const down = nodes.find((node) => !node.online)?.relay ?? null
+  const down = nodes.find((node) => !node.online) ?? null
   const away = useLasting(down !== null)
   const awaitingApproval = useAwaitingApproval()
   return {

@@ -22,7 +22,7 @@
 
 import type { NetworkAnswer, PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
-import { Arrivals, takeInvited } from './arrival.js'
+import { Arrivals, takeInvited, type ArrivalHost } from './arrival.js'
 import { InboxHeld } from './inbox-held.js'
 import { InboxDeletes } from './inbox-owed.js'
 import { InboxReader, againstHeld, type HeldRoom, type Invited } from './inbox-reader.js'
@@ -53,6 +53,8 @@ export interface InboxHost {
   /** The node's name as plain text. */
   title: (node: LiveNode) => string
   reached: (relay: string) => Promise<boolean>
+  /** Why the relay didn't welcome this computer. */
+  whyAway: ArrivalHost['whyAway']
   online: (relay: string) => boolean
   unused: (relay: string) => void
   changed: () => void
@@ -166,6 +168,7 @@ export class Inbox {
         joins: host.joins(),
         wait: host.wait,
         reached: host.reached,
+        whyAway: host.whyAway,
         online: host.online,
         unused: host.unused,
         nodeOf: (room) => this.nodeOf(room),

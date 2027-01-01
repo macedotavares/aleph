@@ -41,6 +41,7 @@ import {
   fullHandle,
   inboxAwayLine,
   personName,
+  relayApartLine,
   relayAwayLine,
   requestNote,
   requestTitle,
@@ -135,7 +136,7 @@ export function NetworkView() {
       <UnlockLine />
       {page.away !== null && (
         <p className="network-about" role="status">
-          {relayAwayLine(page.away)}
+          {page.away.apart === null ? relayAwayLine(page.away.relay) : relayApartLine(page.away.relay, page.away.apart)}
         </p>
       )}
       {page.awaitingApproval && (
