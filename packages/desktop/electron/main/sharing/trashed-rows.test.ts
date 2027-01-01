@@ -121,6 +121,20 @@ describe('a trashed row of a node someone else shared', () => {
     expect(inTrash(a, PACK)).toBe(false)
   }, 60_000)
 
+  it('stands under its row alone once it is restored, and is kept apart again when it is deleted again', async () => {
+    const { a, b } = await deleted()
+    const places = (): unknown[] => a.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(PACK)
+    restoreBlock(b.ctx, PACK)
+    await until('Ana’s index holds the row live', () => !inTrash(a, PACK))
+    expect(places()).toEqual([TRIP])
+    trashBlock(b.ctx, PACK)
+    await until('Ana’s index holds it in her Trash again', () => inTrash(a, PACK))
+    restoreBlock(a.ctx, PACK)
+    expect(places()).toEqual([TRIP])
+    save(a)
+    expect(filesHolding(a.folder, TEXTS)).toEqual([])
+  }, 60_000)
+
   it('is written once the member places the node, and left out once they take the place away, with no write to the row', async () => {
     const { a } = await deleted()
     const file = new TrashFile(a.db, a.folder)
@@ -133,6 +147,28 @@ describe('a trashed row of a node someone else shared', () => {
     expect(text()).toBe('')
     expect(inTrash(a, PACK)).toBe(true)
   }, 60_000)
+
+  it.each([
+    ['Bea deleted it', (_: Member, b: Member) => b],
+    ['Ana deleted it', (a: Member) => a],
+  ])(
+    'goes with the node, and leaves Ana with nothing, when Bea stops sharing and %s',
+    async (_, who) => {
+      const { a, b } = await pair()
+      trashBlock(who(a, b).ctx, PACK)
+      await until('both hold the row in their Trash', () => inTrash(a, PACK) && inTrash(b, PACK))
+      await until('Bea’s computer heard all', () => documentOf(a, TRIP) === documentOf(b, TRIP))
+      expect(await b.service.network({ do: 'stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+      await until('the node is gone from Ana’s index', () => a.text(TRIP) === undefined)
+      const texts = a.db.prepare('SELECT content FROM blocks').pluck().all() as string[]
+      expect([...TEXTS, 'Trip plan', 'Book the ferry'].filter((words) => texts.includes(words))).toEqual([])
+      expect(a.db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([])
+      expect(a.db.prepare('SELECT COUNT(*) FROM shared_trash_waiting').pluck().get()).toBe(0)
+      save(a)
+      expect(filesHolding(a.folder, [...TEXTS, 'Trip plan', 'Book the ferry'])).toEqual([])
+    },
+    60_000,
+  )
 
   it('is written in full once the member places the node', async () => {
     const { a, b } = await pair()

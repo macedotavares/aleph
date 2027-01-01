@@ -27,7 +27,7 @@ import { settleDayRows } from './services/day-rows.js'
 import { settleGraph } from './services/graph-kept.js'
 import { settleCounts } from './services/kept-counts.js'
 import { settlePins } from './services/place-pins.js'
-import { movePlacement } from './services/placement-edits.js'
+import { createPlacement, movePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { settleOwedFields } from './services/tag-fields.js'
 import { restoreBlock, trashBlock } from './services/trash.js'
@@ -377,6 +377,9 @@ describe('a row moved out of a shared node on one of the person’s computers', 
   it('sent to the Trash before the node ends, restores into the copy under the same copy id on both computers', async () => {
     const { desktop, laptop, b, room } = await joinedOnBoth()
     const id = (old: string): string => copyIdOf(room, 1, old)
+    // She places the node, so she keeps a copy of it: a row in her Trash alone keeps none (#2287).
+    asWindow(1, () => createPlacement(ctxOf(desktop), TRIP, NOTES, positionAfterLast(ctxOf(desktop).db, NOTES)))
+    await until('the laptop holds the place', () => under(laptop, NOTES).includes('Trip plan'), 30_000)
     asWindow(1, () => {
       trashBlock(ctxOf(desktop), FERRY)
     })

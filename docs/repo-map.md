@@ -12,9 +12,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 1334, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 304 files
-- `now` (function) packages/shared/src/clock.ts, 142 files
+- `now` (function) packages/shared/src/clock.ts, 143 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 109 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 101 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
@@ -212,10 +212,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2716, most imported first.
+Showing 60 of 2726, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 208 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 199 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 209 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 200 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 70 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
@@ -225,10 +225,10 @@ Showing 60 of 2716, most imported first.
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 17 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 17 files
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 16 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 16 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
@@ -242,6 +242,7 @@ Showing 60 of 2716, most imported first.
 - `SharedDocument` (class) packages/desktop/electron/main/sharing/shared-document.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 12 files
+- `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
@@ -250,7 +251,6 @@ Showing 60 of 2716, most imported first.
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
-- `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 11 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 10 files
 - `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 10 files
 - `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 10 files

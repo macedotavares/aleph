@@ -21,6 +21,7 @@ import { v81 } from './migrations/v81.js'
 import { v82 } from './migrations/v82.js'
 import { v83 } from './migrations/v83.js'
 import { v84 } from './migrations/v84.js'
+import { v85 } from './migrations/v85.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -350,6 +351,23 @@ describe('v84, the labels that wait for a rename to end', () => {
       expect(db.prepare('SELECT id, from_text, scope, up_to FROM labels_waiting').all()).toEqual([
         { id: 'b1', from_text: 'Trip plan', scope: 'own', up_to: 'Trip plan, May' },
       ])
+      db.close()
+    })
+  })
+})
+
+// The Trash's entries of a shared node that wait for its rows after a rebuild (#2287): v85 makes the table, one entry a row.
+describe('v85, the entries of a shared node that wait', () => {
+  it('makes the table empty, and keeps one entry for each row at the Trash’s root', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_trash_waiting')
+      db.transaction(() => {
+        v85(db)
+      })()
+      const put = db.prepare('INSERT OR REPLACE INTO shared_trash_waiting (node_id, root_id, entry) VALUES (?, ?, ?)')
+      for (const entry of ['{}', '{"trash":[]}']) put.run('n1', 'b1', entry)
+      expect(db.prepare('SELECT * FROM shared_trash_waiting').all()).toEqual([{ node_id: 'n1', root_id: 'b1', entry: '{"trash":[]}' }])
       db.close()
     })
   })

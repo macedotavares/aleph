@@ -21,6 +21,7 @@ import { trashedUnder } from './taken-out.js'
 import { OWNED } from './taken-rows.js'
 import { keptApart, theirsTrash } from './theirs-trash.js'
 import { trashBlock } from './trash.js'
+import { emptyTrash } from './trash-view.js'
 
 const ZONE = hostTimeZone()
 const STAMP = '[2027-01-01 Fri 09:00]'
@@ -121,6 +122,13 @@ describe('the rows in the Trash from a node someone else shared', () => {
     expect(keptApart(db, theirsNodes(db))).toEqual({ apart: new Set([PACK, MAPS]), nodes: new Map([[TRIP, true]]) })
     createPlacement(ctx, TRIP, NOTES, positionAfterLast(db, NOTES))
     expect(keptApart(db, theirsNodes(db))).toEqual({ apart: new Set(), nodes: new Map([[TRIP, false]]) })
+  })
+
+  it('leave a mark each when they are deleted for good, at their root alone, and no other row leaves one', () => {
+    trash(PACK, SONGS, OWN)
+    emptyTrash(ctx)
+    expect(db.prepare('SELECT node_id, block_id FROM shared_taken_out').all()).toEqual([{ node_id: TRIP, block_id: PACK }])
+    expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
   })
 
   it('live in tables with no binary column, so an entry written as JSON comes back as it was', () => {

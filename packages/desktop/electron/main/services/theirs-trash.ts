@@ -9,8 +9,10 @@
 
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { theirsNodes } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { unplacedAmong } from './shared-placed.js'
+import { readTaken, type Row, type TakenRows } from './taken-rows.js'
 
 /** Each block in the Trash that went there from one of `nodes`, the nodes someone else shared, with that node. Empty, and no statement, where there are none. */
 export function theirsTrash(db: Database, nodes: readonly string[]): Map<string, string> {
@@ -56,4 +58,47 @@ export function keptApart(db: Database, nodes: readonly string[]): KeptApart {
     apart: new Set([...from].filter(([, node]) => unplaced.has(node)).map(([block]) => block)),
     nodes: new Map(named.map((node) => [node, unplaced.has(node)])),
   }
+}
+
+/** An entry a rebuild carries (`shared_trash_waiting`): its node, its row at the Trash's root, and a `WaitingRows` as JSON. */
+export interface WaitingEntry {
+  node_id: string
+  root_id: string
+  entry: string
+}
+
+/** What a waiting entry holds: everything its blocks own, and their rows in the Trash. */
+export interface WaitingRows {
+  taken: TakenRows
+  trash: Row[]
+}
+
+/**
+ * The entries no file holds, as a rebuild carries them: those still waiting in the index `db`, and those in its Trash
+ * from a node the person never placed. None from an index made before them.
+ */
+export function readTheirTrash(db: Database): WaitingEntry[] {
+  const has = statement(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_trash_waiting'").get() !== undefined
+  if (!has || statement(db, "SELECT 1 FROM pragma_table_info('shared_rooms') WHERE name = 'theirs'").get() === undefined) return []
+  const out = statement(db, 'SELECT node_id, root_id, entry FROM shared_trash_waiting').all() as WaitingEntry[]
+  const nodes = theirsNodes(db)
+  const { apart } = keptApart(db, nodes)
+  if (apart.size === 0) return out
+  const from = theirsTrash(db, nodes)
+  const rows = statement(db, 'SELECT * FROM trash WHERE block_id = @root OR root_id = @root ORDER BY rowid')
+  for (const root of statement(db, 'SELECT block_id FROM trash WHERE root_id IS NULL ORDER BY rowid', { pluck: true }).all() as string[]) {
+    const node = from.get(root)
+    if (node === undefined || !apart.has(root)) continue
+    const trash = rows.all({ root }) as Row[]
+    const held: WaitingRows = { taken: readTaken(db, root, [...new Set([root, ...trash.map((row) => String(row['block_id']))])]), trash }
+    out.push({ node_id: node, root_id: root, entry: JSON.stringify(held) })
+  }
+  return out
+}
+
+/** `entries` written into `db`, in place of what it holds. */
+export function keepTheirTrash(db: Database, entries: readonly WaitingEntry[]): void {
+  db.prepare('DELETE FROM shared_trash_waiting').run()
+  const put = db.prepare('INSERT OR REPLACE INTO shared_trash_waiting (node_id, root_id, entry) VALUES (@node_id, @root_id, @entry)')
+  for (const entry of entries) put.run(entry)
 }
