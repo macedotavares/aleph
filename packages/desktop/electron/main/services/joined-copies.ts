@@ -1,16 +1,17 @@
 // The copy of a shared node joined to the copies of nodes that ended before it (backlog #2398, docs/plans/kept-copy.md).
 // When Notes ended while Trip plan was still shared, Trip plan's rows went on naming Notes by its old id: its place is a
 // private place (`private_places`), its links read "private node", and a field that held it holds the line that names it
-// (`keepNamed`). Here those names are read as Trip plan ends, and its rows are made naming the person's copies.
+// (`keepNamed`). Here those names are read as Trip plan ends, and its rows are made naming the person's copies. A row
+// the person moved out of Notes took an id of its own (`taken-out.ts`) and is found the same way (backlog #2435).
 //
-// Nothing is kept of which copy came from which node: a copy's id is a hash of the room, the stay and the old id
-// (`copyIdOf`), and the workspace's document brings every ended stay to each of the person's computers
-// (`shared_stays_ended`), so each finds the same copies.
+// Nothing is kept of which copy came from which node: its id is a hash of the room, the stay and the old id
+// (`laterIdOf`), and the workspace's document brings every stay to each of the person's computers (`shared_stays`,
+// `shared_stays_ended`), so each finds the same copies.
 
 import type { Database } from 'better-sqlite3'
 import { formatOrgLink, now as clockNow, type PublicKeyHex } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { copyIdOf, copyIdRange } from '../sharing/kept-copy-id.js'
+import { copyIdRange, laterIdOf } from '../sharing/kept-copy-id.js'
 import { blockLabel } from './code-blocks.js'
 import { hasHome } from './private-places.js'
 import type { Row, TakenRows } from './taken-rows.js'
@@ -29,23 +30,32 @@ const NAMED = `
   UNION SELECT to_id FROM block_trails WHERE block_id ${IN} AND to_id IS NOT NULL
   UNION SELECT block_id FROM private_places WHERE parent_id ${IN}`
 
-/** The ids `rows` name that the index lacks and the person holds a copy of, each with the copy of the latest stay. */
-function copiesNamed(db: Database, rows: string): Map<string, string> {
+/** The ids `rows` name that the index lacks and the person holds under another id, a copy or a row moved out, each with the one of the latest stay. Yields 0 every 1,000 times an id is hashed with a stay. */
+function* copiesNamed(db: Database, rows: string): Generator<number, Map<string, string>, void> {
   const out = new Map<string, string>()
   const stays = statement(
     db,
-    `SELECT e.room, e.stay FROM shared_stays_ended e LEFT JOIN shared_stays s ON s.node_id = e.node_id AND s.room = e.room AND s.stay = e.stay
-      ORDER BY s.opened_at DESC, e.stay DESC, e.room`,
+    `SELECT room, stay FROM (
+       SELECT room, stay, opened_at FROM shared_stays UNION ALL SELECT room, stay, opened_at FROM shared_rooms
+       UNION ALL SELECT room, stay, NULL FROM shared_stays_ended)
+      GROUP BY room, stay ORDER BY MAX(opened_at) DESC, stay DESC, room`,
   ).all() as Array<{ room: PublicKeyHex; stay: number }>
   if (stays.length === 0) return out
-  const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
+  const block = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
+  const held = (id: string): boolean => block.get(id) !== undefined
   const near = statement(db, 'SELECT 1 FROM blocks WHERE id >= ? AND id < ? LIMIT 1', { pluck: true })
   const lacked = statement(db, `SELECT n.id FROM (${NAMED}) n WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = n.id)`, { pluck: true })
+  let asked = 0
   for (const id of lacked.all({ rows }) as string[]) {
     const range = copyIdRange(id)
     if (range !== null && near.get(...range) === undefined) continue
-    const copy = stays.map(({ room, stay }) => copyIdOf(room, stay, id)).find((one) => held.get(one) !== undefined)
-    if (copy !== undefined) out.set(id, copy)
+    for (const { room, stay } of stays) {
+      if (++asked % 1000 === 0) yield 0
+      const copy = laterIdOf(room, stay, id, held)
+      if (copy === undefined) continue
+      out.set(id, copy)
+      break
+    }
   }
   return out
 }
@@ -61,9 +71,9 @@ interface Joins {
 }
 
 /** The joins of `rows`, read before the rows go. A copy in the Trash is linked to and given no place: the person threw it away. */
-export function joinsOf(db: Database, rows: readonly string[]): Joins {
+export function* joinsOf(db: Database, rows: readonly string[]): Generator<number, Joins, void> {
   const ids = JSON.stringify(rows)
-  const copies = copiesNamed(db, ids)
+  const copies = yield* copiesNamed(db, ids)
   const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', { pluck: true })
   const now = clockNow()
   const privates = statement(db, `SELECT parent_id, block_id, position FROM private_places WHERE parent_id ${IN} ORDER BY parent_id, position, block_id`)

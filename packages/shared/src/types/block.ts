@@ -894,6 +894,8 @@ export interface ReplacedTag {
   next: string
   /** Each carrier that lacked `next` and took it, with what adding it did. */
   added: Array<{ blockId: string; receipt: AddedTag }>
+  /** Each carrier in a shared node that lacked `next` and took its name alone, in this person's index and files. */
+  named: string[]
   /** Unedited copies of `old`'s Template, trashed. */
   copiesTrashed: string[]
   /** Edited copies, kept as their rows' own. */

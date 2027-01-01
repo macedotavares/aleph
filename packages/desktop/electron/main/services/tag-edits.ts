@@ -91,9 +91,20 @@ export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDecli
   return { tagBlockCreated: hadTagBlock ? null : tagBlockId, seeded, defaulted, ...(undeclined.length > 0 ? { undeclined } : {}) }
 }
 
+/**
+ * Take `tag` off a block, with its box, its filing and its day's tag settled. On a row of a shared node only the tag's
+ * name comes off, in this person's index and files: until the network's step 1c a tag there is theirs, gives the row
+ * nothing and sends the node nothing (docs/plans/network.md, rule 35, backlog #2428), as `putTagBackSteps` puts one back.
+ */
 export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange[] {
-  assertNotShared(ctx, [blockId])
   const { db } = ctx
+  if (sharedNodeOf(db, blockId) !== null) {
+    statement(db, 'DELETE FROM block_tags WHERE block_id = ? AND tag = ? AND implied = 0').run(blockId, tag)
+    ctx.requestOrgSync()
+    return []
+  }
+  // The Shared node itself takes no change.
+  assertNotShared(ctx, [blockId])
   const now = clockNow()
   const wasTask = makesTaskNow(db, [blockId])
   db.prepare('DELETE FROM block_tags WHERE block_id = ? AND tag = ? AND implied = 0').run(blockId, tag)
@@ -144,8 +155,9 @@ export function addTagToBlocksSteps(ctx: Ctx, tag: string, blockIds: readonly st
 /**
  * `tag` off each of `blockIds` in one call (EA15b part 3,
  * docs/plans/ea15-the-budgets.md): the redo of a tag's delete, which the
- * window sent as a call a block. Each block as `removeTag` takes it off, and
- * the answer is `removeTag`'s for each, in the order given.
+ * window sent as a call a block. Each block as `removeTag` takes it off, a
+ * shared node's row by the name alone, and the answer is `removeTag`'s for
+ * each, in the order given.
  */
 export function removeTagFromBlocks(ctx: Ctx, tag: string, blockIds: readonly string[]): TaskBoxChange[][] {
   const out = ctx.db.transaction(() => runSteps(removeTagFromBlocksSteps(ctx, tag, blockIds).steps))()

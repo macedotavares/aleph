@@ -227,7 +227,8 @@ export async function recordDissolveLibraryNode(blockId: string): Promise<void> 
  *
  *   removeTagProperty → addTagProperty   (the binding back: the carriers
  *                                         read the field again, P3)
- *   removeTag         → addTag
+ *   removeTag         → the tag put back (putTagBackOnBlocks, its name
+ *                       alone on a shared node's row)
  *   trashBlock        → restoreBlock
  *
  * The ORDER is load-bearing. Undo replays inverses in reverse, so pushing
@@ -282,6 +283,8 @@ export async function recordReplaceTag(old: string, next: string): Promise<Repla
   )
   await historyStore.batch(`replace-tag-${old}`, async () => {
     for (const { blockId, receipt } of r.added) historyStore.run({ kind: 'addTag', blockId, tag: next, receipt })
+    // The rows of shared nodes took the name alone, and the undo and redo move it so (backlog #2428).
+    if (r.named.length > 0) historyStore.run({ kind: 'putTagName', blockIds: r.named, tag: next })
     for (const blockId of r.copiesTrashed) historyStore.run({ kind: 'trashBlock', blockId })
     if (r.marksCleared.length > 0) historyStore.run({ kind: 'clearTemplateMarks', marks: r.marksCleared })
     for (const q of r.queries) historyStore.run({ kind: 'setSearchQuery', blockId: q.blockId, before: q.before, after: q.after })

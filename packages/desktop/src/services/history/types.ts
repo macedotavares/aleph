@@ -162,6 +162,10 @@ export type Command =
   | { kind: 'addTag'; blockId: string; tag: string; receipt?: AddedTag }
   // `boxes`: the boxes taking the tag off took (T9), given back as they were.
   | { kind: 'removeTag'; blockId: string; tag: string; boxes?: TaskBoxChange[] }
+  // A tag's name alone on rows of shared nodes, in this person's index and
+  // files (a replace's, backlog #2428): undo takes it off them and redo puts
+  // it back, each by the name alone, since the tag gives those rows nothing.
+  | { kind: 'putTagName'; blockIds: string[]; tag: string }
   // A property definition's own settings — the Type / Multi / Values / Suggest
   // saved rows. Carries both states and applies whichever the direction asks
   // for, like `updateBlock`.

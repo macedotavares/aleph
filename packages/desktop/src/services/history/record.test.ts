@@ -266,6 +266,7 @@ describe('a tag replaced', () => {
   it('records each part as applied, in the order it was done, and rebases the rows whose links it rewrote', async () => {
     const replaced = {
       added: [{ blockId: 'b1', receipt: 'r' }],
+      named: ['shared'],
       copiesTrashed: ['copy'],
       marksCleared: [{ blockId: 'x' }],
       queries: [{ blockId: 'q', before: 'old', after: 'new' }],
@@ -282,6 +283,7 @@ describe('a tag replaced', () => {
     expect(mocks.flush).toHaveBeenCalledOnce()
     expect(kinds()).toEqual([
       'addTag',
+      'putTagName',
       'trashBlock',
       'clearTemplateMarks',
       'setSearchQuery',
@@ -295,6 +297,8 @@ describe('a tag replaced', () => {
     ])
     expect(batches).toEqual([['replace-tag-old', 'oldtag']])
     expect(rebase.mock.calls).toEqual([['l', 'b']])
+    // The rows of shared nodes that took the new tag's name alone are one command, which moves the name alone (#2428).
+    expect(ran[1]?.[0]).toEqual({ kind: 'putTagName', blockIds: ['shared'], tag: 'next' })
   })
 })
 
