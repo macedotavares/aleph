@@ -7,7 +7,8 @@
 //
 // What it does, in order:
 // 1. Each block carrying `old` and lacking `next` takes `next`, its Template
-//    and its fields with it, as adding a tag does.
+//    and its fields with it, as adding a tag does; a row of a shared node
+//    takes its name alone.
 // 2. A copy of `old`'s Template still as it was copied (its text its
 //    source's, nothing of yours under it, in one place) goes to the Trash; an
 //    edited one stays as the row's own, its template marks cleared.
@@ -25,7 +26,7 @@
 //    as ad-hoc keys, and the boxes reconcile.
 
 import type { Statement } from 'better-sqlite3'
-import { formatOrgLink, type ClearedTemplateMark, type ReplacedTag, present, now as clockNow } from '@aleph/shared'
+import { contentKind, formatOrgLink, type ClearedTemplateMark, type ReplacedTag, present, now as clockNow } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { rewriteFilterField } from './query-rewrite.js'
 import { addTag, deleteTag } from './tag-edits.js'
@@ -41,6 +42,7 @@ import { OWN_TAGS, type OwnTagRole } from '@aleph/shared'
 import { getTagChildTag, setTagChildTag } from './tag-children.js'
 import { trashBlock } from './trash.js'
 import { fieldCount } from './node-places.js'
+import { withoutShared } from './shared-guard.js'
 
 const live = 'id NOT IN (SELECT block_id FROM trash)'
 
@@ -59,7 +61,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
     // `next`'s Template is seeded beside them.
     const copies = templateCopies(ctx, old)
 
-    const added = carriersTakeNext(ctx, old, next)
+    const { added, named } = carriersTakeNext(ctx, old, next)
     const { copiesTrashed, marksCleared } = settleTemplateCopies(ctx, copies)
     const queries = rewriteSearchNodes(ctx, old, next)
     const lineage = rewriteLineage(ctx, { old, oldId, next, nextId })
@@ -69,7 +71,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
 
     // 7. The old tag goes.
     const deleted = deleteTag(ctx, old)
-    out = { old, next, added, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, ownRole, childTags, deleted }
+    out = { old, next, added, named, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, ownRole, childTags, deleted }
   })()
   ctx.requestOrgSync()
   return present(out)
@@ -81,17 +83,32 @@ interface TagPair {
   nextId: string
 }
 
-/** 1. The carriers take `next`. */
-function carriersTakeNext(ctx: Ctx, old: string, next: string): ReplacedTag['added'] {
+/**
+ * 1. The carriers take `next`. A row of a shared node takes its name alone, in
+ * this person's index and files, as a rename gives it: until the network's
+ * step 1c a tag there is theirs and gives the node's rows nothing
+ * (docs/plans/network.md, rule 35, backlog #2428). It keeps `old` for the
+ * delete to take off, so the delete's undo puts `old` back on it bare.
+ */
+function carriersTakeNext(ctx: Ctx, old: string, next: string): Pick<ReplacedTag, 'added' | 'named'> {
   const { db } = ctx
   const carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? AND implied = 0').pluck().all(old) as string[]
   const hasNext = db.prepare('SELECT 1 FROM block_tags WHERE block_id = ? AND tag = ? AND implied = 0').pluck()
+  const own = new Set(withoutShared(db, carriers))
+  const nameOnly = db.prepare('INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)')
+  const at = clockNow()
   const added: ReplacedTag['added'] = []
+  const named: string[] = []
   for (const blockId of carriers) {
     if (hasNext.get(blockId, next) !== undefined) continue
-    added.push({ blockId, receipt: addTag(ctx, blockId, next) })
+    if (own.has(blockId)) {
+      added.push({ blockId, receipt: addTag(ctx, blockId, next) })
+    } else {
+      nameOnly.run(blockId, next, at)
+      named.push(blockId)
+    }
   }
-  return added
+  return { added, named }
 }
 
 /** 2. Unedited copies go; edited ones are the rows' own. */
@@ -141,7 +158,13 @@ function rewriteLineage(ctx: Ctx, tags: TagPair & { old: string }): ReplacedTag[
   return lineage
 }
 
-/** 5. Links in texts. */
+/**
+ * 5. Links in texts. A row of a shared node's follows too, so this person's
+ * link keeps working: the node's text changes by the link's id alone, and a
+ * member who holds neither tag reads "private node" before and after, since
+ * each computer labels a link from its own index (backlog #2428). The row
+ * keeps what its text holds (a link), as the window's write says it.
+ */
 function rewriteTextLinks(ctx: Ctx, tags: TagPair): ReplacedTag['links'] {
   const { oldId, next, nextId } = tags
   const links: ReplacedTag['links'] = []
@@ -155,18 +178,35 @@ function rewriteTextLinks(ctx: Ctx, tags: TagPair): ReplacedTag['links'] {
   for (const t of texts) {
     const after = t.content.replace(linkTo, formatOrgLink(nextId, next))
     if (after === t.content) continue
-    updateBlock(ctx, t.id, after, null)
+    updateBlock(ctx, t.id, after, contentKind(after, t.kind))
     links.push({ blockId: t.id, before: t.content, after, kind: t.kind })
   }
   return links
 }
 
-/** 5. Links in values. */
+/**
+ * 5. Links in values. A value on a row of a shared node (only an edit in
+ * another editor makes one) follows `next` bare, in this person's index and
+ * files alone, as the row's tag does (backlog #2428), and is no part of the
+ * receipt: it changes nothing the node's document holds.
+ */
 function rebindValueRefs(ctx: Ctx, tags: TagPair): ReplacedTag['values'] {
+  const { db } = ctx
   const { oldId, next, nextId } = tags
   const values: ReplacedTag['values'] = []
-  const refs = ctx.db.prepare('SELECT id, value FROM block_property_values WHERE ref_block_id = ?').all(oldId) as Array<{ id: string; value: string }>
+  const refs = db
+    .prepare(
+      'SELECT v.id, v.value, f.block_id AS blockId FROM block_property_values v JOIN block_properties f ON f.id = v.property_id WHERE v.ref_block_id = ?',
+    )
+    .all(oldId) as Array<{ id: string; value: string; blockId: string }>
+  const own = new Set(withoutShared(db, [...new Set(refs.map((v) => v.blockId))]))
+  const bare = db.prepare('UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?')
+  const at = clockNow()
   for (const v of refs) {
+    if (!own.has(v.blockId)) {
+      bare.run(nextId, next, at, v.id)
+      continue
+    }
     rebindPropertyValueRef(ctx, v.id, nextId, next)
     values.push({ valueId: v.id, oldLabel: v.value, oldRefBlockId: oldId, newRefBlockId: nextId, newLabel: next })
   }

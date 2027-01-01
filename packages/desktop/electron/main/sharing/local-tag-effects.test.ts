@@ -7,17 +7,31 @@
 //
 // The effects checked: the Template's copies (a Template row added, a tag extended), a field's default, the task
 // rule and a tick, the text a tag's formula builds, a field filled from the row above on a Tab, the tag's colour and
-// icon, a rename, a replace (refused), and a row made under the tagged row with every one of them switched on.
+// icon, a rename, and a row made under the tagged row with every one of them switched on. The tag itself comes off the
+// node's row and goes back in her index and files alone (#2428): a replace, a delete, a removal by hand, and each
+// one's undo and redo, driven through the window's History as the app drives them.
 //
 // The relay runs in this process, over a real socket. `Date` is pinned, so both files stamp alike.
 
 import { randomUUID } from 'node:crypto'
-import { HOME_BLOCK_ID, SHARED_NOT_YET, TEMPLATE_KIND, newBlockId, present } from '@aleph/shared'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join as joinPath } from 'node:path'
+import {
+  HOME_BLOCK_ID,
+  PRIVATE_NODE_LABEL,
+  SHARED_NOT_YET,
+  TEMPLATE_KIND,
+  newBlockId,
+  present,
+  type OutlineEdit,
+  type ReplacedTag,
+  type TagBackItem,
+} from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { settleBuilds, stepBuilds } from '../services/built-settle.js'
-import { addPropertyValue } from '../services/block-properties.js'
+import { addPropertyValue, rebindPropertyValueRef } from '../services/block-properties.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
 import { countFieldDefaultFill, fillFieldDefault } from '../services/field-defaults.js'
@@ -28,7 +42,7 @@ import { createPropertyDefinition, updatePropertyDefinition } from '../services/
 import { ensureTagContainer, getOrCreateTagBlock } from '../services/tag-blocks.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { setTagColor } from '../services/tag-colors.js'
-import { addTag, renameTag } from '../services/tag-edits.js'
+import { addTag, deleteTag, putTagBackOnBlocks, removeTag, removeTagFromBlocks, renameTag } from '../services/tag-edits.js'
 import { replaceTag } from '../services/tag-replace.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { fieldRowId } from '../services/tag-fields.js'
@@ -36,6 +50,10 @@ import { addTagProperty } from '../services/tag-schema.js'
 import { setTagTask } from '../services/tag-tasks.js'
 import { setTagTextBy } from '../services/tag-text.js'
 import { setTaskState } from '../services/task-state.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
+import { takeAwayMade } from '../services/take-away.js'
+import { liveTagIdOf } from '../services/tag-lineage.js'
+import { takeValuesBack } from '../services/value-removal.js'
 import { EMPTY_WORKSPACE, FERRY, PACK, TRIP, TRIP_WORKSPACE, documentOf, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const WEEKEND = '019b5a10-0000-7000-8000-00000000b041'
@@ -56,6 +74,7 @@ afterEach(async () => {
   await relay.close()
   removeRoots(roots)
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 function join(name: 'ana' | 'bea', text: string): Member {
@@ -168,6 +187,17 @@ function tabUnder(ctx: Ctx, blockId: string, parent: string): void {
     ],
   })
 }
+
+/** The heading line of the row whose text is `text` in org text, leaving out a placement line (a link alone). */
+const headingOf = (org: string, text: string): string | undefined =>
+  org.split('\n').find((line) => /^\*+ /.test(line) && line.includes(text) && !/^\*+ \[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(line))
+
+/** The text of every org file in a member's workspace folder, one after another. */
+const filesOf = (one: Member): string =>
+  (readdirSync(one.folder, { recursive: true }) as string[])
+    .filter((name) => name.endsWith('.org'))
+    .map((name) => readFileSync(joinPath(one.folder, name), 'utf8'))
+    .join('\n')
 
 /** Every build the log holds, settled. */
 function buildAll(ctx: Ctx): void {
@@ -291,15 +321,6 @@ describe('a local tag on a row of a shared node gives the node’s rows nothing'
     await documentsAgree(a, b, before)
   }, 60_000)
 
-  it('a replace of the tag by another is refused whole in the guard’s words, and changes nothing', async () => {
-    // Replace gives each carrier the other tag as a tag added through Aleph, which the node's row can't take yet.
-    const { a, b } = await pair()
-    const before = documentOf(a, TRIP)
-    expect(() => replaceTag(b.ctx, 'camping', 'outdoors')).toThrow(SHARED_NOT_YET)
-    expect([tagsOf(b, PACK), tagsOf(b, WEEKEND), tagsOf(a, PACK)]).toEqual([['camping'], ['camping'], []])
-    await documentsAgree(a, b, before)
-  }, 60_000)
-
   it('a row made under the node’s row takes none of it, with every effect switched on, and one under her own row takes them', async () => {
     const { a, b, camping } = await pair()
     addRow(b.ctx, 'Tent pegs', ensureTagContainer(b.ctx, camping, TEMPLATE_KIND, Date.now()))
@@ -320,5 +341,229 @@ describe('a local tag on a row of a shared node gives the node’s rows nothing'
     expect(tagsOf(b, own)).toEqual(['camping'])
     expect(taskOf(b, own)).toBe('todo')
     expect(under(b, own)).toEqual(['Tent pegs'])
+  }, 60_000)
+})
+
+/** What the window's History gives these cases: its store, the helpers that record a tag's delete and replace, and its recording data service (`src/services/history`). */
+interface WindowHistory {
+  undo: () => Promise<void>
+  redo: () => Promise<void>
+  recordDeleteTag: (tag: string) => Promise<void>
+  recordReplaceTag: (old: string, next: string) => Promise<ReplacedTag>
+  /** A tag added and taken off by hand, as the window's recording service sends and records each. */
+  recorded: { addTag: (blockId: string, tag: string) => Promise<unknown>; removeTag: (blockId: string, tag: string) => Promise<unknown> }
+  /** Each call a service refused, or that no answer here knows: the History passes over a call that throws. */
+  refused: string[]
+}
+
+/** The renderer's modules, by a path the main process's typecheck doesn't follow, since it types no page. */
+const RENDERER = '../../../src/services/history/'
+
+/**
+ * The window's History, its data service answered by `one`'s services as the main process answers the window's calls
+ * (`ipc/registry.ts`), so each undo and redo sends what the app's would.
+ */
+async function windowOf(one: Member): Promise<WindowHistory> {
+  const { ctx } = one
+  const answers: Record<string, (...args: never[]) => unknown> = {
+    addTag: (blockId: string, tag: string) => addTag(ctx, blockId, tag),
+    removeTag: (blockId: string, tag: string) => removeTag(ctx, blockId, tag),
+    putTagBackOnBlocks: (tag: string, items: TagBackItem[]) => {
+      putTagBackOnBlocks(ctx, tag, items)
+    },
+    removeTagFromBlocks: (tag: string, blockIds: string[]) => removeTagFromBlocks(ctx, tag, blockIds),
+    deleteTag: (tag: string) => deleteTag(ctx, tag),
+    replaceTag: (old: string, next: string) => replaceTag(ctx, old, next),
+    restoreBlock: (blockId: string) => restoreBlock(ctx, blockId),
+    trashBlock: (blockId: string) => {
+      trashBlock(ctx, blockId)
+    },
+    takeValuesBack: (valueIds: string[]) => {
+      takeValuesBack(ctx, valueIds)
+    },
+    takeAwayMade: (blockId: string) => takeAwayMade(ctx, blockId),
+    applyOutlineEdit: (edit: OutlineEdit) => applyOutlineEdit(ctx, edit),
+    rebindPropertyValueRef: (valueId: string, refBlockId: string, label: string) => rebindPropertyValueRef(ctx, valueId, refBlockId, label),
+    recordActivityEvent: () => undefined,
+  }
+  const refused: string[] = []
+  const service = new Proxy(
+    {},
+    {
+      get(_, prop) {
+        const name = String(prop)
+        return (...args: never[]) => {
+          const answer = answers[name]
+          if (answer === undefined) {
+            refused.push(`${name}: no answer here`)
+            return Promise.reject(new Error(`${name}: no answer here`))
+          }
+          try {
+            return Promise.resolve(answer(...args))
+          } catch (e) {
+            refused.push(`${name}: ${e instanceof Error ? e.message : String(e)}`)
+            return Promise.reject(e)
+          }
+        }
+      },
+    },
+  )
+  // A window with no row on screen: the History's writes to the page find nothing to write to.
+  const nothing = (): undefined => undefined
+  vi.stubGlobal('document', {
+    activeElement: null,
+    addEventListener: nothing,
+    removeEventListener: nothing,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  })
+  vi.stubGlobal(
+    'HTMLElement',
+    class {
+      readonly dataset: Record<string, string> = {}
+    },
+  )
+  const { historyStore } = await vi.importActual<{
+    historyStore: { clear: () => void; setRawService: (svc: object) => void; undo: () => Promise<void>; redo: () => Promise<void> }
+  }>(`${RENDERER}history-store.js`)
+  const record = await vi.importActual<Pick<WindowHistory, 'recordDeleteTag' | 'recordReplaceTag'> & { setRawForRecord: (svc: object) => void }>(
+    `${RENDERER}record.js`,
+  )
+  const { RecordedLocalDataService } = await vi.importActual<{ RecordedLocalDataService: new (svc: object) => WindowHistory['recorded'] }>(
+    `${RENDERER}recorded-data-service.js`,
+  )
+  historyStore.clear()
+  historyStore.setRawService(service)
+  record.setRawForRecord(service)
+  return {
+    undo: () => historyStore.undo(),
+    redo: () => historyStore.redo(),
+    recordDeleteTag: record.recordDeleteTag,
+    recordReplaceTag: record.recordReplaceTag,
+    recorded: new RecordedLocalDataService(service),
+    refused,
+  }
+}
+
+/** `camping` and `errand` on her own row and on the node's row, in her index: each list of tags. */
+const bothRows = (b: Member): string[][] => [tagsOf(b, WEEKEND), tagsOf(b, PACK)]
+
+/** The tags the heading of the node's row and of her own row end with, in her files. */
+function inFiles(b: Member): string[] {
+  b.saveFiles()
+  const end = (line: string | undefined): string => /(:[\w-]+)+:$/.exec(line ?? '')?.[0] ?? ''
+  return [end(headingOf(filesOf(b), 'Weekend away')), end(headingOf(b.sharedFile(TRIP), 'Pack the maps'))]
+}
+
+describe('a local tag on a row of a shared node comes off and goes back in her index alone, through the window’s History', () => {
+  it('a replace moves its name on both rows, its undo moves it back and its redo moves it again', async () => {
+    const { a, b } = await pair()
+    const before = documentOf(a, TRIP)
+    const win = await windowOf(b)
+    await win.recordReplaceTag('camping', 'errand')
+    expect(bothRows(b)).toEqual([['errand'], ['errand']])
+    expect(inFiles(b)).toEqual([':errand:', ':errand:'])
+    await documentsAgree(a, b, before)
+
+    await win.undo()
+    expect(bothRows(b)).toEqual([['camping'], ['camping']])
+    expect(inFiles(b)).toEqual([':camping:', ':camping:'])
+    await documentsAgree(a, b, before)
+
+    await win.redo()
+    expect(bothRows(b)).toEqual([['errand'], ['errand']])
+    expect(inFiles(b)).toEqual([':errand:', ':errand:'])
+    expect(tagsOf(a, PACK)).toEqual([])
+    await documentsAgree(a, b, before)
+    expect(win.refused).toEqual([])
+  }, 60_000)
+
+  it('a delete of the tag on both rows is undone and redone on both', async () => {
+    const { a, b } = await pair()
+    const before = documentOf(a, TRIP)
+    const win = await windowOf(b)
+    await win.recordDeleteTag('camping')
+    expect(bothRows(b)).toEqual([[], []])
+    await documentsAgree(a, b, before)
+    await win.undo()
+    expect(bothRows(b)).toEqual([['camping'], ['camping']])
+    expect(inFiles(b)).toEqual([':camping:', ':camping:'])
+    await win.redo()
+    expect(bothRows(b)).toEqual([[], []])
+    expect(inFiles(b)).toEqual(['', ''])
+    expect(tagsOf(a, PACK)).toEqual([])
+    await documentsAgree(a, b, before)
+    expect(win.refused).toEqual([])
+  }, 60_000)
+
+  it('a delete of the tag whose one row is the node’s is undone and redone there', async () => {
+    const { a, b } = await pair()
+    removeTag(b.ctx, WEEKEND, 'camping')
+    const before = documentOf(a, TRIP)
+    const win = await windowOf(b)
+    await win.recordDeleteTag('camping')
+    expect(tagsOf(b, PACK)).toEqual([])
+    await win.undo()
+    expect(tagsOf(b, PACK)).toEqual(['camping'])
+    expect(inFiles(b)).toEqual(['', ':camping:'])
+    await win.redo()
+    expect(tagsOf(b, PACK)).toEqual([])
+    expect(tagsOf(a, PACK)).toEqual([])
+    await documentsAgree(a, b, before)
+    expect(win.refused).toEqual([])
+  }, 60_000)
+
+  it('the tag taken off the node’s row by hand comes off bare, and its undo puts it back; a new tag there is still refused', async () => {
+    const { a, b } = await pair()
+    const before = documentOf(a, TRIP)
+    const win = await windowOf(b)
+    expect(await win.recorded.removeTag(PACK, 'camping')).toEqual([])
+    expect(bothRows(b)).toEqual([['camping'], []])
+    expect(inFiles(b)).toEqual([':camping:', ''])
+    await documentsAgree(a, b, before)
+    await win.undo()
+    expect(bothRows(b)).toEqual([['camping'], ['camping']])
+    expect(inFiles(b)).toEqual([':camping:', ':camping:'])
+    await documentsAgree(a, b, before)
+    expect(win.refused).toEqual([])
+
+    await expect(win.recorded.addTag(PACK, 'errand')).rejects.toThrow(SHARED_NOT_YET)
+    expect(tagsOf(b, PACK)).toEqual(['camping'])
+    await documentsAgree(a, b, before)
+  }, 60_000)
+
+  it('a replace moves a value on the node’s row bare, and a link to the tag in its text follows as the node’s id alone', async () => {
+    const { a, b, camping } = await pair()
+    // A value on the node's row that points at the tag, as an Emacs edit can make one, in her index alone.
+    const at = Date.now()
+    b.db
+      .prepare(
+        "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES ('f-pack', ?, 'Kind', '', 'adhoc', NULL, ?, ?)",
+      )
+      .run(PACK, at, at)
+    b.db
+      .prepare(
+        "INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES ('v-pack', 'f-pack', 'camping', ?, 0, ?, ?)",
+      )
+      .run(camping, at, at)
+    updateBlock(b.ctx, PACK, `Pack the maps for [[id:${camping}][camping]]`, null)
+    await until('Ana’s index holds the link', () => a.text(PACK)?.includes(camping) === true)
+    await documentsAgree(a, b)
+    const seen = a.text(PACK)
+    const win = await windowOf(b)
+
+    const replaced = await win.recordReplaceTag('camping', 'errand')
+    const errand = present(liveTagIdOf(b.db, 'errand'))
+    expect(b.db.prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?').pluck().get('v-pack')).toBe(errand)
+    expect(b.text(PACK)).toBe(`Pack the maps for [[id:${errand}][errand]]`)
+    expect(replaced.values).toEqual([])
+    await until('Ana’s index holds the new id', () => a.text(PACK)?.includes(errand) === true)
+    await documentsAgree(a, b)
+    // Ana holds neither tag: the link reads as a private node before and after, and only its id moved.
+    expect(seen).toBe(`Pack the maps for [[id:${camping}][${PRIVATE_NODE_LABEL}]]`)
+    expect(a.text(PACK)).toBe(`Pack the maps for [[id:${errand}][${PRIVATE_NODE_LABEL}]]`)
+    expect(valuesOn(a, PACK)).toEqual([])
+
+    expect(win.refused).toEqual([])
   }, 60_000)
 })
