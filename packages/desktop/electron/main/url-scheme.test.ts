@@ -8,7 +8,7 @@ import { formatInviteLink } from '@aleph/shared'
 
 vi.mock('electron', () => ({ app: { on: () => undefined, isPackaged: false, getName: () => 'Aleph Dev', setAsDefaultProtocolClient: () => true } }))
 
-import { openUrl, takeOpenUrl, urlInArgv, type UrlSchemeHost } from './url-scheme'
+import { openPastedInvitation, openUrl, takeOpenUrl, urlInArgv, type PastedLinkHost, type UrlSchemeHost } from './url-scheme'
 
 const BLOCK = '019b5a10-0000-7000-8000-00000000b001'
 const INVITATION = formatInviteLink({ relay: 'wss://relay.example/v1/relay', node: 'ab'.repeat(32), invite: 'cd'.repeat(16), secret: 'ef'.repeat(32) })
@@ -52,6 +52,67 @@ function host(options: { window?: 'ready' | 'loading' | 'none'; joins?: boolean 
   }
   return { made, sent, revealed }
 }
+
+/** The host a link pasted in quick capture takes, and what was asked of it. */
+function pasteHost(options: Parameters<typeof host>[0] & { opened?: boolean } = {}) {
+  const base = host(options)
+  const asked = { window: 0, activate: 0 }
+  const made: PastedLinkHost<TestWindow> = {
+    ...base.made,
+    opened: () => options.opened ?? true,
+    openWindow: () => {
+      asked.window++
+    },
+    activate: () => {
+      asked.activate++
+    },
+  }
+  return { ...base, made, asked }
+}
+
+describe('an invitation pasted in quick capture (#2414)', () => {
+  it('goes to the front window, which is revealed and Aleph put in front', () => {
+    const { made, sent, revealed, asked } = pasteHost()
+    expect(openPastedInvitation(INVITATION, made)).toBe(true)
+    expect(sent).toEqual([['sharing:join-link', INVITATION]])
+    expect(revealed).toHaveLength(1)
+    expect(asked).toEqual({ window: 0, activate: 1 })
+    expect(takeOpenUrl()).toBeNull()
+  })
+
+  it('with every window shut, is kept for the window it opens', () => {
+    const { made, sent, asked } = pasteHost({ window: 'none' })
+    expect(openPastedInvitation(INVITATION, made)).toBe(true)
+    expect(sent).toEqual([])
+    expect(asked).toEqual({ window: 1, activate: 1 })
+    expect(takeOpenUrl()).toBe(INVITATION)
+  })
+
+  it('waits for a window still loading, and for a workspace still opening, whose window comes forward', () => {
+    const loading = pasteHost({ window: 'loading' })
+    expect(openPastedInvitation(INVITATION, loading.made)).toBe(true)
+    expect(loading.sent).toEqual([])
+    expect(takeOpenUrl()).toBe(INVITATION)
+
+    const opening = pasteHost({ opened: false })
+    expect(openPastedInvitation(INVITATION, opening.made)).toBe(true)
+    expect(opening.sent).toEqual([])
+    expect(opening.revealed).toHaveLength(1)
+    expect(takeOpenUrl()).toBe(INVITATION)
+  })
+
+  it('is refused where sharing is off, and so is any link but an invitation; nothing is kept, shown or logged', () => {
+    const off = pasteHost({ joins: false, window: 'none' })
+    expect(openPastedInvitation(INVITATION, off.made)).toBe(false)
+    const other = pasteHost()
+    for (const url of [`aleph://id/${BLOCK}`, 'https://example.org/']) expect(openPastedInvitation(url, other.made)).toBe(false)
+    for (const { sent, revealed, asked } of [off, other]) expect([sent, revealed, asked]).toEqual([[], [], { window: 0, activate: 0 }])
+    expect(takeOpenUrl()).toBeNull()
+    openPastedInvitation(INVITATION, pasteHost().made)
+    openPastedInvitation(INVITATION, pasteHost({ window: 'none' }).made)
+    expect(lines).toEqual([])
+  })
+})
 
 describe('a link from the OS', () => {
   it('a node’s link opens the node in the front window', () => {

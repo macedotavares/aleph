@@ -4,7 +4,8 @@
 // window before any surface reads the event, so a row, a title, a note, a
 // value, a tag picker, a rename field, search and the palette behave alike:
 // the Join window opens with the link in its field, as a link opened from
-// outside the app does, and the surface stays as it was. The Join window's
+// outside the app does, and the surface stays as it was. Quick capture draws
+// no Join window, so its link opens the main window's (#2414). The Join window's
 // own field, marked `data-takes-invitation`, takes a link as any field takes
 // text. The main process refuses a write holding a link besides
 // (`electron/main/services/invitation-guard.ts`), so a path this misses
@@ -12,6 +13,7 @@
 
 import { invitationIn, TEXT_CLIPBOARD_MIME } from '@aleph/shared'
 import { ringRowBell } from './row-bell.js'
+import { joinFromCapture } from './shared-ipc.js'
 import { joinCanOpen, openJoin } from './sharing-dialogs.js'
 
 /** The field that takes an invitation link as text: the Join window's. */
@@ -32,19 +34,26 @@ function invitationAmong(data: Pick<DataTransfer, 'getData'> | null): string | n
   return invitationIn([data.getData(TEXT_CLIPBOARD_MIME), data.getData('text/plain'), data.getData('text/uri-list'), html].join('\n'))
 }
 
-/** Lands nothing of `e`, and opens Join with `link`; where this window draws no Join window (quick capture, a run with sharing off), rings the bell. */
+/** Lands nothing of `e`, and opens Join with `link`: here, or from quick capture in the main window. Where neither can (a run with sharing off), rings the bell. */
 function takeLink(e: Omit<PasteLike, 'clipboardData'>, link: string): void {
   e.preventDefault()
   e.stopPropagation()
-  if (joinCanOpen()) openJoin(link)
-  else ringRowBell(e.target instanceof Element ? e.target : null)
+  if (joinCanOpen()) {
+    openJoin(link)
+    return
+  }
+  // Read now: the event has its target only while it is dispatched.
+  const from = e.target instanceof Element ? e.target : null
+  void joinFromCapture(link).then((opened) => {
+    if (!opened) ringRowBell(from)
+  })
 }
 
 /**
  * Takes a paste whose text holds an invitation link: nothing lands, and the
- * Join window opens with the link. Where this window draws no Join window
- * (quick capture, a run with sharing off) the paste is refused with the bell.
- * False for any other paste, which its surface handles as before.
+ * Join window opens with the link, the main window's from quick capture. With
+ * sharing off the paste is refused with the bell. False for any other paste,
+ * which its surface handles as before.
  */
 export function takeInvitationPaste(e: PasteLike): boolean {
   const link = invitationAmong(e.clipboardData)
