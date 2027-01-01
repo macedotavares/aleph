@@ -14,7 +14,7 @@ Showing 50 of 1334, most imported first.
 - `present` (function) packages/shared/src/present.ts, 304 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 108 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 109 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 101 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
@@ -212,9 +212,9 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2715, most imported first.
+Showing 60 of 2716, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 207 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 208 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 199 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 70 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files

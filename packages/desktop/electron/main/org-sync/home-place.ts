@@ -24,6 +24,8 @@ export interface Theirs {
   home(id: string, places: readonly string[]): string | null
   /** Whether `id` is a node someone else shared, or a row of one. */
   holds(id: string): boolean
+  /** The nodes someone else shared that hold a block. */
+  nodes(): string[]
 }
 
 const NO_PLACE_IDS: ReadonlySet<string> = new Set(NO_PLACE)
@@ -31,7 +33,8 @@ const NO_PLACE_IDS: ReadonlySet<string> = new Set(NO_PLACE)
 /** `Theirs` for one render of the index `db`: the blocks of the nodes someone else shared are read on its first ask, and kept. */
 function freshTheirs(db: Database): Theirs {
   let blocks: ReadonlyMap<string, string> | null = null
-  const nodeOf = (id: string): string | undefined => (blocks ??= theirsBlocks(db)).get(id)
+  const read = (): ReadonlyMap<string, string> => (blocks ??= theirsBlocks(db))
+  const nodeOf = (id: string): string | undefined => read().get(id)
   return {
     home: (id, places) => {
       if (places.length < 2 && !places.some((parent) => NO_PLACE_IDS.has(parent))) return null
@@ -41,6 +44,7 @@ function freshTheirs(db: Database): Theirs {
       return places.find((parent) => nodeOf(parent) === node) ?? SHARED_BLOCK_ID
     },
     holds: (id) => nodeOf(id) !== undefined,
+    nodes: () => [...new Set(read().values())],
   }
 }
 

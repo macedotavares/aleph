@@ -12,6 +12,6 @@ export function ownTrash(db: Database): ReturnType<typeof renderTrash> {
     return renderTrash(db, renderFolder(db).written)
   } catch (err) {
     console.error('[startup] the old index’s trash could not be read; the folder’s stands:', err)
-    return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), dates: new Map(), places: [], entries: [] }
+    return { text: '', held: new Set(), apart: new Set(), nodes: new Map(), trashed: new Set(), reads: new Set(), dates: new Map(), places: [], entries: [] }
   }
 }

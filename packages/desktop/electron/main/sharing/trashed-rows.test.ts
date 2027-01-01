@@ -3,11 +3,8 @@
 // node, her folder should hold none of its text, the Trash's file with the rest; once she places it, the node's trashed
 // rows are written as any row is.
 //
-// The first rule doesn't hold yet: `.aleph/trash.org` writes the row and the row under it in full, and the next open
-// drops every trash row the file leaves out (`unwrittenBeside`, `../workspace-trash.ts`), so leaving them out alone
-// would lose the entry from Ana's Trash. The node's document keeps no record of a row that left it, only its history
-// does, so a rebuild has nowhere to bring the entry back from. Its test is marked as failing until #2287 settles where
-// the entry lives.
+// While the node is unplaced, the entry is in her index alone: the trash file leaves it out (`keptApart`,
+// `../services/theirs-trash.ts`), and the next open keeps it though no file holds it.
 //
 // The relay runs in this process, over a real socket. `Date` is pinned, so both files stamp alike. Every name and every
 // row is invented.
@@ -17,10 +14,13 @@ import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { HOME_BLOCK_ID } from '@aleph/shared'
+import { leftOut } from '../org-file-state.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
-import { trashBlock } from '../services/trash.js'
-import { writeTrashFile } from '../workspace-trash.js'
+import { removePlacement } from '../services/placement-edits.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
+import { TrashFile, unwrittenBeside, writeTrashFile } from '../workspace-trash.js'
 import { EMPTY_WORKSPACE, MAPS, PACK, TRIP, TRIP_WORKSPACE, documentOf, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
@@ -96,17 +96,43 @@ const trashFile = (one: Member): string => {
 const TEXTS = ['Pack the maps', 'The harbour map'] as const
 
 describe('a trashed row of a node someone else shared', () => {
-  it.fails(
-    'reaches no file of a member who never placed the node',
-    async () => {
-      const { a, b } = await pair()
-      trashBlock(b.ctx, PACK)
-      await until('Ana’s index holds the row in her Trash', () => inTrash(a, PACK))
-      save(a)
-      expect(filesHolding(a.folder, TEXTS)).toEqual([])
-    },
-    60_000,
-  )
+  /** Ana's index once Bea deleted "Pack the maps", with the node in no place of Ana's. */
+  async function deleted(): Promise<{ a: Member; b: Member }> {
+    const both = await pair()
+    trashBlock(both.b.ctx, PACK)
+    await until('Ana’s index holds the row in her Trash', () => inTrash(both.a, PACK))
+    return both
+  }
+
+  it('reaches no file of a member who never placed the node, and the next open keeps it', async () => {
+    const { a } = await deleted()
+    save(a)
+    expect(filesHolding(a.folder, TEXTS)).toEqual([])
+    const { written } = renderFolder(a.db)
+    const dropped = unwrittenBeside(a.db, leftOut(a.db, written), renderTrash(a.db, written))
+    expect(dropped.filter((id) => id === PACK || id === MAPS)).toEqual([])
+  }, 60_000)
+
+  it('goes back into the node for everyone when a member who never placed it restores it', async () => {
+    const { a, b } = await deleted()
+    save(a)
+    restoreBlock(a.ctx, PACK)
+    await until('Bea’s node holds the row again', () => !inTrash(b, PACK) && b.text(MAPS) === 'The harbour map')
+    expect(inTrash(a, PACK)).toBe(false)
+  }, 60_000)
+
+  it('is written once the member places the node, and left out once they take the place away, with no write to the row', async () => {
+    const { a } = await deleted()
+    const file = new TrashFile(a.db, a.folder)
+    const text = (): string => file.render(renderFolder(a.db).written, { blocks: [], parents: [], globals: false }).text
+    expect(text()).toBe('')
+    a.place(TRIP)
+    for (const words of TEXTS) expect(text()).toContain(words)
+    const place = a.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(TRIP, HOME_BLOCK_ID) as string
+    removePlacement(a.ctx, place)
+    expect(text()).toBe('')
+    expect(inTrash(a, PACK)).toBe(true)
+  }, 60_000)
 
   it('is written in full once the member places the node', async () => {
     const { a, b } = await pair()
