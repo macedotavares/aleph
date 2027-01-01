@@ -7,7 +7,7 @@ import { present } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { heading } from '../test-support/org-headings.js'
 import { buttonOf, dialogOf, group } from './network-support.js'
-import { ANA_TREE, BEA, CAMPING, FERRY, TRIP, closeShare, setTheme, showTrip, tripRow, withPair } from './shared-node-support.js'
+import { ANA_TREE, BEA, CAMPING, FERRY, MAIN, TRIP, closeShare, setTheme, showTrip, tripRow, withPair } from './shared-node-support.js'
 import { gotoSection } from './workspace.js'
 
 const SONGS = '7a000000-0000-4000-8000-0000000000a1'
@@ -61,7 +61,12 @@ test('the Share window names a node cloned in that Bea doesn’t have, and its s
       await expect(dialogOf(a)).toHaveCount(0)
 
       await gotoSection(b, 'Network')
-      await expect(group(b, 'With me').locator('.outline-item-row', { hasText: 'Camping list' }).first()).toBeVisible({ timeout: 30_000 })
+      // It waits for her word in Network, and once she opens it, it stands in the trip plan where its grey row was.
+      const waiting = group(b, 'With me').locator('.network-request', { hasText: 'Camping list' })
+      await waiting.getByRole('button', { name: 'Open', exact: true }).click({ timeout: 30_000 })
+      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Camping list'], { timeout: 30_000 })
+      const under = async () => (await invokeIn<Array<{ block: { content: string } }>>(b, 'get_children', { parentId: TRIP })).map((row) => row.block.content)
+      await expect.poll(under).toContain('Camping list')
       await openShareWindow(a)
       await expect(inside).toHaveCount(0)
       await closeShare(a)
