@@ -144,12 +144,13 @@ function unlistedPlaces(ctx: Ctx, blockIds: string[], every = false): Map<string
   if (rows.size === 0) return out
   const theirs = JSON.stringify([...rows.keys()])
   const asked = JSON.stringify([...new Set(blockIds)])
+  // Each `+` has SQLite walk the node's rows, where it would seek every pair of a row and an asked id: 2 ms against 115 for 1,000 of each.
   for (const [target, row, field] of rawAll(
     ctx.db,
     `SELECT block_id, parent_id, 0 FROM placements
-       WHERE parent_id IN (SELECT value FROM json_each(?)) AND block_id IN (SELECT value FROM json_each(?))
+       WHERE parent_id IN (SELECT value FROM json_each(?)) AND +block_id IN (SELECT value FROM json_each(?))
      UNION ALL SELECT v.ref_block_id, bp.block_id, 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
-       WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IN (SELECT value FROM json_each(?))`,
+       WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND +v.ref_block_id IN (SELECT value FROM json_each(?))`,
     theirs,
     asked,
     theirs,

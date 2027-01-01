@@ -649,3 +649,36 @@ placing('the Graph leaves Trip plan out until Bea places it, draws it with the l
   await gotoSection(b, 'Graph')
   await expect.poll(() => graphDraws(b)).toBe(false)
 })
+
+test('a node of hers that Ana’s unplaced node also places shows a plain bullet and no Unwrap, and the clone mark while she places it', async () => {
+  test.setTimeout(300_000)
+  // Both hold a "Camping list" of one id, as two copies of a page do. Ana's stands inside "Trip plan" too.
+  const beaTree = `${PLACING_TREE}${CAMPING_HEADING}${heading(4, 'Two tents', '7b000000-0000-4000-8000-000000000005')}`
+  await withPair(
+    async (pair) => {
+      const { b } = pair
+      const bullet = mainRow(b, CAMPING).locator('.outline-item-bullet')
+      const unwraps = async (id: string, count: number): Promise<void> => {
+        await rowEditor(b, id).click({ button: 'right' })
+        await expect(menuItem(b, 'Move to…')).toBeVisible()
+        await expect(menuItem(b, 'Unwrap')).toHaveCount(count)
+        await b.keyboard.press('Escape')
+        await expect(menuItem(b, 'Move to…')).toHaveCount(0)
+      }
+      await startUnplaced(pair)
+      await gotoSection(b, 'Notebook')
+      await expect(bullet).toHaveAttribute('data-glyph', 'dot')
+      // Unwrap deletes the row, so it stays away while a place she can't see holds the node.
+      await unwraps(CAMPING, 0)
+      await unwraps(RECIPES, 1)
+
+      await gotoSection(b, 'Network')
+      await moveToRecipes(b, listed(b).locator('.block-editor-input').first())
+      await gotoSection(b, 'Notebook')
+      await expect(bullet).toHaveAttribute('data-glyph', 'diamond')
+      await b.keyboard.press('ControlOrMeta+z')
+      await expect(bullet).toHaveAttribute('data-glyph', 'dot')
+    },
+    { beaTree, anaTree: ANA_WITH_A_PLACE_INSIDE },
+  )
+})
