@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { formatInviteLink } from '@aleph/shared'
 
-const opened = vi.hoisted(() => ({ links: [] as string[], heard: true }))
+const opened = vi.hoisted(() => ({ links: [] as string[], heard: true, handed: [] as string[], taken: true }))
+vi.mock('./shared-ipc.js', () => ({
+  joinFromCapture: (link: string) => {
+    opened.handed.push(link)
+    return Promise.resolve(opened.taken)
+  },
+}))
 vi.mock('./sharing-dialogs.js', () => ({
   openJoin: (link: string) => {
     opened.links.push(link)
@@ -47,14 +53,31 @@ describe('an invitation link in a paste (#2303)', () => {
     expect(opened.links).toEqual([])
   })
 
-  it('still lands nothing where no Join window can open', () => {
-    opened.links = []
-    opened.heard = false
-    const e = pasteOf(LINK)
+  /** A paste of `LINK` on a row of a window that draws no Join window, as quick capture's; the row, once the main process has answered. */
+  async function pasteWithNoJoinHere(taken: boolean): Promise<HTMLElement> {
+    Object.assign(opened, { links: [], handed: [], heard: false, taken })
+    const row = document.body.appendChild(document.createElement('div'))
+    row.className = 'outline-item-row'
+    const e = { ...pasteOf(LINK), target: row }
     expect(takeInvitationPaste(e)).toBe(true)
     expect(e.preventDefault).toHaveBeenCalled()
-    expect(opened.links).toEqual([])
+    await Promise.resolve()
     opened.heard = true
+    row.remove()
+    return row
+  }
+
+  it('hands the link to the main window where this one draws no Join window, and lands nothing (#2414)', async () => {
+    const row = await pasteWithNoJoinHere(true)
+    expect(opened.handed).toEqual([LINK])
+    expect(opened.links).toEqual([])
+    expect(row.hasAttribute('data-bell')).toBe(false)
+  })
+
+  it('rings the row’s bell where no window takes the link, as with sharing off', async () => {
+    const row = await pasteWithNoJoinHere(false)
+    expect(opened.links).toEqual([])
+    expect(row.hasAttribute('data-bell')).toBe(true)
   })
 })
 

@@ -163,6 +163,8 @@ const api = {
   captureDone: (): Promise<void> => ipcRenderer.invoke('aleph:capture_done'),
   captureMouse: (through: boolean): Promise<void> => ipcRenderer.invoke('aleph:capture_mouse', through),
   captureKeyStatus: (): Promise<unknown> => ipcRenderer.invoke('aleph:capture_key_status'),
+  /** An invitation link pasted in quick capture opens Join in the main window; false where none takes it. The link is a secret, so nothing logs it. */
+  captureJoin: (link: string): Promise<boolean> => ipcRenderer.invoke('aleph:capture_join', link),
   onCaptureBegin(callback: () => void): () => void {
     const listener = () => { callback() }
     ipcRenderer.on('aleph:capture-begin', listener)
