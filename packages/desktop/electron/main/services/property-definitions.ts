@@ -28,6 +28,7 @@ import {
 import { tagSettingsByField } from './tag-field-settings.js'
 import { PROPERTIES_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
 import { AppError, type Ctx } from './context.js'
+import { assertNoNewInvitation } from './invitation-guard.js'
 import { positionAfterLast } from './positions.js'
 import { sourceOf } from './node-sources.js'
 import { statement } from '../db/statements.js'
@@ -104,6 +105,7 @@ function assertFieldNameFree(db: Database, name: string, except: string | null):
 export function createPropertyDefinition(ctx: Ctx, name: string, propType: string, multi: boolean): PropertyDefinition {
   const { db } = ctx
   assertFieldNameFree(db, name, null)
+  assertNoNewInvitation(db, name)
   const now = clockNow()
   const defId = newBlockId(now)
   insertDefinitionBlock(db, defId, name, now)
@@ -141,6 +143,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   const name = patch.name ?? before.name
   if (name !== before.name) {
     assertFieldNameFree(db, name, id)
+    assertNoNewInvitation(db, name, () => before.name)
     assertNameFreeOnHolders(db, id, name)
   }
   const propType = patch.type ?? before.type

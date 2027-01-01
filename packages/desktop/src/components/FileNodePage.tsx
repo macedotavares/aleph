@@ -10,7 +10,6 @@ import { localDataService } from '../services/local-data-service.js'
 import { AttachmentFigure } from './AttachmentFigure.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
-import { takeInvitationPaste } from '../lib/invitation-paste.js'
 import type { Point } from '../lib/zoom-pan.js'
 import { useHandOver } from '../hooks/useHandOver.js'
 
@@ -64,7 +63,6 @@ export function FileNodeTitle({ path }: { path: string }) {
         spellCheck={spellcheck}
         onPaste={(e) => {
           e.preventDefault()
-          if (takeInvitationPaste(e)) return // An invitation link opens the join and lands nowhere (#2303).
           const text = e.clipboardData.getData('text/plain').replace(/[\r\n]+/g, ' ')
           document.execCommand('insertText', false, text)
         }}

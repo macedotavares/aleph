@@ -36,6 +36,7 @@ import { syncBoxesFromValueBlock } from './tag-tasks.js'
 import { storedFormulaText, storedRowText } from './formula-text.js'
 import { isBuilding, typedAsKept } from './built-rows.js'
 import { assertNotShared, assertSharedRowMade, assertSharedTextMayChange } from './shared-guard.js'
+import { assertNoNewInvitation } from './invitation-guard.js'
 
 /**
  * Set a block's note (O6): plain text, stored as the file will hold it
@@ -136,6 +137,7 @@ export function createBlock(
   assertSharedRowMade(ctx, requestedParentId)
   const { db } = ctx
   const content = rawContent.trimEnd()
+  assertNoNewInvitation(db, content)
 
   // The Library files itself: new rows go to the Notebook (./library-filing.ts).
   assertNotIntoLibrary(null, requestedParentId)
@@ -228,6 +230,8 @@ export function updateBlock(
   if (isCalendarBlock(db, id) && pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', id) !== rawContent) {
     throw AppError.invalidInput('A date’s heading is the calendar’s own.')
   }
+  // An invitation link is a secret, kept out of the files (./invitation-guard.ts).
+  assertNoNewInvitation(db, rawContent, () => pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', id))
 
   // A code block's content is its code, as typed (C3): nothing in it is a
   // link, so nothing is canonicalised and no sole link is trimmed.

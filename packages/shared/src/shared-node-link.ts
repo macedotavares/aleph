@@ -79,3 +79,45 @@ export function formatInviteLink(link: InviteLink): string {
   const params = new URLSearchParams({ r: link.relay, n: link.node, i: link.invite, s: link.secret })
   return `${URL_SCHEME}://join?${params.toString()}`
 }
+
+/** Where an invitation may start, up to the first character no link of ours holds. */
+const CANDIDATE = new RegExp(`${URL_SCHEME}://join[\\w%=&?.~+:/-]*`, 'giu')
+/** Punctuation a sentence puts after a link, which is no part of it. */
+const TRAILING = /[.,;:!?]+$/u
+
+/**
+ * Every whole invitation link in `text`, in order: alone, in a sentence, in
+ * an Org link or among lines. The window (a paste, a drop) and the main
+ * process (a write) read a link this one way (backlog #2303, #2413).
+ */
+export function invitationsIn(text: string): string[] {
+  const found: string[] = []
+  for (const [candidate] of text.matchAll(CANDIDATE)) {
+    const bare = candidate.replace(TRAILING, '')
+    if (parseInviteLink(candidate) !== null) found.push(candidate)
+    else if (parseInviteLink(bare) !== null) found.push(bare)
+  }
+  return found
+}
+
+/** The first whole invitation link in `text`, or null where it holds none. */
+export function invitationIn(text: string): string | null {
+  return invitationsIn(text)[0] ?? null
+}
+
+/** A link as a tag's name keeps it (`canonicalTagName`): the scheme and host, then its parts with `_` for every mark. */
+const TAG_FORM = new RegExp(`${URL_SCHEME}_join_[\\p{L}\\p{N}_@#%]*`, 'gu')
+
+/**
+ * Every invitation link in `name` as a tag's name writes one, its marks made
+ * `_`: still the link's secret and id, so a write keeps it out as it keeps
+ * the link (backlog #2413).
+ */
+export function invitationTagFormsIn(name: string): string[] {
+  return [...name.matchAll(TAG_FORM)]
+    .map(([found]) => found)
+    .filter((found) => /(?:^|_)i_[0-9a-f]{32}(?:_|$)/u.test(found) && /(?:^|_)s_[0-9a-f]{64}(?:_|$)/u.test(found))
+}
+
+/** What a write refuses when its text would put an invitation link into the person's files (backlog #2413). */
+export const INVITATION_NOT_WRITTEN = 'An invitation link can’t be written into a node, because anyone who has it can join. Paste it into Aleph to join.'

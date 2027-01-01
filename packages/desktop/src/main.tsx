@@ -18,6 +18,7 @@ import { followSharing } from './services/shared-nodes.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
 import { guardDrops } from './lib/drop-guard.js'
+import { guardInvitations } from './lib/invitation-paste.js'
 import { answerHandOver } from './lib/hand-over.js'
 import { WINDOW_CONTROLS } from './lib/platform.js'
 // The faces, then the design system's tokens (packages/look).
@@ -59,6 +60,9 @@ answerHandOver()
 
 // A drag let go where nothing takes it does nothing, in both windows (lib/drop-guard.ts).
 guardDrops(window)
+
+// A pasted or dropped invitation link opens Join anywhere in the window and lands nothing (lib/invitation-paste.ts).
+guardInvitations(window)
 
 // The icons CSS draws, as a web link's globe (lib/css-glyphs.ts).
 installCssGlyphs()

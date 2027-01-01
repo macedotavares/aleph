@@ -30,6 +30,7 @@ import { asRelabel } from '../db/relabel.js'
 import { present, now as clockNow } from '@aleph/shared'
 import { isCalendarTag, settleCalendarTags, settleCalendarTagsOf } from './calendar-tags.js'
 import { askShared, assertNotShared, sharedNodeOf } from './shared-guard.js'
+import { assertNoNewInvitation } from './invitation-guard.js'
 
 /**
  * Tag a block, seeding the tag's Template onto it. Its fields come with the
@@ -39,6 +40,8 @@ import { askShared, assertNotShared, sharedNodeOf } from './shared-guard.js'
 export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDeclines?: boolean; keepBox?: boolean } = {}): AddedTag {
   assertNotShared(ctx, [blockId])
   const { db } = ctx
+  // A tag's name is text in the files: an invitation link stays out of it (./invitation-guard.ts).
+  assertNoNewInvitation(db, tag, () => (findTagBlock(ctx, tag) === null ? null : tag))
   const now = clockNow()
   const wasTask = makesTaskNow(db, [blockId])
   const carried = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(blockId) as string[]
@@ -244,6 +247,7 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
   }
 
   const { db } = ctx
+  assertNoNewInvitation(db, newName, () => oldName)
   const now = clockNow()
 
   // Collision guard: refuse if anything already uses newName.
