@@ -287,6 +287,45 @@ describe('the rows a document changed since a point', () => {
   })
 })
 
+// A mark of a row moved out of the node keeps the point where the row left, as text (docs/plans/taken-out-marks.md,
+// decisions 1 and 2): a copy includes it once it holds every operation the point's heads name.
+describe('a point read after a write', () => {
+  it('is included by the document that wrote it, and by another copy only once that copy took the write', () => {
+    const document = seeded(1n)
+    const other = copyOf(document, 2n)
+    const before = document.version()
+    document.dropRow(rowId(2))
+    const point = document.markPoint()
+    expect(document.includesPoint(point)).toBe(true)
+    expect(other.includesPoint(point)).toBe(false)
+    other.take(document.updatesSince(before))
+    expect(other.includesPoint(point)).toBe(true)
+  })
+
+  it('names both heads when read after a merge, and a copy that holds only one of them does not include it', () => {
+    const document = seeded(1n)
+    const other = copyOf(document, 2n)
+    const third = copyOf(document, 3n)
+    const before = document.version()
+    document.setTextFrom(rowId(0), 'Book the ferry at dawn', null)
+    other.setTextFrom(rowId(3), 'Our own words', null)
+    document.take(other.updatesSince(before))
+    const point = document.markPoint()
+    expect(JSON.parse(point)).toHaveLength(2)
+    third.take(other.updatesSince(before))
+    expect(third.includesPoint(point)).toBe(false)
+    third.take(document.updatesSince(before))
+    expect(third.includesPoint(point)).toBe(true)
+  })
+
+  it('is not included when the text is no point, or a point that names no head', () => {
+    const document = seeded(1n)
+    for (const text of ['not a point', '{}', '[]', '[{"peer":1,"counter":0}]', '[{"peer":"1"}]', 'null', `[{"peer":"99","counter":4}]`]) {
+      expect(document.includesPoint(text)).toBe(false)
+    }
+  })
+})
+
 describe('when a change was made', () => {
   it('is kept every ten seconds of one person’s typing, and reaches another copy with it (SN5)', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: CREATED })

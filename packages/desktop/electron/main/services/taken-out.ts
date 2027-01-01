@@ -13,6 +13,12 @@
 // outright when the node's document drops it (`dropTakenOut`), and a row the node's document sent to the Trash before
 // the mark came goes from the Trash for good once it comes (`../sharing/endings.ts`, `settle`).
 //
+// Each take-out's mark is an entry of its own, and it records the point of the node's document where the row left
+// (docs/plans/taken-out-marks.md). Any of the person's computers stamps a mark that has no point the first time its
+// copy of the node's document holds no record of the row. A stamped mark whose point the document includes, and whose
+// row the document holds again, is stale: the row came back into the node after it left, and the mark goes
+// (`settleMarks`, which the node's rows run in `../sharing/translate.ts` before the applier's every pass).
+//
 // A take-back is its reverse, which only an Undo runs: the rows get their old ids back, with what was typed in them
 // since, and the gesture's inverse follows in the same transaction.
 //
@@ -21,7 +27,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID, now as clockNow, type Placement, type TakenOut, type Unwrapped } from '@aleph/shared'
-import { markTakenOut, sharedNodeOf, sharedRoomOf, sharesAny, unmarkTakenOut } from '../db/shared-rows.js'
+import { dropMark, marksOf, markTakenOut, sharedNodeOf, sharedRoomOf, sharesAny, stampMark, unmarkTakenOut } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { takenOutIdOf } from '../sharing/kept-copy-id.js'
 import { AppError, toPlacement, type Ctx, type PlacementRow } from './context.js'
@@ -257,7 +263,8 @@ function* dropSteps(db: Database, rows: readonly string[], apart: () => readonly
  * transaction: the rows get their old ids again as they stand now, with what was typed in them since, the person's
  * notes are pointed back at them, and the places the take-out dropped are put back. A row added under the copy since
  * keeps its id. Refused, with nothing written, when an old id is in the index again (another member restored the
- * row into the node meanwhile) or a new one isn't.
+ * row into the node meanwhile) or a new one isn't. Every mark of the old root goes, this take-out's and any older
+ * one's: the old ids are absent from the index, so every other mark of the row is stale already.
  */
 export function takeBack(ctx: Ctx, t: TakenOut): void {
   const { db } = ctx
@@ -310,4 +317,45 @@ export function withTakeBack<T>(ctx: Ctx, t: TakenOut | undefined, blockId: stri
 export function dropTakenOut(db: Database, node: string, root: string): void {
   const under = nodeRowsUnder(db, node, root)
   runSteps(deleteSteps(db, [...under, ...trashedUnder(db, under)], { done: 0, step: 0 }))
+}
+
+/** What `settleMarks` reads of a shared node's document. */
+export interface MarkReading {
+  /** Whether the document holds a record of the row `id`. */
+  has(id: string): boolean
+  /** The document's point now, as a mark keeps it. */
+  point(): string
+  /** Whether the document holds every operation the point names. */
+  includes(point: string): boolean
+}
+
+/**
+ * The marks of the shared node `node` brought in line with its document, as `reading` reads it
+ * (docs/plans/taken-out-marks.md, decisions 3 to 5): a mark with no point, whose row the document holds no record of,
+ * takes the document's point now, since the row had left by then; a stamped mark whose point the document includes,
+ * and whose row it holds again, goes, since the row came back. A mark whose point the document doesn't include stays,
+ * as does one with no point whose row the document still holds. Only the stamped marks of `rows` are judged (all of
+ * them when it's null). The writes go in one transaction, and none opens when the node has no marks. Whether it wrote.
+ */
+export function settleMarks(db: Database, node: string, reading: MarkReading, rows: readonly string[] | null): boolean {
+  const marks = marksOf(db, node, rows)
+  // A node with no marks to ask about opens no transaction: most takes of most nodes have none.
+  if (marks.length === 0) return false
+  return db.transaction(() => {
+    let point: string | null = null
+    let wrote = false
+    for (const mark of marks) {
+      const held = reading.has(mark.block_id)
+      if (mark.point === null) {
+        if (held) continue
+        point ??= reading.point()
+        stampMark(db, node, mark.block_id, mark.id, point)
+        wrote = true
+      } else if (held && reading.includes(mark.point)) {
+        dropMark(db, node, mark.block_id, mark.id)
+        wrote = true
+      }
+    }
+    return wrote
+  })()
 }

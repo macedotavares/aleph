@@ -260,6 +260,13 @@ export function dropRowIn(doc: Loro.LoroDoc, id: string): boolean {
   return held
 }
 
+/** Whether `value` is one head of a point as `markPoint` writes it: a peer and a counter. */
+function isHead(value: unknown): value is Loro.OpId {
+  if (typeof value !== 'object' || value === null) return false
+  const { peer, counter } = value as { peer?: unknown; counter?: unknown }
+  return typeof peer === 'string' && typeof counter === 'number'
+}
+
 export class SharedDocument {
   private readonly store: BucketStore
   private doc: Loro.LoroDoc
@@ -542,6 +549,29 @@ export class SharedDocument {
   point(): DocumentPoint {
     this.doc.commit()
     return this.doc.frontiers()
+  }
+
+  /** The document's point now as text, which a mark of a row moved out keeps (`shared_taken_out`, docs/plans/taken-out-marks.md). */
+  markPoint(): string {
+    return JSON.stringify(this.point())
+  }
+
+  /**
+   * Whether the document holds every operation the point `json` names (`markPoint`): for each head, the document
+   * counts more operations of its peer than its counter. Text that is no point, or a point that names no head, is
+   * read as not included, which leaves the mark standing.
+   */
+  includesPoint(json: string): boolean {
+    let heads: unknown
+    try {
+      heads = JSON.parse(json)
+    } catch {
+      // why: text that is no point says nothing of where the document stands.
+      return false
+    }
+    if (!Array.isArray(heads) || heads.length === 0 || !heads.every(isHead)) return false
+    const counts = this.counters()
+    return heads.every((head) => (counts.get(head.peer) ?? 0) > head.counter)
   }
 
   /**
