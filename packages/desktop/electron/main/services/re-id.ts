@@ -63,6 +63,8 @@ interface ReIdParts {
   drop?: (progress: Progress) => Generator<number, void, void>
   /** Ids the caller knows already, each the old id and its new one: they stand over the ones `idOf` derives. */
   known?: ReadonlyMap<string, string>
+  /** The rows read, as they are to be made, still under their old ids. */
+  amend?: (taken: TakenRows) => TakenRows
   /** What the errors of its check say: a row left naming an old id, and fewer rows made than went. */
   errors: { named: string; fewer: string }
 }
@@ -89,7 +91,8 @@ export function* reIdSteps(
   const map = new Map(rows.map((id) => [id, parts.known?.get(id) ?? idOf(id)]))
   const ids = JSON.stringify(rows)
   const made = parts.make === true ? rows : parts.make === false ? [] : parts.make
-  const taken = made.length > 0 ? readTaken(db, parts.root, made) : null
+  const read = made.length > 0 ? readTaken(db, parts.root, made) : null
+  const taken = read === null ? null : (parts.amend?.(read) ?? read)
   const others = apart()
   // No note of the person's: the rows themselves, and the blocks the caller leaves as they are.
   const skipped = JSON.stringify([...rows, ...others])
@@ -298,9 +301,10 @@ function placeAround(db: Database, around: Around, rewrite: Rewrite): void {
   }
   for (const row of around.trash.map(rewrite.row)) {
     const columns = Object.keys(row)
-    statement(db, `INSERT OR IGNORE INTO trash (${columns.map((c) => quoteIdent(c)).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).run(
-      ...Object.values(row),
-    )
+    statement(
+      db,
+      `INSERT OR IGNORE INTO trash (${columns.map((c) => quoteIdent(c)).join(', ')}) SELECT ${columns.map(() => '?').join(', ')} WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)`,
+    ).run(...Object.values(row), row['block_id'])
   }
 }
 

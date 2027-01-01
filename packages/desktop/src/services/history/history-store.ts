@@ -909,6 +909,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
   switch (cmd.kind) {
     case 'renameAsset':
       return cmd.blocks[0] ?? null
+    case 'putTagName':
+      return cmd.blockIds[0] ?? null
     case 'updateBlock':
     case 'sharedText':
     case 'createBlock':

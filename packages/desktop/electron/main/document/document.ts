@@ -817,6 +817,7 @@ export class WorkspaceDocument {
     // Read before the index takes the merge, which writes over them.
     const lost = this.lostTexts(names, imported)
     const applied = this.applier.apply(names, this.now())
+    this.waiting = keepWaiting(this.store, applied)
     this.unheld(applied.unheld)
     this.repair(names, applied)
     this.keepLost(lost, applied)
@@ -831,7 +832,6 @@ export class WorkspaceDocument {
       trashed: names.settings.get('trash') ?? [],
       bound: names.settings.get('tag_properties') ?? [],
     })
-    this.waiting = keepWaiting(this.store, applied)
     heardAll()
     this.store.trim()
     return applied
@@ -988,6 +988,7 @@ export class WorkspaceDocument {
     for (const id of t.record.lists) whole.lists.add(id)
     for (const [table, owners] of t.record.settings) whole.settings.set(table, new Set(owners))
     for (const id of t.record.inserted) whole.inserted.add(id)
+    this.waiting = keepWaiting(this.store, t.agg)
     yield* this.repairSteps(whole, t.agg, t)
     yield* this.keepLostSteps(t.lost, t.agg)
     yield* this.strandedSteps(t.agg, t)
@@ -1004,7 +1005,6 @@ export class WorkspaceDocument {
       },
       t,
     )
-    this.waiting = keepWaiting(this.store, t.agg)
     new DocumentSide(this.store).landed(this.db, t.agg)
     this.store.trim()
     if (t.record.rejoin !== undefined) this.rejoined(t.record.rejoin.version, idsNamed(t.record))

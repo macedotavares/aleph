@@ -42,6 +42,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'renameAsset':
         for (const id of c.blocks) blocks.add(id)
         break
+      case 'putTagName':
+        for (const id of c.blockIds) blocks.add(id)
+        break
       case 'restoreFromTrash':
         // And the rows and holders whose links it put back.
         blocks.add(c.blockId)

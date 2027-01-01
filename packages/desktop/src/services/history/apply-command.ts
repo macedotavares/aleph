@@ -245,26 +245,21 @@ const HANDLERS: Handlers = {
   },
   removeTag: async (svc, cmd, dir) => {
     if (dir === 'undo') {
-      // Only the tag comes back. Taking it off kept the Template's rows;
-      // any the tag seeds again, because they were deleted before, go.
-      const added = orNone(await svc.addTag(cmd.blockId, cmd.tag))
-      for (const id of added?.seeded ?? [])
-        await svc.takeAwayMade(id).catch(() => {
-          /* why: each alone, so one gone already doesn't keep the rest. */
-        })
-      // And the rows the block kept out stay out: the tag came back, as it was.
-      if ((added?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, present(present(added).undeclined))
-      // Nor any default: the fields kept their values when it came off.
-      const defaulted = added?.defaulted ?? []
-      if (defaulted.length > 0) await svc.takeValuesBack(defaulted)
-      // The box the tag took, back as it was: re-tagging gives an
-      // unticked one (T9).
-      if (cmd.boxes && cmd.boxes.length > 0) {
-        await svc.undoTagTask(null, { before: null, after: null, boxes: cmd.boxes, fields: [] })
-      }
+      // Only the tag comes back, as a run of rows takes it back (`putTagBackSteps`): the Template's rows, the rows the
+      // block kept out and its fields' values as taking it off left them, and its box as it was (T9). On a row of a
+      // shared node only its name comes back (backlog #2428).
+      await svc.putTagBackOnBlocks(cmd.tag, [{ blockId: cmd.blockId, ...(cmd.boxes === undefined ? {} : { boxes: cmd.boxes }) }])
     } else {
       cmd.boxes = await svc.removeTag(cmd.blockId, cmd.tag)
     }
+  },
+  putTagName: async (svc, cmd, dir) => {
+    if (dir === 'undo') await svc.removeTagFromBlocks(cmd.tag, cmd.blockIds)
+    else
+      await svc.putTagBackOnBlocks(
+        cmd.tag,
+        cmd.blockIds.map((blockId) => ({ blockId })),
+      )
   },
   addTagProperty: async (svc, cmd, dir) => {
     if (dir === 'undo') await svc.removeTagProperty(cmd.tag, cmd.propertyId)
