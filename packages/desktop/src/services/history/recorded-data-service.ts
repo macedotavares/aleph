@@ -307,7 +307,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // which know which command ran.
   deleteRendering(placementId: string) { return this.raw.deleteRendering(placementId) }
   deleteRenderings(placementIds: string[]) { return this.raw.deleteRenderings(placementIds) }
-  trashBlocks(blockIds: string[]) { return this.raw.trashBlocks(blockIds) }
+  trashBlocks(blockIds: string[], takeBack?: TakenOut[]) { return this.raw.trashBlocks(blockIds, takeBack) }
   restoreBlocks(blockIds: string[]) { return this.raw.restoreBlocks(blockIds) }
   restoreRemovedRow(row: RemovedRow) { return this.raw.restoreRemovedRow(row) }
   dissolveLibraryNode(blockId: string) { return this.raw.dissolveLibraryNode(blockId) }

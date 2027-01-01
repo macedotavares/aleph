@@ -7,11 +7,12 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_WORKSPACE_SETTINGS, formatOrgLink, linkPieces, numbersFor, present, TEMPLATE_KIND, type CopyRowsRequest, type PasteTarget, type RowsClipboardPayload } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, FAVORITES_BLOCK_ID, formatOrgLink, linkPieces, numbersFor, present, TEMPLATE_KIND, type CopyRowsRequest, type PasteTarget, type RowsClipboardPayload } from '@aleph/shared'
 import { writeSettingsToIndex } from '../workspace-settings.js'
 import type { SharedRoom } from '../db/shared-rows.js'
 import { takenOutIdOf } from '../sharing/kept-copy-id.js'
 import { moveHomeToShared } from './shared-home.js'
+import { asSharing } from './shared-guard.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
@@ -724,6 +725,42 @@ ${drawer(LIBRARY)}`
       undoPasteRows(ctx, again)
       expect(parentOf(ctx, placement)).toBe(TRIP)
       expect(inTrash(ctx, FERRY)).toBe(true)
+    })
+  })
+
+  // Bea cut "The harbour map", and Ana sent "Book the ferry", the row it stood under, to the Trash since. The map keeps
+  // a place outside the Trash, a pin, which the guard keeps a row of a shared node from and is set here by hand: it is
+  // the state in which its restore brings it back outside the node, under ids of its own, before the paste moves it.
+  it('lands a row its restore took out under the ids it took, and its undo and redo repeat', () => {
+    withShared((ctx) => {
+      const placement = present(placementUnder(ctx, MAP, FERRY))
+      const payload = copy(ctx, { rows: [{ placementId: placement, blockId: MAP }], mode: 'cut' })
+      deleteRendering(ctx, placement)
+      asSharing(ctx.db, () => {
+        trashBlock(ctx, FERRY)
+      })
+      ctx.db.prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES ('pin-of-the-map', ?, ?, 'a0', 9e12, 0)").run(MAP, FAVORITES_BLOCK_ID)
+      const pasted = paste(ctx, payload, { kind: 'end', parentId: NOTES })
+      expect(pasted.rows[0]?.blockId).toBe(idOf(MAP))
+      expect(rowsUnder(ctx, NOTES).map((r) => r[0])).toEqual([idOf(MAP)])
+      expect(has(ctx, MAP)).toBe(false)
+      expect(pasted.receipt.restored[0]?.takenOut?.root).toEqual([MAP, idOf(MAP)])
+      // Its pin stays where it was: the paste moved the place the restore filed in the Library.
+      expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(idOf(MAP))).toEqual([FAVORITES_BLOCK_ID, NOTES].sort())
+
+      undoPasteRows(ctx, pasted.receipt)
+      expect(has(ctx, idOf(MAP))).toBe(false)
+      expect(inTrash(ctx, MAP)).toBe(true)
+      expect(rowsUnder(ctx, NOTES)).toEqual([])
+
+      // The undo left the row in the Trash as the person's own, under its old id, as a Restore's undo leaves one: the
+      // redo's restore takes nothing out, and the receipt it answers keeps no take-out.
+      const again = redoPasteRows(ctx, pasted.receipt)
+      expect(rowsUnder(ctx, NOTES).map((r) => r[0])).toEqual([MAP])
+      expect(again.restored[0]?.takenOut).toBeUndefined()
+      undoPasteRows(ctx, again)
+      expect(inTrash(ctx, MAP)).toBe(true)
+      expect(rowsUnder(ctx, NOTES)).toEqual([])
     })
   })
 

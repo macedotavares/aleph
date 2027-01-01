@@ -49,19 +49,39 @@ export function afterReplay(c: { takenOut?: TakenOut }, dir: Dir, taken: TakenOu
 }
 
 /**
- * What an undo or redo replayed at the key learned of its moves from the answer: the move ops come in the order the
- * step's moves replay (backwards for an undo), one for each, and each move's receipt is a take-out where it took one.
+ * What an undo or redo replayed at the key learned of its take-outs from the answer: the move ops come in the order
+ * the step's moves replay (backwards for an undo), one for each, and each move's receipt is a take-out where it took
+ * one. A delete's undo restores its row, whose receipt is a take-out where its place in its shared node went
+ * meanwhile: the delete keeps it, as `afterDelete` keeps one.
  */
-export function movesAnswered(commands: readonly Command[], ops: readonly OutlineOp[], dir: Dir, answer: OutlineEditAnswer): void {
+export function takeOutsAnswered(commands: readonly Command[], ops: readonly OutlineOp[], dir: Dir, answer: OutlineEditAnswer): void {
   const moves = (dir === 'undo' ? [...commands].reverse() : commands).filter((c) => c.kind === 'movePlacement')
   let next = 0
   ops.forEach((op, i) => {
+    const taken = takenOutIn(answer, i)
+    if (op.kind === 'restore' && dir === 'undo' && taken !== null) {
+      const c = commands.find((d): d is DeleteCommand => d.kind === 'trashBlock' && d.blockId === op.blockId)
+      if (c !== undefined) afterDelete(c, dir, taken)
+    }
     if (op.kind !== 'move') return
     const c = moves[next++]
-    if (c === undefined) return
-    const receipt = answer.receipts[i]
-    afterReplay(c, dir, receipt !== null && receipt !== undefined && 'blocks' in receipt ? receipt : null)
+    if (c !== undefined) afterReplay(c, dir, taken)
   })
+}
+
+/** The take-out an op's receipt names, or null. */
+function takenOutIn(answer: OutlineEditAnswer, i: number): TakenOut | null {
+  const receipt = answer.receipts[i]
+  return receipt !== null && receipt !== undefined && 'blocks' in receipt ? receipt : null
+}
+
+/**
+ * Whether an edit's restore brought its row back somewhere other than the window landed it, outside its shared node
+ * under ids of its own: the lists the window landed it in are read again, as a refused edit's are, though the edit
+ * stands.
+ */
+export function restoredElsewhere(ops: readonly OutlineOp[], answer: OutlineEditAnswer): boolean {
+  return ops.some((op, i) => op.kind === 'restore' && takenOutIn(answer, i) !== null)
 }
 
 /**
@@ -81,20 +101,48 @@ export function afterDelete(c: DeleteCommand, dir: Dir, taken: TakenOut | null |
   takenOutLanded(taken)
 }
 
+/** The local data service's calls a run of deletes replays with, named here so this file stands apart from it. */
+interface RunCalls {
+  restoreBlocks(blockIds: string[]): Promise<readonly TakenOut[]>
+  trashBlocks(blockIds: string[], takeBack?: TakenOut[]): Promise<void>
+}
+
+/**
+ * A run of rows deleted together (a selection's Delete) undone or redone in one call. Its undo restores them, and
+ * answers a take-out for each row whose place in its shared node went meanwhile, which that row's command keeps as
+ * `afterDelete` keeps one. Its redo sends the run with those take-outs, which the main process takes back first.
+ */
+export async function replayDeleteRun(svc: RunCalls, run: readonly DeleteCommand[], dir: Dir): Promise<void> {
+  const ids = run.map((c) => c.blockId)
+  if (dir === 'undo') {
+    const taken = new Map((maybe(await svc.restoreBlocks(ids)) ?? []).map((t) => [t.root[0], t]))
+    for (const c of run) afterDelete(c, dir, taken.get(c.blockId))
+    return
+  }
+  const back = run.flatMap((c) => (c.takenOut === undefined ? [] : [c.takenOut]))
+  await (back.length === 0 ? svc.trashBlocks(ids) : svc.trashBlocks(ids, back))
+  for (const c of run) afterDelete(c, dir, null)
+}
+
 /**
  * The id a step's row stands under as its undo or redo starts, which a refusal rings the bell on: the id it was
- * recorded under, or the new id a take-out gave it. A move's or a Restore's take-out stands until its undo takes it
- * back, and a delete's stands from its undo until its redo.
+ * recorded under, or the new id a take-out gave it. A move's, a Restore's or a cut's paste's take-out stands until its
+ * undo takes it back, and a delete's stands from its undo until its redo.
  */
 export function rowNow(commands: readonly Command[], primary: string | null, dir: Dir): string | null {
-  if (primary === null) return null
+  return primary === null ? null : idNow(commands, primary, dir, 'blocks')
+}
+
+/** `rowNow` for a block's id or a place's, `id` as the step recorded it. */
+export function idNow(commands: readonly Command[], id: string, dir: Dir, of: 'blocks' | 'places'): string {
   for (const c of commands) {
-    const t = takenOutOf(c)
-    if (t === undefined || (c.kind === 'trashBlock') !== (dir === 'redo')) continue
-    const pair = t.blocks.find(([from]) => from === primary)
-    if (pair !== undefined) return pair[1]
+    if ((c.kind === 'trashBlock') !== (dir === 'redo')) continue
+    for (const t of takenOutsOf(c)) {
+      const pair = t[of].find(([from]) => from === id)
+      if (pair !== undefined) return pair[1]
+    }
   }
-  return primary
+  return id
 }
 
 /**
@@ -105,7 +153,7 @@ export function rowNow(commands: readonly Command[], primary: string | null, dir
  * (`taken-out-rows.ts`). The ids are read as the replay starts, before the answer changes what the step keeps.
  */
 export function rowShown(commands: readonly Command[], primary: string): () => HTMLElement | null {
-  const paired = commands.flatMap((c) => (takenOutOf(c)?.blocks ?? []).flatMap(([from, to]) => (from === primary ? [to] : [])))
+  const paired = commands.flatMap((c) => takenOutsOf(c).flatMap((t) => t.blocks.flatMap(([from, to]) => (from === primary ? [to] : []))))
   const ids = [primary, ...paired]
   return () => {
     for (const id of ids) {
@@ -116,6 +164,14 @@ export function rowShown(commands: readonly Command[], primary: string): () => H
   }
 }
 
-/** The take-out a command keeps, of the kinds that keep one. */
-const takenOutOf = (c: Command): TakenOut | undefined =>
-  c.kind === 'movePlacement' || c.kind === 'restoreFromTrash' || c.kind === 'trashBlock' ? c.takenOut : undefined
+/** An answer as a stand-in for the main process may give it: none, where the types promise one. */
+function maybe<T>(value: T): T | undefined {
+  return value
+}
+
+/** The take-outs a command keeps, of the kinds that keep one: a cut's paste keeps one for each row it took out. */
+function takenOutsOf(c: Command): readonly TakenOut[] {
+  if (c.kind === 'pasteRows') return c.receipt.restored.flatMap((row) => (row.takenOut === undefined ? [] : [row.takenOut]))
+  const t = c.kind === 'movePlacement' || c.kind === 'restoreFromTrash' || c.kind === 'trashBlock' ? c.takenOut : undefined
+  return t === undefined ? [] : [t]
+}
