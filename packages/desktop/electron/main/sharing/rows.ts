@@ -28,13 +28,11 @@ import {
   type DocumentEntry,
   type LabelOf,
 } from '@aleph/shared'
-import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import type { SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { fillSharedBlocks, fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
-import { getOrCreateToday } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
-import { positionAfterLast } from '../services/positions.js'
 import { dropPrivate, privateUnder, putPrivate } from '../services/private-places.js'
 import { setBlockKind } from '../services/search.js'
 import { moveHomeToSharedSteps, sharedHomePlace } from '../services/shared-home.js'
@@ -119,12 +117,6 @@ export function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at
   return updateBlock(ctx, at.id, document.rowContent(at.id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) }).content
 }
 
-/** How a node lands in this index (`makeRowsSteps`). */
-export interface Landing {
-  /** On today's page, as its last row: a node joined by a link (D34). Without it the node is made under its home alone, in no place. */
-  today: boolean
-}
-
 /**
  * Whether the index holds `id` as a stub: a block with nothing under it, no tag and no field, which is what a load
  * makes of a node the files only link to. An index built again from the files holds one for a node someone else
@@ -187,49 +179,35 @@ function placeLinks(db: Database, document: SharedDocument, links: readonly Link
 
 /**
  * Makes a joined node's rows in the index from its document (D34): the node
- * as the last row of today's page, each row under it in its list's order,
- * then the node's home moved to the Shared node, which leaves a link line on
- * the day, and its room written with the move. The room says whose the node
- * is (`room.theirs`), so it goes in with its rows: no save between the two
- * finds a node of someone else's to write. A row the document marks `r` is a
- * further place of one of the node's rows or of a node that lives elsewhere:
- * it is placed last, and kept as a private place where this index lacks the node (`placeLinks`).
+ * under its home, the Shared node, each row under it in its list's order, and
+ * its room written with them. The room says whose the node is (`room.theirs`),
+ * so it goes in with its rows: no save between the two finds a node of someone
+ * else's to write. A row the document marks `r` is a further place of one of
+ * the node's rows or of a node that lives elsewhere: it is placed last, and
+ * kept as a private place where this index lacks the node (`placeLinks`).
  *
- * A node shared by name lands under the Shared node alone (`how.today`
- * false; docs/plans/network.md, rule 13): it has no place until this person
- * gives it one, and no file until then (`../services/shared-placed.ts`).
- * Where the index holds a stub under the node's id, the stub is filled and
- * no row is made for the node.
+ * Every node lands in no place, whether joined by its link or accepted by
+ * name (docs/plans/network.md, rule 13): no file holds it until this person
+ * gives it a place (`../services/shared-placed.ts`). Where the index holds a
+ * stub under the node's id, the stub is filled and no row is made for the node.
  *
  * A node whose room the index holds already was joined or shared on another
  * of this person's computers, and the workspace's document named it here
- * (`shared_rooms`): it is made under the Shared node and given no place on
- * today's page, since its places in the outline are entries of the
- * workspace's document, which wait for the block and are read again once it
- * is made (`NodeHost.placed`).
+ * (`shared_rooms`): its places in the outline are entries of the workspace's
+ * document, which wait for the block and are read again once it is made
+ * (`NodeHost.placed`).
  *
  * As a large write's steps (`../services/write-line.ts`): a place to pause
  * after each row, which gives how many are made. The rows made, the node
  * first, each with the text the index holds of it. The caller runs it with
  * the guard lifted, in one transaction.
  */
-export function* makeRowsSteps(
-  ctx: Ctx,
-  document: SharedDocument,
-  nodeId: string,
-  room: SharedRoom,
-  how: Landing,
-): Generator<number, Map<string, string>, void> {
+export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom): Generator<number, Map<string, string>, void> {
   const labelOf = labelsOf(ctx.db)
-  const named = sharedRoomOf(ctx.db, nodeId) !== null
-  const day = (): { parent: string; position: string } => {
-    const { dayId } = getOrCreateToday(ctx)
-    return { parent: dayId, position: positionAfterLast(ctx.db, dayId) }
-  }
   const made = new Map<string, string>()
   const stub = holdsBlock(ctx.db, nodeId)
   if (stub) made.set(nodeId, fillStub(ctx, document, labelOf, nodeId))
-  else made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...(named || !how.today ? sharedHomePlace(ctx, nodeId) : day()) }))
+  else made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...sharedHomePlace(ctx, nodeId) }))
   const links: LinkPlace[] = []
   // The map grows as the rows are made: each row's children follow the rows before it.
   for (const parent of made.keys()) {
@@ -260,8 +238,8 @@ export function* makeRowsSteps(
 }
 
 /** `makeRowsSteps` in one go, inside one turn of the write line: a node of few rows. */
-export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom, how: Landing): Map<string, string> {
-  return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId, room, how)))()
+export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom): Map<string, string> {
+  return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId, room)))()
 }
 
 /** A place of a row under its parent, as the index holds it: with no id for a private place. */

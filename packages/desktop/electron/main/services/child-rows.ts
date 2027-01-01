@@ -98,10 +98,13 @@ function inShownOrder(rows: BlockWithPlacement[]): BlockWithPlacement[] {
  * null when the block has no placement there. The hoisted title's row in its
  * parent view: found by listing the parent, a page in the Library waited
  * 156 ms for every Library row (2026-10-17). It carries no orphan mark,
- * which reads the whole Library.
+ * which reads the whole Library. A row of the Shared node says whether the
+ * outline holds its node nowhere, as `getChildren`'s does: a window reads a
+ * row alone when its facts change, and its mark has to stay.
  */
 export function getChildUnder(ctx: Ctx, parentId: string, blockId: string): BlockWithPlacement | null {
   const items = childRows(ctx, parentId, blockId).slice(0, 1)
+  if (parentId === SHARED_BLOCK_ID) for (const item of items) if (unplacedNodes(ctx.db).has(item.block.id)) item.notPlaced = true
   finishRows(ctx, items)
   attachViews(
     ctx.db,

@@ -1,5 +1,5 @@
 // A node cloned into a shared one stays private to the others, and the Share window says so and shares it too
-// (backlog #2410), between two apps. Ana's "Trip plan" holds a clone of her "Camping list". Every name is invented.
+// (backlog #2410), between two apps. Ana's "Trip plan" holds clones of two other nodes of hers. Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -7,17 +7,19 @@ import { present } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { heading } from '../test-support/org-headings.js'
 import { buttonOf, dialogOf, group } from './network-support.js'
-import { ANA_TREE, BEA, CAMPING, TRIP, closeShare, setTheme, showTrip, tripRow, withPair } from './shared-node-support.js'
+import { ANA_TREE, BEA, CAMPING, FERRY, TRIP, closeShare, setTheme, showTrip, tripRow, withPair } from './shared-node-support.js'
 import { gotoSection } from './workspace.js'
 
-const CAMPING_HEADING = heading(3, 'Camping list', CAMPING)
-/** Ana's own place of "Camping list" comes first, so its heading is there and its place in "Trip plan" is a clone. */
-const ANA_WITH_A_CLONE = `${ANA_TREE.replace(CAMPING_HEADING, '').replace(
-  heading(3, 'Trip plan', TRIP),
-  `${CAMPING_HEADING}${heading(3, 'Trip plan', TRIP)}`,
-)}**** [[id:${CAMPING}][Camping list]]\n`
+const SONGS = '7a000000-0000-4000-8000-0000000000a1'
+const placed = (title: string, id: string): string => `**** [[id:${id}][${title}]]\n`
+/** "Trip plan" starts with a clone of "Camping list" and one of "Songs for the road", both nodes of Ana's beside it. */
+const ANA_WITH_CLONES = `${ANA_TREE.replace(
+  heading(4, 'Book the ferry', FERRY),
+  (ferry) => `${placed('Camping list', CAMPING)}${placed('Songs for the road', SONGS)}${ferry}`,
+)}${heading(3, 'Songs for the road', SONGS)}`
 
-const LINE = `1 node inside isn’t shared with ${BEA}: Camping list. They see “private node” in its place.`
+const TWO = `2 nodes inside aren’t shared with ${BEA}: Camping list and Songs for the road. They see “private node” in their place.`
+const ONE = `1 node inside isn’t shared with ${BEA}: Camping list. They see “private node” in its place.`
 
 async function openShareWindow(page: Page): Promise<void> {
   await tripRow(page).locator('.block-editor-input').first().click({ button: 'right' })
@@ -32,8 +34,9 @@ test('the Share window names a node cloned in that Bea doesn’t have, and its s
       await showTrip(a)
       await openShareWindow(a)
       const inside = dialogOf(a).locator('.share-inside')
-      await expect(inside.locator('p')).toHaveText(LINE)
-      const offer = inside.getByRole('switch', { name: 'Share it with them too' })
+      await expect(inside.locator('p')).toHaveText(TWO)
+      const offer = inside.getByRole('switch')
+      await expect(offer).toHaveAccessibleName('Share them too')
       await expect(offer).toHaveAttribute('aria-checked', 'false')
       for (const theme of ['dark', 'light']) {
         await setTheme(a, theme)
@@ -44,13 +47,11 @@ test('the Share window names a node cloned in that Bea doesn’t have, and its s
       const knob = present(await offer.boundingBox())
       expect(Math.abs(words.y + words.height / 2 - (knob.y + knob.height / 2))).toBeLessThanOrEqual(0.75)
 
-      // The line goes when the clone is taken out while the window is open, and comes back with it.
-      const places = await invokeIn<Array<{ block: { id: string }; placement: { id: string; position: string } }>>(a, 'get_children', { parentId: TRIP })
-      const clone = present(places.find((row) => row.block.id === CAMPING)).placement
-      await invokeIn(a, 'remove_placement', { placementId: clone.id })
-      await expect(inside).toHaveCount(0)
-      await invokeIn(a, 'create_placement', { blockId: CAMPING, parentId: TRIP, position: clone.position })
-      await expect(inside.locator('p')).toHaveText(LINE)
+      // The count follows a clone taken out while the window is open.
+      const rows = await invokeIn<Array<{ block: { id: string }; placement: { id: string } }>>(a, 'get_children', { parentId: TRIP })
+      await invokeIn(a, 'remove_placement', { placementId: present(rows.find((row) => row.block.id === SONGS)).placement.id })
+      await expect(inside.locator('p')).toHaveText(ONE)
+      await expect(offer).toHaveAccessibleName('Share it with them too')
 
       // The words flip the switch too, and nothing is shared before the window's one button.
       await inside.locator('.share-inside-offer > span').click()
@@ -65,6 +66,6 @@ test('the Share window names a node cloned in that Bea doesn’t have, and its s
       await expect(inside).toHaveCount(0)
       await closeShare(a)
     },
-    { anaTree: ANA_WITH_A_CLONE, beaHandle: 'bea' },
+    { anaTree: ANA_WITH_CLONES, beaHandle: 'bea' },
   )
 })

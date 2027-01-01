@@ -48,6 +48,8 @@ import { FakeSafeStorage } from '../identity/test-support.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import type { Ctx, WriteLinePort } from '../services/context.js'
+import { createPlacement } from '../services/placement-edits.js'
+import { positionAfterLast } from '../services/positions.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import type { SystemSignals } from './line-watch.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
@@ -204,6 +206,12 @@ export interface Member {
   sharedFile(nodeId: string): string
   /** The index's text of a row. */
   text(id: string): string | undefined
+  /**
+   * Places a node someone shared in this person's outline, last under `parent`, as a clone into it does: a node joined
+   * by its link or accepted by name lands in Network alone, in no file, until its person places it (docs/plans/network.md,
+   * rule 13). Its place id.
+   */
+  place(nodeId: string, parent?: string): string
   /** A window that shows the node. */
   window(nodeId: string): TestWindow
   close(): Promise<void>
@@ -356,6 +364,11 @@ export function member(options: MemberOptions): Member {
     },
     sharedFile: (nodeId) => renderFolder(db).files.get(sharedFile(nodeId)) ?? '',
     text: (id) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined,
+    place(nodeId, parent = HOME_BLOCK_ID) {
+      const placed = createPlacement(ctx, nodeId, parent, positionAfterLast(db, parent)).id
+      for (const heard of [...changes]) heard()
+      return placed
+    },
     window(nodeId) {
       const window = new TestWindow(service, nodeId, windows.length + 1)
       windows.push(window)

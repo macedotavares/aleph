@@ -68,6 +68,8 @@ async function shareWith(owner: Member, other: Member, node: string, row: string
   if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
   expect(await other.service.join(invited.link)).toEqual({ ok: true })
   await until('the other index holds the node', () => other.text(row) !== undefined)
+  // It lands in no place and in no file until its person places it (docs/plans/network.md, rule 13).
+  other.place(node)
   await until('both documents agree', () => other.service.peek(node) !== null && documentOf(owner, node) === documentOf(other, node))
 }
 

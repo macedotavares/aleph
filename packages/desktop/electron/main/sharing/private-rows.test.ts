@@ -101,6 +101,8 @@ async function pair(theirs = EMPTY_WORKSPACE, second = false): Promise<{ a: Memb
   if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
   expect(await b.service.join(invited.link)).toEqual({ ok: true })
   await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
+  // It lands in no place and in no file until she places it (docs/plans/network.md, rule 13).
+  b.place(TRIP)
   await same(a, b)
   return { a, b }
 }

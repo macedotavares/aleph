@@ -17,14 +17,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeDeviceStatement, publicKeyOf } from '@aleph/identity'
 import { SHARED_BLOCK_ID, sharedFile } from '@aleph/org'
-import { LIBRARY_BLOCK_ID, present, type PublicKeyHex } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, present, type PublicKeyHex } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, type Device } from '../../../relay/src/test-support/parties.js'
 import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
 import type { FolderSync } from '../../test-support/folder-sync.js'
 import { acceptOn, ctxOf, requestOn, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
 import { asWindow } from './ipc/graph-changed.js'
-import { HANDLERS } from './ipc/registry.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { createPlacement, movePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
@@ -356,15 +355,19 @@ describe('a node a person joined on one of their computers', () => {
     await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
     const invited = await b.service.invite(TRIP)
     if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
-    // Ana pastes it on her desktop: the node lands on today's page there.
+    // Ana pastes it on her desktop: the node lands under the Shared node alone, in no place (docs/plans/network.md, rule 13).
     expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
     await until('the desktop holds the node', () => holdsShared(desktop))
     const places = (one: Computer): string[] =>
       ctxOf(one).db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(TRIP) as string[]
-    expect(places(desktop)).toHaveLength(2)
-    // Her laptop follows the room on its own, makes the rows from the node's document, and places the node on the same day.
+    expect(places(desktop)).toEqual([SHARED_BLOCK_ID])
+    // Her laptop follows the room on its own and makes the rows from the node's document, in no place either.
     await until('the laptop holds the node', () => holdsShared(laptop))
     await until('the laptop holds the node’s document', () => laptop.service.peek(TRIP)?.state.stage === 'open')
+    expect(places(laptop)).toEqual([SHARED_BLOCK_ID])
+    // She places it under her Notes on the desktop, and the laptop places it there too.
+    asWindow(1, () => createPlacement(ctxOf(desktop), TRIP, NOTES, positionAfterLast(ctxOf(desktop).db, NOTES)))
+    expect(places(desktop)).toEqual([NOTES, SHARED_BLOCK_ID].sort())
     await until('the laptop places the node where the desktop did', () => JSON.stringify(places(laptop)) === JSON.stringify(places(desktop)))
     expect((await laptop.service.nodes())[0]).toMatchObject({ node: TRIP, owner: bea.key, role: 'edit', opened: true })
     // It asked nobody to join: Ana was a member already.
@@ -556,13 +559,24 @@ describe('a node a person joined that holds a node they don’t have', () => {
       expect(one.notes).toEqual([])
     }
     expect(under(laptop, TRIP)).toHaveLength(2)
-    await until('the file holds its line', () => readFileSync(join(desktop.dir, sharedFile(TRIP)), 'utf8').includes(`[[id:${safe}][private node]]`))
+    // The files hold the node once it is placed.
+    asWindow(1, () => createPlacement(ctxOf(desktop), TRIP, NOTES, positionAfterLast(ctxOf(desktop).db, NOTES)))
+    await until('the file holds its line', () => readFileSync(join(desktop.dir, sharedFile(TRIP)), 'utf8').includes(`[[id:${safe}][private node]]`), 30_000)
   }, 90_000)
 })
 
 describe('a node someone else shared, which ends for the person while two of their computers run', () => {
-  /** Ana's two computers holding Bea's trip plan, joined on the desktop by a link and followed by the laptop, each with its document. */
-  async function joinedOnBoth(prepare: (owner: Member) => void = () => {}): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string }> {
+  /**
+   * Ana's two computers holding Bea's trip plan, joined on the desktop by a link and followed by the laptop, each with its
+   * document. The node lands in no place (docs/plans/network.md, rule 13): unless told otherwise, Ana places it on her
+   * Home on the desktop, and the laptop takes that place.
+   */
+  async function joinedOnBoth({ prepare = () => {}, placed = true }: { prepare?: (owner: Member) => void; placed?: boolean } = {}): Promise<{
+    desktop: Computer
+    laptop: Computer
+    b: Member
+    room: string
+  }> {
     const { desktop, laptop } = await twoComputers(true, EMPTY_WORKSPACE + heading(3, 'Notes', NOTES))
     const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
     others.push(b)
@@ -574,6 +588,7 @@ describe('a node someone else shared, which ends for the person while two of the
     expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
     await until('the desktop holds the node', () => holdsShared(desktop))
     await until('the laptop holds the node and its document', () => holdsShared(laptop) && laptop.service.peek(TRIP)?.state.stage === 'open')
+    if (placed) asWindow(1, () => createPlacement(ctxOf(desktop), TRIP, HOME_BLOCK_ID, positionAfterLast(ctxOf(desktop).db, HOME_BLOCK_ID)))
     await until('the laptop holds the place the desktop gave the node', () => JSON.stringify(parentsOf(laptop)) === JSON.stringify(parentsOf(desktop)))
     return { desktop, laptop, b, room: present(b.service.peek(TRIP)).state.room }
   }
@@ -614,14 +629,14 @@ describe('a node someone else shared, which ends for the person while two of the
       ['laptop', laptop],
     ] as const)
       await until(`the ${name} made the copy`, () => text(one, id(TRIP)) === 'Trip plan' && sharedLeft(one) === 0 && one.service.peek(TRIP) === null)
-    const day = parents(desktop, id(TRIP))
-    expect(day).toHaveLength(1)
+    const place = parents(desktop, id(TRIP))
+    expect(place).toEqual([HOME_BLOCK_ID])
     present(sync).up = true
     // Each takes the other's log, past the folder's next polls.
     await new Promise((done) => setTimeout(done, 12_000))
     for (const one of [desktop, laptop]) {
       expect(twice(one, ids)).toEqual({ texts: [1, 1, 1, 1], places: 0 })
-      expect(parents(one, id(TRIP))).toEqual(day)
+      expect(parents(one, id(TRIP))).toEqual(place)
       expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
       expect(under(one, id(PACK))).toEqual(['The harbour map'])
       expect(sharedLeft(one)).toBe(0)
@@ -634,8 +649,10 @@ describe('a node someone else shared, which ends for the person while two of the
   // workspace's document keeps a place by its block, so the two still read as one. The owner here lists their "Notes"
   // under the id Ana's own "Notes" has: a line to a node of hers in a node she can't place one into herself.
   it('holds a node of her own that the node lists under the copy’s row once, where each computer’s join placed it', async () => {
-    const { desktop, laptop, b, room } = await joinedOnBoth((owner) => {
-      createPlacement(owner.ctx, NOTES, FERRY, positionAfterLast(owner.db, FERRY))
+    const { desktop, laptop, b, room } = await joinedOnBoth({
+      prepare: (owner) => {
+        createPlacement(owner.ctx, NOTES, FERRY, positionAfterLast(owner.db, FERRY))
+      },
     })
     const placeOn = (one: Computer): unknown =>
       ctxOf(one).db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(NOTES, FERRY)
@@ -692,12 +709,10 @@ describe('a node someone else shared, which ends for the person while two of the
   }, 120_000)
 
   it('kept nothing on one, and placed by the other while away: the other makes the copy from its log, where it placed the node', async () => {
-    const { desktop, laptop, b, room } = await joinedOnBoth()
+    // Neither computer places the node.
+    const { desktop, laptop, b, room } = await joinedOnBoth({ placed: false })
     const id = (old: string): string => copyIdOf(room, 1, old)
-    // The node out of today's page on the desktop: neither computer places it.
-    const place = ctxOf(desktop).db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id != ?').pluck().get(TRIP, SHARED_BLOCK_ID) as string
-    asWindow(1, () => HANDLERS['remove_placement']?.(ctxOf(desktop), { placementId: place }))
-    await until('the laptop places it nowhere either', () => JSON.stringify(parents(laptop, TRIP)) === JSON.stringify([SHARED_BLOCK_ID]))
+    expect(parents(laptop, TRIP)).toEqual([SHARED_BLOCK_ID])
     present(sync).up = false
     laptop.offline()
     asWindow(1, () => createPlacement(ctxOf(laptop), TRIP, NOTES, positionAfterLast(ctxOf(laptop).db, NOTES)))
@@ -733,6 +748,8 @@ describe('a node someone else shared, which ends for the person while two of the
     if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
     expect(await laptop.service.join(invited.link)).toEqual({ ok: true })
     await until('the laptop holds the node again', () => laptop.service.peek(TRIP)?.state.stage === 'open' && text(laptop, FERRY) === 'Book the ferry')
+    // It lands in no place again: she places it on the laptop, so her leave keeps a copy.
+    asWindow(1, () => createPlacement(ctxOf(laptop), TRIP, HOME_BLOCK_ID, positionAfterLast(ctxOf(laptop).db, HOME_BLOCK_ID)))
     const stay = present(
       present(b.service.peek(TRIP))
         .roster()
@@ -834,11 +851,10 @@ describe('a node someone else shared, which ends for the person while two of the
 
   // Case 3: the desktop kept no copy, so neither does the laptop.
   it('accepted again on one that kept no copy while the other was away, leaves no copy on either', async () => {
-    const both = await joinedOnBoth()
+    // Neither computer places the node.
+    const both = await joinedOnBoth({ placed: false })
     const { desktop, laptop, room } = both
-    const place = ctxOf(desktop).db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id != ?').pluck().get(TRIP, SHARED_BLOCK_ID) as string
-    asWindow(1, () => HANDLERS['remove_placement']?.(ctxOf(desktop), { placementId: place }))
-    await until('the laptop places it nowhere either', () => JSON.stringify(parents(laptop, TRIP)) === JSON.stringify([SHARED_BLOCK_ID]))
+    expect(parents(laptop, TRIP)).toEqual([SHARED_BLOCK_ID])
     const node = laptop.service.peek(TRIP)
     const stay = await rejoinedOnDesktop(both)
     present(sync).up = true

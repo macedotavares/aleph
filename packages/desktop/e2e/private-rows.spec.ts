@@ -27,6 +27,7 @@ import {
   setTheme,
   withPair,
 } from './shared-node-support.js'
+import { joinedToast } from '../src/lib/sharing-words.js'
 import { gotoSection } from './workspace.js'
 
 const GREY = 'private node'
@@ -211,7 +212,7 @@ test.describe('a node Bea doesn’t have, in the node Ana shares with her', () =
         const link = await copied(a)
         await closeShare(a)
         await askToJoin(b, link, null)
-        await expect(b.getByText(`Camping list is on today’s page, shared with ${ANA}`)).toBeVisible({ timeout: 45_000 })
+        await expect(b.getByText(joinedToast('Camping list', ANA))).toBeVisible({ timeout: 45_000 })
         await gotoSection(b, 'Calendar')
         await openTrip(b)
         await expect(greyRow(b)).toHaveCount(0)

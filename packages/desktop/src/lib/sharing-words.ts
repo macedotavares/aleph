@@ -84,8 +84,9 @@ export function endedLine(state: 'used' | 'ended', inviter: string | undefined):
   return state === 'used' ? `This invitation was used already. ${ask}` : `This invitation ended after seven days. ${ask}`
 }
 
+/** The toast once a node joined by its link has landed: it stands in Network alone, in no place of the person's outline (docs/plans/network.md, rule 13). */
 export const joinedToast = (name: string, owner: string | undefined): string =>
-  `${name === '' ? 'A shared node' : cutName(name)} is on today’s page, shared with ${owner ?? 'someone'}`
+  `Joined ${name === '' ? 'a shared node' : cutName(name)}${owner === undefined ? '' : ` from ${owner}`}. It’s in Network.`
 
 /** Why sharing a node, or making its link, didn't happen; null where the window says it otherwise, or there is nothing to say. */
 export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'invite' | 'cancel'): string | null {

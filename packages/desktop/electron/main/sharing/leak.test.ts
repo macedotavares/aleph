@@ -93,6 +93,9 @@ describe('what leaves a shared node’s key store', () => {
     expect(await b.service.join(invited.link.slice(0, -1))).toEqual({ ok: false, reason: 'bad-link' })
     expect(await b.service.join(invited.link)).toEqual({ ok: true })
     await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
+    // It lands in Network alone (docs/plans/network.md, rule 13): Bea places it, so her folder holds its file and manifest.
+    b.place(TRIP)
+    await b.service.settle()
     const wa = a.window(TRIP)
     const wb = b.window(TRIP)
     wa.type(FERRY, 0, 'Today: ')

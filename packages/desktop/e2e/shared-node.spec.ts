@@ -30,6 +30,7 @@ import {
   listen,
   openTrip,
   ownCaret,
+  placeTrip,
   pressEnter,
   reporting,
   rowEditor,
@@ -89,7 +90,7 @@ test.describe('a shared node between two apps', () => {
   // Two launches with their identities, a share, a join and a relay: a minute or two on a busy Mac.
   test.describe.configure({ timeout: 300_000 })
 
-  test('Ana shares and Bea joins: the node is on Bea’s page for today, in its own file, Ana’s private node a grey pill, and a used link is turned away', async () => {
+  test('Ana shares and Bea joins: the node is in Bea’s Network and in none of her files until she places it, Ana’s private node a grey pill, and a used link is turned away', async () => {
     await withPair(async (pair) => {
       const { b, wb } = pair
       // Bea's page is the node, with its three rows.
@@ -97,15 +98,28 @@ test.describe('a shared node between two apps', () => {
       expect(await rowText(b, FERRY)).toBe('Book the ferry')
       expect(await rowText(b, CALL)).toBe('Call the harbour office')
 
-      // Its file in `shared/`, and a link line in the day's file.
+      // It stands in Network alone (docs/plans/network.md, rule 13): today's page has no row for it, and no file of hers
+      // holds its heading, its rows or a line to it.
+      await gotoSection(b, 'Network')
+      await expect(b.getByRole('region', { name: 'With me', exact: true }).locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)).toBeVisible()
+      await gotoSection(b, 'Calendar')
+      await expect(b.locator(`${MAIN} .section-title`).first()).toBeVisible()
+      await expect(tripRow(b)).toHaveCount(0)
+      await b.waitForTimeout(1500)
       const file = join(wb.dir, 'shared', `${TRIP}.org`)
-      await expect.poll(() => existsSync(file)).toBe(true)
+      expect(existsSync(file)).toBe(false)
+      expect([...workspaceFiles(wb.dir)].filter(([, body]) => body.includes(TRIP) || body.includes('Book the ferry')).map(([path]) => path)).toEqual([])
+
+      // Placed from its page, it has its file in `shared/`, and a link line where she placed it.
+      await openTrip(b)
+      await placeTrip(pair)
       await expect.poll(() => readFileSync(file, 'utf8')).toContain('Call the harbour office')
       const text = readFileSync(file, 'utf8')
       expect(text).toContain('Trip plan')
       expect(text).toContain(`:ID: ${FERRY}`)
-      const days = [...workspaceFiles(wb.dir)].filter(([path, body]) => path.startsWith('calendar/') && body.includes(`[[id:${TRIP}]`))
-      expect(days.length, 'a day file links the node').toBe(1)
+      const linking = [...workspaceFiles(wb.dir)].filter(([, body]) => body.includes(`[[id:${TRIP}]`)).map(([path]) => path)
+      expect(linking, 'one file links the node, and no day').toHaveLength(1)
+      expect(linking[0]?.startsWith('calendar/')).toBe(false)
 
       // Ana's "Camping list" is a grey "private node" pill for Bea, and her Library gains no node.
       const pill = rowEditor(b, PACK).locator('.inline-link')
@@ -278,17 +292,20 @@ test.describe('a shared node between two apps', () => {
   })
 
   test('the title Ana types on the node’s page changes Bea’s title', async () => {
-    await withPair(async (pair) => {
-      const { a, b } = pair
-      await tripRow(a).locator('.outline-item-bullet').first().dblclick()
-      await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
-      await a.locator(`${MAIN} .hoist-title`).click()
-      await a.keyboard.press(lineEndKey)
-      await a.keyboard.type(' for June')
-      await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan for June'])
-      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan for June'])
-      await expect.poll(() => sharedFileOf(pair.wb.dir)).toContain('Trip plan for June')
-    })
+    await withPair(
+      async (pair) => {
+        const { a, b } = pair
+        await tripRow(a).locator('.outline-item-bullet').first().dblclick()
+        await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
+        await a.locator(`${MAIN} .hoist-title`).click()
+        await a.keyboard.press(lineEndKey)
+        await a.keyboard.type(' for June')
+        await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan for June'])
+        await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan for June'])
+        await expect.poll(() => sharedFileOf(pair.wb.dir)).toContain('Trip plan for June')
+      },
+      { placed: true },
+    )
   })
 
   // From a composition's start to its end, the row holds text from elsewhere and sends none of its own; other rows don't wait.
@@ -526,39 +543,42 @@ test.describe('a shared node between two apps', () => {
 
   // SN2 step 4: a row Enter makes is in Ana's copy of the node in the frame it shows, so its editor is bound from the start.
   test('Enter makes a row both apps show, its editor bound in the frame it appears, and a split’s two halves reach Bea', async () => {
-    await withPair(async (pair) => {
-      const { a, b } = pair
-      // Measured beside Enter in Ana's own row, outside the node, three times each.
-      for (let i = 0; i < 3; i++) {
-        await selectIn(a, CAMPING, 'Camping list'.length)
-        await pressEnter(a, CAMPING, false)
-        await a.keyboard.press('Backspace')
-      }
-      const timed = []
-      for (let i = 0; i < 3; i++) {
-        await selectIn(a, PACK, 'Pack Camping list and maps'.length)
-        timed.push(await pressEnter(a, PACK))
-        await a.keyboard.press('Backspace')
-      }
-      await selectIn(a, FERRY, 'Book the ferry'.length)
-      const made = await pressEnter(a, FERRY)
-      for (const enter of [...timed, made]) expect(enter.frames).toBe(enter.focused)
-      await a.keyboard.type('Bring the tickets')
-      await bothShow(pair, made.id, 'Bring the tickets')
-      // In the middle of a row, the words after the caret go to the new row.
-      await selectIn(a, CALL, 'Call the'.length)
-      const tail = await pressEnter(a, CALL)
-      await bothShow(pair, CALL, 'Call the')
-      await bothShow(pair, tail.id, 'harbour office')
-      // Bea's new row, at the end of hers, reaches Ana.
-      await selectIn(b, tail.id, 'harbour office'.length)
-      const hers = await pressEnter(b, tail.id)
-      await b.keyboard.type('Ask about bikes')
-      await bothShow(pair, hers.id, 'Ask about bikes')
-      await agree(pair)
-      for (const dir of [pair.wa.dir, pair.wb.dir]) await expect.poll(() => sharedFileOf(dir).match(/^\* /gm)?.length).toBe(6)
-      expect(sharedFileOf(pair.wb.dir)).toContain('Bring the tickets\n')
-    })
+    await withPair(
+      async (pair) => {
+        const { a, b } = pair
+        // Measured beside Enter in Ana's own row, outside the node, three times each.
+        for (let i = 0; i < 3; i++) {
+          await selectIn(a, CAMPING, 'Camping list'.length)
+          await pressEnter(a, CAMPING, false)
+          await a.keyboard.press('Backspace')
+        }
+        const timed = []
+        for (let i = 0; i < 3; i++) {
+          await selectIn(a, PACK, 'Pack Camping list and maps'.length)
+          timed.push(await pressEnter(a, PACK))
+          await a.keyboard.press('Backspace')
+        }
+        await selectIn(a, FERRY, 'Book the ferry'.length)
+        const made = await pressEnter(a, FERRY)
+        for (const enter of [...timed, made]) expect(enter.frames).toBe(enter.focused)
+        await a.keyboard.type('Bring the tickets')
+        await bothShow(pair, made.id, 'Bring the tickets')
+        // In the middle of a row, the words after the caret go to the new row.
+        await selectIn(a, CALL, 'Call the'.length)
+        const tail = await pressEnter(a, CALL)
+        await bothShow(pair, CALL, 'Call the')
+        await bothShow(pair, tail.id, 'harbour office')
+        // Bea's new row, at the end of hers, reaches Ana.
+        await selectIn(b, tail.id, 'harbour office'.length)
+        const hers = await pressEnter(b, tail.id)
+        await b.keyboard.type('Ask about bikes')
+        await bothShow(pair, hers.id, 'Ask about bikes')
+        await agree(pair)
+        for (const dir of [pair.wa.dir, pair.wb.dir]) await expect.poll(() => sharedFileOf(dir).match(/^\* /gm)?.length).toBe(6)
+        expect(sharedFileOf(pair.wb.dir)).toContain('Bring the tickets\n')
+      },
+      { placed: true },
+    )
   })
 
   // #2342: a caret at a row's start went to the other app as held by the row's first letter, and was drawn after it.
@@ -633,24 +653,27 @@ test.describe('a shared node between two apps', () => {
   })
 
   test('Bea quits, Ana types, and Bea opens again with the text in her row and her file', async () => {
-    await withPair(async (pair) => {
-      const { wb } = pair
-      await wb.relaunch(async () => {
-        await typeAt(pair.a, FERRY, 'Book the ferry'.length, ' on Friday')
-        await expect.poll(() => indexed(pair.a, FERRY)).toBe('Book the ferry on Friday')
-      })
-      const opened = Date.now()
-      // The passphrase store keeps her key locked until she opens it.
-      await unlockKey(pair.b)
-      await expect.poll(() => indexed(pair.b, FERRY), { timeout: 60_000 }).toBe('Book the ferry on Friday')
-      console.log(`[shared] Bea's index caught up ${Date.now() - opened} ms after she opened again`)
-      await expect.poll(() => sharedFileOf(wb.dir)).toContain('Book the ferry on Friday\n')
-      await openTrip(pair.b)
-      await expect.poll(() => rowText(pair.b, FERRY)).toBe('Book the ferry on Friday')
-      // And her app still shares: her words reach Ana.
-      await typeAt(pair.b, FERRY, 'Book the ferry on Friday'.length, ' early')
-      await bothShow(pair, FERRY, 'Book the ferry on Friday early')
-    })
+    await withPair(
+      async (pair) => {
+        const { wb } = pair
+        await wb.relaunch(async () => {
+          await typeAt(pair.a, FERRY, 'Book the ferry'.length, ' on Friday')
+          await expect.poll(() => indexed(pair.a, FERRY)).toBe('Book the ferry on Friday')
+        })
+        const opened = Date.now()
+        // The passphrase store keeps her key locked until she opens it.
+        await unlockKey(pair.b)
+        await expect.poll(() => indexed(pair.b, FERRY), { timeout: 60_000 }).toBe('Book the ferry on Friday')
+        console.log(`[shared] Bea's index caught up ${Date.now() - opened} ms after she opened again`)
+        await expect.poll(() => sharedFileOf(wb.dir)).toContain('Book the ferry on Friday\n')
+        await openTrip(pair.b)
+        await expect.poll(() => rowText(pair.b, FERRY)).toBe('Book the ferry on Friday')
+        // And her app still shares: her words reach Ana.
+        await typeAt(pair.b, FERRY, 'Book the ferry on Friday'.length, ' early')
+        await bothShow(pair, FERRY, 'Book the ferry on Friday early')
+      },
+      { placed: true },
+    )
   })
 
   test('while the relay is down Ana’s app shows “not yet sent”, and Bea has the text within 5 s of its return', async () => {
@@ -674,12 +697,15 @@ test.describe('a shared node between two apps', () => {
   })
 
   test('an edit of Bea’s shared file made outside Aleph reaches Ana’s row', async () => {
-    await withPair(async (pair) => {
-      const file = join(pair.wb.dir, 'shared', `${TRIP}.org`)
-      await expect.poll(() => sharedFileOf(pair.wb.dir)).toContain('Call the harbour office\n')
-      writeFileSync(file, readFileSync(file, 'utf8').replace('Call the harbour office\n', 'Call the harbour office twice\n'), 'utf8')
-      await bothShow(pair, CALL, 'Call the harbour office twice')
-      await agree(pair)
-    })
+    await withPair(
+      async (pair) => {
+        const file = join(pair.wb.dir, 'shared', `${TRIP}.org`)
+        await expect.poll(() => sharedFileOf(pair.wb.dir)).toContain('Call the harbour office\n')
+        writeFileSync(file, readFileSync(file, 'utf8').replace('Call the harbour office\n', 'Call the harbour office twice\n'), 'utf8')
+        await bothShow(pair, CALL, 'Call the harbour office twice')
+        await agree(pair)
+      },
+      { placed: true },
+    )
   })
 })
