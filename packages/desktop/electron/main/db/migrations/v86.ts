@@ -7,6 +7,6 @@
 
 import type { Database } from 'better-sqlite3'
 
-export function v85(db: Database): void {
+export function v86(db: Database): void {
   db.exec('CREATE TABLE shared_trash_waiting (node_id TEXT NOT NULL, root_id TEXT NOT NULL, entry TEXT NOT NULL, PRIMARY KEY (node_id, root_id)) WITHOUT ROWID')
 }

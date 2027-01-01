@@ -186,7 +186,7 @@ describe('the rows moved out of a shared node through a rebuild', () => {
   })
 })
 
-// The Trash's entries from a node someone else shared that wait for its rows (#2287, v85): no file holds them.
+// The Trash's entries from a node someone else shared that wait for its rows (#2287, v86): no file holds them.
 describe('the entries of a shared node that wait, through a rebuild', () => {
   const ENTRY = { node_id: 'id-trip', root_id: 'id-pack', entry: '{"taken":{"root":"id-pack","tables":[]},"trash":[]}' }
   const rows = (of: Database) => of.prepare('SELECT * FROM shared_trash_waiting').all()
@@ -206,7 +206,7 @@ describe('the entries of a shared node that wait, through a rebuild', () => {
     }
   })
 
-  it('are none from an index made before them (v85)', () => {
+  it('are none from an index made before them (v86)', () => {
     db.exec('DROP TABLE shared_trash_waiting')
     expect(readLocalState(db)?.theirTrash).toEqual([])
   })

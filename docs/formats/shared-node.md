@@ -997,7 +997,7 @@ The copy of a node that ends takes its ids from the stay the room's row holds. A
 holds the row of a marked node and no document of it therefore makes the copy by itself, with no
 word from the relay.
 
-The index also keeps `shared_trash_waiting` (migration v85; `docs/plans/trashed-shared-row.md`), this
+The index also keeps `shared_trash_waiting` (migration v86; `docs/plans/trashed-shared-row.md`), this
 computer's own and never in the document. While the person hasn't placed a node someone else shared, no
 file holds its rows in their Trash, so a Rebuild Index carries them here until the node's rows are in the
 index again. It is keyed by `node_id` and `root_id`, the row at the Trash's root, and `entry` holds the

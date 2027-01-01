@@ -256,9 +256,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // And again with migration v84 (#2427): `labels_waiting`, the labels that wait for a rename to rest. No load of the
 // files fills it: a rename's typing and the projection's writes do. So it is empty, and a kept index migrated to v84
 // holds what a load builds.
-// And again with migration v85 (#2287): `shared_trash_waiting`, the Trash's entries of a shared node a rebuild carries.
+// And again with migration v86 (#2287): `shared_trash_waiting`, the Trash's entries of a shared node a rebuild carries.
 // A rebuild fills it from the index before it, and no load of the files does. So it is empty, and a kept index migrated
-// to v85 holds what a load builds.
+// to v86 holds what a load builds.
 const RECORDED = { version: 69, digest: '32b6df920a53c243' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
