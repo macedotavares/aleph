@@ -177,7 +177,7 @@ describe('Join a shared node…', () => {
     await show(join)
     await send()
     await land(fake)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
+    expect(currentToast()?.text).toBe('Joined Trip plan from Ana Lima. It’s in Network.')
     expect(jump).toHaveBeenCalledWith(NODE, 'link')
     expect(dialog()).toBeNull()
   })
@@ -188,7 +188,7 @@ describe('Join a shared node…', () => {
     await send()
     fireEvent.click(button('Close'))
     await land(fake)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
+    expect(currentToast()?.text).toBe('Joined Trip plan from Ana Lima. It’s in Network.')
     expect(jump).toHaveBeenCalledWith(NODE, 'link')
   })
 
@@ -204,7 +204,7 @@ describe('Join a shared node…', () => {
     }
     fireEvent.keyDown(linkField(), { key: 'Enter' })
     await wait(20)
-    expect(currentToast()?.text).toBe('Trip plan is on today’s page, shared with Ana Lima')
+    expect(currentToast()?.text).toBe('Joined Trip plan from Ana Lima. It’s in Network.')
   })
 
   it('says nothing of a node that no request of yours brought', async () => {

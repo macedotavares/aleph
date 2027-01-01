@@ -4,7 +4,6 @@ import { RANK } from '../../lib/visible-rows.js'
 import { motion } from 'motion/react'
 import { FORMULA_KIND, isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, takesLookFacts } from '@aleph/shared'
 import { tween } from '../../lib/motion.js'
-import { takeInvitationPaste } from '../../lib/invitation-paste.js'
 import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
 import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
 import { morphOrigin } from '../../lib/hoist-morph.js'
@@ -439,9 +438,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                 // above and inject visible \n into the title.
                 // A title starts its heading, so it keeps no leading spaces
                 // either (`pasteLines`).
-                // An invitation link opens the join and lands nowhere (#2303).
                 const text = e.clipboardData.getData('text/plain')
-                if (text == null || takeInvitationPaste(e)) return
+                if (text == null) return
                 e.preventDefault()
                 const el = e.currentTarget
                 const before = el.textContent.slice(0, getCursorOffset(el))

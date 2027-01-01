@@ -43,7 +43,6 @@ import { sharedBulletMarks, sharedRowMarks } from './outline-item/SharedMarks.js
 import { useWritingMode } from '../contexts/WritingModeContext.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { samePlaces } from '../lib/keep-rows.js'
-import { takeInvitationPaste } from '../lib/invitation-paste.js'
 import { useRowShape } from './outline-item/useRowShape'
 import { useRowStructure } from './outline-item/useRowStructure'
 import { useRowEnter } from './outline-item/useRowEnter'
@@ -683,9 +682,9 @@ function OutlineItemRow(props: OutlineItemProps) {
                   onPaste={(e) => {
                     // A link pasted amid the text opens its card (above).
                     pastedAt.current = now()
-                    // An invitation link opens the join and lands nowhere (#2303), in code too;
-                    // files land as attachments on every surface; a gesture's own paste (a value cell's) takes the rest.
-                    if (takeInvitationPaste(e) || handleFilePaste(e)) return
+                    // Files land as attachments on every surface; a gesture's
+                    // own paste (a value cell's single line) takes the rest.
+                    if (handleFilePaste(e)) return
                     ;(rowGestures?.onPaste ?? handlePaste)(e)
                   }}
                   // Seed the editable's DOM during render so text + pills paint

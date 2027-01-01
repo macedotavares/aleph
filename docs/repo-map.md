@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1334, most imported first.
+Showing 50 of 1338, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 302 files
 - `now` (function) packages/shared/src/clock.ts, 138 files
@@ -219,11 +219,11 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2652, most imported first.
+Showing 60 of 2655, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 202 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 195 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 69 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files

@@ -47,6 +47,7 @@ function JoinBody({ join, passphrase, onPassphrase, onSend, error }: JoinBodyPro
         {join.needsName && <SharingField label={NAME_LABEL} value={join.draft} onChange={join.setDraft} onEnter={onSend} autoFocus />}
         <SharingField
           label="Invitation link"
+          takesInvitation
           placeholder={LINK_PLACEHOLDER}
           value={join.link}
           onChange={join.setLink}
