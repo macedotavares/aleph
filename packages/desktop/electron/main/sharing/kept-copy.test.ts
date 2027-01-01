@@ -449,6 +449,8 @@ describe('a relay that lies to Bea', () => {
     const { a, b } = await trio(scene)
     const seed = live(a).keys.node ?? new Uint8Array(32)
     const node = live(b)
+    b.window(TRIP).type(FERRY, 0, 'By Bea ')
+    await until('the relay holds what Bea wrote', () => node.state.sent !== undefined)
     // The log is heard again from a line that just came up: the relay has not said `caught-up` on it. Bea's real line is
     // cut first, so that nothing the relay says on it falls between the documents this test hands her node.
     b.offline()
@@ -477,7 +479,7 @@ describe('a relay that lies to Bea', () => {
     })
     const accept = makeMemberAccept({ room: node.room, grant: seq + 2, at: AT + 1_800_000 }, beaDesktop.seed, beaDesktop.proof)
     node.hear({ type: 'control', room: node.room, n: n + 3, mark: MARK, records: 0, control: accept })
-    node.hear({ type: 'caught-up', room: node.room, control: { n: n + 3, mark: MARK }, record: { n: 0, mark: null } })
+    node.hear({ type: 'caught-up', room: node.room, control: { n: n + 3, mark: MARK }, record: node.state.sent ?? { n: 0, mark: null } })
     await node.idle()
     await new Promise((done) => setTimeout(done, 50))
     expect(b.service.peek(TRIP)).toBe(node)
