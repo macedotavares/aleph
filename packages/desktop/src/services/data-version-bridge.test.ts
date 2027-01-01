@@ -39,6 +39,16 @@ describe('data-version-bridge', () => {
     expect(spy.bump).toHaveBeenCalledWith(undefined)
   })
 
+  it('forwards how the rows land, and what runs once the lists are notified', () => {
+    const spy = spyBridge()
+    setBumpBridge(spy)
+    const after = () => {}
+
+    bridgeBump(undefined, after, { swapped: [['p-old', 'p-new']], still: ['new'] })
+
+    expect(spy.bump).toHaveBeenCalledWith(undefined, after, { swapped: [['p-old', 'p-new']], still: ['new'] })
+  })
+
   it('notifies without landing', () => {
     const spy = spyBridge()
     setBumpBridge(spy)

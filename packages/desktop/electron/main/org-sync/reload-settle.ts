@@ -29,8 +29,8 @@ import {
   type LoadOptions,
   type TreeLookups,
 } from './load.js'
+import { settleSharedAtLoad } from './private-lines.js'
 import { type ReadScope, NeedFiles, type Read } from './reload-types.js'
-import { fillSharedBlocks } from './shared-blocks.js'
 
 /**
  * What a step holds of a long pass (EA15b part 4b): a slice is as long as its
@@ -146,9 +146,9 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   ensureTagColors(db)
   yield
 
-  // 3c: the blocks the shared nodes' files hold, as the headings written left them (./shared-blocks.ts): pass 4
+  // 3c: the blocks the shared nodes' files hold, as the headings written left them (./private-lines.ts): pass 4
   // copies no Template row into one, and pass 5 makes no node for a link one of them holds.
-  fillSharedBlocks(db)
+  settleSharedAtLoad(db)
 
   // 4. The broadcast: a tag whose Template changed reaches every block it
   // reaches; any other tag, the blocks read anew that carry it, and the
@@ -293,7 +293,7 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
 
   seedIfNeeded(db)
   // 17: the shared nodes' blocks again, as the passes left the places.
-  fillSharedBlocks(db)
+  settleSharedAtLoad(db)
 }
 
 /** A block and every block placed under it, at any depth. */

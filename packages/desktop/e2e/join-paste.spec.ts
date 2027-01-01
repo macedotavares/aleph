@@ -181,6 +181,26 @@ test('an invitation link pasted into quick capture opens Join in the main window
   }
 })
 
+test('an invitation link typed into quick capture stays out of the draft’s file, and the words beside it are kept (#2430)', async () => {
+  const ws = await launchWith(TREE, { env: SHARING })
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    const capture = await captureHolding(ws, `Call Ana ${LINK} about the plot`)
+    await expect(captureRow(capture)).toContainText('about the plot')
+    const draft = () =>
+      everyFile(ws.dir)
+        .filter((path) => path.endsWith('capture-draft.json'))
+        .map((path) => readFileSync(path, 'utf8'))
+        .join('')
+    await expect.poll(draft).toMatch(/Call Ana +about the plot/)
+    expect(holdingTheLink(ws.dir)).toEqual([])
+    // The row on screen is the person's: it keeps what they typed.
+    await expect(captureRow(capture)).toContainText('join?')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('pasted into quick capture with no main window open, the link opens one that shows Join (#2414)', async () => {
   test.setTimeout(90_000)
   const ws = await launchWith(TREE, { env: SHARING })

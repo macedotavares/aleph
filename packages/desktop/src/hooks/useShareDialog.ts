@@ -61,6 +61,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
 import { useLasting } from './useLasting.js'
+import { useNodesInside, type NodesInside } from './useNodesInside.js'
 import { usePublishedView } from './usePublished.js'
 import { useSharePerson, type SharePerson } from './useSharePerson.js'
 import { useShareRoles, type PersonRole, type ShareRoles } from './useShareRoles.js'
@@ -135,6 +136,8 @@ export interface ShareWindow {
   shareAll: () => void
   /** Why the last press didn't share with all of them. */
   failure: string | null
+  /** The nodes inside that the people here don't have, and the choice to share them too. */
+  inside: NodesInside
   /** The field that names someone by their handle; null for someone who can't share the node. */
   add: SharePerson | null
   /** The field waits, for what `line` says. */
@@ -367,7 +370,17 @@ function useNaming(
   const typing = add.typed.trim() !== ''
   // A node that is shared already takes a person while the relay is away: their grant waits with everything else.
   const addDisabled = stopped || unnamed || sharing || (node === null && down)
-  const some = picked.length + changed.length > 0
+  const others = node?.members.filter(({ person }) => person !== node.you) ?? []
+  const inside = useNodesInside(
+    nodeId,
+    owner
+      ? [
+          ...others.map(({ person, name, handle }) => ({ person, name: name ?? NO_NAME, reachable: handle !== undefined, role: roles.roleOf(person) })),
+          ...picked.map(({ person, role }) => ({ person: person.person, name: personName(person), reachable: true, role })),
+        ]
+      : [],
+  )
+  const some = picked.length + changed.length > 0 || inside.on
   const canShare = some && !typing && !addDisabled
   /** Someone's line goes from the list, or holds what the window shows: nothing of theirs waits any more. */
   const settle = (person: string) => {
@@ -382,8 +395,11 @@ function useNaming(
     const words =
       picked.length > 0
         ? sharedWith(picked.map(({ person }) => personName(person)))
-        : rolesChanged(changed.map(({ person, role }) => ({ role, name: node?.members.find((member) => member.person === person)?.name ?? NO_NAME })))
+        : changed.length === 0
+          ? inside.done
+          : rolesChanged(changed.map(({ person, role }) => ({ role, name: node?.members.find((member) => member.person === person)?.name ?? NO_NAME })))
     void shareWithEach(nodeId, { named: picked.map(({ person, role }) => ({ person: person.person, role })), changed }, newName, settle)
+      .then((why) => why ?? inside.share())
       .catch(() => networkFailure('failed'))
       .then((why) => {
         setSharing(false)
@@ -407,6 +423,7 @@ function useNaming(
     sharing,
     shareAll,
     failure,
+    inside,
   }
 }
 

@@ -283,7 +283,13 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     !decoration.belowSlots.includes('children') || isSearchKind || (readsChildren && !childrenLoading)
       ? children.length
       : (rowFacts?.children ?? children.length) + drawnHere
-  const hasChildren = childCount > 0
+  // The private nodes its list in a shared node keeps a place for, which
+  // `childCount` leaves out: it opens on them as on any row under it.
+  const privateCount =
+    !decoration.belowSlots.includes('children') || isSearchKind
+      ? 0
+      : ((readsChildren && !childrenLoading ? childrenHeld.privates?.length : rowFacts?.privates) ?? 0)
+  const hasChildren = childCount + privateCount > 0
   // A tag's `Fields` lists the fields it inherits first (T7), so it has
   // something under it even with no bindings of its own.
   const { value: inheritedFields, loaded: inheritedLoaded } = useInheritedTagFieldsLoaded(item.block.kind === FIELDS_KIND ? (tagContext ?? null) : null)
@@ -355,7 +361,8 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // list changing. The `hadChildrenRef` gate avoids firing on initial mount
   // when `children` is briefly `[]` during the first fetch.
   useEffect(() => {
-    if (childCount > 0) {
+    // A private node under it is something it holds still.
+    if (hasChildren) {
       hadChildrenRef.current = true
       return
     }
@@ -388,7 +395,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     return () => {
       cancelled = true
     }
-  }, [childCount, item.block.id, item.block.content, rowKey, parentBlockId, isSearchKind, bump])
+  }, [hasChildren, item.block.id, item.block.content, rowKey, parentBlockId, isSearchKind, bump])
 
   // A row with a content cell is that cell, whatever its block's role: a
   // Date value's own block takes the calendar's read-only render where it

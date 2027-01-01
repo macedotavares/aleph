@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { present, type BlockWithPlacement, type ListWindow } from '@aleph/shared'
-import { firstRunOf, fitEdit, heldOf, heldWhole, indexOf, isWhole, keepWithin, letGoAfter, letGoAt, missing, readsFor, readsOf, rowAt, runAt, withWindows, type HeldList, type LetGo } from './held-list.js'
+import { firstRunOf, fitEdit, heldFrom, heldOf, heldWhole, indexOf, isWhole, keepWithin, letGoAfter, letGoAt, missing, readsFor, readsOf, rowAt, runAt, sameHeld, withWindows, type HeldList, type LetGo } from './held-list.js'
 
 function row(n: number): BlockWithPlacement {
   return {
@@ -179,5 +179,41 @@ describe('the rows a list let go', () => {
     expect(letGoAfter(middle, gone, { ...heldOf(win(700, 50, 1_000)) })).toEqual([])
     expect(letGoAfter(middle, gone, heldWhole(rows(0, 9)))).toEqual([])
     expect(letGoAfter(middle, gone, middle)).toBe(gone)
+  })
+})
+
+describe('the private places a list holds beside its rows', () => {
+  /** The private place right after row `n`. */
+  const after = (n: number) => ({ id: `x${n}`, position: `a${String(n).padStart(4, '0')}V` })
+  const winWith = (start: number, count: number, length: number, ...at: number[]): ListWindow => ({ ...win(start, count, length), privates: at.map(after) })
+  const ids = (h: HeldList | null) => (h?.privates ?? []).map((p) => p.id)
+
+  it('come with each window, and join those of the windows read before', () => {
+    const h = withWindows(heldOf(winWith(0, 100, 1_000, 5, 99)), [winWith(100, 100, 1_000, 150)])
+    expect(ids(h)).toEqual(['x5', 'x99', 'x150'])
+    // The list changed since: what was held is gone, and its private places with it.
+    expect(ids(withWindows(h, [winWith(0, 100, 1_001, 7)]))).toEqual(['x7'])
+    expect(ids(heldFrom([winWith(0, 2, 10, 1), winWith(8, 2, 10, 9)], [2])[0] ?? null)).toEqual(['x1', 'x9'])
+  })
+
+  it('go with the row they follow when it is let go', () => {
+    const h = heldOf(winWith(0, 100, 1_000, 5, 40, 99))
+    expect(ids(keepWithin(h, [[30, 60]]))).toEqual(['x40'])
+    expect(keepWithin(h, [[10, 20]])).not.toHaveProperty('privates')
+    expect(ids(keepWithin(h, [[0, 999]]))).toEqual(['x5', 'x40', 'x99'])
+  })
+
+  it('stay through an edit made at the key, in a list held whole or in part', () => {
+    const whole = heldWhole(rows(0, 9), [after(3)])
+    expect(ids(fitEdit(whole, rows(0, 8)))).toEqual(['x3'])
+    const part = heldOf(winWith(0, 10, 100, 3))
+    expect(ids(fitEdit(part, rows(1, 9)))).toEqual(['x3'])
+  })
+
+  it('tell a list read back from the one held', () => {
+    const list = rows(0, 9)
+    expect(sameHeld(heldWhole(list, [after(3)]), heldWhole(list, [after(3)]))).toBe(true)
+    expect(sameHeld(heldWhole(list, [after(3)]), heldWhole(list, [after(4)]))).toBe(false)
+    expect(sameHeld(heldWhole(list, [after(3)]), heldWhole(list))).toBe(false)
   })
 })

@@ -30,16 +30,17 @@ afterEach(() => {
 })
 
 interface TestWindow {
-  webContents: { isLoading: () => boolean; send: (channel: string, ...args: unknown[]) => void }
+  webContents: { isLoading: () => boolean; isLoadingMainFrame: () => boolean; send: (channel: string, ...args: unknown[]) => void }
 }
 
-/** A host with one window, or none, and what the window was sent. */
-function host(options: { window?: 'ready' | 'loading' | 'none'; joins?: boolean } = {}) {
+/** A host with one window, or none, and what the window was sent. `embed`: the page is up, and a frame inside it is loading. */
+function host(options: { window?: 'ready' | 'loading' | 'embed' | 'none'; joins?: boolean } = {}) {
   const sent: Array<[string, unknown]> = []
   const revealed: TestWindow[] = []
   const win: TestWindow = {
     webContents: {
-      isLoading: () => options.window === 'loading',
+      isLoading: () => options.window === 'loading' || options.window === 'embed',
+      isLoadingMainFrame: () => options.window === 'loading',
       send: (channel, value) => {
         sent.push([channel, value])
       },
@@ -146,6 +147,17 @@ describe('a link from the OS', () => {
       expect(takeOpenUrl()).toBe(INVITATION)
       expect(takeOpenUrl()).toBeNull()
     }
+  })
+
+  it('opens at once while a web embed on the page is still loading, and nothing is kept (#2429)', () => {
+    const { made, sent } = host({ window: 'embed' })
+    openUrl(INVITATION, made)
+    openUrl(`aleph://id/${BLOCK}`, made)
+    expect(sent).toEqual([
+      ['sharing:join-link', INVITATION],
+      ['aleph:open-block', BLOCK],
+    ])
+    expect(takeOpenUrl()).toBeNull()
   })
 
   it('anything else is dropped: another scheme, a link out of its form, an invitation with a part missing', () => {

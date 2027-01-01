@@ -1149,12 +1149,3 @@ export interface TrashEntry {
   /** A value's entry: the row and the field it came from (`trash.value_from`); null for any other. */
   from: TrashFrom | null
 }
-
-/**
- * What a restore did. A tag, or a tag's Fields or Template, restored beside
- * a live one joins it (EA13d; backlog #155): `joinedInto` names that one,
- * and the restored block is gone, so the restore leaves no step for an undo.
- */
-export interface RestoredBlock {
-  joinedInto: string | null
-}

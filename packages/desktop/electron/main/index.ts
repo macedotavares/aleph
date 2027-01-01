@@ -383,7 +383,7 @@ const tellWindowsReloaded: ReloadListener = (reload) => {
 const tellWindowsLeftOut: LeftOutListener = (files) => {
   let told = false
   for (const win of BrowserWindow.getAllWindows()) {
-    if (win.webContents.isLoading()) continue
+    if (win.webContents.isLoadingMainFrame()) continue
     win.webContents.send(WORKSPACE_LEFT_OUT_CHANNEL, files)
     told = true
   }
@@ -397,7 +397,7 @@ const tellWindowsLeftOut: LeftOutListener = (files) => {
 const tellWindowsUnread: UnreadListener = (files) => {
   let told = false
   for (const win of BrowserWindow.getAllWindows()) {
-    if (win.webContents.isLoading()) continue
+    if (win.webContents.isLoadingMainFrame()) continue
     win.webContents.send(WORKSPACE_UNREAD_CHANNEL, files)
     told = true
   }

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
+import type { BlockWithPlacement, PrivateRowPlace } from '@aleph/shared'
 import { ROW_WANTED_EVENT, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { indexed, indexOf, letGoAfter, letGoAt, NO_HELD, rowAt, type HeldList, type LetGo } from '../lib/held-list.js'
 import { entryRowFacts } from '../lib/row-facts.js'
 import { HOLD_PAST_VIEW, READ_PAST_VIEW, WINDOW_FROM } from '../lib/row-window.js'
-import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
+import { entryRowKeys, viewEntries, type ViewEntry } from '../lib/view-rows.js'
 import { useWholeForPrint } from '../lib/print-page.js'
 import { RANK, type RowFacts } from '../lib/visible-rows.js'
 import type { useBlock } from './useBlock.js'
@@ -19,6 +19,8 @@ const WANTED_AGAIN_MS = 300
 
 interface HeldArgs {
   items: BlockWithPlacement[]
+  /** The private nodes the page's list draws among them; none where its layout draws none. */
+  privates: readonly PrivateRowPlace[] | undefined
   hoistedBlockId: string
   hoistStack: string[]
   hoistedBlock: ReturnType<typeof useBlock>['block']
@@ -59,17 +61,36 @@ function useLookups(held: HeldList) {
   )
 }
 
+/** The key a window of a whole list keeps an entry by. */
+function windowKeyOf(entry: ViewEntry): string {
+  if (entry.kind === 'row') return entry.item.placement.id
+  return entry.kind === 'group' ? `group:${entry.group.key}` : `${entry.kind}:${entry.id}`
+}
+
 /**
  * A page's list through its window (docs/plans/split-outliner.md, seam 10;
  * EA10, VZ1): its entries in the view's order, the rows the visible-rows
  * model holds, and for a long list held in part, the rows the scroll reaches
  * and a wanted row's read.
  */
-export function useHeldWindow({ items, hoistedBlockId, hoistStack, hoistedBlock, partial, isTagPage, showAddRow, held, want, readAround, heldRef }: HeldArgs) {
+export function useHeldWindow({
+  items,
+  privates,
+  hoistedBlockId,
+  hoistStack,
+  hoistedBlock,
+  partial,
+  isTagPage,
+  showAddRow,
+  held,
+  want,
+  readAround,
+  heldRef,
+}: HeldArgs) {
   const ctx = useOutlinerContext()
   // The page's rows in the view's order, for the visible-rows model
   // (`lib/visible-rows.ts`); an empty outline's add row is a stop after them.
-  const entries = useMemo(() => viewEntries(items), [items])
+  const entries = useMemo(() => viewEntries(items, privates), [items, privates])
   // A long page renders its top level through a window (VZ1, stage 3,
   // `RowWindow`): the same entries, the rows around the view mounted. A
   // tag page interleaves its add rows with its entries, and holds a few.
@@ -100,7 +121,7 @@ export function useHeldWindow({ items, hoistedBlockId, hoistStack, hoistedBlock,
   useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId), entryFacts, fillAll)
   const addStopKey = `stop:add:${hoistedBlockId}`
   useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
-  const windowKeys = useMemo(() => entries.map((e) => (e.kind === 'row' ? e.item.placement.id : `group:${e.group.key}`)), [entries])
+  const windowKeys = useMemo(() => entries.map(windowKeyOf), [entries])
   const windowBlockIds = useMemo(() => entries.map((e) => (e.kind === 'row' ? e.item.block.id : null)), [entries])
   const lookups = useLookups(held)
   // The rows the scroll reaches are read, a margin past the view, and those

@@ -12,6 +12,7 @@ import { WorkspaceDocument } from '../document/document.js'
 import type { BaseManifest } from '../document/folder.js'
 import { runRejoinImport } from '../document/rejoin.js'
 import type { TakeImportJob } from '../document/take-import.js'
+import { takenOutTrash } from '../db/shared-rows.js'
 import { roomsTaken } from '../sharing/manifest.js'
 import { settingsTaken } from '../workspace-settings.js'
 import { type SessionOpen, DOCUMENT_BACKLOG } from './context.js'
@@ -63,14 +64,17 @@ export function installDevices(s: SessionOpen): void {
   /**
    * Who hears of the settings a take brought (EA13c): the windows, with the numbers among them where the take ran in
    * one pass (FX2), and the sharing service, of a shared node's stays (docs/plans/accepted-stay.md, R4), whose room it
-   * follows.
+   * follows, and of the rows the person moved out of a shared node, whose old rows it takes out of the Trash
+   * (docs/plans/moved-out-row.md, 6.6): when the take brings the marks, and when it brings a Trash entry a mark names,
+   * which another computer of theirs made before it heard of the move.
    */
   const tablesTaken = (tables: readonly string[], numbers: boolean): void => {
     if (tables.includes('workspace_settings')) {
       settingsTaken(s.folder)
       if (numbers) s.numbersMayHaveChanged()
     }
-    if (tables.includes('shared_stays') || tables.includes('shared_stays_ended')) roomsTaken(s.folder)
+    const rooms = ['shared_stays', 'shared_stays_ended', 'shared_taken_out'].some((table) => tables.includes(table))
+    if (rooms || (tables.includes('trash') && takenOutTrash(s.db).length > 0)) roomsTaken(s.folder)
   }
 
   /**

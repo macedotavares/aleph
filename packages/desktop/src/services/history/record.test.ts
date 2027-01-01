@@ -118,6 +118,21 @@ describe('a move', () => {
       removed,
     })
   })
+
+  // A row that left a shared node took ids of its own (docs/plans/moved-out-row.md): the step keeps the take-out for
+  // its undo, and a wrapper the move left empty, which the take-out's answer names, is turned back with it.
+  it('that took its row out of a shared node keeps the take-out in its step, and the turn of a wrapper it emptied', async () => {
+    const unwrapped = { placementId: 'pw', wrapperId: 'w', canonicalId: 'node', newPlacementId: 'pn', removed: null }
+    const takenOut = { node: 'trip', root: ['b', 'b2'], place: ['p', 'p2'], blocks: [['b', 'b2']], places: [['p', 'p2']], others: [], unwrapped }
+    method('movePlacement', { id: 'p2', blockId: 'b2', parentId: 'two', position: 'a1', takenOut })
+    const recorded = vi.spyOn(historyStore, 'record').mockImplementation(() => {})
+    await recordMovePlacement('p', 'w', 'a0', 'two', 'a1')
+    const commands = recorded.mock.calls[0]?.[1] ?? []
+    expect(commands.map((c) => c.kind)).toEqual(['movePlacement', 'convertToClone'])
+    expect(commands[0]).toMatchObject({ placementId: 'p', takenOut })
+    // The rows on screen take the new ids.
+    expect(mocks.bump).toHaveBeenCalled()
+  })
 })
 
 describe('a tick', () => {

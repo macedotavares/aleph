@@ -12,10 +12,58 @@
 // it lands named.
 
 import type { BlockWithPlacement, ChangeSet, OutlineOp } from '@aleph/shared'
-import type { EditLanding } from '../contexts/DataVersion.js'
+import type { SwappedPlacement } from '../lib/row-presence.js'
+import type { HeldAt } from './held-rows.js'
 import { tellTrashChange } from './trash-changes.js'
 
-type BumpFn = (topics?: string[]) => void
+// What a bump and an edit made at the key say of how they land. They live
+// here, beside the calls that carry them, so a service that lands rows
+// imports nothing of the provider's.
+
+/**
+ * `afterNotify` runs right after the topics are notified, before React paints
+ * what they changed: undo writes a row's text into its editor there, in the
+ * frame its lists land.
+ *
+ * `travel: false` says the bump moves no rows (typing's autosave refreshing
+ * its list), so it doesn't let them travel. A refresh of everything always
+ * does.
+ *
+ * `still` names blocks whose new rows arrive without a fade, since their
+ * text was on screen already: a split's tail (`lib/row-presence.ts`).
+ */
+export interface BumpOptions {
+  travel?: boolean
+  still?: string[]
+  /** Placements replaced in their slot, `[from, to]`: one row to the user (`lib/row-presence.ts`). */
+  swapped?: SwappedPlacement[]
+}
+
+/** How an edit made at the key lands (`landEdit`). */
+export interface EditLanding {
+  keep?: readonly string[]
+  still?: readonly string[]
+  swapped?: readonly SwappedPlacement[]
+  /**
+   * The caret's row as its editor holds it: typing whose save is on its way
+   * (`closeTypingRun` sent it before the edit). A row the edit remounts
+   * shows it, where the list's copy holds the text from before.
+   */
+  live?: { blockId: string; content: string }
+  /** The rows the edit makes, by placement, as the main process will read them back. */
+  made?: ReadonlyMap<string, BlockWithPlacement>
+  /**
+   * Lists as the main process read them ahead with the edit made (a list a
+   * view orders, `viewAhead`): landed as they are, the ranks and groups its
+   * view gives them with them.
+   */
+  overrides?: ReadonlyMap<string, readonly BlockWithPlacement[]>
+  /** The rows it makes stay beside a row of a list, by the list's key, whatever its view says of them (#2153). */
+  hold?: readonly HeldAt[]
+}
+
+/** As the provider's `bump`: `afterNotify` runs once the lists are notified, before React paints them. */
+type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 
 /** What the provider lands from outside React. */
 export interface LandingBridge {
@@ -40,9 +88,12 @@ export function setBumpBridge(next: LandingBridge | null): void {
   bridge = next
 }
 
-/** An edit is done: land what its writes changed, with `topics`. */
-export function bridgeBump(topics?: string[]): void {
-  bridge?.bump(topics)
+/**
+ * An edit is done: land what its writes changed, with `topics`. `options` say how the rows land: placements swapped
+ * in their slot are one row to the user (a take-out's new ids, `taken-out-rows.ts`).
+ */
+export function bridgeBump(topics?: string[], ...how: [afterNotify?: () => void, options?: BumpOptions]): void {
+  bridge?.bump(topics, ...how)
 }
 
 /** Notify topics without landing anything. */

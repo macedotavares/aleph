@@ -159,6 +159,33 @@ describe('the shared nodes’ stays through a rebuild', () => {
   })
 })
 
+// The rows the person moved out of a shared node (docs/plans/moved-out-row.md, step 2): the workspace's document keeps them,
+// and a rebuild carries them as it carries the stays.
+describe('the rows moved out of a shared node through a rebuild', () => {
+  const ROW = { node_id: 'id-trip', block_id: 'id-ferry', taken_at: 1_800_000_000_000 }
+  const rows = (of: Database) => of.prepare('SELECT * FROM shared_taken_out').all()
+
+  it('are read from the old index, written into the one built and carried into the one swapped in', () => {
+    db.prepare('INSERT INTO shared_taken_out (node_id, block_id, taken_at) VALUES (@node_id, @block_id, @taken_at)').run(ROW)
+    expect(readLocalState(db)?.takenOut).toEqual([ROW])
+    buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, takenOut: [ROW] })
+    const built = openDatabase(root, 'built.db')
+    try {
+      expect(rows(built)).toEqual([ROW])
+      built.exec('DELETE FROM shared_taken_out')
+      carryLocalState(built, db)
+      expect(rows(built)).toEqual([ROW])
+    } finally {
+      built.close()
+    }
+  })
+
+  it('are none from an index made before them (v82)', () => {
+    db.exec('DROP TABLE shared_taken_out')
+    expect(readLocalState(db)?.takenOut).toEqual([])
+  })
+})
+
 describe('what a rebuild names for the shared record (#2031)', () => {
   it('readLocalState names the blocks the index holds and whether it held an edit the files lack', () => {
     block(db, 'id-home')

@@ -247,7 +247,13 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // stays a person holds of each shared node and those that ended. No load of the files fills them: a share, a join, an
 // ending and a take of the workspace's document do. The corpus holds no shared node, so both are empty, and a kept
 // index migrated to v81 holds what a load builds.
-const RECORDED = { version: 69, digest: '156480354be68e2b' }
+// And again with migration v82 (docs/plans/moved-out-row.md, step 2): `shared_taken_out`, the rows a person moved out
+// of a shared node. No load of the files fills it. The corpus holds no shared node, so it is empty, and a kept index
+// migrated to v82 holds what a load builds.
+// And again with migration v83 (docs/plans/private-rows.md, step 2): `private_places`, a shared node's places for nodes
+// this person doesn't have. The corpus holds no shared node, so it is empty, and a kept index migrated to v83 holds
+// what a load builds.
+const RECORDED = { version: 69, digest: '1e863b5094267f90' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

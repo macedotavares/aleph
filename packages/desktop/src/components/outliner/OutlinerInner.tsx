@@ -14,10 +14,12 @@ import { RANK } from '../../lib/visible-rows.js'
 import { useHeldWindow } from '../../hooks/useHeldWindow.js'
 import { usePageAdd } from '../../hooks/usePageAdd.js'
 import { usePageRows } from '../../hooks/usePageRows.js'
-import { runAt } from '../../lib/held-list.js'
+import { runAt, type HeldList } from '../../lib/held-list.js'
 import { resultLayoutScope } from '../../lib/row-layout-group.js'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import type { ViewEntry } from '../../lib/view-rows.js'
+import { privatesAfter, type PrivatesAfter } from '../../lib/private-rows.js'
+import { PrivateRow, PrivateRows } from '../outline-item/PrivateRow.js'
 import { AddBlockRow } from '../AddBlockRow.js'
 import { EmptyState } from '../EmptyState.js'
 import { GroupHead } from '../GroupHead.js'
@@ -50,6 +52,12 @@ function ResultLayout({ resultKey, children }: { resultKey: string; children: Re
   const scope = useMemo(() => resultLayoutScope(outer, resultKey), [outer, resultKey])
   return <LayoutGroupContext.Provider value={scope}>{children}</LayoutGroupContext.Provider>
 }
+
+/** The private nodes the page's list draws: none under a search's results, nor as tabs or cards. */
+const privatesDrawn = (held: HeldList, layout: ListLayout | null, isSearch: boolean) => (layout === null && !isSearch ? held.privates : undefined)
+
+/** The private nodes ahead of a list's every row, which its first row brings. */
+const aheadOf = (beside: PrivatesAfter, index: number) => (index === 0 ? beside.get(null) : undefined)
 
 function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar }: OutlinerInnerProps) {
   const orphansOnly = useOrphansOnly(hoistedBlockId)
@@ -97,8 +105,11 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   const { layout: pageLayout, chosen, tabs } = useNodeTabs(hoistedBlock, hoistedBlockId, items, !isSearchKind && showAddRow)
   const tabbed = tabs !== null
   const drawnItems = useMemo(() => (tabbed ? (chosen === null ? [] : [chosen]) : items), [tabbed, chosen, items])
+  // The private nodes its list keeps a place for in a shared node (docs/plans/private-rows.md): tabs and cards draw none.
+  const privates = privatesDrawn(held, pageLayout, isSearchKind)
   const { entries, windowed, addStopKey, windowKeys, windowBlockIds, lookups, onShown } = useHeldWindow({
     items: drawnItems,
+    privates,
     hoistedBlockId,
     hoistStack,
     hoistedBlock,
@@ -126,6 +137,9 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     drawnAbove.length,
   )
   const { counts: pageCounts, of: numberOf } = useListNumbers(pageNumbers)
+
+  const beside = useMemo(() => privatesAfter(held.rows, privates ?? []), [held, privates])
+  const besideRow = { parentId: hoistedBlockId, ancestorIds: hoistStack }
 
   // After every hook: a list still loading shows nothing yet.
   if (loading && items.length === 0) return null
@@ -167,10 +181,12 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       row.view === undefined || row.view.headed === true ? (row.view === undefined ? undefined : null) : (run.rows[index - run.start - 1] ?? undefined)
     return (
       <Fragment key={row.block.id}>
+        <PrivateRows places={aheadOf(beside, index)} {...besideRow} />
         {row.view?.headed === true && row.view.group !== null && (
           <GroupHead group={row.view.group} parentBlockId={hoistedBlockId} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
         )}
         {renderRow(row, index - run.start, shownAbove, run.rows)}
+        <PrivateRows places={beside.get(row.placement.id)} {...besideRow} />
       </Fragment>
     )
   }
@@ -186,6 +202,8 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         ancestorIds={[...hoistStack, hoistedBlockId]}
         onHoist={onHoist}
       />
+    ) : entry.kind !== 'row' ? (
+      <PrivateRow key={`${entry.kind}:${entry.id}`} entry={entry} {...besideRow} />
     ) : isDrawnTemplate(entry.item.block.id) ? (
       // A tag's Template drawn from no block reads read-only, and is no row
       // to select: only its + row acts (docs/plans/tag-page-config-only.md).
