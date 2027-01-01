@@ -19,7 +19,7 @@ import {
   statementProblems,
   tombstoneProblems,
 } from '../instance-format.js'
-import { BLOCK_PART_CHARS, profileNameProblems, signedBlockProblems, signedProfileProblems } from '../published-format.js'
+import { BLOCK_PART_CHARS, profileNameProblems, signedBlockProblems, signedProfileProblems, TAG_COLOR } from '../published-format.js'
 import { HEX_64, ID, SIGNATURE, WORD } from '../signed-shape.js'
 import { STAMP } from '../stamp.js'
 import type { PrimitiveType } from '../types/block.js'
@@ -74,6 +74,7 @@ import {
   type ProfileBody,
   type PublishedBlock,
   type PublishedProperty,
+  type PublishedTagColor,
   type PublishedValue,
   type PublishGrant,
   type SignedBlock,
@@ -162,6 +163,7 @@ export const publishedProperty = describes<PublishedProperty>()(
     values: z.array(publishedValue).min(1),
   }),
 )
+export const publishedTagColor = describes<PublishedTagColor>()(z.looseObject({ name: z.string().min(1), color: z.string().regex(TAG_COLOR) }))
 export const publishedBlock = describes<PublishedBlock>()(
   z.looseObject({
     v: version,
@@ -169,6 +171,7 @@ export const publishedBlock = describes<PublishedBlock>()(
     author: publicKey,
     content: z.string(),
     kind: word.exactOptional(),
+    calendar: word.exactOptional(),
     children: z.array(blockId).min(1).exactOptional(),
     properties: z.array(publishedProperty).min(1).exactOptional(),
     // The most a part holds is counted in code points, and `.max` counts UTF-16 units, so the
@@ -178,6 +181,7 @@ export const publishedBlock = describes<PublishedBlock>()(
     note: z.string().min(1).exactOptional(),
     task: z.enum(['todo', 'done']).exactOptional(),
     tags: z.array(z.string().min(1)).min(1).exactOptional(),
+    tag_colors: z.array(publishedTagColor).min(1).exactOptional(),
     icon: z.string().min(1).exactOptional(),
     code_header: z.string().min(1).exactOptional(),
     created_at: time,
@@ -413,7 +417,8 @@ const BEYOND =
 const BEYOND_PARTS =
   `A note holds at most ${BLOCK_PART_CHARS.note.toLocaleString('en')} characters, a tag ${BLOCK_PART_CHARS.tags}, ` +
   `an icon ${BLOCK_PART_CHARS.icon} and a code header ${BLOCK_PART_CHARS.code_header}, each counted in Unicode code points. ` +
-  'A note and a code header hold no line break, and an icon holds no white space.'
+  'A note and a code header hold no line break, and an icon holds no white space. ' +
+  "Each entry of tag_colors names one of the block's tags, and no tag is named twice."
 
 const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [statement, 'Statement', "A claim by a person's key about another key, signed by the person's key."],
@@ -423,6 +428,7 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [signerProof, 'SignerProof', "What a signer attaches to what it signed: its key and the person's statement about that key."],
   [publishedValue, 'PublishedValue', 'One value of a published field.'],
   [publishedProperty, 'PublishedProperty', 'One field of a published block that holds values, by the name its author sees.'],
+  [publishedTagColor, 'PublishedTagColor', 'The colour of one tag of a published block.'],
   [
     publishedBlock,
     'PublishedBlock',

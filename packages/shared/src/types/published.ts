@@ -20,6 +20,13 @@ export interface PublishedProperty {
   name: string
   values: PublishedValue[]
 }
+/** The colour its author gave one of a published block's tags. */
+export interface PublishedTagColor {
+  /** The tag, as the block's `tags` names it. */
+  name: string
+  /** A palette colour's word, or a hand-mixed colour as `#` and six lowercase hex digits. */
+  color: string
+}
 
 /** The body a block's signature and fingerprint cover, every field of it, unknown ones included. */
 export interface PublishedBlock {
@@ -28,6 +35,8 @@ export interface PublishedBlock {
   author: PublicKeyHex
   content: string
   kind?: string
+  /** The node's place in its author's Calendar: `year`, `month` or `day`. */
+  calendar?: string
   children?: string[]
   properties?: PublishedProperty[]
   /** The row's one-line note: 1 to 4,000 characters, counted in code points, with no line break. */
@@ -36,6 +45,8 @@ export interface PublishedBlock {
   task?: 'todo' | 'done'
   /** The row's tags by name, in the order their chips show: each 1 to 128 characters, counted in code points, and none twice. */
   tags?: string[]
+  /** The colours of those tags that have one, no tag named twice. */
+  tag_colors?: PublishedTagColor[]
   /** The node's icon, an emoji: 1 to 32 characters, counted in code points, with no white space. */
   icon?: string
   /** A code block's header, what follows `#+begin_src`: 1 to 200 characters, counted in code points, with no line break. */

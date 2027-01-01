@@ -34,6 +34,8 @@ const TIMES = ['created_at', 'updated_at', 'published_at'] as const
  * plane counts once in every language. Each part holds one character at least.
  */
 export const BLOCK_PART_CHARS = { note: 4000, tags: 128, icon: 32, code_header: 200 } as const
+/** A tag's colour: a palette word by the rule of `kind`, known to the reader or not, or `#` and six lowercase hex digits. */
+export const TAG_COLOR = /^(?:[a-z][a-z0-9-]{0,31}|#[0-9a-f]{6})$/
 /** The task box's two states. */
 const TASKS: readonly unknown[] = ['todo', 'done']
 /** A line break: line feed, vertical tab, form feed, carriage return, next line, and the line and paragraph separators. */
@@ -155,15 +157,36 @@ function lineProblems(value: unknown, at: string, most: number, out: string[]): 
   if (text !== null && LINE_BREAK.test(text)) out.push(`${at} holds a line break`)
 }
 
-/** The row's five further parts, each optional, as `bodyProblems` names its fields. */
+/** The colours of a block's tags: each entry names one of `tags`, and no tag is named twice. */
+function tagColorProblems(colors: unknown, tags: unknown, at: string, out: string[]): void {
+  const known = new Set<unknown>(Array.isArray(tags) ? tags : [])
+  const seen = new Set<unknown>()
+  for (const [i, entry] of filledList(colors, at, out).entries()) {
+    const where = `${at}[${i}]`
+    if (!isObj(entry)) {
+      out.push(`${where} is not an object`)
+      continue
+    }
+    const name = entry['name']
+    if (!known.has(name)) out.push(`${where}.name is not one of the block's tags`)
+    else if (seen.has(name)) out.push(`${where}.name names a tag twice`)
+    seen.add(name)
+    if (!matches(entry['color'], TAG_COLOR)) {
+      out.push(`${where}.color is not a lowercase word of at most 32 characters, or # and six lowercase hex digits`)
+    }
+  }
+}
+
+/** The row's further parts, each optional, as `bodyProblems` names its fields. */
 function partProblems(block: Obj, prefix: string, out: string[]): void {
-  const { note, task, tags, icon, code_header: header } = block
+  const { note, task, tags, tag_colors: colors, icon, code_header: header } = block
   if (note !== undefined) lineProblems(note, `${prefix}note`, BLOCK_PART_CHARS.note, out)
   if (task !== undefined && !TASKS.includes(task)) out.push(`${prefix}task is not todo or done`)
   if (tags !== undefined) {
     const isTag = (tag: unknown, where: string): boolean => textOf(tag, where, BLOCK_PART_CHARS.tags, out) !== null
     onceEachProblems(tags, `${prefix}tags`, 'a tag', isTag, out)
   }
+  if (colors !== undefined) tagColorProblems(colors, tags, `${prefix}tag_colors`, out)
   if (icon !== undefined) {
     const text = textOf(icon, `${prefix}icon`, BLOCK_PART_CHARS.icon, out)
     if (text !== null && WHITE_ANYWHERE.test(text)) out.push(`${prefix}icon holds white space`)
@@ -197,6 +220,7 @@ function bodyProblems(block: Obj, prefix: string, out: string[]): void {
   if (!matches(block['author'], HEX_64)) out.push(`${prefix}author is not 64 lowercase hex characters`)
   if (typeof block['content'] !== 'string') out.push(`${prefix}content is not a string`)
   if (block['kind'] !== undefined && !matches(block['kind'], WORD)) out.push(`${prefix}kind is not a lowercase word of at most 32 characters`)
+  if (block['calendar'] !== undefined && !matches(block['calendar'], WORD)) out.push(`${prefix}calendar is not a lowercase word of at most 32 characters`)
   if (block['children'] !== undefined) childrenProblems(block['children'], `${prefix}children`, out)
   if (block['properties'] !== undefined) {
     const at = `${prefix}properties`

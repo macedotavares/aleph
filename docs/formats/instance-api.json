@@ -2891,6 +2891,22 @@
         "additionalProperties": {},
         "description": "One field of a published block that holds values, by the name its author sees."
       },
+      "PublishedTagColor": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^(?:[a-z][a-z0-9-]{0,31}|#[0-9a-f]{6})$"
+          }
+        },
+        "required": ["name", "color"],
+        "additionalProperties": {},
+        "description": "The colour of one tag of a published block."
+      },
       "PublishedBlock": {
         "type": "object",
         "properties": {
@@ -2910,6 +2926,10 @@
             "type": "string"
           },
           "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "calendar": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,31}$"
           },
@@ -2944,6 +2964,13 @@
               "minLength": 1
             }
           },
+          "tag_colors": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedTagColor"
+            }
+          },
           "icon": {
             "type": "string",
             "minLength": 1
@@ -2967,7 +2994,7 @@
         },
         "required": ["v", "id", "author", "content", "created_at", "updated_at", "published_at"],
         "additionalProperties": {},
-        "description": "The body a block's signature and fingerprint cover, every field of it, unknown ones included. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists. No child or tag is listed twice. A note holds at most 4,000 characters, a tag 128, an icon 32 and a code header 200, each counted in Unicode code points. A note and a code header hold no line break, and an icon holds no white space."
+        "description": "The body a block's signature and fingerprint cover, every field of it, unknown ones included. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists. No child or tag is listed twice. A note holds at most 4,000 characters, a tag 128, an icon 32 and a code header 200, each counted in Unicode code points. A note and a code header hold no line break, and an icon holds no white space. Each entry of tag_colors names one of the block's tags, and no tag is named twice."
       },
       "SignedBlock": {
         "description": "A block as it travels: the body, a device signature, the proof of that device and, for another key, the grant. See docs/formats/signed-block.md.",

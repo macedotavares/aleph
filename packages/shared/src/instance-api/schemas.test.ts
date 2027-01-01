@@ -6,7 +6,16 @@ import type { DeviceRemoval, DeviceStatement, SignerProof, Statement } from '../
 import type { InboxInvitation, InboxInvitationBody } from '../types/inbox.js'
 import type * as inbox from '../types/inbox-requests.js'
 import type * as instance from '../types/instance.js'
-import type { ProfileBody, PublishedBlock, PublishedProperty, PublishedValue, PublishGrant, SignedBlock, SignedProfile } from '../types/published.js'
+import type {
+  ProfileBody,
+  PublishedBlock,
+  PublishedProperty,
+  PublishedTagColor,
+  PublishedValue,
+  PublishGrant,
+  SignedBlock,
+  SignedProfile,
+} from '../types/published.js'
 import { openApiDocument } from './openapi.js'
 import * as schemas from './schemas.js'
 import {
@@ -149,6 +158,7 @@ function wireTypes(): void {
   // `type` is cast to `PrimitiveType` in the schema, which passes any lowercase word.
   expectTypeOf<Read<S['publishedValue']>>().toEqualTypeOf<Known<PublishedValue>>()
   expectTypeOf<Read<S['publishedProperty']>>().toEqualTypeOf<Known<PublishedProperty>>()
+  expectTypeOf<Read<S['publishedTagColor']>>().toEqualTypeOf<Known<PublishedTagColor>>()
   expectTypeOf<Read<S['publishedBlock']>>().toEqualTypeOf<Known<PublishedBlock>>()
   expectTypeOf<Read<S['signedBlock']>>().toEqualTypeOf<Known<SignedBlock>>()
   expectTypeOf<Read<S['profileBody']>>().toEqualTypeOf<Known<ProfileBody>>()
@@ -216,8 +226,8 @@ describe('the types of the schemas', () => {
     nodeReleaseTypes()
     answers()
     inboxTypes()
-    // 49 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    // 50 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
     const { components } = openApiDocument() as { components: { schemas: object } }
-    expect(Object.keys(components.schemas)).toHaveLength(51)
+    expect(Object.keys(components.schemas)).toHaveLength(52)
   })
 })

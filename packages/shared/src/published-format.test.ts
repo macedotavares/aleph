@@ -15,7 +15,7 @@ type Json = Record<string, unknown>
 const KEY = 'a'.repeat(64)
 const SIG = 'b'.repeat(128)
 
-/** A block's body with every field the format names, and a value of each shape. */
+/** A block's body with every field the format names but `tag_colors`, which hangs on `tags`, and a value of each shape. */
 function block(over: Json = {}): Json {
   return {
     v: 1,
@@ -23,6 +23,7 @@ function block(over: Json = {}): Json {
     author: KEY,
     content: 'Books for the ferry',
     kind: 'quote',
+    calendar: 'day',
     children: ['book-one', 'book-two'],
     properties: [
       {
@@ -46,7 +47,7 @@ function block(over: Json = {}): Json {
 }
 
 /** The fields a body may leave out. */
-const OPTIONAL = ['kind', 'children', 'properties', 'note', 'task', 'tags', 'icon', 'code_header']
+const OPTIONAL = ['kind', 'calendar', 'children', 'properties', 'note', 'task', 'tags', 'icon', 'code_header']
 
 const statement = (over: Json = {}): Json => ({ v: 1, purpose: 'device', issuer: KEY, subject: KEY, issued_at: '2026-12-01T09:00:00Z', sig: SIG, ...over })
 const signer = (over: Json = {}): Json => ({ device: KEY, statement: statement(), ...over })
@@ -116,6 +117,54 @@ describe('publishedBlockProblems', () => {
 
   it.each(['code', `k${'x'.repeat(31)}`, 'a-kind-2'])('passes the kind %j', (kind) => {
     expect(blockFields({ kind })).toEqual([])
+  })
+
+  it.each(['', 'Day', 'two words', 3, null])('refuses the calendar level %j', (calendar) => {
+    expect(publishedBlockProblems(block({ calendar }))).toEqual(['calendar is not a lowercase word of at most 32 characters'])
+  })
+
+  it.each(['year', 'month', 'day', 'week'])('passes the calendar level %j, known to this version or not', (calendar) => {
+    expect(blockFields({ calendar })).toEqual([])
+  })
+
+  it('passes a colour for each tag, and for some of them', () => {
+    const green = { name: 'book', color: 'green' }
+    expect(blockFields({ tag_colors: [green, { name: 'travel', color: '#3a7bd5' }] })).toEqual([])
+    expect(blockFields({ tag_colors: [green] })).toEqual([])
+  })
+
+  it.each(['blue', 'ultramarine', '#3a7bd5', `k${'x'.repeat(31)}`])('passes the tag colour %j, known to this version or not', (color) => {
+    expect(blockFields({ tag_colors: [{ name: 'book', color }] })).toEqual([])
+  })
+
+  it.each(['#3A7BD5', '#3a7', '#3a7bd5ff', 'Red', '', 'red;}body{display:none', `k${'x'.repeat(32)}`, 7, null])('refuses the tag colour %j', (color) => {
+    expect(publishedBlockProblems(block({ tag_colors: [{ name: 'book', color }] }))).toEqual([
+      'tag_colors[0].color is not a lowercase word of at most 32 characters, or # and six lowercase hex digits',
+    ])
+  })
+
+  it.each([null, 'green', []])('refuses the tag colour entry %j, which is not an object', (entry) => {
+    expect(publishedBlockProblems(block({ tag_colors: [entry] }))).toEqual(['tag_colors[0] is not an object'])
+  })
+
+  it('refuses an empty list of tag colours, and one that is not a list', () => {
+    expect(publishedBlockProblems(block({ tag_colors: [] }))).toEqual(['tag_colors is an empty list, which is left out instead'])
+    expect(publishedBlockProblems(block({ tag_colors: { book: 'green' } }))).toEqual(['tag_colors is not a list'])
+  })
+
+  it.each(['garden', '', undefined, 4])('refuses a colour for %j, which is none of the tags', (name) => {
+    expect(publishedBlockProblems(block({ tag_colors: [{ name, color: 'green' }] }))).toEqual(["tag_colors[0].name is not one of the block's tags"])
+  })
+
+  it('refuses tag colours on a block with no tags', () => {
+    expect(publishedBlockProblems(without(block({ tag_colors: [{ name: 'book', color: 'green' }] }), 'tags'))).toEqual([
+      "tag_colors[0].name is not one of the block's tags",
+    ])
+  })
+
+  it('refuses a tag coloured twice', () => {
+    const colors = ['green', 'blue'].map((color) => ({ name: 'book', color }))
+    expect(publishedBlockProblems(block({ tag_colors: colors }))).toEqual(['tag_colors[1].name names a tag twice'])
   })
 
   it('refuses children that are not a list', () => {
