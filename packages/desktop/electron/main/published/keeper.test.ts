@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { makeRemoval, publicKeyOf, seedOf } from '@aleph/identity'
-import { generateKeyBetween, present, type ChangeSet, type PublicKeyHex } from '@aleph/shared'
+import { TAGS_BLOCK_ID, generateKeyBetween, present, type ChangeSet, type PublicKeyHex } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { counted } from '../../../test-support/counted.js'
 import { BEA, BIG, BOOKS, CARD, DAY, EARLIER, HOME, LIST, NOTES, READING_LIST, bigWorkspace, withWorkspace } from '../../../test-support/reading-list.js'
@@ -23,6 +23,7 @@ import { getBlockProperties } from '../services/block-properties.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import type { Ctx, WriteLinePort } from '../services/context.js'
 import { setNodeCover } from '../services/node-looks.js'
+import { setTagColor, tagColorsByName } from '../services/tag-colors.js'
 import { addTag } from '../services/tag-edits.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { trashBlock } from '../services/trash.js'
@@ -311,6 +312,45 @@ describe('the read once writing pauses', () => {
       w.wrote()
       expect(w.keeper.stateOf(LIST)).toBe('changed')
 
+      await w.keeper.idle()
+      expect(w.keeper.stateOf(LIST)).toBe('in-step')
+    })
+  })
+
+  it('ends changed after the pause when a tag its rows carry takes another colour, and in step again with the first one', async () => {
+    await inWorld(async (w) => {
+      await publish(w, LIST)
+      const idOf = (tag: string) =>
+        w.db
+          .prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE p.parent_id = ? AND b.content = ?')
+          .pluck()
+          .get(TAGS_BLOCK_ID, tag) as string
+      const first = present(tagColorsByName(w.db).get('book'))
+
+      setTagColor(w.ctx, idOf('book'), '#3a7bd5')
+      // Only the read knows whether the colour reaches the node, so the write itself turns nothing and costs nothing.
+      const set = w.drain()
+      expect(named(set).some((id) => ALL.includes(id))).toBe(false)
+      expect(
+        counted(w.cache, () => {
+          w.hear(set)
+        }).runs,
+      ).toBe(0)
+      expect(w.keeper.stateOf(LIST)).toBe('in-step')
+      await w.keeper.idle()
+      expect(w.keeper.stateOf(LIST)).toBe('changed')
+
+      setTagColor(w.ctx, idOf('book'), first)
+      w.wrote()
+      await w.keeper.idle()
+      expect(w.keeper.stateOf(LIST)).toBe('in-step')
+
+      // A tag no published row carries.
+      addTag(w.ctx, BEA, 'friend')
+      w.wrote()
+      await w.keeper.idle()
+      setTagColor(w.ctx, idOf('friend'), '#3a7bd5')
+      w.wrote()
       await w.keeper.idle()
       expect(w.keeper.stateOf(LIST)).toBe('in-step')
     })

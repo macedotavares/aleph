@@ -6,7 +6,9 @@
 // person who has published nothing pays one comparison of a number with zero
 // at each write. Once writing pauses for 2 seconds, each node marked since is
 // read in units, as a plan is, and compared with what the instance holds,
-// which leaves it changed or in step.
+// which leaves it changed or in step. A tag's colour goes public with each row
+// that carries the tag, and the write of one names no row, so after it every
+// published node is read.
 //
 // At an open, after a reload, and when the windows are told to read
 // everything, every published node is read again. So is every other one when
@@ -364,7 +366,20 @@ export class Keeper {
       if (roots !== undefined && this.hit(roots)) turned = true
     }
     if (turned) this.tell()
+    if (set.globals.includes('tag-settings')) this.recoloured()
     if (this.marked.size > 0) this.armPause()
+  }
+
+  /**
+   * A tag's settings changed, its colour perhaps, which every published row
+   * that carries the tag holds, and the change set names none of them. Each
+   * node is read once writing pauses, and a read running now starts again.
+   * None is marked changed before its read, since only the read knows whether
+   * the colour reaches it.
+   */
+  private recoloured(): void {
+    for (const watch of this.watches) watch.all = true
+    for (const [root, kept] of this.roots) if (kept.left === null) this.marked.add(root)
   }
 
   /**
