@@ -17,27 +17,37 @@ interface Tree {
   documents: Uint8Array[]
   /** The limit cut the answer short: a row that would have been served was left out. */
   truncated: boolean
+  /** The place among the block's own rows of the first one the limit left out, or null when none of its own was. */
+  next: number | null
 }
 
-function gather(store: Store, signers: Signers, root: { author: PublicKeyHex; id: string; document: Uint8Array }, limit: number): Tree {
+interface Cut {
+  limit: number
+  /** How many of the block's own rows are passed over. */
+  from: number
+}
+
+function gather(store: Store, signers: Signers, root: { author: PublicKeyHex; id: string; document: Uint8Array }, { limit, from }: Cut): Tree {
   const documents = [root.document]
+  const own = rowsUnder([root.document], new Set([root.id]))
+  const asked = own.slice(from)
   // Kept by address, so a block that lists itself, or two that list each other, end.
-  const met = new Set([root.id])
-  let level = [root.document]
-  while (level.length > 0) {
-    const ids = rowsUnder(level, met)
+  const met = new Set([root.id, ...asked])
+  let ids = asked
+  while (ids.length > 0) {
     const rows = new Map(store.blocksIn(root.author, ids).map((row) => [row.id, row]))
     const down = store.takenDownAmong(root.author, ids)
-    level = []
+    const level: Uint8Array[] = []
     for (const id of ids) {
       const row = rows.get(id)
       if (row?.state !== 'published' || down.has(id) || signers.isRemoved(row.signer, row.device)) continue
-      if (documents.length >= limit) return { documents, truncated: true }
+      if (documents.length >= limit) return { documents, truncated: true, next: ids === asked ? own.indexOf(id) : null }
       documents.push(row.document)
       level.push(row.document)
     }
+    ids = rowsUnder(level, met)
   }
-  return { documents, truncated: false }
+  return { documents, truncated: false, next: null }
 }
 
 export function makeBlockTree(store: Store, signers: Signers) {
@@ -48,10 +58,10 @@ export function makeBlockTree(store: Store, signers: Signers) {
       const served = store.blocksIn(author, ids).filter((row) => row.state === 'published' && !down.has(row.id) && !signers.isRemoved(row.signer, row.device))
       return new Set(served.map((row) => row.id))
     },
-    /** The block at an address with those under it, at most `limit` documents. The block itself is refused as a read refuses it. */
-    tree(author: PublicKeyHex, id: string, limit = DEFAULT_LIMIT): ServiceResult<Tree> {
+    /** The block at an address with those under it, at most `limit` documents, its first `from` rows passed over. The block itself is refused as a read refuses it. */
+    tree(author: PublicKeyHex, id: string, limit = DEFAULT_LIMIT, from = 0): ServiceResult<Tree> {
       const root = servableBlock(store, author, id)
-      return root.ok ? accept(gather(store, signers, root.value, Math.min(limit, MOST))) : root
+      return root.ok ? accept(gather(store, signers, root.value, { limit: Math.min(limit, MOST), from })) : root
     },
   }
 }

@@ -166,6 +166,18 @@ details > .block-properties-item {
 .block-properties-item > details[open] .disclosure-toggle-icon {
   transform: rotate(90deg) translateX(-0.0625em);
 }
+/* What a page leaves out: a link in the place of a row, where its words would start, and the links to the other pages. */
+.rows-left,
+.rows-pages {
+  margin: 0;
+  padding: 3px 0 2px 24px;
+}
+.rows-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 12px;
+}
 /* A block with code has its first line lower. */
 .outline-item:not(.block-properties-item):has(> .is-code-block) > details > summary {
   top: 9px;

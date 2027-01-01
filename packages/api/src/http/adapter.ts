@@ -9,8 +9,8 @@ import { accept, type ServiceResult } from '../services/result.js'
 import { readJsonBody } from './body.js'
 import { sendBytes, sendError, sendHtml, sendJson, sendPreflight, type PageAnswer } from './respond.js'
 
-/** The pages a browser gets, by path, or null where there is none. */
-export type Pages = (path: string) => PageAnswer | null
+/** The pages a browser gets, by path and query, or null where there is none. */
+export type Pages = (path: string, query: URLSearchParams) => PageAnswer | null
 
 interface Options {
   /** The largest request body, in bytes. */
@@ -103,10 +103,11 @@ export function makeRequestHandler(handlers: Handlers, pages: Pages, options: Op
     const url = request.url ?? '/'
     const mark = url.indexOf('?')
     const path = mark === -1 ? url : url.slice(0, mark)
+    const asked = new URLSearchParams(mark === -1 ? '' : url.slice(mark + 1))
     const method = request.method === 'HEAD' ? 'GET' : request.method
     if (path.startsWith('/@') || path.startsWith('/assets/')) {
       name.route = 'page'
-      const page = method === 'GET' ? pages(path) : null
+      const page = method === 'GET' ? pages(path, asked) : null
       if (page === null) sendError(response, { code: 'not-found' })
       else sendHtml(response, page)
       return
@@ -119,8 +120,7 @@ export function makeRequestHandler(handlers: Handlers, pages: Pages, options: Op
       return
     }
     name.route = matched.name
-    const query = Object.fromEntries(new URLSearchParams(mark === -1 ? '' : url.slice(mark + 1)))
-    await answer(request, response, { ...matched, query }, handlers, options.requestBytes)
+    await answer(request, response, { ...matched, query: Object.fromEntries(asked) }, handlers, options.requestBytes)
   }
 
   /** Answers a request whose handler threw, and keeps the reason for the operator. */

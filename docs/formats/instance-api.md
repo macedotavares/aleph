@@ -1299,7 +1299,7 @@ a limit that the operator lowered can always unpublish and leave.
 and the faces the page names. Such a file's name holds a fingerprint of what is in
 it, so its `cache-control` lets a browser keep it for a year. `HEAD` answers the same
 headers, and a `POST` or a `PUT` to either answers 404.
-The page shows the block and up to 500 nodes of its tree, with its properties,
+The page shows the block and up to 1,000 nodes of its tree, with its properties,
 each node's icon, task box, tags, one-line note and code header where the block
 has them, and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
 2026." The name comes from the card when the instance holds one it can serve, and
@@ -1321,8 +1321,15 @@ header and a `<link rel="alternate">` name the block's JSON.
 Every state but the first asks search engines to leave the page out. A successful
 page may be cached and has to be checked again each time, and no other answer is
 kept. Every answer carries `access-control-allow-origin: *`, so a page on another
-site can read it, and an `OPTIONS` request answers 204. A page whose tree was cut
-at 500 nodes says "This page shows the first 500 nodes." in its footer.
+site can read it, and an `OPTIONS` request answers 204.
+
+A block with more rows than one page holds is read through several. `?from={n}`
+passes over the block's first `n` own rows, counted in the order of `children`, and
+a value that isn't a whole number from 0 to 1,000,000 counts as 0. A page that left
+some of the block's own rows out links to the next ("Show the next rows"), and one
+that starts past the first links back ("Show the first rows") and names the address
+without `from` as its `canonical` one. A row whose own rows were left out holds a link
+to its own page in their place, when at least one of them is published.
 
 Every piece of text a stranger wrote is escaped. A web link becomes a link only
 when its scheme is `http` or `https`, and any other shows as written. A link to a

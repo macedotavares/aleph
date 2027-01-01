@@ -21,10 +21,7 @@ describe('the publishing wrappers', () => {
       },
     )
     vi.stubGlobal('window', { aleph })
-    // `publishingOfferedHere` reads a flag the main process handed over and calls no channel; the next case holds it.
-    const names = Object.keys(wrappers)
-      .filter((name) => name !== 'publishingOfferedHere')
-      .sort()
+    const names = Object.keys(wrappers).sort()
     expect(names).toHaveLength(14)
     for (const name of names) {
       const wrapper = wrappers[name as keyof typeof wrappers] as (...args: unknown[]) => unknown
@@ -32,14 +29,5 @@ describe('the publishing wrappers', () => {
       wrapper(...args)
       expect(calls.at(-1)).toEqual([name, ...args])
     }
-  })
-
-  it('says publishing is offered only when the bridge says so, and asks nothing', () => {
-    vi.stubGlobal('window', { aleph: { publishing: true } })
-    expect(wrappers.publishingOfferedHere()).toBe(true)
-    vi.stubGlobal('window', { aleph: { publishing: false } })
-    expect(wrappers.publishingOfferedHere()).toBe(false)
-    vi.stubGlobal('window', {})
-    expect(wrappers.publishingOfferedHere()).toBe(false)
   })
 })

@@ -17,6 +17,8 @@ import * as words from './words.js'
 export interface PlacedRow {
   block: PublishedBlock
   under: PlacedRow[]
+  /** The ids it lists that the page doesn't draw under it: private ones, and those past the page's limit. */
+  left: string[]
   /** "1/3", where the row's children are tasks and none is missing. */
   count: string | null
 }
@@ -25,9 +27,18 @@ export interface Placed {
   rows: PlacedRow[]
   /** The nodes the page draws under more than one row. */
   repeated: ReadonlySet<string>
-  /** How many rows are drawn, and whether some were left out. */
+  /** How many rows are drawn. */
   drawn: number
-  cut: boolean
+  /** The place among the node's own rows of the first one the limit left out, or null. */
+  next: number | null
+}
+
+/** What every row of a page is drawn with. */
+export interface Drawing {
+  repeated: ReadonlySet<string>
+  link: Link
+  /** The address of a row's own page, when some of what is under it is published and isn't drawn. */
+  more: (row: PlacedRow) => string | null
 }
 
 function countOf(block: PublishedBlock, byId: ReadonlyMap<string, PublishedBlock>): string | null {
@@ -37,30 +48,43 @@ function countOf(block: PublishedBlock, byId: ReadonlyMap<string, PublishedBlock
   return tasks.length === 0 ? null : `${tasks.filter((child) => child?.task === 'done').length}/${tasks.length}`
 }
 
-/** The rows under the first of `blocks`, each at every place that lists it and never inside itself, `most` in all. */
-export function placeRows(blocks: readonly SignedBlock[], most: number): Placed {
+/** The rows under the first of `blocks` after its first `from`, each at every place that lists it and never inside itself, `most` in all. */
+export function placeRows(blocks: readonly SignedBlock[], { most, from }: { most: number; from: number }): Placed {
   const byId = new Map(blocks.map(({ block }) => [block.id, block]))
   /** The rows each node is drawn under: a node stands at two places when two rows list it, and what is under it is where it was. */
   const holders = new Map<string, Set<string>>()
   let drawn = 0
-  let cut = false
-  const under = (block: PublishedBlock, above: ReadonlySet<string>): PlacedRow[] =>
-    (block.children ?? []).flatMap((id) => {
-      const row = byId.get(id)
-      if (row === undefined || above.has(id)) return []
-      if (drawn >= most) {
-        cut = true
-        return []
-      }
-      drawn += 1
-      const by = holders.get(id) ?? new Set()
-      holders.set(id, by.add(block.id))
-      return [{ block: row, under: under(row, new Set([...above, id])), count: countOf(row, byId) }]
-    })
-  const [node] = blocks
-  const rows = node === undefined ? [] : under(node.block, new Set([node.block.id]))
+  const place = (row: PublishedBlock, holder: string, above: ReadonlySet<string>): PlacedRow => {
+    drawn += 1
+    const by = holders.get(row.id) ?? new Set()
+    holders.set(row.id, by.add(holder))
+    const inside = new Set([...above, row.id])
+    const under: PlacedRow[] = []
+    const left: string[] = []
+    for (const id of row.children ?? []) {
+      if (inside.has(id)) continue
+      const child = byId.get(id)
+      if (child === undefined || drawn >= most) left.push(id)
+      else under.push(place(child, row.id, inside))
+    }
+    return { block: row, under, left, count: countOf(row, byId) }
+  }
+  const rows: PlacedRow[] = []
+  let next: number | null = null
+  const node = blocks[0]?.block
+  // Counted as `services/block-tree.ts` counts them: each once, and never the node itself.
+  const own = [...new Set(node?.children)].filter((id) => id !== node?.id)
+  for (const [at, id] of own.entries()) {
+    const row = at < from ? undefined : byId.get(id)
+    if (node === undefined || row === undefined) continue
+    if (drawn >= most) {
+      next = at
+      break
+    }
+    rows.push(place(row, node.id, new Set([node.id])))
+  }
   const repeated = new Set([...holders].filter(([, by]) => by.size > 1).map(([id]) => id))
-  return { rows, repeated, drawn, cut }
+  return { rows, repeated, drawn, next }
 }
 
 /** A row's own text in the element of its kind. */
@@ -88,7 +112,9 @@ export const marksOf = ({ task, kind }: PublishedBlock): string =>
     kind === QUOTE_KIND ? ' is-quote-block' : '',
   ].join('')
 
-export function rowHtml({ block, under, count }: PlacedRow, repeated: ReadonlySet<string>, link: Link): Html {
+export function rowHtml(placed: PlacedRow, drawing: Drawing): Html {
+  const { block, under, count } = placed
+  const { repeated, link } = drawing
   const { tags = [], icon, task, note, properties = [] } = block
   const row = html`<div class="outline-item-row${marksOf(block)}">
     ${bulletHtml(block, repeated)}${task === undefined ? '' : boxHtml(task === 'done')}${icon === undefined
@@ -99,15 +125,16 @@ export function rowHtml({ block, under, count }: PlacedRow, repeated: ReadonlySe
     </div>
     ${note === undefined ? '' : html`<p class="block-note block-note--row">${note}</p>`}
   </div>`
-  const rows = under.map((child) => rowHtml(child, repeated, link))
+  const rows = under.map((child) => rowHtml(child, drawing))
+  const more = drawing.more(placed)
   const list =
-    rows.length === 0
+    rows.length === 0 && more === null
       ? ''
       : html`<ul class="outline-item-children">
-          ${rows}
+          ${rows}${more === null ? '' : html`<li class="rows-left"><a class="inline-link" href="${more}">${words.OPEN_TO_SEE}</a></li>`}
         </ul>`
   const held =
-    properties.length === 0 && rows.length === 0
+    properties.length === 0 && list === ''
       ? ''
       : html`<details open>
           <summary aria-label="${words.under(words.cutText(block.content))}"></summary>

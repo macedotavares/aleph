@@ -1,6 +1,6 @@
 # Running your own instance
 
-An instance is the server that keeps what people publish from Aleph. It stores each published node as a signed block, serves it at its address as a web page and as JSON, and gives names to the keys that publish. It never signs anything itself. Everything it serves is public, and its API lists everything an author has published. The Aleph app can't publish to an instance yet, so for now only a program that speaks the API can use one.
+An instance is the server that keeps what people publish from Aleph. It stores each published node as a signed block, serves it at its address as a web page and as JSON, and gives names to the keys that publish. It never signs anything itself. Everything it serves is public, and its API lists everything an author has published. People publish to it from the Aleph app, and a program that speaks the API can use it too.
 
 The instance is one program with one database file, which makes a small server with a local disk enough to run it. It's under the GNU Affero General Public License, version 3 or later (see [LICENSE](LICENSE)).
 
@@ -20,10 +20,11 @@ The instance refuses to start without `ALEPH_PUBLIC_ORIGIN`. It also refuses wit
 
 ## TLS
 
-The instance speaks plain HTTP, so TLS comes from a proxy in front of it. With [Caddy](https://caddyserver.com), which gets and renews the certificate by itself, this is the whole configuration:
+The instance speaks plain HTTP, so TLS comes from a proxy in front of it. With [Caddy](https://caddyserver.com), which gets and renews the certificate by itself, this is the whole configuration. The `encode` line compresses the pages, which for a long node can be near a megabyte:
 
 ```
 aleph.example {
+	encode zstd gzip
 	reverse_proxy 127.0.0.1:3001
 }
 ```

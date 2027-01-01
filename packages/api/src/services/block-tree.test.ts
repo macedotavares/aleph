@@ -24,8 +24,8 @@ async function publish(...list: SignedBlock[]): Promise<void> {
 }
 
 /** The ids of a tree's documents in their order, and whether it was cut. */
-function read(id: string, limit?: number) {
-  const answer = tree.tree(ana.key, id, limit)
+function read(id: string, limit?: number, from?: number) {
+  const answer = tree.tree(ana.key, id, limit, from)
   if (!answer.ok) throw new Error(answer.error.code)
   const ids = answer.value.documents.map((document) => (documentIn(document) as SignedBlock).block.id)
   return { ids, truncated: answer.value.truncated }
@@ -59,7 +59,7 @@ describe('a tree', () => {
   it('answers the stored bytes', async () => {
     const root = row('root')
     await publish(root)
-    expect(tree.tree(ana.key, 'root')).toEqual({ ok: true, value: { documents: [bytesOf(root)], truncated: false } })
+    expect(tree.tree(ana.key, 'root')).toEqual({ ok: true, value: { documents: [bytesOf(root)], truncated: false, next: null } })
   })
 
   it('leaves out a row that is unpublished, never sent or withheld, with the rows under it', async () => {
@@ -93,6 +93,23 @@ describe('a tree', () => {
     putRows(1100)
     expect(read('root')).toMatchObject({ truncated: true, ids: { length: 200 } })
     expect(read('root', 5000)).toMatchObject({ truncated: true, ids: { length: 1000 } })
+  })
+
+  it('passes over the block’s first rows, and says which of its own comes next', async () => {
+    await publish(row('root', ['never', 'a', 'b', 'c', 'root']), row('a', ['a1']), row('b', ['a']), row('c'), row('a1'))
+    const next = (limit: number, from: number) => {
+      const answer = tree.tree(ana.key, 'root', limit, from)
+      return answer.ok ? answer.value.next : 'refused'
+    }
+    expect(next(3, 0)).toBe(3)
+    expect(read('root', 3, 3)).toEqual({ ids: ['root', 'c'], truncated: false })
+    // A row passed over is still read where another lists it.
+    expect(read('root', 10, 2)).toEqual({ ids: ['root', 'b', 'c', 'a', 'a1'], truncated: false })
+    // Rows left out further down are not the block's own.
+    expect(read('root', 4)).toMatchObject({ truncated: true })
+    expect(next(4, 0)).toBeNull()
+    expect(next(10, 0)).toBeNull()
+    expect(read('root', 10, 99)).toEqual({ ids: ['root'], truncated: false })
   })
 
   it('is refused as a read of its first block is refused', async () => {

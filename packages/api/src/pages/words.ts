@@ -15,7 +15,12 @@ export const publishedBy = (who: string | Html, publishedAt: string): Html => ht
 
 export const AS_JSON = 'This node as JSON'
 
-export const cutAt = (most: number): string => `This page shows the first ${most} nodes.`
+/** The links under a node with more rows than one page holds. */
+export const NEXT_ROWS = 'Show the next rows'
+export const FIRST_ROWS = 'Show the first rows'
+
+/** In the place of the rows a page left out under one of its rows. */
+export const OPEN_TO_SEE = 'Open this node to see what’s under it'
 
 export const unpublished = (unpublishedAt: string): string => `This node is no longer published. Its author unpublished it on ${dayOf(unpublishedAt)}.`
 

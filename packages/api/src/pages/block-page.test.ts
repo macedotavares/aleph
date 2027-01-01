@@ -179,14 +179,64 @@ describe('a published node', () => {
     expect((await get('/@ana/blank')).body).toContain('<title>@ana@aleph.example</title>')
   })
 
-  it('shows 500 nodes of a longer tree and says so', async () => {
-    const ids = Array.from({ length: 500 }, (_, at) => `long-${at}`)
-    await publish(blockOf('long', { content: 'A long list', children: ids }), ...ids.map((id) => blockOf(id, { content: id })))
-    const { status, body } = await get('/@ana/long')
-    expect(status).toBe(200)
-    expect(body.match(/<li /g)).toHaveLength(499)
-    expect(body).toContain('This page shows the first 500 nodes.')
-    expect((await get('/@ana/shelf')).body).not.toContain('This page shows the first')
+  /** The rows a page draws, by their text. */
+  const rowsOf = (body: string): string[] => [...body.matchAll(/<span class="block-editor-input">([^<]*)</g)].map(([, text]) => text ?? '')
+  const NEXT = /<a class="inline-link" href="([^"]+)">Show the next rows<\/a>/
+
+  it('shows 1,000 nodes of a longer tree, and the rest on the pages it links to', async () => {
+    const ids = Array.from({ length: 2400 }, (_, at) => `long-${at}`)
+    for (let at = 0; at < ids.length; at += 800) await publish(...ids.slice(at, at + 800).map((id) => blockOf(id, { content: id })))
+    await publish(blockOf('long', { content: 'A long list', children: ids }))
+    const read: string[] = []
+    const asked: string[] = []
+    for (let path: string | undefined = '/@ana/long'; path !== undefined; ) {
+      asked.push(path)
+      const { status, body } = await get(path)
+      expect(status).toBe(200)
+      expect(Buffer.byteLength(body)).toBeLessThan(1_000_000)
+      read.push(...rowsOf(body))
+      expect(body.includes('<a class="inline-link" href="/@ana/long">Show the first rows</a>')).toBe(asked.length > 1)
+      expect(body.includes('<link rel="canonical" href="/@ana/long" />')).toBe(asked.length > 1)
+      path = NEXT.exec(body)?.[1]
+    }
+    expect(asked).toEqual(['/@ana/long', '/@ana/long?from=999', '/@ana/long?from=1998'])
+    expect(read).toEqual(ids)
+    expect((await get('/@ana/shelf')).body).not.toContain('rows-pages')
+    for (const from of ['-1', 'x', '9999999', '1e2', '']) expect(rowsOf((await get(`/@ana/long?from=${from}`)).body)[0], from).toBe('long-0')
+    const past = await get('/@ana/long?from=5000')
+    expect(past.status).toBe(200)
+    expect(rowsOf(past.body)).toEqual([])
+    expect(past.body).toContain('Show the first rows')
+  })
+
+  it('leads to a row’s own page for what it left out under it, and never for a private row', async () => {
+    const ids = Array.from({ length: 1200 }, (_, at) => `deep-${at}`)
+    await publish(...ids.slice(0, 700).map((id) => blockOf(id, { content: id })))
+    await publish(...ids.slice(700).map((id) => blockOf(id, { content: id })))
+    await publish(
+      blockOf('holder', { content: 'Holder', children: ['full', 'secretive'] }),
+      blockOf('full', { content: 'Full', children: ids }),
+      blockOf('secretive', { content: 'Secretive', children: ['unsent'] }),
+    )
+    const { body } = await get('/@ana/holder')
+    expect(rowsOf(body)).toHaveLength(999)
+    const more = (id: string) => `<li class="rows-left"><a class="inline-link" href="/@ana/${id}">Open this node to see what’s under it</a></li>`
+    expect(body).toContain(more('full'))
+    expect(body.match(/rows-left/g)).toHaveLength(1)
+    expect(body).not.toContain('rows-pages')
+    expect(body).not.toContain('unsent')
+  })
+
+  it('counts a node at each of its places, and carries on where the page stopped', async () => {
+    const many = Array.from({ length: 400 }, (_, at) => `again-${at}`)
+    const heads = ['head-1', 'head-2', 'head-3', 'head-4']
+    await publish(...many.map((id) => blockOf(id, { content: id })), ...heads.map((id) => blockOf(id, { content: id, children: many })))
+    await publish(blockOf('places', { content: 'Places', children: heads }))
+    const first = (await get('/@ana/places')).body
+    expect(rowsOf(first)).toHaveLength(1000)
+    expect(first).toContain('href="/@ana/head-3">Open this node')
+    expect(NEXT.exec(first)?.[1]).toBe('/@ana/places?from=3')
+    expect(rowsOf((await get('/@ana/places?from=3')).body)).toEqual(['head-4', ...many])
   })
 
   it('answers a HEAD request with no body, and its stylesheet as CSS', async () => {

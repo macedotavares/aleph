@@ -14,11 +14,13 @@ import { boxHtml, chipHtml } from './glyph.js'
 import { html, type Html } from './html.js'
 import { inlineHtml, outwardLink } from './inline.js'
 import { propertiesHtml, type Link } from './properties.js'
-import { marksOf, placeRows, rowHtml } from './row.js'
+import { marksOf, placeRows, rowHtml, type PlacedRow } from './row.js'
 import * as words from './words.js'
 
-/** How many nodes a page shows. */
-const MOST_NODES = 500
+/** How many nodes a page shows, the most a tree gives. The rest are on the pages its links lead to. */
+const MOST_NODES = 1000
+/** The furthest row an address can ask to start from. */
+const FURTHEST = 1_000_000
 /** A page with more rows than this lets the browser skip the ones out of view. */
 const LONG = 200
 
@@ -132,16 +134,38 @@ function authorOf({ current, profile }: HandleAnswer, domain: string): Html | st
 interface Found {
   node: SignedBlock
   blocks: SignedBlock[]
-  truncated: boolean
+  /** The first of the node's own rows the tree left out. */
+  next: number | null
+  /** The first of them this page shows. */
+  from: number
   author: HandleAnswer
 }
 
-function foundPage({ services, domain }: Context, { node, blocks, truncated, author }: Found): PageAnswer {
-  const published = services.tree.publishedAmong(author.author, linkedIds(blocks))
+/** Every id that `rows` list and don't draw, at any depth. */
+const leftUnder = (rows: readonly PlacedRow[]): string[] => rows.flatMap((row) => [...row.left, ...leftUnder(row.under)])
+
+/** The first of the rows left out: by the tree, or by the page, which counts a node at each of its places. */
+const firstLeft = (...places: Array<number | null>): number | null => {
+  const left = places.filter((place) => place !== null)
+  return left.length === 0 ? null : Math.min(...left)
+}
+
+/** The links between the pages of a node with more rows than one holds. */
+function pagesHtml(path: string, from: number, next: number | null): Html | '' {
+  if (from === 0 && next === null) return ''
+  const link = (to: string, says: string) => html`<a class="inline-link" href="${to}">${says}</a>`
+  return html`<p class="rows-pages">${next === null ? '' : link(`${path}?from=${next}`, words.NEXT_ROWS)} ${from === 0 ? '' : link(path, words.FIRST_ROWS)}</p>`
+}
+
+function foundPage({ services, domain }: Context, found: Found): PageAnswer {
+  const { node, blocks, from, author } = found
+  const placed = placeRows(blocks, { most: MOST_NODES, from })
+  const published = services.tree.publishedAmong(author.author, [...linkedIds(blocks), ...leftUnder(placed.rows)])
   const link: Link = (id) => (published.has(id) ? pathOf(author.current, id) : null)
   const json = `/v1/blocks/${author.author}/${encodeURIComponent(node.block.id)}`
-  const placed = placeRows(blocks, MOST_NODES)
-  const rows = placed.rows.map((row) => rowHtml(row, placed.repeated, link))
+  const path = pathOf(author.current, node.block.id)
+  const more = ({ block, left }: PlacedRow) => (left.some((id) => published.has(id)) ? pathOf(author.current, block.id) : null)
+  const rows = placed.rows.map((row) => rowHtml(row, { repeated: placed.repeated, link, more }))
   const body = html`<article>
       ${headHtml(node.block, link)}
       ${rows.length === 0
@@ -149,13 +173,13 @@ function foundPage({ services, domain }: Context, { node, blocks, truncated, aut
         : html`<ul class="outline${placed.drawn > LONG ? ' is-long' : ''}">
             ${rows}
           </ul>`}
+      ${pagesHtml(path, from, firstLeft(found.next, placed.next))}
     </article>
     <footer>
-      ${truncated || placed.cut ? html`<p>${words.cutAt(MOST_NODES)}</p>` : ''}
       <p>${words.publishedBy(authorOf(author, domain), node.block.published_at)}</p>
       <p><a rel="alternate" type="application/json" href="${json}">${words.AS_JSON}</a></p>
     </footer>`
-  const head = html`<link rel="alternate" type="application/json" href="${json}" />`
+  const head = html`<link rel="alternate" type="application/json" href="${json}" />${from === 0 ? '' : html`<link rel="canonical" href="${path}" />`}`
   const title = titleOf(node.block.content, words.handleOf(author.current, domain))
   const headers = { 'content-security-policy': POLICY, link: `<${json}>; rel="alternate"; type="application/json"` }
   return { status: 200, headers, body: documentOf(title, head, body) }
@@ -168,27 +192,34 @@ function refused(error: Omit<InstanceError, 'message'>, domain: string): PageAns
   return error.code === 'withheld' ? state(409, words.WITHHELD) : noNode()
 }
 
-function page(context: Context, name: string, id: string): PageAnswer {
+/** Where an address asks its page to start: a whole number of rows to pass over, and 0 for anything else. */
+function startOf(query: URLSearchParams): number {
+  const asked = query.get('from') ?? ''
+  const from = /^\d{1,7}$/.test(asked) ? Number(asked) : 0
+  return from > FURTHEST ? 0 : from
+}
+
+function page(context: Context, name: string, id: string, from: number): PageAnswer {
   // What isn't the form of a name is never said back, so an address can't put words on a page.
   if (!HANDLE_NAME.test(name)) return noNode()
   const { services, domain } = context
   const author = services.names.resolve(name)
   if (!author.ok) return author.error.code === 'released' ? left(name, domain, author.error) : state(404, words.noName(name, domain))
   if (author.value.current !== name) return moved(name, author.value.current, id, domain)
-  const found = services.tree.tree(author.value.author, id, MOST_NODES)
+  const found = services.tree.tree(author.value.author, id, MOST_NODES, from)
   if (!found.ok) return refused(found.error, domain)
   const blocks = found.value.documents.map((document) => documentIn(document) as SignedBlock)
   const [node] = blocks
-  return node === undefined ? noNode() : foundPage(context, { node, blocks, truncated: found.value.truncated, author: author.value })
+  return node === undefined ? noNode() : foundPage(context, { node, blocks, next: found.value.next, from, author: author.value })
 }
 
 export function makePages(services: Services, { domain }: Pick<InstanceSettings, 'domain'>) {
   const context: Context = { services, domain }
   /** The page at a path, or null where there is none. */
-  const answer: Pages = (path) => {
+  const answer: Pages = (path, query) => {
     if (path.startsWith('/assets/')) return assetAt(path)
     const [, name, id] = /^\/@([^/]+)\/([^/]+)$/.exec(path) ?? []
-    return name === undefined || id === undefined ? null : page(context, decoded(name), decoded(id))
+    return name === undefined || id === undefined ? null : page(context, decoded(name), decoded(id), startOf(query))
   }
-  return { page: (name: string, id: string) => page(context, name, id), answer }
+  return { answer }
 }
