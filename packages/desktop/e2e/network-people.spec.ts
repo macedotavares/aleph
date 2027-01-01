@@ -7,11 +7,13 @@
 // relay, and its copies (`network-support.ts`), and stops them after. Then what Bea keeps and is told once a node shared by
 // handle ends for her (docs/plans/kept-copy.md, backlog #2345): a copy of her own where she placed it or wrote in it, a notice
 // held until she answers, also one for an ending while her Aleph was quit, and nothing where she only opened it; and a node
-// shared with her again arrives as a new share beside the copy (backlog #2346). Every name is invented.
+// shared with her again arrives as a new share beside the copy (backlog #2346), which waits for her word where she was taken
+// out and shared with again while her Aleph was quit (docs/plans/accepted-stay.md, backlog #2399). Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present, type HandleAnswer } from '@aleph/shared'
+import { NOT_ACCEPTED_YET } from '../src/lib/sharing-words.js'
 import { NARROW, buttonOf, countOf, dialogOf, firstShare, group, member, squeezedRows, widen, withStand, type Stand } from './network-support.js'
 import {
   ANA,
@@ -427,6 +429,50 @@ test.describe('sharing with a person', () => {
   test('Bea, shared with again, opens the node while the copy she keeps is in her Trash', async () => {
     await withStand(async (stand) => {
       await sharedAgain(stand, true)
+    })
+  })
+
+  test('Bea, taken out and shared with again while her Aleph was quit, keeps her copy and finds the node waiting for her word', async () => {
+    await withStand(async (stand) => {
+      const { anas, beas } = await sharedByHandle(stand)
+      const a = anas.page
+      await placeInGarden(beas.page)
+      // Back on the Notebook's own page, which her window opens on at its next start.
+      await beas.page.locator(`${MAIN} .breadcrumb-bar .crumb`).first().click()
+      await expect(beas.page.locator(`${MAIN} .hoist-title`)).toHaveCount(0)
+
+      const b = await beas.relaunch(async () => {
+        await removeBea(a)
+        await shareWithBea(a)
+        await openShareWindow(a)
+        await expect(member(a, BEA)).toContainText(NOT_ACCEPTED_YET)
+        await closeShare(a)
+      })
+      await unlock(b)
+      // Her Aleph ends the membership she accepted, and she keeps a copy where she had placed the node.
+      const told = b.locator('.toast', { hasText: ENDED_WITH_COPY })
+      await expect(told).toBeVisible({ timeout: 30_000 })
+      await b.keyboard.press('Escape')
+      await expect(told).toHaveCount(0)
+      const copy = await underGarden(b)
+      await expect(copy).toHaveCount(1)
+      const copyId = present(await copy.getAttribute('data-row-block-id'))
+      expect(copyId).not.toBe(TRIP)
+      // She said nothing to the new share, so Ana still reads that she hasn't accepted it.
+      await openShareWindow(a)
+      await expect(member(a, BEA)).toContainText(NOT_ACCEPTED_YET)
+      await closeShare(a)
+
+      await gotoSection(b, 'Network')
+      const waiting = group(b, 'With me').locator('.network-request', { hasText: 'Trip plan' })
+      await waiting.getByRole('button', { name: 'Open', exact: true }).click({ timeout: 60_000 })
+      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
+      await bound(b)
+      await expect(b.locator(`${MAIN} .shared-page-line`)).toContainText(`${ANA} · can edit`)
+      await expect(await underGarden(b)).toHaveAttribute('data-row-block-id', copyId)
+      await openShareWindow(a)
+      await expect(member(a, BEA)).toContainText('Can edit')
+      await expect(member(a, BEA)).not.toContainText(NOT_ACCEPTED_YET, { timeout: 30_000 })
     })
   })
 
