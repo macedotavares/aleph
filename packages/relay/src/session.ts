@@ -196,7 +196,8 @@ function makeHandlers(hub: Hub) {
     },
     'put-control'(session, caller, m) {
       const put = putControl(ctx, caller, m.room, m.control)
-      if (!answer(session, m, put)) return
+      // One the log held already went to the room's followers as it was stored.
+      if (!answer(session, m, put) || put.again) return
       const out: RelayServerMessage = { type: 'control', room: m.room, n: put.n, records: put.records, control: m.control }
       for (const other of followers(hub, m.room, session)) hub.deliver(other.line, out)
       if (put.purpose === 'wrap') {

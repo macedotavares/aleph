@@ -310,6 +310,21 @@ describe('an accept (docs/formats/shared-node.md, Accepting)', () => {
     ])
   })
 
+  // A device whose line dropped before the answer sends the same document again (macedotavares/aleph-backlog#2411).
+  it('put again is answered with the number it has, stored once, and told to no one twice', async () => {
+    const ana = await start()
+    await openRoom(ana, 'view')
+    ana.send({ type: 'follow', room, control: 2, record: 0 })
+    await ana.drain()
+    const control = acceptBy(beaLaptop)
+    const bea = await device(beaLaptop)
+    expect(await bea.ask({ type: 'put-control', id: nextId(), room, control })).toMatchObject({ type: 'ack', n: 3 })
+    const again = await device(beaLaptop)
+    expect(await again.ask({ type: 'put-control', id: nextId(), room, control })).toMatchObject({ type: 'ack', n: 3 })
+    expect(relay.store.controls(room, 2)).toHaveLength(1)
+    expect((await ana.drain()).filter((m) => m.type === 'control')).toHaveLength(1)
+  })
+
   it('is taken from no one but a member’s own device', async () => {
     const ana = await start()
     await openRoom(ana, 'edit')

@@ -361,7 +361,10 @@ export class SharingService {
       wait: this.wait,
       nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
       joins: () => attached().joins,
-      roomOf: (node) => sharedCopyOf(attached().db, node),
+      roomOf: (node) => {
+        const held = sharedCopyOf(attached().db, node)
+        return held === null ? null : { ...held, ended: held.ended || this.endings.runs(node) }
+      },
       discard: (node) => this.endings.takeOff(node, false),
       title: (node) => titleOf(attached().db, node),
       reached: (relay) => this.relays.reached(relay),

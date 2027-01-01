@@ -6,7 +6,7 @@ import type { RelayApart, RelayHello, RelayLimits } from '@aleph/shared'
 import { relayClient, timer, welcomedWithin, type Dial, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 
 /** How long a share, or a window's question, gives the relay to welcome this computer. */
-const REACH_MS = 4000
+export const REACH_MS = 4000
 
 /** What the service does for its lines. */
 export interface LinesHost {

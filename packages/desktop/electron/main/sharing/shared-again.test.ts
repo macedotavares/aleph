@@ -17,6 +17,7 @@ import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
 import { asSharing } from '../services/shared-guard.js'
 import { moveHomeToShared } from '../services/shared-home.js'
+import { Joins } from './join.js'
 import { copyIdOf } from './kept-copy-id.js'
 import { markEnded } from './manifest.js'
 import { nodeDir } from './node-store.js'
@@ -321,6 +322,62 @@ describe('a node open on Bea’s laptop while it was away from the relay, once i
     expect(await readInbox(b)).toHaveLength(1)
     await copyThenRequest(b, held.room, stay)
     await until('the relay holds her accept of the new stay', () => acceptsOfBea(held.room).length === 2)
+  }, 30_000)
+
+  // #2411: her inbox answers before the relay does, so the invitation is known as the node is let go.
+  it('with the new share read from her inbox before the relay is back, ends the stay it held and says no yes of its own', async () => {
+    const [a, b] = [start('ana'), start('bea')]
+    const { held, stay } = await acceptedByBea(a, b)
+    await until('the relay holds her accept', () => acceptsOfBea(held.room).length === 1)
+    b.offline()
+    await removeBea(a)
+    await shareWithBea(a)
+    await a.service.inbox()
+    // Read, and not shown: the node it names is still open on her laptop.
+    expect(await readInbox(b)).toEqual([])
+    // A room followed unasked is followed a moment later, as on a busy computer: once the node and its files went.
+    const find = present(Object.getOwnPropertyDescriptor(Joins.prototype, 'find')).value as Joins['find']
+    const followed: string[] = []
+    const slow = vi.spyOn(Joins.prototype, 'find').mockImplementation(function (this: Joins, ...asked) {
+      followed.push(asked[1])
+      setTimeout(() => {
+        find.apply(this, asked)
+      }, 100)
+    })
+    b.online()
+    const copy = copyIdOf(held.room, stay, TRIP)
+    await until('the laptop made its copy', () => keptCopyOf(b) === copy && heldAs(b) === null)
+    expect(followed).toEqual([])
+    slow.mockRestore()
+    await requestAt(b)
+    expect(b.service.peek(TRIP)).toBeNull()
+    expect(acceptsOfBea(held.room)).toEqual([stay])
+    await copyThenRequest(b, held.room, stay)
+  }, 30_000)
+
+  // #2411: the relay stored her accept and the line went before its answer came, so the laptop still holds it as unsent.
+  it('with her accept stored by the relay and its answer lost, says the yes once', async () => {
+    const a = start('ana')
+    let losing = true
+    const actor = testActor(bea, beaLaptop, 'Bea Sousa')
+    const lost = (message: unknown): unknown[] => {
+      const room = a.service.peek(TRIP)?.room
+      if (!losing || room === undefined || acceptsOfBea(room).length === 0) return [message]
+      losing = false
+      b.offline()
+      return []
+    }
+    const b = member({ actor, relay: relay.address, text: EMPTY_WORKSPACE, clock: () => Date.now(), roots, instance, hears: lost })
+    members.push(b)
+    void b.service.settle()
+    await shareWithBea(a)
+    expect(await acceptRequest(b, await requestAt(b))).toEqual({ ok: true, node: TRIP })
+    await until('the answer to her accept was lost', () => !losing)
+    const node = present(b.service.peek(TRIP))
+    expect(node.state.pending).toHaveLength(1)
+    b.online()
+    await until('the laptop has nothing left to send', () => node.settled && node.state.pending.length === 0)
+    expect(acceptsOfBea(node.room)).toHaveLength(1)
   }, 30_000)
 
   // Case 6.
