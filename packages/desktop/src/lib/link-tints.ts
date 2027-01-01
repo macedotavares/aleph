@@ -6,7 +6,7 @@
 // paint, a static render, a pill's content), and a node's tags change while
 // it shows. So the tint is a stylesheet: one rule per colour, naming the
 // links to the nodes that take it, which sets `--link-tint` on them; the
-// link's own rules derive its ink and line from it (outliner.css). It names
+// link's own rules derive its ink and line from it (outline.css, packages/look). It names
 // the nodes the window's links point at (`lib/link-tags.ts`, EA6), and every
 // tag block, whose own colour its links take.
 

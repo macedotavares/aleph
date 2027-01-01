@@ -132,7 +132,7 @@ test("a row's reference count and tag pill centre on its first text line, at bot
         const off = box.y + box.height / 2 - centre(caps)
         expect(Math.abs(off), `${at}: the pill's box ${off.toFixed(2)}px off the first line`).toBeLessThanOrEqual(0.75)
         // The count is the 20px box outliner.css sizes it to; the pill is the chip's 19px (D1,
-        // primitives.css, which loads last and wins over outliner.css's 20px for .block-tag).
+        // outline.css in packages/look, whose last rule for .block-tag wins over its first, 20px).
         expect(present(await count.boundingBox()).height, `${at}: the count's height`).toBe(20)
         expect(box.height, `${at}: the pill's height`).toBe(19)
       }

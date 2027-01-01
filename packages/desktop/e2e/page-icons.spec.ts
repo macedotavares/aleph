@@ -232,7 +232,7 @@ test('an emoji typed or pasted into the panel’s search finds itself and does n
 })
 
 // The drop a node's icon takes is set from the pixels for each place it draws
-// (outliner.css, "A node's icon"): a row's and a suggestion's at the body's
+// (outline.css in packages/look, "A node's icon"): a row's and a suggestion's at the body's
 // size and at each heading size of a document, the title's, a crumb's, a
 // tab's and a link's, each within 0.75 px of the name's capitals, in both
 // themes (backlog #1716: a row's stood 1.0 px low).

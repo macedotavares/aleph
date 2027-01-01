@@ -14,7 +14,7 @@
 // numbers.
 
 import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { oklchToRgb } from '../lib/appearance-color.js'
 
@@ -287,6 +287,7 @@ describe('a chip', () => {
 
 const DECORATION: Record<string, string[]> = {
   'graph.css': ['.graph-controls-chevron', '.graph-controls-action .icon'],
+  'outline.css': ['.disclosure-toggle-icon'],
   'outliner.css': [
     '.formula-sign',
     '.inline-formula.is-open > .formula-mark',
@@ -307,7 +308,6 @@ const DECORATION: Record<string, string[]> = {
     '.btn.sidebar-item-action',
     '.sidebar-section-chevron',
     '.btn.remove-button',
-    '.disclosure-toggle-icon',
     '.search-clause-drag-handle',
     'body[data-clause-dragging] .search-clause-drag-handle:hover',
     '.btn.link-label-reset',
@@ -335,10 +335,10 @@ describe('the faint and ghost inks', () => {
     // Each place a stylesheet sets `color` to the faint or ghost ink is listed: a glyph, a chevron, a mark that
     // carries no words, or a control that is switched off. A new one fails until it is read and listed here.
     const found: Record<string, string[]> = {}
-    for (const file of readdirSync(DIR)
-      .filter((f) => f.endsWith('.css') && f !== 'tokens.css')
-      .sort()) {
-      const css = readFileSync(join(DIR, file), 'utf8')
+    const sheets = readdirSync(DIR).filter((f) => f.endsWith('.css') && f !== 'tokens.css')
+    for (const path of [...sheets, '../../../look/src/outline.css']) {
+      const file = basename(path)
+      const css = readFileSync(join(DIR, path), 'utf8')
       for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
         if (!/(?<![-\w])color:\s*var\(--(?:ink-faint|ink-ghost|color-text-subdued|color-text-faint)\)/.test(m[2] ?? '')) continue
         const selector = (m[1] ?? '').split('*/').pop()?.replace(/\s+/g, ' ').trim() ?? ''

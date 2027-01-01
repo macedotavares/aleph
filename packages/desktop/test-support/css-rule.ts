@@ -3,8 +3,15 @@
 // style test reads the rule a design-system line is written in.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { expect } from 'vitest'
+
+const STYLES = resolve(import.meta.dirname, '../src/styles')
+/** The look the app shares with the instance's page (packages/look). */
+const LOOK = resolve(import.meta.dirname, '../../look/src')
+
+/** `outline.css` (packages/look) and then `outliner.css`: a row at rest, then its states, in the order the app loads them. */
+export const outlineSheets = (): string => [join(LOOK, 'outline.css'), join(STYLES, 'outliner.css')].map((f) => readFileSync(f, 'utf8')).join('\n')
 
 /** The body of the first rule in `css` whose selector line starts with `selector`; `file` names the sheet in a failure. */
 export function ruleIn(css: string, file: string, selector: string): string {
@@ -42,3 +49,9 @@ export function cssRules(dir: string, keep: (file: string) => boolean = () => tr
   }
   return out
 }
+
+/** Every rule of the app's stylesheets that `keep` names, and of the look's `outline.css`. */
+export const appRules = (keep: (file: string) => boolean = () => true): CssRule[] => [
+  ...cssRules(LOOK, (f) => f === 'outline.css' && keep(f)),
+  ...cssRules(STYLES, keep),
+]

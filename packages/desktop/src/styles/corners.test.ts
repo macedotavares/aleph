@@ -4,7 +4,7 @@
 // geometry (design-system D137; docs/plans/frontend-pass.md, part 3).
 //
 // `corner-shape: squircle` is set once, at no weight, on every box
-// (`global.css`), so a rule that says `border-radius: var(--radius-md)` draws
+// (`outline.css`, packages/look), so a rule that says `border-radius: var(--radius-md)` draws
 // a squircle with nothing more. The four radius tokens are today's corners
 // times 1.84: a squircle's corner cuts the diagonal at 6.5 px where a round
 // one cuts it at 12 px, and at 1.84 times the radius it cuts at 12 px again,
@@ -14,7 +14,7 @@
 // A failure means a corner was written another way. Held here:
 //
 //   1. The four tokens hold the squircle's values; `--radius-pill` is gone.
-//   2. `global.css` sets the shape once, on every box and pseudo-element.
+//   2. `outline.css` sets the shape once, on every box and pseudo-element.
 //   3. A rule whose radius makes a circle or a pill (`50%`, `--radius-full`,
 //      `--radius-round`) says `corner-shape: round`.
 //   4. A `border-radius` is a token, `calc()` of a token, 0, `inherit`, a
@@ -97,9 +97,9 @@ describe('every corner follows the squircle', () => {
     expect(tokens).toMatch(/--radius-full:\s*999px;/)
   })
 
-  it('global.css sets the squircle once, on every box and every ::before and ::after', () => {
-    const global = stripComments(readFileSync(join(STYLES, 'global.css'), 'utf8'))
-    expect(global).toMatch(/:where\(\*\),\s*:where\(\*\)::before,\s*:where\(\*\)::after\s*\{\s*corner-shape:\s*squircle;\s*\}/)
+  it('outline.css sets the squircle once, on every box and every ::before and ::after', () => {
+    const outline = stripComments(readFileSync(join(LOOK, 'outline.css'), 'utf8'))
+    expect(outline).toMatch(/:where\(\*\),\s*:where\(\*\)::before,\s*:where\(\*\)::after\s*\{\s*corner-shape:\s*squircle;\s*\}/)
   })
 
   // A pseudo-element can't sit inside `:where()` or `:is()`: the selector list

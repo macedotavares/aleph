@@ -59,6 +59,9 @@ test('a clipping’s arrow follows its passage’s last word, and its guide star
     await expect(arrow).toHaveCount(1)
     const tag = row.locator('.block-tags-inline > .block-tag')
     await expect(tag).toHaveCount(1)
+    // The passage stands off its left rule as an untagged quote's does: a
+    // tagged row's pill has no padding, and the quote's wins (#2124).
+    await expect(row.locator('.pill-widget')).toHaveCSS('padding-left', '6px')
     const end = await pillEnd(row.locator('.clone-pill'))
     expect(end.lines).toBe(2)
     const a = present(await arrow.boundingBox())

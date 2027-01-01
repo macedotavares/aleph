@@ -95,10 +95,10 @@ import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeyma
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import { RowLayoutScope, SIDE_MAP_ROW_LAYOUT_GROUP, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
+import '@aleph/look/outline.css'
 import './styles/outliner.css'
 import './styles/pdf-viewer.css'
-// Loaded last on purpose: the primitives layer overrides the per-call-site
-// treatments in outliner.css on equal specificity. See styles/primitives.css.
+// After outliner.css on purpose: on equal specificity the primitives win (see styles/primitives.css).
 import './styles/primitives.css'
 // After every screen sheet: what paper takes away is not overridden by one.
 import './styles/print.css'

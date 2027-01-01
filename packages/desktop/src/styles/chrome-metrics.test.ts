@@ -14,9 +14,9 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { ruleIn } from '../../test-support/css-rule.js'
+import { outlineSheets, ruleIn } from '../../test-support/css-rule.js'
 
-const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
+const CSS = outlineSheets()
 const GRAPH = readFileSync(resolve(import.meta.dirname, 'graph.css'), 'utf8')
 const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')
 const PDF = readFileSync(resolve(import.meta.dirname, 'pdf-viewer.css'), 'utf8')

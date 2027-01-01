@@ -29,7 +29,7 @@ function drawn(shapes: readonly Shape[]): ReactElement | ReactElement[] {
  * that says so. The disc is an element of its own, since an SVG circle takes
  * no gradient: a row with several tags fills it with `haloFill`, the
  * conic gradient through their colours (`haloGradient`); otherwise it is the
- * glyph's colour (`outliner.css`). A row with content to hide keeps the disc
+ * glyph's colour (`outline.css`, packages/look). A row with content to hide keeps the disc
  * mounted (`halo`) and draws it while folded (`haloShown`), so it fades in
  * and out as the row folds and opens (motion rule 2's bullet exception).
  */

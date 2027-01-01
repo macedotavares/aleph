@@ -7,6 +7,7 @@
   "exports": {
     "./tokens.css": "./src/tokens.css",
     "./faces.css": "./src/faces.css",
+    "./outline.css": "./src/outline.css",
     "./glyphs": "./src/glyphs.ts"
   },
   "scripts": {

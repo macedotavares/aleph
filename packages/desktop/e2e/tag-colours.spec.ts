@@ -375,7 +375,7 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
         const chip = await resolve(page, 'var(--tag-neutral-ink)', '.app-main')
         expect(await resolve(page, 'var(--tag-neutral-ink)', '.graph-tooltip')).not.toBe(chip)
         expect(await chips.first().evaluate(el => getComputedStyle(el).color), theme).toBe(chip)
-        // The outline chip's wash (primitives.css, `.block-tag`), in the page's scheme.
+        // The outline chip's wash (outline.css in packages/look, `.block-tag`), in the page's scheme.
         const wash = await resolve(page, 'color-mix(in oklab, var(--tag-neutral) var(--tag-wash-mix), var(--surface))', '.app-main')
         expect(await chips.first().evaluate(el => getComputedStyle(el).backgroundColor), theme).toBe(wash)
         await page.mouse.move(5, 300)

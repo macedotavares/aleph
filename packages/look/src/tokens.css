@@ -698,6 +698,9 @@
   --icon-md: calc(17px * var(--type-scale)); /* sidebar rows, menu steppers, panel headers */
   --icon-lg: calc(20px * var(--type-scale)); /* window chrome, where the glyph IS the control */
   --icon-xl: calc(24px * var(--type-scale)); /* a button whose icon carries it, on the setup screen */
+  /* A bullet glyph's box (`BulletShape`'s 16px drawing): its halo, and the
+     discs a shared node's bullet shows (shared.css). */
+  --bullet-box: 16px;
   /* Where a section icon's outline starts in its box, of its size: a path's
      first crumb sets its own (`SECTION_ICON_BEARING`), Home's 2/16 here. */
   --icon-bearing: 0.125;

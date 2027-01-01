@@ -93,7 +93,7 @@ export function blendTagTints(tints: readonly string[]): string | null {
  * colour repeated as the last stop so the circle closes with no seam, and
  * blended in oklab, where far-apart hues keep an even brightness. Each stop
  * is the tint at the halo's step (`--halo-l`, the bullet's ladder,
- * `outliner.css`), as the glyph takes it, so one tag's halo and a mix's are
+ * `outline.css` in packages/look), as the glyph takes it, so one tag's halo and a mix's are
  * the same weight. Null for fewer than two tints: one tag's halo is a solid
  * disc in its colour, which the glyph's own colour already draws.
  */

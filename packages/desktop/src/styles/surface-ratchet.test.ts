@@ -27,10 +27,10 @@
 // Adding your selector to the list below is the wrong fix unless you can say
 // why the floor cannot serve it.
 
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { present } from '@aleph/shared'
+import { appRules } from '../../test-support/css-rule.js'
 
 // Resolved from the package root: vitest runs the renderer project under
 // jsdom, where `import.meta.url` does not carry a usable filesystem path.
@@ -102,18 +102,12 @@ const ALLOWED = new Set([
 /** Rules declaring BOTH a background and a box-shadow — i.e. painting a surface. */
 function paintedSurfaces(): Array<{ file: string; selector: string }> {
   const out: Array<{ file: string; selector: string }> = []
-  for (const file of readdirSync(STYLES).filter(f => f.endsWith('.css')).sort()) {
-    const css = readFileSync(join(STYLES, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const selector = present(m[1]).split(/\s+/).join(' ').trim()
-      const body = present(m[2])
-      if (!selector || selector.startsWith('@')) continue
-      // `:focus` states raise an input; that is a state, not a surface.
-      if (/:focus|:hover|:active/.test(selector)) continue
-      const paints =
-        /(^|;|\s)box-shadow\s*:/.test(body) && /(^|;|\s)background(-color)?\s*:/.test(body)
-      if (paints) out.push({ file, selector })
-    }
+  for (const { file, selector, body } of appRules()) {
+    // `:focus` states raise an input; that is a state, not a surface.
+    if (/:focus|:hover|:active/.test(selector)) continue
+    const paints =
+      /(^|;|\s)box-shadow\s*:/.test(body) && /(^|;|\s)background(-color)?\s*:/.test(body)
+    if (paints) out.push({ file, selector })
   }
   return out
 }
