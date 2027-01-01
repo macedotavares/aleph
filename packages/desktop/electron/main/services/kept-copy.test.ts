@@ -499,6 +499,33 @@ describe('a row of another shared node that names the node', () => {
     expect(sharedOf(HOLIDAYS)).toContain(under)
   })
 
+  it.each([
+    [
+      'a copy is kept',
+      (): void => {
+        keep()
+      },
+    ],
+    [
+      'nothing is kept',
+      (): void => {
+        db.transaction(() => {
+          asSharing(db, () => {
+            dropSharedNode(ctx, TRIP)
+          })
+        })()
+      },
+    ],
+  ])('keeps the node’s place in its list as a private place, in the write that ends the node, and %s', (_, end) => {
+    shareHolidays()
+    // A node Bea can't open, listed in Trip plan: her private place there goes with Trip plan's rows.
+    db.prepare("INSERT INTO private_places (parent_id, block_id, position) VALUES (?, '019b5a10-0000-7000-8000-00000000b0ff', 'a5')").run(FERRY)
+    const position = db.prepare('SELECT position FROM placements WHERE parent_id = ? AND block_id = ?').pluck().get(HOLIDAYS, TRIP)
+    expect(position).toEqual(expect.any(String))
+    end()
+    expect(db.prepare('SELECT parent_id, block_id, position FROM private_places').all()).toEqual([{ parent_id: HOLIDAYS, block_id: TRIP, position }])
+  })
+
   it('is the person’s own in the Trash when it went from their outline', () => {
     updateBlock(ctx, NOTES, `Notes on [[id:${FERRY}][Book the ferry]]`, null)
     shareHolidays()
