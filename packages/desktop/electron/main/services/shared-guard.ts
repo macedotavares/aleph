@@ -90,6 +90,9 @@ export function asSharing<T>(db: Database, run: () => T): T {
 
 const lifted = (db: Database): boolean => (passing.get(db) ?? 0) > 0
 
+/** Whether the sharing service's own writes run on `db` now (`asSharing`). */
+export const sharingLifted = lifted
+
 /**
  * Those of `ids` no shared node holds, in their order: the rows a change to a
  * tag's setup reaches (docs/plans/network.md, rule 35). Every id while the

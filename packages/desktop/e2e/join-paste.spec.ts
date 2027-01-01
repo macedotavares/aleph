@@ -12,7 +12,7 @@ import { formatInviteLink } from '@aleph/shared'
 import { LINK_PLACEHOLDER } from '../src/lib/sharing-words.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 import { lineEndKey } from './line-keys.js'
-import { editorOf } from './rows.js'
+import { editorOf, rowOf } from './rows.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const GARDEN = '7c000000-0000-4000-8000-000000000001'
@@ -89,6 +89,48 @@ test('an invitation link pasted on an empty row or inside a sentence opens Join 
     await expect.poll(() => workspaceText(ws.dir), { timeout: 15_000 }).toContain('Garden jobs today')
     expect(holdingTheLink(ws.dir)).toEqual([])
     await expect(page.locator('.block-editor-input', { hasText: 'aleph://' })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+/** Drops `text` on the row `id`'s editor as a drag from another app lets it go, without a real mouse. */
+async function dropText(page: Page, id: string, text: string): Promise<void> {
+  await editorOf(page, id).evaluate((el, value) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', value)
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+  }, text)
+}
+
+test('an invitation link pasted into the tag picker or dropped on a row opens Join and reaches no file (#2413)', async () => {
+  test.setTimeout(90_000)
+  const ws = await launchWith(TREE, { env: { ALEPH_IDENTITY: '1', ALEPH_KEY_STORE: 'passphrase' } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+
+    // The row menu's Add tag: the picker names nothing, and the row takes no tag.
+    await rowOf(page, GARDEN).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Add tag' }).click()
+    const picker = page.locator('input.block-tag-input')
+    await expect(picker).toBeFocused()
+    await paste(page, LINK)
+    await joinOpensWithLink(page)
+    await expect(page.locator('input.block-tag-input[value*="aleph"]')).toHaveCount(0)
+
+    // A text holding a link dropped on a row: the row keeps its text.
+    await dropText(page, SEEDS, `Ana sent this: ${LINK}`)
+    await joinOpensWithLink(page)
+    await expect(editorOf(page, SEEDS)).toHaveText('Buy seeds for spring')
+
+    // A word typed after it reaches the file, so every save before it has landed too.
+    await editorOf(page, GARDEN).click()
+    await page.keyboard.press(lineEndKey)
+    await page.keyboard.type(' today')
+    await expect.poll(() => workspaceText(ws.dir), { timeout: 15_000 }).toContain('Garden jobs today')
+    expect(holdingTheLink(ws.dir)).toEqual([])
+    expect(workspaceText(ws.dir)).not.toMatch(/:aleph/)
   } finally {
     await ws.close()
   }

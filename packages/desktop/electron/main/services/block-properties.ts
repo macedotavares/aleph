@@ -39,6 +39,7 @@ import { sourceOf } from './node-sources.js'
 import { fieldCount } from './node-places.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
 import { assertFieldNotShared, assertNotShared, assertValueNotShared } from './shared-guard.js'
+import { assertNoNewInvitation } from './invitation-guard.js'
 
 /** Definitions by id, with what an empty field shows of each, for a JSON list of ids; none in the trash. */
 const DEFINITIONS_SQL = `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, b.created_at, b.updated_at
@@ -257,6 +258,7 @@ export function addPropertyValue(
 ): PropertyValue {
   assertNotShared(ctx, [field.blockId])
   const { db } = ctx
+  assertNoNewInvitation(db, value)
   const now = clockNow()
   const propertyId = ensureFieldRow(db, field, now)
   const maxPos = pluckGet<number>(db, 'SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?', propertyId) ?? -1

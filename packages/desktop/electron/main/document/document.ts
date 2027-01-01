@@ -34,6 +34,7 @@ import { namesTrashedSchema } from '../org-sync/compact.js'
 import { updateBlock } from '../services/block-edits.js'
 import { settleStoredSources } from '../services/tag-fields.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
+import { notByHand } from '../services/invitation-guard.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
@@ -1439,7 +1440,8 @@ export class WorkspaceDocument {
           let copy: string | null
           const held = content.get(t.id) as string
           if (t.mineAt > t.theirsAt && (t.theirs === undefined || held === t.theirs)) {
-            updateBlock(ctx, t.id, t.mine, null)
+            // The edit this device made before the merge, written again as it was (../services/invitation-guard.ts).
+            notByHand(this.db, () => updateBlock(ctx, t.id, t.mine, null))
             copy = keepTextCopy(ctx, t.id, held, copyNote(t.by, t.theirsAt, this.identity.name))
             applied.blocks.push(t.id)
           } else {

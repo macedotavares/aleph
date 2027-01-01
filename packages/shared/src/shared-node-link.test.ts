@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatInviteLink, isRelayUrl, parseInviteLink } from './shared-node-link.js'
+import { formatInviteLink, invitationIn, invitationsIn, invitationTagFormsIn, isRelayUrl, parseInviteLink } from './shared-node-link.js'
+import { canonicalTagName } from './tag-name.js'
 import type { InviteLink } from './types/shared-node.js'
 
 // Ana invites Bea to her trip plan. Every key, id and secret is invented.
@@ -96,5 +97,38 @@ describe('isRelayUrl', () => {
     ['wss://relay.example/#top', false],
   ])('%s is %s', (url, ok) => {
     expect(isRelayUrl(url)).toBe(ok)
+  })
+})
+
+describe('an invitation link in a text (#2303, #2413)', () => {
+  const link = formatInviteLink({ relay: 'ws://localhost:4010/v1/relay', node: 'a'.repeat(64), invite: 'b'.repeat(32), secret: 'c'.repeat(64) })
+  const other = formatInviteLink({ relay: 'ws://localhost:4010/v1/relay', node: 'd'.repeat(64), invite: 'e'.repeat(32), secret: 'f'.repeat(64) })
+
+  it('finds the link alone, in a sentence, among lines and with space around it', () => {
+    expect(invitationIn(link)).toBe(link)
+    expect(invitationIn(`Ana sent this: ${link} for the Trip plan`)).toBe(link)
+    expect(invitationIn(`Join here: ${link}.`)).toBe(link)
+    expect(invitationIn(`Trip plan\n\t${link}\nBook the ferry`)).toBe(link)
+    expect(invitationIn(`  \n${link}  \n`)).toBe(link)
+    expect(invitationIn(`[[${link}][the Trip plan]]`)).toBe(link)
+  })
+
+  it('finds none in text without one, or in an aleph address that is no invitation', () => {
+    expect(invitationIn('Book the ferry for Bea')).toBeNull()
+    expect(invitationIn('aleph://id/7a000000-0000-4000-8000-000000000001')).toBeNull()
+    expect(invitationIn('aleph://join?r=nowhere')).toBeNull()
+    expect(invitationIn('')).toBeNull()
+    expect(invitationsIn('Book the ferry')).toEqual([])
+  })
+
+  it('finds every link a text holds, in order', () => {
+    expect(invitationsIn(`${link} and then ${other}.`)).toEqual([link, other])
+  })
+  it('finds a link written as a tag’s name, its marks made `_`, and no other tag', () => {
+    const name = canonicalTagName(link)
+    expect(invitationTagFormsIn(name)).toEqual([name])
+    expect(invitationTagFormsIn(`trip_${name}`)).toHaveLength(1)
+    expect(invitationTagFormsIn('aleph_join_the_club')).toEqual([])
+    expect(invitationTagFormsIn('book_the_ferry')).toEqual([])
   })
 })
