@@ -238,12 +238,12 @@ test.describe('a node everyone can view', () => {
       for (const note of NOTE_TEXT) expect(text).toContain(note)
       expect(text).toContain(`Published by Ana Lima (@ana@${instance.domain})`)
       // The parts a reader sees as the author does (step 16): the icon before the title, the ticked box
-      // before its book, the tag after its book, and the note under its book.
+      // before its book, the tag after its book in the colour Aleph gave it, and the note under its book.
       expect(text).toContain(`${ICON} Reading list`)
       const tight = html.replace(/<svg .*?<\/svg>/gs, '').replace(/>\s+</g, '><')
       const boxed = (name: string, book: string) => `aria-label="${name}"></span><div class="block-title-cell is-text"><span class="block-editor-input">${book}`
       expect(tight).toContain(boxed('Done', TICKED))
-      expect(tight).toContain(`${TAGGED}</span><span class="block-tags-inline"><span class="block-tag"><span class="block-tag-name">${TAG}</span>`)
+      expect(tight).toContain(`${TAGGED}</span><span class="block-tags-inline"><span class="block-tag tint-neutral"><span class="block-tag-name">${TAG}</span>`)
       expect(tight).toContain(`${NOTED}</span></div><p class="block-note block-note--row">${NOTE}</p>`)
       expect(tight).toContain(boxed('Not done', UNREAD))
       expect(html.match(/class="task-checkbox/g)).toHaveLength(2)
@@ -457,6 +457,11 @@ test.describe('a node everyone can view', () => {
       await expect(titleOf(page)).toHaveText(`Share ${named}`, { timeout: WITHIN })
       await buttonOf(page, 'Share').click()
       await expect(toastOf(page)).toContainText(`Everyone can view “${named}” now`, { timeout: WITHIN })
+      // Its page names it in the same words: in the heading, in the browser's title and in a chat app's preview.
+      const html = await (await fetch(addressOf(instance, today))).text()
+      expect(html).toContain(`<h1 class="hoist-title">${named}</h1>`)
+      expect(html).toContain(`<title>${named}</title>`)
+      expect(html).toContain(`<meta property="og:title" content="${named}" />`)
     } finally {
       await ws.close()
     }

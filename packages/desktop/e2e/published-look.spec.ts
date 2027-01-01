@@ -31,6 +31,8 @@ const id = (n: number): string => `1c000000-0000-4000-8000-${String(n).padStart(
 const WALK = id(1)
 const LIGHTHOUSE = id(2)
 const LEAVING = id(3)
+const BOTH = id(4)
+const BOTH_TEXT = 'A cabin with two tags'
 const TITLE = 'Walking the harbour towns'
 const MAIN = '.app-main:not(.app-main--side)'
 
@@ -64,11 +66,18 @@ const ORG = [
   `${row(5, '', ':KIND: code\n')}#+begin_src python\ndef tide(hour):\n    return hour < 6\n#+end_src\n`,
   `${row(5, '', ':KIND: quote\n')}#+begin_quote\nThe sea is the same from every quay.\n#+end_quote\n`,
   row(6, 'A thought under the quote'),
+  row(5, `${BOTH_TEXT}  :quiet:stay:`, '', BOTH),
+  row(6, 'The key is under the mat'),
+  row(5, `[[id:${BOTH}][The cabin]] is a day’s walk from here`),
   row(5, 'Every stay', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["album"]}]}}\n'),
+  row(5, 'Every quiet place  :quiet:', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["album"]}]}}\n'),
   row(5, 'The lighthouse', ':ICON: 🗼\n', LIGHTHOUSE),
   row(6, 'Its keeper is away on Mondays'),
   row(5, 'Seen again from the bay'),
   `****** [[id:${LIGHTHOUSE}][The lighthouse]]\n`,
+  row(2, 'Tags', '', '00000000-0000-0000-0000-000000000004'),
+  row(3, 'stay', ':COLOR: green\n'),
+  row(3, 'quiet', ':COLOR: #3a7bd5\n'),
   row(2, 'Properties', '', '00000000-0000-0000-0000-000000000005'),
   row(3, 'where', ':TYPE: free\n:MULTI: false\n', FIELDS.where),
   row(3, 'when', ':TYPE: date\n:MULTI: false\n', FIELDS.when),
@@ -116,9 +125,6 @@ async function bothOpen(ws: Workspace): Promise<Page> {
   await reader.evaluate(() => document.fonts.ready.then(() => undefined))
   return reader
 }
-
-/** What a tag tints, which a published node doesn't carry yet (#2136). */
-const TINTED = /chip|^(?:Day one|Sleeps here|A long row).* bullet$/
 
 /** A part's place, from its row's corner, and how it is drawn. */
 interface Part {
@@ -248,7 +254,7 @@ async function apart(ws: Workspace, reader: Page): Promise<string[]> {
       if (there === undefined) off.push(`${name} | ${part} isn't on the page`)
       else if (Math.abs(there.x - at.x) > 0.75 || Math.abs(there.y - at.y) > 0.75)
         off.push(`${name} | ${part} ${(there.x - at.x).toFixed(2)}, ${(there.y - at.y).toFixed(2)}`)
-      if (there !== undefined && there.drawn !== at.drawn && !TINTED.test(`${name} ${part}`)) off.push(`${name} | ${part} app ${at.drawn} page ${there.drawn}`)
+      if (there !== undefined && there.drawn !== at.drawn) off.push(`${name} | ${part} app ${at.drawn} page ${there.drawn}`)
     }
     for (const part of Object.keys(present(page[name]))) if (parts[part] === undefined) off.push(`${name} | ${part} is only on the page`)
   }
@@ -268,12 +274,45 @@ test('the page stands where Aleph stands, and is drawn in its colours and faces'
       await reader.waitForTimeout(400)
       await reader.screenshot({ path: `${process.env['SHOTS']}/look-page.png` })
     }
-    expect(await apart(ws, reader)).toEqual([])
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await ws.page.emulateMedia({ colorScheme })
+      await reader.emulateMedia({ colorScheme })
+      expect(await apart(ws, reader), colorScheme).toEqual([])
+    }
     // A node with no properties, whose rows stand right under its title.
     await ws.page.locator(`${MAIN} .outline-item-row[data-row-block-id="${LEAVING}"] .outline-item-bullet`).first().dblclick()
     await expect(ws.page.locator(`${MAIN} .hoist-title`).first()).toHaveText('Before leaving')
     await reader.goto(addressOf(instance, LEAVING))
     expect(await apart(ws, reader)).toEqual([])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a folded row with two tags stands on a disc of both colours, as Aleph draws it', async () => {
+  const ws = await launchWith(ORG, { env: envFor(instance), now: '2026-03-18T10:00:00' })
+  try {
+    const reader = await bothOpen(ws)
+    await ws.page.locator(`${MAIN} .outline-item-row[data-row-block-id="${BOTH}"] .outline-item-bullet`).first().click()
+    const halo = ws.page.locator(`${MAIN} .outline-item-row[data-row-block-id="${BOTH}"] .outline-item-bullet-halo.is-shown`).first()
+    await halo.waitFor()
+    await ws.page.mouse.move(2, 2)
+    const fold = reader.getByLabel(`Under ${BOTH_TEXT}`)
+    await fold.click()
+    await reader.mouse.move(2, 2)
+    await expect(reader.getByText('The key is under the mat')).toBeHidden()
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await ws.page.emulateMedia({ colorScheme })
+      await reader.emulateMedia({ colorScheme })
+      // The app's disc fades to the step its bullet rests at.
+      await expect
+        .poll(async () => {
+          const app = await halo.evaluate((el) => getComputedStyle(el).backgroundImage)
+          const page = await fold.evaluate((el) => getComputedStyle(el, '::before').backgroundImage)
+          return app.startsWith('conic-gradient(') && page === app ? 'the same' : `${app} | ${page}`
+        })
+        .toBe('the same')
+    }
   } finally {
     await ws.close()
   }
