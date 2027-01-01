@@ -6,7 +6,8 @@ import { touchedBy } from './touched.js'
 // or a merge. It runs its inverse only where the node still holds the step's
 // own change. When someone else edited one of the step's rows since, moved
 // it or gave it rows, the step is skipped and a toast names them. Typing is
-// the copy's own step (D17), which keeps the other members' words already.
+// the copy's own step (D17), and a Restore writes each text into the node's
+// document (SN5): both keep the other members' words already.
 //
 // The window's copies register here when the first one opens
 // (`shared-replica.ts`), so a window that shows no shared node never asks.
@@ -41,12 +42,15 @@ function rowsOf(commands: readonly Command[]): { rows: string[]; near: string[] 
   return { rows: [...rows], near: [...near].filter((id) => !rows.has(id)) }
 }
 
+/** Whether undoing the command changes texts alone, by an edit the node's document merges with what others typed since: typing, and a Restore (SN5). */
+const mergesText = (c: Command): boolean => c.kind === 'sharedText' || (c.kind === 'restoreVersion' && c.receipt.shared !== undefined)
+
 /**
  * Where a step stands, for the check its undo makes: undefined for a step on
- * no row of a shared node, and for typing alone, which the copy undoes.
+ * no row of a shared node, and for one of texts alone.
  */
 export function sharedPointOf(commands: readonly Command[]): SharedPoint | undefined {
-  if (copies === null || commands.every((c) => c.kind === 'sharedText')) return undefined
+  if (copies === null || commands.every(mergesText)) return undefined
   const { rows, near } = rowsOf(commands)
   const at = copies.pointOf([...rows, ...near])
   return at === null || rows.length === 0 ? undefined : { ...at, rows, near }
