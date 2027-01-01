@@ -15,9 +15,11 @@
 //
 // Every ending of someone else's node goes one way here (`endHere`): whoever placed the node, pinned it, wrote in it
 // or links to it from their own notes keeps a copy that is an ordinary node of their own, editable at once, under
-// ids derived from the room and the stay that ended (`kept-copy-id.ts`), so each of their computers makes the same
-// copy; anyone else keeps nothing. The index marks the node `ended` first, so the guard refuses a change to it while
-// the copy is made, and a start finds the mark and finishes it (`finishEnded`). A computer whose copy's rows came by
+// ids derived from the room and the stay that ended (`kept-copy-id.ts`), which is the stay the room's row holds, so
+// each of their computers makes the same copy; anyone else keeps nothing. The index marks the node `ended` first, with
+// the mark that the stay ended, which the workspace's document carries to the person's other computers
+// (`shared_stays_ended`, docs/plans/accepted-stay.md, R3). The guard refuses a change to the node while the copy is
+// made, and a start finds the mark and finishes it (`finishEnded`). A computer whose copy's rows came by
 // the person's own log makes no rows, and points what it alone holds at them. A node whose rows were still on their
 // way goes whole. The node's document and keys leave the computer, and a notice tells the person once on each
 // computer, held until they answer it (`ended-notices.ts`). A leave they chose is told on none of them. A notice
@@ -26,7 +28,7 @@
 import { checkSignedProfile, makeMemberRemoval } from '@aleph/identity'
 import { plainInline, type NetworkAnswer, type NetworkFailure, type PublicKeyHex, type RoomControl, type SharedEnding } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { sharedRoomOf } from '../db/shared-rows.js'
+import { endStay, roomFromStays, sharedRoomOf, stayEnding, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { existingBlocks } from '../services/block-reads.js'
 import type { Ctx } from '../services/context.js'
@@ -39,7 +41,7 @@ import { controlOf } from './envelope.js'
 import { HELD_STOP_MS, HeldStops } from './held-stop.js'
 import type { InboxSender } from './inbox-sender.js'
 import { choseToLeave, copyIdOf, stayOf } from './kept-copy-id.js'
-import { endedIds, isEnded, markEnded, removeManifest } from './manifest.js'
+import { endedIds, isEnded, markEnded, removeManifest, roomsTaken } from './manifest.js'
 import { membersNow, signedNext, type EndingAction } from './network.js'
 import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeState, removeNodeFiles, type HeardControl } from './node-store.js'
 import type { LiveNode } from './node.js'
@@ -67,6 +69,12 @@ function ownerNameIn(document: SharedDocument, owner: PublicKeyHex): string | nu
 function titleIn(db: Database, id: string): string {
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | undefined
   return plainInline((content ?? '').split('\n')[0] ?? '').trim()
+}
+
+/** The stay the index's row holds of the node `id`, where that row names `room`; null where it names another room or none. */
+function rowStay(db: Database, id: string, room: string): number | null {
+  const row = sharedRoomOf(db, id)
+  return row?.room === room ? row.stay : null
 }
 
 /** How many rows of the shared node `id` the index holds. */
@@ -104,6 +112,8 @@ export interface EndingsHost {
 /** What `endHere` reads of a node that ended for this person, from its live document, its files in app data, or its relay. */
 interface Ending {
   room: PublicKeyHex
+  /** The stay that ended: the one the room's row holds, which names the copy's ids (docs/plans/accepted-stay.md, decision 10). */
+  stay: number
   /** The room's control documents heard: the grants that began this person's stays, and the endings. */
   controls: readonly HeardControl[]
   /** Whether a control document passes its check: one that doesn't counts for nothing (`stayOf`). */
@@ -116,11 +126,11 @@ interface Ending {
   tell: boolean
 }
 
-/** The id the copy of the node `id` takes for `me`, where the room's log names the stay that ended (`stayOf`); null where it names none. */
-function copyFor({ room, controls, holds }: Pick<Ending, 'room' | 'controls' | 'holds'>, me: PublicKeyHex, id: string): string | null {
-  const stay = stayOf(controls, me, holds)
-  return stay === null ? null : copyIdOf(room, stay, id)
-}
+/** What a notice keeps of an ending: the room and the stay that ended, null where nothing names it, and whose the node was. */
+type Told = Pick<Ending, 'room' | 'owner' | 'ownerName'> & { stay: number | null }
+
+/** The id the copy of the node `id` takes, of the stay `stay` of `room`; null where no stay is named. */
+const copyFor = (room: PublicKeyHex, stay: number | null, id: string): string | null => (stay === null ? null : copyIdOf(room, stay, id))
 
 const refused = (reason: NetworkFailure): NetworkAnswer => ({ ok: false, reason })
 
@@ -181,9 +191,8 @@ export class Endings {
   /**
    * A node the folder's files hold, of which this computer keeps no document, is no longer shared with this person
    * (`join.ts`): its relay refused the room and handed over `controls`, the grants that named them and what ended
-   * their stay, or, for a node the index marks `ended`, let it follow the room and handed over the log up to their last
-   * ending (`upToEnding`). Whether its copy is finished: false leaves the mark, for its room to be asked again at the next
-   * settle, as it must be of a relay that hands over no grant.
+   * their stay. The copy takes the ids of the stay the room's row holds. Whether its copy is finished: false leaves the
+   * mark, for the next settle to finish it (`finishEnded`).
    */
   found(id: string, room: PublicKeyHex, controls: readonly HeardControl[]): Promise<boolean> {
     const ctx = this.host.ctx()
@@ -191,7 +200,11 @@ export class Endings {
     const owner = sharedRoomOf(ctx.db, id)?.owner ?? null
     const holds = (control: RoomControl): boolean => controlOf(control, room, []).ok
     return this.once(id, async () => {
-      const done = await this.endHere(ctx, id, { room, controls, holds, wrote: null, owner, ownerName: null, tell: true })
+      const actor = await this.host.deps().actor()
+      // The stay the room's row holds; a row of another room leaves the stay the log names.
+      const stay = rowStay(ctx.db, id, room) ?? (actor === null ? null : stayOf(controls, actor.person, holds))
+      if (stay === null) return false
+      const done = await this.endHere(ctx, id, { room, stay, controls, holds, wrote: null, owner, ownerName: null, tell: true })
       this.host.changed()
       return done
     })
@@ -217,9 +230,9 @@ export class Endings {
 
   /**
    * The copies of the nodes the index marks `ended` finished: one this computer runs, whose ending another computer
-   * of the person's told it by their log (`../document/adopt-shared.ts`), and one whose document is kept in app data
-   * while it doesn't run, which a stop of Aleph or a write that failed left. A node it holds no document of is asked
-   * of its relay instead (`foundNodes`, `found`).
+   * of the person's told it by their log (`../document/adopt-shared.ts`), one whose document is kept in app data
+   * while it doesn't run, which a stop of Aleph or a write that failed left, and one it holds no document of, which it
+   * ends with the room and the stay its row holds, asking the relay nothing (docs/plans/accepted-stay.md, R5).
    */
   async finishEnded(ctx: Ctx): Promise<void> {
     const ids = endedIds(ctx.db)
@@ -228,9 +241,32 @@ export class Endings {
     const kept = new Set(keptNodes(indexDir))
     for (const id of ids) {
       const node = this.host.nodes().get(id)
+      const row = sharedRoomOf(ctx.db, id)
       if (node !== undefined) await this.once(id, () => this.endLive(node, true))
       else if (kept.has(id)) await this.once(id, () => this.endKept(ctx, id, nodeDir(indexDir, id)))
+      else if (row !== null) await this.once(id, () => this.endMarked(ctx, id, row))
     }
+  }
+
+  /**
+   * A node the index marks `ended` of which this computer holds no document, ended with the room and the stay its row
+   * holds: no control document is needed for the copy's ids, and the person is told unless the mark says they chose it.
+   */
+  private async endMarked(ctx: Ctx, id: string, row: SharedRoom): Promise<boolean> {
+    const { room } = row
+    const tell = stayEnding(ctx.db, id, room, row.stay)?.byChoice !== true
+    const done = await this.endHere(ctx, id, {
+      room,
+      stay: row.stay,
+      controls: [],
+      holds: () => false,
+      wrote: null,
+      owner: row.owner,
+      ownerName: null,
+      tell,
+    })
+    this.host.changed()
+    return done
   }
 
   /**
@@ -252,9 +288,10 @@ export class Endings {
       host.changed()
       return false
     }
-    await this.write(ctx, () => {
-      markEnded(ctx.db, node.id)
-    })
+    const holds = (control: RoomControl): boolean => controlOf(control, state.room, node.host.removals()).ok
+    // Read before anything deletes the room's row.
+    const ending = { room: state.room, stay: rowStay(ctx.db, node.id, state.room) ?? node.stay(), controls: state.controls, holds, tell }
+    await this.markStay(ctx, node.id, ending, node.host.actor.person)
     // Asked before the document closes, of what the windows sent before the node was let go.
     let wrote = false
     await node.enqueue(() => {
@@ -262,16 +299,7 @@ export class Endings {
     })
     const ownerName = ownerNameIn(node.document, state.owner)
     await node.stop(true)
-    const holds = (control: RoomControl): boolean => controlOf(control, state.room, node.host.removals()).ok
-    const done = await this.endHere(ctx, node.id, {
-      room: state.room,
-      controls: state.controls,
-      holds,
-      wrote: () => wrote,
-      owner: state.owner,
-      ownerName,
-      tell,
-    })
+    const done = await this.endHere(ctx, node.id, { ...ending, wrote: () => wrote, owner: state.owner, ownerName })
     if (done) removeNodeFiles(node.dir)
     host.unused(state.relay)
     host.changed()
@@ -284,19 +312,34 @@ export class Endings {
     if (!tell) return
     const { room, controls, owner } = node.state
     const holds = (control: RoomControl): boolean => controlOf(control, room, node.host.removals()).ok
-    this.keepNotice({ room, controls, holds, owner, ownerName: null }, node.host.actor.person, node.id, title)
+    const me = node.host.actor.person
+    // A node that never landed has no room's row: the stay is read from its log.
+    if (!choseToLeave(controls, me, holds)) this.keepNotice({ room, stay: stayOf(controls, me, holds), owner, ownerName: null }, node.id, title)
   }
 
   /**
-   * The notice that the node `id` ended for `me` kept, unless they chose to leave it, which their other computers read
-   * in the room's log. It holds the id the copy takes wherever the log names the stay, whether this computer keeps one
-   * or not: a copy their other computer makes arrives under it (`list`).
+   * The notice that the node `id` ended kept. It holds the id the copy takes wherever the stay is named, whether this
+   * computer keeps one or not: a copy the person's other computer makes arrives under it (`list`).
    */
-  private keepNotice(ending: Omit<Ending, 'wrote' | 'tell'>, me: PublicKeyHex, id: string, title: string): void {
+  private keepNotice({ room, stay, owner, ownerName }: Told, id: string, title: string): void {
     const dir = this.host.indexDir()
-    const { room, controls, holds, owner, ownerName } = ending
-    if (dir === null || choseToLeave(controls, me, holds)) return
-    addNotice(dir, { node: id, title, owner, copy: copyFor({ room, controls, holds }, me, id), ...(ownerName === null ? {} : { ownerName }) })
+    if (dir === null) return
+    addNotice(dir, { node: id, title, owner, copy: copyFor(room, stay, id), ...(ownerName === null ? {} : { ownerName }) })
+  }
+
+  /**
+   * The write that marks the node `id` ended, with the mark that its stay ended for `me` (docs/plans/accepted-stay.md,
+   * R3), before the copy is made. The person chose it when they aren't told (a leave on this computer), when the log
+   * holds a leave of theirs, or when a mark already says so. Whether they chose it.
+   */
+  private async markStay(ctx: Ctx, id: string, ending: Pick<Ending, 'room' | 'stay' | 'controls' | 'holds' | 'tell'>, me: PublicKeyHex): Promise<boolean> {
+    const { room, stay } = ending
+    const byChoice = !ending.tell || choseToLeave(ending.controls, me, ending.holds) || stayEnding(ctx.db, id, room, stay)?.byChoice === true
+    await this.write(ctx, () => {
+      markEnded(ctx.db, id)
+      endStay(ctx.db, id, room, stay, byChoice)
+    })
+    return byChoice
   }
 
   /** The copy of a node marked `ended` whose document is kept in `dir` while it doesn't run, made from its state and its document. */
@@ -313,6 +356,8 @@ export class Endings {
       const ownerName = ownerNameIn(document, state.owner)
       done = await this.endHere(ctx, id, {
         room: state.room,
+        // Read before anything deletes the room's row; a row gone already leaves the stay the log names.
+        stay: rowStay(ctx.db, id, state.room) ?? stayOf(state.controls, actor.person, holds) ?? 0,
         controls: state.controls,
         holds,
         wrote: () => wroteIn({ state, document, actor }),
@@ -329,23 +374,18 @@ export class Endings {
   }
 
   /**
-   * The node `id`, marked `ended`, made this person's copy in one write of the index, or taken out with nothing kept
-   * (docs/plans/kept-copy.md, decisions 6, 9 and 11). Its copy's ids come from the grant that began the stay that
-   * ended (`stayOf`). Rows of the copy that came already by the person's log are not made again: what this computer
-   * alone holds of the node is pointed at them. False, the mark left, when the log names no stay or the write failed.
+   * The node `id`, marked `ended` with the mark of its stay, made this person's copy in one write of the index, or
+   * taken out with nothing kept (docs/plans/kept-copy.md, decisions 6, 9 and 11). Its copy's ids come from the stay
+   * that ended, the one the room's row held (docs/plans/accepted-stay.md, decision 10). Rows of the copy that came
+   * already by the person's log are not made again: what this computer alone holds of the node is pointed at them. A
+   * stay the person accepted on another computer since, in another room, is followed once the copy is made. False, the
+   * mark left, when the write failed.
    */
   private async endHere(ctx: Ctx, id: string, ending: Ending): Promise<boolean> {
     const actor = await this.host.deps().actor()
     if (actor === null) return false
-    if (!isEnded(ctx.db, id))
-      await this.write(ctx, () => {
-        markEnded(ctx.db, id)
-      })
-    const stay = stayOf(ending.controls, actor.person, ending.holds)
-    if (stay === null) {
-      this.host.note('keep', 'no-stay')
-      return false
-    }
+    const byChoice = await this.markStay(ctx, id, ending, actor.person)
+    const { stay } = ending
     const idOf = (old: string): string => copyIdOf(ending.room, stay, old)
     const copy = idOf(id)
     const title = titleIn(ctx.db, id)
@@ -357,8 +397,19 @@ export class Endings {
       this.host.note('keep', 'rows')
       return false
     }
-    if (ending.tell) this.keepNotice(ending, actor.person, id, title)
+    if (!byChoice) this.keepNotice(ending, id, title)
+    await this.followLater(ctx, id)
     return true
+  }
+
+  /** The room's row of the node `id` written from a stay the person holds that no mark ends, after its copy took the old row away, and that room followed. */
+  private async followLater(ctx: Ctx, id: string): Promise<void> {
+    const followed = { wrote: false }
+    await this.write(ctx, () => {
+      followed.wrote = roomFromStays(ctx.db, id)
+    })
+    const folder = this.host.deps().folder()
+    if (followed.wrote && folder !== null) roomsTaken(folder)
   }
 
   /**
@@ -423,17 +474,18 @@ export class Endings {
       const leave = await actor.leave({ room: node.room, grant: mine.seq, at: node.host.clock() })
       this.outbox.add({ relay: node.state.relay, room: node.room, controls: [leave] })
     }
+    const ctx = this.host.ctx()
+    // The stay the room's row holds, read before the ending takes the row away.
+    const stay = (ctx === null ? null : rowStay(ctx.db, id, node.room)) ?? node.stay()
     await this.once(id, () => this.endLive(node, false))
-    return { ok: true, node: id, copy: this.keptCopy(node) }
+    return { ok: true, node: id, copy: this.keptCopy(node, stay) }
   }
 
-  /** The id of the copy this person keeps of `node` after its ending ran, or null where the index holds none. */
-  private keptCopy(node: LiveNode): string | null {
+  /** The id of the copy this person keeps of the stay `stay` of `node` after its ending ran, or null where the index holds none. */
+  private keptCopy(node: LiveNode, stay: number): string | null {
     const ctx = this.host.ctx()
-    const { state, host } = node
-    const holds = (control: RoomControl): boolean => controlOf(control, state.room, host.removals()).ok
-    const copy = copyFor({ room: state.room, controls: state.controls, holds }, host.actor.person, node.id)
-    return ctx !== null && copy !== null && holdsBlock(ctx.db, copy) ? copy : null
+    const copy = copyIdOf(node.state.room, stay, node.id)
+    return ctx !== null && holdsBlock(ctx.db, copy) ? copy : null
   }
 
   /**
@@ -479,6 +531,9 @@ export class Endings {
    */
   private async makeOwn(ctx: Ctx, id: string, trash: boolean, dir: string, held = false): Promise<void> {
     await this.write(ctx, () => {
+      // The owner's stay, 0, marked ended by their own choice: their other computers take the node home from it.
+      const room = sharedRoomOf(ctx.db, id)
+      if (room !== null) endStay(ctx.db, id, room.room, 0, true)
       // Done already where a stop was cut after this write: the node is no shared node, and stays where it is.
       if (moveHomeFromShared(ctx, id) !== false && trash) trashBlock(ctx, id)
     })

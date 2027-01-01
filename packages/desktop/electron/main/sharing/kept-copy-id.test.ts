@@ -6,7 +6,7 @@ import { makeMemberGrant, makeMemberLeave, makeMemberRemoval, makeRoomOpen } fro
 import { startsSharedFile } from '@aleph/org'
 import { newBlockId, timeOfId, type RoomControl } from '@aleph/shared'
 import { ana, bea, beaLaptop, cai, tripPlan } from '../../../../relay/src/test-support/parties.js'
-import { choseToLeave, copyIdOf, endsLast, stayOf, upToEnding } from './kept-copy-id.js'
+import { choseToLeave, copyIdOf, endsLast, stayOf } from './kept-copy-id.js'
 import type { HeardControl } from './node-store.js'
 
 const AT = Date.parse('2026-12-31T10:00:00Z')
@@ -115,35 +115,6 @@ describe('the stay a copy belongs to, with grants that change a role', () => {
     const docs = [grant(1), removal(2), grant(3), leave(1)]
     expect(stay(...docs)).toBe(3)
     expect(endsLast(log(...docs), bea.key, () => true)).toBe(false)
-  })
-})
-
-// What a computer that marked the node ended reads once the relay lets it follow the room again (`join.ts`, #2390).
-describe('the log up to Bea’s last ending', () => {
-  const upTo = (...controls: RoomControl[]) => upToEnding(log(...controls), bea.key, () => true)
-  const stayUpTo = (...controls: RoomControl[]) => stayOf(upTo(...controls), bea.key, () => true)
-
-  it('leaves out the grant of a later stay, so the stay is the one that ended', () => {
-    expect(stayUpTo(grant(1), removal(2), grant(3))).toBe(1)
-    expect(stayUpTo(grant(1), leave(1), grant(3))).toBe(1)
-    expect(stayUpTo(grant(3), removal(2), grant(1))).toBe(1)
-    expect(endsLast(upTo(grant(1), removal(2), grant(3)), bea.key, () => true)).toBe(true)
-  })
-
-  it('is the second stay where a second removal ended it, and a third began after', () => {
-    expect(stayUpTo(grant(1), removal(2), grant(3), removal(4), grant(5))).toBe(3)
-  })
-
-  it('keeps the room’s open, someone else’s grants, and a change of role inside the stay that ended', () => {
-    const docs = [grant(1), changing(2, 1), grant(3, 'edit', cai.key), removal(4), grant(5)]
-    expect(upTo(...docs).map(({ control }) => control)).toEqual([open, ...docs.slice(0, 4)])
-  })
-
-  it('is the whole log where nothing ends a stay of Bea’s, nor a document that fails its check', () => {
-    expect(upTo(grant(1), removal(2, cai.key), grant(3, 'edit', cai.key))).toHaveLength(4)
-    const forged = removal(2)
-    const docs = log(grant(1), forged, grant(3))
-    expect(upToEnding(docs, bea.key, (control) => control !== forged)).toEqual(docs)
   })
 })
 

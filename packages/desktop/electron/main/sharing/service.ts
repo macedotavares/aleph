@@ -244,7 +244,7 @@ export class SharingService {
   /**
    * The shared nodes whose room the index names and this computer keeps no document of (`foundNodes`): each room is
    * followed with no request, since this person is a member already (`Joins.find`). The index learns of a room from
-   * the workspace's document, which the person's other computers write (`shared_rooms`), or from the manifest in the
+   * the workspace's document, which the person's other computers write (`shared_stays`), or from the manifest in the
    * folder at an open. It is how a person's other computer takes the relay's changes into its own index (D11), and
    * how an owner's other computer, or one set up from the recovery sheet, comes to hold the node's key (D23). A
    * workspace with no such node reads one statement and no file.
@@ -323,7 +323,6 @@ export class SharingService {
         ended: (node, room, controls) => {
           void this.endings.found(node, room, controls).then((done) => done || attached.found.delete(room))
         },
-        marked: (node) => isEnded(attached.db, node),
         refused: (room) => {
           inbox.refused(room)
         },

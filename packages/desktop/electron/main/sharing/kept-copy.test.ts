@@ -354,23 +354,14 @@ describe('Bea’s other computer, which holds the folder’s files and no docume
     expect(d.text(mine)).toBe(`Before we go: [[id:${copyIdOf(room, BEA_STAY, FERRY)}][Book the ferry]]`)
   })
 
-  it('leaves the node marked with a relay that hands over no grant, and finishes it once the relay does', async () => {
+  it('makes the copy under the stay it holds with a relay that hands over no grant', async () => {
     const { a, b } = await trio(scene)
     const room = live(a).room
-    let older = true
     const grant = (message: unknown): boolean =>
       typeof message === 'object' && message !== null && (message as { control?: { purpose?: string } }).control?.purpose === 'member-grant'
-    const d = desktopOf(b, (message) => (older && grant(message) ? [] : [message]))
+    const d = desktopOf(b, (message) => (grant(message) ? [] : [message]))
     expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
     await d.service.settle()
-    await until('the desktop notes that the log names no stay', () => d.notes.includes('[sharing] keep: no-stay'))
-    expect(heldAs(d)).toEqual({ state: 'ended', role: 'view' })
-    expect(d.text(FERRY)).toBe('Book the ferry')
-    older = false
-    await until('a settle after the relay is updated makes the copy', async () => {
-      await d.service.settle()
-      return keptCopyOf(d) !== null
-    })
     await expectCopy(d, room, BEA_STAY, HOME_BLOCK_ID)
   })
 })

@@ -201,7 +201,7 @@ export class Applier {
     this.left = []
     this.late = new Map()
     // A node another of this person's computers shared, first (`adopt-shared.ts`): the rows the take leaves out stay.
-    const adopted = adoptRooms(db, side, names.settings.get('shared_rooms'), now)
+    const adopted = adoptRooms(db, side, names.settings.get('shared_stays'), names.settings.get('shared_stays_ended'), now)
     reader.begin()
 
     // The records that read differently, and those the document no longer keeps.
@@ -314,9 +314,7 @@ export class Applier {
       this.writeLibrary(id, rec.own['lib'] === 1)
       this.writePlaces(id, rec.own['places'] as string[] | undefined)
     }
-    // Someone else's node that ended on another computer keeps its room's row here until its copy is finished (`adopt-shared.ts`).
-    const roomsKept = withoutRooms(names, adopted.ended)
-    settings += adopted.settings + this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash' && t.table !== 'property_definitions'), roomsKept, contentOf, now)
+    settings += adopted.settings + this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash' && t.table !== 'property_definitions'), names, contentOf, now)
     // Each built row's line, from its record and the tags written, by the rule a load reads the files by.
     built.settle(text => this.fillLabels(text, contentOf), names.settings.get('tag_text_formulas') ?? [])
     // The Library's view row follows its setting (EA13c).
@@ -883,13 +881,4 @@ export class Applier {
     statement(db, 'DELETE FROM blocks WHERE id = ?').run(id)
     for (const ref of lines) statement(db, 'DELETE FROM blocks WHERE id = ?').run(ref)
   }
-}
-
-/** `names` with the rooms of `nodes` left out of the settings it writes, and the take's own sets untouched, so a landing in parts still counts them done. */
-function withoutRooms(names: DocumentNames, nodes: readonly string[]): DocumentNames {
-  const rooms = names.settings.get('shared_rooms')
-  if (nodes.length === 0 || rooms === undefined) return names
-  const settings = new Map(names.settings)
-  settings.set('shared_rooms', new Set([...rooms].filter(node => !nodes.includes(node))))
-  return { ...names, settings }
 }

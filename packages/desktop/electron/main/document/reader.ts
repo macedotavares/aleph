@@ -16,8 +16,9 @@
 // document (docs/plans/shared-node.md, D5): this one keeps no record of
 // it and no list under it, and none of the Shared node, the home the index
 // gives such nodes. A place the shared node has in the outline stays an entry
-// of its parent's list, and the node's room is a settings row (`shared_rooms`),
-// which is how the person's other computers hear that the node is shared.
+// of its parent's list, and the node's stays are settings rows (`shared_stays`
+// and `shared_stays_ended`), which is how the person's other computers hear
+// that the node is shared, joined or ended.
 
 import type { Database } from 'better-sqlite3'
 import { ROOT_BLOCK_ID, SHARED_BLOCK_ID, parsePropertyValues } from '@aleph/org'
@@ -107,10 +108,13 @@ export const SETTINGS: readonly SettingsTable[] = [
   // owner: two settings changed apart both stand. The Library's view is one
   // of them, and its view row the index's own (`applyLibraryView`).
   { table: 'workspace_settings', key: ['key'], owner: 'key' },
-  // A shared node's room, by its node (docs/plans/shared-node.md, D9, D11): the key the room is named for, its
-  // relay and when it was opened, which no record of the node carries, since its blocks are its own document's
-  // (D5). A person's other computers learn of a node shared or joined here from this row.
-  { table: 'shared_rooms', key: ['node_id'], owner: 'node_id' },
+  // A shared node's stays, by its node, its room and the stay's number (docs/plans/accepted-stay.md, 6.2): a stay the
+  // person accepted, or for stay 0 a node they shared, with the room's relay, when it was opened and whose the node is,
+  // which no record of the node carries, since its blocks are its own document's (docs/plans/shared-node.md, D5). And
+  // each stay that ended for them. A person's other computers learn here of a node shared, joined or ended; the room's
+  // row (`shared_rooms`) is each computer's own, which a take writes from these (`adopt-shared.ts`).
+  { table: 'shared_stays', key: ['node_id', 'room', 'stay'], owner: 'node_id' },
+  { table: 'shared_stays_ended', key: ['node_id', 'room', 'stay'], owner: 'node_id' },
 ]
 
 /** The tables by name. */

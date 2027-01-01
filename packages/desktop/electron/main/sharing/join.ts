@@ -38,11 +38,9 @@
 // are kept as they pass their check: with the refusal, the node ends here and
 // its copy takes the ids the grants name (`endings.ts`, docs/plans/kept-copy.md).
 // A refusal with no ending signed is asked again at the next welcome and no
-// sooner. A found node the index marks `ended` is never made live: when the
-// relay lets this computer follow its room, the owner shared the node with
-// this person again since the ending, and the node ends at `caught-up` with
-// the log up to their last ending, so its copy takes the ids of the stay that
-// ended and the new share waits for their word (backlog #2390).
+// sooner. A node the index marks `ended` is never followed here: its copy is
+// made from the room and the stay its row holds (`endings.ts`,
+// docs/plans/accepted-stay.md, R5).
 //
 // A node shared with this person by name is followed the same way once they
 // accept it (`arrival.ts`): the invitation in their inbox names the room, its
@@ -77,7 +75,7 @@ import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { controlOf } from './envelope.js'
-import { endsLast, upToEnding } from './kept-copy-id.js'
+import { endsLast } from './kept-copy-id.js'
 import { INVITATION_MS } from './node-duties.js'
 import { isEnded } from './manifest.js'
 import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
@@ -109,8 +107,6 @@ export interface JoinsHost {
    * ended their time in it, each checked (`endings.ts`).
    */
   ended: (node: string, room: PublicKeyHex, controls: HeardControl[]) => void
-  /** Whether the index marks the node `node` `ended`: its copy waits to be made (`endings.ts`). */
-  marked: (node: string) => boolean
   /** The room an invitation named gave no node: its relay refused it, or its first document is another node's or another owner's. */
   refused: (room: PublicKeyHex) => void
 }
@@ -125,8 +121,6 @@ interface Found {
   node: string
   owner?: PublicKeyHex
   heard: HeardControl[]
-  /** The relay let this computer follow a room whose node the index marks `ended`: the node is never made live, and ends at `caught-up`. */
-  marked?: true
 }
 
 /**
@@ -273,7 +267,6 @@ export class Joins {
       return null
     }
     if (event.type === 'error') return this.refused(event.room, event.code)
-    if (event.type === 'caught-up') return this.caughtUp(event.room)
     if (event.type !== 'control') return null
     const { room } = event
     const kept = this.kept.find((held) => held.room === room)
@@ -282,8 +275,7 @@ export class Joins {
     if (relay === undefined) return null
     const check = controlOf(event.control, room, [])
     if (!check.ok) return null
-    // A found room's grants of this person and their removals or leaves: the relay hands them over as it refuses the follow, or with the
-    // whole log to a computer whose node is marked ended (`caughtUp`).
+    // A found room's grants of this person and their removals or leaves: the relay hands them over as it refuses the follow.
     if (found !== undefined && this.aboutMe(check.purpose, event.control)) {
       found.heard.push({ n: event.n, records: event.records, control: event.control })
       // One an invitation named gives no node at its first ending; any other ends at the refusal, with every document heard.
@@ -292,32 +284,11 @@ export class Joins {
     return check.purpose === 'room-open' ? this.opened(room, relay, event.control as RoomOpen, found) : null
   }
 
-  /** The open of a room this computer asked to join, or followed found: the node made live, unless the open misfits or the index marks the node ended. */
+  /** The open of a room this computer asked to join, or followed found: the node made live, unless the open misfits. */
   private opened(room: PublicKeyHex, relay: string, open: RoomOpen, found: Found | undefined): LiveNode | null {
     const wrong = found === undefined ? null : misfit(found, open)
     if (wrong !== null) return this.giveUp(room, found, wrong)
-    // Nothing of a later stay lands on a node marked ended: its copy is made first, from the log the relay goes on to hand over.
-    if (found !== undefined && this.host.marked(found.node)) found.marked = true
-    return found?.marked === true ? null : this.make(room, relay, open, found)
-  }
-
-  /**
-   * The relay sent every control document of `room`. A found room whose node the index marks `ended` ends here now,
-   * with the log up to this person's last ending (`upToEnding`): the relay let this computer follow it because the
-   * owner shared the node with them again, in the same room, and that share waits for their word as a first one does
-   * (backlog #2390). One an invitation named is given up, and its request waits again once the copy is made.
-   */
-  private caughtUp(room: PublicKeyHex | undefined): null {
-    const found = room === undefined ? undefined : this.found.get(room)
-    if (room === undefined || found?.marked !== true) return null
-    if (found.owner !== undefined) return this.refuse(room, 'ended')
-    this.forget(room)
-    this.host.ended(
-      found.node,
-      room,
-      upToEnding(found.heard, this.host.person, (control) => controlOf(control, room, []).ok),
-    )
-    return null
+    return this.make(room, relay, open, found)
   }
 
   /**

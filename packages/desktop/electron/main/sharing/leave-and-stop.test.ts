@@ -465,3 +465,30 @@ describe('Ana’s stop waits for its Undo notice to close (#2361)', () => {
     })
   }, 30_000)
 })
+
+// Each ending writes the mark that its stay ended, which the workspace's document carries to the person's other
+// computers (docs/plans/accepted-stay.md, R3): chosen at a leave or the owner's own stop, not at a removal. Bea's
+// grant is the node key's first statement and Cai's its second.
+describe('the mark an ending leaves for the person’s other computers', () => {
+  const marks = (one: Member): unknown[] => one.db.prepare('SELECT node_id, room, stay, by_choice FROM shared_stays_ended ORDER BY stay').all()
+
+  it('is Bea’s choice at her leave, and no one’s at Ana’s removal of Cai', async () => {
+    const { a, b, c } = await trio(scene)
+    const room = live(a).room
+    expect(await b.service.network({ do: 'leave', node: TRIP })).toMatchObject({ ok: true, node: TRIP })
+    expect(marks(b)).toEqual([{ node_id: TRIP, room, stay: 1, by_choice: 1 }])
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: cai.key })).toMatchObject({ ok: true })
+    await until('Cai’s computer let the node go', () => c.service.peek(TRIP) === null && heldAs(c) === null)
+    expect(marks(c)).toEqual([{ node_id: TRIP, room, stay: 2, by_choice: 0 }])
+    expect(marks(a)).toEqual([])
+  })
+
+  it('is Ana’s choice at her stop, of her own stay, and her Undo inside the notice takes it away', async () => {
+    const { a } = await trio(scene, { wait: (ms, then) => (ms === HELD_STOP_MS ? () => undefined : quickWait(ms, then)) })
+    const room = live(a).room
+    expect(await a.service.network({ do: 'stop', node: TRIP, hold: true })).toEqual({ ok: true, node: TRIP })
+    expect(marks(a)).toEqual([{ node_id: TRIP, room, stay: 0, by_choice: 1 }])
+    expect(await a.service.network({ do: 'take-back-stop', node: TRIP })).toEqual({ ok: true, node: TRIP })
+    expect(marks(a)).toEqual([])
+  }, 30_000)
+})

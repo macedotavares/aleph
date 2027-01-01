@@ -92,8 +92,14 @@ const keep = (rows = true, ids: (id: string) => string = idOf): void => {
 }
 
 /**
- * The index's tables, the virtual ones left out, whose rows hold any of `ids`, once the kept counts, days, graph,
- * pins and fields are brought up to their logs, as every read brings them first.
+ * The tables that keep a stay of a node by its id after the node is gone: the person's other computers read there that
+ * the stay was held and that it ended (docs/plans/accepted-stay.md, 6.2), and a mark stays for good.
+ */
+const STAYS = new Set(['shared_stays', 'shared_stays_ended'])
+
+/**
+ * The index's tables, the virtual ones and the stays left out, whose rows hold any of `ids`, once the kept counts,
+ * days, graph, pins and fields are brought up to their logs, as every read brings them first.
  */
 function tablesNaming(ids: readonly string[]): string[] {
   settleCounts(db)
@@ -103,6 +109,7 @@ function tablesNaming(ids: readonly string[]): string[] {
   settleOwedFields(db)
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name").pluck().all() as string[]
   return tables.filter((table) => {
+    if (STAYS.has(table)) return false
     const rows = JSON.stringify(db.prepare(`SELECT * FROM "${table}"`).raw().all())
     return ids.some((id) => rows.includes(id))
   })

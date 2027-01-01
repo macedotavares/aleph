@@ -11,7 +11,8 @@
 // no stop: a stop never sent would leave people in a node its owner left.
 //
 // An Undo inside the notice (`take-back-stop`) gives the node its home under the Shared node again, with the room its
-// files name, takes the entry out of the outbox before anything of it was sent, and makes the node live from its files:
+// files name, takes away the mark that the owner's stay ended (docs/plans/accepted-stay.md), so their other computers
+// share it again too, takes the entry out of the outbox before anything of it was sent, and makes the node live from its files:
 // the same room, the same people and the same key. What the others wrote meanwhile comes from the relay, and what the
 // owner wrote meanwhile reaches the node's document as the rows are checked against the index (`service.ts`, `watch`).
 //
@@ -20,6 +21,7 @@
 // when the owner chose to stop. Nobody is added to the node on this computer while it is held, since it isn't live
 // here. A signed removal that an Undo takes back was never sent, and leaves no trace.
 
+import { unendStay } from '../db/shared-rows.js'
 import type { Ctx } from '../services/context.js'
 import { moveHomeToShared } from '../services/shared-home.js'
 import { nodeDir, readNodeState } from './node-store.js'
@@ -116,6 +118,8 @@ export class HeldStops {
     this.taking.add(id)
     try {
       await this.host.write(ctx, () => {
+        // The one place a mark is taken away: the stop's own, on the computer that made it, inside its notice.
+        unendStay(ctx.db, id, state.room, 0)
         moveHomeToShared(ctx, id, { room: state.room, relay: state.relay, openedAt: state.opened_at, owner: state.owner, theirs: false, stay: 0 })
       })
     } catch (error) {

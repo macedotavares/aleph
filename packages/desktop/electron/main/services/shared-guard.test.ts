@@ -146,6 +146,8 @@ const RECORD = [
   'shared_blocks',
   'shared_nodes',
   'shared_rooms',
+  'shared_stays',
+  'shared_stays_ended',
   'block_names',
   'asset_widths',
 ]

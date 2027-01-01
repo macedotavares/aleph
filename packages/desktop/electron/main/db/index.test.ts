@@ -17,6 +17,7 @@ import { v77 } from './migrations/v77.js'
 import { v78 } from './migrations/v78.js'
 import { v79 } from './migrations/v79.js'
 import { v80 } from './migrations/v80.js'
+import { v81 } from './migrations/v81.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -226,6 +227,30 @@ describe('v80, the stay a computer holds', () => {
         v80(db)
       })()
       expect(db.prepare('SELECT node_id, room, stay FROM shared_rooms').all()).toEqual([{ node_id: 'n1', room: 'k1', stay: 0 }])
+      db.close()
+    })
+  })
+})
+
+// How a person's computers tell each other by stay (docs/plans/accepted-stay.md, step 2): v81 makes the two tables, keyed
+// by the node, the room and the stay, whose stay reads back a number whatever it was written as.
+describe('v81, the stays a person holds and those that ended', () => {
+  it('makes both tables empty, and keeps each stay by its node, its room and its number', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_stays; DROP TABLE shared_stays_ended')
+      db.transaction(() => {
+        v81(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM shared_stays').pluck().get()).toBe(0)
+      const mark = db.prepare('INSERT OR IGNORE INTO shared_stays_ended (node_id, room, stay, by_choice) VALUES (?, ?, ?, ?)')
+      mark.run('n1', 'k1', '1', 1)
+      mark.run('n1', 'k1', 1, 0)
+      mark.run('n1', 'k1', 3, 0)
+      expect(db.prepare('SELECT stay, by_choice FROM shared_stays_ended ORDER BY stay').all()).toEqual([
+        { stay: 1, by_choice: 1 },
+        { stay: 3, by_choice: 0 },
+      ])
       db.close()
     })
   })

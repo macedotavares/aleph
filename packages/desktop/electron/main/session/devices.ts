@@ -62,14 +62,15 @@ export function installDevices(s: SessionOpen): void {
 
   /**
    * Who hears of the settings a take brought (EA13c): the windows, with the numbers among them where the take ran in
-   * one pass (FX2), and the sharing service, of a shared node's room (docs/plans/shared-node.md, D11), which it follows.
+   * one pass (FX2), and the sharing service, of a shared node's stays (docs/plans/accepted-stay.md, R4), whose room it
+   * follows.
    */
   const tablesTaken = (tables: readonly string[], numbers: boolean): void => {
     if (tables.includes('workspace_settings')) {
       settingsTaken(s.folder)
       if (numbers) s.numbersMayHaveChanged()
     }
-    if (tables.includes('shared_rooms')) roomsTaken(s.folder)
+    if (tables.includes('shared_stays') || tables.includes('shared_stays_ended')) roomsTaken(s.folder)
   }
 
   /**

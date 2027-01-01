@@ -820,9 +820,22 @@ line of about 85 kbit/s or more brings a frame within those 25 seconds.
 
 ## Where a computer keeps a room
 
-A computer keeps each room it knows in its index, in `shared_rooms`, one row a node. The
-workspace's document carries the row to the person's other computers as a settings row, and a
-Rebuild Index keeps it.
+A computer keeps each room it knows in its index, in `shared_rooms`, one row a node. That row is
+the computer's own. The person's other computers learn of a node from two tables the workspace's
+document carries as settings rows, `shared_stays` and `shared_stays_ended`, and a take writes the
+row from them. A Rebuild Index keeps all three.
+
+A stay is one membership of the person in the node, named by the number of the grant that began it.
+A change of role keeps the stay, and a grant that follows a removal or a leave begins a new one. The
+person's own node has stay 0, the number of the room's open.
+
+| Table | What it holds |
+|---|---|
+| `shared_rooms` (this computer's own) | The room and the stay this computer holds or follows for the node. |
+| `shared_stays` (carried by the document) | One row for each stay the person holds: they accepted it, or for stay 0 they shared the node. |
+| `shared_stays_ended` (carried by the document) | One row for each stay that ended for the person, a mark. |
+
+`shared_rooms` has these columns:
 
 | Column | What it holds |
 |---|---|
@@ -834,11 +847,40 @@ Rebuild Index keeps it.
 | `theirs` | 1 when someone else shared the node with this person, and 0 when this person shares it. |
 | `stay` | The number of the grant that began the membership this computer holds (migration v80; `docs/plans/accepted-stay.md`), and 0 for a node the person shares. |
 
+`shared_stays` (migration v81) is keyed by `node_id`, `room` and `stay`, and holds `relay`,
+`opened_at`, `owner` and `theirs` as `shared_rooms` does. `shared_stays_ended` has the same key and
+one column, `by_choice`, which is 1 when the person chose the ending (a leave, or their own stop)
+and 0 when someone took them out. The room is part of the key because a stop followed by a new
+share opens a new room, whose grants start at 1 again. Rows of two stays therefore never meet under
+one key, so the document's rule that the last writer of a row wins can't set one stay against
+another.
+
+Only a mark ends a stay on another computer. A stay's row missing from the document ends nothing.
+An ending writes its mark in the write that marks the node ended, before the copy is made, and the
+room's row leaves with the copy. Marks stay for good, with one exception: the Undo of a stop
+deletes the owner's mark of stay 0, on the computer that made the stop, while its notice shows.
+
+A take reads the stays and marks of each node it names. The node's current stay is the one that no
+mark ends, of the room opened last, and in that room the highest number. Then:
+
+| The index holds | The document says | The take does |
+|---|---|---|
+| No room for the node | A current stay | Writes the room's row from it, and adopts the node. |
+| A room and stay | A mark for that stay, and a current stay of the same room with a higher number | Moves the row's stay. Nothing ends. |
+| A room and stay | A mark for that stay, and no such later stay | Marks someone else's node ended. Takes the person's own node home, then writes a current stay in another room. |
+| A room and stay | No mark for it, and a current stay of the same room with a higher number | Moves the row's stay. |
+| A room and stay | The same stay | Writes the columns that differ. |
+| A room and stay | Nothing about it | Nothing. |
+
+The copy of a node that ends takes its ids from the stay the room's row holds. A computer that
+holds the row of a marked node and no document of it therefore makes the copy by itself, with no
+word from the relay.
+
 `owner` and `theirs` (migration v77; `docs/plans/network-1-people.md`, 1b.1) are the same on
 every computer of the person. A room the row names is followed unasked, a room someone other than
 its known owner opened for the node's block brings nothing in (`againstHeld`), and a node with
-`theirs` set reaches the person's files only while they place it. What is each computer's own stays in `shared_nodes`: its role
-in the node and whether it holds the node's document.
+`theirs` set reaches the person's files only while they place it. What else is each computer's own
+stays in `shared_nodes`: its role in the node and whether it holds the node's document.
 
 A node placed in the person's outline also has a manifest in the folder,
 `.aleph/shared/<node>.json`, which holds `v` (1), `node`, `relay`, `opened_at` and `stay`. The save

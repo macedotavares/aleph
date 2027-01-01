@@ -6,9 +6,11 @@
 // link or secret is ever written to it (D31).
 //
 // The index holds the same four facts in `shared_rooms`, with whose the node
-// is (`owner` and `theirs`), and the workspace's document keeps that table (`../document/reader.ts`), so a node shared or
-// joined on one of a person's computers reaches the others by their logs, as
-// every other edit does, while they run. The manifest is the folder's copy of
+// is (`owner` and `theirs`). That row is this computer's own. The stays the
+// person holds go in `shared_stays`, which the workspace's document keeps
+// (`../document/reader.ts`), so a node shared or joined on one of a person's
+// computers reaches the others by their logs, as every other edit does,
+// while they run, and a take writes the room's row from them. The manifest is the folder's copy of
 // the row: the computer that writes the folder's files writes it from the row
 // (`writeManifests`), whichever computer shared the node, and a computer that
 // opens a folder whose document it holds no part of reads the row from it
@@ -38,7 +40,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID, sharedIdOf } from '@aleph/org'
 import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
-import { setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import { holdStay, setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { asSharing } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
@@ -197,16 +199,16 @@ export interface FoundNode {
  * The shared nodes whose room the index names and whose document this
  * computer doesn't hold: the files hold the node, or the workspace's document
  * named it, on a person's other computer and on one set up from a recovery
- * sheet (D9, D11). A node marked `ended` whose document this computer
- * doesn't hold is among them: its room is asked once more, for the grants and
- * the endings that name its copy (`join.ts`, `endings.ts`). One whose relay is
+ * sheet (D9, D11). A node marked `ended` is left out: the room's row names
+ * the stay that ended, which is all its copy's ids need, and the copy is made
+ * with no word from the relay (`endings.ts`, `finishEnded`). One whose relay is
  * no relay's address is left out. One statement, and no file read.
  */
 export function foundNodes(db: Database): FoundNode[] {
   const rows = statement(
     db,
     `SELECT r.node_id AS node, r.room, r.relay FROM shared_rooms r LEFT JOIN shared_nodes n ON n.node_id = r.node_id
-     WHERE n.state IS NOT 'open' ORDER BY r.node_id`,
+     WHERE n.state IS NOT 'open' AND n.state IS NOT 'ended' ORDER BY r.node_id`,
   ).all() as FoundNode[]
   return rows.filter((row) => HEX_KEY.test(row.room) && isRelayUrl(row.relay))
 }
@@ -263,9 +265,10 @@ export interface SharedNodeRow extends SharedRoom {
 }
 
 /**
- * The service's word on a shared node written to its rows, made when the index holds none. A node marked `ended` keeps
- * its mark until its copy is made (`markEnded`). A room's row that is there keeps its stay, since a later grant in the
- * log doesn't say this person accepted it (docs/plans/accepted-stay.md, R1).
+ * The service's word on a shared node written to its rows, made when the index holds none, and the stay the room's row
+ * names recorded as the person's (`holdStay`). A node marked `ended` keeps its mark until its copy is made
+ * (`markEnded`). A room's row of the same room keeps its stay, since a later grant in the log doesn't say this person
+ * accepted it (docs/plans/accepted-stay.md, R1).
  */
 export function setSharedNode(db: Database, row: SharedNodeRow): void {
   statement(
@@ -275,8 +278,9 @@ export function setSharedNode(db: Database, row: SharedNodeRow): void {
      WHERE state IS NOT 'ended' AND (role IS NOT excluded.role OR state IS NOT excluded.state)`,
   ).run({ node: row.node, role: row.role, state: row.state })
   // Whose the node is goes with its room, which a transaction keeps its read of (`setSharedRoom` forgets it).
-  const stay = sharedRoomOf(db, row.node)?.stay ?? row.stay
-  setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt, owner: row.owner, theirs: row.theirs, stay })
+  const had = sharedRoomOf(db, row.node)
+  const stay = had !== null && had.room === row.room ? had.stay : row.stay
+  holdStay(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt, owner: row.owner, theirs: row.theirs, stay })
 }
 
 /**

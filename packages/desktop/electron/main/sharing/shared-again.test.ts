@@ -11,7 +11,7 @@ import { HOME_BLOCK_ID, present } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaDesktop, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
-import { sharedRoomOf } from '../db/shared-rows.js'
+import { endStay, sharedRoomOf } from '../db/shared-rows.js'
 import { HANDLERS } from '../ipc/registry.js'
 import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
@@ -192,6 +192,14 @@ describe('a node Ana shares with Bea again in its room, while a computer of Beaâ
     return d
   }
 
+  /** What the log of Bea's other computer brings to `one` once that computer ended her stay `held` names: the mark, and the node marked ended. */
+  function ended(one: Member, held: NonNullable<ReturnType<typeof sharedRoomOf>>): void {
+    one.db.transaction(() => {
+      endStay(one.db, TRIP, held.room, held.stay, false)
+      markEnded(one.db, TRIP)
+    })()
+  }
+
   /** Ana takes Bea out, and her relay holds the removal. */
   async function removeBea(a: Member): Promise<void> {
     expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
@@ -235,23 +243,32 @@ describe('a node Ana shares with Bea again in its room, while a computer of Beaâ
     })
     await removeBea(a)
     await until('the laptop made its copy', () => keptCopyOf(b) === copyIdOf(held.room, stay, TRIP))
-    await d.service.settle()
-    await until('the desktop notes that the log names no stay', () => d.notes.includes('[sharing] keep: no-stay'))
-    expect(heldAs(d)).toEqual({ state: 'ended', role: 'view' })
+    // The desktop's row holds the stay the laptop held, so the endings the relay hands over are enough for the copy's ids.
+    await until('the desktop made the same copy', async () => {
+      await d.service.settle()
+      return keptCopyOf(d) === copyIdOf(held.room, stay, TRIP)
+    })
+    expect(heldAs(d)).toBeNull()
     await shareWithBea(a)
     await copyThenRequest(d, held.room, stay)
   }, 30_000)
 
-  it('learned from the laptopâ€™s log, makes the copy of the stay that ended when the relay lets it follow the room again', async () => {
+  it('learned from the laptopâ€™s log, makes the copy of the stay that ended with no word from the relay', async () => {
     const [a, b] = [start('ana'), start('bea')]
     const { held, stay } = await acceptedByBea(a, b)
     const d = desktopOf(held)
     await removeBea(a)
     await until('the laptop made its copy', () => keptCopyOf(b) === copyIdOf(held.room, stay, TRIP))
-    // What the laptop's log brings marks the node (`unshare` in `../document/adopt-shared.ts`). The copy's rows are left
-    // out here, so the desktop makes them itself, under the same ids.
-    markEnded(d.db, TRIP)
+    // What the laptop's log brings: the mark that its stay ended, which marks the node (`../document/adopt-shared.ts`).
+    // The copy's rows are left out here, so the desktop makes them itself, under the same ids, while it can't reach the relay.
+    ended(d, held)
     expect(heldAs(d)).toEqual({ state: 'ended', role: 'view' })
+    d.offline()
+    await until('the desktop made the same copy', async () => {
+      await d.service.settle()
+      return keptCopyOf(d) === copyIdOf(held.room, stay, TRIP)
+    })
+    d.online()
     await shareWithBea(a)
     await copyThenRequest(d, held.room, stay)
   }, 30_000)
@@ -262,7 +279,7 @@ describe('a node Ana shares with Bea again in its room, while a computer of Beaâ
     b.offline()
     await removeBea(a)
     // What the log of her other computer brings, while the laptop can't reach the relay.
-    markEnded(b.db, TRIP)
+    ended(b, held)
     expect(b.service.peek(TRIP)?.state.stage).toBe('open')
     await shareWithBea(a)
     b.online()
