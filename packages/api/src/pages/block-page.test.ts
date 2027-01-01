@@ -3,13 +3,23 @@
 
 import { publishedBlock, signAs, signBlock, signHandleRelease } from '@aleph/identity'
 import type { PublishedBlock, PublishedProperty, SignedBlock } from '@aleph/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { blockOf, cardOf, claimOf, tombstoneOf } from '../test-support/documents.js'
 import { day, stamp, startTestInstance } from '../test-support/instance.js'
 import { ana, anaDesktop, anaLaptop, beaLaptop, beasGrant, bookshops, removalOf } from '../test-support/parties.js'
 
-const POLICY = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+const POLICY = "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+/** The markup of a glyph, left out where a test reads what stands around it. */
+const GLYPH = /<svg .*?<\/svg>/g
+const bullet = '<span class="outline-item-toggle"><span class="outline-item-bullet"></span></span>'
+const plainRow = (text: string) =>
+  `<div class="outline-item-row">${bullet}<div class="block-title-cell is-text"><span class="block-editor-input">${text}</span></div></div>`
+
 const NOINDEX = '<meta name="robots" content="noindex" />'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 let instance: Awaited<ReturnType<typeof startTestInstance>>
 
@@ -42,6 +52,9 @@ async function get(path: string, init: RequestInit = {}): Promise<{ status: numb
   return { status: response.status, headers: response.headers, body }
 }
 
+/** A page's markup without its glyphs. */
+const drawn = async (path: string): Promise<string> => (await get(path)).body.replace(GLYPH, '')
+
 beforeAll(async () => {
   instance = await startTestInstance()
   await claim('ana')
@@ -55,6 +68,7 @@ beforeAll(async () => {
         { name: 'Opened', values: [{ type: 'date', raw: '2026-10-08' }] },
         { name: 'Near', values: [{ type: 'free', raw: 'The shelf', refBlockId: 'shelf' }] },
         { name: 'Far', values: [{ type: 'free', raw: 'Nowhere', refBlockId: 'unsent' }] },
+        { name: 'Closes', values: [{ type: 'free', raw: '<2026-10-09 Fri>' }] },
       ],
     }),
   )
@@ -72,33 +86,47 @@ describe('a published node', () => {
     expect(headers.get('referrer-policy')).toBe('no-referrer')
     expect(headers.get('link')).toBe(`</v1/blocks/${ana.key}/shelf>; rel="alternate"; type="application/json"`)
     expect(body).toContain('<title>Bookshops</title>')
-    expect(body).toContain('<h1>Bookshops</h1>')
-    expect(body).toContain('<li>Poetry, see <a href="/@ana/travel">the travel shelf</a> and a note</li>')
-    expect(body).toContain('<li><blockquote>Travel</blockquote></li>')
+    expect(body).toContain('<h1 class="hoist-title">Bookshops</h1>')
+    expect(body).toContain('Poetry, see <a class="inline-link" href="/@ana/travel">the travel shelf</a> and a note</span>')
+    expect(body).toContain('<blockquote class="block-editor-input">Travel</blockquote>')
     expect(body).toContain('Published by @ana@aleph.example on 12 December 2026.')
     expect(body).toContain(`<link rel="alternate" type="application/json" href="/v1/blocks/${ana.key}/shelf" />`)
     expect(body).toContain('This node as JSON</a>')
     expect(body).not.toContain(NOINDEX)
-    expect(body).not.toMatch(/<(script|img|form)\b/)
+    expect(body).not.toMatch(/<(script|img|form)\b| style=/)
     // A row that lists the node again isn't drawn twice.
-    expect(body.match(/<li>/g)).toHaveLength(2)
+    expect(body.match(/<li /g)).toHaveLength(2)
   })
 
-  it('draws each row once, though two rows list each other', async () => {
+  it('draws a node at each place that lists it, never inside itself, with a diamond where it has more than one', async () => {
     await publish(
-      blockOf('ring', { content: 'A ring', children: ['left', 'right'] }),
+      blockOf('ring', { content: 'A ring', children: ['left', 'right', 'alone'] }),
       blockOf('left', { content: 'Left', children: ['right'] }),
       blockOf('right', { content: 'Right', children: ['left'] }),
+      blockOf('alone', { content: 'Alone' }),
     )
-    const { status, body } = await get('/@ana/ring')
-    expect(status).toBe(200)
-    expect(body).toContain('<ul><li>Left</li><li>Right</li></ul>')
+    const body = await drawn('/@ana/ring')
+    const fold = (text: string, inside: string) =>
+      `<details open><summary aria-label="Under ${text}"></summary><ul class="outline-item-children">${inside}</ul></details>`
+    const item = (text: string, inside = '') => `<li class="outline-item">${plainRow(text)}${inside}</li>`
+    expect(body).toContain(`<ul class="outline">${item('Left', fold('Left', item('Right')))}${item('Right', fold('Right', item('Left')))}${item('Alone')}</ul>`)
+    const glyphs = (await get('/@ana/ring')).body.match(GLYPH) ?? []
+    expect(glyphs.map((glyph) => (glyph.includes('<rect') ? 'diamond' : 'dot'))).toEqual(['diamond', 'diamond', 'diamond', 'diamond', 'dot'])
   })
 
-  it('draws code as it is written, and properties as a list', async () => {
-    expect((await get('/@ana/snippet')).body).toContain('<pre><code>*not bold*\nconst a = &quot;&lt;b&gt;&quot;</code></pre>')
-    const { body } = await get('/@ana/harbour')
-    expect(body).toContain('<dl><dt>Opened</dt><dd>2026-10-08</dd><dt>Near</dt><dd><a href="/@ana/shelf">The shelf</a></dd><dt>Far</dt><dd>Nowhere</dd></dl>')
+  it('draws code as it is written, and properties as a table, on the node and on a row', async () => {
+    // A day of another year is named with its year, so the clock goes to the fixture's.
+    vi.useFakeTimers({ toFake: ['Date'], now: day(23) })
+    expect((await get('/@ana/snippet')).body).toContain(
+      '<pre class="hoist-title" data-code="">*not bold*\nconst a = &quot;&lt;b&gt;&quot;</pre>'.replace('data-code=""', 'data-code'),
+    )
+    const row = (name: string, value: string) =>
+      `<div class="property-table-row"><dt class="property-table-key">${name}</dt><dd class="property-table-values">${value}</dd></div>`
+    const table = `<dl class="property-table">${row('Opened', 'Thursday, 8 October')}${row('Near', '<a class="inline-link" href="/@ana/shelf">The shelf</a>')}${row('Far', 'Nowhere')}${row('Closes', 'Friday, 9 October')}</dl>`
+    expect(await drawn('/@ana/harbour')).toContain(table)
+    await publish(blockOf('coast', { content: 'The coast', children: ['harbour'] }))
+    expect(await drawn('/@ana/coast')).toContain(`<summary aria-label="Under Harbour"></summary><div class="outline-item block-properties-item">`)
+    expect(await drawn('/@ana/coast')).toContain(table)
   })
 
   it('shows a row’s icon, task box, tags, note and code header, on the node and on a row', async () => {
@@ -110,58 +138,37 @@ describe('a published node', () => {
       partedBlock('recipe', 'let a = 1', { ...all, kind: 'code', codeHeader: 'js :tangle yes' }),
       partedBlock('saying', 'So it goes', { kind: 'quote', note: 'Overheard' }),
     )
-    const box = '<input type="checkbox" disabled checked /> '
-    const tags = ' <span class="tag">#book</span> <span class="tag">#to lend</span>'
-    const note = '<p class="note">Lent by a friend</p>'
-    // `get` drops the white space between tags, the spaces the page writes between a box and an element too.
-    const squeezed = (markup: string) => markup.replace(/>\s+</g, '><')
-    const { body } = await get('/@ana/atlas')
-    expect(body).toContain(squeezed(`<h1>📚 ${box}Atlas${tags}</h1>${note}`))
+    const done = '<span class="task-checkbox is-done" role="img" aria-label="Done"></span>'
+    const chip = (name: string) => `<span class="block-tag"><span class="block-tag-name">${name}</span></span>`
+    // `get` drops the white space between tags, the space before a chip too.
+    const chips = `${chip('book')}${chip('to lend')}`
+    const body = await drawn('/@ana/atlas')
     expect(body).toContain(
-      '<li>🧭 <input type="checkbox" disabled /> Guide <span class="tag">#book</span><p class="note">Second edition</p><ul><li>Under the guide</li></ul></li>',
+      `<div class="hoist-title-morph has-task is-task-done">${done}<span class="title-icon-static"><span class="node-icon node-icon--title">📚</span></span><h1 class="hoist-title">Atlas</h1></div><p class="block-note block-note--title">Lent by a friend</p><div class="hoist-title-tags">${chips}</div>`,
     )
-    expect(body).toContain(squeezed(`<li>📚 ${box}<pre data-header="js :tangle yes"><code>let a = 1</code></pre>${tags}${note}</li>`))
-    expect(body).toContain('<li><blockquote>So it goes</blockquote><p class="note">Overheard</p></li>')
+    expect(body).toContain(
+      `<div class="outline-item-row has-task">${bullet}<span class="task-checkbox" role="img" aria-label="Not done"></span><span class="node-icon node-icon--row">🧭</span><div class="block-title-cell is-text has-inline-tags"><span class="block-editor-input">Guide</span><span class="block-tags-inline">${chip('book')}</span></div><p class="block-note block-note--row">Second edition</p></div>`,
+    )
+    expect(body).toContain('<pre class="block-editor-input" data-code data-header="js :tangle yes">let a = 1</pre>')
+    expect(body).toContain(
+      `<div class="outline-item-row is-quote-block">${bullet}<div class="block-title-cell is-text"><blockquote class="block-editor-input">So it goes</blockquote></div><p class="block-note block-note--row">Overheard</p></div>`,
+    )
     // A node that is code is its own heading, with the same parts around it.
-    expect((await get('/@ana/recipe')).body).toContain(squeezed(`<main>📚 ${box}<pre data-header="js :tangle yes"><code>let a = 1</code></pre>${tags}${note}`))
+    expect(await drawn('/@ana/recipe')).toContain('<pre class="hoist-title" data-code data-header="js :tangle yes">let a = 1</pre>')
   })
 
-  it('writes a page with none of those parts byte for byte as it did before them', async () => {
+  it('counts the done tasks under a row, and no count where a child is private', async () => {
     await publish(
-      partedBlock('bare', 'A bare list', { children: ['bare-row', 'bare-code', 'bare-quote'] }),
-      partedBlock('bare-row', 'A row', { children: ['bare-under'] }),
-      partedBlock('bare-under', 'Under it'),
-      partedBlock('bare-code', 'let a = 1', { kind: 'code' }),
-      partedBlock('bare-quote', 'So it goes', { kind: 'quote' }),
+      blockOf('jobs', { content: 'Jobs', children: ['known', 'part'] }),
+      blockOf('known', { content: 'Known', children: ['one', 'two', 'under-jobs'] }),
+      blockOf('part', { content: 'Part', children: ['one', 'kept-back'] }),
+      partedBlock('one', 'One', { task: 'done' }),
+      partedBlock('two', 'Two', { task: 'todo' }),
+      partedBlock('under-jobs', 'No task'),
     )
-    const json = `/v1/blocks/${ana.key}/bare`
-    const served = await (await fetch(`${instance.origin}/@ana/bare`)).text()
-    expect(served).toBe(
-      [
-        '<!doctype html>',
-        '      <html lang="en">',
-        '        <head>',
-        '          <meta charset="utf-8" />',
-        '          <meta name="viewport" content="width=device-width, initial-scale=1" />',
-        '          <title>A bare list</title>',
-        '          <link rel="stylesheet" href="/assets/page.css" />',
-        `          <link rel="alternate" type="application/json" href="${json}" />`,
-        '        </head>',
-        '        <body>',
-        '          <main><h1>A bare list</h1>  <ul>',
-        '    <li>A row<ul>',
-        '    <li>Under it</li>',
-        '  </ul></li><li><pre><code>let a = 1</code></pre></li><li><blockquote>So it goes</blockquote></li>',
-        '  </ul>',
-        '    <footer>',
-        '      ',
-        '      <p>Published by @ana@aleph.example on 12 December 2026.</p>',
-        `      <p><a rel="alternate" type="application/json" href="${json}">This node as JSON</a></p>`,
-        '    </footer></main>',
-        '        </body>',
-        '      </html> ',
-      ].join('\n'),
-    )
+    const body = await drawn('/@ana/jobs')
+    expect(body).toContain('Known<span class="task-count">1/2</span>')
+    expect(body).toContain('>Part</span>')
   })
 
   it('takes its title from the node’s plain text, cut at 70 characters', async () => {
@@ -177,17 +184,23 @@ describe('a published node', () => {
     await publish(blockOf('long', { content: 'A long list', children: ids }), ...ids.map((id) => blockOf(id, { content: id })))
     const { status, body } = await get('/@ana/long')
     expect(status).toBe(200)
-    expect(body.match(/<li>/g)).toHaveLength(499)
+    expect(body.match(/<li /g)).toHaveLength(499)
     expect(body).toContain('This page shows the first 500 nodes.')
     expect((await get('/@ana/shelf')).body).not.toContain('This page shows the first')
   })
 
   it('answers a HEAD request with no body, and its stylesheet as CSS', async () => {
     expect(await get('/@ana/shelf', { method: 'HEAD' })).toMatchObject({ status: 200, body: '' })
-    const css = await get('/assets/page.css')
+    const { body } = await get('/@ana/shelf')
+    const css = await get(/<link rel="stylesheet" href="([^"]+)"/.exec(body)?.[1] ?? '')
     expect(css).toMatchObject({ status: 200 })
     expect(css.headers.get('content-type')).toBe('text/css; charset=utf-8')
-    expect(css.body).toContain('color-scheme: light dark')
+    expect(css.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    expect(css.body).toContain('color-scheme:light dark')
+    const face = await get(/url\("?([^)"]+\.woff2)"?\)/.exec(css.body)?.[1] ?? '')
+    expect(face.status).toBe(200)
+    expect(face.headers.get('content-type')).toBe('font/woff2')
+    expect((await get('/assets/none.css')).status).toBe(404)
   })
 
   it('shows the name on the author’s card, the latest one, beside the handle', async () => {
@@ -236,7 +249,7 @@ describe('an address with no node to show', () => {
     )
     // Neither has a page to link to now.
     await publish(blockOf('pointer', { content: '[[id:gone][one]] [[id:held][two]]' }))
-    expect((await get('/@ana/pointer')).body).toContain('<h1>one two</h1>')
+    expect((await get('/@ana/pointer')).body).toContain('<h1 class="hoist-title">one two</h1>')
   })
 
   it('leads from a former name to the name of today', async () => {
@@ -257,6 +270,8 @@ describe('an address with no node to show', () => {
     const left = await instance.client.leave({ params: { author: ana.key }, body: release })
     expect(left.ok).toBe(true)
     const page = await expectState('/@ana/shelf', 410, '@ana is no longer on aleph.example.')
-    expect(page.body).toContain('They’ve moved to <a rel="noopener noreferrer nofollow ugc" href="https://other.example/">other.example</a>.')
+    expect(page.body.replace(GLYPH, '')).toContain(
+      'They’ve moved to <a class="web-link" rel="noopener noreferrer nofollow ugc" href="https://other.example/"><span class="web-link-label">other.example</span></a>.',
+    )
   })
 })

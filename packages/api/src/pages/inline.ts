@@ -2,6 +2,7 @@
 // (`linkPieces`, the N3 plan's section 4.10).
 
 import { inlineFormulaText, linkPieces, type Emphasis, type LinkPiece } from '@aleph/shared'
+import { globeHtml } from './glyph.js'
 import { html, type Html } from './html.js'
 
 /** The schemes a page links to. Any other address is shown as its label. */
@@ -21,7 +22,9 @@ export function linkedAddress(address: string): string | null {
 /** A link out of the instance, which tells the site nothing and passes it no standing. */
 export function outwardLink(address: string, label: string): Html | string {
   const href = linkedAddress(address)
-  return href === null ? label : html`<a rel="noopener noreferrer nofollow ugc" href="${href}">${label}</a>`
+  if (href === null) return label
+  const globe = href.startsWith('mailto:') ? '' : globeHtml
+  return html`<a class="web-link" rel="noopener noreferrer nofollow ugc" href="${href}">${globe}<span class="web-link-label">${label}</span></a>`
 }
 
 function bare(piece: LinkPiece, link: (id: string) => string | null): Html | string {
@@ -29,16 +32,16 @@ function bare(piece: LinkPiece, link: (id: string) => string | null): Html | str
     case 'text':
       return piece.text
     case 'code':
-      return html`<code>${piece.text}</code>`
+      return html`<code class="inline-code">${piece.text}</code>`
     case 'formula':
-      return html`<code>${inlineFormulaText(piece.body)}</code>`
+      return html`<code class="inline-code">${inlineFormulaText(piece.body)}</code>`
     case 'file':
       return piece.label
     case 'web':
       return outwardLink(piece.href, piece.label)
     case 'link': {
       const path = link(piece.id)
-      return path === null ? piece.label : html`<a href="${path}">${piece.label}</a>`
+      return path === null ? piece.label : html`<a class="inline-link" href="${path}">${piece.label}</a>`
     }
   }
 }

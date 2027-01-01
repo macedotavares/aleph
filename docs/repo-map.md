@@ -20,7 +20,7 @@ Showing 50 of 1332, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 50 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 44 files
 - `Block` (interface) packages/shared/src/types/block.ts, 42 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 41 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 37 files
@@ -29,7 +29,7 @@ Showing 50 of 1332, most imported first.
 - `BlockKind` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 32 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 31 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 32 files
 - `nowDate` (function) packages/shared/src/clock.ts, 31 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 30 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 30 files
@@ -64,11 +64,15 @@ Showing 50 of 1332, most imported first.
 
 ## packages/look
 
-Showing 3 of 3, most imported first.
+Showing 7 of 7, most imported first.
 
-- `GLYPHS` (const) packages/look/src/glyphs.ts, 1 file
-- `Shape` (type) packages/look/src/glyphs.ts, 1 file
-- `TAG_BOX` (const) packages/look/src/glyphs.ts, 1 file
+- `GLYPHS` (const) packages/look/src/glyphs.ts, 3 files
+- `GlyphName` (type) packages/look/src/glyphs.ts, 2 files
+- `Shape` (type) packages/look/src/glyphs.ts, 2 files
+- `TAG_BOX` (const) packages/look/src/glyphs.ts, 2 files
+- `CHECK` (const) packages/look/src/glyphs.ts, 1 file
+- `CHEVRON` (const) packages/look/src/glyphs.ts, 1 file
+- `GLOBE` (const) packages/look/src/glyphs.ts, 1 file
 
 ## packages/org
 
@@ -147,23 +151,23 @@ Showing 25 of 158, most imported first.
 
 ## packages/api
 
-Showing 15 of 72, most imported first.
+Showing 15 of 92, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 11 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 10 files
 - `Store` (type) packages/api/src/db/store.ts, 9 files
 - `refuse` (const) packages/api/src/services/result.ts, 7 files
+- `Html` (class) packages/api/src/pages/html.ts, 6 files
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 6 files
 - `Services` (interface) packages/api/src/routers/types.ts, 6 files
+- `html` (function) packages/api/src/pages/html.ts, 6 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 5 files
 - `Signers` (type) packages/api/src/services/signers.ts, 5 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 5 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 4 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 4 files
 - `storable` (function) packages/api/src/services/documents.ts, 4 files
-- `Html` (class) packages/api/src/pages/html.ts, 3 files
-- `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
-- `currentOf` (const) packages/api/src/services/handles.ts, 3 files
+- `PageAnswer` (interface) packages/api/src/http/respond.ts, 3 files
 
 ## packages/relay
 

@@ -49,6 +49,7 @@ import {
   personOf,
   pressShare,
   publishList,
+  readerOf,
   refusalOf,
   setUpIdentity,
   showRow,
@@ -61,7 +62,7 @@ import {
 } from './publishing.js'
 import { CALENDAR_NOW, datetree, dayName } from './calendar-days.js'
 import { rowOf } from './rows.js'
-import { HIDDEN_WINDOW, gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 
 /**
  * The list's icon. Its picture fills the emoji's square, so its ink is the box
@@ -133,30 +134,6 @@ async function standsFrom(page: Page, box: Clip, ground: Rgb): Promise<number> {
 
 /** `box` without its outline and corners, where only a tick can draw. */
 const insideOf = ({ x, y, width, height }: Clip): Clip => ({ x: x + width * 0.22, y: y + height * 0.22, width: width * 0.56, height: height * 0.56 })
-
-/**
- * The page at `url` in a window of its own, as a stranger's browser opens it: a
- * session apart from Aleph's, with no preload. Hidden where the app's window
- * is (`HIDDEN_WINDOW`), with its painting kept going for the screenshots.
- */
-async function readerOf(ws: Workspace, url: string): Promise<Page> {
-  const opened = ws.app.waitForEvent('window')
-  await ws.app.evaluate(
-    ({ BrowserWindow }, { url, show }) => {
-      const reader = new BrowserWindow({
-        width: 900,
-        height: 900,
-        show,
-        webPreferences: { partition: 'publish-reader', sandbox: true, contextIsolation: true, backgroundThrottling: false },
-      })
-      void reader.loadURL(url)
-    },
-    { url, show: HIDDEN_WINDOW !== '1' },
-  )
-  const reader = await opened
-  await reader.waitForLoadState()
-  return reader
-}
 
 let instance: ScratchInstance
 
@@ -263,11 +240,13 @@ test.describe('a node everyone can view', () => {
       // The parts a reader sees as the author does (step 16): the icon before the title, the ticked box
       // before its book, the tag after its book, and the note under its book.
       expect(text).toContain(`${ICON} Reading list`)
-      expect(html).toContain(`<input type="checkbox" disabled checked /> ${TICKED}`)
-      expect(text).toContain(`${TAGGED} #${TAG}`)
-      expect(html).toContain(`${NOTED}<p class="note">${NOTE}</p>`)
-      expect(html).toContain(`<input type="checkbox" disabled /> ${UNREAD}`)
-      expect(html.match(/<input /g)).toHaveLength(2)
+      const tight = html.replace(/<svg .*?<\/svg>/gs, '').replace(/>\s+</g, '><')
+      const boxed = (name: string, book: string) => `aria-label="${name}"></span><div class="block-title-cell is-text"><span class="block-editor-input">${book}`
+      expect(tight).toContain(boxed('Done', TICKED))
+      expect(tight).toContain(`${TAGGED}</span><span class="block-tags-inline"><span class="block-tag"><span class="block-tag-name">${TAG}</span>`)
+      expect(tight).toContain(`${NOTED}</span></div><p class="block-note block-note--row">${NOTE}</p>`)
+      expect(tight).toContain(boxed('Not done', UNREAD))
+      expect(html.match(/class="task-checkbox/g)).toHaveLength(2)
 
       const tree = await fetch(`${instance.origin}/v1/blocks/${await personOf(page)}/${LIST}/tree`)
       const json = await tree.text()
@@ -406,16 +385,18 @@ test.describe('a node everyone can view', () => {
       await publishList(ws, instance)
       const reader = await readerOf(ws, addressOf(instance, LIST))
       const title = reader.locator('h1')
-      const ticked = reader.locator('li:has(> input:checked)')
-      const unticked = reader.locator('li:has(> input:not(:checked))')
-      await expect(title).toHaveText(`${ICON} Reading list`)
+      const picture = reader.locator('.node-icon--title')
+      const ticked = reader.locator('.outline-item-row:has(> .task-checkbox.is-done)')
+      const unticked = reader.locator('.outline-item-row:has(> .task-checkbox:not(.is-done))')
+      await expect(title).toHaveText('Reading list')
+      await expect(picture).toHaveText(ICON)
       await expect(ticked).toContainText(TICKED)
       await expect(unticked).toContainText(UNREAD)
-      await expect(reader.locator('.tag')).toHaveText(`#${TAG}`)
-      await expect(reader.locator('.note')).toHaveText(NOTE)
-      // A reader is told each box's state and can't change it: it is disabled, so Tab passes it by.
-      await expect(reader.getByRole('checkbox', { checked: true, disabled: true })).toHaveCount(1)
-      await expect(reader.getByRole('checkbox', { checked: false, disabled: true })).toHaveCount(1)
+      await expect(reader.locator('.block-tag')).toHaveText(TAG)
+      await expect(reader.locator('.block-note')).toHaveText(NOTE)
+      // A reader is told each box's state and can't change it: it is a picture with a name.
+      await expect(reader.getByRole('img', { name: 'Done', exact: true })).toHaveCount(1)
+      await expect(reader.getByRole('img', { name: 'Not done', exact: true })).toHaveCount(1)
 
       const boxes = [
         { state: 'ticked', row: ticked, book: TICKED },
@@ -429,7 +410,7 @@ test.describe('a node everyone can view', () => {
         expect(scheme === 'dark' ? lightness < 0.4 : lightness > 0.8, `${scheme} ground ${lightness.toFixed(2)}`).toBe(true)
         // Each mark's ink against the capital its text starts with, which has no ascender or descender.
         for (const { state, row, book } of boxes) {
-          const mark = row.locator(':scope > input')
+          const mark = row.locator(':scope > .task-checkbox')
           const area = present(await mark.boundingBox())
           const distance = await standsFrom(reader, area, ground)
           const tick = await standsFrom(reader, insideOf(area), ground)
@@ -443,7 +424,7 @@ test.describe('a node everyone can view', () => {
           expect.soft(distance, `${scheme}: the ${state} box against its text's ${words.toFixed(3)}`).toBeGreaterThanOrEqual(words / 2)
           expect.soft(Math.abs(below), `${scheme}: the ${state} box's middle against the capitals'`).toBeLessThanOrEqual(0.75)
         }
-        const icon = centreBelow(await textInk(reader, title, ICON), await textInk(reader, title, 'R'))
+        const icon = centreBelow(await textInk(reader, picture, ICON), await textInk(reader, title, 'R'))
         test.info().annotations.push({ type: 'ink', description: `${scheme}: icon ${icon.toFixed(2)} px below` })
         expect(Math.abs(icon), `${scheme}: the icon's middle against the capitals'`).toBeLessThanOrEqual(ICON_ON_CAPITALS)
         await reader.screenshot({ path: test.info().outputPath(`page-${scheme}.png`), scale: 'device' })

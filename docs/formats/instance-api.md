@@ -1295,16 +1295,17 @@ a limit that the operator lowered can always unpublish and leave.
 
 ## The page
 
-`GET /@{name}/{id}` answers HTML, and `GET /assets/page.css` answers its one
-stylesheet. `HEAD` answers the same headers, and a `POST` or a `PUT` to either
-answers 404.
+`GET /@{name}/{id}` answers HTML, and `GET /assets/{file}` answers the stylesheet
+and the faces the page names. Such a file's name holds a fingerprint of what is in
+it, so its `cache-control` lets a browser keep it for a year. `HEAD` answers the same
+headers, and a `POST` or a `PUT` to either answers 404.
 The page shows the block and up to 500 nodes of its tree, with its properties,
 each node's icon, task box, tags, one-line note and code header where the block
 has them, and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
 2026." The name comes from the card when the instance holds one it can serve, and
 the handle is always shown, because a page is where a stranger arrives. The page
-runs no script and loads nothing but its stylesheet. Its `link` header and a
-`<link rel="alternate">` name the block's JSON.
+runs no script and loads nothing but its stylesheet and its faces. Its `link`
+header and a `<link rel="alternate">` name the block's JSON.
 
 | State                                     | Status | What the page says                                                                    |
 | ----------------------------------------- | ------ | ------------------------------------------------------------------------------------- |

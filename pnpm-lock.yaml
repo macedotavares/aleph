@@ -110,6 +110,9 @@ importers:
         specifier: workspace:*
         version: link:../shared
     devDependencies:
+      '@aleph/look':
+        specifier: workspace:*
+        version: link:../look
       '@types/node':
         specifier: 24.9.2
         version: 24.9.2

@@ -12,7 +12,7 @@ import { RECOVERY_WORD_COUNT, present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 import type { ScratchInstance } from '../test-support/scratch-instance.js'
 import { editorOf, exactly, rowOf } from './rows.js'
-import { gotoSection, type Workspace } from './workspace.js'
+import { HIDDEN_WINDOW, gotoSection, type Workspace } from './workspace.js'
 
 const ROOT = '00000000-0000-0000-0000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -228,4 +228,28 @@ export const addressOf = (instance: ScratchInstance, of: string): string => `${i
 /** The status a reader's open of `of`'s page gets. */
 export async function pageStatus(instance: ScratchInstance, of: string): Promise<number> {
   return (await fetch(addressOf(instance, of))).status
+}
+
+/**
+ * The page at `url` in a window of its own, as a stranger's browser opens it: a
+ * session apart from Aleph's, with no preload. Hidden where the app's window
+ * is (`HIDDEN_WINDOW`), with its painting kept going for the screenshots.
+ */
+export async function readerOf(ws: Workspace, url: string): Promise<Page> {
+  const opened = ws.app.waitForEvent('window')
+  await ws.app.evaluate(
+    ({ BrowserWindow }, { url, show }) => {
+      const reader = new BrowserWindow({
+        width: 900,
+        height: 900,
+        show,
+        webPreferences: { partition: 'publish-reader', sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      })
+      void reader.loadURL(url)
+    },
+    { url, show: HIDDEN_WINDOW !== '1' },
+  )
+  const reader = await opened
+  await reader.waitForLoadState()
+  return reader
 }

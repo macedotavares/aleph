@@ -104,7 +104,7 @@ export function makeRequestHandler(handlers: Handlers, pages: Pages, options: Op
     const mark = url.indexOf('?')
     const path = mark === -1 ? url : url.slice(0, mark)
     const method = request.method === 'HEAD' ? 'GET' : request.method
-    if (path.startsWith('/@') || path === '/assets/page.css') {
+    if (path.startsWith('/@') || path.startsWith('/assets/')) {
       name.route = 'page'
       const page = method === 'GET' ? pages(path) : null
       if (page === null) sendError(response, { code: 'not-found' })

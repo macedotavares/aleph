@@ -14,10 +14,10 @@ describe('a block’s text on a page', () => {
   })
 
   it('escapes a quote and an ampersand in a link’s label and address', () => {
-    expect(written(`[[https://example.org/a?b=1&c='2'][Tom & "Ann"]]`)).toBe(
-      `<a ${REL} href="https://example.org/a?b=1&amp;c=%272%27">Tom &amp; &quot;Ann&quot;</a>`,
-    )
-    expect(written(`[[https://example.org/it's][a "b"]]`)).toBe(`<a ${REL} href="https://example.org/it&#39;s">a &quot;b&quot;</a>`)
+    const link = (href: string, label: string) => `<a class="web-link" ${REL} href="${href}"><span class="web-link-label">${label}</span></a>`
+    const drawn = (content: string) => written(content).replace(/<svg .*?<\/svg>/g, '')
+    expect(drawn(`[[https://example.org/a?b=1&c='2'][Tom & "Ann"]]`)).toBe(link('https://example.org/a?b=1&amp;c=%272%27', 'Tom &amp; &quot;Ann&quot;'))
+    expect(drawn(`[[https://example.org/it's][a "b"]]`)).toBe(link('https://example.org/it&#39;s', 'a &quot;b&quot;'))
   })
 
   it('makes no link of an address with another scheme', () => {
@@ -29,14 +29,14 @@ describe('a block’s text on a page', () => {
   })
 
   it('links a published block to its page, and shows one that isn’t as its label', () => {
-    expect(written('See [[id:shelf][the shelf]]')).toBe('See <a href="/@ana/shelf">the shelf</a>')
+    expect(written('See [[id:shelf][the shelf]]')).toBe('See <a class="inline-link" href="/@ana/shelf">the shelf</a>')
     expect(written('See [[id:attic][the attic]]')).toBe('See the attic')
   })
 
   it('shows a file link as its label, inline code as code and a formula’s text in code', () => {
     expect(written('[[file:assets/map.pdf][the map]]')).toBe('the map')
-    expect(written('run ~ls <dir>~ now')).toBe('run <code>ls &lt;dir&gt;</code> now')
-    expect(written('it is {=1+2} today')).toBe('it is <code>{=1+2}</code> today')
+    expect(written('run ~ls <dir>~ now')).toBe('run <code class="inline-code">ls &lt;dir&gt;</code> now')
+    expect(written('it is {=1+2} today')).toBe('it is <code class="inline-code">{=1+2}</code> today')
   })
 
   it('nests each emphasis', () => {
