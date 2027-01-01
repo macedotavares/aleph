@@ -531,6 +531,35 @@ describe('a node its owner stops sharing on one computer while another runs', ()
   }, 120_000)
 })
 
+describe('a node a person joined that holds a node they don’t have', () => {
+  // The session's own triggers hear every write here, as in the app (docs/plans/private-rows.md).
+  it('keeps its place on both of their computers', async () => {
+    const { desktop, laptop } = await twoComputers(true, EMPTY_WORKSPACE + heading(3, 'Notes', NOTES))
+    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+    others.push(b)
+    const safe = createBlock(b.ctx, 'The safe’s number', null, NOTES, positionAfterLast(b.db, NOTES)).block.id
+    createPlacement(b.ctx, safe, TRIP, positionAfterLast(b.db, TRIP))
+    // A row of the trip plan names it too: a name alone files a node in the Library, and there is no node here to file.
+    updateBlock(b.ctx, FERRY, `Book the ferry, see [[id:${safe}][The safe’s number]]`, null)
+    expect(await b.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
+    const invited = await b.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+    const privates = (one: Computer): unknown[] => ctxOf(one).db.prepare('SELECT parent_id, block_id FROM private_places').all()
+    await until('the desktop holds the node', () => holdsShared(desktop))
+    expect(privates(desktop)).toEqual([{ parent_id: TRIP, block_id: safe }])
+    await until('the laptop holds the node', () => holdsShared(laptop))
+    await until('the laptop keeps the private place', () => privates(laptop).length === 1)
+    for (const one of [desktop, laptop]) {
+      expect(text(one, safe)).toBeUndefined()
+      expect(one.notes).toEqual([])
+    }
+    expect(under(laptop, TRIP)).toHaveLength(2)
+    await until('the file holds its line', () => readFileSync(join(desktop.dir, sharedFile(TRIP)), 'utf8').includes(`[[id:${safe}][private node]]`))
+  }, 90_000)
+})
+
 describe('a node someone else shared, which ends for the person while two of their computers run', () => {
   /** Ana's two computers holding Bea's trip plan, joined on the desktop by a link and followed by the laptop, each with its document. */
   async function joinedOnBoth(prepare: (owner: Member) => void = () => {}): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string }> {

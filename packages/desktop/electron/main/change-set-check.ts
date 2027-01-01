@@ -21,6 +21,7 @@ import { quoteIdent } from './db/sql.js'
 const TABLES: Record<string, readonly string[]> = {
   blocks: ['id'],
   placements: ['id'],
+  private_places: ['parent_id', 'block_id'],
   trash: ['block_id'],
   block_tags: ['block_id', 'tag'],
   block_properties: ['id'],
@@ -76,6 +77,8 @@ function namesOf(table: string, r: Row): Array<[RawKind, string]> {
       if (r['parent_id'] === TAGS_BLOCK_ID) out.push(['tagBlock', str(r['block_id'])])
       return out
     }
+    case 'private_places':
+      return [['list', str(r['parent_id'])]]
     case 'trash':
       return [['trash', str(r['block_id'])]]
     case 'block_tags':
