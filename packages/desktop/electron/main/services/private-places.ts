@@ -42,6 +42,13 @@ export function privateUnder(db: Database, parentId: string): PrivatePlace[] {
   ).all(parentId) as PrivatePlace[]
 }
 
+/**
+ * How many private places the list of the block `id` names keeps, as a column of a read of blocks: `id` is the SQL that
+ * gives the block's id. Zero for a row of no shared node, as `privateUnder` lists none there.
+ */
+export const privateCountSql = (id: string): string =>
+  `(SELECT COUNT(*) FROM private_places q WHERE q.parent_id = ${id} AND EXISTS (SELECT 1 FROM shared_blocks s WHERE s.block_id = q.parent_id))`
+
 /** The private place of `blockId` under `parentId`, made or moved to `position`. */
 export function putPrivate(db: Database, parentId: string, blockId: string, position: string): void {
   statement(

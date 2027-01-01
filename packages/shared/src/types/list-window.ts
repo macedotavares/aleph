@@ -60,8 +60,24 @@ export interface ListWindow<T = BlockWithPlacement> {
    * another row stands (#2153). Absent elsewhere.
    */
   hidden?: string[]
+  /**
+   * In a shared node's list: the places of nodes this person doesn't have,
+   * which show as grey "private node" rows (docs/plans/private-rows.md). In
+   * your order, those that follow a row of the window, up to the list's next
+   * row, and those ahead of its first where the window starts it. In a list
+   * a view sorts or groups, all of them, with the window that ends it. In a
+   * filtered list, none. `length` never counts them, and their positions are
+   * in `hidden` too. Absent with none.
+   */
+  privates?: PrivateRowPlace[]
   /** What places the rows besides your order, in a list a view sorts, groups or filters: the rows held there are kept with it. */
   placing?: ListPlacing
+}
+
+/** A private node's place in a list: the id it stands under, and its position among the list's rows. */
+export interface PrivateRowPlace {
+  id: string
+  position: string
 }
 
 /** A node's rows, read by window: the roots for `parentId` null; the Library's orphans alone with `orphansOnly`. */
