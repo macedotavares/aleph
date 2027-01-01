@@ -2,7 +2,8 @@
 // (docs/plans/shared-node.md, D41). A shared node takes what travels to the
 // other members through the node's own document: a change to a row's text,
 // and, from SN2, a row made under one of its rows, a row moved inside it, and
-// a row sent to the Trash or brought back. A change that didn't travel would
+// a row sent to the Trash or brought back, and rows pasted or duplicated in it
+// that carry no tag and no field. A change that didn't travel would
 // leave the members' copies apart, so the services that tag, or set a
 // property, a note, a task state, a kind, an icon or a cover refuse a shared
 // block here, as `assertFrameStays` refuses a year of the Calendar, and so do
@@ -228,9 +229,19 @@ export function assertSharedRowReturns(ctx: Db, id: string | null | undefined): 
   if ([id, ...parents].some((block) => sharedLockOf(db, block) === 'none')) refuse(db, id, ...parents)
 }
 
-/** Refuse a row pasted or placed under a shared block, or under the Shared node. */
-export function assertNotUnderShared(ctx: Db, parentId: string | null | undefined): void {
-  assertNotShared(ctx, [parentId])
+/**
+ * Refuse the rows a paste or a Duplicate made under `parentId` when it stands
+ * in a shared node and any of them carries a tag or a field, or holds a row
+ * that does: those don't travel yet (SN3), as `plainUnder` says of a row moved
+ * in. `made`: the rows the paste made at the top, in the index by now; `tagged`:
+ * whether it queued a tag for any row it made, which it adds last. The parent
+ * itself was asked first (`assertSharedRowMade`), so a member who can only view
+ * never gets this far.
+ */
+export function assertSharedRowsPlain(ctx: Db, parentId: string, made: readonly string[], tagged: boolean): void {
+  const { db } = ctx
+  if (made.length === 0 || lifted(db) || !sharesAny(db) || sharedNodeOf(db, parentId) === null) return
+  if (tagged || made.some((id) => !plainUnder(db, id))) refuse(db, parentId)
 }
 
 /**

@@ -56,7 +56,8 @@ import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from '
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { ANCHORS, blockExists, insertNode, isTrashed, place, type Run } from './paste-node.js'
-import { assertNotUnderShared } from './shared-guard.js'
+import { assertSharedRowMade, assertSharedRowsPlain } from './shared-guard.js'
+import { settleSharedAt } from '../org-sync/shared-blocks.js'
 
 /** Parents no paste of rows writes under: their children are the app's. */
 const CLOSED_PARENTS = new Set<string>([
@@ -476,6 +477,10 @@ function bringRoot(st: RootPaste, node: FragmentNode, key: string, source: RowsC
  * (EA15b part 3), yielding `done`, the roots the paste made.
  */
 function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteReceipt, done: number): Generator<number, void, void> {
+  // In a shared node the rows it made are the node's from this write on, and travel (SN2): none
+  // that carries a tag or a field, which wouldn't (`../org-sync/shared-blocks.ts`).
+  assertSharedRowsPlain(ctx, parentId, receipt.created.map((row) => row.blockId), run.tags.length > 0)
+  for (const row of receipt.created) settleSharedAt(ctx.db, row.blockId, [parentId])
   // Tags last: a tagged copy's template rows are already under it, so the
   // tag seeds nothing twice, and the rows its row kept out stay out
   // (docs/plans/template-rows-you-delete.md).
@@ -597,9 +602,9 @@ function resolveSlot(ctx: Ctx, target: PasteTarget): Slot {
   return slot
 }
 
-/** Where rows can't be pasted: the app's own lists, the calendar above a day, a Fields container. */
+/** Where rows can't be pasted: the app's own lists, the calendar above a day, a Fields container, the Shared node, a shared node this person views. */
 function assertCanHoldRows(ctx: Ctx, parentId: string): void {
-  assertNotUnderShared(ctx, parentId)
+  assertSharedRowMade(ctx, parentId)
   const { db } = ctx
   assertNotIntoLibrary(null, parentId)
   if (CLOSED_PARENTS.has(parentId)) throw AppError.invalidInput('rows cannot be pasted here')
