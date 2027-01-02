@@ -68,7 +68,7 @@ export interface Reader {
 export type UnderRead = RemoteUnder & { state: RemoteState }
 
 /** The states in which the row shows the kept copy: the instance said nothing against it. */
-const SHOWS_COPY: ReadonlySet<RemoteState> = new Set(['reading', 'shown', 'unreachable'])
+export const SHOWS_COPY: ReadonlySet<RemoteState> = new Set(['reading', 'shown', 'unreachable'])
 
 /** How long a stretch of checks runs before it gives the turn back: half a unit, so that the turn ends within one. */
 const CHECK_UNIT_MS = PUBLISH_UNIT_MS / 2

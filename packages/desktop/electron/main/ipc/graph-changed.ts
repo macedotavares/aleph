@@ -23,6 +23,7 @@
 import { BrowserWindow } from 'electron'
 import type { ChangeSet, LongWriteProgress } from '@aleph/shared'
 import type { ChangeSetBody } from '../change-sets.js'
+import type { NodeChange } from '../remote/indexes.js'
 
 /** The preload listens on the same name. */
 export const GRAPH_CHANGED_CHANNEL = 'aleph:graph-changed'
@@ -257,6 +258,16 @@ export function sendLists(lists: ReadonlyArray<string | null>, filter?: string):
     globals: [],
     ...(filter === undefined ? {} : { filters: [filter] }),
   })
+}
+
+/**
+ * What reads differently in a newer copy of another person's node
+ * (`../remote/indexes.ts`): its rows, tags and properties, and its lists. Only
+ * the windows hear it: no write made it, and nothing of the reader's changed.
+ */
+export function sendNodeChange({ blocks, lists }: NodeChange): void {
+  const all = [...blocks]
+  send({ seq: ++seq, from: [], blocks: all, lists: [...lists], places: [...all], tags: [...all], tagNames: [], fields: [...all], refs: [...all], queries: [], results: [], related: [], globals: [] })
 }
 
 /** How far a large write of your own has got, and its end, to every window. */

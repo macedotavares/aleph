@@ -12,6 +12,7 @@
 
 import { join } from 'node:path'
 import { now, type RemoteCheck, type RemoteHead, type RemoteReference, type RemoteResolved, type RemoteUnder, type RemoteView } from '@aleph/shared'
+import { sendNodeChange } from './ipc/graph-changed.js'
 import { handleFromApp } from './ipc/guard.js'
 import { folderOf } from './published/workspace.js'
 import { allow, allowed, instancesOf } from './remote/allowed.js'
@@ -38,6 +39,11 @@ export interface RemoteStart {
   /** The open workspace's folder, which holds its settings, or null with none open. */
   workspaceFolder: () => string | null
   windows: () => ReadonlyArray<{ webContents: { send: (channel: string, ...args: unknown[]) => void } }>
+}
+
+/** The reading service of the workspace open now, for the app's own reads about another person's node (`ipc/node-calls.ts`); null with reading off or no workspace open. */
+export function remoteNodes(): RemoteService | null {
+  return start === null ? null : serviceNow(start)
 }
 
 const OFF_VIEW: RemoteView = { on: false, instances: {} }
@@ -95,6 +101,7 @@ function serviceNow(on: RemoteStart): RemoteService | null {
     changed: (reference) => {
       tellWindows(on, REMOTE_CHANGED_CHANNEL, reference)
     },
+    rowsChanged: sendNodeChange,
   })
   open = { dir, service }
   return service

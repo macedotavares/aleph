@@ -19,6 +19,7 @@ import {
   TAGS_MOST,
   VALUE_MOST,
   VALUES_MOST,
+  type PrimitiveType,
   type PublishedValue,
   type RemoteField,
   type RemoteReference,
@@ -81,10 +82,25 @@ function valueOf(value: PublishedValue, reference: RemoteReference): string {
   return remoteContent(text, domain, author, VALUE_MOST).content
 }
 
-/** The properties of `signed` as read-only rows draw them: the first `FIELDS_MOST`, each with its first `VALUES_MOST` values. */
-export function fieldsOf(signed: SignedBlock, reference: RemoteReference): RemoteField[] {
-  return (signed.block.properties ?? []).slice(0, FIELDS_MOST).map((property) => ({
-    name: remoteText(property.name, FIELD_NAME_MOST),
-    values: property.values.slice(0, VALUES_MOST).map((value) => valueOf(value, reference)),
-  }))
+/** A property with the type its first value has. */
+export interface TypedField extends RemoteField {
+  type: PrimitiveType
 }
+
+const TYPES: ReadonlySet<string> = new Set<PrimitiveType>(['number', 'date', 'boolean'])
+
+/** The properties of `signed`, held to the reader's limits: the first `FIELDS_MOST`, each with its first `VALUES_MOST` values. One of a type this Aleph doesn't know is text. */
+export function typedFieldsOf(signed: SignedBlock, reference: RemoteReference): TypedField[] {
+  return (signed.block.properties ?? []).slice(0, FIELDS_MOST).map((property) => {
+    const type = property.values[0]?.type ?? ''
+    return {
+      name: remoteText(property.name, FIELD_NAME_MOST),
+      type: TYPES.has(type) ? (type as PrimitiveType) : 'free',
+      values: property.values.slice(0, VALUES_MOST).map((value) => valueOf(value, reference)),
+    }
+  })
+}
+
+/** The properties of `signed` as read-only rows draw them. */
+export const fieldsOf = (signed: SignedBlock, reference: RemoteReference): RemoteField[] =>
+  typedFieldsOf(signed, reference).map(({ name, values }) => ({ name, values }))

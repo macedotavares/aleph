@@ -141,7 +141,15 @@ describe.skipIf(!process.env['ALEPH_PERF'])('reading another person’s node sta
   it('a head read from the cache answers in under 5 ms', async () => {
     const dir = folder()
     const make = () =>
-      makeRemote({ dir, clientOf: remoteClientOf(aimedFetch()), now: () => Date.now(), own: () => null, yes: yesList(proxy.domain), changed: () => {} })
+      makeRemote({
+        dir,
+        clientOf: remoteClientOf(aimedFetch()),
+        now: () => Date.now(),
+        own: () => null,
+        yes: yesList(proxy.domain),
+        rowsChanged: () => {},
+        changed: () => {},
+      })
     const first = make()
     first.head(reference(ROOT))
     await first.idle()
@@ -183,6 +191,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('reading another person’s node sta
       now: () => Date.now(),
       own: () => null,
       yes: yesList(proxy.domain),
+      rowsChanged: () => {},
       changed: () => {},
     })
     try {

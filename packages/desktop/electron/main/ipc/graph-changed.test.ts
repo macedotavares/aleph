@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [{ webContents: { send: (_channel: string, changes: ChangeSet) => sent.push(changes) } }] },
 }))
 
-const { asWindow, changeSeq, notifyGraphChanged, onChangeSet, sendChangeSet, sendEverything, setChangeSource } = await import('./graph-changed.js')
+const { asWindow, changeSeq, notifyGraphChanged, onChangeSet, sendChangeSet, sendEverything, sendNodeChange, setChangeSource } = await import('./graph-changed.js')
 
 const body = (blocks: string[]): ChangeSetBody => ({
   blocks,
@@ -46,6 +46,19 @@ beforeEach(() => {
       written = []
       return out
     },
+  })
+})
+
+describe('a newer copy of another person’s node', () => {
+  it('is told to the windows alone, by the rows and the lists that read differently', () => {
+    const heard: unknown[] = []
+    const stop = onChangeSet((set) => heard.push(set))
+    sendNodeChange({ blocks: ['a'], lists: ['b'] })
+    stop()
+    expect(sent).toMatchObject([{ from: [], blocks: ['a'], lists: ['b'], places: ['a'], tags: ['a'], fields: ['a'], refs: ['a'], globals: [] }])
+    expect(sent[0]?.seq).toBe(changeSeq())
+    // No write made it, so the publishing keeper has nothing to release.
+    expect(heard).toEqual([])
   })
 })
 

@@ -115,6 +115,7 @@ function service(yes: YesList, aimed: Readonly<Record<string, string>> = {}): Re
     now: () => clock,
     own: () => null,
     yes,
+    rowsChanged: () => {},
     changed: (reference) => changed.push(reference),
   })
   services.push(made)

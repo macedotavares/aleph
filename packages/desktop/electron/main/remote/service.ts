@@ -9,10 +9,13 @@
 // instance and `AT_ONCE_ALL` in all; the others wait their turn in the order
 // asked. Nothing is asked of an instance the reader hasn't said yes to.
 //
+// The app's own reads about a node answer from an index of it (`indexes.ts`),
+// which the same reads of the instance keep up to date, by the same rules.
+//
 // `remote.db` opens at the first look that needs it, so a workspace with no
 // reference never has one, and the nodes nobody looked at in `KEEP_DAYS` go
-// then. The service closes once the reads under way and the
-// cache's writes have ended.
+// then. The service closes once the reads under way, the indexes being made and
+// the cache's writes have ended.
 
 import type { Database as Db } from 'better-sqlite3'
 import {
@@ -31,9 +34,12 @@ import {
   type RemoteView,
 } from '@aleph/shared'
 import { lineEnded } from '../published/units.js'
+import type { Ctx } from '../services/context.js'
 import type { ClientOf } from './client.js'
 import type { Own } from './own.js'
-import { contentOf, headOf, readHead, readUnder, underOf, type Reader } from './read.js'
+import { NodeIndexes, type Ask, type NodeChange } from './indexes.js'
+import { showsCopy, type ListEnd } from './kept-node.js'
+import { contentOf, headOf, readHead, readUnder, underOf, type Reader, type UnderRead } from './read.js'
 import { resolve } from './resolve.js'
 import { blockOf, childrenOf, dropUnasked, nodeOf, openRemoteDb, touchNode } from './store.js'
 
@@ -57,6 +63,8 @@ export interface RemoteOptions {
   yes: YesList
   /** Hears each reference whose kept copy or state a read changed. */
   changed: (reference: RemoteReference) => void
+  /** Hears the ids that read differently in the index of a newer copy. */
+  rowsChanged: (change: NodeChange) => void
 }
 
 export interface RemoteService {
@@ -70,9 +78,15 @@ export interface RemoteService {
   check(reference: RemoteReference): Promise<RemoteCheck>
   /** `remote:under`: `UNDER_PAGE` rows under block `parentId` from place `from`, read first when they are due. */
   under(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder>
+  /** Answers `read` from the index that holds the remote id `id`, or `none` when there is none to be had now (`indexes.ts`). */
+  answer<T>(id: string, ask: Ask, read: (ctx: Ctx) => T | Promise<T>, none: () => T | Promise<T>): Promise<T>
+  /** The same from an index open now, for a call that can't wait; null with none. */
+  answerNow<T>(id: string, read: (ctx: Ctx) => T): T | null
+  /** The ids `ids` in groups, each of which one open index holds; an id that none holds is alone. */
+  together(ids: readonly string[]): string[][]
   /** `remote:allow`: the reader's answer for an instance, and the view it leaves. */
   allow(domain: string, yes: boolean): RemoteView
-  /** Waits for every read under way and waiting. */
+  /** Waits for every read under way and waiting, and every index being made. */
   idle(): Promise<void>
   /** Stops taking reads, waits for those under way and closes the cache. */
   close(): Promise<void>
@@ -175,7 +189,25 @@ class RemoteReading implements RemoteService {
   private readonly askedAt = new Map<string, number>()
   /** The `over` of the last read of a block's rows, which the cache doesn't keep. */
   private readonly lastOver = new Map<string, RemoteUnder['over']>()
+  /** How the last read of each block's rows left its list, with the fingerprint the block had then, for the indexes. */
+  private readonly listEnds = new Map<string, { fingerprint: string | null; end: ListEnd }>()
+  /** The reader's answers for instances that the settings may still be waiting to write. */
+  private readonly said = new Map<string, boolean>()
   private readonly reader: Reader
+  private readonly indexes = new NodeIndexes({
+    db: () => this.opened(),
+    allowed: (domain) => this.mayRead(domain),
+    due: (reference, blockId) => this.indexDue(reference, blockId),
+    read: (reference, blockId) => this.readForIndex(reference, blockId),
+    endOf: (reference, blockId, fingerprint) => {
+      const last = this.listEnds.get(`${keyOf(reference)}/${blockId}`)
+      return last?.fingerprint === fingerprint ? last.end : undefined
+    },
+    changed: (change) => {
+      this.o.rowsChanged(change)
+    },
+    failed: indexFailed,
+  })
 
   constructor(private readonly o: RemoteOptions) {
     this.reader = { clientOf: o.clientOf, now: o.now }
@@ -192,6 +224,15 @@ class RemoteReading implements RemoteService {
   /** Whether the service closed, read afresh after a wait. */
   private stopped(): boolean {
     return this.closed
+  }
+
+  /** Whether the reader said yes to the instance at `domain`, and the workspace is still open. */
+  private mayRead(domain: string): boolean {
+    const said = this.said.get(domain)
+    const kept = this.o.yes.allowed(domain)
+    // Once the settings hold the answer they are asked alone, since another of the reader's computers may change it.
+    if (said === kept) this.said.delete(domain)
+    return !this.closed && (said ?? kept)
   }
 
   private quiet(domain: string): boolean {
@@ -236,6 +277,7 @@ class RemoteReading implements RemoteService {
         await readUnder(db, reference, reference.id, this.reader)
       this.failedAt(domain, read.state)
       this.tellIfChanged(db, reference, before)
+      this.renewIndexes(reference).catch(indexFailed)
       return true as const
     })
   }
@@ -252,7 +294,7 @@ class RemoteReading implements RemoteService {
 
   async resolve(text: string): Promise<RemoteResolved> {
     const answer = await resolve(text, { clientOf: this.o.clientOf, own: this.o.own })
-    if (answer.ok && !this.closed) this.o.yes.allow(answer.reference.domain, true)
+    if (answer.ok && !this.closed) this.allow(answer.reference.domain, true)
     return answer
   }
 
@@ -261,7 +303,7 @@ class RemoteReading implements RemoteService {
    * would ask. Null with the service closed or no yes for its instance.
    */
   private look(reference: RemoteReference): { db: Db; now: number; shown: RemoteHead; domain: string } | null {
-    if (this.closed || !this.o.yes.allowed(reference.domain)) return null
+    if (!this.mayRead(reference.domain)) return null
     const db = this.opened()
     const now = this.o.now()
     touchNode(db, reference.author, reference.id, now)
@@ -301,8 +343,71 @@ class RemoteReading implements RemoteService {
     return { head, outcome: changed ? 'changed' : 'same' }
   }
 
+  /** Reads block `parentId` of the node and the rows under it when it has its turn. Null when the read was dropped, or the service closed as it waited. */
+  private async readRows(db: Db, reference: RemoteReference, parentId: string, domain: string): Promise<UnderRead | null> {
+    const key = `${keyOf(reference)}/${parentId}`
+    const before = shownOf(headOf(db, reference))
+    const read = await this.turns.run(key, domain, () => readUnder(db, reference, parentId, this.reader))
+    if (read === null || this.stopped()) return null
+    this.failedAt(domain, read.state)
+    this.tellIfChanged(db, reference, before)
+    if (read.over === 'none') this.lastOver.delete(key)
+    else this.lastOver.set(key, read.over)
+    this.keepEnd(db, reference, parentId, read)
+    return read
+  }
+
+  /** Remembers how a read of a block's rows left its list. One that brought nothing says so only of a list with no row kept. */
+  private keepEnd(db: Db, { author, id }: RemoteReference, parentId: string, read: UnderRead | null): void {
+    const unread = read === null || read.state === 'unreachable'
+    if (unread && childrenOf(db, author, parentId).length > 0) return
+    const end = unread ? 'unread' : read.over === 'none' ? 'whole' : read.over
+    this.listEnds.set(`${author}/${id}/${parentId}`, { fingerprint: blockOf(db, author, parentId)?.fingerprint ?? null, end })
+  }
+
+  /** Whether the copy an index was made from is due a read: the node's, by when its rows were read, or when it was asked for with nothing to show. */
+  private indexDue(reference: RemoteReference, blockId: string): boolean {
+    if (!this.mayRead(reference.domain)) return false
+    const db = this.opened()
+    if (this.quiet(domainOf(db, reference))) return false
+    const now = this.o.now()
+    if (blockId !== reference.id) return rowsDue(db, reference, blockId, now)
+    const node = nodeOf(db, reference.author, reference.id)
+    const readAt = node === null ? null : showsCopy(node.state) ? node.treeReadAt : node.readAt
+    return readAt === null || now - readAt >= FRESH_MS
+  }
+
+  /** A read for an index: the rows under a block into the cache, and the open indexes made again from it. An instance left alone is asked nothing. */
+  private async readForIndex(reference: RemoteReference, blockId: string): Promise<void> {
+    if (!this.mayRead(reference.domain)) return
+    const db = this.opened()
+    touchNode(db, reference.author, reference.id, this.o.now())
+    const domain = domainOf(db, reference)
+    const read = this.quiet(domain) ? null : await this.readRows(db, reference, blockId, domain)
+    if (this.stopped()) return
+    if (read === null) this.keepEnd(db, reference, blockId, null)
+    await this.renewIndexes(reference)
+  }
+
+  /** Makes the open indexes of the author's nodes again, where what is kept of them changed: a row of one can be a node of its own. */
+  private renewIndexes({ author }: RemoteReference): Promise<void> {
+    return this.indexes.refresh((open) => open.author === author)
+  }
+
+  answer<T>(id: string, ask: Ask, read: (ctx: Ctx) => T | Promise<T>, none: () => T | Promise<T>): Promise<T> {
+    return this.indexes.answer(id, ask, read, none)
+  }
+
+  answerNow<T>(id: string, read: (ctx: Ctx) => T): T | null {
+    return this.indexes.answerNow(id, read)
+  }
+
+  together(ids: readonly string[]): string[][] {
+    return this.indexes.together(ids)
+  }
+
   async under(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder> {
-    if (this.closed || !this.o.yes.allowed(reference.domain)) return NONE
+    if (!this.mayRead(reference.domain)) return NONE
     const db = this.opened()
     const now = this.o.now()
     touchNode(db, reference.author, reference.id, now)
@@ -310,15 +415,10 @@ class RemoteReading implements RemoteService {
     const domain = domainOf(db, reference)
     let found: RemoteUnder | null = null
     if (!this.quiet(domain) && rowsDue(db, reference, parentId, now)) {
-      const before = shownOf(headOf(db, reference))
-      const read = await this.turns.run(key, domain, () => readUnder(db, reference, parentId, this.reader))
-      // The service may have closed while the read waited.
-      if (read !== null && !this.stopped()) {
-        this.failedAt(domain, read.state)
-        this.tellIfChanged(db, reference, before)
+      const read = await this.readRows(db, reference, parentId, domain)
+      if (read !== null) {
         found = { fields: read.fields, rows: read.rows, total: read.total, over: read.over }
-        if (read.over === 'none') this.lastOver.delete(key)
-        else this.lastOver.set(key, read.over)
+        this.renewIndexes(reference).catch(indexFailed)
       }
     }
     if (this.stopped()) return NONE
@@ -330,17 +430,21 @@ class RemoteReading implements RemoteService {
 
   allow(domain: string, yes: boolean): RemoteView {
     this.o.yes.allow(domain, yes)
+    this.said.set(domain, yes)
+    this.indexes.refresh((open) => open.domain === domain).catch(indexFailed)
     // The list may be written in the workspace's turn, so the view carries the answer itself.
     return { on: true, instances: { ...this.o.yes.all(), [domain]: yes } }
   }
 
   async idle(): Promise<void> {
     await this.turns.idle()
+    await this.indexes.idle()
     await this.dropping
   }
 
   async close(): Promise<void> {
     this.closed = true
+    this.indexes.close()
     this.turns.pump()
     await this.idle()
     const { db } = this
@@ -349,6 +453,11 @@ class RemoteReading implements RemoteService {
     db.close()
     this.db = null
   }
+}
+
+/** Logs that an index couldn't be made, by the error's name alone: a message could hold the author's text. */
+function indexFailed(error: unknown): void {
+  console.error(`[remote] an index could not be made (${error instanceof Error ? error.name : 'unknown'})`)
 }
 
 /** A head as it stands when its instance can't be asked: a copy, or a node never read, says it didn't answer. */
