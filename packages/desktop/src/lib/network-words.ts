@@ -196,6 +196,17 @@ export function insideLine(titles: readonly string[], names: readonly string[] |
 export const shareInsideLabel = (count: number, all: number): string =>
   count < all ? 'Share the ones that are yours too' : count === 1 ? 'Share it with them too' : 'Share them too'
 
+/** The switch's words where someone who lacks them has no handle, so "them" would take in a person the press passes over. */
+export const shareInsideWithLabel = (titles: readonly string[], names: readonly string[]): string =>
+  `Share ${insideNames(titles)} with ${namesInWords(names)} too`
+
+/** Said of the people in the node whom no invitation can reach, having no handle (backlog #2261). */
+export const untoldLine = (names: readonly string[], titles: readonly string[]): string =>
+  `Aleph can’t tell ${namesInWords(names)} about ${insideNames(titles)}, because they have no handle.`
+
+/** The button under that line, one for each of those nodes: the way such a person gets in. */
+export const untoldLinkLabel = (title: string): string => `Copy invitation link to ${insideNames([title])}`
+
 /** The toast once the window shared the nodes inside alone. */
 export const insideShared = (titles: readonly string[], names: readonly string[]): string => `Shared ${insideNames(titles)} with ${namesInWords(names)}`
 

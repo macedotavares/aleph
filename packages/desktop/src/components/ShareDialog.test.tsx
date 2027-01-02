@@ -741,6 +741,43 @@ describe('the nodes inside that stay private', () => {
     expect(screen.getByRole('switch', { name: 'Share the ones that are yours too' })).toBeTruthy()
   })
 
+  it('lists someone with no handle as unavailable, with a link to copy for them, and shares with the others alone', async () => {
+    const fake = fakeSharing()
+    const cai = { person: 'ca'.repeat(32), role: 'edit', name: 'Cai Rocha' } as const
+    fake.nodes = [node({ members: [ana, bea, cai] })]
+    inside = [camping]
+    await show(shareTrip)
+    expect(screen.getByText('1 node inside isn’t shared with Bea Sousa and Cai Rocha: Camping list. They see “private node” in its place.')).toBeTruthy()
+    expect(screen.getByText('Aleph can’t tell Cai Rocha about Camping list, because they have no handle.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Share Camping list with Bea Sousa too' }))
+    fireEvent.click(button('Share'))
+    await wait(20)
+    expect(shared(fake.calls)).toEqual([{ do: 'share', node: CAMPING, person: BEA_PERSON, role: 'view' }])
+    expect(currentToast()?.text).toBe('Shared Camping list with Bea Sousa')
+    expect(dialog()).toBeNull()
+  })
+
+  it('copies a link to the node inside from that line, and keeps what waits in the window', async () => {
+    const fake = fakeSharing()
+    const cai = { person: 'ca'.repeat(32), role: 'edit', name: 'Cai Rocha' } as const
+    fake.nodes = [node({ members: [ana, cai] })]
+    inside = [camping]
+    await show(shareTrip)
+    // Nobody here goes by a handle: there is nothing for the window's one button to share.
+    expect(offer()).toBeNull()
+    expect(button('Done')).toBeTruthy()
+    fake.calls = []
+    fireEvent.click(button('Copy invitation link to Camping list'))
+    await wait(20)
+    expect(fake.calls).toEqual([
+      ['share', CAMPING],
+      ['invite', CAMPING],
+    ])
+    expect(written).toHaveBeenCalledWith(LINK)
+    expect(currentToast()?.text).toBe('Invitation link copied')
+    expect(dialog()).toBeTruthy()
+  })
+
   it('keeps the window open with why when one couldn’t be shared', async () => {
     const fake = fakeSharing()
     fake.nodes = [node({ members: [ana, bea] })]

@@ -1,5 +1,6 @@
 // A node cloned into a shared one stays private to the others, and the Share window says so and shares it too
-// (backlog #2410), between two apps. Ana's "Trip plan" holds clones of two other nodes of hers. Every name is invented.
+// (backlog #2410), between two apps. Ana's "Trip plan" holds clones of two other nodes of hers. With Cai in the node as
+// well, who has no handle, the window says he can't be told and copies a link for him (#2261). Every name is invented.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -7,7 +8,23 @@ import { present } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { heading } from '../test-support/org-headings.js'
 import { buttonOf, dialogOf, group } from './network-support.js'
-import { ANA_TREE, BEA, CAMPING, FERRY, MAIN, TRIP, closeShare, setTheme, showTrip, tripRow, withPair } from './shared-node-support.js'
+import {
+  ANA_TREE,
+  BEA,
+  BEA_TREE,
+  CAMPING,
+  FERRY,
+  MAIN,
+  TRIP,
+  closeShare,
+  copied,
+  joinTrip,
+  setTheme,
+  shareTrip,
+  showTrip,
+  tripRow,
+  withPair,
+} from './shared-node-support.js'
 import { gotoSection } from './workspace.js'
 
 const SONGS = '7a000000-0000-4000-8000-0000000000a1'
@@ -70,6 +87,44 @@ test('the Share window names a node cloned in that Bea doesn’t have, and its s
       await openShareWindow(a)
       await expect(inside).toHaveCount(0)
       await closeShare(a)
+    },
+    { anaTree: ANA_WITH_CLONES, beaHandle: 'bea' },
+  )
+})
+
+test('the Share window says Cai, who has no handle, can’t be told, copies a link for him and shares with Bea alone', async () => {
+  test.setTimeout(240_000)
+  await withPair(
+    async ({ a, third }) => {
+      const { page: c } = await third(BEA_TREE)
+      await showTrip(a)
+      const link = await shareTrip(a, null)
+      await closeShare(a)
+      await joinTrip(c, link, 'Cai Rocha')
+      await showTrip(a)
+      await openShareWindow(a)
+
+      const inside = dialogOf(a).locator('.share-inside')
+      const untold = inside.locator('.share-inside-untold')
+      await expect(untold.locator('p')).toHaveText('Aleph can’t tell Cai Rocha about Camping list and Songs for the road, because they have no handle.', {
+        timeout: 30_000,
+      })
+      const offer = inside.getByRole('switch')
+      await expect(offer).toHaveAccessibleName(`Share Camping list and Songs for the road with ${BEA} too`)
+      for (const theme of ['dark', 'light']) {
+        await setTheme(a, theme)
+        await dialogOf(a).screenshot({ path: test.info().outputPath(`share-untold-${theme}.png`) })
+      }
+
+      await buttonOf(a, 'Copy invitation link to Camping list').click()
+      await expect(a.getByText('Invitation link copied').last()).toBeVisible({ timeout: 20_000 })
+      await expect.poll(() => copied(a)).not.toBe(link)
+      expect((await copied(a)).startsWith('aleph://join?')).toBe(true)
+      // The window stays, and the switch still shares with Bea, who alone can be told.
+      await offer.click()
+      await buttonOf(a, 'Share').click()
+      await expect(a.getByText(`Shared Camping list and Songs for the road with ${BEA}`, { exact: true })).toBeVisible({ timeout: 20_000 })
+      await expect(dialogOf(a)).toHaveCount(0)
     },
     { anaTree: ANA_WITH_CLONES, beaHandle: 'bea' },
   )
