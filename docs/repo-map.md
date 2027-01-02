@@ -236,12 +236,12 @@ Showing 60 of 2741, most imported first.
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
+- `SharedDocument` (class) packages/desktop/electron/main/sharing/shared-document.ts, 13 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 13 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 13 files
+- `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
-- `SharedDocument` (class) packages/desktop/electron/main/sharing/shared-document.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
-- `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 12 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
@@ -252,6 +252,7 @@ Showing 60 of 2741, most imported first.
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
+- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 10 files
 - `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 10 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 10 files
@@ -261,7 +262,6 @@ Showing 60 of 2741, most imported first.
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `unplacedNodes` (function) packages/desktop/electron/main/services/shared-placed.ts, 10 files
-- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 9 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 9 files
