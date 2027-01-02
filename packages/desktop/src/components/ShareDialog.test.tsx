@@ -510,7 +510,10 @@ describe('naming someone in Share…', () => {
     fake.refuse = 'unreachable'
     fireEvent.click(button('Share'))
     await wait(20)
-    expect(screen.getByRole('alert').textContent).toBe('Aleph can’t reach the relay. Try again in a moment.')
+    // One line says so, the dialogs' own error line.
+    expect(screen.getAllByRole('alert').map((line) => [line.className, line.textContent])).toEqual([
+      ['identity-error', 'Aleph can’t reach the relay. Try again in a moment.'],
+    ])
     expect(lines().slice(1)).toEqual(['BBea SousaCan view', 'CCai Rocha · Not shared yet@cai@aleph.exampleCan edit'])
     fake.refuse = null
     fake.calls = []

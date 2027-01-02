@@ -2,6 +2,9 @@
 // Ana's desktop and laptop. The owner's word on who can open the node is signed here as the Share window will have it
 // signed. Every name is invented.
 
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import {
   isRoomOf,
   linkKeysOf,
@@ -55,6 +58,13 @@ interface LinkScene {
 
 /** Filled before each test by `startLinkScene`. */
 export const scene = { roots: [], members: [], asked: [], sent: [], reach: () => true, lost: () => false } as Partial<LinkScene> as LinkScene
+
+/** A folder of the test's own, which goes with the scene. */
+export function sceneFolder(): string {
+  const folder = mkdtempSync(path.join(tmpdir(), 'aleph-link-'))
+  scene.roots.push(folder)
+  return folder
+}
 
 /** What Ana's computers ask the instance with. A request it can't be reached for fails as one out of reach does. */
 export const send: typeof fetch = async (url, init) => {

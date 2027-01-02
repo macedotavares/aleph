@@ -5,11 +5,15 @@
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { gotoSection, launchOn, type Workspace, workspaceText } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 import { editorWithText, rowOf } from './rows.js'
+
+// The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
+const NOW = '2026-12-20T10:00:00'
+const launch = launchOn(NOW)
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const { drawer } = madeAt(STAMP)
@@ -76,7 +80,7 @@ async function open(page: Page, blockId: string): Promise<void> {
 }
 
 test('a grouped, sorted list shows each group under its value, and says so on its row', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -113,7 +117,7 @@ ${drawer(URGENT, ':TYPE: boolean\n:MULTI: false\n')}`
     ['due', ['Thursday, 24 December', 'Friday, 25 December']],
     ['urgent', ['Yes', 'No']],
   ] as const) {
-    const ws = await launchWith(source(field))
+    const ws = await launch(source(field))
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
@@ -129,7 +133,7 @@ ${drawer(URGENT, ':TYPE: boolean\n:MULTI: false\n')}`
 // row) and pushed the row's tags onto a line of their own (2026-10-11). It
 // says how the list under the row shows, so it shows with that list.
 test("a row's view shows under its text, right above its list, and only while the row is open", async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -157,7 +161,7 @@ test("a row's view shows under its text, right above its list, and only while th
 // View… read the view once, when it opened: an undo while it was open left
 // it showing the old view, and its next change saved that back.
 test('View… follows an undo made while it is open', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -183,7 +187,7 @@ test('View… follows an undo made while it is open', async () => {
 // settles it; View… listed only the Properties anchor's fields, so its
 // select fell back to "None" while the list stayed grouped.
 test('View… names the field a view groups by after the field goes to the trash', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Properties')
@@ -204,7 +208,7 @@ test('View… names the field a view groups by after the field goes to the trash
 })
 
 test("View… offers the fields the list's rows have, and no others", async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -219,7 +223,7 @@ test("View… offers the fields the list's rows have, and no others", async () =
 })
 
 test("a group's head hoists its node along the list's path", async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -233,7 +237,7 @@ test("a group's head hoists its node along the list's path", async () => {
 })
 
 test('Clear takes the whole view off at once, and undo puts it back', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -263,7 +267,7 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
 })
 
 test('Clear sits centred beside the chip, on the row and under the title', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -290,7 +294,7 @@ test('Clear sits centred beside the chip, on the row and under the title', async
 })
 
 test("the page title's View button opens View…, and carries a dot while a view is on", async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -298,7 +302,7 @@ test("the page title's View button opens View…, and carries a dot while a view
     await rowOf(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
     const button = page.locator('.page-view-button')
     await expect(button).toHaveAttribute('aria-label', 'View, set')
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    await expect(button.locator('.button-dot')).toHaveCount(1)
     // With a view on, the button stays, with no hover.
     await page.mouse.move(5, 5)
     await expect(button).toHaveCSS('opacity', '1')
@@ -309,7 +313,7 @@ test("the page title's View button opens View…, and carries a dot while a view
     await page.keyboard.press('ControlOrMeta+[')
     await rowOf(page, CHORES).locator('.outline-item-bullet').first().dblclick()
     await expect(button).toHaveAttribute('aria-label', 'View')
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+    await expect(button.locator('.button-dot')).toHaveCount(0)
     await page.mouse.move(5, 5)
     await expect(button).toHaveCSS('opacity', '0')
   } finally {
@@ -318,7 +322,7 @@ test("the page title's View button opens View…, and carries a dot while a view
 })
 
 test('View… hides completed tasks, kept in the file, and undo shows them again', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -346,7 +350,7 @@ test('View… hides completed tasks, kept in the file, and undo shows them again
 })
 
 test('a move by hand in a sorted list asks to turn the sort off, and then moves', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -377,7 +381,7 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
 // (TASKS.md, 2026-10-11). Their lists take a view like any other.
 test('the Notebook, the Library and a day carry the View button; a sort in the Notebook orders it and lands on its drawer', async () => {
   const HOME = '00000000-0000-0000-0000-000000000008'
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer(HOME)}*** Pear
 ${drawer(id(1))}*** Apple
@@ -401,7 +405,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
     await page.keyboard.press('Escape')
     // The view's chip under the title, and the dot.
     await expect(page.locator('.hoist-title-view .chip, .hoist-title-view [class*="view-chip"]').first()).toBeVisible()
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    await expect(button.locator('.button-dot')).toHaveCount(1)
 
     await gotoSection(page, 'Library')
     await expect(page.locator('.section-title-wrapper .page-view-button')).toHaveCount(1)
@@ -418,7 +422,7 @@ test("a page's view chip sits under its Properties, right above the list", async
   // overlapped; then above the Properties, it read as theirs (2026-10-11).
   const PAGE = id(30)
   const SUBJECT = id(34)
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Letter  :email:
 ${drawer(PAGE, ':SORT: text\n:subject: Phase 2\n')}**** b
@@ -459,7 +463,7 @@ test("a tag's page, a field's page and their containers offer no view", async ()
   // should not have view options").
   const TAG = id(40)
   const DEF = id(41)
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Pear
 ${drawer(id(42))}** Tags
@@ -532,7 +536,7 @@ const detailsOf = (page: Page, label: string) =>
   page.locator('.outline-item-row', { has: editorWithText(page, label) }).locator('.row-details')
 
 test("a sorted list shows its field on each row; Show adds one and takes the sort's off, in the file, and undo puts it back", async () => {
-  const ws = await launchWith(SHOW_SOURCE)
+  const ws = await launch(SHOW_SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -578,7 +582,7 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
 })
 
 test("a search node's Paths puts each result's path above it, in the file, and a crumb opens that place", async () => {
-  const ws = await launchWith(SHOW_SOURCE)
+  const ws = await launch(SHOW_SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -635,7 +639,7 @@ async function caretAtStart(page: Page, locator: Locator): Promise<void> {
 }
 
 test('a merge takes the done tasks a view hides with the row, into the row it joins', async () => {
-  const ws = await launchWith(HIDING)
+  const ws = await launch(HIDING)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -650,7 +654,7 @@ test('a merge takes the done tasks a view hides with the row, into the row it jo
 })
 
 test('Backspace on an empty row whose view hides its done tasks keeps the row, with them', async () => {
-  const ws = await launchWith(HIDING)
+  const ws = await launch(HIDING)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -682,7 +686,7 @@ ${drawer(id(31))}**** Pharmacy
 ${drawer(id(32))}`
 
 test('a row made where a done task hides takes a position of its own', async () => {
-  const ws = await launchWith(TIE)
+  const ws = await launch(TIE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -733,7 +737,7 @@ ${drawer(id(41))}*** Buy bread
 ${drawer(id(42))}`
 
 test('a row tabbed into a closed row whose view hides its done tasks takes a position of its own', async () => {
-  const ws = await launchWith(TAB_TIE)
+  const ws = await launch(TAB_TIE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')

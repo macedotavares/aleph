@@ -5,7 +5,7 @@
 import type { InboxAway, MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, RelayApart, SharedEnding, SharedNodeDetails } from '@aleph/shared'
 import { cutName, namesInWords } from './name-words.js'
 import { EVERYONE } from './published-words.js'
-import { apartLine, relayHost, shareFailure } from './sharing-words.js'
+import { NONE_ACCEPTED_YET, NOT_ACCEPTED_YET, apartLine, relayHost, shareFailure } from './sharing-words.js'
 
 const ROLE_WORDS = { edit: 'can edit', view: 'can view' } as const
 
@@ -28,7 +28,7 @@ export const UNBLOCK = 'Unblock'
 export const SHARE_BUTTON = 'Share…'
 export const PEOPLE_BUTTON = 'People…'
 
-export const WITH_ME_EMPTY = 'Nodes people share with you show here.'
+export const WITH_ME_EMPTY = 'Nodes people share with you show here. If someone sent you a link, paste it in the field above.'
 export const BY_ME_EMPTY = 'Nodes you share show here. Right-click a node and choose Share…'
 
 /** The count beside Network, as it is read out. */
@@ -43,7 +43,41 @@ export const requestNote = (request: NetworkRequest): string => `shared it with 
 /** Who shares the node, by their name, else by their handle. */
 function ownerName(node: SharedNodeDetails): string {
   const owner = node.members.find((member) => member.person === node.owner)
-  return owner?.name ?? (owner === undefined ? null : fullHandle(owner)) ?? 'Someone without a name'
+  return owner === undefined ? 'Someone without a name' : memberName(owner)
+}
+
+/** A member as a list names them: by their card, else by their handle. */
+const memberName = (member: SharedNodeDetails['members'][number]): string => member.name ?? fullHandle(member) ?? 'Someone without a name'
+
+/** Who has a node of this person's: `name` is cut to the room there is, `rest` follows it, and `all` names everyone. */
+export interface WhoHas {
+  name: string
+  rest: string
+  all: string
+}
+
+/** Said of a node of this person's that holds nobody but them: on its By me line, and in the question before its sharing stops. */
+export const NOBODY_ELSE = 'Nobody else is in this node yet'
+
+/**
+ * The line over a row in By me: who has the node and what they may do. It names the first who accepted, and says that
+ * nobody has yet where that is so, since what someone may do has no effect until then. Null while nobody but its owner is
+ * in it.
+ */
+export function byMeWho(node: SharedNodeDetails): WhoHas | null {
+  const others = node.members.filter((member) => member.person !== node.owner)
+  const [first] = others
+  if (first === undefined) return null
+  const accepted = others.find((member) => member.waiting !== true)
+  const more = others.length - 1
+  const count = more === 0 ? '' : more === 1 ? ' and 1 other' : ` and ${more.toLocaleString('en')} others`
+  const access = others.every((member) => member.role === first.role) ? ` · ${ROLE_WORDS[first.role]}` : ''
+  const unaccepted = ` ${more === 0 ? NOT_ACCEPTED_YET : NONE_ACCEPTED_YET}`
+  return {
+    name: memberName(accepted ?? first),
+    rest: `${count}${accepted === undefined ? unaccepted : access}`,
+    all: others.map((member) => `${memberName(member)} · ${ROLE_WORDS[member.role]}${member.waiting === true ? ` ${NOT_ACCEPTED_YET}` : ''}`).join('\n'),
+  }
 }
 
 /** Said of a node someone shares with this person that their outline holds nowhere. */
@@ -118,7 +152,7 @@ export function endingWords(how: 'remove' | 'stop' | 'delete' | 'leave', title: 
       confirm: 'Leave',
       done: `Left ${node}`,
     }
-  const nobody = 'Nobody else is in this node yet. Its links stop working.'
+  const nobody = `${NOBODY_ELSE}. Its links stop working.`
   if (how === 'stop')
     return {
       title: `Stop sharing ${node}?`,

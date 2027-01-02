@@ -23,6 +23,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`
 const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 const pad = (n: number) => String(n).padStart(2, '0')
 const today = new Date(NOW)
+// The label's year is left out by name: `formatDayLabel` would judge it against this process's clock, not the app's.
 const y = today.getFullYear()
 const m = today.getMonth() + 1
 const d = today.getDate()
@@ -33,7 +34,7 @@ test('a day Aleph makes is headed as Org datetree heads it, and reads as Aleph l
   try {
     await gotoSection(page, 'Calendar')
     const title = page.locator('.section-title')
-    await expect(title).toHaveText(formatDayLabel(d, present(MONTH_NAMES[m - 1]), y))
+    await expect(title).toHaveText(formatDayLabel(d, present(MONTH_NAMES[m - 1]), y, 'never'))
     // The date alone, its marker beside it (D109).
     await expect(page.locator('.section-title-wrapper .today-marker')).toHaveText('Today')
     // An empty day is not written; a row in it is.
@@ -65,7 +66,7 @@ test('a day Emacs filed in Portuguese opens as today, and keeps its words', asyn
   const { page } = ws
   try {
     await gotoSection(page, 'Calendar')
-    await expect(page.locator('.section-title')).toHaveText(formatDayLabel(d, present(MONTH_NAMES[m - 1]), y))
+    await expect(page.locator('.section-title')).toHaveText(formatDayLabel(d, present(MONTH_NAMES[m - 1]), y, 'never'))
     await expect(page.locator('.block-editor-input', { hasText: 'Captured in Emacs' })).toBeVisible()
     // Saved once more, the file holds one month and one day, as Emacs wrote them.
     await page.locator('.block-editor-input', { hasText: 'Captured in Emacs' }).click()

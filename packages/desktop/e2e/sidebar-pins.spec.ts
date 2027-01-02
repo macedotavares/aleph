@@ -9,9 +9,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, elementInk, textInk } from './ink.js'
-import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { gotoSection, launchOn, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
+
+// The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
+const NOW = '2026-11-17T10:00:00'
+const launch = launchOn(NOW)
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const { drawer } = madeAt(STAMP)
@@ -66,7 +70,7 @@ async function menuOf(page: Page, row: Locator): Promise<string[]> {
 }
 
 test('a pin is the outline\'s row: its glyph, its tags\' colour, its name alone, a press opening it', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -93,7 +97,7 @@ test('a pin is the outline\'s row: its glyph, its tags\' colour, its name alone,
 })
 
 test('a pin\'s menu is the node\'s, with Unpin and no Delete; a row under it keeps Delete', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -120,7 +124,7 @@ test('a pin\'s menu is the node\'s, with Unpin and no Delete; a row under it kee
 })
 
 test('a pin drags to a new place, the press opening nothing, and Cmd+Z puts it back', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -162,7 +166,7 @@ test('a pin drags to a new place, the press opening nothing, and Cmd+Z puts it b
 // af85821c): the one dragged follows the pointer, the others move aside, a
 // press that dragged folds nothing, and Settings › Sidebar keeps the order.
 test('the lists reorder by dragging a head, the press folding nothing, and the order is kept', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -199,7 +203,7 @@ test('the lists reorder by dragging a head, the press folding nothing, and the o
 })
 
 test('a pin opening leaves the pins below it in their places', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -218,7 +222,7 @@ test('a pin opening leaves the pins below it in their places', async () => {
 
 for (const theme of ['light', 'dark'] as const) {
   test(`a sidebar row's bullet sits on its name's line, ${theme}`, async () => {
-    const ws = await launchWith(ORG)
+    const ws = await launch(ORG)
     const { page } = ws
     try {
       await gotoSection(page, 'Notebook')
@@ -239,7 +243,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('a pinned formula, and a row its tag builds, take one line: the name once, a formula with its value', async () => {
   const at = (n: number) => `sp000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
   const LONG = 'Total of the pledges gathered along the quay in spring'
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** 8.15
 ${drawer(at(1))}*** Sum =8+3

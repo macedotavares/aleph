@@ -67,6 +67,10 @@ describe('Join a shared node…', () => {
     expect(screen.getByRole('alertdialog').textContent).toContain('Join a shared node')
     expect(linkField()).toBe(document.activeElement)
     expect(button('Join')).toHaveProperty('disabled', true)
+    // The app's labelled field, which takes a pasted or dropped invitation as text.
+    const field = screen.getByLabelText('Link to the node')
+    expect(field.closest('.identity-field')).not.toBeNull()
+    expect(field.closest('[data-takes-invitation]')).not.toBeNull()
     await send()
     expect(fake.calls).toEqual([['join', LINK]])
     expect(screen.getByText('Waiting for the other person’s Aleph to answer…')).toBeTruthy()

@@ -3,8 +3,6 @@
 // a laptop, and Cai comes by its link. The owner's word on who can open the node is signed here as the Share window
 // will have it signed, and what follows from it is the computers' own to do. Every name is invented.
 
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { canonicalJson, linkKeysOf, linkSecretOf, makeLinkAnswer, nodeLinkOf, rosterOf, sealForLink, signLinkKeep, type AudienceInput } from '@aleph/identity'
 import type { RoomControl, RoomOpen } from '@aleph/shared'
@@ -27,6 +25,7 @@ import {
   opened,
   opensNow,
   scene,
+  sceneFolder,
   seedOf,
   shared,
   startLinkScene,
@@ -252,9 +251,7 @@ describe('a relay put back to a copy from before the link', () => {
   it.each(cases)('keeps the link %s, in the room and at the instance', async (_how, decided, holds) => {
     const a = await shared()
     const node = live(a)
-    const folder = mkdtempSync(path.join(tmpdir(), 'aleph-link-relay-'))
-    scene.roots.push(folder)
-    const file = path.join(folder, 'relay.db')
+    const file = path.join(sceneFolder(), 'relay.db')
     await scene.relay.store.copyTo(file)
     decide(node, linkEdit(node, 1))
     await until('the instance opens the node', () => opensNow(node, 1))

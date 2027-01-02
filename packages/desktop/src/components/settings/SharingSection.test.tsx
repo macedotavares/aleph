@@ -66,6 +66,9 @@ describe('Settings › Sharing', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Aleph can’t use that address. A relay’s address starts with wss://, or with ws:// on this computer or a .local name.',
     )
+    // The app's refusal line, under the help, which stays.
+    expect(screen.getByRole('alert').className).toBe('publish-refusal')
+    expect(screen.getByText(/^Changes to your shared nodes go through this server/)).toBeTruthy()
     expect(field.value).toBe('ws://relay.example')
     expect(fake.set).toEqual([])
     await type(field, 'ws://localhost:8787')

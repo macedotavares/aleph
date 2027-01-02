@@ -6,8 +6,12 @@
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { gotoSection, launchOn, type Workspace, workspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
+
+// The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
+const NOW = '2026-10-22T10:00:00'
+const launch = launchOn(NOW)
 
 const SEARCH = 'cd000000-0000-4000-a000-000000000001'
 const QUERY = JSON.stringify({
@@ -40,7 +44,7 @@ async function openPicker(page: Page, clause: Locator): Promise<Locator> {
 }
 
 test("a Date field's clause takes a time, and the live Today and Now, from the picker", async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
@@ -83,7 +87,7 @@ test("a Date field's clause takes a time, and the live Today and Now, from the p
 })
 
 test('Created, Edited and Done: a time for before and after, none for "on", and Today with "on" alone', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')

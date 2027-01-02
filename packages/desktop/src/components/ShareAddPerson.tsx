@@ -16,7 +16,7 @@ import { stepAround } from '../lib/keys.js'
 import { FIRST_TIME, HANDLE_LABEL, HANDLE_PLACEHOLDER, OFFERS_LABEL, fullHandle, personName } from '../lib/network-words.js'
 import { PersonLine } from './PersonLine.js'
 import { PickerUnderInput } from './picker/PickerUnderInput.js'
-import { SharingField } from './SharingField.js'
+import { WordsField } from './settings/PassphraseDialog.js'
 
 /** `onDone`: Enter in the empty field, which presses the window's own button. */
 export function ShareAddPerson({ add, disabled, autoFocus, onDone }: { add: SharePerson; disabled: boolean; autoFocus: boolean; onDone: () => void }) {
@@ -58,7 +58,7 @@ export function ShareAddPerson({ add, disabled, autoFocus, onDone }: { add: Shar
           setClosed(false)
         }}
       >
-        <SharingField
+        <WordsField
           label={HANDLE_LABEL}
           placeholder={HANDLE_PLACEHOLDER}
           value={add.typed}

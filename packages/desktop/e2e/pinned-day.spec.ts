@@ -2,8 +2,12 @@
 // never a node's home, so its path runs through its month (filed 2026-09-28).
 
 import { expect, test } from '@playwright/test'
-import { launchWith } from './workspace.js'
+import { launchOn } from './workspace.js'
 import { heading } from '../test-support/org-headings.js'
+
+// The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
+const NOW = '2026-09-20T10:00:00'
+const launch = launchOn(NOW)
 
 const DAY = 'fe100000-0000-4000-a000-000000000003'
 
@@ -21,7 +25,7 @@ const SOURCE =
   heading(6, 'Something happened', 'fe100000-0000-4000-a000-000000000004')
 
 test('a pinned day reads with its weekday and month in the sidebar', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   const { page } = ws
   try {
     await expect(page.locator('.sidebar-row-name').first()).toHaveText('Friday, 25 September')

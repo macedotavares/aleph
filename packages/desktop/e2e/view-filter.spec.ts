@@ -220,7 +220,7 @@ test("the Library's filter keeps its matching nodes, with Orphans, in the settin
     await gotoSection(page, 'Library')
     await expect.poll(() => libraryRows(page)).toEqual(['Saga of the long voyage', 'Saga of the quiet harbour', 'Garden notes', 'Kitchen list', 'Old letters'])
     const button = page.locator('.section-title-wrapper .page-view-button')
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+    await expect(button.locator('.button-dot')).toHaveCount(0)
     await button.click()
     const panel = page.locator('.view-panel')
     await expect(panel.locator('.view-panel-row--filter > .view-panel-label')).toHaveText('Filter')
@@ -234,7 +234,7 @@ test("the Library's filter keeps its matching nodes, with Orphans, in the settin
     const chip = page.locator('.hoist-title-view .view-chip')
     await expect(chip).toHaveText('Filtered: 2 of 5')
     await expect(chip).toHaveAttribute('title', '2 of the Library’s 5 nodes match the filter.')
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    await expect(button.locator('.button-dot')).toHaveCount(1)
 
     // The chip's words and Clear beside it stand on one centre, both themes.
     const clear = page.locator('.hoist-title-view .view-chip-clear')
@@ -283,7 +283,7 @@ test("the Library's filter keeps its matching nodes, with Orphans, in the settin
     // Clear: all five back, and the dot gone.
     await page.locator('.hoist-title-view .view-chip-clear').click()
     await expect.poll(() => libraryRows(page)).toEqual(['Saga of the long voyage', 'The quiet harbour', 'Garden notes', 'Kitchen list', 'Old letters'])
-    await expect(page.locator('.section-title-wrapper .page-view-button .page-view-button-dot')).toHaveCount(0)
+    await expect(page.locator('.section-title-wrapper .page-view-button .button-dot')).toHaveCount(0)
     await expect.poll(() => libraryWhere(ws)).toBeNull()
   } finally {
     await ws.close()

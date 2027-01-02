@@ -18,11 +18,8 @@ export function EndSharingDialog({ asked, onClose, onLeft }: { asked: EndingAske
   const { words, link, busy } = ending
   return (
     <ConfirmDialog
-      title={
-        <span className="confirm-title-line" title={words.title}>
-          {words.title}
-        </span>
-      }
+      title={words.title}
+      oneLineTitle
       body={
         <>
           {words.body.map((line) => (

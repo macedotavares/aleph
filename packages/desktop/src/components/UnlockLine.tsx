@@ -28,7 +28,7 @@ export function UnlockLine() {
   const line = lockedLine(view)
   if (line === null) return null
   return (
-    <div className="network-key-line">
+    <div className="network-line">
       <span className="network-about">{line}</span>
       <Button
         variant="text"

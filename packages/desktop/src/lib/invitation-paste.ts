@@ -5,9 +5,9 @@
 // value, a tag picker, a rename field, search and the palette behave alike:
 // the Join window opens with the link in its field, as a link opened from
 // outside the app does, and the surface stays as it was. Quick capture draws
-// no Join window, so its link opens the main window's (#2414). The Join window's
-// own field, marked `data-takes-invitation`, takes a link as any field takes
-// text. The main process refuses a write holding a link besides
+// no Join window, so its link opens the main window's (#2414). The fields for a
+// link, the Join window's and With me's in Network, are marked
+// `data-takes-invitation` and take it as any field takes text. The main process refuses a write holding a link besides
 // (`electron/main/services/invitation-guard.ts`), so a path this misses
 // still writes none.
 
@@ -23,7 +23,7 @@ import { joinFromCapture } from './shared-ipc.js'
 import { identityAvailable } from '../services/identity-service.js'
 import { arriveByLink, joinCanOpen } from './sharing-dialogs.js'
 
-/** The field that takes either link as text: the Join window's. */
+/** The fields that take either link as text: the Join window's and Network's. */
 const TAKES_INVITATION = '[data-takes-invitation]'
 
 /** What a paste event gives this check, whichever element it reached. */
@@ -103,10 +103,10 @@ function takePrivateLink(e: PasteLike, how: 'paste' | 'drop'): void {
   if (link !== null && opensNode(e.target, how)) takeLink(e, link)
 }
 
-/** Whether `target` is the Join window's field, which takes a link as text. */
+/** Whether `target` is a field for a link, which takes it as text. */
 const takesInvitation = (target: EventTarget | null): boolean => target instanceof Element && target.closest(TAKES_INVITATION) !== null
 
-/** Opens Join for a paste or a drop of a link anywhere in `target` but the Join window's field, before any surface reads it. Returns its removal. */
+/** Opens Join for a paste or a drop of a link anywhere in `target` but a field for a link, before any surface reads it. Returns its removal. */
 export function guardInvitations(target: Window): () => void {
   const paste = (e: ClipboardEvent) => {
     if (!takesInvitation(e.target) && !takeInvitationPaste(e)) takePrivateLink(e, 'paste')

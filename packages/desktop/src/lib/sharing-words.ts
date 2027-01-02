@@ -13,7 +13,7 @@ export const COPIED_TOAST = 'Invitation link copied'
 export const INVITATION_LINE = 'Invitation · not used yet'
 export const CANCEL_INVITATION = 'Cancel invitation'
 export const LINK_LABEL = 'Link to the node'
-export const LINK_PLACEHOLDER = 'Paste a link to a shared node…'
+export const LINK_PLACEHOLDER = 'Paste a link…'
 export const JOIN_PALETTE = 'Join a shared node…'
 export const NO_RELAY_LINE = 'Add a relay in Settings › Sharing before you share.'
 export const BAD_RELAY_LINE = 'Aleph can’t use that address. A relay’s address starts with wss://, or with ws:// on this computer or a .local name.'
@@ -62,6 +62,8 @@ export const NO_NAME = 'Someone without a name'
 export const YOU = 'You'
 /** After the name of someone the owner named, while nothing says they took the node. */
 export const NOT_ACCEPTED_YET = '· Hasn’t accepted yet'
+/** The same of several people, none of whom has (Network's By me). */
+export const NONE_ACCEPTED_YET = '· Haven’t accepted yet'
 
 /** What someone may do in the node, in the owner's choice of it and at a member's line. */
 export const ROLE_LABELS = { edit: 'Can edit', view: 'Can view' } as const

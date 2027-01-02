@@ -67,7 +67,7 @@ export function SharedPageLine({ blockId }: { blockId: string }) {
   if (inPast) return null
   if (node === null) return <EveryoneLine blockId={blockId} />
   return (
-    <div className="shared-page-line">
+    <div className="network-line shared-page-line">
       <span className="network-about">{titleLine(node, notPlaced)}</span>
       <Button
         variant="text"

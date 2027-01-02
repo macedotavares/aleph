@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { formatInviteLink, formatLinkPart, present } from '@aleph/shared'
 import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, PublishedEntry, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
+import { guardInvitations } from '../lib/invitation-paste.js'
 import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
 import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
@@ -22,6 +24,10 @@ import { SectionButton } from './SectionButton.js'
 const jump = vi.fn(() => Promise.resolve())
 /** The nodes the person's outline holds nowhere, as their rows under the Shared node and the title's hook tell it. */
 const unplaced = vi.hoisted(() => new Set<string>())
+/** Where a test draws the rows themselves: the app's listing entry over these, with the row inside it left out. */
+const drawn = vi.hoisted(() => ({ real: false, items: [] as unknown[] }))
+vi.mock('../hooks/useChildren.js', () => ({ useChildren: () => ({ items: drawn.items }) }))
+vi.mock('./OutlineItem.js', () => ({ OutlineItem: () => <div /> }))
 vi.mock('../hooks/useNotPlaced.js', () => ({ useNotPlaced: (node: string) => unplaced.has(node) }))
 /** The instance each of the person's own nodes is public on, as its mark says. */
 const marks = vi.hoisted(() => new Map<string, string>())
@@ -30,25 +36,22 @@ vi.mock('../contexts/NavigationContext.js', () => ({
   useNavigationContext: () => ({ jumpToBlock: jump, activeSection: 'home', navigateToSection: vi.fn() }),
 }))
 vi.mock('./outliner/OutlinerShell.js', () => ({ OutlinerShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
-vi.mock('./NetworkRows.js', () => ({
-  NetworkRows: ({
-    nodes,
-    elsewhere = [],
-    about,
-    end,
-  }: {
-    nodes: SharedNodeDetails[]
-    elsewhere?: string[]
-    about?: (node: SharedNodeDetails, notPlaced: boolean) => string | undefined
-    end?: (node: SharedNodeDetails) => ReactNode
-  }) =>
-    nodes.map((node) => (
-      <div key={node.node} data-testid="row" data-elsewhere={elsewhere.includes(node.node)}>
-        {node.title} {about?.(node, unplaced.has(node.node))}
-        {end?.(node)}
-      </div>
-    )),
-}))
+vi.mock('./NetworkRows.js', async (original) => {
+  const { NetworkRows: Real } = await original<typeof import('./NetworkRows.js')>()
+  return {
+    NetworkRows: (props: Parameters<typeof Real<{ node: string; title: string }>>[0]) =>
+      drawn.real ? (
+        <Real {...props} />
+      ) : (
+        props.nodes.map((node) => (
+          <div key={node.node} data-testid="row" data-elsewhere={props.elsewhere?.includes(node.node) === true}>
+            {node.title} {props.note?.(node, unplaced.has(node.node))}
+            {props.action !== undefined && <button type="button">{props.action.label}</button>}
+          </div>
+        ))
+      ),
+  }
+})
 
 const BEA: NetworkPerson = { person: 'be'.repeat(32), name: 'Bea Sousa', handle: 'bea', domain: 'aleph.example', known: false, blocked: false }
 const id = (n: number): string => `ab000000-0000-4000-a000-${n.toString(16).padStart(12, '0')}`
@@ -100,6 +103,8 @@ beforeEach(async () => {
   unplaced.clear()
   marks.clear()
   Object.assign(open, { entries: [], asked: 0, changed: [] })
+  drawn.real = false
+  drawn.items = []
   localStorage.clear()
   vi.stubGlobal('aleph', {
     identity: true,
@@ -148,7 +153,7 @@ const press = async (name: string) => {
 describe('Network', () => {
   it('says what shows there while nothing is shared, and nothing of requests or blocked people', () => {
     render(<NetworkView />)
-    expect(group('With me')?.textContent).toBe('With meNodes people share with you show here.')
+    expect(group('With me')?.textContent).toBe('With meNodes people share with you show here. If someone sent you a link, paste it in the field above.')
     expect(group('By me')?.textContent).toBe('By meNodes you share show here. Right-click a node and choose Share…')
     expect(group('Requests')).toBeNull()
     expect(group('Blocked')).toBeNull()
@@ -163,8 +168,121 @@ describe('Network', () => {
         .getAllByTestId('row')
         .map((row) => row.textContent)
     expect(rows('With me')).toEqual(['Garden Bea Sousa', 'Trip plan Bea Sousa'])
-    // Who has a node of yours is in its Share window, not in the list.
-    expect(rows('By me')).toEqual(['Reading list Share…'])
+    expect(rows('By me')).toEqual(['Reading list Nobody else is in this node yetShare…'])
+  })
+
+  it('draws each node as a listed entry, its words in the entry’s note and By me’s Share… a text button on the same line', () => {
+    drawn.real = true
+    drawn.items = [fromBea(1, 'Trip plan'), node(2, 'Reading list')].map(({ node: id }) => ({ block: { id }, placement: { id, parentId: '' } }))
+    const { container } = render(<NetworkView />)
+    tell({ nodes: [fromBea(1, 'Trip plan'), node(2, 'Reading list')] })
+    const entries = (name: string) => [...(group(name)?.querySelectorAll('.references-entry') ?? [])]
+    expect(entries('With me').map((entry) => entry.querySelector('.references-entry-note')?.textContent)).toEqual(['Bea Sousa'])
+    expect(entries('With me')[0]?.querySelector('button')).toBeNull()
+    const [byMe] = entries('By me')
+    expect(byMe?.querySelector('.references-entry-note')?.textContent).toBe('Nobody else is in this node yet')
+    const share = byMe?.querySelector('.references-entry-about > .btn--text')
+    expect(share?.textContent).toBe('Share…')
+    expect(container.querySelector('.crumbs--compact'), 'a node in Network shows no path').toBeNull()
+  })
+
+  /** A node of yours that `others` hold, by name and what each may do. */
+  const yours = (n: number, title: string, others: ReadonlyArray<[string, 'edit' | 'view']>): SharedNodeDetails =>
+    node(n, title, {
+      members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }, ...others.map(([name, role], i) => ({ person: String(i + 1).repeat(64), role, name }))],
+    })
+  /** What stands on a By me row's line: its words, and the tooltip over them. */
+  const byMeLine = (): { words: string; tooltip: string } => {
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    const line = present(row.querySelector('[title]'))
+    return { words: line.textContent, tooltip: line.getAttribute('title') ?? '' }
+  }
+
+  it.each<[string, ReadonlyArray<[string, 'edit' | 'view']>, string, string]>([
+    ['one person', [['Bob Tan', 'edit']], 'Bob Tan · can edit', 'Bob Tan · can edit'],
+    [
+      'three with one access',
+      [
+        ['Bob Tan', 'view'],
+        ['Cai Rocha', 'view'],
+        ['Dee Park', 'view'],
+      ],
+      'Bob Tan and 2 others · can view',
+      'Bob Tan · can view\nCai Rocha · can view\nDee Park · can view',
+    ],
+    [
+      'three with mixed access',
+      [
+        ['Bob Tan', 'edit'],
+        ['Cai Rocha', 'view'],
+        ['Dee Park', 'edit'],
+      ],
+      'Bob Tan and 2 others',
+      'Bob Tan · can edit\nCai Rocha · can view\nDee Park · can edit',
+    ],
+    [
+      'two people',
+      [
+        ['Bob Tan', 'edit'],
+        ['Cai Rocha', 'edit'],
+      ],
+      'Bob Tan and 1 other · can edit',
+      'Bob Tan · can edit\nCai Rocha · can edit',
+    ],
+  ])('says on a By me row who has the node: %s', (_, others, words, tooltip) => {
+    render(<NetworkView />)
+    tell({ nodes: [yours(2, 'Trip plan', others)] })
+    expect(byMeLine()).toEqual({ words, tooltip })
+    expect(within(group('By me') ?? document.body).getByRole('button', { name: 'Share…' })).toBeTruthy()
+  })
+
+  /** `yours` with those named in `waiting` not yet heard to have accepted. */
+  const unaccepted = (others: ReadonlyArray<[string, 'edit' | 'view']>, waiting: readonly string[]): SharedNodeDetails => {
+    const shared = yours(2, 'Trip plan', others)
+    return { ...shared, members: shared.members.map((member) => (waiting.includes(member.name ?? '') ? { ...member, waiting: true as const } : member)) }
+  }
+  const THREE: ReadonlyArray<[string, 'edit' | 'view']> = [
+    ['Bob Tan', 'edit'],
+    ['Cai Rocha', 'edit'],
+    ['Dee Park', 'edit'],
+  ]
+
+  it.each<[string, ReadonlyArray<[string, 'edit' | 'view']>, readonly string[], string, string]>([
+    ['one person who hasn’t', [['Bob Tan', 'edit']], ['Bob Tan'], 'Bob Tan · Hasn’t accepted yet', 'Bob Tan · can edit · Hasn’t accepted yet'],
+    [
+      'three, none of whom has',
+      THREE,
+      ['Bob Tan', 'Cai Rocha', 'Dee Park'],
+      'Bob Tan and 2 others · Haven’t accepted yet',
+      'Bob Tan · can edit · Hasn’t accepted yet\nCai Rocha · can edit · Hasn’t accepted yet\nDee Park · can edit · Hasn’t accepted yet',
+    ],
+    [
+      'three, the first of whom hasn’t',
+      THREE,
+      ['Bob Tan'],
+      'Cai Rocha and 2 others · can edit',
+      'Bob Tan · can edit · Hasn’t accepted yet\nCai Rocha · can edit\nDee Park · can edit',
+    ],
+  ])('says on a By me row who hasn’t accepted: %s', (_, others, waiting, words, tooltip) => {
+    render(<NetworkView />)
+    tell({ nodes: [unaccepted(others, waiting)] })
+    expect(byMeLine()).toEqual({ words, tooltip })
+  })
+
+  it('says on a By me row that nobody else is in the node, with Share…', () => {
+    render(<NetworkView />)
+    tell({ nodes: [node(2, 'Reading list')] })
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    expect(row.textContent).toBe('Reading list Nobody else is in this node yetShare…')
+  })
+
+  it('cuts a long name and keeps it whole in the tooltip', () => {
+    const name = 'Bartholomew Featherstonehaugh-Worthington of the Allotment Society'
+    render(<NetworkView />)
+    tell({ nodes: [yours(2, 'Trip plan', [[name, 'edit']])] })
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    expect(present(row.querySelector('.network-who-name')).textContent).toBe(name)
+    expect(byMeLine().tooltip).toBe(`${name} · can edit`)
   })
 
   it('says on a With me row that everyone can view the node', () => {
@@ -182,6 +300,14 @@ describe('Network', () => {
         .getAllByTestId('row')
         .map((row) => row.textContent),
     ).toEqual(['Garden Bea Sousa · Not in your outline', 'Trip plan Bea Sousa'])
+  })
+
+  it('heads every group with the app’s group label, and folds none with a control of its own', () => {
+    const { container } = render(<NetworkView />)
+    tell({ nodes: [fromBea(1, 'Trip plan'), node(2, 'Reading list')], requests: [request(3, 'Garden')], people: [{ ...BEA, blocked: true }] })
+    const headings = screen.getAllByRole('region').map((region) => [region.firstElementChild?.className, region.firstElementChild?.textContent])
+    expect(headings).toEqual(['Requests', 'With me', 'By me', 'Blocked'].map((title) => ['view-group-label', title]))
+    expect(container.querySelector('[aria-expanded], .disclosure-toggle, details, summary')).toBeNull()
   })
 
   it('lists a hundred nodes', () => {
@@ -424,13 +550,27 @@ describe('By me, with the nodes everyone can view', () => {
     const rows = within(screen.getByRole('region', { name: 'By me' })).getAllByTestId('row')
     expect(rows.map((row) => row.textContent)).toEqual([
       'Apples Everyone can viewShare…',
-      'Budget Share…',
+      'Budget Nobody else is in this node yetShare…',
       'Maps Still public. Its mark is gone from your notes.Share…',
       'Trip plan Everyone can view · Readers have your latest versionShare…',
     ])
     // The two nobody is named in have their homes elsewhere than under the Shared node.
     expect(rows.map((row) => row.dataset['elsewhere'])).toEqual(['true', 'false', 'true', 'false'])
     expect(open.asked).toBe(1)
+  })
+
+  it('says who has a node that everyone can view too, and then how its readers stand, in the tooltip as well', async () => {
+    open.entries = [entry(1, 'Trip plan', 'changed')]
+    render(<NetworkView />)
+    await wait(0)
+    const members = [
+      { person: ANA_PERSON, role: 'edit' as const, name: 'Ana Lima' },
+      { person: BEA.person, role: 'view' as const, name: 'Bea Sousa' },
+    ]
+    tell({ nodes: [node(1, 'Trip plan', { members })] })
+    const line = within(screen.getByRole('region', { name: 'By me' })).getByTitle(/Bea Sousa/)
+    expect(line.textContent).toBe('Bea Sousa · can view · Everyone can view')
+    expect(line.getAttribute('title')).toBe('Bea Sousa · can view\nEveryone can view')
   })
 
   it('says who took a node down, one that left the notes among them', async () => {
@@ -468,6 +608,99 @@ describe('the line under the title of a node everyone can view', () => {
     open.changed = []
     await act(() => refreshPublished())
     expect(container.textContent).toBe('Everyone can viewShare…')
+  })
+})
+
+describe('With me’s field for a link to a node', () => {
+  const LINK = formatInviteLink({ relay: 'wss://relay.example', node: 'e'.repeat(64), invite: 'f'.repeat(32), secret: 'd'.repeat(64) })
+  const REFUSED = 'That isn’t a link Aleph can open. Paste an invitation link, or a node’s private link.'
+  const Open = () => {
+    const dialog = useSharingDialog()
+    return <output>{dialog?.kind === 'join' ? dialog.link : 'none'}</output>
+  }
+  let unguard: () => void = () => undefined
+
+  function field(): HTMLInputElement {
+    render(
+      <>
+        <NetworkView />
+        <Open />
+      </>,
+    )
+    unguard = guardInvitations(window)
+    return within(group('With me') ?? document.body).getByRole('textbox', { name: 'Link to the node' })
+  }
+  afterEach(() => {
+    unguard()
+  })
+
+  const type = (input: HTMLInputElement, value: string) => fireEvent.change(input, { target: { value } })
+  const enter = (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Enter' })
+  const opened = () => screen.getAllByRole('status').find((el) => el.tagName === 'OUTPUT')?.textContent
+
+  it('is there empty, asking for a link, and Enter does nothing', () => {
+    const input = field()
+    expect(input.value).toBe('')
+    expect(input.placeholder).toBe('Paste a link…')
+    enter(input)
+    expect(opened()).toBe('none')
+    expect(screen.queryByText(REFUSED)).toBeNull()
+  })
+
+  it('takes a pasted link as text, and Enter opens Join with it and empties the field', () => {
+    const input = field()
+    const data = { getData: (kind: string) => (kind === 'text/plain' ? LINK : '') }
+    // The window's guard leaves this field's paste alone.
+    expect(fireEvent.paste(input, { clipboardData: data })).toBe(true)
+    expect(opened()).toBe('none')
+    type(input, LINK)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    enter(input)
+    expect(opened()).toBe(LINK)
+    expect(input.value).toBe('')
+  })
+
+  it('takes a node’s private link too, and a link that only looks like one is refused', async () => {
+    const part = formatLinkPart({ secret: new Uint8Array(32).fill(7), fingerprint: new Uint8Array(16).fill(8) })
+    const address = `https://aleph.example/@ana/${id(1)}#${part}`
+    const input = field()
+    type(input, ` aleph://link?to=${encodeURIComponent(address)} `)
+    enter(input)
+    expect(input.value).toBe('')
+    await vi.waitFor(() => {
+      expect(opened()).toBe(address)
+    })
+    type(input, address.slice(0, -10))
+    enter(input)
+    expect(screen.getByText(REFUSED)).toBeTruthy()
+  })
+
+  it('opens the link inside a sentence that was pasted with it', () => {
+    const input = field()
+    type(input, `Here it is: ${LINK}.`)
+    enter(input)
+    expect(opened()).toBe(LINK)
+  })
+
+  it.each([
+    ['text that is no link', 'the trip plan'],
+    ['a link cut short', LINK.slice(0, -10)],
+  ])('refuses %s at Enter, keeps it, and takes the line back at the next change', (_, text) => {
+    const input = field()
+    type(input, text)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    enter(input)
+    expect(screen.getByText(REFUSED).getAttribute('role')).toBe('status')
+    expect(input.value).toBe(text)
+    expect(opened()).toBe('none')
+    type(input, `${text} x`)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+  })
+
+  it('leaves a paste anywhere else on the page to open Join at once', () => {
+    field()
+    expect(fireEvent.paste(document.body, { clipboardData: { getData: (kind: string) => (kind === 'text/plain' ? LINK : '') } })).toBe(false)
+    expect(opened()).toBe(LINK)
   })
 })
 

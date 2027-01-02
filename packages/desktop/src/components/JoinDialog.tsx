@@ -12,8 +12,7 @@ import { ACCEPT_INVITATION, OPEN_IN_BROWSER, STOP_WAITING, linkClosed, linkWaiti
 import { LINK_LABEL, LINK_PLACEHOLDER, NAME_LABEL, PASSPHRASE_WHY, apartLine, endedLine, waitingLine } from '../lib/sharing-words.js'
 import { Button } from './buttons/Button.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
-import { SharingField } from './SharingField.js'
-import { EMPTY_DRAFT, IdentityError, PassphraseFields, draftError, draftReady, type PassphraseDraft } from './settings/PassphraseDialog.js'
+import { EMPTY_DRAFT, IdentityError, PassphraseFields, WordsField, draftError, draftReady, type PassphraseDraft } from './settings/PassphraseDialog.js'
 
 function requestLine(join: SharedJoin): string {
   if (join.state === 'closed') return linkClosed(join)
@@ -47,8 +46,8 @@ function JoinBody({ join, passphrase, onPassphrase, onSend, error }: JoinBodyPro
     <>
       <div className="identity-fields">
         {/* Typing starts in the first field that shows. */}
-        {join.needsName && <SharingField label={NAME_LABEL} value={join.draft} onChange={join.setDraft} onEnter={onSend} autoFocus />}
-        <SharingField
+        {join.needsName && <WordsField label={NAME_LABEL} value={join.draft} onChange={join.setDraft} onEnter={onSend} />}
+        <WordsField
           label={LINK_LABEL}
           takesInvitation
           placeholder={LINK_PLACEHOLDER}
