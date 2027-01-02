@@ -10,10 +10,13 @@ import {
   MAX_NAMES_PER_AUTHOR,
   MAX_REMOVALS_PER_PERSON,
   type InstanceLimits,
+  type OperatorOrder,
 } from '@aleph/shared'
 import { instanceClient } from '@aleph/shared/instance-api'
 import { readConfig } from '../config.js'
+import type { Store } from '../db/store.js'
 import { startInstance } from '../server.js'
+import { applyHere, newOperatorCode } from '../services/operator.js'
 import type { InstanceSettings } from '../services/settings.js'
 import { ana, bea, bookshops } from './parties.js'
 
@@ -39,39 +42,73 @@ export const LIMITS: Required<InstanceLimits> = {
   invitations_per_sender: MAX_INVITATIONS_PER_SENDER,
 }
 
+/** The settings a test narrows, with the operator's lists as plain lists of keys. */
+export type TestSettings = Partial<InstanceSettings> & { registrationKeys?: readonly string[]; barredKeys?: readonly string[] }
+
 /** An instance that gives names to Ana, Bea and the shared node, with `limits` over the defaults. */
-export const settings = (over: Partial<InstanceSettings> = {}, limits: Partial<InstanceLimits> = {}): InstanceSettings => ({
-  domain: DOMAIN,
-  registration: 'listed',
-  registrationKeys: [ana.key, bea.key, bookshops.key],
-  reservedNames: ['admin', 'support'],
-  barredKeys: [],
-  limits: { ...LIMITS, ...limits },
-  waits: { seconds: 25, perPerson: 16 },
-  ...over,
-})
+export function settings(
+  { registrationKeys = [ana.key, bea.key, bookshops.key], barredKeys = [], ...over }: TestSettings = {},
+  limits: Partial<InstanceLimits> = {},
+): InstanceSettings {
+  const { registration = 'listed' } = over
+  return {
+    domain: DOMAIN,
+    registration,
+    mayTakeHandle: (key) => registration === 'open' || registrationKeys.includes(key),
+    reservedNames: ['admin', 'support'],
+    isBarred: (key) => barredKeys.includes(key),
+    limits: { ...LIMITS, ...limits },
+    waits: { seconds: 25, perPerson: 16 },
+    ...over,
+  }
+}
+
+/** Orders the operator gave before the instance answers anyone. */
+export type Orders = readonly OperatorOrder[]
 
 /**
  * An instance over a database in memory, listening on a port of its own for `aleph.example`,
  * which gives names to Ana and the shared node. Its clock stands at `AT` until `setClock`
- * moves it, and `lines` keeps what it logged. `env` adds or replaces variables.
+ * moves it, and `lines` keeps what it logged. `env` adds or replaces variables, `orders` are the
+ * operator's, given before it answers anyone.
  */
-export async function startTestInstance(env: Record<string, string> = {}) {
+export async function startTestInstance(env: Record<string, string> = {}, orders: Orders = []) {
   const config = readConfig({
     ALEPH_PUBLIC_ORIGIN: `https://${DOMAIN}`,
     ALEPH_DATA_DIR: 'unused-in-memory',
     ALEPH_SOURCE_URL: 'https://example.org/source',
-    ALEPH_REGISTRATION_KEYS: `${ana.key},${bookshops.key}`,
     PORT: '0',
     ...env,
   })
   const lines: string[] = []
   let at = AT
-  const instance = await startInstance({ config, databasePath: ':memory:', clock: () => at, log: (line) => void lines.push(line) })
+  let held: Store | undefined
+  const give = (store: Store, order: OperatorOrder): void => {
+    const done = applyHere(store, order, at)
+    if (!done.ok) throw new Error(`the order ${order.do} was refused: ${done.error.code}`)
+  }
+  const listed: Orders = [ana.key, bookshops.key].map((subject) => ({ do: 'list', list: 'handles', subject }))
+  const instance = await startInstance({
+    config,
+    databasePath: ':memory:',
+    clock: () => at,
+    log: (line) => void lines.push(line),
+    prepare(store) {
+      held = store
+      for (const order of [...listed, ...orders]) give(store, order)
+    },
+  })
   return {
     ...instance,
     client: instanceClient({ origin: instance.origin }),
     lines,
+    /** The code the instance printed to claim it with. */
+    code: (): string => /[0-9a-f]{32}/.exec(lines.join('\n'))?.[0] ?? '',
+    /** A new code, made on the server. */
+    newCode(): string {
+      if (held === undefined) throw new Error('the instance has no store')
+      return newOperatorCode(held, at)
+    },
     setClock(next: number): void {
       at = next
     },

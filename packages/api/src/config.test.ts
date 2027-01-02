@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { readConfig } from './config.js'
+import { movedProblems, readConfig } from './config.js'
 import { ana } from './test-support/parties.js'
 
 const required = { ALEPH_PUBLIC_ORIGIN: 'https://aleph.example', ALEPH_DATA_DIR: '/data', ALEPH_SOURCE_URL: 'https://example.org/source' }
@@ -13,8 +13,6 @@ const read = (env: Record<string, string> = {}) => readConfig({ ...required, ...
 const DEFAULT_LIMITS = {
   block_bytes: 1_048_576,
   request_bytes: 8_388_608,
-  blocks_per_author: 100_000,
-  bytes_per_author: 536_870_912,
   names_per_author: 5,
   items_per_write: 1000,
   removals_per_person: 100,
@@ -33,10 +31,7 @@ describe('the configuration', () => {
       sourceUrl: 'https://example.org/source',
       settings: {
         domain: 'aleph.example',
-        registration: 'listed',
-        registrationKeys: [],
         reservedNames: read().settings.reservedNames,
-        barredKeys: [],
         limits: DEFAULT_LIMITS,
         waits: { seconds: 25, perPerson: 16 },
       },
@@ -75,25 +70,21 @@ describe('the configuration', () => {
     expect(() => read({ ALEPH_PUBLIC_ORIGIN: origin })).toThrow('ALEPH_PUBLIC_ORIGIN must be')
   })
 
-  it('refuses a registration that is neither word, and takes `open`', () => {
-    expect(read({ ALEPH_REGISTRATION: 'open' }).settings.registration).toBe('open')
-    expect(() => read({ ALEPH_REGISTRATION: 'anyone' })).toThrow('ALEPH_REGISTRATION must be listed or open.')
+  it('reads the names of a list', () => {
+    expect(read({ ALEPH_RESERVED_NAMES: ' root, shop ,' }).settings.reservedNames).toEqual(['root', 'shop'])
   })
 
-  it('reads the keys and the names of a list, and refuses a key that is not 64 hex characters', () => {
-    const config = read({ ALEPH_REGISTRATION_KEYS: ` ${ana.key}, ${'b'.repeat(64)} ,`, ALEPH_RESERVED_NAMES: 'root, shop' })
-    expect(config.settings.registrationKeys).toEqual([ana.key, 'b'.repeat(64)])
-    expect(config.settings.reservedNames).toEqual(['root', 'shop'])
-    for (const key of ['a'.repeat(63), 'A'.repeat(64), 'ana']) {
-      expect(() => read({ ALEPH_REGISTRATION_KEYS: `${ana.key},${key}` })).toThrow('ALEPH_REGISTRATION_KEYS must hold')
-    }
+  it('names each variable whose setting the operator changes now, with the order that does, and says nothing of one left empty', () => {
+    expect(movedProblems({ ALEPH_REGISTRATION: '', ALEPH_RELAY: 'on' })).toEqual([])
+    expect(movedProblems({ ALEPH_REGISTRATION_KEYS: ana.key, ALEPH_RELAY_OPEN: 'open' })).toEqual([
+      'ALEPH_REGISTRATION_KEYS does nothing here any more. Give its value with the order list handles, then take it out.',
+      'ALEPH_RELAY_OPEN does nothing here any more. Give its value with the order set rooms, then take it out.',
+    ])
   })
 
   it.each([
     ['ALEPH_MAX_BLOCK_BYTES', 'block_bytes'],
     ['ALEPH_MAX_REQUEST_BYTES', 'request_bytes'],
-    ['ALEPH_MAX_BLOCKS_PER_AUTHOR', 'blocks_per_author'],
-    ['ALEPH_MAX_BYTES_PER_AUTHOR', 'bytes_per_author'],
     ['ALEPH_MAX_NAMES_PER_AUTHOR', 'names_per_author'],
     ['ALEPH_MAX_ITEMS_PER_WRITE', 'items_per_write'],
     ['ALEPH_MAX_REMOVALS_PER_PERSON', 'removals_per_person'],
@@ -123,16 +114,9 @@ describe('the configuration', () => {
     expect(() => read({ ALEPH_INBOX_WAITS_PER_PERSON: '0' })).toThrow('ALEPH_INBOX_WAITS_PER_PERSON must be a whole number from 1 to 1000.')
   })
 
-  it('reads the keys the operator barred, and refuses one that is not 64 hex characters', () => {
-    expect(read().settings.barredKeys).toEqual([])
-    expect(read({ ALEPH_BARRED_KEYS: ` ${ana.key}, ${'b'.repeat(64)} ,` }).settings.barredKeys).toEqual([ana.key, 'b'.repeat(64)])
-    expect(() => read({ ALEPH_BARRED_KEYS: 'someone' })).toThrow('ALEPH_BARRED_KEYS must hold keys of 64 lowercase hex characters, separated by commas.')
-  })
-
   it('runs the relay of shared nodes only when ALEPH_RELAY is on, with the relay’s own variables', () => {
     expect(read({ ALEPH_RELAY: 'off' }).relay).toBeNull()
-    expect(read({ ALEPH_RELAY: 'on', ALEPH_RELAY_OPEN: 'open', ALEPH_RELAY_MAX_MEMBERS: '8' }).relay).toMatchObject({
-      open: 'open',
+    expect(read({ ALEPH_RELAY: 'on', ALEPH_RELAY_MAX_MEMBERS: '8' }).relay).toMatchObject({
       limits: { members: 8 },
       delayMs: 0,
     })
@@ -155,13 +139,10 @@ describe('the configuration', () => {
     )
     expect(Object.keys(env).sort()).toEqual(
       [
-        'ALEPH_BARRED_KEYS',
         'ALEPH_DATA_DIR',
         'ALEPH_INBOX_WAITS_PER_PERSON',
         'ALEPH_INBOX_WAIT_SECONDS',
-        'ALEPH_MAX_BLOCKS_PER_AUTHOR',
         'ALEPH_MAX_BLOCK_BYTES',
-        'ALEPH_MAX_BYTES_PER_AUTHOR',
         'ALEPH_MAX_INVITATIONS_PER_INBOX',
         'ALEPH_MAX_INVITATIONS_PER_SENDER',
         'ALEPH_MAX_INVITATION_BYTES',
@@ -170,19 +151,14 @@ describe('the configuration', () => {
         'ALEPH_MAX_REMOVALS_PER_PERSON',
         'ALEPH_MAX_REQUEST_BYTES',
         'ALEPH_PUBLIC_ORIGIN',
-        'ALEPH_REGISTRATION',
         'ALEPH_RELAY',
         'ALEPH_RELAY_DELAY_MS',
-        'ALEPH_RELAY_KEYS',
         'ALEPH_RELAY_MAX_CHECKPOINT_BYTES',
         'ALEPH_RELAY_MAX_KNOCKS',
         'ALEPH_RELAY_MAX_KNOCK_BYTES',
         'ALEPH_RELAY_MAX_MEMBERS',
         'ALEPH_RELAY_MAX_RECORD_BYTES',
-        'ALEPH_RELAY_MAX_ROOMS',
         'ALEPH_RELAY_MAX_ROOM_BYTES',
-        'ALEPH_RELAY_OPEN',
-        'ALEPH_REGISTRATION_KEYS',
         'ALEPH_RESERVED_NAMES',
         'ALEPH_SOURCE_URL',
         'HOST',

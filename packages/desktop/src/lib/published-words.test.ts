@@ -71,6 +71,8 @@ const REASONS: Record<PublishFailure, true> = {
   'inbox-full': true,
   replayed: true,
   expired: true,
+  'not-operator': true,
+  'wrong-code': true,
 }
 
 describe('the sentences with counts', () => {
