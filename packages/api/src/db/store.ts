@@ -4,7 +4,7 @@
 // to judge, inside `transaction`.
 
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite'
-import type { BlockSummary, DigestHex, PublicKeyHex } from '@aleph/shared'
+import type { BlockSummary, DigestHex, KeyList, PublicKeyHex, RuleName } from '@aleph/shared'
 import { inTransaction } from './transaction.js'
 
 type NameState = 'current' | 'former' | 'released'
@@ -73,6 +73,7 @@ function authorStatements(db: DatabaseSync) {
   )
   const setCounts = db.prepare('UPDATE authors SET blocks = ?, bytes = ? WHERE author = ?')
   const leave = db.prepare('UPDATE authors SET release = ?, not_before = ? WHERE author = ?')
+  const bar = db.prepare('UPDATE authors SET not_before = ? WHERE author = ?')
   return {
     authorRow: (author: string) => read.get(author) as AuthorRow | undefined,
     addAuthor(author: string, at: string): void {
@@ -92,6 +93,10 @@ function authorStatements(db: DatabaseSync) {
     setAuthorRelease(author: string, document: Uint8Array, releasedAt: string): void {
       leave.run(document, releasedAt, author)
     },
+    /** Lets nothing the author signed at or before `at` take a name here again. */
+    barBefore(author: string, at: string): void {
+      bar.run(at, author)
+    },
   }
 }
 
@@ -107,6 +112,7 @@ function nameStatements(db: DatabaseSync) {
   )
   const setState = db.prepare('UPDATE handles SET state = ? WHERE name = ?')
   const releaseAll = db.prepare("UPDATE handles SET state = 'released' WHERE author = ?")
+  const remove = db.prepare('DELETE FROM handles WHERE name = ?')
   return {
     nameRow: (name: string) => read.get(name) as NameRow | undefined,
     namesOf: (author: string) => rowsOf(readAll, author) as NameRow[],
@@ -119,6 +125,9 @@ function nameStatements(db: DatabaseSync) {
     },
     setAllNamesReleased(author: string): void {
       releaseAll.run(author)
+    },
+    deleteName(name: string): void {
+      remove.run(name)
     },
   }
 }
@@ -401,6 +410,54 @@ function inboxStatements(db: DatabaseSync) {
   }
 }
 
+/** What the instance holds of its operator (`services/operator.ts`): who they are, the code that waits to be used, their rules and their lists of keys. */
+function operatorStatements(db: DatabaseSync) {
+  const readOperator = db.prepare('SELECT person FROM operator')
+  const putOperator = db.prepare(
+    'INSERT INTO operator (one, person, claimed_at) VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET person = excluded.person, claimed_at = excluded.claimed_at',
+  )
+  const readCode = db.prepare('SELECT digest FROM operator_code')
+  const putCode = db.prepare(
+    'INSERT INTO operator_code (one, digest, made_at) VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET digest = excluded.digest, made_at = excluded.made_at',
+  )
+  const dropCode = db.prepare('DELETE FROM operator_code')
+  const readRule = db.prepare('SELECT value FROM rules WHERE name = ?')
+  const putRule = db.prepare('INSERT INTO rules (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value')
+  const onList = db.prepare('SELECT 1 FROM listed_keys WHERE list = ? AND key = ?')
+  const readList = db.prepare('SELECT key, added_at AS addedAt FROM listed_keys WHERE list = ? ORDER BY added_at, key')
+  const add = db.prepare('INSERT INTO listed_keys (list, key, added_at) VALUES (?, ?, ?) ON CONFLICT (list, key) DO NOTHING')
+  const remove = db.prepare('DELETE FROM listed_keys WHERE list = ? AND key = ?')
+  return {
+    /** The operator's key, or undefined while nobody claimed the instance. */
+    operator: () => (readOperator.get() as { person: PublicKeyHex } | undefined)?.person,
+    setOperator(person: PublicKeyHex, at: string): void {
+      putOperator.run(person, at)
+    },
+    /** The SHA-256 of the code that waits to be used, if one does. */
+    operatorCode: () => (readCode.get() as { digest: DigestHex } | undefined)?.digest,
+    setOperatorCode(digest: DigestHex, at: string): void {
+      putCode.run(digest, at)
+    },
+    dropOperatorCode(): void {
+      dropCode.run()
+    },
+    /** What the operator set a rule to, as text, or undefined while they set nothing. */
+    ruleText: (rule: RuleName) => (readRule.get(rule) as { value: string } | undefined)?.value,
+    setRule(rule: RuleName, value: string): void {
+      putRule.run(rule, value)
+    },
+    keyListed: (list: KeyList, key: PublicKeyHex) => onList.get(list, key) !== undefined,
+    keysListed: (list: KeyList) => rowsOf(readList, list) as Array<{ key: PublicKeyHex; addedAt: string }>,
+    /** Puts a key on a list. One that is there keeps the time it was added. */
+    listKey(list: KeyList, key: PublicKeyHex, at: string): void {
+      add.run(list, key, at)
+    },
+    unlistKey(list: KeyList, key: PublicKeyHex): void {
+      remove.run(list, key)
+    },
+  }
+}
+
 /** The store over an open database (`open.ts`). */
 export function makeStore(db: DatabaseSync) {
   return {
@@ -412,6 +469,7 @@ export function makeStore(db: DatabaseSync) {
     ...deviceStatements(db),
     ...profileStatements(db),
     ...inboxStatements(db),
+    ...operatorStatements(db),
     /** Runs `run` as one write: kept when its answer's `ok` is true, undone when it is false or `run` throws. */
     transaction<T>(run: () => { ok: boolean } & T): T {
       return inTransaction(db, run, (result) => result.ok)

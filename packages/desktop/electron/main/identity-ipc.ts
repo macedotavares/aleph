@@ -65,7 +65,8 @@ export interface IdentityStart {
   ready?: Promise<unknown>
   /**
    * Called once a call may have changed what this computer can sign: a key made, opened, brought back or forgotten,
-   * a computer removed or joined again, and each tick that finds the view changed. The sharing service follows it.
+   * a computer removed or joined again, and each tick or read of the page that finds the view changed, as after an
+   * approval. The sharing service follows it.
    */
   changed?: () => void
 }
@@ -135,7 +136,8 @@ function register(changed: () => void): void {
       return done
     })
   }
-  route<IdentityView>('identity:state', OFF, (s) => s.state())
+  // The page asks right after each of its calls, an approval among them, so what it finds first is told here.
+  route<IdentityView>('identity:state', OFF, (s) => s.state(changed))
   acting('identity:unlock', (s, [passphrase]) => s.unlock(String(passphrase)))
   acting('identity:create', (s, [passphrase]) => s.create(textOrNull(passphrase)))
   route<IdentityResult<{ words: string[] }>>('identity:sheet', UNAVAILABLE, (s) => s.sheet())

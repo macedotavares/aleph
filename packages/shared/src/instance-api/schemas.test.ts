@@ -6,6 +6,7 @@ import type { DeviceRemoval, DeviceStatement, SignerProof, Statement } from '../
 import type { InboxInvitation, InboxInvitationBody } from '../types/inbox.js'
 import type * as inbox from '../types/inbox-requests.js'
 import type * as instance from '../types/instance.js'
+import type * as operator from '../types/operator.js'
 import type {
   ProfileBody,
   PublishedBlock,
@@ -22,6 +23,8 @@ import {
   inboxDeleteRequest,
   inboxInvitation,
   inboxReadRequest,
+  operatorClaimRequest,
+  operatorOrderRequest,
   signedBlock,
   signedHandleClaim,
   signedHandleRelease,
@@ -54,7 +57,7 @@ function groupsOf(file: string, names: readonly string[]): Record<string, Case[]
 // N2's `changes` are left out, because no route carries a change.
 const GROUPS: Record<string, Case[]> = {
   ...groupsOf('signed-block-vectors.json', ['blocks', 'profiles']),
-  ...groupsOf('instance-vectors.json', ['tombstones', 'claims', 'releases', 'inbox_reads', 'inbox_deletes']),
+  ...groupsOf('instance-vectors.json', ['tombstones', 'claims', 'releases', 'inbox_reads', 'inbox_deletes', 'operator_claims', 'operator_orders']),
   ...groupsOf('shared-node-vectors.json', ['invitations']),
 }
 
@@ -66,6 +69,8 @@ const SCHEMAS: ReadonlyArray<[string, z.ZodType]> = [
   ['releases', signedHandleRelease],
   ['inbox_reads', inboxReadRequest],
   ['inbox_deletes', inboxDeleteRequest],
+  ['operator_claims', operatorClaimRequest],
+  ['operator_orders', operatorOrderRequest],
   ['invitations', inboxInvitation],
 ]
 
@@ -219,6 +224,18 @@ function inboxTypes(): void {
   expectTypeOf<Read<S['inboxWaitAnswer']>>().toEqualTypeOf<Known<inbox.InboxWaitAnswer>>()
 }
 
+/** The type lines of the operator: the two requests and what both answer. */
+function operatorTypes(): void {
+  expectTypeOf<Read<S['operatorClaimBody']>>().toEqualTypeOf<Known<operator.OperatorClaimBody>>()
+  expectTypeOf<Read<S['operatorClaimRequest']>>().toEqualTypeOf<Known<operator.OperatorClaimRequest>>()
+  expectTypeOf<Read<S['operatorOrder']>>().toEqualTypeOf<Known<operator.OperatorOrder>>()
+  expectTypeOf<Read<S['operatorOrderBody']>>().toEqualTypeOf<Known<operator.OperatorOrderBody>>()
+  expectTypeOf<Read<S['operatorOrderRequest']>>().toEqualTypeOf<Known<operator.OperatorOrderRequest>>()
+  expectTypeOf<Read<S['instanceRules']>>().toEqualTypeOf<Known<operator.InstanceRules>>()
+  expectTypeOf<Read<S['listedKey']>>().toEqualTypeOf<Known<operator.ListedKey>>()
+  expectTypeOf<Read<S['operatorAnswer']>>().toEqualTypeOf<Known<operator.OperatorAnswer>>()
+}
+
 describe('the types of the schemas', () => {
   it('are held for every component, optional members included', () => {
     wireTypes()
@@ -226,8 +243,9 @@ describe('the types of the schemas', () => {
     nodeReleaseTypes()
     answers()
     inboxTypes()
-    // 50 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    operatorTypes()
+    // 58 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
     const { components } = openApiDocument() as { components: { schemas: object } }
-    expect(Object.keys(components.schemas)).toHaveLength(52)
+    expect(Object.keys(components.schemas)).toHaveLength(60)
   })
 })

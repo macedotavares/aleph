@@ -22,29 +22,20 @@ import { join } from 'node:path'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Locator, Page } from 'playwright'
 import { randomWords } from '@aleph/identity'
-import { DAY_NAMES, MONTH_NAMES, RECOVERY_WORD_COUNT, REQUEST_WORD_COUNT, present } from '@aleph/shared'
+import { DAY_NAMES, MONTH_NAMES, RECOVERY_WORD_COUNT, present } from '@aleph/shared'
 import { identityOn } from '../electron/main/identity/gate.js'
 import { inkIn, textInk, type Ink } from './ink.js'
+import { WITHIN_A_TICK, approveByWords, asks, dialogOf, openApprove, openIdentity, requestsOf } from './network-support.js'
 import { gotoSection, launchPeer, launchWith, ONE_PROPERTY_ONE_TAG, type Peer, type Workspace } from './workspace.js'
 
 const ON = { ALEPH_IDENTITY: '1' }
 const PASSPHRASE_STORE = { ALEPH_IDENTITY: '1', ALEPH_KEY_STORE: 'passphrase' }
 /** A passphrase for the test's own throwaway store. */
 const PASSPHRASE = 'correct horse staple'
-/** The page follows the folder every 5 seconds (`identity-ipc.ts`), and a change reaches the other computer within one more. */
-const WITHIN_A_TICK = 10_000
 const THEMES = ['light', 'dark'] as const
 
-const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
 const devicesOf = (page: Page): Locator => page.locator('.settings-group[aria-label="Your devices"] .settings-item')
 const keyOf = (page: Page): Locator => page.locator('.identity-key')
-
-/** Opens Settings on its Identity page. */
-async function openIdentity(page: Page): Promise<void> {
-  if ((await page.locator('.settings-pane').count()) === 0) await page.keyboard.press('ControlOrMeta+,')
-  await expect(page.locator('.settings-pane')).toBeVisible()
-  await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Identity' }).click()
-}
 
 /** The 24 words of the sheet on screen, in order, after checking their numbers. */
 async function sheetWords(page: Page): Promise<string[]> {
@@ -108,39 +99,6 @@ async function secondComputer(ws: Workspace): Promise<Peer> {
   const peer = await launchPeer(ws, { env: ON })
   await openIdentity(peer.page)
   return peer
-}
-
-/** The folder of requests in the workspace's identity folder, which any computer on it can write to. */
-const requestsOf = (ws: Workspace): string => join(ws.dir, '.aleph', 'identity', 'requests')
-
-/**
- * The second computer asks to join: its page shows the five words, and the
- * request is in the folder under the first word. The five words, in order.
- */
-async function asks(ws: Workspace, peer: Peer): Promise<string[]> {
-  await peer.page.getByRole('button', { name: 'Ask to approve this computer', exact: true }).click({ timeout: WITHIN_A_TICK })
-  await expect(peer.page.locator('.identity-words')).toBeVisible()
-  const shown = (await peer.page.locator('.identity-words').innerText()).trim().split(/\s+/)
-  expect(shown).toHaveLength(REQUEST_WORD_COUNT)
-  for (const word of shown) expect(word).toMatch(/^[a-z]+$/)
-  await expect.poll(() => existsSync(join(requestsOf(ws), `${present(shown[0])}.json`)), { timeout: WITHIN_A_TICK }).toBe(true)
-  return shown
-}
-
-/** Settings › Identity on `holder`, the "Approve a computer…" dialog open, and its field. */
-async function openApprove(holder: Page): Promise<Locator> {
-  await openIdentity(holder)
-  await holder.getByRole('button', { name: 'Approve a computer…', exact: true }).click()
-  await expect(dialogOf(holder).locator('.confirm-title')).toHaveText('Approve a computer')
-  return dialogOf(holder).getByLabel('Words on the other computer', { exact: true })
-}
-
-/** A computer that holds the key approves another by its five words: opens Settings › Identity, chooses "Approve a computer…", types them and confirms. */
-async function approveByWords(holder: Page, words: readonly string[]): Promise<void> {
-  const field = await openApprove(holder)
-  await field.fill(words.join(' '))
-  await dialogOf(holder).getByRole('button', { name: 'Approve', exact: true }).click()
-  await expect(dialogOf(holder)).toHaveCount(0)
 }
 
 /** Strings of the page and its dialogs that more than one case reads. */

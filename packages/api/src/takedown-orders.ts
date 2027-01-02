@@ -1,6 +1,6 @@
-// What the instance's operator orders on the server, as words after the instance's own file
-// (docs/plans/takedown.md; SELF-HOSTING.md, Taking a node down). The instance may run meanwhile:
-// it reads the takedowns at each request.
+// The orders typed on the server that take a node down, put it back and list what is down
+// (docs/plans/takedown.md; SELF-HOSTING.md, Taking a node down). `operator-orders.ts` holds the
+// rest and the list of them all.
 
 import { parseArgs } from 'node:util'
 import { HANDLE_NAME } from '@aleph/shared'
@@ -11,24 +11,14 @@ import { makeTakedowns, type NodeAddress } from './services/takedowns.js'
 /** The most characters of a reason or a note. */
 const MOST_CHARS = 500
 
-const USAGE = `The orders an operator can give:
-
-  takedown <address> --reason "…" [--note "…"]   Takes a node down, with every node under it.
-  let-back <address>                             Puts a node that was taken down back on its address.
-  takedowns                                      Lists what is down.
-  back-up                                        Copies the databases into the folder backup, beside them.
-
-<address> is the node's page. Its author reads the reason, and anyone can through the instance's API.
-Only you can read the note.`
-
 /** What an order is refused with, as the sentence the operator reads. */
 class Refused extends Error {}
 
-interface Ground {
+export interface Ground {
   store: Store
   domain: string
   /** The time now, in milliseconds. */
-  clock: () => number
+  at: number
 }
 
 /** The node a page's address names. The name may be a former one. */
@@ -57,7 +47,7 @@ function takeDown(ground: Ground, typed: string, said: { reason?: string | undef
   const address = nodeAt(ground, typed)
   const reason = lineOf('reason', said.reason)
   if (reason === null) throw new Refused('Give a reason with --reason "…". The author reads it.')
-  const done = makeTakedowns(ground.store).takeDown(address, { reason, note: lineOf('note', said.note) }, ground.clock())
+  const done = makeTakedowns(ground.store).takeDown(address, { reason, note: lineOf('note', said.note) }, ground.at)
   if (!done.ok) throw new Refused('The instance has never held a node at that address.')
   return `Taken down: ${typed}, ${count(done.value.nodes)} in all.`
 }
@@ -80,25 +70,25 @@ function listed({ store, domain }: Ground): string {
     .join('\n\n')
 }
 
-/** Does the order in `words`, and answers what to print and whether it was done. */
-export function operate(words: readonly string[], ground: Ground): { ok: boolean; said: string } {
+/** Does the order in `words` and answers what to print and whether it was done, or null when it is no order of these. */
+export function takedownOrder(words: readonly string[], ground: Ground): { ok: boolean; said: string } | null {
+  const [order = ''] = words
+  if (!['takedown', 'let-back', 'takedowns'].includes(order)) return null
   try {
     const { values, positionals } = parseArgs({
-      args: [...words],
+      args: words.slice(1),
       allowPositionals: true,
       options: { reason: { type: 'string' }, note: { type: 'string' } },
     })
-    const [order, address, ...rest] = positionals
+    const [address, ...rest] = positionals
     if (rest.length > 0) throw new Refused('Put the reason and the note in quotes.')
     if (order === 'takedowns') return { ok: true, said: listed(ground) }
-    if (address === undefined) return { ok: false, said: USAGE }
-    if (order === 'takedown') return { ok: true, said: takeDown(ground, address, values) }
-    if (order === 'let-back') return { ok: true, said: letBack(ground, address) }
-    return { ok: false, said: USAGE }
+    if (address === undefined) return null
+    return { ok: true, said: order === 'takedown' ? takeDown(ground, address, values) : letBack(ground, address) }
   } catch (error) {
     if (error instanceof Refused) return { ok: false, said: error.message }
     // why: `parseArgs` throws a TypeError for an option it doesn't know, which the operator mistyped.
-    if (error instanceof TypeError && 'code' in error) return { ok: false, said: `${error.message}\n\n${USAGE}` }
+    if (error instanceof TypeError && 'code' in error) return { ok: false, said: error.message }
     throw error
   }
 }

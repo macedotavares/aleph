@@ -25,6 +25,7 @@ const { read, published } = vi.hoisted(() => {
     takenDown: [],
     left: 0,
     progress: null,
+    operates: [],
   })
   const read: Read = { devices: null, timeZone: null, stats: null, published: published(false), location: { kind: 'off' } }
   return { read, published }

@@ -220,7 +220,7 @@ export function updateBlock(
    */
   { labels = 'now', at, origin, kindBefore }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null; kindBefore?: string | null } = {},
 ): Block {
-  assertSharedTextMayChange(ctx, id, blockType)
+  assertSharedTextMayChange(ctx, id)
   const { db } = ctx
   const now = at ?? clockNow()
 
@@ -257,7 +257,7 @@ export function updateBlock(
   // A built row's text is its tag's to build (docs/plans/built-text.md, D9):
   // what anyone writes is its typed text, and the drain builds the row.
   if (isBuilding(db, id)) {
-    writeTyped(ctx, { id, typed: typedAsKept(content), blockType, now, origin })
+    writeTyped(ctx, { id, typed: typedAsKept(content), now, origin })
     ctx.requestOrgSync()
     // With its typed text, which the row's editor holds and records as stored.
     const block = readBlockRow(db, id)
@@ -426,11 +426,14 @@ function writeText(
   else if (w.changed) markTextEdit(ctx, id)
 }
 
-/** A built row's typed text written, its text left to the build; the time and the mark of your edit as `writeText` writes them. */
-function writeTyped(ctx: Ctx, w: { id: string; typed: string; blockType: string | null; now: number; origin: string | null | undefined }): void {
+/**
+ * A built row's typed text written, its text left to the build; the time and the mark of your edit as `writeText` writes them.
+ * Its `type` stays its text's, as the index's trigger derives it from the built text: the typed text's kind is another's (#2440).
+ */
+function writeTyped(ctx: Ctx, w: { id: string; typed: string; now: number; origin: string | null | undefined }): void {
   const { db } = ctx
   const changed = db.prepare('UPDATE built_rows SET typed = ? WHERE block_id = ? AND typed IS NOT ?').run(w.typed, w.id, w.typed).changes > 0
-  db.prepare('UPDATE blocks SET type = ?, updated_at = ? WHERE id = ?').run(w.blockType, w.now, w.id)
+  db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(w.now, w.id)
   if (w.origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(w.origin, w.id)
   else if (changed) markTextEdit(ctx, w.id)
 }

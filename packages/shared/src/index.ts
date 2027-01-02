@@ -99,7 +99,18 @@ export * from './relay-protocol.js'
 export * from './types/inbox.js'
 export * from './inbox-format.js'
 export * from './types/inbox-requests.js'
-export * from './inbox-request-format.js'
+export { inboxDeleteProblems, inboxReadProblems } from './inbox-request-format.js'
+export * from './types/operator.js'
+export {
+  INSTANCE_RULES,
+  KEY_LISTS,
+  OPERATOR_CODE,
+  operatorClaimRequestProblems,
+  operatorOrderProblems,
+  operatorOrderRequestProblems,
+} from './operator-format.js'
+export * from './types/inbox-note.js'
+export * from './inbox-note-format.js'
 export * from './relay-parts.js'
 export * from './row-text.js'
 export * from './types/audit.js'
@@ -118,3 +129,4 @@ export * from './content-kind.js'
 export * from './present.js'
 export * from './map-of-sets.js'
 export * from './clock.js'
+export { HEX_64 } from './signed-shape.js'

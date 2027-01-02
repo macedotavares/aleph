@@ -36,7 +36,7 @@ export interface ScratchInstance {
   /** The folder that holds its databases. */
   data: string
   pid(): number | undefined
-  /** Gives one of the operator's orders, as the command on the server does, and answers what it printed. Throws for one that is refused. */
+  /** Runs an order typed on the server (packages/api/SELF-HOSTING.md, The operator), and answers what it printed. Throws for one that is refused. */
   order(...words: string[]): string
   /** Stops the instance and starts it again on the same port and data, with other options. */
   restart(options: ScratchOptions): Promise<void>
@@ -90,7 +90,7 @@ async function end(child: ChildProcess): Promise<void> {
   await ended
 }
 
-/** The variables an instance is started with, and its operator's orders are given with. */
+/** The instance's variables. */
 function envOf(data: string, port: number, options: ScratchOptions): Record<string, string> {
   const origin = `http://localhost:${port}`
   return {
@@ -100,8 +100,6 @@ function envOf(data: string, port: number, options: ScratchOptions): Record<stri
     ALEPH_DATA_DIR: data,
     ALEPH_SOURCE_URL: `${origin}/source`,
     // A variable set to nothing counts as not set, so an option left out takes the instance's own.
-    ALEPH_REGISTRATION: options.registration ?? '',
-    ALEPH_REGISTRATION_KEYS: options.keys?.join(',') ?? '',
     ALEPH_MAX_REQUEST_BYTES: String(options.maxRequestBytes ?? ''),
     ALEPH_MAX_ITEMS_PER_WRITE: String(options.maxItemsPerWrite ?? ''),
     ALEPH_RELAY: options.relay === true ? 'on' : 'off',
@@ -113,7 +111,11 @@ function envOf(data: string, port: number, options: ScratchOptions): Record<stri
 async function run(folder: string, data: string, port: number, options: ScratchOptions): Promise<ChildProcess> {
   const origin = `http://localhost:${port}`
   const env = envOf(data, port, options)
-  const child = spawn(process.execPath, [path.join(folder, 'instance.mjs')], { cwd: folder, env })
+  const file = path.join(folder, 'instance.mjs')
+  // Who may take a handle is the operator's to say, by an order typed on the server.
+  const orders = [['set', 'handles', options.registration ?? 'listed'], ...(options.keys === undefined ? [] : [['list', 'handles', ...options.keys]])]
+  for (const words of orders) execFileSync(process.execPath, [file, ...words], { cwd: folder, env })
+  const child = spawn(process.execPath, [file], { cwd: folder, env })
   let printed = ''
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text: Buffer) => (printed += text.toString()))
 
@@ -151,7 +153,6 @@ export async function startScratchInstance(options: ScratchOptions = {}): Promis
     origin: `http://localhost:${port}`,
     data,
     pid: () => child.pid,
-    order: (...words) => execFileSync(process.execPath, [path.join(folder, 'instance.mjs'), ...words], { env: envOf(data, port, options), encoding: 'utf8' }),
     async restart(next): Promise<void> {
       await end(child)
       if (next.wipe === true) {
@@ -160,6 +161,8 @@ export async function startScratchInstance(options: ScratchOptions = {}): Promis
       }
       child = await run(folder, data, port, next)
     },
+    order: (...words) =>
+      execFileSync(process.execPath, [path.join(folder, 'instance.mjs'), ...words], { cwd: folder, env: envOf(data, port, {}), encoding: 'utf8' }),
     async halt(): Promise<void> {
       await end(child)
     },

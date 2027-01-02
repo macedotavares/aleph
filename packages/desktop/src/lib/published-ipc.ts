@@ -5,6 +5,8 @@
 
 import type {
   InstanceLook,
+  OperatorAnswer,
+  OperatorOrder,
   PublishAccount,
   PublishedList,
   PublishedView,
@@ -19,6 +21,10 @@ import type {
 export const publishedState = (): Promise<PublishedView> => window.aleph.publishedState()
 export const publishedLook = (address: string): Promise<PublishingResult<InstanceLook>> => window.aleph.publishedLook(address)
 export const publishedClaim = (domain: string, handle: string): Promise<PublishingResult<PublishAccount>> => window.aleph.publishedClaim(domain, handle)
+export const publishedOperatorClaim = (address: string, code: string): Promise<PublishingResult<{ domain: string }>> =>
+  window.aleph.publishedOperatorClaim(address, code)
+export const publishedOperatorOrder = (domain: string, order: OperatorOrder): Promise<PublishingResult<OperatorAnswer>> =>
+  window.aleph.publishedOperatorOrder(domain, order)
 export const publishedPlan = (id: string): Promise<PublishingResult<PublishPlan>> => window.aleph.publishedPlan(id)
 export const publishedSend = (id: string, quiet: boolean): Promise<PublishingResult<{ address: string; sent: number; removed: number }>> =>
   window.aleph.publishedSend(id, quiet)

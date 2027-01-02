@@ -129,6 +129,9 @@ export type InstanceErrorCode =
   | 'inbox-full'
   | 'replayed'
   | 'expired'
+  // The operator's own (`operator.ts`).
+  | 'not-operator'
+  | 'wrong-code'
 
 /** What an instance says when it refuses, with the document that lets a reader verify why. */
 export interface InstanceError {

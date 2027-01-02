@@ -6,6 +6,7 @@ import { present } from '@aleph/shared'
 import {
   checkInboxDelete,
   checkInboxInvitation,
+  checkInboxNote,
   checkInboxRead,
   checkRelayHello,
   checkSignedProfile,
@@ -236,6 +237,19 @@ describe('this computer as it acts for its person', () => {
     expect(await laptop.openInvitation(early)).toEqual({ ok: false, reason: 'no-wrap' })
     expect(await sender.openInvitation(invitation)).toEqual({ ok: false, reason: 'no-wrap' })
     expect(JSON.stringify(invitation)).not.toContain('Trip plan')
+    // The desktop passes the laptop the key of the early one, and the laptop opens it through that box, a false one before it.
+    const passed = await desktop.passKeys(early, [laptop.device])
+    expect(passed.map((wrap) => wrap.to)).toEqual([laptop.device])
+    const box = present(passed[0]).box
+    const falseBox = present((await desktop.passKeys(await sender.invite({ ...named, devices: [], card, at: now }), [laptop.device]))[0]).box
+    expect(await laptop.openInvitation(early, [falseBox, box])).toEqual(opened)
+    expect(await laptop.openInvitation(early, [falseBox])).toEqual({ ok: false, reason: 'no-wrap' })
+    // A computer that holds no wrap and no box has nothing to pass; with the box, or a wrap of its own, it passes the key on.
+    expect(await laptop.passKeys(early, [sender.device])).toEqual([])
+    expect(await laptop.passKeys(early, [sender.device], [falseBox])).toEqual([])
+    const onward = present((await laptop.passKeys(early, [sender.device], [falseBox, box]))[0]).box
+    expect(await sender.openInvitation(early, [onward])).toEqual(opened)
+    expect(await laptop.passKeys(invitation, [sender.device])).toMatchObject([{ to: sender.device }])
 
     // A read is the reader's device's own, and a delete names the invitation by when it was signed. Each carries a nonce of its own.
     const read = await laptop.inboxRead({ domain: 'aleph.example', at: now })
@@ -245,6 +259,22 @@ describe('this computer as it acts for its person', () => {
     const taken = await sender.inboxDelete({ domain: 'aleph.example', person: desktop.person, from: sender.person, room: ROOM, sentAt, at: now })
     expect(checkInboxDelete(taken, { removals: [] })).toMatchObject({ ok: true, signer: sender.person })
     expect(taken.delete).toMatchObject({ person: desktop.person, from: sender.person, room: ROOM, sent_at: sentAt })
+  })
+
+  it('signs a note for its person’s other computers, which they take and another person’s refuse', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    await approveNew(a, b)
+    const desktop = present(await a.service.actor())
+    const laptop = present(await b.service.actor())
+    const yes = ['cd'.repeat(32)]
+    const note = await laptop.inboxNote({ domain: 'aleph.example', keys: [], yes, at: now })
+    expect(note.note).toEqual({ v: 1, person: desktop.person, domain: 'aleph.example', written_at: '2026-12-23T10:00:00Z', keys: [], yes })
+    const removals = desktop.removalsFor(note.signer)
+    expect(checkInboxNote(note, desktop.person, { removals })).toEqual({ ok: true, device: laptop.device, note: note.note })
+    expect(checkInboxNote(note, publicKeyOf(seedOfText('aleph test person bea')), { removals })).toEqual({ ok: false, reason: 'wrong-person' })
   })
 
   it('keeps the person’s card once they give a name, signed by this device, and refuses a name a card can’t carry', async () => {

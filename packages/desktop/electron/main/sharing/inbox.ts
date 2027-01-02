@@ -2,7 +2,8 @@
 // (docs/plans/network-1-people.md, step 1a.3): this person's own, read
 // (`inbox-reader.ts`), the invitations they leave in other people's
 // (`inbox-sender.ts`), the deletes owed to both (`inbox-owed.ts`), what a block
-// held back (`inbox-held.ts`), and the nodes on their way here after a yes
+// held back (`inbox-held.ts`), what the person's computers pass each other
+// (`inbox-notes.ts`), and the nodes on their way here after a yes
 // (`arrival.ts`). This file makes them and tells each what the service hears: a start, a wake, a line that came up,
 // a node that landed or went.
 //
@@ -24,6 +25,7 @@ import type { NetworkAnswer, PublicKeyHex, RelayServerMessage } from '@aleph/sha
 import type { Actor } from '../identity/actor.js'
 import { Arrivals, takeInvited, type ArrivalHost } from './arrival.js'
 import { InboxHeld } from './inbox-held.js'
+import { InboxNotes } from './inbox-notes.js'
 import { InboxDeletes } from './inbox-owed.js'
 import { InboxReader, againstHeld, type HeldRoom, type Invited } from './inbox-reader.js'
 import { InboxSender } from './inbox-sender.js'
@@ -39,8 +41,12 @@ export interface InboxHost {
   dir: string
   /** The open workspace's folder, null with none open. */
   folder: () => string | null
+  /** The person's other computers, approved and not removed, as the service knows them now. */
+  devices: () => readonly PublicKeyHex[]
   home: () => string
   held: () => boolean
+  /** Keeps the instance another computer of this person's named as theirs here too. */
+  hold: (domain: string) => void
   fetch: typeof fetch
   clock: () => number
   wait: Wait
@@ -68,15 +74,18 @@ export class Inbox {
   private readonly arrivals = new Arrivals()
 
   constructor(private readonly host: InboxHost) {
-    const { actor, people, dir, fetch, clock, wait, note } = host
+    const { actor, people, dir, folder, devices, home, held, hold, fetch, clock, wait, note } = host
     this.deletes = new InboxDeletes({ dir, actor, fetch, clock, note })
     this.reader = new InboxReader({
       actor,
       people,
       deletes: this.deletes,
-      heldBack: new InboxHeld({ dir, you: actor.person, folder: host.folder, note }),
-      home: host.home,
-      held: host.held,
+      heldBack: new InboxHeld({ dir, you: actor.person, folder, note }),
+      notes: new InboxNotes({ actor, folder, devices, home, held, clock, note }),
+      devices,
+      home,
+      held,
+      hold,
       fetch,
       clock,
       wait,

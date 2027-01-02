@@ -17,7 +17,7 @@ import { JOINERS, NOT_SHOWN, WHITE } from './unicode-classes.js'
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
 
 /** The box of a wrap, which is 92 bytes: 123 characters of standard base64 and one `=`. */
-const WRAP_BOX = /^[A-Za-z0-9+/]{123}=$/
+export const WRAP_BOX = /^[A-Za-z0-9+/]{123}=$/
 
 /**
  * What is wrong with an invitation's `wraps`: a list of at least one `{ to, box }`, each for a

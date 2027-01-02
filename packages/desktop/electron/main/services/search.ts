@@ -30,6 +30,7 @@ import { thisNodesOf, type DrawnAt } from './search-here.js'
 import { assertKindChangeAllowed, followKindChange, followKindLabels } from './block-kind-change.js'
 import type { NamedText } from './labels.js'
 import { assertNotShared } from './shared-guard.js'
+import { outOfReach } from './unplaced-blocks.js'
 import { multiPlacedSql, unseenPlaces, type UnseenPlaces } from './unseen-places.js'
 
 // ---------------------------------------------------------------------------
@@ -1331,7 +1332,7 @@ function live(ctx: Ctx, rows: unknown[][]): SearchMatch[] {
 
 /**
  * The blocks a compiled query matches, in its order, up to `limit`, but for
- * `excluded`. The clause that looks up the fewest blocks, when they are
+ * `excluded` and the rows of a shared node the outline holds nowhere (`outOfReach`). The clause that looks up the fewest blocks, when they are
  * fewer than the walk in update order would read, gives the candidates; the
  * whole filter then tests each, newest first (EA5). Each set is counted no
  * further than that. With `kept`, whether the outline reaches a match is left
@@ -1373,7 +1374,7 @@ export function matchBlocks(
   )
   // The candidates' bindings come first, then the excluded ids, the
   // filter's, and the limit, as the statement names them.
-  const bound: unknown[] = [...(start?.params ?? []), JSON.stringify([...excluded]), ...compiled.params]
+  const bound: unknown[] = [...(start?.params ?? []), JSON.stringify([...excluded, ...outOfReach(ctx.db)]), ...compiled.params]
   // A block in the Trash takes its rows with it, though the Trash names it
   // alone: asked of the rows fetched, and when that drops some from a full
   // fetch, the fetch asks for that many more.

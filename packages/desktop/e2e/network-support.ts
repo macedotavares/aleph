@@ -2,10 +2,13 @@
 // 1a.5 to 1e): an instance that gives handles and runs the relay, the copies a test opens on it, and the
 // Share window's and Network's own parts. Every name is invented.
 
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
+import { REQUEST_WORD_COUNT, present } from '@aleph/shared'
 import { BEA, sharingEnv, showTrip, startRelay, tripRow, type Relay } from './shared-node-support.js'
-import { launchWith, type Workspace } from './workspace.js'
+import { launchWith, type Peer, type Workspace } from './workspace.js'
 
 export const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
 export const buttonOf = (page: Page, name: string): Locator => dialogOf(page).getByRole('button', { name, exact: true })
@@ -107,4 +110,53 @@ export async function widen(ws: Pick<Workspace, 'app'>, width: number): Promise<
     const window = BrowserWindow.getAllWindows()[0]
     window?.setSize(w, window.getSize()[1] ?? 800)
   }, width)
+}
+
+/** The page follows the folder every 5 seconds (`identity-ipc.ts`), and a change reaches the other computer within one more. */
+export const WITHIN_A_TICK = 10_000
+
+/** Opens Settings on its Identity page. */
+export async function openIdentity(page: Page): Promise<void> {
+  if ((await page.locator('.settings-pane').count()) === 0) await page.keyboard.press('ControlOrMeta+,')
+  await expect(page.locator('.settings-pane')).toBeVisible()
+  await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Identity' }).click()
+}
+
+/** The folder of requests in the workspace's identity folder, which any computer on it can write to. */
+export const requestsOf = (ws: Workspace): string => join(ws.dir, '.aleph', 'identity', 'requests')
+
+/**
+ * The second computer asks to join: its page shows the five words, and the
+ * request is in the folder under the first word. With a passphrase key store it
+ * chooses `passphrase` on the way. The five words, in order.
+ */
+export async function asks(ws: Workspace, peer: Peer, passphrase?: string): Promise<string[]> {
+  await peer.page.getByRole('button', { name: 'Ask to approve this computer', exact: true }).click({ timeout: WITHIN_A_TICK })
+  if (passphrase !== undefined) {
+    await dialogOf(peer.page).getByLabel('Passphrase', { exact: true }).fill(passphrase)
+    await dialogOf(peer.page).getByLabel('Type it again', { exact: true }).fill(passphrase)
+    await dialogOf(peer.page).getByRole('button', { name: 'Continue', exact: true }).click()
+  }
+  await expect(peer.page.locator('.identity-words')).toBeVisible()
+  const shown = (await peer.page.locator('.identity-words').innerText()).trim().split(/\s+/)
+  expect(shown).toHaveLength(REQUEST_WORD_COUNT)
+  for (const word of shown) expect(word).toMatch(/^[a-z]+$/)
+  await expect.poll(() => existsSync(join(requestsOf(ws), `${present(shown[0])}.json`)), { timeout: WITHIN_A_TICK }).toBe(true)
+  return shown
+}
+
+/** Settings › Identity on `holder`, the "Approve a computer…" dialog open, and its field. */
+export async function openApprove(holder: Page): Promise<Locator> {
+  await openIdentity(holder)
+  await holder.getByRole('button', { name: 'Approve a computer…', exact: true }).click()
+  await expect(dialogOf(holder).locator('.confirm-title')).toHaveText('Approve a computer')
+  return dialogOf(holder).getByLabel('Words on the other computer', { exact: true })
+}
+
+/** A computer that holds the key approves another by its five words: opens Settings › Identity, chooses "Approve a computer…", types them and confirms. */
+export async function approveByWords(holder: Page, words: readonly string[]): Promise<void> {
+  const field = await openApprove(holder)
+  await field.fill(words.join(' '))
+  await dialogOf(holder).getByRole('button', { name: 'Approve', exact: true }).click()
+  await expect(dialogOf(holder)).toHaveCount(0)
 }

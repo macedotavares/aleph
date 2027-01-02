@@ -4,6 +4,8 @@ import {
   INBOX_DELETE_PURPOSE,
   INBOX_READ_PURPOSE,
   NODE_RELEASE_PURPOSE,
+  OPERATOR_CLAIM_PURPOSE,
+  OPERATOR_ORDER_PURPOSE,
   RELEASE_PURPOSE,
   UNPUBLISH_PURPOSE,
   type HandleClaimBody,
@@ -12,6 +14,7 @@ import {
   type TombstoneBody,
 } from '@aleph/shared'
 import { signInboxDelete, signInboxRead } from './inbox-requests.js'
+import { signOperatorClaim, signOperatorOrder } from './operator.js'
 import { signHandleClaim, signHandleRelease, signNodeRelease, signTombstone } from './instance-documents.js'
 import { signingBytes } from './shapes.js'
 import { makePublishGrant } from './statements.js'
@@ -235,6 +238,66 @@ function inboxDeleteVectors(): InboxRequestVector[] {
   ]
 }
 
+/** The code the instance of these cases printed. */
+const CODE = nonceOf('code').slice(0, 32)
+
+/** The claims of an instance: Ana's desktop makes her the operator of `aleph.example`. */
+function operatorClaimVectors(): InboxRequestVector[] {
+  const asked = { domain: DOMAIN, person: keys.ana, askedAt: ASKED, nonce: nonceOf('operator claim'), code: CODE }
+  const claim = signOperatorClaim(asked, desktop.seed, desktop.proof)
+  const body = claim.operator_claim
+  const signed = (over: object, by = desktop): object => asItStands('operator_claim', OPERATOR_CLAIM_PURPOSE, { ...body, ...over }, by)
+  return [
+    passes('operator-claim', 'Ana’s desktop claims the instance with its code.', claim, {
+      purpose: OPERATOR_CLAIM_PURPOSE,
+      body,
+      author: 'ana',
+      person: 'ana',
+    }),
+    refused('operator-claim-tampered', 'The person changed after signing.', { ...claim, operator_claim: { ...body, person: keys.cai } }, UNSIGNED),
+    refused(
+      'operator-claim-as-order',
+      'The same body signed with the purpose of an order.',
+      asItStands('operator_claim', OPERATOR_ORDER_PURPOSE, body),
+      UNSIGNED,
+    ),
+    refused('operator-claim-for-another', 'A claim for Ana, signed by a stranger’s device.', signed({}, byCai), 'wrong-person'),
+    removedCase('operator-claim', signOperatorClaim(asked, laptop.seed, laptop.proof)),
+    refused('operator-claim-malformed', 'A code in capitals.', signed({ code: 'A'.repeat(32) }), 'malformed'),
+    versionCase('operator-claim', signed),
+  ]
+}
+
+/** The orders to an instance: Ana, its operator, lists Bea's key among those who may take a handle. */
+function operatorOrderVectors(): InboxRequestVector[] {
+  const asked = { domain: DOMAIN, person: keys.ana, askedAt: ASKED, nonce: nonceOf('operator order') }
+  const order = signOperatorOrder({ ...asked, order: { do: 'list', list: 'handles', subject: keys.bea } }, desktop.seed, desktop.proof)
+  const body = order.operator_order
+  const signed = (over: object, by = desktop): object => asItStands('operator_order', OPERATOR_ORDER_PURPOSE, { ...body, ...over }, by)
+  const malformed: Array<[string, string, object]> = [
+    ['order-unknown', 'An order no version has.', { do: 'sell' }],
+    ['order-rule-unknown', 'A rule no version has.', { do: 'set', rule: 'colour', value: 'open' }],
+    ['order-rule-of-another-kind', 'A number where a rule takes listed or open.', { do: 'set', rule: 'handles', value: 1 }],
+    ['order-limit-of-nothing', 'A limit of 0.', { do: 'set', rule: 'bytes_per_author', value: 0 }],
+    ['order-list-unknown', 'A list no version has.', { do: 'list', list: 'friends', subject: keys.bea }],
+    ['order-name-malformed', 'A handle in capitals.', { do: 'free-name', name: 'Bea' }],
+  ]
+  return [
+    passes('order', 'Ana’s desktop lists Bea’s key.', order, { purpose: OPERATOR_ORDER_PURPOSE, body, author: 'ana', person: 'ana' }),
+    refused(
+      'order-tampered',
+      'The key changed after signing.',
+      { ...order, operator_order: { ...body, order: { do: 'list', list: 'handles', subject: keys.cai } } },
+      UNSIGNED,
+    ),
+    refused('order-as-claim', 'The same body signed with the purpose of a claim.', asItStands('operator_order', OPERATOR_CLAIM_PURPOSE, body), UNSIGNED),
+    refused('order-by-stranger', 'An order in Ana’s name, signed by a stranger’s device.', signed({}, byCai), 'wrong-person'),
+    removedCase('order', signOperatorOrder({ ...asked, order: { do: 'read' } }, laptop.seed, laptop.proof)),
+    ...malformed.map(([name, says, wrong]) => refused(name, says, signed({ order: wrong }), 'malformed')),
+    versionCase('order', signed),
+  ]
+}
+
 export function buildInstanceVectors(): InstanceVectors {
   return {
     v: 1,
@@ -245,5 +308,7 @@ export function buildInstanceVectors(): InstanceVectors {
     releases: releaseVectors(),
     inbox_reads: inboxReadVectors(),
     inbox_deletes: inboxDeleteVectors(),
+    operator_claims: operatorClaimVectors(),
+    operator_orders: operatorOrderVectors(),
   }
 }

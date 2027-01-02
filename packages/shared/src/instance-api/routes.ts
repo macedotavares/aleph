@@ -25,6 +25,9 @@ import {
   invitationAnswer,
   instanceInfo,
   nodeReleaseListAnswer,
+  operatorAnswer,
+  operatorClaimRequest,
+  operatorOrderRequest,
   publicKey,
   releaseAnswer,
   removalAnswer,
@@ -90,20 +93,29 @@ const EARLY = 'ahead-of-clock' satisfies InstanceErrorCode
 /** The refusal of a request past a limit the instance sets for one key. */
 const OVER_QUOTA = 'over-quota' satisfies InstanceErrorCode
 
+/** The refusal of a signed document of a later version than this one. */
+const LATER_VERSION = 'unknown-version' satisfies InstanceErrorCode
+
+/** The refusal of a document made for another instance. */
+const ELSEWHERE = 'wrong-domain' satisfies InstanceErrorCode
+
 /** N1's four refusals of a device's signature, in its order. */
 const SIGNED = ['bad-statement', 'wrong-device', 'bad-signature', 'removed'] as const satisfies readonly InstanceErrorCode[]
 /** What a request about an inbox refuses with, beyond its check's own: what it names, its time, and a second sending. */
 const INBOX_REQUEST = [
-  'unknown-version',
+  LATER_VERSION,
   ...SIGNED,
   'wrong-person',
   MISPLACED,
-  'wrong-domain',
+  ELSEWHERE,
   EARLY,
   'expired',
   'not-registered',
   'replayed',
 ] as const satisfies readonly InstanceErrorCode[]
+
+/** What both of the operator's requests refuse with. */
+const OPERATOR_REQUEST = [LATER_VERSION, ...SIGNED, 'wrong-person', ELSEWHERE, EARLY, 'expired'] as const satisfies readonly InstanceErrorCode[]
 
 /** The mark a wait names as `after`: a whole number of at most 16 digits, as text. */
 const mark = z.string().regex(/^(0|[1-9][0-9]{0,15})$/)
@@ -153,10 +165,10 @@ export const INSTANCE_ROUTES = {
     signed: true,
     ok: { status: 200, answer: claimAnswer },
     errors: [
-      'unknown-version',
+      LATER_VERSION,
       ...ACTS_FOR,
       MISPLACED,
-      'wrong-domain',
+      ELSEWHERE,
       EARLY,
       OVER_QUOTA,
       'registration-closed',
@@ -208,7 +220,7 @@ export const INSTANCE_ROUTES = {
     body: signedHandleRelease,
     signed: true,
     ok: { status: 200, answer: releaseAnswer },
-    errors: ['unknown-version', 'bad-statement', 'wrong-device', 'bad-signature', 'removed', 'wrong-author', MISPLACED, 'wrong-domain', EARLY, 'stale'],
+    errors: [LATER_VERSION, 'bad-statement', 'wrong-device', 'bad-signature', 'removed', 'wrong-author', MISPLACED, ELSEWHERE, EARLY, 'stale'],
   },
   writeBlocks: {
     method: 'POST',
@@ -217,7 +229,7 @@ export const INSTANCE_ROUTES = {
     body: writeBlocksBody,
     signed: true,
     ok: { status: 200, answer: writeBlocksAnswer },
-    errors: ['unknown-version', ...ACTS_FOR, EARLY, 'not-registered', OVER_QUOTA, 'taken-down', 'stale', 'conflict'],
+    errors: [LATER_VERSION, ...ACTS_FOR, EARLY, 'not-registered', OVER_QUOTA, 'taken-down', 'stale', 'conflict'],
   },
   readBlock: {
     method: 'GET',
@@ -310,6 +322,24 @@ export const INSTANCE_ROUTES = {
     signed: true,
     ok: { status: 200, answer: inboxDeleteAnswer },
     errors: INBOX_REQUEST,
+  },
+  claimInstance: {
+    method: 'POST',
+    path: '/v1/operator/claim',
+    summary: 'Makes the person who signed it the operator, with the code the instance printed.',
+    body: operatorClaimRequest,
+    signed: true,
+    ok: { status: 200, answer: operatorAnswer },
+    errors: [...OPERATOR_REQUEST, 'wrong-code'],
+  },
+  orderInstance: {
+    method: 'POST',
+    path: '/v1/operator/orders',
+    summary: 'Does one order of the operator, and answers the rules and lists as they then stand.',
+    body: operatorOrderRequest,
+    signed: true,
+    ok: { status: 200, answer: operatorAnswer },
+    errors: [...OPERATOR_REQUEST, 'not-operator', 'replayed', 'conflict'],
   },
 } as const satisfies Record<string, RouteSpec>
 

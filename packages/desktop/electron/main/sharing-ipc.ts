@@ -73,7 +73,7 @@ interface Caller {
 
 export interface SharingStart {
   /** Where the people this person met are kept, their instance and how it is asked (`SharingDeps.people`). */
-  people: { dir: string; home: () => string; held: () => boolean; fetch: typeof fetch }
+  people: { dir: string; home: () => string; held: () => boolean; hold: (domain: string) => void; fetch: typeof fetch }
   /** `app.getName()`: the channel the run belongs to. */
   appName: string
   env: Readonly<Record<string, string | undefined>>

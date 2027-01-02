@@ -2458,6 +2458,24 @@
   text-wrap: balance;
 }
 
+/* Settings › Instance (docs/plans/operator.md): a key's field with its button
+   beside it, and a limit's field, wide enough for nine digits. */
+.instance-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.instance-add .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.instance-limit {
+  width: 12ch;
+  text-align: right;
+}
+
 /* Settings › Identity and its dialogs (docs/plans/n1-identity.md, 4.6): built
    from the layout's rows and ConfirmDialog, on the existing tokens. */
 

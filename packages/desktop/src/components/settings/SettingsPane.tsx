@@ -22,6 +22,8 @@ import { useSectionSwitch, type SectionReads } from '../../hooks/useSectionSwitc
 import { identityAvailable } from '../../hooks/useIdentity.js'
 import { IdentitySection } from './IdentitySection.js'
 import { SharingSection } from './SharingSection.js'
+import { InstanceSection } from './InstanceSection.js'
+import { usePublishedView } from '../../hooks/usePublished.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -73,6 +75,8 @@ const SECTIONS: readonly [Section, ...Section[]] = [
   { id: 'identity', label: 'Identity', icon: (on) => <Icon name="key" size={16} filled={on} /> },
   // Shown where identity is, as sharing is (docs/plans/shared-node.md, step 9).
   { id: 'sharing', label: 'Sharing', icon: (on) => <Icon name="person" size={16} filled={on} /> },
+  // Shown only where this person looks after an instance (docs/plans/operator.md).
+  { id: 'instance', label: 'Instance', icon: (on) => <Icon name="server" size={16} filled={on} /> },
   { id: 'about', label: 'About', icon: (on) => <Icon name="info" size={16} filled={on} /> },
 ]
 
@@ -119,6 +123,8 @@ function SectionPage({ section, read, draft, onClose }: { section: SectionId; re
       return <IdentitySection onClose={onClose} />
     case 'sharing':
       return <SharingSection />
+    case 'instance':
+      return <InstanceSection />
     case 'about':
       return <AboutSection />
     case 'previews':
@@ -131,7 +137,8 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
   // Whether identity is on is known from the window's start, with no call; Identity's page reads the view at the
   // switch (`useSectionSwitch`'s READS), so it draws whole.
   const identityOn = identityAvailable()
-  const sections = identityOn ? SECTIONS : SECTIONS.filter((s) => s.id !== 'identity' && s.id !== 'sharing')
+  const operator = usePublishedView().operates.length > 0
+  const sections = SECTIONS.filter((s) => (s.id === 'instance' ? operator : identityOn || (s.id !== 'identity' && s.id !== 'sharing')))
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
 

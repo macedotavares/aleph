@@ -15,6 +15,8 @@ import {
   RELEASE_PURPOSE,
   type InboxInvitation,
   type InstanceErrorCode,
+  type OperatorClaimRequest,
+  type OperatorOrderRequest,
   type SignedHandleClaim,
   type SignedHandleRelease,
 } from '@aleph/shared'
@@ -23,8 +25,21 @@ import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { makeRequestHandler } from './http/adapter.js'
 import type { Handlers } from './routers/index.js'
-import { addressOf, blockOf, cardOf, claimOf, deleteOf, forcedBlockOf, invitationOf, nodeReleaseOf, readOf, tombstoneOf } from './test-support/documents.js'
-import { AT, day, DOMAIN, MINUTE, startTestInstance } from './test-support/instance.js'
+import {
+  addressOf,
+  blockOf,
+  cardOf,
+  claimOf,
+  deleteOf,
+  forcedBlockOf,
+  invitationOf,
+  nodeReleaseOf,
+  operatorClaimOf,
+  orderOf,
+  readOf,
+  tombstoneOf,
+} from './test-support/documents.js'
+import { AT, day, DOMAIN, MINUTE, startTestInstance, type Orders } from './test-support/instance.js'
 import {
   ana,
   anaDesktop,
@@ -99,6 +114,10 @@ interface ContractCase extends Request {
   code?: InstanceErrorCode
   /** Variables of the instance, for a case that needs a limit of its own. */
   env?: Record<string, string>
+  /** The body, for one signed with the code the instance printed. */
+  coded?: (code: string) => unknown
+  /** What its operator ordered before. */
+  orders?: Orders
   /** Brings a new instance to where the request is answered so. */
   prepare?: Step
   /** The operator's order given after `prepare`, on an instance whose database is a file. */
@@ -107,7 +126,8 @@ interface ContractCase extends Request {
   raw?: { method?: string; type?: string; body?: string }
 }
 
-type Step = (client: InstanceClient) => Promise<void>
+type TestInstance = Awaited<ReturnType<typeof startTestInstance>>
+type Step = (client: InstanceClient, instance: TestInstance) => Promise<void>
 
 async function done(call: Promise<{ ok: boolean; code?: string }>): Promise<void> {
   const result = await call
@@ -116,8 +136,8 @@ async function done(call: Promise<{ ok: boolean; code?: string }>): Promise<void
 
 const after =
   (...steps: Step[]): Step =>
-  async (client) => {
-    for (const step of steps) await step(client)
+  async (client, instance) => {
+    for (const step of steps) await step(client, instance)
   }
 
 /** Ana's claim of `name`, at the 10th unless said. */
@@ -264,6 +284,30 @@ const releaseReads: ContractCase[] = [
   ...blockReads.filter((one) => one.code !== undefined),
 ]
 
+/** Ana claims the instance with the code it printed. */
+const claimInstance: Step = (client, instance) => done(client.claimInstance({ body: operatorClaimOf(instance.code()) }))
+
+/**
+ * What both of the operator's requests are judged by alike. `asked` signs a new one each time, from the code the
+ * instance printed, and `prepare` brings an instance to where it takes one.
+ */
+function operatorCases(asked: (code: string, how?: Asking) => OperatorClaimRequest | OperatorOrderRequest, prepare: Step): ContractCase[] {
+  const make = (how: Asking, rest: ContractCase = {}): ContractCase => ({ coded: (code) => asked(code, how), prepare, ...rest })
+  return [
+    make({}),
+    make({ over: { v: 2 } }, { code: 'unknown-version' }),
+    ...(['bad-statement', 'wrong-device', 'bad-signature'] as const).map(
+      (code): ContractCase => ({ code, prepare, coded: (printed) => new Map(badlySigned(asked(printed))).get(code) }),
+    ),
+    make({ by: anaLaptop }, { code: 'removed', prepare: after(claimAs(), prepare, remove(anaLaptop)) }),
+    make({ by: caiLaptop }, { code: 'wrong-person' }),
+    make({ domain: 'other.example' }, { code: 'wrong-domain' }),
+    make({ at: AT + 10 * MINUTE }, { code: 'ahead-of-clock' }),
+    make({ at: AT - 10 * MINUTE }, { code: 'expired' }),
+  ]
+}
+const readRules = orderOf({ do: 'read' })
+
 /** Every route has a case for its success and for each code it lists. */
 const CASES: Record<RouteName, readonly ContractCase[]> = {
   health: [{}],
@@ -286,7 +330,7 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
       code: 'wrong-domain',
     }),
     claim('ana', claimOf('ana', { at: AT + 10 * MINUTE }), { code: 'ahead-of-clock' }),
-    claim('ana', claimAna, { code: 'over-quota', env: { ALEPH_MAX_BYTES_PER_AUTHOR: '1' } }),
+    claim('ana', claimAna, { code: 'over-quota', orders: [{ do: 'set', rule: 'bytes_per_author', value: 1 }] }),
     claim('bea', claimOf('bea', { author: bea, by: beaLaptop }), { code: 'registration-closed' }),
     claim('admin', claimOf('admin'), { code: 'name-reserved' }),
     claim('ana', claimOf('ana', { author: bookshops, by: beaLaptop, grant: beasGrant }), { code: 'name-taken', prepare: claimAs() }),
@@ -330,7 +374,7 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
     writing({ publish: [forcedBlockOf('node', { author: bookshops, by: beaLaptop, grant: strangersGrant })] }, { code: 'bad-grant' }),
     writing({ publish: [blockOf('node', { at: AT + 10 * MINUTE })] }, { code: 'ahead-of-clock' }),
     writing({ publish: [node] }, { code: 'not-registered' }),
-    writing({ publish: [node, row] }, { code: 'over-quota', env: { ALEPH_MAX_BLOCKS_PER_AUTHOR: '1' }, prepare: claimAs() }),
+    writing({ publish: [node, row] }, { code: 'over-quota', orders: [{ do: 'set', rule: 'blocks_per_author', value: 1 }], prepare: claimAs() }),
     writing({ publish: [blockOf('node', { at: day(11) })] }, { code: 'stale', prepare: after(claimAs(), publish(node)) }),
     writing({ publish: [blockOf('node', { content: 'Another list' })] }, { code: 'conflict', prepare: after(claimAs(), publish(node)) }),
     writing({ publish: [blockOf('node', { at: day(14) })] }, { code: 'taken-down', prepare: after(claimAs(), publish(node)), order: down }),
@@ -366,12 +410,12 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
       code: 'removed',
       params: addressOf(invitationOf({ to: bea, by: anaLaptop })),
       body: invitationOf({ to: bea, by: anaLaptop }),
-      env: { ALEPH_REGISTRATION: 'open' },
+      orders: [{ do: 'set', rule: 'handles', value: 'open' }],
       prepare: after(claimAs(), claimBea, remove(anaLaptop)),
     },
     { code: 'wrong-person', params: addressOf(asCai), body: asCai, prepare: claimAs() },
     inviting(invitationOf({ at: AT + 10 * MINUTE }), { code: 'ahead-of-clock' }),
-    inviting(invitation, { code: 'barred', env: { ALEPH_BARRED_KEYS: bea.key } }),
+    inviting(invitation, { code: 'barred', orders: [{ do: 'list', list: 'barred', subject: bea.key }] }),
     inviting(invitation, { code: 'not-registered', prepare: after() }),
     inviting(invitationOf({ at: day(11) }), { code: 'stale', prepare: after(claimAs(), invite()) }),
     inviting(invitationOf({ title: 'Another list' }), { code: 'conflict', prepare: after(claimAs(), invite()) }),
@@ -396,6 +440,13 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
     (how) => deleteOf(invitation, how),
     (body) => (client) => done(client.deleteInvitation({ params: invited, body })),
   ),
+  claimInstance: [...operatorCases((code, how) => operatorClaimOf(code, how), after()), { code: 'wrong-code', body: operatorClaimOf('0'.repeat(32)) }],
+  orderInstance: [
+    ...operatorCases((_code, how) => orderOf({ do: 'read' }, how), claimInstance),
+    { code: 'not-operator', body: orderOf({ do: 'read' }, { person: cai, by: caiLaptop }), prepare: claimInstance },
+    { code: 'replayed', body: readRules, prepare: after(claimInstance, (client) => done(client.orderInstance({ body: readRules }))) },
+    { code: 'conflict', body: orderOf({ do: 'free-name', name: 'ana' }), prepare: after(claimInstance, claimAs(), publish(node)) },
+  ],
 }
 
 /** The address of a route as the document writes it, with each name and query member filled in. */
@@ -430,11 +481,12 @@ async function throughClient(origin: string, name: RouteName, request: Request, 
 }
 
 /** One case, on an instance of its own. */
-async function run(name: RouteName, { code, env, prepare, order, raw, ...request }: ContractCase): Promise<void> {
-  const instance = await startTestInstance(env, { onDisk: order !== undefined })
+async function run(name: RouteName, { code, env, orders, prepare, order, raw, coded, ...unsigned }: ContractCase): Promise<void> {
+  const instance = await startTestInstance(env, orders, { onDisk: order !== undefined })
   try {
-    await prepare?.(instance.client)
+    await prepare?.(instance.client, instance)
     if (order !== undefined) instance.order(...order)
+    const request = coded === undefined ? unsigned : { ...unsigned, body: coded(instance.code()) }
     const { path, method, operation } = operationOf(name)
     const url = urlOf(instance.origin, path, request)
     const body = raw?.body ?? (request.body === undefined ? undefined : JSON.stringify(request.body))
@@ -532,7 +584,7 @@ describe('what the cases cover', () => {
 /** A signed document whose signature was changed, and the read that shows nothing of it was stored. */
 interface Tampering {
   prepare: Step
-  send: (client: InstanceClient) => Promise<{ ok: boolean; code?: string }>
+  send: (client: InstanceClient, instance: TestInstance) => Promise<{ ok: boolean; code?: string }>
   read: (client: InstanceClient) => Promise<unknown>
 }
 
@@ -612,6 +664,20 @@ const TAMPERED: Record<string, Tampering[]> = {
       read: readAnasInbox,
     },
   ],
+  claimInstance: [
+    {
+      prepare: after(),
+      send: (client, instance) => client.claimInstance({ body: tampered(operatorClaimOf(instance.code())) }),
+      read: (client) => client.orderInstance({ body: orderOf({ do: 'read' }) }),
+    },
+  ],
+  orderInstance: [
+    {
+      prepare: claimInstance,
+      send: (client) => client.orderInstance({ body: tampered(orderOf({ do: 'set', rule: 'handles', value: 'open' })) }),
+      read: (client) => client.orderInstance({ body: orderOf({ do: 'read' }) }),
+    },
+  ],
 }
 
 describe('a request with a signature that was changed', () => {
@@ -627,9 +693,9 @@ describe('a request with a signature that was changed', () => {
   it.each(each)('is refused by $label and stores nothing', async ({ prepare, send, read }) => {
     const instance = await startTestInstance()
     try {
-      await prepare(instance.client)
+      await prepare(instance.client, instance)
       const before = await read(instance.client)
-      const refused = await send(instance.client)
+      const refused = await send(instance.client, instance)
       expect([refused.ok, ['bad-signature', 'bad-statement'].includes(refused.code ?? '')]).toEqual([false, true])
       expect(await read(instance.client)).toEqual(before)
     } finally {

@@ -19,6 +19,7 @@ import { addressOf, claimNames, deleteOf, invitationOf, newInstance, readOf } fr
 import { AT, day, MINUTE, stamp } from '../test-support/instance.js'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop, removalOf, VOUCHED, type Device, type Party } from '../test-support/parties.js'
 import { documentIn } from './documents.js'
+import { applyHere } from './operator.js'
 import type { ServiceResult } from './result.js'
 
 let instance = newInstance()
@@ -239,6 +240,7 @@ describe('a barred key', () => {
     const fromCai = invitationOf({ by: caiLaptop })
     for (const invitation of [fromBea, fromCai]) expect(leave(invitation, AT, before)).toEqual(answered('stored'))
 
+    applyHere(store, { do: 'list', list: 'barred', subject: bea.key }, AT)
     const barring = newInstance({}, store, { barredKeys: [bea.key] })
     expect(anasInbox(barring)).toEqual([fromCai])
     expect(leave(invitationOf({ at: day(13) }), AT, barring)).toEqual(refused('barred'))
@@ -503,7 +505,7 @@ describe('an invitation its person deleted', () => {
     claimNames(on)
     expect(leave(held, AT, on)).toEqual(answered('stored'))
     expect(on.inbox.delete(addressOf(held), deleteOf(held), AT)).toEqual(answered('deleted'))
-    newInstance({}, store, { barredKeys: [bea.key] })
+    applyHere(store, { do: 'list', list: 'barred', subject: bea.key }, AT)
     expect(store.invitationAt(ana.key, bea.key, held.invitation.room)).toBeUndefined()
   })
 })

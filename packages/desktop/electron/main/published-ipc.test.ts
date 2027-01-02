@@ -28,6 +28,8 @@ const CHOICE = { changed: 'publish-mine', elsewhere: 'leave' }
 const ARGUMENTS: Record<string, unknown[]> = {
   'published:look': ['https://Pub.alephweb.org/@ana'],
   'published:claim': ['pub.alephweb.org', 'ana'],
+  'published:operator-claim': ['example.org', 'ab'.repeat(16)],
+  'published:operator-order': ['example.org', { do: 'list', list: 'handles', subject: DEVICE }],
   'published:plan': [LIST],
   'published:send': [LIST],
   'published:unpublish-plan': [LIST],
@@ -44,6 +46,8 @@ const MALFORMED: Record<string, unknown[][]> = {
   'published:state': [['x']],
   'published:look': [[], [7], ['a'.repeat(3000)]],
   'published:claim': [['https://pub.alephweb.org', 'ana'], ['pub.alephweb.org', 'An'], ['pub.alephweb.org']],
+  'published:operator-claim': [['example.org'], ['example.org', 'ab'], [7, 'ab'.repeat(16)]],
+  'published:operator-order': [['example.org'], ['example.org', { do: 'sell' }], ['https://example.org', { do: 'read' }]],
   'published:plan': [[], ['..'], ['a b'], [7]],
   'published:send': [['.'], [null], [LIST, 'quietly']],
   'published:unpublish-plan': [['']],

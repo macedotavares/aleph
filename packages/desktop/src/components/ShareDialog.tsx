@@ -118,7 +118,7 @@ function PeoplePart({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
       )}
       {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} onDone={share.shareAll} />}
       <SharePeople share={share} nodeId={nodeId} />
-      <ShareInside inside={share.inside} disabled={share.addDisabled} />
+      <ShareInside inside={share.inside} disabled={share.addDisabled} canCopy={share.canCopy && !share.sharing} copy={share.copyInside} />
     </>
   )
 }

@@ -24,7 +24,7 @@ vi.mock('./audit.js', async (importOriginal) => ({
 
 import { setAppPage } from './app-page'
 import { DEV_NAME, RELEASE_NAME, SERVER_NAME } from './channel'
-import { deviceLabel, IDENTITY_CHANGED_CHANNEL, IDENTITY_TICK_MS, startIdentity, stopIdentity, type IdentityStart } from './identity-ipc'
+import { deviceLabel, IDENTITY_CHANGED_CHANNEL, IDENTITY_TICK_MS, identityService, startIdentity, stopIdentity, type IdentityStart } from './identity-ipc'
 import { FakeSafeStorage } from './identity/test-support'
 
 const PAGE = 'file:///Applications/Aleph.app/Contents/Resources/app.asar/out/renderer/index.html'
@@ -299,6 +299,23 @@ describe('the tick', () => {
     expect(r.send).toHaveBeenCalledTimes(1)
   })
 
+  it('tells the sharing service what the page reads first, which the tick then finds no change in', async () => {
+    const r = rig(SERVER_NAME)
+    const changed = vi.fn()
+    r.start({ changed })
+    await call('identity:create', null)
+    await call('identity:state')
+    changed.mockClear()
+    await call('identity:state')
+    expect(changed).not.toHaveBeenCalled()
+    // A change that came by no channel, as one from the folder does.
+    const service = await identityService()
+    await service?.setName('Ana Lima')
+    expect(changed).not.toHaveBeenCalled()
+    await call('identity:state')
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+
   it('tells the sharing service when a call changes what this computer can sign, and when a tick finds the view changed', async () => {
     const r = rig(SERVER_NAME, { ALEPH_KEY_STORE: 'passphrase' })
     const changed = vi.fn()
@@ -311,6 +328,8 @@ describe('the tick', () => {
     const later = vi.fn()
     r.start({ changed: later })
     await call('identity:state')
+    // The first view of a run is told too: nobody heard of it before.
+    later.mockClear()
     expect(await call('identity:unlock', 'not-the-passphrase-at-all')).toEqual({ ok: false, reason: 'wrong-passphrase' })
     expect(later).not.toHaveBeenCalled()
     expect(await call('identity:unlock', PASSPHRASE)).toEqual({ ok: true })

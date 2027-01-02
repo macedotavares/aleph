@@ -22,6 +22,7 @@ describe('usePublishedView', () => {
       takenDown: [],
       left: 0,
       progress: null,
+      operates: [],
     }
     vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {} })
     const hook = renderHook(() => usePublishedView())
@@ -32,7 +33,17 @@ describe('usePublishedView', () => {
 
 describe('usePublishedState', () => {
   it('answers none, in step or changed, and renders again only when its own answer moves', async () => {
-    let view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }
+    let view: PublishedView = {
+      on: true,
+      defaultInstance: 'instance.test',
+      accounts: [],
+      name: null,
+      changed: [],
+      takenDown: [],
+      left: 0,
+      progress: null,
+      operates: [],
+    }
     vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {} })
     let renders = 0
     const unmarked = renderHook(() => usePublishedState('a', undefined))

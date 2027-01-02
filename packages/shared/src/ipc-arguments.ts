@@ -12,6 +12,7 @@
 // http or https, a past version's id is a full git commit id.
 
 import { DOMAIN, HANDLE_NAME } from './instance-format.js'
+import { OPERATOR_CODE, operatorOrderProblems } from './operator-format.js'
 import { isPublishedId } from './published-format.js'
 
 /** The workspace folder holding attachments (`ASSETS_DIR` in the desktop's `services/assets.ts`). */
@@ -253,6 +254,9 @@ const APP_CHANNELS: Record<string, Check> = {
   'published:state': noArguments,
   'published:look': ([address]) => publishedAddress(address),
   'published:claim': ([domain, handle]) => publishedDomainName(domain) ?? publishedHandle(handle),
+  'published:operator-claim': ([address, code]) =>
+    publishedAddress(address) ?? (isText(code) && OPERATOR_CODE.test(code) ? null : 'That is not an instance’s code'),
+  'published:operator-order': ([domain, order]) => publishedDomainName(domain) ?? operatorOrderProblems(order)[0] ?? null,
   'published:plan': ([id]) => publishedId(id),
   'published:send': ([id, quiet]) => publishedId(id) ?? (quiet === undefined || typeof quiet === 'boolean' ? null : 'Whether to publish quietly is yes or no'),
   'published:unpublish-plan': ([id]) => publishedId(id),

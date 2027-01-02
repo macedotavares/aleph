@@ -105,7 +105,7 @@ function animationEnds(el: Element): void {
 
 /** The publishing view the main process answers, with the nodes changed since they were published. */
 async function viewWith(changed: string[], takenDown: string[] = []): Promise<void> {
-  const view: PublishedView = { on: true, defaultInstance: DOMAIN, accounts: [], name: null, changed, takenDown, left: 0, progress: null }
+  const view: PublishedView = { on: true, defaultInstance: DOMAIN, accounts: [], name: null, changed, takenDown, left: 0, progress: null, operates: [] }
   vi.stubGlobal('aleph', { publishedState: () => Promise.resolve(view), onPublishedChanged: () => () => {}, onSharingChanged: () => () => {} })
   await act(() => refreshPublished())
 }
