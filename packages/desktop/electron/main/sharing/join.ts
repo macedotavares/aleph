@@ -61,21 +61,19 @@ import { existsSync } from 'node:fs'
 import type { Database } from 'better-sqlite3'
 import { join } from 'node:path'
 import { checkJoinAnswer } from '@aleph/identity'
-import {
-  PRIVATE_NODE_LABEL,
-  type JoinAnswer,
-  type JoinRequest,
-  type MemberGrant,
-  type MemberLeave,
-  type MemberRemoval,
-  type PublicKeyHex,
-  type RoomControl,
-  type RoomOpen,
-  type SharedJoin,
-  type SignedProfile,
+import type {
+  JoinAnswer,
+  JoinRequest,
+  MemberGrant,
+  MemberLeave,
+  MemberRemoval,
+  PublicKeyHex,
+  RoomControl,
+  RoomOpen,
+  SharedJoin,
+  SignedProfile,
 } from '@aleph/shared'
 import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
-import { updateBlock } from '../services/block-edits.js'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { runSteps } from '../services/write-line.js'
@@ -85,10 +83,9 @@ import { INVITATION_MS } from './node-duties.js'
 import { isEnded } from './manifest.js'
 import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
 import type { LiveNode } from './node.js'
-import { labelsOf, nextTask, recordWritten } from './projection.js'
+import { labelInner, nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, NOTHING_HEARD, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode, isStub, makeRows, makeRowsSteps, settleRows } from './rows.js'
-import type { SharedDocument } from './shared-document.js'
 import { putTrashBack } from './trash-waiting.js'
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
@@ -462,29 +459,6 @@ async function makeInSlices(node: LiveNode, ctx: Ctx, line: WriteLinePort, wrap:
     node.landRefused = true
     host.note('join', 'rows')
     return null
-  }
-}
-
-/** How a mention reads in a row's text when the index held no block of its id as the row was written. */
-const UNHELD_MENTION = `][${PRIVATE_NODE_LABEL}]]`
-
-/**
- * The mentions of the node's own rows in the rows just `made`, labelled now that every row is in the index (#2459): a
- * join writes the rows in order, so a row linking to one under it was written while that one wasn't there, and read
- * "private node". Only a row whose text holds that label is read from the document again, and written where it reads
- * otherwise now, at the time its record says it was last edited, as it was made: a join whose rows link to nothing
- * inside the node pays a scan of each text, and a mention of a node the index doesn't hold reads as it did. `made`
- * takes each text the index holds now. A pause after each row written, as the rows' own steps give one.
- */
-function* labelInner(ctx: Ctx, document: SharedDocument, made: Map<string, string>): Generator<number, void, void> {
-  const labelOf = labelsOf(ctx.db)
-  for (const [id, text] of made) {
-    if (!text.includes(UNHELD_MENTION)) continue
-    const now = document.rowContent(id, labelOf)
-    if (now === null || now === text) continue
-    const updated = document.facts(id)?.updated ?? 0
-    made.set(id, updateBlock(ctx, id, now, null, { labels: 'keep', ...(updated === 0 ? {} : { at: updated }) }).content)
-    yield made.size
   }
 }
 
