@@ -167,6 +167,25 @@ const audiencesOf = (docs: readonly RoomControl[]): NodeAudienceDoc[] =>
 export const joinStands = (docs: readonly RoomControl[], join: LinkJoin, hasLink: HasLink): boolean =>
   validJoin(openingsOf(audiencesOf(docs)).openings, join, hasLink) !== null
 
+/** A stay a join by the link gave: its number, and the number of the first audience after it that didn't keep its person, null while each one did. */
+export interface JoinStay {
+  number: number
+  dropped: number | null
+}
+
+/** The stays the joins of `person` gave, read from `docs`, documents that passed their check. What a removal, a leave or a grant says of them since is the caller's to weigh. */
+export function joinStays(docs: readonly RoomControl[], person: PublicKeyHex, hasLink: HasLink): JoinStay[] {
+  const { openings } = openingsOf(audiencesOf(docs))
+  const stays = new Map<number, JoinStay>()
+  for (const doc of docs) {
+    const valid = isJoin(doc) && doc.join.person === person ? validJoin(openings, doc, hasLink) : null
+    if (valid === null) continue
+    const left = openings.find((opening) => opening.doc.turn > valid.turn && !opening.doc.keeps.includes(person))
+    stays.set(valid.number, { number: valid.number, dropped: left?.doc.seq ?? null })
+  }
+  return [...stays.values()]
+}
+
 /** What the documents of a room's log say before any is weighed. */
 interface Log {
   takings: Map<PublicKeyHex, Taking>

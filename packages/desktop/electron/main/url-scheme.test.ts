@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { format } from 'node:util'
-import { formatInviteLink } from '@aleph/shared'
+import { alephLinkTo, formatInviteLink, formatLinkPart } from '@aleph/shared'
 
 // The links the OS hands the app (./url-scheme.ts): a node's link opens the
 // node, and an invitation to a shared node goes to the front window where
@@ -12,6 +12,11 @@ import { openPastedInvitation, openUrl, takeOpenUrl, urlInArgv, type PastedLinkH
 
 const BLOCK = '019b5a10-0000-7000-8000-00000000b001'
 const INVITATION = formatInviteLink({ relay: 'wss://relay.example/v1/relay', node: 'ab'.repeat(32), invite: 'cd'.repeat(16), secret: 'ef'.repeat(32) })
+
+/** The address a private link's page gives Aleph, its part invented. */
+const PRIVATE = alephLinkTo(
+  `https://aleph.example/@ana/${BLOCK}#${formatLinkPart({ secret: new Uint8Array(32).fill(7), fingerprint: new Uint8Array(16).fill(8) })}`,
+)
 
 let lines: string[] = []
 
@@ -128,6 +133,20 @@ describe('a link from the OS', () => {
     openUrl(INVITATION, made)
     expect(sent).toEqual([['sharing:join-link', INVITATION]])
     expect(revealed).toHaveLength(1)
+  })
+
+  it('a node’s private link goes the way an invitation does, from its page and from quick capture, and is logged nowhere', () => {
+    const { made, sent } = host()
+    openUrl(PRIVATE, made)
+    const pasted = pasteHost()
+    expect(openPastedInvitation(PRIVATE, pasted.made)).toBe(true)
+    for (const heard of [sent, pasted.sent]) expect(heard).toEqual([['sharing:join-link', PRIVATE]])
+    openUrl(PRIVATE, host({ window: 'loading' }).made)
+    expect(takeOpenUrl()).toBe(PRIVATE)
+    openUrl(PRIVATE, host({ joins: false }).made)
+    openUrl(PRIVATE.slice(0, -1), host({ window: 'none' }).made)
+    expect(takeOpenUrl()).toBeNull()
+    expect(lines).toEqual([])
   })
 
   it('an invitation is dropped where sharing is off, and a node’s link still opens', () => {

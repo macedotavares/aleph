@@ -71,7 +71,8 @@ export class Inbox {
   readonly reader: InboxReader
   readonly sender: InboxSender
   private readonly deletes: InboxDeletes
-  private readonly arrivals = new Arrivals()
+  /** Who waits for a node on its way here, by an invitation or by its link (`link-arrive.ts`). */
+  readonly arrivals = new Arrivals()
 
   constructor(private readonly host: InboxHost) {
     const { actor, people, dir, folder, devices, home, held, hold, fetch, clock, wait, note } = host

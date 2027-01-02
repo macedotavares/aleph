@@ -525,6 +525,10 @@ turn, the earlier `joined_at` is shown as `since`, which decides nothing else.
   afterwards, because its person would otherwise lose the node with an old computer and couldn't
   sign again after a reset. The check of a document on its own still refuses it (`removed`), which
   is what a relay goes by when it is asked to store one.
+- **Opening a link in Aleph.** The room is judged by the link's fingerprint first. Then come the
+  signatures, the owner and the node the address names, and last the answer's `turn` and `seq`,
+  which Aleph keeps for each room and never goes below. The join is made once, kept until the
+  relay answers it, and sent again after a restart. The link itself is kept nowhere.
 
 ## A record
 
@@ -1078,7 +1082,10 @@ another member, which is how they hear that a relay lost the end of a sharing. I
 statement its person signed, each connected member's device that follows the room and has no
 wrap of the current epoch's key, and every follower hears it, so that a device that holds the
 key wraps it for them (D26). The relay sends it when a device follows and when a control
-document is added.
+document is added. A member's Aleph makes that wrap for someone whom the owner gave the key:
+by a wrap for their person key, or by a link answer of that epoch for the link that signed a
+join of theirs. So someone who came by the link reads the node on their other computers too
+while the owner's are off.
 
 **`caught-up`** is `{ "type": "caught-up", "room": "…", "control": { "n": 9, "mark": "…" }, "record": { "n": 41, "mark": "…" } }`,
 where `control` and `record` are the last of each that the room holds (`n` 0 and `mark` null for none). The relay sends it once for each

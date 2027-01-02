@@ -1,7 +1,7 @@
 import { ROOM_OPEN_PURPOSE, type LinkJoin, type PublicKeyHex, type RoomControl, type RoomOpen, type Roster } from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
 import { joinHasLink } from './node-link.js'
-import { joinStands, rosterFrom } from './roster-value.js'
+import { joinStands, joinStays, rosterFrom, type JoinStay } from './roster-value.js'
 import { digestOf, isRecord } from './shapes.js'
 import { checkControl, type Known } from './shared-node.js'
 
@@ -9,6 +9,9 @@ import { checkControl, type Known } from './shared-node.js'
 
 /** Whether `join` is valid by the audiences among `docs`, documents that passed their check: whether it gives its person a stay, which may have ended. */
 export const joinIsValid = (docs: readonly RoomControl[], join: LinkJoin): boolean => joinStands(docs, join, joinHasLink)
+
+/** The stays the joins of `person` by the link gave, from the documents among `docs` (`joinStays`), which passed their check. */
+export const staysByLink = (docs: readonly RoomControl[], person: PublicKeyHex): JoinStay[] => joinStays(docs, person, joinHasLink)
 
 /** Whether the roster reads `doc`, which it does once its check passes. */
 function counts(doc: unknown, room: PublicKeyHex, known: Known): doc is RoomControl {

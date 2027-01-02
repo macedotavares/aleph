@@ -325,6 +325,8 @@ describe('the sharing channels', () => {
       { do: 'link', node: NODE, to: 'people', keep: [KEY], reset: true },
       { do: 'copy-link', node: NODE },
       { do: 'release', node: NODE },
+      { do: 'open-link', link: 'https://notes.example/@ana' },
+      { do: 'open-link', link: 'https://notes.example/@ana', here: true },
       { do: 'leave', node: NODE },
       { do: 'stop', node: NODE },
       { do: 'stop', node: NODE, trash: true },
@@ -347,6 +349,9 @@ describe('the sharing channels', () => {
       { do: 'link', node: '../../etc', to: 'link-view', keep: [] },
       { do: 'copy-link' },
       { do: 'release' },
+      { do: 'open-link' },
+      { do: 'open-link', link: 'a'.repeat(2049) },
+      { do: 'open-link', link: 'https://notes.example/@ana', here: 'yes' },
       { do: 'leave' },
       { do: 'stop', node: '../../etc' },
       { do: 'stop', node: NODE, trash: 'yes' },
@@ -371,6 +376,7 @@ describe('the sharing channels', () => {
   it('a refusal never quotes what was sent, since a link is a secret', () => {
     const link = `aleph://join?s=${'ef'.repeat(32)}&${'x'.repeat(2048)}`
     expect(refused('sharing:join', link)).not.toContain('efef')
+    expect(refused('sharing:network', { do: 'open-link', link })).not.toContain('efef')
     expect(refused('sharing:share', 'ef'.repeat(32))).not.toContain('efef')
     expect(refused('sharing:cancel-invite', NODE, 'ef'.repeat(40))).not.toContain('efef')
   })

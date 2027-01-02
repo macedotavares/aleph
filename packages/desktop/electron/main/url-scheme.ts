@@ -16,10 +16,17 @@
 // offers to join, and it is a secret: nothing here logs a link. Where sharing
 // is off the link is dropped. The same link pasted in quick capture, which
 // draws no Join window, takes this path too (`openPastedInvitation`, #2414).
+//
+// aleph://link?to=… is a node's private link (packages/shared/src/node-link.ts;
+// docs/plans/network-2-links.md, 2b), which its page opens. It is as much a
+// secret, and takes the same way.
 
 import { app, type BrowserWindow } from 'electron'
 import { isReleaseName } from './channel.js'
-import { parseBlockUrl, parseInviteLink, URL_SCHEME } from '@aleph/shared'
+import { parseBlockUrl, parseInviteLink, parsePrivateLink, URL_SCHEME } from '@aleph/shared'
+
+/** Whether `url` leads to a shared node: an invitation, or a node's private link. */
+const leadsToShared = (url: string): boolean => parseInviteLink(url) !== null || parsePrivateLink(url) !== null
 
 let pending: string | null = null
 
@@ -60,7 +67,7 @@ export function registerUrlScheme(): void {
 /** A link from the OS: given to the front window, or kept until one can take it. */
 export function openUrl<W extends UrlWindow>(url: string, host: UrlSchemeHost<W>): void {
   const blockId = parseBlockUrl(url)
-  if (blockId === null && !(host.joins() && parseInviteLink(url) !== null)) return
+  if (blockId === null && !(host.joins() && leadsToShared(url))) return
   const win = host.frontWindow()
   if (win === undefined || win.webContents.isLoadingMainFrame()) {
     pending = url
@@ -84,10 +91,11 @@ export interface PastedLinkHost<W extends UrlWindow = BrowserWindow> extends Url
 /**
  * An invitation pasted in quick capture: the front window offers to join, as
  * with one from outside, or the link is kept in memory for the window that
- * will. False where nothing takes it: sharing is off, or it is no invitation.
+ * will. A node's private link goes the same way. False where nothing takes it:
+ * sharing is off, or it is neither.
  */
 export function openPastedInvitation<W extends UrlWindow>(url: string, host: PastedLinkHost<W>): boolean {
-  if (!host.joins() || parseInviteLink(url) === null) return false
+  if (!host.joins() || !leadsToShared(url)) return false
   const win = host.frontWindow()
   if (host.opened()) openUrl(url, host)
   else pending = url

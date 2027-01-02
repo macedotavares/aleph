@@ -12,6 +12,7 @@ import { basename, dirname, join } from 'node:path'
 import {
   joinAnswerCard,
   makeJoinRequest,
+  makeLinkJoin,
   makeMemberAccept,
   makeProfile,
   makeMemberLeave,
@@ -144,6 +145,7 @@ export function testActor(
     accept: (input) => Promise.resolve(makeMemberAccept(input, device.seed, device.proof)),
     hello: (input) => Promise.resolve(makeRelayHello(input, device.seed, device.proof)),
     joinRequest: (input) => Promise.resolve(makeJoinRequest(input, device.seed, device.proof)),
+    linkJoin: (input, linkSeed) => Promise.resolve(makeLinkJoin(input, linkSeed, device.seed, device.proof)),
     answerCard: (answer) => Promise.resolve(joinAnswerCard(answer, device.seed)),
     card: () => card,
     setName(as) {

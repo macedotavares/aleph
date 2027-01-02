@@ -254,7 +254,11 @@ export function openPresence(place: { room: PublicKeyHex; device: PublicKeyHex; 
   }
 }
 
-/** Whether `control` is one of `room`'s control documents, as `checkControl` answers it, for a document the relay handed over. */
+/**
+ * Whether `control` is one of `room`'s control documents, as `checkControl` answers it, for a document the relay handed
+ * over. A join by the link counts after the computer that signed it was removed, as the roster counts it (`rosterOf`).
+ */
 export function controlOf(control: unknown, room: PublicKeyHex, removals: readonly DeviceRemoval[]): ReturnType<typeof checkControl> {
-  return checkControl(control, room, { removals })
+  const joins = typeof control === 'object' && control !== null && 'join' in control
+  return checkControl(control, room, { removals: joins ? [] : removals })
 }

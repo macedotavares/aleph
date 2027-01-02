@@ -139,6 +139,8 @@ function resignChoice(value: unknown): string | null {
 // invitation link is a secret, so a refusal never quotes what was sent.
 const SHARING_LINK_LIMIT = 2048
 const SHARING_NAME_LIMIT = 200
+const linkText = (value: unknown, what: string): string | null =>
+  isText(value) && value.length <= SHARING_LINK_LIMIT ? null : `${what} must be text of a sensible length`
 /** A handle with its instance's domain, each at its longest, with room for the spaces around them. */
 const SHARING_HANDLE_LIMIT = 320
 /** The most a window sends at once: a document's update, or a caret's presence. */
@@ -187,6 +189,10 @@ const memberAction = (action: Record<string, unknown>): string | null =>
   sharingKey(action['person'], 'A person') ??
   (action['role'] === 'edit' || action['role'] === 'view' ? null : 'Someone can edit a shared node or view it')
 
+/** A private link to open. What it is refused with never quotes the link, which is a secret. */
+const openLinkAction = ({ link, here }: Record<string, unknown>): string | null =>
+  linkText(link, 'A link') ?? (here === undefined || here === true ? null : 'A link is looked for here, or opened')
+
 /** What the Share window and Network ask (`NetworkAction`): each by its own name, with its own fields. */
 function networkAction(value: unknown): string | null {
   const action = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
@@ -206,6 +212,8 @@ function networkAction(value: unknown): string | null {
       return null
     case 'link':
       return linkAction(action)
+    case 'open-link':
+      return openLinkAction(action)
     default:
       if (OF_A_NODE.has(action['do'])) return sharedNodeId(action['node'])
       return ENDING.has(action['do']) ? endingAction(action) : 'That is nothing the network does'
@@ -283,7 +291,7 @@ const APP_CHANNELS: Record<string, Check> = {
   'sharing:share': ([node]) => sharedNodeId(node),
   'sharing:invite': ([node]) => sharedNodeId(node),
   'sharing:cancel-invite': ([node, invitation]) => sharedNodeId(node) ?? sharingInvitation(invitation),
-  'sharing:join': ([link]) => (isText(link) && link.length <= SHARING_LINK_LIMIT ? null : 'An invitation link must be text of a sensible length'),
+  'sharing:join': ([link]) => linkText(link, 'An invitation link'),
   'sharing:dismiss-join': ([room]) => sharingKey(room, 'A request to join'),
   'sharing:network': ([action]) => networkAction(action),
   'sharing:open': ([node]) => sharedNodeId(node),

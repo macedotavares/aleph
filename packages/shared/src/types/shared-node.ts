@@ -729,15 +729,19 @@ export interface SharedJoin {
    * `waiting` until the owner's Aleph answers. `used`: the owner's Aleph
    * answered that the invitation was used by someone else or cancelled.
    * `ended`: it answered that the invitation's seven days had passed, or
-   * seven days passed with no answer (D33).
+   * seven days passed with no answer (D33). `closed`: the relay lets this
+   * person in by the private link they opened no more.
    */
-  state: 'waiting' | 'used' | 'ended'
+  state: 'waiting' | 'used' | 'ended' | 'closed'
+  /** They asked with the node's private link, which its relay answers by itself: no Aleph of the owner's has to be open. */
+  byLink?: true
   /** The side that has to be updated before the request can reach its owner; absent while nothing says so. */
   apart?: RelayApart
   /**
    * The inviter's name, from the card the owner's answer carries (`JoinAnswer`).
    * Absent while the request waits: the link names nobody, so a leaked link
-   * shows no name to whoever reads it.
+   * shows no name to whoever reads it. For a private link, what the owner is
+   * called on the instance the link names.
    */
   inviter?: string
 }

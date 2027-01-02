@@ -22,15 +22,25 @@
 // theirs either (`inbox-reader.ts`). With the accept goes the person's own
 // card, where they may write and the node holds none of theirs: their
 // instance may have had no card to give the owner.
+//
+// Someone who came by the node's private link took it with their join, which
+// the roster counts as an accept, so they sign none. The owner never named
+// them, and may be away: their card goes into the node from here, once it is
+// open.
 
 import type { PublicKeyHex } from '@aleph/shared'
 import type { LiveNode } from './node.js'
 
-/** This person's own card written into the node they just took, where they may write and it holds none of theirs. */
-function nameSelf(node: LiveNode, role: string): void {
+/** This person's own card written into the node they took, where they may write and it holds none of theirs. Whether it was. */
+function nameSelf(node: LiveNode, role: string): boolean {
   const card = node.host.actor.card()
-  if (card !== null && role === 'edit' && !node.document.members().has(card.profile.author)) node.writeCard(card)
+  if (card === null || role !== 'edit' || node.document.members().has(card.profile.author)) return false
+  node.writeCard(card)
+  return true
 }
+
+/** Whether this person came into the node by its private link. */
+const cameByLink = (node: LiveNode): boolean => node.log.some(({ control }) => 'join' in control && control.join.person === node.host.actor.person)
 
 /** Whether this person owns the node, named `person` in it and hasn't read in the room's log that they accepted. */
 export function waitsFor(node: LiveNode, person: PublicKeyHex): boolean {
@@ -48,6 +58,10 @@ export async function sayAccepted(node: LiveNode): Promise<void> {
     const { state, host } = node
     if (!node.caughtUp || node.place !== 'holds' || state.stage !== 'open' || node.closed) return
     const mine = node.roster()?.members.find((member) => member.person === host.actor.person)
+    if (mine?.accepted === true && cameByLink(node) && nameSelf(node, mine.role)) {
+      node.save()
+      host.pump(node)
+    }
     if (mine === undefined || mine.accepted || state.pending.some((control) => 'accept' in control)) return
     state.pending.push(await host.actor.accept({ room: state.room, grant: mine.seq, at: host.clock() }))
     nameSelf(node, mine.role)

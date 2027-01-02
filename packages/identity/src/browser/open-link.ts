@@ -3,6 +3,7 @@ import {
   roomControlProblems,
   ROOM_OPEN_PURPOSE,
   type KeptLinkAnswer,
+  type KeptLinkCheck,
   type LinkAnswer,
   type LinkPart,
   type LinkReleaseCheck,
@@ -38,10 +39,6 @@ async function isRoomOf({ fingerprint }: LinkPart, room: PublicKeyHex): Promise<
   const digest = await sha256(fromHex(room))
   return toHex(digest.subarray(0, fingerprint.length)) === toHex(fingerprint)
 }
-
-/** Why what an instance keeps for a link is refused: its room is another than the link's, or a document is no such document, isn't signed by the node's key or is for another address. */
-export type KeptLinkRefusal = 'wrong-room' | 'malformed' | 'bad-signature' | 'wrong-address'
-export type KeptLinkCheck = { ok: true; kept: KeptLinkAnswer } | { ok: false; reason: KeptLinkRefusal }
 
 /**
  * Whether `given`, an instance's answer, is what the node of the address `at` has for the link `part` is from. The room

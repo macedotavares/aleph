@@ -6,31 +6,63 @@
 // computers that act apart give the same ids.
 
 import { createHash } from 'node:crypto'
+import { staysByLink } from '@aleph/identity'
 import type { PublicKeyHex, RoomControl } from '@aleph/shared'
 import type { HeardControl } from './node-store.js'
 
-/** A grant or an ending of one person, by the number of the node's key it stands at, and for a grant the number it changes. */
+/** What begins, changes or ends one person's stay, by the number of the node's key it stands at, and for a grant the number it changes. */
 interface Turn {
   seq: number
   ends: boolean
   /** An ending that is a leave of their own. */
   left: boolean
   changes: number | null
+  /** The turn's place among those of one number: the audience that closes a link comes before a join by the one it opens, and a removal or a leave comes after the grant it ends. */
+  rank: 0 | 1 | 2
 }
 
+const begins = (seq: number, changes: number | null): Turn => ({ seq, ends: false, left: false, changes, rank: 1 })
+
 function turnOf(control: RoomControl, me: PublicKeyHex): Turn | null {
-  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true, left: true, changes: null } : null
+  if ('leave' in control) return control.leave.person === me ? { seq: control.leave.grant, ends: true, left: true, changes: null, rank: 2 } : null
   if (!('purpose' in control) || (control.purpose !== 'member-grant' && control.purpose !== 'member-removal')) return null
   if (control.subject !== me) return null
   return control.purpose === 'member-grant'
-    ? { seq: control.seq, ends: false, left: false, changes: control.changes ?? null }
-    : { seq: control.seq, ends: true, left: false, changes: null }
+    ? begins(control.seq, control.changes ?? null)
+    : { seq: control.seq, ends: true, left: false, changes: null, rank: 2 }
 }
 
 /**
- * The number of the grant that began `me`'s stay in the room, the latest one: it names the stay the same way
- * through every change of role, and a person let in again has a higher one. Null for a log that grants them
- * nothing. `holds` says whether a document passes its check; one that doesn't counts for nothing.
+ * `me`'s turns in `controls`, in order. A join by the link begins a stay as a grant does, numbered as the audience it
+ * came by is (`staysByLink`), and the first audience that doesn't keep its person ends it where no grant names them
+ * since. The audiences are read only for someone who joined by the link.
+ */
+function turnsOf(controls: readonly HeardControl[], me: PublicKeyHex, holds: (control: RoomControl) => boolean): Turn[] {
+  const turns: Turn[] = []
+  let joined = false
+  for (const { control } of controls) {
+    joined ||= 'join' in control && control.join.person === me
+    const turn = turnOf(control, me)
+    if (turn !== null && holds(control)) turns.push(turn)
+  }
+  if (joined) {
+    const opens = (control: RoomControl): boolean =>
+      'join' in control ? control.join.person === me : 'purpose' in control && control.purpose === 'node-audience'
+    const docs = controls.map(({ control }) => control).filter((control) => opens(control) && holds(control))
+    for (const { number, dropped } of staysByLink(docs, me)) {
+      // The owner named them since with a grant that changes the join: no audience ends their stay after that.
+      const named = turns.some((turn) => turn.changes === number)
+      turns.push(begins(number, null))
+      if (dropped !== null && !named) turns.push({ seq: dropped, ends: true, left: false, changes: null, rank: 0 })
+    }
+  }
+  return turns.sort((a, b) => a.seq - b.seq || a.rank - b.rank)
+}
+
+/**
+ * The number of the grant that began `me`'s stay in the room, the latest one, or of the audience whose link they
+ * joined by: it names the stay the same way through every change of role, and a person let in again has a higher
+ * one. Null for a log that grants them nothing. `holds` says whether a document passes its check; one that doesn't counts for nothing.
  *
  * The documents are read in the order of their numbers, whatever order the relay stored them in, with a removal or
  * a leave after the grant of its number. Only a later grant that adds them starts a new stay: an ending by itself
@@ -57,17 +89,13 @@ export function lastStay(
 }
 
 /**
- * Whether `controls` end the stay `stay` of `me`: a removal of theirs numbered above it, or a leave of theirs that names a
- * grant numbered at or above it, each passing its check. A computer the relay refused ends the stay it holds only then
- * (docs/plans/accepted-stay.md, R5), so an old removal a relay replays alone, from before the grant that began the stay,
- * ends nothing (backlog #2250).
+ * Whether `controls` end the stay `stay` of `me`: a removal of theirs numbered above it, an audience above it that closes
+ * the link they came by, or a leave of theirs that names a grant numbered at or above it, each passing its check. A
+ * computer the relay refused ends the stay it holds only then (docs/plans/accepted-stay.md, R5), so an old removal a
+ * relay replays alone, from before the grant that began the stay, ends nothing (backlog #2250).
  */
 export function endedSince(controls: readonly HeardControl[], me: PublicKeyHex, stay: number, holds: (control: RoomControl) => boolean): boolean {
-  return controls.some(({ control }) => {
-    const turn = turnOf(control, me)
-    if (turn === null || !turn.ends || !holds(control)) return false
-    return turn.left ? turn.seq >= stay : turn.seq > stay
-  })
+  return turnsOf(controls, me, holds).some((turn) => turn.ends && (turn.left ? turn.seq >= stay : turn.seq > stay))
 }
 
 /**
@@ -85,12 +113,7 @@ function walk(
   me: PublicKeyHex,
   holds: (control: RoomControl) => boolean,
 ): { start: number | null; ended: boolean; left: boolean } {
-  const turns: Turn[] = []
-  for (const { control } of controls) {
-    const turn = turnOf(control, me)
-    if (turn !== null && holds(control)) turns.push(turn)
-  }
-  turns.sort((a, b) => a.seq - b.seq || Number(a.ends) - Number(b.ends))
+  const turns = turnsOf(controls, me, holds)
   let start: number | null = null
   let ended = false
   let left = false

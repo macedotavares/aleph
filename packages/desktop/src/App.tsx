@@ -77,7 +77,7 @@ import { TrashView } from './components/TrashView.js'
 import { WeekReviewPage } from './components/WeekReviewPage.js'
 import { ConnectTool } from './components/ConnectTool.js'
 import { AppDialogs } from './components/AppDialogs.js'
-import { openJoin } from './lib/sharing-dialogs.js'
+import { arriveByLink } from './lib/sharing-dialogs.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
@@ -650,7 +650,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     void takeOpenUrl().then((url) => {
       const blockId = url === null ? null : parseBlockUrl(url)
       if (blockId !== null) open(blockId)
-      else if (url !== null) openJoin(url) // The other link kept for a window: an invitation.
+      else if (url !== null) void arriveByLink(url) // The other links kept for a window lead to a shared node.
     })
     return off
   }, [jumpToBlock])

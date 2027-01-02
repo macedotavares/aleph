@@ -17,7 +17,7 @@ import {
 } from '@aleph/identity'
 import { parseLinkPart, type LinkAnswer, type PublicKeyHex } from '@aleph/shared'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
-import { ana, anaDesktop, anaLaptop, caiLaptop } from '../../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, anaLaptop, cai, caiLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { clientFor } from '../published/client.js'
@@ -122,6 +122,9 @@ function computer(options: Partial<MemberOptions> & Pick<MemberOptions, 'actor'>
 
 export const desktopOf = (options: Partial<MemberOptions> = {}): Member =>
   computer({ actor: testActor(ana, anaDesktop, 'Ana Lima', { devices: () => [anaLaptop.key] }), ...options })
+
+/** Cai's laptop, with nothing shared and no handle, as someone who was sent a link has it. */
+export const caiOf = (options: Partial<MemberOptions> = {}): Member => computer({ actor: testActor(cai, caiLaptop, 'Cai Reis'), ...options })
 
 /** Ana's trip plan, shared from their desktop. */
 export async function shared(options: Partial<MemberOptions> = {}): Promise<Member> {

@@ -41,26 +41,16 @@ import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { cantServe } from './link-instance.js'
 import { lookAgain, wroteNear } from './link-behind.js'
+import { LinkArrivals, wasRefused } from './link-arrive.js'
 import { chooseLink, linkSettled, releaseToLink } from './link-open.js'
 import { forgetLink, settleLink } from './link.js'
 import { LineWatch } from './line-watch.js'
-import { adoptOwnNodes, awaitedNodes, foundNodes, isEnded, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
+import { awaitedNodes, foundNodes, isEnded, settleRooms, writeManifests } from './manifest.js'
 import { Network } from './network.js'
 import { shownNode, titleOf } from './shown.js'
 import { cancelInvitation, duty, makeInvitation, sendPresence } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
-import {
-  BIG_NODE_ROWS,
-  documentPath,
-  keptNodes,
-  keptAsTheirs,
-  nodeDir,
-  readNodeKeys,
-  readNodeState,
-  removeNodeFiles,
-  type NodeKeys,
-  type NodeState,
-} from './node-store.js'
+import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
 import { LiveNode, type NodeHost } from './node.js'
 import { People } from './people.js'
 import { timer, webSocket, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
@@ -70,9 +60,10 @@ import { holdsBlock, isSharedNode } from './rows.js'
 import type { SharingDeps } from './service-deps.js'
 import { seedFromIndex, shareNode, type BigShare } from './share.js'
 import { standing } from './standing.js'
-import { openSharedDocument, peersIn } from './shared-document.js'
+import { openSharedDocument } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
 import { laterBy, offerVersions } from './versions.js'
+import { takeUpdate } from './window-update.js'
 
 export type { SharingEvent } from './node.js'
 export type { SharingDeps } from './service-deps.js'
@@ -96,6 +87,8 @@ interface Attached {
   network: Network
   /** This person's inbox, and the invitations they leave in other people's (`inbox.ts`). */
   inbox: Inbox
+  /** The private links this person opens (`link-arrive.ts`). */
+  links: LinkArrivals
 }
 
 const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
@@ -222,7 +215,7 @@ export class SharingService {
     await this.letGoOfOther(ctx, actor)
     const folder = this.deps.folder()
     if (ctx === null || actor === null || ctx.indexDir === undefined || folder === null) return
-    await this.settleRooms(ctx, folder, ctx.indexDir, actor)
+    await settleRooms(ctx, { folder, indexDir: ctx.indexDir, person: actor.person }, this.deps)
     if (this.attached === null) {
       const made = await this.attach(ctx, ctx.indexDir, actor)
       if (shows(made)) this.deps.emit({ kind: 'changed' })
@@ -237,26 +230,6 @@ export class SharingService {
     this.followFound(attached, ctx)
     attached.inbox.reader.check()
     for (const node of attached.nodes.values()) void settleAudience(node, this.deps.publicNodes)
-  }
-
-  /**
-   * The index's rows for the shared nodes brought in line with what it holds (`settleSharedNodes`), and a node the
-   * workspace's document names as shared that the index holds as the person's own given its home under the Shared
-   * node: an index built again from files written before the node was shared, on a computer that doesn't write them.
-   * The document's applier does the same as a take lands (`../document/applier.ts`); a workspace where neither has
-   * anything to do reads two statements. Someone else's node is left out: its rows are made from its document (`lostRows`).
-   */
-  private async settleRooms(ctx: Ctx, folder: string, indexDir: string, actor: Actor): Promise<void> {
-    settleSharedNodes(ctx.db, folder)
-    const ids = unadoptedNodes(ctx.db).filter((id) => !keptAsTheirs(indexDir, id, actor.person))
-    if (ids.length === 0) return
-    const adopt = (): void => {
-      adoptOwnNodes(ctx.db, ids, this.deps.asNoWindow)
-      ctx.requestOrgSync()
-    }
-    if (ctx.line === undefined) adopt()
-    else await ctx.line.turn(adopt)
-    this.deps.announce()
   }
 
   /** Each manifest written from the index's row, where this computer writes the folder's files (D11). */
@@ -324,6 +297,7 @@ export class SharingService {
       people,
       inbox,
       network: this.networkOf(actor, people, inbox),
+      links: this.linksOf(actor, people, inbox, () => attached),
       indexDir,
       db: ctx.db,
       actor,
@@ -409,6 +383,35 @@ export class SharingService {
     })
   }
 
+  private linksOf(actor: Actor, people: People, inbox: Inbox, attached: () => Attached): LinkArrivals {
+    const { dir, fetch } = this.deps.people
+    return new LinkArrivals({
+      actor,
+      people,
+      dir,
+      indexDir: () => attached().indexDir,
+      db: () => attached().db,
+      fetch,
+      clock: this.clock,
+      wait: this.wait,
+      nodes: () => this.attached?.nodes ?? new Map<string, LiveNode>(),
+      goLive: (nodeFiles, state, keys) => this.goLive(nodeFiles, state, keys),
+      arrivals: inbox.arrivals,
+      reached: (relay) => this.relays.reached(relay),
+      invitations: async () => {
+        await inbox.reader.look()
+        return inbox.reader.requests()
+      },
+      discard: (node) => this.endings.takeOff(node, false),
+      forget: (room) => {
+        attached().joins.remove(room)
+      },
+      closed: (kept) => {
+        attached().joins.closed(kept)
+      },
+    })
+  }
+
   private peopleOf(actor: Actor): People {
     const { people, folder, writesFiles } = this.deps
     return new People({
@@ -449,6 +452,7 @@ export class SharingService {
       },
       linkSettled: (node) => linkSettled(node, this.deps),
       release: (node) => releaseToLink(node, this.deps),
+      openLink: (link, here) => this.attached?.links.open(link, here) ?? Promise.resolve(off('no-workspace')),
       changed: () => {
         this.deps.emit({ kind: 'changed' })
       },
@@ -467,7 +471,9 @@ export class SharingService {
     const state = readNodeState(dir)
     // A share that stopped before its write landed left an index that never shared the node: its files go, whatever they hold.
     // So did a node another of this person's computers un-shared while this one was off (`unshared.ts`).
-    if (state !== null && ((state.stage === 'sharing' && !isSharedNode(ctx.db, id)) || unsharedElsewhere(ctx.db, state, attached.actor.person))) {
+    // And so does one whose join by its link a relay refused, where the stop came before its files went.
+    const gone = state !== null && ((state.stage === 'sharing' && !isSharedNode(ctx.db, id)) || wasRefused(state))
+    if (state !== null && (gone || unsharedElsewhere(ctx.db, state, attached.actor.person))) {
       removeNodeFiles(dir)
       return
     }
@@ -576,6 +582,9 @@ export class SharingService {
         if (!node.caughtUp) return
         void settleLink(node, this.deps)
         resumeReading(node)
+      },
+      joined: (node, refusal) => {
+        attached.links.answered(node, refusal)
       },
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
@@ -865,7 +874,7 @@ export class SharingService {
   /** Takes a request to join off the list. */
   async dismissJoin(room: PublicKeyHex): Promise<void> {
     const ready = await this.ready()
-    if (ready.ok) ready.attached.joins.remove(room)
+    if (ready.ok && !ready.attached.links.dismiss(room)) ready.attached.joins.remove(room)
   }
 
   private details(node: LiveNode, { people, actor }: Attached, ctx: Ctx): SharedNodeDetails {
@@ -885,7 +894,7 @@ export class SharingService {
     if (!ready.ok) return { nodes: [], joins: [], requests: [], people: [], ended: [] }
     const { attached, ctx } = ready
     const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached, ctx))
-    const joins = attached.joins.list().map((join) => {
+    const joins = [...attached.joins.list(), ...attached.links.waiting()].map((join) => {
       const apart = this.relays.apart(join.relay)
       return apart === null ? join : { ...join, apart }
     })
@@ -927,36 +936,10 @@ export class SharingService {
     if (nodeId === undefined) this.unreach(windowId)
   }
 
-  /**
-   * A window's edit of the node's document. The update must hold the
-   * operations of Loro peers that are this computer's own or new: a peer
-   * another device's record named is refused, since a record carries one
-   * device's operations (D7, D29).
-   */
+  /** A window's edit of the node's document (`takeUpdate`). */
   update(nodeId: string, windowId: number, bytes: Uint8Array): void {
     const node = this.liveNode(nodeId)
-    if (node === null) return
-    void node.enqueue(() => {
-      const { state, document } = node
-      const peers = peersIn(bytes)
-      const device = node.host.actor.device
-      if (state.role !== 'edit' || peers === null || peers.some((peer) => (state.peers[peer] ?? device) !== device)) {
-        this.note('update', 'refused')
-        return
-      }
-      const fresh = peers.filter((peer) => state.own[peer] === undefined)
-      for (const peer of fresh) node.own(peer)
-      // A new peer is named in the state before its operations are kept: a stop between the two leaves nothing unsent.
-      if (fresh.length > 0) node.save()
-      const ids = document.take(bytes)
-      document.save()
-      // A window writes a row's record and its text, never a list: the index's lists are the take's (`translate.ts`).
-      document.structureTaken()
-      node.projection.mark(ids)
-      node.show(bytes, windowId)
-      node.unsent.note(peers, document.counters(), state.own)
-      pump(node)
-    })
+    if (node !== null) void takeUpdate(node, windowId, bytes)
   }
 
   /** The people besides this one who changed one of `rows` of the node since a window's version `since` (D45, `laterBy`). */

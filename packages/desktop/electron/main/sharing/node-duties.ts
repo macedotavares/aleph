@@ -35,12 +35,23 @@
 // relay names a device, and a card names a person.
 
 import { randomBytes } from 'node:crypto'
-import { checkJoinRequest, checkOwnerWrap, checkSignedProfile, makeJoinAnswer, makeMemberGrant, nextSeq, roleOf, verifyStatement } from '@aleph/identity'
+import {
+  checkJoinRequest,
+  checkOwnerWrap,
+  checkSignedProfile,
+  joinHasLink,
+  makeJoinAnswer,
+  makeMemberGrant,
+  nextSeq,
+  roleOf,
+  verifyStatement,
+} from '@aleph/identity'
 import {
   formatInviteLink,
   type DeviceStatement,
   type JoinAnswerReason,
   type JoinCheck,
+  type LinkJoin,
   type OwnerWrap,
   type PublicKeyHex,
   type RoomControl,
@@ -208,13 +219,30 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
 }
 
 /**
+ * Whether the owner gave `person` the key of `epoch` by a link: an answer the node's key signed seals it for a link that
+ * `person` joined with, which their join shows by that link's own signature.
+ */
+function hasKeyByLink(node: LiveNode, person: PublicKeyHex, epoch: number): boolean {
+  const controls = node.log.map(({ control }) => control)
+  const joins = controls.filter((control): control is LinkJoin => 'join' in control && control.join.person === person)
+  if (joins.length === 0) return false
+  return controls.some((control) => {
+    if (!('purpose' in control) || control.purpose !== 'link-answer' || control.opens !== 'live' || control.epoch !== epoch) return false
+    const link = control.link.public
+    return controlOf(control, node.room, []).ok && joins.some((join) => controlOf(join, node.room, []).ok && joinHasLink(join, link))
+  })
+}
+
+/**
  * Whether the owner gave `person` the key of `epoch`: a wrap for their own key that a device of the owner's signed,
- * in the room's log. The owner always may. A member's device wraps a key for another device only then (D26).
+ * in the room's log, or an answer that opens it for the link they joined with. The owner always may. A member's device
+ * wraps a key for another device only then (D26).
  */
 function mayHaveKey(node: LiveNode, person: PublicKeyHex, epoch: number): boolean {
   const owner = node.roster()?.owner
   if (owner === undefined) return false
   if (person === owner) return true
+  if (hasKeyByLink(node, person, epoch)) return true
   return [...node.log.map((held) => held.control), ...node.state.pending].some((control) => {
     const wrap = 'wrap' in control ? control.wrap : undefined
     if (wrap?.kind !== 'person' || wrap.to !== person || wrap.epoch !== epoch) return false

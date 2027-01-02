@@ -56,6 +56,9 @@ export interface KeptLinkAnswer {
   open: RoomOpen
   answer: LinkAnswer
 }
+/** Why what an instance keeps for a link is refused: its room is another than the link's, or a document is no such document, isn't signed by the node's key or is for another address. */
+export type KeptLinkRefusal = 'wrong-room' | 'malformed' | 'bad-signature' | 'wrong-address'
+export type KeptLinkCheck = { ok: true; kept: KeptLinkAnswer } | { ok: false; reason: KeptLinkRefusal }
 /** The sealed bytes of the release a link opens, as base64. Their SHA-256 is the `digest` of the link's answer. */
 export interface KeptLinkRelease {
   sealed: string

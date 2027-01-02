@@ -11,12 +11,19 @@
 // (`electron/main/services/invitation-guard.ts`), so a path this misses
 // still writes none.
 
-import { invitationIn, TEXT_CLIPBOARD_MIME } from '@aleph/shared'
+//
+// A node's private link (docs/plans/network-2-links.md, 2b) opens its node the
+// same way, where it is pasted by itself on an empty row or anywhere on
+// Network, or dropped by itself where no text is. Everywhere else it stays as
+// text, since the node's owner may want to write it down.
+
+import { invitationIn, parsePrivateLink, TEXT_CLIPBOARD_MIME } from '@aleph/shared'
 import { ringRowBell } from './row-bell.js'
 import { joinFromCapture } from './shared-ipc.js'
-import { joinCanOpen, openJoin } from './sharing-dialogs.js'
+import { identityAvailable } from '../services/identity-service.js'
+import { arriveByLink, joinCanOpen } from './sharing-dialogs.js'
 
-/** The field that takes an invitation link as text: the Join window's. */
+/** The field that takes either link as text: the Join window's. */
 const TAKES_INVITATION = '[data-takes-invitation]'
 
 /** What a paste event gives this check, whichever element it reached. */
@@ -39,7 +46,7 @@ function takeLink(e: Omit<PasteLike, 'clipboardData'>, link: string): void {
   e.preventDefault()
   e.stopPropagation()
   if (joinCanOpen()) {
-    openJoin(link)
+    void arriveByLink(link)
     return
   }
   // Read now: the event has its target only while it is dispatched.
@@ -62,18 +69,66 @@ export function takeInvitationPaste(e: PasteLike): boolean {
   return true
 }
 
+/** The private link `data` carries, where it carries nothing besides. */
+function privateLinkAlone(data: Pick<DataTransfer, 'getData'> | null): string | null {
+  if (data === null) return null
+  const text = (data.getData('text/plain') || data.getData('text/uri-list')).trim()
+  return parsePrivateLink(text) === null ? null : text
+}
+
+/** Where a person writes: a row's text, a title, a field. */
+const WRITES = 'input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]'
+/** A row's own text, and the row at a list's end that makes a new one. */
+const ROW = '.block-editor-input, .outline-item-add-row'
+
+/** Whether `target` is a row with nothing in it. */
+function isEmptyRow(target: Element): boolean {
+  const row = target.closest(ROW)
+  if (row === null) return false
+  // A row that holds a picture or a chip alone has no text and isn't empty.
+  return row.classList.contains('outline-item-add-row') || (row.textContent.trim() === '' && row.querySelector(':not(br)') === null)
+}
+
+/** Whether a private link landing at `target` opens its node. */
+function opensNode(target: EventTarget | null, how: 'paste' | 'drop'): boolean {
+  if (!identityAvailable() || !(target instanceof Element)) return false
+  if (isEmptyRow(target)) return true
+  if (target.closest(WRITES) !== null) return false
+  return how === 'drop' || document.querySelector('.network-view') !== null
+}
+
+/** Takes a paste or a drop of a node's private link alone, where it opens the node. */
+function takePrivateLink(e: PasteLike, how: 'paste' | 'drop'): void {
+  const link = privateLinkAlone(e.clipboardData)
+  if (link !== null && opensNode(e.target, how)) takeLink(e, link)
+}
+
 /** Whether `target` is the Join window's field, which takes a link as text. */
 const takesInvitation = (target: EventTarget | null): boolean => target instanceof Element && target.closest(TAKES_INVITATION) !== null
 
 /** Opens Join for a paste or a drop of a link anywhere in `target` but the Join window's field, before any surface reads it. Returns its removal. */
 export function guardInvitations(target: Window): () => void {
   const paste = (e: ClipboardEvent) => {
-    if (!takesInvitation(e.target)) takeInvitationPaste(e)
+    if (!takesInvitation(e.target) && !takeInvitationPaste(e)) takePrivateLink(e, 'paste')
   }
   const drop = (e: DragEvent) => {
     if (takesInvitation(e.target)) return
     const link = invitationAmong(e.dataTransfer)
     if (link !== null) takeLink(e, link)
+    else
+      takePrivateLink(
+        {
+          clipboardData: e.dataTransfer,
+          target: e.target,
+          preventDefault: () => {
+            e.preventDefault()
+          },
+          stopPropagation: () => {
+            e.stopPropagation()
+          },
+        },
+        'drop',
+      )
   }
   target.addEventListener('paste', paste, true)
   target.addEventListener('drop', drop, true)

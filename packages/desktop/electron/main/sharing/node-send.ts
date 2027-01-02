@@ -84,6 +84,22 @@ async function controlRefused(node: LiveNode, control: RoomControl, code: string
   if (control.purpose === 'member-grant' && code === 'already-member') grantAgain(node, control)
 }
 
+/**
+ * The relay answered this person's join by the node's link, with no number taken from it: the room is heard from its
+ * start, where the join has its own place. Someone who is a member already needs none, as one the owner named is.
+ * After any other refusal the node gives up here (`link-arrive.ts`).
+ */
+function joinAnswered(node: LiveNode, answer: RelayAnswer): void {
+  const code = answer.ok || answer.code === 'already-member' ? null : answer.code
+  // `later` keeps a join whose line dropped from getting here.
+  const refusal = code === 'closed' ? 'internal' : code
+  if (refusal === null) {
+    node.state.opened = true
+    node.follow()
+  } else node.host.note('join', refusal)
+  node.host.joined(node, refusal)
+}
+
 /** Sends the control documents that wait, in order. False when one must be asked again later. */
 async function sendControls(node: LiveNode, client: RelayClient): Promise<boolean> {
   const { state } = node
@@ -100,7 +116,8 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
     await node.enqueue(async () => {
       if (state.pending[0] === control) state.pending.shift()
       delete state.joins_heard?.[control.sig]
-      if (answer.ok) {
+      if ('join' in control) joinAnswered(node, answer)
+      else if (answer.ok) {
         node.addControl(answer, node.seen, control)
         if ('purpose' in control && (control.purpose === 'epoch' || control.purpose === 'node-audience')) dropped(node)
         // The relay stored an epoch's wraps with it, and hands each back with its place in the log.

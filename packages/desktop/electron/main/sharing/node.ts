@@ -16,7 +16,18 @@
 // what an owner's or a member's device does for others is `node-duties.ts`.
 
 import { roleOf } from '@aleph/identity'
-import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, RoomControl, SharedNodePresence, SignedProfile } from '@aleph/shared'
+import type {
+  DeviceRemoval,
+  KeyWrap,
+  MemberRole,
+  PublicKeyHex,
+  RelayErrorCode,
+  RelayLimits,
+  Roster,
+  RoomControl,
+  SharedNodePresence,
+  SignedProfile,
+} from '@aleph/shared'
 import { sharedNodeOf } from '../db/shared-rows.js'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
@@ -73,6 +84,8 @@ export interface NodeHost {
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
   /** Where this person stands in the room after what was heard, and what the owner's computer owes it (`standing.ts`). `refused`: the relay turned this computer's follow away. */
   stand: (node: LiveNode, refused: boolean) => Promise<void>
+  /** The relay answered this person's join by the node's link: they are in, or `refusal` says why not (`link-arrive.ts`). */
+  joined: (node: LiveNode, refusal: RelayErrorCode | null) => void
   /** A joined node's document holds its rows: they are made in the index (`join.ts`). */
   land: (node: LiveNode) => Promise<void>
   /** The jobs process's host, null where there is none: every node's work is then done here. */

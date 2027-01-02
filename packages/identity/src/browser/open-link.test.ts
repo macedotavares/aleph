@@ -1,11 +1,13 @@
 // The browser's reader of a link, held to the vectors the app's reader is held to, on the same
-// cryptography interface a browser has.
+// cryptography interface a browser has. What an instance answers is judged twice, by the browser's check and by the
+// app's, which refuse the same answers for the same reasons.
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { parseLinkPart, ROOM_OPEN_PURPOSE, type LinkAnswer, type LinkPart, type RoomOpen } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
+import { checkKeptLink as checkInApp } from '../kept-link.js'
 import { publicKeyOf } from '../keys.js'
 import { linkKeysOf, linkPartOf, linkSecretOf, makeLinkAnswer, nodeLinkOf, sealForLink } from '../node-link.js'
 import { makeRoomOpen } from '../shared-node.js'
@@ -42,6 +44,7 @@ function liveAnswer(number = 1, seed = SEED): LinkAnswer {
 
 const reasonOf = async (kept: unknown, part = partOf(SEED), at = ADDRESS): Promise<string> => {
   const check = await checkKeptLink(part, kept, at)
+  expect(checkInApp(part, kept, at)).toEqual(check)
   return check.ok ? 'ok' : check.reason
 }
 

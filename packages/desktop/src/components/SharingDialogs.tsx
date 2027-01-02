@@ -1,6 +1,6 @@
 // The sharing windows and what they need that outlives them
 // (docs/plans/shared-node.md, step 9), mounted once in the app: Share…, Join,
-// the palette's "Join a shared node…", an aleph://join link opened outside the
+// the palette's "Join a shared node…", a link to a shared node opened outside the
 // app, the page a joined node opens as, the state Share… is offered by, the
 // line that says a node became view only as someone typed in it, the one that
 // says a node is no longer shared with them, and the question before a node's
@@ -9,7 +9,7 @@
 // from its start: mounted at the window's open, it asks the main process
 // nothing (the shared nodes and the requests come from the window's store).
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { identityAvailable } from '../hooks/useIdentity.js'
 import { useJoinLanding } from '../hooks/useJoinDialog.js'
@@ -17,7 +17,7 @@ import { useShareStateUpkeep } from '../hooks/useShareState.js'
 import { useEndedNotice, useViewOnlyNotice } from '../hooks/useViewOnlyNotice.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { shareIpc } from '../lib/shared-ipc.js'
-import { closeSharingDialog, openJoin, useSharingDialog } from '../lib/sharing-dialogs.js'
+import { arriveByLink, closeSharingDialog, openJoin, provideNodeOpener, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { JOIN_PALETTE } from '../lib/sharing-words.js'
 import { EndSharingDialog } from './EndSharingDialog.js'
 import { JoinDialog } from './JoinDialog.js'
@@ -38,12 +38,23 @@ export function SharingDialogs() {
       nodeBecame(node, copy)
     },
   })
-  useJoinLanding(on, (node) => {
+  const goTo = (node: string) => {
     closeSharingDialog()
     void jumpToBlock(node, 'link')
-  })
+  }
+  useJoinLanding(on, goTo)
+  // The opener outlives a render, and what it calls is the last one's.
+  const going = useRef(goTo)
+  going.current = goTo
+  useEffect(
+    () =>
+      provideNodeOpener((node) => {
+        going.current(node)
+      }),
+    [],
+  )
   // Heard from the start: a link can arrive before the identity has been read, and waits in the store.
-  useEffect(() => shareIpc.onJoinLink(openJoin), [])
+  useEffect(() => shareIpc.onJoinLink((link) => void arriveByLink(link)), [])
   useProvideActions('sharing', () =>
     on
       ? [
@@ -74,6 +85,6 @@ export function SharingDialogs() {
   return dialog.kind === 'share' ? (
     <ShareDialog key={dialog.node} nodeId={dialog.node} onClose={closeSharingDialog} />
   ) : (
-    <JoinDialog key={dialog.link} link={dialog.link} onClose={closeSharingDialog} />
+    <JoinDialog key={dialog.link} link={dialog.link} onOpen={goTo} onClose={closeSharingDialog} />
   )
 }

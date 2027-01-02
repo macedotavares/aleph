@@ -2,7 +2,7 @@
 // draws one (`../article.ts`). A link to another node of those the link opened, and to the rows a page left out,
 // changes what stands after the address's `#` alone, so the instance hears of none of it.
 
-import { formatLinkFragment, type LinkFragment, type PublishedBlock } from '@aleph/shared'
+import { alephLinkTo, formatLinkFragment, type LinkFragment, type PublishedBlock } from '@aleph/shared'
 import { articleHtml, authorHtml, linkTint, MOST_NODES, titleOf } from '../article.js'
 import { html, type Html } from '../html.js'
 import { outwardLink, type Link } from '../inline.js'
@@ -25,11 +25,8 @@ export interface View {
   rules: readonly string[]
 }
 
-/** The address Aleph answers for the link at `address`, which a place in the node is no part of. */
-export const inAleph = (address: string): string => `aleph://link?to=${encodeURIComponent(address)}`
-
 const offer = (address: string): Html =>
-  html`<p><a class="open-in-aleph" href="${inAleph(address)}">${words.OPEN_IN_ALEPH}</a></p>
+  html`<p><a class="open-in-aleph" href="${alephLinkTo(address)}">${words.OPEN_IN_ALEPH}</a></p>
     <p class="get-aleph">${words.getAleph(outwardLink('https://alephweb.org/', 'alephweb.org'))}</p>`
 
 const said = (sentence: string, after: Html | '' = ''): View => ({
@@ -105,7 +102,7 @@ export function nodeView(
   const body = html`${articleHtml(shown, placed, { repeated: placed.repeated, link, tints, more }, around)}
     <footer>
       <p>${under(authorHtml(about.name, about.handle))}</p>
-      <p><a href="${inAleph(address)}">${words.OPEN_IN_ALEPH}</a></p>
+      <p><a href="${alephLinkTo(address)}">${words.OPEN_IN_ALEPH}</a></p>
     </footer>`
   // Every colour is known by now, since the rows are drawn.
   return { title: titleOf(shown, about.handle), body, rules: tints.sets().map(ruleOf) }

@@ -224,8 +224,12 @@ export const insideShared = (titles: readonly string[], names: readonly string[]
 /** An answer to a request, or an unblock, that didn't go through. */
 export const answerFailure = (reason: NetworkFailure): string => (reason === 'failed' ? 'That didn’t work. Try again.' : networkFailure(reason))
 
+/** A private link's own refusals, which the Join window says with whose node it is (`link-open-words.ts`). */
+const isLinkFailure = (reason: NetworkFailure): reason is Extract<NetworkFailure, `link-${string}`> => reason.startsWith('link-')
+
 /** Why naming someone in a node didn't go through. */
 export function networkFailure(reason: NetworkFailure): string {
+  if (isLinkFailure(reason)) return 'That didn’t work. Try again.'
   switch (reason) {
     case 'bad-handle':
       return 'That isn’t a handle. One looks like @name.'

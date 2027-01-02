@@ -1,12 +1,12 @@
 // The page of a private link, place by place. Every name and every row is invented.
 
 import { publishedBlock } from '@aleph/identity'
-import { parseLinkFragment } from '@aleph/shared'
+import { alephLinkTo, parseLinkFragment } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { day } from '../../test-support/instance.js'
 import { ana } from '../../test-support/parties.js'
 import { asItWas } from '../words.js'
-import { inAleph, nodeView, shelve, stateView, type About, type Shelf } from './view.js'
+import { nodeView, shelve, stateView, type About, type Shelf } from './view.js'
 
 const ABOUT: About = { name: 'Ana Lima', handle: '@ana@aleph.example', domain: 'aleph.example' }
 const PART = `${'A'.repeat(65)}A`.replace(/^A/, 'AQ').slice(0, 66)
@@ -70,8 +70,8 @@ describe('the page of a private link', () => {
   })
 
   it('opens in Aleph with the whole link, and no place in it', () => {
-    expect(at('/row-1199').written).toContain(`href="${inAleph(LINK)}"`)
-    expect(new URL(inAleph(LINK)).searchParams.get('to')).toBe(LINK)
+    expect(at('/row-1199').written).toContain(`href="${alephLinkTo(LINK)}"`)
+    expect(new URL(alephLinkTo(LINK)).searchParams.get('to')).toBe(LINK)
   })
 
   it('says when a live node was copied and by whose Aleph, in the reader’s own time', () => {

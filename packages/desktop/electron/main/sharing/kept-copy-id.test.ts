@@ -2,7 +2,17 @@
 // plan" with Bea.
 
 import { describe, expect, it } from 'vitest'
-import { makeMemberGrant, makeMemberLeave, makeMemberRemoval, makeRoomOpen } from '@aleph/identity'
+import {
+  linkKeysOf,
+  linkSecretOf,
+  makeLinkJoin,
+  makeMemberGrant,
+  makeMemberLeave,
+  makeMemberRemoval,
+  makeNodeAudience,
+  makeRoomOpen,
+  nodeLinkOf,
+} from '@aleph/identity'
 import { startsSharedFile } from '@aleph/org'
 import { newBlockId, timeOfId, type RoomControl } from '@aleph/shared'
 import { ana, bea, beaLaptop, cai, tripPlan } from '../../../../relay/src/test-support/parties.js'
@@ -270,5 +280,59 @@ describe('the id of a row taken out of a shared node', () => {
     for (let n = 0; n < 64; n++) {
       for (const id of [ROW, ROW.toUpperCase(), PLAIN, 'written-by-hand']) expect(startsSharedFile(takenOutIdOf(ROOM, 1, id, n))).toBe(true)
     }
+  })
+})
+
+// A join by the node's link (docs/plans/network-2-links.md, 2b) begins a stay as a grant does, numbered as the
+// audience it came by is, and an audience that doesn't keep its person ends it.
+describe('the stay of someone who joined by the link', () => {
+  const opening = (turn: number, seq: number, number: number, keeps: string[] = []) =>
+    makeNodeAudience(tripPlan.seed, {
+      opens: { audience: 'link-edit', link: nodeLinkOf(tripPlan.seed, number) },
+      keeps,
+      turn,
+      after: turn - 1,
+      seq,
+      at: AT + seq,
+    })
+  const closing = (turn: number, seq: number, keeps: string[] = []) =>
+    makeNodeAudience(tripPlan.seed, { opens: { audience: 'people' }, keeps, turn, after: turn - 1, seq, at: AT + seq })
+  const joining = (turn: number, number = 1) =>
+    makeLinkJoin({ room: ROOM, turn, at: AT }, linkKeysOf(linkSecretOf(tripPlan.seed, number), ROOM).seed, beaLaptop.seed, beaLaptop.proof)
+  const last = (...controls: RoomControl[]) => lastStay(log(...controls), bea.key, () => true)
+  const ends = (stay: number, ...controls: RoomControl[]) => endedSince(log(...controls), bea.key, stay, () => true)
+
+  it('is numbered as the audience the join came by, in whatever order the relay stored them', () => {
+    expect(last(opening(1, 4, 1), joining(1))).toEqual({ stay: 4, ended: false })
+    expect(last(joining(1), opening(1, 4, 1))).toEqual({ stay: 4, ended: false })
+  })
+
+  it('goes on through audiences that keep her, and through a grant that names her', () => {
+    expect(last(opening(1, 4, 1), joining(1), opening(2, 6, 2, [bea.key]), closing(3, 7, [bea.key]))).toEqual({ stay: 4, ended: false })
+    expect(last(opening(1, 4, 1), joining(1), changing(6, 4), closing(2, 7))).toEqual({ stay: 4, ended: false })
+  })
+
+  it('ends at the audience that doesn’t keep her, at a removal, and at a leave of hers', () => {
+    const came = [opening(1, 4, 1), joining(1)]
+    for (const ending of [closing(2, 6), removal(6), leave(4)]) {
+      expect(last(...came, ending)).toEqual({ stay: 4, ended: true })
+      expect(ends(4, ...came, ending)).toBe(true)
+    }
+    expect(choseToLeave(log(...came, leave(4)), bea.key, () => true)).toBe(true)
+    expect(choseToLeave(log(...came, closing(2, 6)), bea.key, () => true)).toBe(false)
+  })
+
+  it('begins anew when she joins by the link a reset gave, which the reset that dropped her doesn’t end', () => {
+    const docs = [opening(1, 4, 1), joining(1), opening(2, 6, 2), joining(2, 2)]
+    expect(last(...docs)).toEqual({ stay: 6, ended: false })
+    expect(ends(6, ...docs)).toBe(false)
+    expect(ends(4, ...docs)).toBe(true)
+  })
+
+  it('is no stay by a link that was reset, by another’s join, or by a join that fails its check', () => {
+    expect(last(opening(1, 4, 2), joining(1, 1))).toEqual({ stay: null, ended: false })
+    expect(lastStay(log(opening(1, 4, 1), joining(1)), cai.key, () => true)).toEqual({ stay: null, ended: false })
+    const forged = joining(1)
+    expect(lastStay(log(opening(1, 4, 1), forged), bea.key, (control) => control !== forged)).toEqual({ stay: null, ended: false })
   })
 })

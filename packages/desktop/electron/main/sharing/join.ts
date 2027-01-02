@@ -64,6 +64,7 @@ import { checkJoinAnswer } from '@aleph/identity'
 import type {
   JoinAnswer,
   JoinRequest,
+  LinkJoin,
   MemberGrant,
   MemberLeave,
   MemberRemoval,
@@ -81,7 +82,7 @@ import { controlOf } from './envelope.js'
 import { endedSince } from './kept-copy-id.js'
 import { INVITATION_MS } from './node-duties.js'
 import { isEnded } from './manifest.js'
-import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
+import { joiningState, makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
 import type { LiveNode } from './node.js'
 import { labelInner, nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, NOTHING_HEARD, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
@@ -167,6 +168,7 @@ export class Joins {
       relay: kept.relay,
       requested_at: kept.requested_at,
       state: kept.answer ?? (this.ended(kept) ? 'ended' : 'waiting'),
+      ...(kept.request === undefined ? { byLink: true as const } : {}),
       ...(kept.inviter === undefined ? {} : { inviter: kept.inviter }),
     }))
   }
@@ -215,9 +217,14 @@ export class Joins {
     return room !== undefined && this.found.get(room)?.owner !== undefined && !this.has(room)
   }
 
+  /** The request kept for `room`, if any. A join by a private link that was refused is none: it asks for nothing. */
+  private requested(room: PublicKeyHex): KeptJoin | undefined {
+    return this.kept.find((kept) => kept.room === room && kept.answer !== 'closed')
+  }
+
   /** Whether a request for `room` waits. */
   has(room: PublicKeyHex): boolean {
-    return this.kept.some((kept) => kept.room === room)
+    return this.requested(room) !== undefined
   }
 
   /** Asks again for each request that still waits: at a launch, and when a workspace opens. */
@@ -234,9 +241,16 @@ export class Joins {
     this.host.changed()
   }
 
+  /** A join by a private link that the relay refused while no window waited for it, listed until the person dismisses it. */
+  closed(kept: Omit<KeptJoin, 'request' | 'answer'>): void {
+    this.kept = [...this.kept.filter((held) => held.room !== kept.room), { ...kept, answer: 'closed' }]
+    writeJoins(this.host.indexDir, this.kept)
+    this.host.changed()
+  }
+
   /** A request taken off the list: its node landed, or the person dismissed it. */
   remove(room: PublicKeyHex): void {
-    if (!this.has(room)) return
+    if (!this.kept.some((kept) => kept.room === room)) return
     this.asking.get(room)?.()
     this.asking.delete(room)
     this.kept = this.kept.filter((held) => held.room !== room)
@@ -245,12 +259,12 @@ export class Joins {
   }
 
   /** Hands the relay the request. It keeps one a person for a room: a newer one replaces the one waiting, so a fresh link works at once. */
-  private knock(kept: KeptJoin): void {
-    const { room } = kept
+  private knock({ room, relay, request }: KeptJoin): void {
+    if (request === undefined) return
     this.knocking.add(room)
     void this.host
-      .client(kept.relay)
-      .request({ type: 'knock', room, request: kept.request })
+      .client(relay)
+      .request({ type: 'knock', room, request })
       .then((answer) => {
         this.knocking.delete(room)
         if (!answer.ok && answer.code === 'unknown-room') this.unknown.add(room)
@@ -294,7 +308,7 @@ export class Joins {
     if (event.type === 'error') return this.refused(event.room, event.code)
     if (event.type !== 'control') return null
     const { room } = event
-    const kept = this.kept.find((held) => held.room === room)
+    const kept = this.requested(room)
     const found = kept === undefined ? this.found.get(room) : undefined
     const relay = kept?.relay ?? found?.relay
     if (relay === undefined) return null
@@ -364,25 +378,7 @@ export class Joins {
     }
     // Another room's node holds this block's folder.
     if (existsSync(join(dir, 'state.json'))) return this.giveUp(room, found, 'node-exists')
-    const state: NodeState = {
-      v: 1,
-      node: open.node,
-      room,
-      relay,
-      owner: open.subject,
-      role: 'view',
-      opened_at: open.issued_at,
-      opened: true,
-      controls: [],
-      pending: [],
-      heard: { control: 0, record: 0 },
-      own: {},
-      peers: {},
-      invitations: [],
-      since: { records: 0, bytes: 0 },
-      seeded: true,
-      stage: 'joining',
-    }
+    const state = joiningState({ node: open.node, room, relay, owner: open.subject, opened_at: open.issued_at, opened: true, pending: [] })
     makeNodeDir(dir)
     writeNodeState(dir, state)
     this.asking.get(room)?.()
@@ -397,8 +393,12 @@ export class Joins {
     return purpose === 'member-leave' && (doc as MemberLeave).leave.person === this.host.person
   }
 
-  /** Whether the checked control `doc` begins or ends this person's time in its room: a grant of them, or an ending (`endsHere`). */
+  /**
+   * Whether the checked control `doc` may begin or end this person's time in its room: a grant of them, an ending
+   * (`endsHere`), their join by the link, or an audience, which a stay by the link begins at and may end at.
+   */
   private aboutMe(purpose: string, doc: RoomControl): boolean {
+    if (purpose === 'node-audience' || (purpose === 'link-join' && (doc as LinkJoin).join.person === this.host.person)) return true
     return (purpose === 'member-grant' && (doc as MemberGrant).subject === this.host.person) || this.endsHere(purpose, doc)
   }
 
@@ -410,7 +410,7 @@ export class Joins {
     const kept = this.kept.find((held) => held.room === room)
     if (kept === undefined || kept.answer !== undefined) return
     const check = checkJoinAnswer(answer, room)
-    if (!check.ok || check.person !== this.host.person || check.invite !== kept.request.request.invite) {
+    if (!check.ok || check.person !== this.host.person || check.invite !== kept.request?.request.invite) {
       this.host.note('join', check.ok ? 'answer-not-ours' : check.reason)
       return
     }
@@ -556,6 +556,7 @@ export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () 
     return false
   } else if (!(await settleHeld(node, ctx, wrap))) return false
   state.stage = 'open'
+  delete state.by_link
   node.save()
   return landed
 }

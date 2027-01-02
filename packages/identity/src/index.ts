@@ -48,10 +48,11 @@ export {
   type LinkKeys,
   type LinkOpensInput,
 } from './node-link.js'
+export { checkKeptLink } from './kept-link.js'
 export { checkLinkKeep, signLinkKeep } from './link-keep.js'
 export { openLinkRelease, packLinkRelease, sealLinkRelease, unsealLinkRelease, type ReleaseAnswer, type SealedLinkRelease } from './link-release.js'
 export { checkLinkRead, packLinkReading, signLinkRead } from './link-reading.js'
-export { joinIsValid, nextSeq, nextTurn, rosterOf } from './roster.js'
+export { joinIsValid, nextSeq, nextTurn, rosterOf, staysByLink } from './roster.js'
 export { answerFits, roleOf } from './roster-value.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'

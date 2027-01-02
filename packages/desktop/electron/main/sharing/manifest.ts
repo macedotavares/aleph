@@ -42,11 +42,13 @@ import { SHARED_BLOCK_ID, sharedIdOf } from '@aleph/org'
 import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
 import { holdStay, setSharedRoom, sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import type { Ctx } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
 import { unplacedNodes } from '../services/shared-placed.js'
 import { readText, writeCopyText } from '../workspace-files.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
+import { keptAsTheirs } from './node-store.js'
 
 /** A shared node's manifest, by its path under `.aleph/`. */
 const manifestName = (nodeId: string): string => `shared/${nodeId}.json`
@@ -231,7 +233,7 @@ export function awaitedNodes(db: Database): string[] {
  * (`../services/shared-home.ts`, `adoptSharedNode`). None in a workspace that
  * shares nothing, at the cost of one statement.
  */
-export function unadoptedNodes(db: Database): string[] {
+function unadoptedNodes(db: Database): string[] {
   return statement(
     db,
     `SELECT r.node_id FROM shared_rooms r JOIN blocks b ON b.id = r.node_id
@@ -245,7 +247,7 @@ export function unadoptedNodes(db: Database): string[] {
  * The nodes `unadoptedNodes` names given their home under the Shared node, in
  * one transaction that no window hears of and the guard lets through.
  */
-export function adoptOwnNodes(db: Database, ids: readonly string[], asNoWindow: <T>(fn: () => T) => T): void {
+function adoptOwnNodes(db: Database, ids: readonly string[], asNoWindow: <T>(fn: () => T) => T): void {
   asNoWindow(() => {
     asSharing(db, () => {
       db.transaction(() => {
@@ -253,6 +255,30 @@ export function adoptOwnNodes(db: Database, ids: readonly string[], asNoWindow: 
       })()
     })
   })
+}
+
+/**
+ * The index's rows for the shared nodes brought in line with what it holds (`settleSharedNodes`), and a node the
+ * workspace's document names as shared that the index holds as the person's own given its home under the Shared
+ * node: an index built again from files written before the node was shared, on a computer that doesn't write them.
+ * The document's applier does the same as a take lands (`../document/applier.ts`); a workspace where neither has
+ * anything to do reads two statements. Someone else's node is left out: its rows are made from its document (`lostRows`).
+ */
+export async function settleRooms(
+  ctx: Ctx,
+  { folder, indexDir, person }: { folder: string; indexDir: string; person: PublicKeyHex },
+  { asNoWindow, announce }: { asNoWindow: <T>(fn: () => T) => T; announce: () => void },
+): Promise<void> {
+  settleSharedNodes(ctx.db, folder)
+  const ids = unadoptedNodes(ctx.db).filter((id) => !keptAsTheirs(indexDir, id, person))
+  if (ids.length === 0) return
+  const adopt = (): void => {
+    adoptOwnNodes(ctx.db, ids, asNoWindow)
+    ctx.requestOrgSync()
+  }
+  if (ctx.line === undefined) adopt()
+  else await ctx.line.turn(adopt)
+  announce()
 }
 
 /** What the sharing service knows of a shared node, as the index holds it. */

@@ -1,16 +1,18 @@
-import { describe, expect, it, vi } from 'vitest'
-import { formatInviteLink } from '@aleph/shared'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatInviteLink, formatLinkPart } from '@aleph/shared'
 
-const opened = vi.hoisted(() => ({ links: [] as string[], heard: true, handed: [] as string[], taken: true }))
+const opened = vi.hoisted(() => ({ links: [] as string[], heard: true, handed: [] as string[], taken: true, on: true }))
 vi.mock('./shared-ipc.js', () => ({
   joinFromCapture: (link: string) => {
     opened.handed.push(link)
     return Promise.resolve(opened.taken)
   },
 }))
+vi.mock('../services/identity-service.js', () => ({ identityAvailable: () => opened.on }))
 vi.mock('./sharing-dialogs.js', () => ({
-  openJoin: (link: string) => {
+  arriveByLink: (link: string) => {
     opened.links.push(link)
+    return Promise.resolve()
   },
   joinCanOpen: () => opened.heard,
 }))
@@ -142,5 +144,68 @@ describe('an invitation link anywhere in the window (#2413)', () => {
     const e = pasteOf(`<p>Ana sent <a href="${LINK.replaceAll('&', '&amp;')}">this</a></p>`, 'text/html')
     expect(takeInvitationPaste(e)).toBe(true)
     expect(opened.links).toEqual([LINK])
+  })
+})
+
+describe('a node’s private link (network 2b)', () => {
+  const PRIVATE = `https://aleph.example/@ana/ab000000-0000-4000-a000-000000000001#${formatLinkPart({ secret: new Uint8Array(32).fill(7), fingerprint: new Uint8Array(16).fill(8) })}`
+  let stop: () => void = () => undefined
+
+  beforeEach(() => {
+    Object.assign(opened, { links: [], handed: [], heard: true, on: true })
+    stop = guardInvitations(window)
+  })
+  afterEach(() => {
+    stop()
+    document.body.replaceChildren()
+  })
+
+  /** A paste or a drop of `text` at `html`'s element marked `id="at"`; whether its surface was left to take it. */
+  function lands(html: string, type: 'paste' | 'drop', text: string, mime = 'text/plain'): boolean {
+    document.body.replaceChildren(...new DOMParser().parseFromString(html, 'text/html').body.children)
+    const e = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(e, type === 'paste' ? 'clipboardData' : 'dataTransfer', { value: { getData: (asked: string) => (asked === mime ? text : '') } })
+    const at = document.getElementById('at')
+    if (at === null) throw new Error('nothing to land on')
+    at.dispatchEvent(e)
+    return !e.defaultPrevented
+  }
+  const row = (inside = ''): string => `<div id="at" class="block-editor-input" contenteditable="true">${inside}</div>`
+
+  it('opens the node where it is pasted or dropped alone on an empty row', () => {
+    expect(lands(row(), 'paste', `${PRIVATE}\n`)).toBe(false)
+    expect(lands(row('<br>'), 'paste', `aleph://link?to=${encodeURIComponent(PRIVATE)}`)).toBe(false)
+    expect(lands('<div id="at" class="outline-item-row outline-item-add-row"></div>', 'paste', PRIVATE)).toBe(false)
+    expect(lands(row(), 'drop', PRIVATE, 'text/uri-list')).toBe(false)
+    expect(opened.links).toEqual([PRIVATE, `aleph://link?to=${encodeURIComponent(PRIVATE)}`, PRIVATE, PRIVATE])
+  })
+
+  it('stays as text in a sentence, in a row that holds something, and in a field', () => {
+    expect(lands(row(), 'paste', `Ana’s plan: ${PRIVATE}`)).toBe(true)
+    expect(lands(row('Ana’s plan: '), 'paste', PRIVATE)).toBe(true)
+    expect(lands(row('<img alt="">'), 'paste', PRIVATE)).toBe(true)
+    expect(lands('<input id="at">', 'paste', PRIVATE)).toBe(true)
+    expect(lands('<input id="at">', 'drop', PRIVATE)).toBe(true)
+    expect(lands(row('Ana’s plan: '), 'drop', PRIVATE)).toBe(true)
+    expect(lands(row(), 'paste', PRIVATE.split('#')[0] ?? '')).toBe(true)
+    expect(opened.links).toEqual([])
+  })
+
+  it('opens the node from Network wherever no text is, and from any page where it is dropped', () => {
+    expect(lands('<div class="network-view"></div><div id="at"></div>', 'paste', PRIVATE)).toBe(false)
+    expect(lands(`<div class="network-view">${row('Trip plan')}</div>`, 'paste', PRIVATE)).toBe(true)
+    expect(lands('<div id="at"></div>', 'paste', PRIVATE)).toBe(true)
+    expect(lands('<div id="at"></div>', 'drop', PRIVATE)).toBe(false)
+    expect(opened.links).toEqual([PRIVATE, PRIVATE])
+  })
+
+  it('goes to the Join window’s field as text, to the main window from quick capture, and nowhere with sharing off', () => {
+    expect(lands('<label data-takes-invitation=""><input id="at"></label>', 'paste', PRIVATE)).toBe(true)
+    opened.heard = false
+    expect(lands(row(), 'paste', PRIVATE)).toBe(false)
+    expect(opened.handed).toEqual([PRIVATE])
+    opened.on = false
+    expect(lands(row(), 'paste', PRIVATE)).toBe(true)
+    expect(opened.links).toEqual([])
   })
 })

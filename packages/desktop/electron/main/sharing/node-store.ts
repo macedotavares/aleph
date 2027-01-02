@@ -115,6 +115,8 @@ export interface NodeState {
    * index to tell which side of that write a stop fell on.
    */
   stage: 'sharing' | 'joining' | 'open'
+  /** When this person opened the node's private link here, which brought it to this computer (`link-arrive.ts`): what the Join window lists until its rows are made. */
+  by_link?: string
   /** The invitations this computer owes, or left, for the people its person named in the node. Absent before any was named here. */
   inbox?: KeptInvite[]
   /** How many joins by the link this computer had heard as it signed each audience that waits for the relay, by the audience's signature. */
@@ -125,15 +127,33 @@ export interface NodeState {
   reading_owed?: number
 }
 
-/** A request to join that waits for its owner's answer (D32). The request is what the relay was sent, and holds no secret. */
+/** The state of a node of someone else's that is about to arrive: nothing of its room is heard. `opened` is false while this person's own join waits in `pending` for the relay. */
+export const joiningState = (of: Pick<NodeState, 'node' | 'room' | 'relay' | 'owner' | 'opened_at' | 'opened' | 'pending'>): NodeState => ({
+  v: 1,
+  role: 'view',
+  controls: [],
+  heard: { control: 0, record: 0 },
+  own: {},
+  peers: {},
+  invitations: [],
+  since: { records: 0, bytes: 0 },
+  seeded: true,
+  stage: 'joining',
+  ...of,
+})
+
+/**
+ * A request to join that waits for its owner's answer (D32). The request is what the relay was sent, and holds no
+ * secret. One made with a private link is kept here only once the relay refused it, and has none.
+ */
 export interface KeptJoin {
   relay: string
   room: PublicKeyHex
   requested_at: string
-  request: JoinRequest
-  /** The owner's answer, once it turned the request away. */
-  answer?: JoinAnswerReason
-  /** The name on the owner's card that answer carried. */
+  request?: JoinRequest
+  /** The owner's answer, once it turned the request away, or `closed` from a relay that lets this person in by the link no more. */
+  answer?: JoinAnswerReason | 'closed'
+  /** The name on the owner's card that answer carried, or what the owner of a link is called. */
   inviter?: string
 }
 
@@ -289,7 +309,8 @@ export function readJoins(indexDir: string): KeptJoin[] {
   const json = readJson(join(sharedDir(indexDir), 'joins.json'))
   if (!Array.isArray(json)) return []
   return json.filter(
-    (entry): entry is KeptJoin => isObject(entry) && typeof entry.room === 'string' && typeof entry.relay === 'string' && isObject(entry.request),
+    (entry): entry is KeptJoin =>
+      isObject(entry) && typeof entry.room === 'string' && typeof entry.relay === 'string' && (isObject(entry.request) || entry.answer === 'closed'),
   )
 }
 

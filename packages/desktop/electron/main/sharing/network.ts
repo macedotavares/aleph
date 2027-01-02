@@ -70,6 +70,8 @@ export interface NetworkHost {
   linkSettled: (node: LiveNode) => Promise<void>
   /** Releases a node's changes to whoever reads it by its link (`link-open.ts`). */
   release: (node: LiveNode) => Promise<NetworkAnswer>
+  /** Opens the node a private link is for, or with `here` only one that is here (`link-arrive.ts`). */
+  openLink: (link: string, here: boolean) => Promise<NetworkAnswer>
   changed: () => void
 }
 
@@ -112,12 +114,13 @@ export class Network {
 
   /**
    * One thing a window asks. A look-up runs beside the others, since it changes nothing and waits for an instance.
-   * So does a yes, which waits for a relay and for the node's rows: sharing another node meanwhile waits for neither.
+   * So do a yes and a link, which wait for a relay and for the node's rows: sharing another node meanwhile waits for neither.
    */
   act(action: NetworkAction): Promise<NetworkAnswer> {
     if (action.do === 'find') return this.host.people.find(action.typed)
     if (action.do === 'accept') return this.accept(action)
     if (action.do === 'look') return this.look()
+    if (action.do === 'open-link') return this.openLink(action.link, action.here === true)
     const run = this.line.then(() => this.change(action))
     this.line = run.catch(() => {
       // why: the caller hears the failure; the next call runs all the same.
@@ -132,7 +135,14 @@ export class Network {
     return away === null ? DONE : { ok: true, inboxAway: away }
   }
 
-  private change(action: Exclude<NetworkAction, { do: 'find' | 'look' }>): NetworkAnswer | Promise<NetworkAnswer> {
+  /** A link opened, and the windows told of what it changed: who its owner is, and a node that waits for its relay. */
+  private openLink(link: string, here: boolean): Promise<NetworkAnswer> {
+    return this.host.openLink(link, here).finally(() => {
+      if (!here) this.host.changed()
+    })
+  }
+
+  private change(action: Exclude<NetworkAction, { do: 'find' | 'look' | 'open-link' }>): NetworkAnswer | Promise<NetworkAnswer> {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
     if (action.do === 'link') return this.setLink(action)

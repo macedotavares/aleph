@@ -30,7 +30,7 @@ import type { Wait } from './relay-client.js'
 /** How long the room's first document may take once the relay's line is up. A line that drops ends the wait at once. */
 const OPEN_MS = 30_000
 /** How long the window that accepted waits for the node's rows before it is answered without them. */
-const LAND_MS = 60_000
+export const LAND_MS = 60_000
 
 /** Who waits for something to happen to a room's node, and the rooms an invitation named that gave none. */
 export class Arrivals {
@@ -101,7 +101,7 @@ export interface ArrivalHost {
 const refused = (reason: RelayApart | 'unreachable' | 'not-found' | 'failed'): NetworkAnswer => ({ ok: false, reason })
 
 /** How the wait for a node's rows ended, or null while it goes on. */
-function landed(node: LiveNode): 'open' | 'failed' | null {
+export function landed(node: LiveNode): 'open' | 'failed' | null {
   if (node.state.stage === 'open') return 'open'
   return node.landRefused || node.closed ? 'failed' : null
 }

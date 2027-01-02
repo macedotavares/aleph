@@ -154,7 +154,7 @@ describe('Join a shared node…', () => {
     await show(join)
     fireEvent.change(screen.getByLabelText('Your name, as others see it'), { target: { value: 'Bea Sousa' } })
     await send('https://example.org')
-    expect(screen.getByRole('alert').textContent).toBe('That isn’t an invitation link.')
+    expect(screen.getByRole('alert').textContent).toBe('That isn’t a link Aleph can open. Paste an invitation link, or a node’s private link.')
     fake.answers.join = OK
     await send()
     expect(fake.calls.map(([name]) => name)).toEqual(['create', 'setName', 'join', 'join'])
@@ -254,7 +254,7 @@ describe('Join a shared node…', () => {
     await show(join)
     fake.answers.join = { ok: false, reason: 'bad-link' }
     await send('https://example.org')
-    expect(screen.getByRole('alert').textContent).toBe('That isn’t an invitation link.')
+    expect(screen.getByRole('alert').textContent).toBe('That isn’t a link Aleph can open. Paste an invitation link, or a node’s private link.')
     fake.answers.join = { ok: false, reason: 'already-member' }
     await send()
     expect(screen.getByRole('alert').textContent).toBe('You’re in this shared node already.')

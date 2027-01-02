@@ -15,6 +15,7 @@ import {
   joinAnswerCard,
   makeInboxInvitation,
   makeJoinRequest,
+  makeLinkJoin,
   makeMemberLeave,
   makeMemberAccept,
   makeProfile,
@@ -51,6 +52,7 @@ import type {
   JoinRequest,
   KeyWrap,
   LinkAnswer,
+  LinkJoin,
   LinkKeep,
   MemberLeave,
   MemberAccept,
@@ -110,6 +112,8 @@ export interface Actor {
   hello(input: { challenge: string; relay: string }): Promise<RelayHello>
   /** A request to join by an invitation, with the person's card sealed for the owner (D32). */
   joinRequest(input: { link: Invitation; card: SignedProfile; at: number }): Promise<JoinRequest>
+  /** This person's join of `room` by the link whose key `linkSeed` is, for the audience numbered `turn` (docs/formats/shared-node.md, The link). */
+  linkJoin(input: { room: PublicKeyHex; turn: number; at: number }, linkSeed: Uint8Array): Promise<LinkJoin>
   /** The owner's card an answer to this device's request carries, opened with this device's key; null when it holds none that opens and checks. */
   answerCard(answer: JoinAnswer): Promise<SignedProfile | null>
   /** An invitation for a person's inbox at their instance, signed by this device (docs/formats/shared-node.md, An invitation in an inbox). */
@@ -273,6 +277,7 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     accept: (input) => withDevice((seed) => makeMemberAccept(input, seed, proof)),
     hello: (input) => withDevice((seed) => makeRelayHello(input, seed, proof)),
     joinRequest: (input) => withDevice((seed) => makeJoinRequest(input, seed, proof)),
+    linkJoin: (input, linkSeed) => withDevice((seed) => makeLinkJoin(input, linkSeed, seed, proof)),
     answerCard: (answer) => withDevice((seed) => joinAnswerCard(answer, seed)),
     invite: (input) => withDevice((seed) => makeInboxInvitation(input, seed, proof)),
     ...invitationCalls({

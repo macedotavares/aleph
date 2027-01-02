@@ -69,6 +69,11 @@ export type NetworkAction =
   | { do: 'release'; node: string }
   /** The link of `node`, for its owner: it is in the answer and nowhere else. */
   | { do: 'copy-link'; node: string }
+  /**
+   * Opens the node that `link`, a private link, is for: goes to one that is here, joins one its link lets people edit,
+   * and answers why for any other. With `here` only a node that is here already is answered, and nobody is asked.
+   */
+  | { do: 'open-link'; link: string; here?: true }
   /** Leaves `node`, for a member who isn't its owner. They keep a copy of their own where they placed it or wrote in it. */
   | { do: 'leave'; node: string }
   /** The notice that `node` is no longer shared with this person was answered: it is told no more. */
@@ -105,6 +110,24 @@ export type NetworkFailure =
   | 'own-instance-away'
   /** This person holds no handle on their instance, which the address of a link names. */
   | 'no-handle'
+  /** The link opens nothing: its node is for named people, or is no longer shared. An instance answers both alike. */
+  | 'link-nothing'
+  /** The link is for reading, which a browser does. */
+  | 'link-views'
+  /** The link was made new since, and this is the one before. */
+  | 'link-reset'
+  /** Whoever runs the instance took the node down. */
+  | 'link-taken-down'
+  /** The instance answered with less than this Aleph has seen of the node's link. */
+  | 'link-older'
+  /** What the instance answered isn't what the node's owner signed. */
+  | 'link-refused'
+  /** The relay lets nobody in by the link now, or not this person: they were taken out, or left, since they came by it. */
+  | 'link-ended'
+  /** Who can open the node changed between the instance's answer and the join. */
+  | 'link-changed'
+  /** The node takes no more people. */
+  | 'link-full'
   /** The person goes by no handle on any instance, so they have no inbox to be told in. */
   | SharingFailure
 
@@ -117,11 +140,13 @@ export interface InboxAway {
 /**
  * A call's answer: the person a handle names, the node that was accepted, or that it was done. A leave answers with
  * `copy`, the id of the copy this person keeps, null where nothing was kept. A look answers with `inboxAway` while
- * this person's inbox can't be read.
+ * this person's inbox can't be read. A link that was opened answers with the node, or with `joining`, the room of one
+ * that is still on its way. One that wasn't says in `from` whose link it is, once their instance named them, and in
+ * `invited` the room of an invitation to that node that waits for this person's word.
  */
 export type NetworkAnswer =
-  | { ok: true; person?: NetworkPerson; node?: string; copy?: string | null; inboxAway?: InboxAway; link?: string }
-  | { ok: false; reason: NetworkFailure }
+  | { ok: true; person?: NetworkPerson; node?: string; copy?: string | null; inboxAway?: InboxAway; link?: string; joining?: PublicKeyHex }
+  | { ok: false; reason: NetworkFailure; from?: NetworkPerson; invited?: PublicKeyHex }
 
 /**
  * What the sharing service tells every window, whole, each time it changes:

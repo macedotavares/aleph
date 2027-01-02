@@ -1,13 +1,14 @@
 // Which of the sharing windows is open (docs/plans/shared-node.md, step 9): a
-// row's menu and the palette open Share…, the palette and an aleph://join link
-// open Join, and a question stands before a node's sharing ends. One at a time, drawn by `components/SharingDialogs.tsx`, which is
+// row's menu and the palette open Share…, the palette and a link to a shared
+// node open Join, and a question stands before a node's sharing ends. One at a time, drawn by `components/SharingDialogs.tsx`, which is
 // mounted once, so a row that scrolls away takes no window with it.
 
 import { useSyncExternalStore } from 'react'
-import type { PublicKeyHex } from '@aleph/shared'
+import { parsePrivateLink, type PublicKeyHex } from '@aleph/shared'
 import { identityAvailable } from '../services/identity-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { openPublish } from './publish-open.js'
+import { shareIpc } from './shared-ipc.js'
 
 /** A question before a node's sharing ends, in part or whole (`components/EndSharingDialog.tsx`). */
 export type EndingAsked =
@@ -47,6 +48,38 @@ export const openShare = (node: string, domain?: string): void => {
 /** Opens Join, its field holding `link` when the person opened one. The link is a secret: nothing logs or keeps it. */
 export const openJoin = (link = ''): void => {
   show({ kind: 'join', link })
+}
+
+let goTo: ((node: string) => void) | null = null
+
+/** `components/SharingDialogs.tsx` says how this window goes to a node. Returns the way to take that back. */
+export const provideNodeOpener = (open: (node: string) => void): (() => void) => {
+  goTo = open
+  return () => {
+    goTo = null
+  }
+}
+
+/**
+ * A link to a shared node that came to this window, from a page, a paste or a drop. A private link to a node that is
+ * here goes to it. Any other opens Join with the link in its field: a link can come from a page nobody meant to open,
+ * so the person joins with their own press.
+ */
+export async function arriveByLink(link: string): Promise<void> {
+  const privately = parsePrivateLink(link)
+  if (privately !== null) {
+    const here = await shareIpc.network({ do: 'open-link', link, here: true }).catch((): null => {
+      // why: Join opens with the link in its field, and says there what is wrong once the person presses it.
+      return null
+    })
+    if (here?.ok === true && here.node !== undefined && goTo !== null) {
+      show(null)
+      goTo(here.node)
+      return
+    }
+  }
+  // The field shows the address a person would know, whatever the page wrapped it in.
+  openJoin(privately?.address ?? link)
 }
 
 /** Whether this window draws the Join window: sharing is on, and `SharingDialogs` is mounted (quick capture mounts none). */

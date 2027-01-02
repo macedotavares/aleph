@@ -242,7 +242,7 @@ export async function fillJoin(page: Page, link: string, name: string | null): P
   await page.keyboard.press('Enter')
   await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Join a shared node')
   if (name !== null) await dialogOf(page).getByLabel('Your name, as others see it').fill(name)
-  await dialogOf(page).getByPlaceholder('Paste an invitation link…').fill(link)
+  await dialogOf(page).getByPlaceholder('Paste a link to a shared node…').fill(link)
 }
 
 /** Bea joins by `link`: the toast, and "Trip plan" open as her page with every row bound, in Network alone. */

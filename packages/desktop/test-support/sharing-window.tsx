@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
+import { formatLinkPart } from '@aleph/shared'
 import type {
   IdentityView,
   LinkWait,
@@ -35,6 +36,8 @@ export const ROOM = 'c'.repeat(64)
 export const BEA_PERSON = 'be'.repeat(32)
 export const LINK = `aleph://join?r=wss%3A%2F%2Frelay.example&n=${ROOM}&i=${'d'.repeat(32)}&s=${'e'.repeat(64)}`
 export const PRIVATE_LINK = `https://aleph.example/@ana/${NODE}#secret`
+/** The same as Aleph takes it, with a part of the right length. */
+export const OPENABLE_LINK = `https://aleph.example/@ana/${NODE}#${formatLinkPart({ secret: new Uint8Array(32).fill(7), fingerprint: new Uint8Array(16).fill(8) })}`
 export const OK: SharingResult = { ok: true }
 export const BEA: NetworkPerson = { person: BEA_PERSON, name: 'Bea Sousa', handle: 'bea', domain: 'aleph.example', known: false, blocked: false }
 
@@ -87,6 +90,11 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     already: [] as string[],
     answers: {} as { share?: SharingResult; join?: SharingResult },
     calls: [] as Array<[string, ...unknown[]]>,
+    /** What opening a private link answers, and whether its node is here already. */
+    openedLink: { ok: true, node: NODE } as NetworkAnswer | (() => Promise<NetworkAnswer>),
+    linkIsHere: false,
+    /** What a yes to an invitation answers, where a test says. */
+    accepted: null as (() => Promise<NetworkAnswer>) | null,
     /** The public copy of the node, as publishing answers for it, and what each call of publishing's answers. */
     plan: null as PublishPlan | null,
     sends: { ok: true, value: { address: '', sent: 1, removed: 0 } } as PublishingResult<{ address: string; sent: number; removed: number }>,
@@ -196,6 +204,11 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     sharingNetwork: (action: NetworkAction): Promise<NetworkAnswer> => {
       call('network', action)
       if (fake.refuse !== null) return Promise.resolve({ ok: false, reason: fake.refuse })
+      if (action.do === 'open-link') {
+        if (fake.linkIsHere) return Promise.resolve({ ok: true, node: NODE })
+        if (action.here === true) return Promise.resolve({ ok: true })
+        return typeof fake.openedLink === 'function' ? fake.openedLink() : Promise.resolve(fake.openedLink)
+      }
       if (action.do === 'find') {
         const person = fake.handles[action.typed]
         return Promise.resolve(person === undefined ? { ok: false, reason: 'nobody' } : { ok: true, person })
@@ -223,6 +236,7 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
         ]
         fake.emit()
       }
+      if (action.do === 'accept' && fake.accepted !== null) return fake.accepted()
       if (action.do !== 'share') return Promise.resolve({ ok: true })
       if (fake.already.includes(action.person)) return Promise.resolve({ ok: false, reason: 'already-member' })
       const person = [...fake.people, ...Object.values(fake.handles)].find((one) => one.person === action.person)
@@ -253,7 +267,7 @@ export const settle = () => wait(0)
 export const button = (name: string) => screen.getByRole('button', { name })
 export const dialog = () => screen.queryByRole('alertdialog')
 export const nameField = () => screen.queryByLabelText('Your name, as others see it')
-export const linkField = () => screen.getByPlaceholderText('Paste an invitation link…')
+export const linkField = () => screen.getByPlaceholderText('Paste a link to a shared node…')
 export const UNREACHABLE = 'Aleph can’t reach the relay at relay.example. The link is ready once it does.'
 export const KEY_WAITING = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
 export const NODE_WAITING = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'

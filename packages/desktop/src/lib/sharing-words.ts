@@ -12,7 +12,8 @@ export const COPY_LABEL = 'Copy invitation link'
 export const COPIED_TOAST = 'Invitation link copied'
 export const INVITATION_LINE = 'Invitation · not used yet'
 export const CANCEL_INVITATION = 'Cancel invitation'
-export const LINK_PLACEHOLDER = 'Paste an invitation link…'
+export const LINK_LABEL = 'Link to the node'
+export const LINK_PLACEHOLDER = 'Paste a link to a shared node…'
 export const JOIN_PALETTE = 'Join a shared node…'
 export const NO_RELAY_LINE = 'Add a relay in Settings › Sharing before you share.'
 export const BAD_RELAY_LINE = 'Aleph can’t use that address. A relay’s address starts with wss://, or with ws:// on this computer or a .local name.'
@@ -112,7 +113,7 @@ export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'i
 
 /** Why a request to join wasn't sent. */
 export function joinFailure(reason: SharingFailure): string {
-  if (reason === 'bad-link') return 'That isn’t an invitation link.'
+  if (reason === 'bad-link') return 'That isn’t a link Aleph can open. Paste an invitation link, or a node’s private link.'
   if (reason === 'already-member') return 'You’re in this shared node already.'
   return 'Aleph couldn’t send your request. Try again.'
 }
