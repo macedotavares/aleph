@@ -236,7 +236,7 @@ export const settle = () => wait(0)
 export const button = (name: string) => screen.getByRole('button', { name })
 export const dialog = () => screen.queryByRole('alertdialog')
 export const nameField = () => screen.queryByLabelText('Your name, as others see it')
-export const linkField = () => screen.getByPlaceholderText('Paste an invitation link…')
+export const linkField = () => screen.getByPlaceholderText('Paste a link…')
 export const UNREACHABLE = 'Aleph can’t reach the relay at relay.example. The link is ready once it does.'
 export const KEY_WAITING = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
 export const NODE_WAITING = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'

@@ -37,6 +37,13 @@ const THEMES = ['light', 'dark'] as const
 const devicesOf = (page: Page): Locator => page.locator('.settings-group[aria-label="Your devices"] .settings-item')
 const keyOf = (page: Page): Locator => page.locator('.identity-key')
 
+/**
+ * A letter of `word` that rises above the others, where it stands first in the word, as `textInk` reads it. The letter
+ * after it has no tail: the j of "object" reaches under its b, and would count as the b's ink.
+ */
+const tallLetterOf = (word: string): string | undefined =>
+  ['b', 'd', 'f', 'h', 'k', 'l'].find((letter) => word.includes(letter) && !/[gjpqy]/.test(word[word.indexOf(letter) + 1] ?? ''))
+
 /** The 24 words of the sheet on screen, in order, after checking their numbers. */
 async function sheetWords(page: Page): Promise<string[]> {
   await expect(dialogOf(page).locator('.recovery-sheet-text')).toHaveCount(RECOVERY_WORD_COUNT)
@@ -483,7 +490,7 @@ test.describe('settings identity', () => {
         await setTheme(page, theme)
         let measured = 0
         for (const [i, word] of words.entries()) {
-          const tall = /[bdfhkl]/.exec(word)?.[0]
+          const tall = tallLetterOf(word)
           if (tall === undefined) continue
           const cell = grid.nth(i)
           const number = await textInk(page, cell.locator('.recovery-sheet-number'), String(i + 1))

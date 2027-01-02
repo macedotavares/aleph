@@ -12,7 +12,7 @@ function RequestCount() {
   const count = useRequestCount()
   if (count === 0) return null
   return (
-    <span className="network-count" aria-label={waitingCount(count)}>
+    <span className="chip chip--strong network-count" aria-label={waitingCount(count)}>
       {count.toLocaleString('en')}
     </span>
   )

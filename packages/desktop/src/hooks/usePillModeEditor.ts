@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
-import { renderEditorHtml } from '../lib/editor-dom.js'
+import { renderEditorHtml, serializeEditorDOM } from '../lib/editor-dom.js'
 import { isModKey, typesCharacter } from '../lib/keys.js'
 import { CLONE_WARNING_HOLD_MS, MOTION } from '../lib/motion.js'
 
@@ -396,7 +396,9 @@ export function usePillModeEditor({
       // (which would propagate to every other rendering of the block).
       // Route through the caller's `onEnter` with safe head/tail values
       // so it creates a sibling instead. The cursor's side determines
-      // whether the sibling lands above or below.
+      // whether the sibling lands above or below. A virtual pill's text is
+      // its editor's: its list may not have been read since the link went in,
+      // and the text from before would be written over it (backlog #2465).
       if (
         e.key === 'Enter' &&
         !e.shiftKey &&
@@ -406,14 +408,15 @@ export function usePillModeEditor({
         onEnter
       ) {
         e.preventDefault()
+        const text = isPill ? blockContent : serializeEditorDOM(el)
         if (caretIsAtPillLeft()) {
           // Empty sibling above; consumer's onEnter focuses it (now
           // unified behavior across all row kinds — Enter at offset 0
           // always moves focus to the new empty row).
-          void onEnter('', blockContent)
+          void onEnter('', text)
         } else {
           // Empty sibling below; same — consumer focuses the new row.
-          void onEnter(blockContent, '')
+          void onEnter(text, '')
         }
         return
       }

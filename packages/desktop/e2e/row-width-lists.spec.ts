@@ -211,13 +211,26 @@ test('the weekly review’s “on 2 days” stands over its row, which keeps its
       await widthOf(ws, width)
       await note.scrollIntoViewIfNeeded()
       await expect.poll(() => squeezedRows(page), { message: `${String(width)} px` }).toEqual([])
-      const words = present(await note.boundingBox())
-      const row = present(await list.locator('.outline-item-row').first().boundingBox())
-      const text = present(await list.locator('.outline-item-row > .block-title-cell').first().boundingBox())
-      expect(words.y + words.height, 'the words end over the row').toBeLessThanOrEqual(row.y + 0.5)
+      const cell = list.locator('.outline-item-row > .block-title-cell').first()
+      // The words end over the row’s text, with air between, from pixels: their box may reach the row’s.
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t)
+        }, theme)
+        await page.mouse.move(0, 0)
+        await page.waitForTimeout(300)
+        const said = await textInk(page, note, 'on 2 days')
+        const gap = (await elementInk(page, cell, 0)).top - said.bottom
+        console.log(`[ink] ${theme}, ${String(width)} px: ${gap.toFixed(2)} px between “on 2 days” and the row’s text`)
+        expect(gap, `${String(width)} px (${theme}): the words end over the row’s text`).toBeGreaterThanOrEqual(1)
+      }
+      await page.evaluate(() => {
+        document.documentElement.setAttribute('data-theme', 'light')
+      })
+      const text = present(await cell.boundingBox())
       // Their first letter stands over the row’s first.
       const first = await textInk(page, note, 'o')
-      const under = await textInk(page, list.locator('.outline-item-row > .block-title-cell').first(), 'M')
+      const under = await textInk(page, cell, 'M')
       expect(Math.abs(first.left - under.left), `${String(width)} px: the words start where the text does (${String(text.x)})`).toBeLessThanOrEqual(2)
       await shoot(page, `rows-${String(width)}-week`)
     }

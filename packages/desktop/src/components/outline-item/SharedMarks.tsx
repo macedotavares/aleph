@@ -84,7 +84,7 @@ export function SharedBulletMarks({ node, replica, store }: { node: string } & S
 
 function MemberDisc({ member }: { member: SharedMember }) {
   return (
-    <motion.span className="shared-disc" data-here={member.here ? '' : undefined} style={colourStyle(member.colour) as MotionStyle} {...FADE}>
+    <motion.span className="person-disc shared-disc" data-here={member.here ? '' : undefined} style={colourStyle(member.colour) as MotionStyle} {...FADE}>
       {member.initials}
     </motion.span>
   )

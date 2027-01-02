@@ -35,7 +35,7 @@ export function PageViewButton({
       onClick={(e) => { options.toggle(e.detail === 0) }}
     >
       <Icon name="options" size={20} />
-      {on && <span className="page-view-button-dot" aria-hidden="true" />}
+      {on && <span className="button-dot" aria-hidden="true" />}
     </Button>
   )
 }

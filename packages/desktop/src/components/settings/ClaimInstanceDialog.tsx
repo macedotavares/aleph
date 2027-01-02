@@ -5,7 +5,7 @@ import { CLAIM, operatorFailureLine } from '../../lib/operator-words.js'
 import { showToast } from '../../lib/toast.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
 import { RefusalLine } from '../InstanceSetup.js'
-import { SharingField } from '../SharingField.js'
+import { WordsField } from './PassphraseDialog.js'
 
 // Claiming an instance (docs/plans/operator.md): its address, and the code its
 // server printed. The code lives in the field alone. Motion: a refusal's line
@@ -42,8 +42,8 @@ export function ClaimInstanceDialog({ onClose }: { onClose: () => void }) {
         <>
           <p>{CLAIM.body}</p>
           <div className="identity-fields">
-            <SharingField autoFocus label={CLAIM.address} placeholder={CLAIM.addressHint} value={address} onChange={setAddress} onEnter={() => void claim()} />
-            <SharingField label={CLAIM.code} value={typed} onChange={setTyped} onEnter={() => void claim()} />
+            <WordsField label={CLAIM.address} placeholder={CLAIM.addressHint} value={address} onChange={setAddress} onEnter={() => void claim()} />
+            <WordsField label={CLAIM.code} value={typed} onChange={setTyped} onEnter={() => void claim()} autoFocus={false} />
             <RefusalLine text={error} />
           </div>
         </>
