@@ -13,6 +13,7 @@ import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
+import { colourDistance, inkColour, textClip, type Rgb } from './ink.js'
 
 const LAST = '00000000-0000-0000-0000-0000000000c3'
 
@@ -149,6 +150,25 @@ test('the code is coloured; its language is detected, picked and written; the co
     expect(sizes['code-keyword']).toBeGreaterThan(0)
     expect(sizes['code-string']).toBeGreaterThan(0)
     expect(sizes['code-title']).toBe(1)
+    // And they paint: a keyword's letters take the keyword's colour, which the rule gives the editor that holds
+    // the code (`[data-code]::highlight(code-keyword)`) and the code's text takes from it.
+    const code = codeRows(page).first()
+    const keyword = await code.evaluate((el): Rgb => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--code-keyword)'
+      el.parentElement?.append(probe)
+      const css = getComputedStyle(probe).color
+      probe.remove()
+      // The colour in sRGB's bytes, as the screenshot holds it: a canvas resolves any notation.
+      const g = new OffscreenCanvas(1, 1).getContext('2d')
+      if (g === null) throw new Error('no canvas')
+      g.fillStyle = css
+      g.fillRect(0, 0, 1, 1)
+      const d = g.getImageData(0, 0, 1, 1).data
+      return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0]
+    })
+    const def = await inkColour(page, await textClip(code, 'def'))
+    expect(colourDistance(def, keyword), `"def" draws ${def.join(', ')}, the keyword's colour is ${keyword.join(', ')}`).toBeLessThan(0.05)
 
     await codeRows(page).first().hover()
     const language = page.locator('.code-block-language').first()

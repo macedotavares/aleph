@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
-import { colourDistance, elementInk, inkIn, mainColour, textInk } from './ink.js'
+import { colourDistance, elementInk, inkIn, mainColour, textClip, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection, workspaceFiles } from './workspace.js'
 import {
@@ -70,25 +70,6 @@ const sharedFileOf = (dir: string): string => {
 }
 
 const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
-
-/** The box of the first run of `text` in `within`'s own text, as a range draws it. */
-async function textBox(within: Locator, text: string): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await within.evaluate((el, wanted) => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-    for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
-      const at = (n.textContent ?? '').indexOf(wanted)
-      if (at < 0) continue
-      const range = document.createRange()
-      range.setStart(n, at)
-      range.setEnd(n, at + wanted.length)
-      const b = range.getBoundingClientRect()
-      return { x: b.x, y: b.y, width: b.width, height: b.height }
-    }
-    return null
-  }, text)
-  if (box === null) throw new Error(`no "${text}" in the element`)
-  return box
-}
 
 /** The ink of a disc's letter: read inside the disc, where its colour is the ground, so the circle itself is no ink. */
 async function discLetterInk(page: Page, disc: Locator) {
@@ -242,8 +223,8 @@ test.describe('a shared node between two apps', () => {
       const row = rowEditor(a, PACK)
       const grounds = async () => ({
         mention: await mainColour(a, present(await row.locator('.inline-link').boundingBox())),
-        words: await mainColour(a, await textBox(row, ' and')),
-        after: await mainColour(a, await textBox(row, 'maps')),
+        words: await mainColour(a, await textClip(row, ' and')),
+        after: await mainColour(a, await textClip(row, 'maps')),
       })
       const before = await grounds()
       // From before the mention to past " and", as Bea's window shows it: "private node" is as long as "Camping list".
