@@ -1,7 +1,11 @@
 // What a computer that holds the person's key does for the others
 // (docs/plans/n1-identity.md, section 4.4, D15, D16 and D8): it approves a new
 // computer when the person types the five words that computer shows, and it
-// removes a computer for good.
+// removes a computer for good. An approval hands the new computer the
+// person's key, sealed for its own device key (#2262): the approval is made
+// only once the request's signature and its proof under the words hold, so
+// the key goes only to the device key of the computer that showed the words
+// its person typed here. It is never sealed under the words themselves.
 //
 // The first word names the request's file, `requests/<word>.json`
 // (docs/plans/n1-review2-fixes.md, section 4.4), so the computer reads that
@@ -18,7 +22,7 @@
 // to an attacker.
 
 import { APPROVAL_TRIES, REQUEST_WORD_COUNT, type DeviceRecord, type DeviceRequest, type IdentityResult, type PublicKeyHex } from '@aleph/shared'
-import { codeKey, isListWord, makeDeviceStatement, makeRemoval, proofHolds, sealOf, Secret } from '@aleph/identity'
+import { codeKey, isListWord, makeDeviceStatement, makeRemoval, proofHolds, sealOf, sealPersonKey, Secret } from '@aleph/identity'
 import { isRefusal, isRemoved, readLocal, refuse, withPersonKey, type Context, type Local, type Refusal } from './context.js'
 import { writeKnown } from './store.js'
 
@@ -37,17 +41,25 @@ function holding(ctx: Context): Identity | Refusal {
   return ctx.store.locked() ? refuse('locked') : local
 }
 
-/** Signs the statement of `device` and writes its record, sealed under the code key `key`, to `known.json` and the folder, and its approval beside it. */
+/**
+ * Signs the statement of `device` and writes its record, sealed under the code
+ * key `key`, to `known.json` and the folder, and its approval beside it, which
+ * carries the person's key sealed for `device`. Reached only once the
+ * request's proof held.
+ */
 async function approveWith(ctx: Context, local: Identity, request: DeviceRequest, key: Secret): Promise<IdentityResult<{ name: string }>> {
-  const signed = await withPersonKey(ctx, local.state.person, (seed) => makeDeviceStatement(seed, request.device, ctx.clock()))
+  const signed = await withPersonKey(ctx, local.state.person, (seed) => ({
+    statement: makeDeviceStatement(seed, request.device, ctx.clock()),
+    box: sealPersonKey(seed, request.device),
+  }))
   if (!signed.ok) return signed
-  const statement = signed.value
+  const { statement, box } = signed.value
   const record: DeviceRecord = { v: 1, statement, name: request.name, platform: request.platform, seal: key.use((code) => sealOf(statement, code)) }
   writeKnown(ctx.dir, { ...local.known, devices: [...local.known.devices, record] })
   const carrier = ctx.carrier()
   carrier?.writeRecord(record)
-  // The new computer can't name the record's path under the person: it reads this copy by its own key.
-  carrier?.writeApproval(record)
+  // The new computer can't name the record's path under the person: it reads this copy by its own key, and the key it carries.
+  carrier?.writeApproval({ ...record, key: box })
   ctx.memory.tries.delete(triesKey(request))
   return { ok: true, name: request.name }
 }

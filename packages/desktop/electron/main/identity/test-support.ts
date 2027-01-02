@@ -27,9 +27,19 @@ export class FakeSafeStorage implements SafeStorage {
   plainTextCalls = 0
   readonly calls: string[] = []
   readonly #key = randomBytes(32)
+  #refuseNext = false
+
+  /** Makes the next seal throw, as a key store that refuses one write, and the one after it work again. */
+  failNext(): void {
+    this.#refuseNext = true
+  }
 
   #seal(text: string): Buffer {
     if (!this.available) throw new Error('Encryption is not available.')
+    if (this.#refuseNext) {
+      this.#refuseNext = false
+      throw new Error('The key store refused this write.')
+    }
     const nonce = randomBytes(12)
     const cipher = createCipheriv('aes-256-gcm', this.#key, nonce)
     return Buffer.concat([nonce, cipher.update(text, 'utf8'), cipher.final(), cipher.getAuthTag()])

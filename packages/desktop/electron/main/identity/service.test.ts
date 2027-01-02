@@ -65,7 +65,7 @@ afterEach(() => {
 })
 
 describe('device approval', () => {
-  it('A sets up and confirms, B asks, A approves with B’s words, and each lists both while B holds no person key', async () => {
+  it('A sets up and confirms, B asks, A approves with B’s words, and each lists both, B holding the person key', async () => {
     const { ws, computer } = world()
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
@@ -81,8 +81,8 @@ describe('device approval', () => {
     expect(onB.person).toBe(onA.person)
     expect(onB.devices[0]).toMatchObject({ device, thisDevice: true, removedAt: null })
     expect(onA).not.toHaveProperty('requests')
-    expect(onB).toMatchObject({ holdsKey: false, holders: 1, sheetConfirmed: true, canShare: true })
-    expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
+    expect(onB).toMatchObject({ holdsKey: true, holders: 2, sheetConfirmed: true, canShare: true })
+    expect(existsSync(join(b.dir, 'person.sealed'))).toBe(true)
     expect(existsSync(join(b.dir, 'request.sealed'))).toBe(false)
     expect(filesIn(identityFolder(ws, 'requests'))).toEqual([])
     expect(filesIn(identityFolder(ws, onA.person, 'devices'))).toHaveLength(2)
@@ -218,6 +218,7 @@ describe('device approval', () => {
     expect(await a.service.approve(words)).toEqual({ ok: false, reason: 'unknown-device' })
     const c = computer('Ana’s tablet')
     await approveNew(a, c)
+    rmSync(join(c.dir, 'person.sealed'))
     expect(await c.service.approve(await asks(computer('Ana’s phone')))).toEqual({ ok: false, reason: 'not-holder' })
   })
 })
@@ -255,6 +256,7 @@ describe('device removal', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     const device = await approveNew(a, b)
+    rmSync(join(b.dir, 'person.sealed'))
     const own = readState(a.dir)
     expect(own === null || own === UNREADABLE ? null : await a.service.remove(own.device)).toEqual({ ok: false, reason: 'unknown-device' })
     expect(await b.service.remove(device)).toEqual({ ok: false, reason: 'not-holder' })
@@ -272,6 +274,8 @@ describe('device removal', () => {
     const removed = await approveNew(a, b)
     await a.service.remove(removed)
     await b.service.tick()
+    // Its approval handed it the key, which it forgets before it asks again.
+    expect(await b.service.forgetKey()).toEqual({ ok: true })
     const words = await asks(b)
     expect(words).toHaveLength(5)
     expect(readState(b.dir)).toBeNull()
@@ -327,6 +331,8 @@ describe('identity recovery', () => {
     const b = computer('Ana’s laptop')
     const words = await setUp(a)
     await approveNew(a, b)
+    // Its approval handed it the key: it forgets it, as a computer approved by an older build never had it.
+    rmSync(join(b.dir, 'person.sealed'))
     expect(await b.service.recover(wordsOf(OTHER_PERSON).join(' '), null, false)).toEqual({ ok: false, reason: 'other-identity' })
     expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
     expect(await b.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
@@ -345,18 +351,16 @@ describe('the holders of the key', () => {
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     const c = computer('Ana’s tablet')
-    const words = await setUp(a)
+    await setUp(a)
     const laptop = await approveNew(a, b)
     await approveNew(a, c)
-    for (const each of [a, b, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(1)
-
-    expect(await b.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
+    // Each approval handed its computer the key.
     for (const each of [b, a, c]) await each.service.tick()
-    for (const each of [a, b, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(2)
+    for (const each of [a, b, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(3)
 
     expect(await a.service.remove(laptop)).toEqual({ ok: true })
     for (const each of [a, c]) await each.service.tick()
-    for (const each of [a, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(1)
+    for (const each of [a, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(2)
   })
 
   it('a holder statement signed by another person, or offered at another device’s path, counts for nothing', async () => {
@@ -364,12 +368,15 @@ describe('the holders of the key', () => {
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     await setUp(a)
-    const laptop = await approveNew(a, b)
-    const forged = makeHolder(OTHER_PERSON, laptop, now)
-    plant(ws, [personOf(a), 'holders', `${laptop}.json`], forged)
+    await approveNew(a, b)
+    // The tablet is approved and hasn't taken its approval yet, so no holder statement of its own is in the folder.
+    const words = await asks(computer('Ana’s tablet'))
+    expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s tablet' })
+    const tablet = deviceAsking(ws, words)
+    plant(ws, [personOf(a), 'holders', `${tablet}.json`], makeHolder(OTHER_PERSON, tablet, now))
     plant(ws, [personOf(a), 'holders', `${publicKeyOf(PLANTED_DEVICE)}.json`], makeHolder(OTHER_PERSON, publicKeyOf(PLANTED_DEVICE), now))
     for (const each of [a, b]) await each.service.tick()
-    for (const each of [a, b]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(1)
+    for (const each of [a, b]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(2)
   })
 })
 
@@ -397,6 +404,7 @@ describe('the sheet', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     await approveNew(a, b)
+    rmSync(join(b.dir, 'person.sealed'))
     expect(await a.service.create(null)).toEqual({ ok: false, reason: 'exists' })
     expect(await b.service.sheet()).toEqual({ ok: false, reason: 'not-holder' })
     expect(await b.service.challenge()).toEqual({ ok: false, reason: 'not-holder' })
@@ -459,8 +467,10 @@ describe('the view in each state', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     await approveNew(a, b)
+    rmSync(join(b.dir, 'person.sealed'))
     const words = await asks(computer('Ana’s tablet'))
-    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: false, holders: 1 })
+    // Its holder statement still counts it: it took the key once, and nothing but a removal takes that back.
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: false, holders: 2 })
     expect(await b.service.approve(words)).toEqual({ ok: false, reason: 'not-holder' })
     expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s tablet' })
   })
@@ -712,11 +722,11 @@ describe('names planted in the folder', () => {
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     const c = computer('Ana’s tablet')
-    const words = await setUp(a)
+    await setUp(a)
     const laptop = await approveNew(a, b)
-    await approveNew(a, c)
     for (const folder of ['removals', 'holders']) for (let n = 0; n < 210; n++) plant(ws, [personOf(a), folder, `${lowKey(n)}.json`], {})
-    expect(await c.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
+    // The tablet's approval hands it the key, so its holder statement is written after the planted names.
+    await approveNew(a, c)
     expect(await a.service.remove(laptop)).toEqual({ ok: true })
     for (const each of [a, c, a]) await each.service.tick()
     const onC = viewIn(await c.service.state(), 'ready')

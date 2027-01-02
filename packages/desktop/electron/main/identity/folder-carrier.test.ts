@@ -3,8 +3,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DeviceRecord, DeviceRequest, PublicKeyHex, SignedProfile } from '@aleph/shared'
-import { makeDeviceStatement, makeHolder, makeProfile, makeRemoval, makeRequest, publicKeyOf, requestWordOf, signProfile } from '@aleph/identity'
+import type { DeviceApproval, DeviceRecord, DeviceRequest, PublicKeyHex, SignedProfile } from '@aleph/shared'
+import { makeDeviceStatement, makeHolder, makeProfile, makeRemoval, makeRequest, publicKeyOf, requestWordOf, sealPersonKey, signProfile } from '@aleph/identity'
 import { ASK_BUDGET, folderCarrier, NAME_BUDGET, READ_BUDGET } from './folder-carrier'
 import { FILE_LIMIT } from './folder-file'
 import { closeScans, keptScans } from './folder-scan'
@@ -59,6 +59,8 @@ const T0 = Date.parse('2026-12-23T10:00:00Z')
 
 const statement = makeDeviceStatement(PERSON_SEED, DEVICE, T0)
 const record: DeviceRecord = { v: 1, statement, name: 'Bea’s laptop', platform: 'mac', seal: null }
+/** The record with the person's key sealed for its device, as an approval carries it. */
+const approval: DeviceApproval = { ...record, key: sealPersonKey(PERSON_SEED, DEVICE) }
 const removal = makeRemoval(PERSON_SEED, DEVICE, T0)
 const holder = makeHolder(PERSON_SEED, DEVICE, T0)
 const request: DeviceRequest = makeRequest(DEVICE_SEED, CODE, { name: 'Bea’s laptop', platform: 'mac' }, T0)
@@ -360,26 +362,44 @@ describe('the folder carrier', () => {
     const ws = workspace()
     for (let n = 0; n < NAME_BUDGET + 10; n++) mkdirSync(at(ws, hexName(n).slice(0, 64)), { recursive: true })
     const carrier = folderCarrier(ws)
-    expect(carrier.writeApproval(record)).toBe('written')
+    expect(carrier.writeApproval(approval)).toBe('written')
     carrier.listPersons()
     expect(carrier.complete()).toBe(false)
-    expect([carrier.approval(DEVICE), carrier.approval(ELSEWHERE)]).toEqual([record, null])
+    expect([carrier.approval(DEVICE), carrier.approval(ELSEWHERE)]).toEqual([approval, null])
     carrier.deleteApproval(DEVICE)
     expect(carrier.approval(DEVICE)).toBeNull()
   })
 
-  it('writes an approval over a record of another person’s at its path, and leaves its own person’s', () => {
+  it('writes an approval over one of another person’s at its path, and leaves its own person’s', () => {
     const ws = workspace()
-    const others: DeviceRecord = { ...record, statement: makeDeviceStatement(OTHER_SEED, DEVICE, T0), name: 'Mallory’s laptop' }
+    const others: DeviceApproval = {
+      ...record,
+      statement: makeDeviceStatement(OTHER_SEED, DEVICE, T0),
+      name: 'Mallory’s laptop',
+      key: sealPersonKey(OTHER_SEED, DEVICE),
+    }
     plant(ws, ['approvals', `${DEVICE}.json`], JSON.stringify(others))
     const carrier = folderCarrier(ws)
-    // Any reader takes a record of the device by any person: the waiting computer can't know which yet.
+    // Any reader takes an approval of the device by any person: the waiting computer can't know which yet.
     expect(carrier.approval(DEVICE)).toEqual(others)
-    expect(carrier.writeApproval(record)).toBe('written')
-    expect(carrier.approval(DEVICE)).toEqual(record)
-    const later: DeviceRecord = { ...record, statement: makeDeviceStatement(PERSON_SEED, DEVICE, T0 + 1000) }
+    expect(carrier.writeApproval(approval)).toBe('written')
+    expect(carrier.approval(DEVICE)).toEqual(approval)
+    const later: DeviceApproval = { ...approval, statement: makeDeviceStatement(PERSON_SEED, DEVICE, T0 + 1000) }
     expect(carrier.writeApproval(later)).toBe('exists')
-    expect(carrier.approval(DEVICE)).toEqual(record)
+    expect(carrier.approval(DEVICE)).toEqual(approval)
+  })
+
+  it.each([
+    ['no key', record],
+    ['a key that is no box', { ...record, key: 'a'.repeat(124) }],
+    ['a key of another type', { ...record, key: 92 }],
+  ])('reads a record with %s at an approval’s path as no approval, and writes one over it', (_, planted) => {
+    const ws = workspace()
+    plant(ws, ['approvals', `${DEVICE}.json`], JSON.stringify(planted))
+    const carrier = folderCarrier(ws)
+    expect(carrier.approval(DEVICE)).toBeNull()
+    expect(carrier.writeApproval(approval)).toBe('written')
+    expect(carrier.approval(DEVICE)).toEqual(approval)
   })
 
   it('writes and deletes nothing outside the folder for a key that is not one', () => {
@@ -390,7 +410,7 @@ describe('the folder carrier', () => {
     carrier.deleteRequest('../../keep')
     carrier.deleteApproval('../../keep')
     expect(carrier.requestAt('../../keep', T0)).toBeNull()
-    expect(carrier.writeApproval({ ...record, statement: { ...statement, subject: '../../keep' } })).toBe('failed')
+    expect(carrier.writeApproval({ ...approval, statement: { ...statement, subject: '../../keep' } })).toBe('failed')
     expect(carrier.writeRequest({ ...request, device: '../../keep' })).toBe('failed')
     expect(carrier.writeRemoval({ ...removal, issuer: '..' })).toBe('failed')
     expect(carrier.writeRecord({ ...record, statement: { ...statement, subject: '../x' } })).toBe('failed')

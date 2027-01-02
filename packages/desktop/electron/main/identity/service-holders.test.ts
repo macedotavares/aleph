@@ -1,10 +1,11 @@
+import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkSigned, makeRemoval, wordsOf } from '@aleph/identity'
+import { checkSigned, makeRemoval, sealPersonKey, wordsOf } from '@aleph/identity'
 import { holderOf, recordOf } from './documents'
 import { closeScans, keptScans } from './folder-scan'
-import { openSealed, readKnown, readState, UNREADABLE, writeSealed } from './store'
+import { openSealed, readKnown, readState, UNREADABLE, writeKnown, writeSealed } from './store'
 import {
   approveNew,
   asks,
@@ -52,6 +53,19 @@ function deviceOf(computer: TestComputer): string {
   return state.device
 }
 
+/**
+ * Makes `computer` stand for one a build from before #2262 approved: no key
+ * here, and no holder statement of its own in app data or the folder. Its
+ * other computers don't tick after this, or they would write theirs back.
+ */
+function asApprovedByOlderBuild(ws: string, computer: TestComputer): void {
+  const device = deviceOf(computer)
+  rmSync(personSealed(computer))
+  const known = readKnown(computer.dir)
+  writeKnown(computer.dir, { ...known, holders: known.holders.filter((holder) => holder.subject !== device) })
+  rmSync(identityFolder(ws, personOf(computer), 'holders', `${device}.json`), { force: true })
+}
+
 /** Every file under `dir`, by its path below it. */
 function filesUnder(dir: string, below = ''): string[] {
   if (!existsSync(dir)) return []
@@ -62,9 +76,10 @@ function filesUnder(dir: string, below = ''): string[] {
 }
 
 /**
- * The review's probe 4: the laptop keeps the key too and is removed on the
- * desktop, and someone with the laptop's files signs a removal of the desktop
- * and plants it. The desktop is then a removed computer that holds the key.
+ * The review's probe 4: the laptop, which holds the key since its approval,
+ * is removed on the desktop, and someone with the laptop's files signs a
+ * removal of the desktop and plants it. The desktop is then a removed
+ * computer that holds the key.
  */
 async function removedHolder() {
   const { ws, computer } = world()
@@ -72,7 +87,6 @@ async function removedHolder() {
   const laptop = computer('Ana’s laptop')
   const words = await setUp(desktop)
   const laptopKey = await approveNew(desktop, laptop)
-  expect(await laptop.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
   for (const each of [laptop, desktop]) await each.service.tick()
   now += 60_000
   expect(await desktop.service.remove(laptopKey)).toEqual({ ok: true })
@@ -140,6 +154,8 @@ describe('a removed computer that holds the key', () => {
     const fresh = computer('Ana’s new desktop')
     await setUp(desktop)
     const laptopKey = await approveNew(desktop, laptop)
+    // Its approval handed it the key: it forgets it, to stand for a removed computer without one.
+    rmSync(personSealed(laptop))
     expect(await desktop.service.remove(laptopKey)).toEqual({ ok: true })
     await laptop.service.tick()
     viewIn(await laptop.service.state(), 'removed')
@@ -153,15 +169,13 @@ describe('a removed computer that holds the key', () => {
 })
 
 describe('who holds the key', () => {
-  it('both computers mark the laptop’s row once it keeps the key too, and a removal unmarks it', async () => {
+  it('both computers mark the laptop’s row once it took the key with its approval, and a removal unmarks it', async () => {
     const { computer } = world()
     const desktop = computer('Ana’s desktop')
     const laptop = computer('Ana’s laptop')
-    const words = await setUp(desktop)
+    await setUp(desktop)
     const laptopKey = await approveNew(desktop, laptop)
     const row = async (on: TestComputer) => viewIn(await on.service.state(), 'ready').devices.find((each) => each.device === laptopKey)
-    expect(await row(desktop)).toMatchObject({ holdsKey: false })
-    expect(await laptop.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
     for (const each of [laptop, desktop]) await each.service.tick()
     for (const each of [desktop, laptop]) expect(await row(each)).toMatchObject({ holdsKey: true })
     expect((await row(desktop))?.removedAt).toBeNull()
@@ -171,14 +185,16 @@ describe('who holds the key', () => {
   }, 30_000)
 
   it('a key left by another seed, with no holder statement of this computer, is not held, and is never used', async () => {
-    const { computer } = world()
+    const { ws, computer } = world()
     const desktop = computer('Ana’s desktop')
     const laptop = computer('Ana’s laptop')
     await setUp(desktop)
+    await approveNew(desktop, laptop)
+    asApprovedByOlderBuild(ws, laptop)
     // A set-up that stopped part-way, or a file put there: a person key of another seed, sealed with this computer's own store.
     expect(await writeSealed(laptop.dir, 'person', laptop.store, OTHER_PERSON)).toEqual({ ok: true })
     const left = readFileSync(personSealed(laptop))
-    await approveNew(desktop, laptop)
+    await laptop.service.tick()
     expect(viewIn(await laptop.service.state(), 'ready')).toMatchObject({ holdsKey: false })
     expect(await laptop.service.sheet()).toEqual({ ok: false, reason: 'not-holder' })
     expect(readFileSync(personSealed(laptop)).equals(left)).toBe(true)
@@ -250,5 +266,136 @@ describe('the approval in the folder', () => {
     expect(existsSync(identityFolder(ws, 'approvals', `${laptopKey}.json`))).toBe(false)
     await laptop.service.tick()
     expect(viewIn(await laptop.service.state(), 'none').request).not.toBeNull()
+  }, 30_000)
+})
+
+describe('the key a new computer is handed', () => {
+  const PASSPHRASE = 'bea-test-passphrase'
+  const approvalFile = (ws: string, device: string): string => identityFolder(ws, 'approvals', `${device}.json`)
+  const readApproval = (ws: string, device: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(approvalFile(ws, device), 'utf8')) as Record<string, unknown>
+  /** Writes `value` at the approval's path as a new file, so its stat differs from the one before. */
+  function replaceApproval(ws: string, device: string, value: unknown): void {
+    rmSync(approvalFile(ws, device), { force: true })
+    plant(ws, ['approvals', `${device}.json`], value)
+  }
+  /** The sheet's words, when the computer answers them. */
+  async function sheetOf(computer: TestComputer): Promise<string[] | null> {
+    const sheet = await computer.service.sheet()
+    return sheet.ok ? sheet.words : null
+  }
+  /** Ana's desktop, set up, and her laptop, asking and approved on the desktop, the approval not yet taken. */
+  async function approvedNotTaken(more: { laptop?: Partial<Parameters<ReturnType<typeof world>['computer']>[1]> } = {}) {
+    const made = world()
+    const a = made.computer('Ana’s desktop')
+    const b = made.computer('Ana’s laptop', more.laptop)
+    const words = await setUp(a)
+    if (more.laptop?.passphrase === true) expect(await b.service.unlock(PASSPHRASE)).toEqual({ ok: true })
+    const asked = await asks(b)
+    const device = deviceAsking(made.ws, asked)
+    expect(await a.service.approve(asked)).toEqual({ ok: true, name: 'Ana’s laptop' })
+    return { ...made, a, b, words, device, asked }
+  }
+
+  it('B, approved by A, holds the key: its sheet is A’s, both count two holders, and with A stopped B approves C and removes A', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const words = await setUp(a)
+    // A set-up that stopped part-way left a person key of another seed: the approval's key is written over it.
+    expect(await writeSealed(b.dir, 'person', b.store, OTHER_PERSON)).toEqual({ ok: true })
+    const device = await approveNew(a, b)
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: true, person: personOf(a) })
+    expect(await sheetOf(b)).toEqual(words)
+    for (const each of [a, b]) await each.service.tick()
+    for (const each of [a, b]) expect(viewIn(await each.service.state(), 'ready')).toMatchObject({ holdsKey: true, holders: 2 })
+    expect(viewIn(await a.service.state(), 'ready').devices.find((row) => row.device === device)).toMatchObject({ holdsKey: true })
+    // A's service stops: nothing of A's runs from here.
+    const desktopKey = deviceOf(a)
+    const c = computer('Ana’s tablet')
+    await approveNew(b, c)
+    expect(viewIn(await c.service.state(), 'ready')).toMatchObject({ holdsKey: true, person: personOf(a) })
+    now += 60_000
+    expect(await b.service.remove(desktopKey)).toEqual({ ok: true })
+    expect(viewIn(await b.service.state(), 'ready').devices.find((row) => row.device === desktopKey)?.removedAt).not.toBeNull()
+  }, 30_000)
+
+  it('the folder holds the sealed key until B takes it, and A’s next tick leaves it gone', async () => {
+    const { ws, a, b, device } = await approvedNotTaken()
+    const approval = readApproval(ws, device)
+    expect(typeof approval.key === 'string' ? approval.key.length : null).toBe(124)
+    await b.service.tick()
+    expect(existsSync(approvalFile(ws, device))).toBe(false)
+    await a.service.tick()
+    expect(existsSync(approvalFile(ws, device))).toBe(false)
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: true })
+  }, 30_000)
+
+  it.each([
+    ['another seed’s box', (device: string) => sealPersonKey(OTHER_PERSON, device)],
+    ['92 random bytes', () => randomBytes(92).toString('base64')],
+  ])(
+    'the true record and seal with %s: B takes nothing and deletes it, A writes a good one, and B takes that',
+    async (_, boxOf) => {
+      const { ws, a, b, device } = await approvedNotTaken()
+      replaceApproval(ws, device, { ...readApproval(ws, device), key: boxOf(device) })
+      await b.service.tick()
+      expect(readState(b.dir)).toBeNull()
+      expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
+      expect(existsSync(approvalFile(ws, device))).toBe(false)
+      await a.service.tick()
+      expect(existsSync(approvalFile(ws, device))).toBe(true)
+      await b.service.tick()
+      expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: true })
+    },
+    30_000,
+  )
+
+  it('an approval with no key is none: B keeps waiting with its request', async () => {
+    const { ws, b, device, asked } = await approvedNotTaken()
+    const { key: _key, ...record } = readApproval(ws, device)
+    replaceApproval(ws, device, record)
+    await b.service.tick()
+    expect(viewIn(await b.service.state(), 'none').request).not.toBeNull()
+    expect(existsSync(identityFolder(ws, 'requests', `${asked[0] ?? ''}.json`))).toBe(true)
+  }, 30_000)
+
+  it('a key store that refuses one write leaves B with no identity, and B takes the approval at the next tick', async () => {
+    const { ws, b, device } = await approvedNotTaken()
+    b.safeStorage.failNext()
+    await b.service.tick()
+    expect(readState(b.dir)).toBeNull()
+    expect(existsSync(approvalFile(ws, device))).toBe(true)
+    await b.service.tick()
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: true })
+  }, 30_000)
+
+  it('a third computer of the person writes a deleted approval again, and one whose key file was deleted writes none', async () => {
+    const { ws, computer, a, b, device } = await approvedNotTaken()
+    const c = computer('Ana’s tablet')
+    const d = computer('Ana’s phone stand-in')
+    await approveNew(a, c)
+    await approveNew(a, d)
+    rmSync(join(d.dir, 'person.sealed'))
+    rmSync(approvalFile(ws, device))
+    // Each ticks twice: the first learns B's record from the folder, the second keeps its approval.
+    for (let tick = 0; tick < 2; tick++) await d.service.tick()
+    expect(existsSync(approvalFile(ws, device))).toBe(false)
+    for (let tick = 0; tick < 2; tick++) await c.service.tick()
+    expect(existsSync(approvalFile(ws, device))).toBe(true)
+    await b.service.tick()
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: true })
+    expect(await sheetOf(b)).toEqual(await sheetOf(c))
+  }, 30_000)
+
+  it('B, asked with a passphrase and locked after a relaunch, takes nothing until it is unlocked', async () => {
+    const { ws, options, b, device } = await approvedNotTaken({ laptop: { passphrase: true } })
+    const relaunched = await restart(b, options('Ana’s laptop'))
+    await relaunched.tick()
+    expect(readState(b.dir)).toBeNull()
+    expect(existsSync(approvalFile(ws, device))).toBe(true)
+    expect(await relaunched.unlock(PASSPHRASE)).toEqual({ ok: true })
+    await relaunched.tick()
+    expect(viewIn(await relaunched.state(), 'ready')).toMatchObject({ holdsKey: true, locked: false })
   }, 30_000)
 })

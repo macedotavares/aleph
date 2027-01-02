@@ -113,6 +113,8 @@ describe('a computer whose keys can’t be read, or that was removed, holds the 
     const laptop = await approveNew(a, b)
     expect(await a.service.remove(laptop)).toEqual({ ok: true })
     await b.service.tick()
+    // Its approval handed it the key: its person forgets it there first.
+    expect(await b.service.forgetKey()).toEqual({ ok: true })
     expect(viewIn(await b.service.state(), 'removed').holdsKey).toBe(false)
     const before = filesOf(b)
     expect(await b.service.recover(BEA_WORDS, null, false)).toEqual({
@@ -131,10 +133,9 @@ describe('a computer whose keys can’t be read, or that was removed, holds the 
     const { computer } = world()
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
-    const words = await setUp(a)
+    await setUp(a)
+    // The laptop holds the key since its approval. Another computer of Ana's removes it and the laptop learns of it.
     const laptop = await approveNew(a, b)
-    expect(await b.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
-    // Another computer of Ana's removes the laptop's first key and the laptop learns of it.
     await a.service.tick()
     expect(await a.service.remove(laptop)).toEqual({ ok: true })
     await b.service.tick()
@@ -155,6 +156,8 @@ describe('a computer with an identity that stands', () => {
     const b = computer('Ana’s laptop')
     const words = await setUp(a)
     await approveNew(a, b)
+    // Its approval handed it the key: it forgets it, as a computer approved by an older build never had it.
+    rmSync(join(b.dir, 'person.sealed'))
     const before = filesOf(b)
     for (const other of [false, true]) {
       expect(await b.service.recover(BEA_WORDS, null, other)).toEqual({ ok: false, reason: 'other-identity' })

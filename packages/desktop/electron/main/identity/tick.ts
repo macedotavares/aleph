@@ -21,14 +21,18 @@
 // once its stat changes), and one pass's turn at each listing.
 //
 // The approval a waiting computer reads (docs/plans/n1-review2-fixes.md,
-// section 4.3) is kept in the folder by every computer of the person while
-// it can still be taken: for a known record with a seal issued less than
-// `APPROVAL_WINDOW_MS` ago, while that device's request stands at its word's
-// path, its copy is written at `approvals/<device>.json`; past the window, or
-// once the device is removed, it is deleted, so a copy a late sync brings
-// back doesn't stay and a removed computer is never handed an approval. A
-// computer with an identity deletes the approval of its own key at each tick
-// too. That is one stat a tick for each computer that was ever approved.
+// section 4.3) is kept in the folder by every computer of the person that
+// holds the key while it can still be taken: for a known record with a seal
+// issued less than `APPROVAL_WINDOW_MS` ago, while that device's request
+// stands at its word's path and the folder holds no approval of it by this
+// person, the record is written at `approvals/<device>.json` with the
+// person's key sealed for that device (#2262). Past the window, once the
+// device is removed, or once a holder statement says the device took the
+// key, it is deleted, so a copy a late sync brings back doesn't stay, a
+// removed computer is never handed an approval, and the sealed key leaves
+// the folder. A computer with an identity deletes the approval of its own key
+// at each tick too. That is one stat a tick for each computer that was ever
+// approved, and a second while its request stands.
 //
 // The tries of each request this computer was asked to approve are forgotten
 // once the request can no longer be alive, by the time in the tries' key: no
@@ -42,10 +46,10 @@
 // the folder that costs two stats a tick, and a read only once the card
 // there changes.
 
-import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceHolder, type DeviceRemoval, type PublicKeyHex } from '@aleph/shared'
-import { laterProfile, requestWordOf, timeOf } from '@aleph/identity'
+import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceHolder, type DeviceRecord, type DeviceRemoval, type PublicKeyHex } from '@aleph/shared'
+import { laterProfile, requestWordOf, sealPersonKey, timeOf } from '@aleph/identity'
 import { APPROVAL_WINDOW_MS, awaitApproval } from './asking.js'
-import { isRemoved, readLocal, type Context, type Local } from './context.js'
+import { isRemoved, readLocal, withPersonKey, type Context, type Local } from './context.js'
 import type { FolderCarrier } from './folder-carrier.js'
 import { readCard, writeCard } from './profile.js'
 import { writeKnown, type KnownSet } from './store.js'
@@ -109,20 +113,32 @@ function exchangeCard(ctx: Context, carrier: FolderCarrier, person: PublicKeyHex
   carrier.writeProfile(later, removals)
 }
 
+/** Writes the approval of `record` with the person's key sealed for its device. A locked store, or no key here, writes nothing. */
+async function handKey(ctx: Context, carrier: FolderCarrier, local: Identity, record: DeviceRecord): Promise<void> {
+  if (!local.holdsKey) return
+  const sealed = await withPersonKey(ctx, local.state.person, (seed) => sealPersonKey(seed, record.statement.subject))
+  if (sealed.ok) carrier.writeApproval({ ...record, key: sealed.value })
+}
+
 /**
- * Keeps the approval of each sealed record `known` holds in the folder while
- * its computer can still take it, deletes it once the window has passed or
- * the device is removed, and deletes the approval of this computer's own key.
+ * Keeps the approval of each sealed record this computer knows in the folder
+ * while its computer can still take it, deletes it once the window has passed,
+ * the device is removed or a holder statement says it took the key, and
+ * deletes the approval of this computer's own key.
  */
-function keepApprovals(carrier: FolderCarrier, known: KnownSet, own: PublicKeyHex, at: number): void {
+async function keepApprovals(ctx: Context, carrier: FolderCarrier, local: Identity): Promise<void> {
+  const { known, state } = local
+  const at = ctx.clock()
+  const took = new Set(known.holders.map(subjectOf))
   for (const record of known.devices) {
     const issued = record.seal === null ? null : timeOf(record.statement.issued_at)
     if (issued === null) continue
     const device = record.statement.subject
-    if (at - issued >= APPROVAL_WINDOW_MS || isRemoved(known, device)) carrier.deleteApproval(device)
-    else if (carrier.requestAt(requestWordOf(device), at)?.request.device === device) carrier.writeApproval(record)
+    if (at - issued >= APPROVAL_WINDOW_MS || isRemoved(known, device) || took.has(device)) carrier.deleteApproval(device)
+    else if (carrier.requestAt(requestWordOf(device), at)?.request.device === device && carrier.approval(device)?.statement.issuer !== state.person)
+      await handKey(ctx, carrier, local, record)
   }
-  carrier.deleteApproval(own)
+  carrier.deleteApproval(state.device)
 }
 
 /**
@@ -146,6 +162,6 @@ export async function tick(ctx: Context): Promise<void> {
   const local = readLocal(ctx.dir)
   if (carrier === null || local.kind !== 'identity') return
   const removals = exchange(ctx, carrier, local)
-  keepApprovals(carrier, local.known, local.state.device, ctx.clock())
+  await keepApprovals(ctx, carrier, local)
   exchangeCard(ctx, carrier, local.state.person, removals)
 }
