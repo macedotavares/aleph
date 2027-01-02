@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
-import { elementInk, inkIn, mainColour, textInk } from './ink.js'
+import { colourDistance, elementInk, inkIn, mainColour, textClip, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection, workspaceFiles } from './workspace.js'
 import {
@@ -212,6 +212,33 @@ test.describe('a shared node between two apps', () => {
       await b.keyboard.type('boat')
       await bothShow(pair, FERRY, 'Please Book the big boat today')
       await agree(pair)
+    })
+  })
+
+  // The tint's rules name the editor bound to the node's copy (`[data-shared]` in styles/shared.css), and the text
+  // inside it takes the tint from the editor: a mention's label as well as the words around it.
+  test('a stretch Bea selects shows in Ana’s row as a tint behind it, over a mention as over words, and goes when she lets it go', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      const row = rowEditor(a, PACK)
+      const grounds = async () => ({
+        mention: await mainColour(a, present(await row.locator('.inline-link').boundingBox())),
+        words: await mainColour(a, await textClip(row, ' and')),
+        after: await mainColour(a, await textClip(row, 'maps')),
+      })
+      const before = await grounds()
+      // From before the mention to past " and", as Bea's window shows it: "private node" is as long as "Camping list".
+      await selectIn(b, PACK, 'Pack '.length, 'Pack private node and'.length)
+      await expect(a.locator(`${MAIN} .outline-item-row[data-row-block-id="${PACK}"] .shared-caret`)).toHaveCount(1)
+      await expect.poll(async () => colourDistance((await grounds()).words, before.words)).toBeGreaterThan(0.02)
+      const tinted = await grounds()
+      console.log(`[tint] words ${colourDistance(tinted.words, before.words).toFixed(3)}, mention ${colourDistance(tinted.mention, before.mention).toFixed(3)}`)
+      expect(colourDistance(tinted.mention, before.mention), 'the mention takes the tint').toBeGreaterThan(0.02)
+      expect(colourDistance(tinted.after, before.after), '"maps", past the selection, keeps its ground').toBeLessThan(0.005)
+      // Bea's selection down to a caret: the tint goes.
+      await selectIn(b, PACK, 'Pack'.length)
+      await expect.poll(async () => colourDistance((await grounds()).words, before.words)).toBeLessThan(0.005)
+      expect(colourDistance((await grounds()).mention, before.mention)).toBeLessThan(0.005)
     })
   })
 

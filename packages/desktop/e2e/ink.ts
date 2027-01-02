@@ -83,8 +83,8 @@ export async function inksIn(page: Page, area: Clip, boxes: readonly Clip[], thr
   }, { b64: png.toString('base64'), clip, boxes, threshold })
 }
 
-/** The ink of `text`, the first run of it inside `within`. */
-export async function textInk(page: Page, within: Locator, text: string): Promise<Ink> {
+/** Where the first run of `text` inside `within` is drawn: the box a range of it measures. */
+export async function textClip(within: Locator, text: string): Promise<Clip> {
   const clip = await within.evaluate((el, text) => {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
@@ -100,7 +100,12 @@ export async function textInk(page: Page, within: Locator, text: string): Promis
     return null
   }, text)
   if (clip === null) throw new Error(`no "${text}" in the element`)
-  const ink = await inkIn(page, clip)
+  return clip
+}
+
+/** The ink of `text`, the first run of it inside `within`. */
+export async function textInk(page: Page, within: Locator, text: string): Promise<Ink> {
+  const ink = await inkIn(page, await textClip(within, text))
   if (ink === null) throw new Error(`"${text}" draws nothing`)
   return ink
 }
@@ -142,6 +147,26 @@ export async function mainColour(page: Page, area: Clip): Promise<Rgb> {
     for (const [key, n] of counts) if (n > most) [best, most] = [key, n]
     return [best >> 16, (best >> 8) & 255, best & 255] as const
   }, png.toString('base64'))
+}
+
+/**
+ * The colour `area` draws farthest from its ground (`mainColour`): the core
+ * of a letter, where its edges blend into the ground. Read at the device's
+ * scale.
+ */
+export async function inkColour(page: Page, area: Clip): Promise<Rgb> {
+  const ground = await mainColour(page, area)
+  const px = await pixelsIn(page, area)
+  let core = ground
+  let far = 0
+  for (let y = area.y; y < area.y + area.height; y += 1 / px.scale) {
+    for (let x = area.x; x < area.x + area.width; x += 1 / px.scale) {
+      const c = px.at(x, y)
+      const d = colourDistance(c, ground)
+      if (d > far) [core, far] = [c, d]
+    }
+  }
+  return core
 }
 
 /** Every pixel of `area` at the device's scale: `at(x, y)` takes the page's CSS px. */

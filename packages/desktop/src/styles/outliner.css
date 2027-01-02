@@ -2849,15 +2849,19 @@ code.inline-code {
   word-break: normal;
 }
 
-/* The colours: ranges of the text, painted by `CSS.highlights`. */
-::highlight(code-keyword) { color: var(--code-keyword); }
-::highlight(code-string) { color: var(--code-string); }
-::highlight(code-number) { color: var(--code-number); }
-::highlight(code-comment) { color: var(--code-comment); }
-::highlight(code-title) { color: var(--code-title); }
-::highlight(code-type) { color: var(--code-type); }
-::highlight(code-attr) { color: var(--code-attr); }
-::highlight(code-meta) { color: var(--code-meta); }
+/* The colours: ranges of the text, painted by `CSS.highlights`. The ranges
+   lie in the code's one text node, right under the editor that carries
+   `data-code` (a row's or a page title's), so each rule names that editor:
+   a rule with nothing before `::highlight` would be worked out for every
+   element each style pass restyles, on every page (highlights.test.ts). */
+[data-code]::highlight(code-keyword) { color: var(--code-keyword); }
+[data-code]::highlight(code-string) { color: var(--code-string); }
+[data-code]::highlight(code-number) { color: var(--code-number); }
+[data-code]::highlight(code-comment) { color: var(--code-comment); }
+[data-code]::highlight(code-title) { color: var(--code-title); }
+[data-code]::highlight(code-type) { color: var(--code-type); }
+[data-code]::highlight(code-attr) { color: var(--code-attr); }
+[data-code]::highlight(code-meta) { color: var(--code-meta); }
 
 /* The language and the copy button, at the ground's top right, on hover.
    They sit over the end of a long first line, on a ground of their own. */

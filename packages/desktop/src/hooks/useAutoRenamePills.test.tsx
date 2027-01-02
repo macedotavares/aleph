@@ -16,10 +16,11 @@ vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
     getBlock: vi.fn(async (id: string) => {
       const content = blockContent.get(id)
-      if (content === undefined) return null
+      if (content === undefined) throw new Error(`NotFound: ${id}`)
       return { id, content, kind: null, createdAt: 0 }
     }),
-    isBlockTrashed: vi.fn(async (id: string) => trashed.has(id)),
+    // True for a block the index lacks too, as the app's answer is.
+    isBlockTrashed: vi.fn(async (id: string) => trashed.has(id) || !blockContent.has(id)),
   },
   rawLocalDataService: {
     updateBlock: vi.fn(async (blockId: string, content: string) => {
@@ -161,5 +162,45 @@ describe('useAutoRenamePills', () => {
 
     const pill = pillOf(container, 'target-1')
     expect(pill.dataset.trashed).toBe('true')
+  })
+
+  // Backlog #2436: the words of the link and no node under its id say that someone else keeps it private.
+  describe('a link that reads “private node”', () => {
+    const settled = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 0)) }) }
+
+    it('is drawn as a private one with no line through it, and as any link once the node arrives', async () => {
+      const { container, bumpRef } = await mount(pillHtml('target-1', 'private node'), 'container-1')
+      await settled()
+      const pill = pillOf(container, 'target-1')
+      expect([pill.dataset.private, pill.dataset.trashed, pill.title]).toEqual(['own', undefined, 'A node someone else hasn’t shared'])
+
+      blockContent.set('target-1', 'Camping list')
+      await announceRename(bumpRef, 'target-1')
+      expect([pill.dataset.private, pill.dataset.trashed, pill.hasAttribute('title')]).toEqual([undefined, undefined, false])
+    })
+
+    it('keeps the line of a node in the Trash, which the index holds', async () => {
+      blockContent.set('target-1', 'private node')
+      trashed.add('target-1')
+      const { container } = await mount(pillHtml('target-1', 'private node'), 'container-1')
+      await settled()
+      const pill = pillOf(container, 'target-1')
+      expect([pill.dataset.private, pill.dataset.trashed]).toEqual([undefined, 'true'])
+    })
+
+    it('leaves the mark of a shared row as it is, with the names in its tooltip', async () => {
+      const marked = '<span class="inline-link" data-link-id="target-1" data-private="" title="A node Ana hasn’t shared" contenteditable="false">private node</span>'
+      const { container } = await mount(marked, 'container-1')
+      await settled()
+      const pill = pillOf(container, 'target-1')
+      expect([pill.dataset.private, pill.title]).toEqual(['', 'A node Ana hasn’t shared'])
+    })
+  })
+
+  it('draws the line through a link under any other words to a node the index lacks', async () => {
+    const { container } = await mount(pillHtml('target-1', 'Camping list'), 'container-1')
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    const pill = pillOf(container, 'target-1')
+    expect([pill.dataset.private, pill.dataset.trashed]).toEqual([undefined, 'true'])
   })
 })

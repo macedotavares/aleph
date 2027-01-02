@@ -12,7 +12,7 @@
 // recursive boundary into a byte slice.
 
 import { flattenOrgLabel, unescapeOrgLabel } from './links.js'
-import { present, wordsAsText } from '@aleph/shared'
+import { PRIVATE_NODE_LABEL, present, wordsAsText } from '@aleph/shared'
 
 /** Every `[[id:uuid][label]]` in `s`, as (uuid, label) pairs. */
 export function extractInlineLinks(s: string): Array<[string, string]> {
@@ -24,9 +24,14 @@ export function extractInlineLinks(s: string): Array<[string, string]> {
  * written so that they read as the label reads (`wordsAsText`). A label whose
  * characters only look like markup keeps them, and one typed `a *bold* word`
  * gives its words (backlog #1860).
+ *
+ * A link that reads "private node" names none: someone else keeps that node
+ * to themselves, and its words say so (backlog #2436). Every path that makes
+ * an empty node for a link reads the names here, and one made under that id
+ * would turn the node away if its author shared it later.
  */
 export function linkedNames(s: string): Array<[string, string]> {
-  return linksAsWritten(s).map(([uuid, label]) => [uuid, wordsAsText(flattenOrgLabel(label))])
+  return linksAsWritten(s).flatMap(([uuid, label]) => (label === PRIVATE_NODE_LABEL ? [] : [[uuid, wordsAsText(flattenOrgLabel(label))]]))
 }
 
 /** Every link's uuid and its label as it stands between `][` and `]]`. */

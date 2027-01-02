@@ -385,7 +385,8 @@ nonisolated enum RowText {
         case .trashed:
             // The hairline stays under it, as on the desktop; a tap opens nothing.
             a.foregroundColor = Ink.muted
-            a.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint)
+            // A node someone else keeps private reads in these words (`PRIVATE_NODE_LABEL`), and nothing was deleted (backlog #2436).
+            if text != "private node" { a.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint) }
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
         }
         return a

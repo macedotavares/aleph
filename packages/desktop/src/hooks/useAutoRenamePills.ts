@@ -3,7 +3,11 @@ import { useContext, useEffect } from 'react'
 import { DataVersionContext } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
+import { drawReach, saysPrivate } from '../lib/private-mention.js'
 import { contentToPlainText } from '../lib/render-links.js'
+
+/** Whether the index holds the block, in the Trash or out of it. */
+const isHeld = (id: string): Promise<boolean> => localDataService.getBlock(id).then(() => true, () => false)
 
 // Keep inline-link pills in `el` in sync with their target blocks' current
 // content. A pill is considered "default-labeled" when its text matches the
@@ -52,13 +56,12 @@ export function useAutoRenamePills(
       if (cancelled) return
       // Trash status drives the dangling-link styling, independent of the
       // rename tracking below.
-      localDataService.isBlockTrashed(id).then(trashed => {
+      const pillsOf = () => [...el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)]
+      localDataService.isBlockTrashed(id).then(async trashed => {
+        // A node in the Trash and one the index lacks answer alike, and only the second can be someone else's.
+        const lacked = trashed && pillsOf().some(saysPrivate) && !(await isHeld(id))
         if (cancelled) return
-        el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)
-          .forEach(pill => {
-            if (trashed) pill.dataset.trashed = 'true'
-            else delete pill.dataset.trashed
-          })
+        for (const pill of pillsOf()) drawReach(pill, lacked && saysPrivate(pill) ? 'private' : trashed ? 'gone' : 'here')
       }).catch(() => { /* why: a pill keeps its styling when the trash status can't be read. */ })
       // A link to the row it sits in keeps its label, as the main process
       // keeps it (`rewriteMentionLabels`). Following the row's own text fed

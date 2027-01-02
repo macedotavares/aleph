@@ -125,7 +125,7 @@ function namedIn(one: Computer, ids: readonly string[]): string[] {
 }
 
 /** Ana's two computers holding Bea's trip plan, joined on the desktop by a link and followed by the laptop, each with its document. */
-async function joinedOnBoth(): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string; dirs: readonly [string, string] }> {
+async function joinedOnBoth(plan = TRIP_WORKSPACE): Promise<{ desktop: Computer; laptop: Computer; b: Member; room: string; dirs: readonly [string, string] }> {
   const made = await twoSynced(all(), EMPTY_WORKSPACE + heading(3, 'Notes', NOTES), [[anaDesktop, { devices: () => [anaLaptop.key] }], LAPTOP])
   const { desktop, laptop, dirs } = made
   sync = made.sync
@@ -133,7 +133,7 @@ async function joinedOnBoth(): Promise<{ desktop: Computer; laptop: Computer; b:
   asWindow(1, () => updateBlock(ctxOf(desktop), NOTES, 'Notes for the trip', null))
   await until('the desktop writes the files', () => desktop.session.writesFiles() && !laptop.session.writesFiles())
   await until('the laptop holds what the desktop typed', () => text(laptop, NOTES) === 'Notes for the trip')
-  const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+  const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: plan, clock: Date.now, roots })
   others.push(b)
   expect(await b.service.share(TRIP)).toEqual({ ok: true })
   await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
@@ -446,5 +446,31 @@ describe('a row moved out of a shared node on one of the person’s computers', 
       await until('the ferry is back under the copy', () => under(one, id(TRIP)).includes('Book the ferry'), 30_000)
       expect(under(one, id(TRIP))).toEqual(['Book the ferry', 'Pack the maps'])
     }
+  }, 120_000)
+})
+
+// Backlog #2436: Bea's row mentions her camping list, which she hasn't shared, and Ana moves the row out on her desktop.
+describe('a mention of a node its author keeps private, in a row moved out on one computer', () => {
+  const CAMPING = '019b5a10-0000-7000-8000-00000000b077'
+  const MENTION = `See [[id:${CAMPING}][Camping list]] and maps`
+
+  it('makes no node on either computer, and takes the node’s name on both once Bea shares it, the one that was away included', async () => {
+    const plan = TRIP_WORKSPACE.replace('Pack the maps', MENTION) + heading(3, 'Camping list', CAMPING)
+    const { desktop, laptop, b } = await joinedOnBoth(plan)
+    const own = present(moveMapsOut(desktop).blocks[0])[1]
+    await until('the laptop holds the row', () => text(laptop, own) !== undefined, 30_000)
+    await until('the laptop let go of the old one', () => text(laptop, PACK) === undefined, 30_000)
+    for (const one of [desktop, laptop]) expect(text(one, CAMPING)).toBeUndefined()
+    expect(text(desktop, own)).toBe(`See [[id:${CAMPING}][private node]] and maps`)
+    laptop.offline()
+    expect(await b.service.share(CAMPING)).toEqual({ ok: true })
+    await until('the relay holds the list', () => b.service.peek(CAMPING)?.state.seeded === true)
+    const invited = await b.service.invite(CAMPING)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+    await until('the desktop’s link takes the name', () => text(desktop, own) === MENTION, 30_000)
+    laptop.online()
+    await until('the laptop’s link takes the name', () => text(laptop, own) === MENTION && text(laptop, CAMPING) === 'Camping list', 30_000)
+    for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
   }, 120_000)
 })
