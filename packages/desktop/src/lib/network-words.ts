@@ -27,7 +27,9 @@ export const UNBLOCK = 'Unblock'
 export const SHARE_BUTTON = 'Share…'
 export const PEOPLE_BUTTON = 'People…'
 
-export const WITH_ME_EMPTY = 'Nodes people share with you show here.'
+export const WITH_ME_EMPTY = 'Nodes people share with you show here. If someone sent you a link, paste it in the field above.'
+/** The name of With me's field for an invitation link, which its placeholder asks for. */
+export const LINK_LABEL = 'Invitation link'
 export const BY_ME_EMPTY = 'Nodes you share show here. Right-click a node and choose Share…'
 
 /** The count beside Network, as it is read out. */

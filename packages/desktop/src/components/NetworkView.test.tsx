@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { present } from '@aleph/shared'
+import { formatInviteLink, present } from '@aleph/shared'
 import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
+import { guardInvitations } from '../lib/invitation-paste.js'
 import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
 import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
@@ -131,7 +132,7 @@ const press = async (name: string) => {
 describe('Network', () => {
   it('says what shows there while nothing is shared, and nothing of requests or blocked people', () => {
     render(<NetworkView />)
-    expect(group('With me')?.textContent).toBe('With meNodes people share with you show here.')
+    expect(group('With me')?.textContent).toBe('With meNodes people share with you show here. If someone sent you a link, paste it in the field above.')
     expect(group('By me')?.textContent).toBe('By meNodes you share show here. Right-click a node and choose Share…')
     expect(group('Requests')).toBeNull()
     expect(group('Blocked')).toBeNull()
@@ -435,6 +436,84 @@ describe('Network', () => {
     expect(screen.getByText('Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.')).toBeTruthy()
     await press('Unlock…')
     expect(screen.getByRole('alertdialog').textContent).toContain('Passphrase')
+  })
+})
+
+describe('With me’s field for an invitation link', () => {
+  const LINK = formatInviteLink({ relay: 'wss://relay.example', node: 'e'.repeat(64), invite: 'f'.repeat(32), secret: 'd'.repeat(64) })
+  const REFUSED = 'That isn’t an invitation link.'
+  const Open = () => {
+    const dialog = useSharingDialog()
+    return <output>{dialog?.kind === 'join' ? dialog.link : 'none'}</output>
+  }
+  let unguard: () => void = () => undefined
+
+  function field(): HTMLInputElement {
+    render(
+      <>
+        <NetworkView />
+        <Open />
+      </>,
+    )
+    unguard = guardInvitations(window)
+    return within(group('With me') ?? document.body).getByRole('textbox', { name: 'Invitation link' })
+  }
+  afterEach(() => {
+    unguard()
+  })
+
+  const type = (input: HTMLInputElement, value: string) => fireEvent.change(input, { target: { value } })
+  const enter = (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Enter' })
+  const opened = () => screen.getAllByRole('status').find((el) => el.tagName === 'OUTPUT')?.textContent
+
+  it('is there empty, asking for a link, and Enter does nothing', () => {
+    const input = field()
+    expect(input.value).toBe('')
+    expect(input.placeholder).toBe('Paste an invitation link…')
+    enter(input)
+    expect(opened()).toBe('none')
+    expect(screen.queryByText(REFUSED)).toBeNull()
+  })
+
+  it('takes a pasted link as text, and Enter opens Join with it and empties the field', () => {
+    const input = field()
+    const data = { getData: (kind: string) => (kind === 'text/plain' ? LINK : '') }
+    // The window's guard leaves this field's paste alone.
+    expect(fireEvent.paste(input, { clipboardData: data })).toBe(true)
+    expect(opened()).toBe('none')
+    type(input, LINK)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    enter(input)
+    expect(opened()).toBe(LINK)
+    expect(input.value).toBe('')
+  })
+
+  it('opens the link inside a sentence that was pasted with it', () => {
+    const input = field()
+    type(input, `Here it is: ${LINK}.`)
+    enter(input)
+    expect(opened()).toBe(LINK)
+  })
+
+  it.each([
+    ['text that is no link', 'the trip plan'],
+    ['a link cut short', LINK.slice(0, -10)],
+  ])('refuses %s at Enter, keeps it, and takes the line back at the next change', (_, text) => {
+    const input = field()
+    type(input, text)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    enter(input)
+    expect(screen.getByText(REFUSED).getAttribute('role')).toBe('status')
+    expect(input.value).toBe(text)
+    expect(opened()).toBe('none')
+    type(input, `${text} x`)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+  })
+
+  it('leaves a paste anywhere else on the page to open Join at once', () => {
+    field()
+    expect(fireEvent.paste(document.body, { clipboardData: { getData: (kind: string) => (kind === 'text/plain' ? LINK : '') } })).toBe(false)
+    expect(opened()).toBe(LINK)
   })
 })
 
