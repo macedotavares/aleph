@@ -130,7 +130,7 @@ test('With me and By me keep each row’s width, with a long title and long name
     await firstShare(a, tripRow(a), TITLE, ANA_LONG, 'ana')
     const field = dialogOf(a).getByLabel('Share with', { exact: true })
     await field.fill('@bea')
-    await expect(dialogOf(a).locator('.share-offer')).toContainText('Beatrix')
+    await expect(a.locator('.share-offer')).toContainText('Beatrix')
     await field.press('Enter')
     await buttonOf(a, 'Share').click()
     await expect(a.getByText(/^Shared with Beatrix/)).toBeVisible({ timeout: 15_000 })
@@ -168,7 +168,7 @@ async function shareBy(page: Page, node: string, title: string, handles: readonl
   const field = dialogOf(page).getByLabel('Share with', { exact: true })
   for (const handle of handles) {
     await field.fill(`@${handle}`)
-    await expect(dialogOf(page).locator('.share-offer')).toContainText(`@${handle}@`)
+    await expect(page.locator('.share-offer')).toContainText(`@${handle}@`)
     await field.press('Enter')
     await expect(field).toHaveValue('')
   }

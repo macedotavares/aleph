@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { alephLinkTo } from '@aleph/shared'
 import { UNLOCK } from '../src/lib/network-words.js'
-import { LINK_PLACEHOLDER, joinedToast } from '../src/lib/sharing-words.js'
+import { LINK_LABEL, LINK_PLACEHOLDER, joinedToast } from '../src/lib/sharing-words.js'
 import { centreBelow, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { buttonOf, dialogOf, firstShare, withStand } from './network-support.js'
@@ -136,6 +136,12 @@ test('a second person opens an edit link from its page while the owner’s Aleph
     await paste(b, link)
     await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
     await expect(dialogOf(b)).toHaveCount(0)
+    // And from Network's field for a link, at Enter.
+    await gotoSection(b, 'Network')
+    const pasted = b.getByRole('region', { name: 'With me' }).getByRole('textbox', { name: LINK_LABEL })
+    await pasted.fill(link)
+    await pasted.press('Enter')
+    await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
     await notebookRoot(b)
     await drop(b, link)
     await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
