@@ -19,7 +19,7 @@ export function SharedPageLine({ blockId }: { blockId: string }) {
   const notPlaced = useNotPlaced(blockId)
   if (inPast || node === null) return null
   return (
-    <div className="shared-page-line">
+    <div className="network-line shared-page-line">
       <span className="network-about">{titleLine(node, notPlaced)}</span>
       <Button
         variant="text"

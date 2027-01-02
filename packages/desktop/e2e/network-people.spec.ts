@@ -166,6 +166,22 @@ async function countLevelWithName(page: Page): Promise<void> {
   await setTheme(page, 'light')
 }
 
+/** People… stands level with the line's words: its P against the A the line starts with, from pixels, in both themes. */
+async function peopleStandsWithWords(page: Page): Promise<void> {
+  const line = page.locator(`${MAIN} .shared-page-line`)
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const words = await textInk(page, line.locator('.network-about'), 'A')
+    const people = await textInk(page, line.getByRole('button', { name: 'People…', exact: true }), 'P')
+    const off = (words.top + words.bottom) / 2 - (people.top + people.bottom) / 2
+    console.log(`[ink] ${theme}: People… ${off.toFixed(2)} px off its words`)
+    expect(Math.abs(off), `People… level with its words, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
 /** In Ana's open Share window, names Bea by her handle and presses Share, which closes it. */
 async function shareWithBea(a: Page): Promise<void> {
   const field = dialogOf(a).getByLabel('Share with', { exact: true })
@@ -348,6 +364,7 @@ test.describe('sharing with a person', () => {
       await bound(b)
       await expect(countOf(b)).toHaveCount(0)
       await expect(b.locator('.shared-page-line')).toContainText(`${ANA} · can edit`)
+      await peopleStandsWithWords(b)
 
       await bound(a)
       await typeAt(b, FERRY, 'Book the ferry'.length, ' on Friday')
