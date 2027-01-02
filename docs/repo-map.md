@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1369, most imported first.
+Showing 50 of 1366, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 304 files
 - `now` (function) packages/shared/src/clock.ts, 143 files
@@ -117,7 +117,7 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 172, most imported first.
+Showing 25 of 170, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 14 files

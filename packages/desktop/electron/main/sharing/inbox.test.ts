@@ -16,20 +16,7 @@ import { positionAfterLast } from '../services/positions.js'
 import { againstHeld } from './inbox-reader.js'
 import { keptCopyOf } from './test-endings.js'
 import { acceptRequest, readInbox, requestAt, testInstance, type TestInstance } from './test-instance.js'
-import {
-  EMPTY_WORKSPACE,
-  FERRY,
-  NOTES,
-  TEST_INSTANCE,
-  TRIP,
-  TRIP_WORKSPACE,
-  carryFolder,
-  member,
-  removeRoots,
-  testActor,
-  until,
-  type Member,
-} from './test-support.js'
+import { EMPTY_WORKSPACE, FERRY, NOTES, TEST_INSTANCE, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const ELSEWHERE = 'pub.example'
 const roots: string[] = []
@@ -64,10 +51,12 @@ function startAna(): Member {
   return made
 }
 
-/** A computer of Bea's, on the other instance: her laptop, or a desktop approved with a code word, which holds its own key alone. `devices` are her others, as it knows them when asked. */
-function startBea(which: 'laptop' | 'desktop' = 'laptop', devices: () => readonly string[] = () => []): Member {
-  const actor =
-    which === 'laptop' ? testActor(bea, beaLaptop, 'Bea Sousa', { devices }) : testActor(bea, beaDesktop, 'Bea Sousa', { devices, holdsPersonKey: false })
+/**
+ * A computer of Bea's, on the other instance: her laptop; `desktop`, one approved by an older build, which holds its own
+ * key alone; or `approved`, the same desktop approved now, which holds her person key.
+ */
+function startBea(which: 'laptop' | 'desktop' | 'approved' = 'laptop'): Member {
+  const actor = which === 'laptop' ? testActor(bea, beaLaptop, 'Bea Sousa') : testActor(bea, beaDesktop, 'Bea Sousa', { holdsPersonKey: which === 'approved' })
   const made = member({
     actor,
     relay: relay.address,
@@ -186,26 +175,14 @@ describe('an invitation in an inbox', () => {
     expect([desktop.notes, laptop.notes]).toEqual([[], []])
   }, 60_000)
 
-  it('shows on a computer approved after it was made, once another of the person’s passed its key', async () => {
-    const approved: string[] = []
-    const [a, laptop] = [startAna(), startBea('laptop', () => approved)]
+  it('shows on a computer approved after it was made, opened with the person’s key, with no other computer of theirs started', async () => {
+    const a = startAna()
     await shareWithBea(a)
-    await requestAt(laptop)
-    const desktop = startBea('desktop', () => [beaLaptop.key])
-    expect(await readAt(desktop)).toEqual([])
-    // Its first read may still be on its way when the window is answered.
-    await until('the desktop read the inbox', () => desktop.notes.length > 0)
-    expect(await readAt(desktop)).toEqual([])
-    expect(desktop.notes).toEqual(['[sharing] inbox: no-wrap'])
-    // The laptop sees the approval, and passes the key with no read of its own.
-    approved.push(beaDesktop.key)
-    await laptop.service.settle()
-    await until('the laptop passed the key', () => existsSync(join(laptop.folder, '.aleph', 'inbox-notes', `${beaLaptop.key}.json`)))
-    carryFolder(laptop, desktop)
-    // No window asks and no read is due: the desktop looks at the folder on its own while the invitation waits.
-    await until('the desktop shows it', async () => (await requestsOf(desktop)).length === 1, 3000)
-    expect((await requestsOf(desktop))[0]).toMatchObject({ node: TRIP, title: 'Trip plan', from: { person: ana.key, name: 'Ana Lima' } })
-    expect([desktop.notes, laptop.notes]).toEqual([['[sharing] inbox: no-wrap'], []])
+    await until('the invitation is left', () => inboxOfBea() === 1)
+    const desktop = startBea('approved')
+    expect(await requestAt(desktop)).toMatchObject({ node: TRIP, title: 'Trip plan', from: { person: ana.key, name: 'Ana Lima' } })
+    expect(instance.inbox(bea.key)[0]?.invitation.wraps.map((wrap) => wrap.to)).not.toContain(beaDesktop.key)
+    expect([a.notes, desktop.notes]).toEqual([[], []])
   }, 60_000)
 
   it('is taken back when its person is taken out of the node, and when the node is no longer shared', async () => {

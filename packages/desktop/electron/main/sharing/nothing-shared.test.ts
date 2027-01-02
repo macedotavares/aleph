@@ -88,7 +88,13 @@ describe('a workspace that shares nothing', () => {
     expect(existsSync(join(a.indexDir, 'shared'))).toBe(false)
     expect(existsSync(join(a.root, 'app', 'identity'))).toBe(false)
     expect(temporary(a)).toEqual(before)
-    expect(readdirSync(a.folder)).toEqual(['home.org'])
+    // One note in the folder, which names the instance for a computer approved later.
+    expect(readdirSync(a.folder, { recursive: true, encoding: 'utf8' }).sort()).toEqual([
+      '.aleph',
+      join('.aleph', 'inbox-notes'),
+      join('.aleph', 'inbox-notes', `${anaDesktop.key}.json`),
+      'home.org',
+    ])
     expect(a.notes).toEqual([])
     // The windows are told nothing: there is nothing to show.
     expect(a.events.filter((event) => event.kind !== 'changed')).toEqual([])

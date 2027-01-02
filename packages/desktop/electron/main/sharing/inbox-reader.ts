@@ -32,16 +32,16 @@
 // Who is blocked is kept with the people met, in the folder's copy too, which
 // is read again at each read here, so the block holds on their other computers.
 //
-// A computer approved after an invitation was made has no wrap of its key
-// (`no-wrap`). Another of the person's computers, which can open it, passes it
-// the key in a note in the workspace's folder (`inbox-notes.ts`), and passes
-// every later computer each key this way once a read was answered and once the
-// computer is approved. An invitation nothing here opens is kept and tried
-// again whenever a note changes, so what it answered is never remembered. The
-// folder is looked at every 15 seconds while an invitation waits for its key
-// or for the person's word, or while this computer knows no instance of a
-// person with others, which the same note names: that instance's inbox is read
-// from then on. Any other look asks the network nothing.
+// A computer that holds the person's key opens every invitation to them,
+// whether it was approved before or after the invitation was made. One with no
+// wrap of its own and no person key, as one approved by an older build, shows
+// nothing of it (`no-wrap`), and tries it again at each read. A computer
+// approved with the code words knows no instance, so each of the person's
+// computers names it in a note in the workspace's folder (`inbox-notes.ts`),
+// written before any approval and brought up to date at each read. While this
+// computer knows no instance of a person with others, it looks at the folder
+// every 15 seconds, and reads that instance's inbox from then on. Such a look
+// asks the network nothing.
 
 import { checkInboxInvitation } from '@aleph/identity'
 import {
@@ -67,7 +67,7 @@ import type { Wait } from './relay-client.js'
 const READ_EVERY_MS = 5 * 60_000
 /** How long after a read that reached no instance the next one is tried, at first. */
 const AWAY_FIRST_MS = 15_000
-/** How often the folder is looked at for another computer's note while something waits for one. */
+/** How often the folder is looked at for another computer's note while this computer knows no instance. */
 const LOOK_EVERY_MS = 15_000
 /** The waits between the reads that look for an invitation a relay announced before the instance had it. */
 const CHASE_MS = [1000, 3000, 8000]
@@ -98,7 +98,7 @@ export interface ReaderHost {
   deletes: InboxDeletes
   /** The invitations a block held back. */
   heldBack: InboxHeld
-  /** What the person's computers say to each other of the inbox, and the others they have. */
+  /** The notes the person's computers leave each other about the inbox, and the other computers the person has. */
   notes: InboxNotes
   devices: () => readonly PublicKeyHex[]
   /** This person's instance, and whether they go by a handle there: someone with none has no inbox. */
@@ -163,11 +163,7 @@ export class InboxReader {
   private seen = new Map<string, Invited | null>()
   /** What each invitation a block held back opened as, by its signature, once its sender was unblocked. */
   private aside = new Map<string, Invited | null>()
-  /** The invitations of the last read the instance answered, as it held them, by signature; null before the first. */
-  private raw: ReadonlyMap<string, InboxInvitation> | null = null
-  /** The invitations no key here opens, by signature: each is tried again when a note changes, and at each read. */
-  private readonly unopened = new Map<string, InboxInvitation>()
-  /** Those of them noted in this run, once each. */
+  /** The invitations no key here opens that were noted in this run, once each. */
   private readonly toldNoWrap = new Set<string>()
   private cancelLook: (() => void) | null = null
   /** The invitations this person answered in this run, by signature: a read that was on its way meanwhile brings none back. */
@@ -267,20 +263,19 @@ export class InboxReader {
     // What a later protocol answers says nothing of the inbox, so what was read before stands until Aleph is updated.
     if (this.unread?.newer === true) return true
     // An instance from before the inbox answers `not-found`, and one this person left `not-registered`: neither holds anything to show.
-    if (code === 'not-found' || code === 'not-registered') {
-      this.keep(new Map())
-      this.letGoOfGone(new Map())
-    } else this.host.note('inbox', code)
+    if (code === 'not-found' || code === 'not-registered') this.keep(new Map())
+    else this.host.note('inbox', code)
     return true
   }
 
   /** One read. False when no instance answered it. */
   private async readOnce(): Promise<boolean> {
     const { host } = this
-    // What the person's other computers wrote into the folder since: who is blocked, and what was held back.
+    // What the person's other computers wrote into the folder since: who is blocked, what was held back, and their notes.
     host.people.look()
-    if (host.notes.look()) await this.tryUnopened()
+    host.notes.look()
     this.learnHome()
+    await host.notes.say()
     await this.restore()
     this.held = host.held()
     if (!this.held) {
@@ -296,10 +291,8 @@ export class InboxReader {
     if (!answer.ok) return this.refused(answer.code)
     const next = new Map<string, Invited>()
     const seen = new Map<string, Invited | null>()
-    const raw = new Map<string, InboxInvitation>()
     for (const invitation of answer.value.invitations) {
       if (this.holdBack(invitation)) continue
-      raw.set(invitation.sig, invitation)
       const invited = await this.openOnce(invitation, this.seen, seen)
       if (invited === null) continue
       next.set(keyOf(invited.from, invited.room), invited)
@@ -307,70 +300,29 @@ export class InboxReader {
       if (host.heldBack.answered(invited.from, invited.room, invited.sentAt)) host.deletes.add(this.owedFor(invited))
     }
     this.seen = seen
-    this.raw = raw
     this.keep(next)
     await this.restore()
-    this.letGoOfGone(raw)
     this.settle()
-    await this.pass()
     await host.deletes.send()
     return true
   }
 
   /**
    * What `invitation` opened as in this run, which `known` holds, or opens as now; `next` holds it from then on. One no
-   * key here opens goes to `unopened` and into neither, because a key may come with another computer's note.
+   * key here opens isn't remembered, so it is tried again at each read: this computer may come to hold the person's key.
    */
   private async openOnce(invitation: InboxInvitation, known: ReadonlyMap<string, Invited | null>, next: Map<string, Invited | null>): Promise<Invited | null> {
     const { sig } = invitation
     const had = known.get(sig)
     const invited = had === undefined ? await this.open(invitation) : had
-    if (invited === 'no-wrap') {
-      this.unopened.set(sig, invitation)
-      return null
-    }
-    this.unopened.delete(sig)
-    next.set(sig, invited)
+    if (invited !== null || !this.toldNoWrap.has(sig)) next.set(sig, invited)
     return invited
   }
 
-  /** What no key opened is kept only while the inbox (`raw`), or what a block held back from someone unblocked since, still holds it. */
-  private letGoOfGone(raw: ReadonlyMap<string, InboxInvitation>): void {
-    const { heldBack, people } = this.host
-    const aside = new Set(heldBack.held().flatMap((held) => (people.of(held.invitation.from).blocked ? [] : [held.sig])))
-    for (const sig of this.unopened.keys()) if (!raw.has(sig) && !aside.has(sig)) this.unopened.delete(sig)
-  }
-
-  /** Another computer's note changed, so it may hold the key of an invitation nothing here opened: each is tried again. */
-  private async tryUnopened(): Promise<void> {
-    let shown = false
-    for (const [sig, invitation] of [...this.unopened]) {
-      if (this.host.people.of(invitation.invitation.from).blocked) continue
-      const invited = await this.open(invitation)
-      // A read meanwhile opened it itself, or found it gone.
-      if (invited === 'no-wrap' || !this.unopened.delete(sig)) continue
-      if (this.raw?.has(sig) !== true) this.aside.set(sig, invited)
-      else {
-        this.seen.set(sig, invited)
-        if (invited !== null) this.opened.set(keyOf(invited.from, invited.room), invited)
-      }
-      shown = true
-    }
-    if (shown) this.host.changed()
-  }
-
-  /** The note this computer leaves its person's others, brought in line with what they may still answer. Nothing is known of that before the first read the instance answered. */
-  private async pass(): Promise<void> {
-    const { raw } = this
-    if (raw === null || this.stopped) return
-    const held = new Map(this.host.heldBack.held().map((invitation) => [invitation.sig, invitation]))
-    await this.host.notes.pass(this.pending().flatMap(({ sig }) => raw.get(sig) ?? held.get(sig) ?? []))
-  }
-
-  /** The person's other computers changed: one approved since is passed the key of each invitation it has no wrap of, and one removed gets none. */
+  /** The person's other computers changed: one approved since reads the instance in this computer's note. */
   passOn(): void {
     if (this.stopped) return
-    void this.pass()
+    void this.host.notes.say()
     this.lookLater()
   }
 
@@ -382,30 +334,24 @@ export class InboxReader {
     return this.host.held()
   }
 
-  /** The next look at the folder's notes, while something waits for one. */
+  /** The next look at the folder's notes, while this computer knows no instance of a person who has other computers. */
   private lookLater(): void {
     this.cancelLook?.()
     this.cancelLook = null
     const { held, devices } = this.host
-    const waits = this.unopened.size > 0 || this.pending().length > 0 || (!held() && devices().length > 0)
-    if (this.stopped || !waits) return
+    if (this.stopped || held() || devices().length === 0) return
     this.cancelLook = this.host.wait(LOOK_EVERY_MS, () => {
       this.cancelLook = null
       void auditScope('inbox-notes', () => this.lookAtNotes())
     })
   }
 
-  /** One look at the folder's notes between two reads. With nothing changed there it opens nothing, writes nothing and asks nobody anything. */
+  /** One look at the folder's notes between two reads. With no instance named there it asks nobody anything. */
   private async lookAtNotes(): Promise<void> {
     // A read that runs now looks itself, and sets the next look once it is done.
     if (this.stopped || this.reading !== null) return
     try {
-      if (this.host.notes.look()) {
-        await this.tryUnopened()
-        this.settle()
-        await this.pass()
-        this.host.changed()
-      }
+      this.host.notes.look()
       if (this.learnHome()) await this.read()
     } catch (error) {
       // why: a key store that can't open now, most likely: the next read tries again.
@@ -414,21 +360,20 @@ export class InboxReader {
     this.lookLater()
   }
 
-  /** What `invitation` says, once it passed its check and opened with a key this computer holds or was passed; `no-wrap` for one no key here opens, and null for any other that didn't open. */
-  private async open(invitation: InboxInvitation): Promise<Invited | null | 'no-wrap'> {
-    const { actor, people, notes, note } = this.host
+  /** What `invitation` says, once it passed its check and opened with a key this computer holds; null for one that didn't open. */
+  private async open(invitation: InboxInvitation): Promise<Invited | null> {
+    const { actor, people, note } = this.host
     const check = checkInboxInvitation(invitation, actor.person, { removals: actor.removalsFor(invitation.signer) })
     if (!check.ok) {
       note('inbox', check.reason)
       return null
     }
-    const opened = await actor.openInvitation(invitation, notes.boxes(invitation))
+    const opened = await actor.openInvitation(invitation)
     if (!opened.ok) {
       const noWrap = opened.reason === 'no-wrap'
       if (!noWrap || !this.toldNoWrap.has(invitation.sig)) note('inbox', opened.reason)
-      if (!noWrap) return null
-      this.toldNoWrap.add(invitation.sig)
-      return 'no-wrap'
+      if (noWrap) this.toldNoWrap.add(invitation.sig)
+      return null
     }
     // Their instance is asked whether the handle they state is theirs before it is shown (`People.states`).
     people.states(check.from, check.domain)
