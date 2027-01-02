@@ -119,10 +119,6 @@
   min-width: 0;
 }
 
-.network-view .references-entry-about {
-  align-items: baseline;
-}
-
 /* Whose node a page is, under its title. */
 .shared-page-line {
   display: flex;

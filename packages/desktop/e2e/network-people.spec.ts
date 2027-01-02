@@ -439,7 +439,7 @@ test.describe('sharing with a person', () => {
 
       await gotoSection(a, 'Network')
       const entry = group(a, 'By me').locator('.references-entry')
-      const line = entry.locator('.references-entry-about-text')
+      const line = entry.locator('.references-entry-note')
       await expect(line).toHaveText('Nobody else is in this node yet')
       await levelWithShare(a, entry, line, 'N')
 

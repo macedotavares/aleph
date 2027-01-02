@@ -10,7 +10,9 @@ import { Button } from './buttons/Button.js'
 /** A button an entry carries on the line over its row, acting on the entry's block. */
 export interface EntryAction {
   label: string
-  title: string
+  title?: string
+  /** The button's look: boxed, or a word in the line's own ink. */
+  variant?: 'default' | 'text'
   run: (blockId: string) => void
 }
 
@@ -20,16 +22,13 @@ interface ListedBlockEntryProps {
   selfIndex: number
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
-  // A small button over the row: "Link this" in Unlinked mentions, which
-  // converts the text mention in the entry's block into a real org link;
-  // "Link" in Related, which copies a link to it (RB1).
+  // A small button over the row, never beside its text: "Link this" in Unlinked
+  // mentions, which converts the text mention in the entry's block into a real
+  // org link; "Link" in Related, which copies a link to it (RB1); Share… in
+  // Network.
   action?: EntryAction | undefined
-  // Words over the row that say why it is listed: the weekly review's "on 5 days".
-  note?: string | undefined
-  // A line over the row in its path's place: whose a node in Network is.
-  about?: ReactNode
-  // Buttons at the end of the line over the row, never beside its text: Share… in Network.
-  end?: ReactNode
+  /** Words over the row, in its path's place or after it: the weekly review's 'on 5 days', whose a node in Network is. */
+  note?: ReactNode
   // The row can be dragged by its bullet, which also lets a press on it take
   // the caret: Network's rows, whose drop places the node.
   draggable?: boolean
@@ -50,10 +49,8 @@ function ListedBlockEntryRow({
   onNavigateAbsolute,
   action,
   note,
-  about,
-  end,
   draggable = false,
-  showBreadcrumb = about === undefined && end === undefined,
+  showBreadcrumb = true,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
@@ -65,7 +62,7 @@ function ListedBlockEntryRow({
   const siblingItems: BlockWithPlacement[] = siblings
 
   const path = showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />
-  const overRow = action !== undefined || note !== undefined || about !== undefined || end !== undefined
+  const overRow = action !== undefined || note !== undefined
 
   return (
     <div className="references-entry">
@@ -76,10 +73,10 @@ function ListedBlockEntryRow({
           <div className="references-entry-about-words">
             {path}
             {note !== undefined && <span className="references-entry-note">{note}</span>}
-            {about !== undefined && <span className="references-entry-about-text">{about}</span>}
           </div>
           {action !== undefined && (
             <Button
+              variant={action.variant ?? 'default'}
               className="references-entry-link-button"
               onMouseDown={(e) => { e.preventDefault() }}
               onClick={() => { action.run(entry.block.id) }}
@@ -88,7 +85,6 @@ function ListedBlockEntryRow({
               {action.label}
             </Button>
           )}
-          {end}
         </div>
       )}
       <div className="references-entry-row">
@@ -132,8 +128,6 @@ function sameEntryProps(prev: ListedBlockEntryProps, next: ListedBlockEntryProps
     prev.onNavigateAbsolute === next.onNavigateAbsolute &&
     prev.action === next.action &&
     prev.note === next.note &&
-    prev.about === next.about &&
-    prev.end === next.end &&
     prev.draggable === next.draggable &&
     prev.showBreadcrumb === next.showBreadcrumb &&
     samePlaces(prev.siblings, next.siblings)

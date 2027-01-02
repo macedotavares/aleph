@@ -10,18 +10,18 @@ import { useMemo, type ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import type { ReferenceEntry, SharedNodeDetails } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
-import { ListedBlockEntry } from './ListedBlockEntry.js'
+import { ListedBlockEntry, type EntryAction } from './ListedBlockEntry.js'
 
 interface NetworkRowsProps {
   nodes: readonly SharedNodeDetails[]
   onOpen: (node: string) => void
   /** What the list says of the node; `notPlaced` when the person's outline holds it nowhere. */
-  about?: (node: SharedNodeDetails, notPlaced: boolean) => ReactNode
-  /** The node's buttons, at the end of the same line. */
-  end?: (node: SharedNodeDetails) => ReactNode
+  note?: (node: SharedNodeDetails, notPlaced: boolean) => ReactNode
+  /** The button each node's line ends with, which is given its node. */
+  action?: EntryAction
 }
 
-export function NetworkRows({ nodes, onOpen, about, end }: NetworkRowsProps) {
+export function NetworkRows({ nodes, onOpen, note, action }: NetworkRowsProps) {
   const { items } = useChildren(SHARED_BLOCK_ID, nodes.length > 0, { whole: true })
   const listed = useMemo(() => {
     const rows = new Map(items.map((item) => [item.block.id, item]))
@@ -41,8 +41,9 @@ export function NetworkRows({ nodes, onOpen, about, end }: NetworkRowsProps) {
           selfIndex={index}
           onHoist={onOpen}
           onNavigateAbsolute={onOpen}
-          about={about?.(node, entry.notPlaced === true)}
-          end={end?.(node)}
+          note={note?.(node, entry.notPlaced === true)}
+          action={action}
+          showBreadcrumb={false}
           draggable
         />
       ))}

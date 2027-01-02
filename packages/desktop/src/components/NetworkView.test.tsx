@@ -22,28 +22,31 @@ import { SectionButton } from './SectionButton.js'
 const jump = vi.fn(() => Promise.resolve())
 /** The nodes the person's outline holds nowhere, as their rows under the Shared node and the title's hook tell it. */
 const unplaced = vi.hoisted(() => new Set<string>())
+/** Where a test draws the rows themselves: the app's listing entry over these, with the row inside it left out. */
+const drawn = vi.hoisted(() => ({ real: false, items: [] as unknown[] }))
+vi.mock('../hooks/useChildren.js', () => ({ useChildren: () => ({ items: drawn.items }) }))
+vi.mock('./OutlineItem.js', () => ({ OutlineItem: () => <div /> }))
 vi.mock('../hooks/useNotPlaced.js', () => ({ useNotPlaced: (node: string) => unplaced.has(node) }))
 vi.mock('../contexts/NavigationContext.js', () => ({
   useNavigationContext: () => ({ jumpToBlock: jump, activeSection: 'home', navigateToSection: vi.fn() }),
 }))
 vi.mock('./outliner/OutlinerShell.js', () => ({ OutlinerShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
-vi.mock('./NetworkRows.js', () => ({
-  NetworkRows: ({
-    nodes,
-    about,
-    end,
-  }: {
-    nodes: SharedNodeDetails[]
-    about?: (node: SharedNodeDetails, notPlaced: boolean) => ReactNode
-    end?: (node: SharedNodeDetails) => ReactNode
-  }) =>
-    nodes.map((node) => (
-      <div key={node.node} data-testid="row">
-        {node.title} {about?.(node, unplaced.has(node.node))}
-        {end?.(node)}
-      </div>
-    )),
-}))
+vi.mock('./NetworkRows.js', async (original) => {
+  const { NetworkRows: Real } = await original<typeof import('./NetworkRows.js')>()
+  return {
+    NetworkRows: (props: Parameters<typeof Real>[0]) =>
+      drawn.real ? (
+        <Real {...props} />
+      ) : (
+        props.nodes.map((node) => (
+          <div key={node.node} data-testid="row">
+            {node.title} {props.note?.(node, unplaced.has(node.node))}
+            {props.action !== undefined && <button type="button">{props.action.label}</button>}
+          </div>
+        ))
+      ),
+  }
+})
 
 const BEA: NetworkPerson = { person: 'be'.repeat(32), name: 'Bea Sousa', handle: 'bea', domain: 'aleph.example', known: false, blocked: false }
 const id = (n: number): string => `ab000000-0000-4000-a000-${n.toString(16).padStart(12, '0')}`
@@ -91,6 +94,8 @@ beforeEach(async () => {
   calls = []
   answer = { ok: true }
   unplaced.clear()
+  drawn.real = false
+  drawn.items = []
   localStorage.clear()
   vi.stubGlobal('aleph', {
     identity: true,
@@ -148,6 +153,21 @@ describe('Network', () => {
         .map((row) => row.textContent)
     expect(rows('With me')).toEqual(['Garden Bea Sousa', 'Trip plan Bea Sousa'])
     expect(rows('By me')).toEqual(['Reading list Nobody else is in this node yetShare…'])
+  })
+
+  it('draws each node as a listed entry, its words in the entry’s note and By me’s Share… a text button on the same line', () => {
+    drawn.real = true
+    drawn.items = [fromBea(1, 'Trip plan'), node(2, 'Reading list')].map(({ node: id }) => ({ block: { id }, placement: { id, parentId: '' } }))
+    const { container } = render(<NetworkView />)
+    tell({ nodes: [fromBea(1, 'Trip plan'), node(2, 'Reading list')] })
+    const entries = (name: string) => [...(group(name)?.querySelectorAll('.references-entry') ?? [])]
+    expect(entries('With me').map((entry) => entry.querySelector('.references-entry-note')?.textContent)).toEqual(['Bea Sousa'])
+    expect(entries('With me')[0]?.querySelector('button')).toBeNull()
+    const [byMe] = entries('By me')
+    expect(byMe?.querySelector('.references-entry-note')?.textContent).toBe('Nobody else is in this node yet')
+    const share = byMe?.querySelector('.references-entry-about > .btn--text')
+    expect(share?.textContent).toBe('Share…')
+    expect(container.querySelector('.crumbs--compact'), 'a node in Network shows no path').toBeNull()
   })
 
   /** A node of yours that `others` hold, by name and what each may do. */

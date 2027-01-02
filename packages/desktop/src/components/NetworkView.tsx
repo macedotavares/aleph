@@ -58,10 +58,19 @@ import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
 import { EmptyState } from './EmptyState.js'
+import type { EntryAction } from './ListedBlockEntry.js'
 import { NetworkRows } from './NetworkRows.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
 import { UnlockLine } from './UnlockLine.js'
+
+const SHARE_ACTION: EntryAction = {
+  label: SHARE_BUTTON,
+  variant: 'text',
+  run: (node) => {
+    openShare(node)
+  },
+}
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -224,25 +233,11 @@ export function NetworkView() {
           <LinkField />
           {page.withMe.length + page.fresh.length === 0 && <EmptyState size="list">{WITH_ME_EMPTY}</EmptyState>}
           <WaitingList requests={page.fresh} page={page} onOpen={open} />
-          <NetworkRows nodes={page.withMe} onOpen={open} about={withMeLine} />
+          <NetworkRows nodes={page.withMe} onOpen={open} note={withMeLine} />
         </Group>
         <Group title={BY_ME}>
           {page.byMe.length === 0 && <EmptyState size="list">{BY_ME_EMPTY}</EmptyState>}
-          <NetworkRows
-            nodes={page.byMe}
-            onOpen={open}
-            about={whoHas}
-            end={({ node }) => (
-              <Button
-                variant="text"
-                onClick={() => {
-                  openShare(node)
-                }}
-              >
-                {SHARE_BUTTON}
-              </Button>
-            )}
-          />
+          <NetworkRows nodes={page.byMe} onOpen={open} note={whoHas} action={SHARE_ACTION} />
         </Group>
         {page.blocked.length > 0 && (
           <Group title={BLOCKED}>

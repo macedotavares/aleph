@@ -3,7 +3,7 @@
 // long names, in two copies of the app (`network-support.ts`). Every name is invented.
 
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -96,7 +96,23 @@ async function keepsItsWidth(page: Page, list: 'With me' | 'By me', where: strin
     })
     expect(over, `${where}: what they may do is whole`).toBeLessThanOrEqual(0.001)
     await expect(entry.locator('.network-who')).toHaveAttribute('title', `${BEA_LONG} · can edit`)
+    await shareStandsWithWords(page, entry, where)
   }
+}
+
+/** Share… stands on its words' line: its S against the B the name starts with, from pixels, in both themes. */
+async function shareStandsWithWords(page: Page, entry: Locator, where: string): Promise<void> {
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const words = await textInk(page, entry.locator('.network-who-name'), 'B')
+    const share = await textInk(page, entry.getByRole('button', { name: 'Share…', exact: true }), 'S')
+    const off = (words.top + words.bottom) / 2 - (share.top + share.bottom) / 2
+    console.log(`[ink] ${where}, ${theme}: Share… ${off.toFixed(2)} px off its words`)
+    expect.soft(Math.abs(off), `${where}, ${theme}: Share… level with its words`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
 }
 
 test('With me and By me keep each row’s width, with a long title and long names', async () => {
@@ -125,7 +141,7 @@ test('With me and By me keep each row’s width, with a long title and long name
     await gotoSection(a, 'Network')
     await gotoSection(b, 'Network')
     await expect(group(a, 'By me').locator(`[data-row-block-id="${TRIP}"]`)).toHaveCount(1)
-    await expect(group(b, 'With me').locator('.references-entry-about-text')).toContainText(ANA_LONG, { timeout: 30_000 })
+    await expect(group(b, 'With me').locator('.references-entry-note')).toContainText(ANA_LONG, { timeout: 30_000 })
     // Once Ana has heard that Bea accepted, the line says what Bea may do.
     await expect(group(a, 'By me').locator('.network-who')).toHaveAttribute('title', `${BEA_LONG} · can edit`, { timeout: 30_000 })
     for (const width of WINDOWS) {
