@@ -3,6 +3,7 @@
 import type { makeBlockTree } from '../services/block-tree.js'
 import type { makeHandles } from '../services/handles.js'
 import type { makeInbox } from '../services/inbox.js'
+import type { makeNodeLinks } from '../services/node-links.js'
 import type { makePublishedBlocks } from '../services/published-blocks.js'
 import type { makeTakedowns } from '../services/takedowns.js'
 import type { Signers } from '../services/signers.js'
@@ -14,6 +15,7 @@ export interface Services {
   takedowns: ReturnType<typeof makeTakedowns>
   tree: ReturnType<typeof makeBlockTree>
   inbox: ReturnType<typeof makeInbox>
+  links: ReturnType<typeof makeNodeLinks>
   signers: Signers
   clock: () => number
 }

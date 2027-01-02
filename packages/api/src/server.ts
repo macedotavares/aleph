@@ -15,6 +15,7 @@ import { makeBlockTree } from './services/block-tree.js'
 import { documentIn } from './services/documents.js'
 import { currentOf, makeHandles } from './services/handles.js'
 import { makeInbox } from './services/inbox.js'
+import { makeNodeLinks } from './services/node-links.js'
 import { makePublishedBlocks } from './services/published-blocks.js'
 import { makeSigners } from './services/signers.js'
 import { makeTakedowns } from './services/takedowns.js'
@@ -85,6 +86,7 @@ export async function startInstance(options: Options): Promise<{ origin: string;
     tree: makeBlockTree(store, signers),
     takedowns: makeTakedowns(store),
     inbox: makeInbox(store, signers, settings),
+    links: makeNodeLinks(store, signers, settings),
     clock,
   }
   const pages = makePages(services, settings)

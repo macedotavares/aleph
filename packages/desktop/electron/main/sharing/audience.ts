@@ -11,7 +11,7 @@
 // nothing is said while it can't be read.
 
 import { makeNodeAudience, nextTurn, type AudienceInput } from '@aleph/identity'
-import type { Roster } from '@aleph/shared'
+import type { NodeAudienceDoc, Roster } from '@aleph/shared'
 import { say, signedNext } from './network.js'
 import type { LiveNode } from './node.js'
 
@@ -41,6 +41,56 @@ const following = (roster: Roster | null) => ({
   keeps: (roster?.members ?? []).filter((member) => member.by_link === true).map(({ person }) => person),
 })
 
+/**
+ * Queues who can open `node` beside its people, in the next turn or above `over`, with everyone who came by a link
+ * kept. How many joins this computer had heard goes with it, so that nobody who joined since is dropped unseen.
+ */
+function sayAudience(node: LiveNode, seed: Uint8Array, opens: AudienceInput, over = 0): void {
+  const next = following(node.said())
+  const doc = makeNodeAudience(seed, { opens, ...next, turn: Math.max(next.turn, over + 1), ...signedNext(node) })
+  node.state.joins_heard = { ...node.state.joins_heard, [doc.sig]: joinsHeard(node) }
+  say(node, doc)
+}
+
+/** How many joins by a link the log heard here holds. */
+const joinsHeard = (node: LiveNode): number => node.log.filter(({ control }) => 'join' in control).length
+
+/** What the audience that holds says, as it is said again. */
+function opensOf(roster: Roster | null): AudienceInput | null {
+  const { audience, everyone } = roster ?? {}
+  if (audience === undefined) return null
+  if (audience.audience === 'everyone') return everyone === undefined ? null : { audience: 'everyone', domain: everyone.domain }
+  if (audience.audience === 'people') return { audience: 'people' }
+  return audience.link === undefined ? null : { audience: audience.audience, link: audience.link }
+}
+
+/** Says the audience that holds once more above the turn `over`, which the instance holds while the log lost it. */
+export function sayAgain(node: LiveNode, over: number): void {
+  const opens = opensOf(node.roster())
+  if (node.keys.node !== null && opens !== null) sayAudience(node, node.keys.node, opens, over)
+}
+
+/**
+ * The relay refused the audience `doc` of this computer's because someone joined by the link since it was signed: it
+ * is signed again with them among those it keeps, and with no count, so that nobody holds it up by joining over and over.
+ */
+export function keepJoined(node: LiveNode, doc: NodeAudienceDoc, heard: number): void {
+  const roster = node.roster()
+  if (node.keys.node === null || roster?.audience?.turn !== doc.after) return
+  const since = node.log
+    .flatMap(({ control }) => ('join' in control ? [control.join.person] : []))
+    .slice(heard)
+    .filter((person) => roster.members.some((member) => member.person === person && member.by_link === true))
+  const { turn, after, audience, link, domain } = doc
+  const opens =
+    audience === 'everyone'
+      ? { audience, domain: domain ?? '' }
+      : audience === 'people' || link === undefined
+        ? { audience: 'people' as const }
+        : { audience, link }
+  say(node, makeNodeAudience(node.keys.node, { opens, turn, after, keeps: [...doc.keeps, ...since], ...signedNext(node) }))
+}
+
 /** Whether this computer may speak for the owner now: it holds the node's key, and has read the log to its end. */
 const speaks = (node: LiveNode): boolean => !node.closed && node.keys.node !== null && node.caughtUp && node.state.stage === 'open'
 
@@ -60,7 +110,7 @@ export async function settleAudience(node: LiveNode, nodes: PublicNodes | undefi
       const seed = node.keys.node
       if (!speaks(node) || seed === null || now === saidOf(node)) return
       const opens: AudienceInput = now === null ? { audience: 'people' } : { audience: 'everyone', domain: now }
-      say(node, makeNodeAudience(seed, { opens, ...following(node.said()), ...signedNext(node) }))
+      sayAudience(node, seed, opens)
     })
   } catch (error) {
     // why: the next change or the next line compares them again; the note names the error's kind alone.

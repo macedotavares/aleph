@@ -53,7 +53,8 @@ export function makeTakedowns(store: Store) {
      */
     takeDown({ author, id }: NodeAddress, { reason, note }: { reason: string; note: string | null }, at: number): ServiceResult<{ nodes: number }> {
       return store.transaction(() => {
-        if (store.blockAt(author, id) === undefined) return refuse('not-found')
+        // A node only people with its link can open has no block here, and is taken down by its address all the same.
+        if (store.blockAt(author, id) === undefined && store.linkAt(author, id) === undefined) return refuse('not-found')
         const ids = reached(store, { author, id })
         store.putTakedown({ author, node: id, takenDownAt: stampOf(at), reason, note }, ids)
         return accept({ nodes: ids.length })

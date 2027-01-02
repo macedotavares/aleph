@@ -119,6 +119,7 @@ function applyRelease({ store, signers }: Services, signed: SignedHandleRelease,
   store.deleteProfile(author)
   // Someone with no name here has no inbox, so what theirs held goes with their blocks.
   store.deleteInboxOf(author)
+  store.emptyLinksOf(author)
   store.setAllNamesReleased(author)
   store.setAuthorRelease(author, bytesOf(signed), releasedAt)
   signers.noteDevice(signed.signer, at)

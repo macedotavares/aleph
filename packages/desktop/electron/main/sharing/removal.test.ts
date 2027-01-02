@@ -271,13 +271,12 @@ describe('two of Ana’s computers start an epoch at the same moment', () => {
     // Her laptop starts epoch 1 first, with a key of its own, wrapped for the three who are members as it reads the room.
     const other = new Uint8Array(32).fill(9)
     const line = await connect(scene.relay, anaLaptop)
-    const put = (control: unknown) => line.ask({ type: 'put-control', id: nextId(), room: node.room, control } as Parameters<typeof line.ask>[0])
+    const wraps = [ana.key, bea.key, cai.key].map((to) =>
+      makeWrap({ room: node.room, epoch: 1, epochKey: other, to, kind: 'person' }, anaLaptop.seed, anaLaptop.proof),
+    )
     // It takes the next number as it reads the room, which is the one the desktop gave its removal: the two don't meet.
-    expect(await put(makeEpoch(seed, { epoch: 1, seq: (node.roster()?.seq ?? 0) + 1, at: AT }))).toMatchObject({ type: 'ack' })
-    for (const to of [ana.key, bea.key, cai.key]) {
-      const wrap = makeWrap({ room: node.room, epoch: 1, epochKey: other, to, kind: 'person' }, anaLaptop.seed, anaLaptop.proof)
-      expect(await put(wrap)).toMatchObject({ type: 'ack' })
-    }
+    const control = makeEpoch(seed, { epoch: 1, seq: (node.roster()?.seq ?? 0) + 1, at: AT })
+    expect(await line.ask({ type: 'put-control', id: nextId(), room: node.room, control, wraps })).toMatchObject({ type: 'ack' })
     line.close()
     a.online()
     // Ana's desktop takes the laptop's key for epoch 1, and its removal, which landed after that epoch, gets epoch 2.

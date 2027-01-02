@@ -26,6 +26,7 @@ import {
   AT,
   connect,
   EPOCH_KEY,
+  epochWrap,
   followOf,
   grantOf,
   knockOf,
@@ -62,6 +63,9 @@ async function start(options: Parameters<typeof startTestRelay>[0] = {}): Promis
 
 const put = (client: Client, control: RoomControl, joins?: number): Promise<RelayServerMessage> =>
   client.ask({ type: 'put-control', id: nextId(), room, control, ...(joins === undefined ? {} : { joins }) })
+/** An epoch of the room's, started from Ana's desktop with its key wrapped for them. */
+const putEpoch = (client: Client, epoch: number, seq: number): Promise<RelayServerMessage> =>
+  client.ask({ type: 'put-control', id: nextId(), room, control: makeEpoch(node, { epoch, seq, at: AT }), wraps: [epochWrap(epoch)] })
 const edits = (number: number): AudienceInput => ({ audience: 'link-edit', link: nodeLinkOf(node, number) })
 const views = (number: number): AudienceInput => ({ audience: 'link-view', link: nodeLinkOf(node, number) })
 const people: AudienceInput = { audience: 'people' }
@@ -245,7 +249,7 @@ describe('the link’s answer', () => {
     expect(await put(ana, answer(first, 2))).toMatchObject(TAKEN)
     expect(await put(ana, answer(first, 3, 1))).toMatchObject(refused('stale-turn'))
     expect(await put(ana, answer(first, 3, 0, 2))).toMatchObject(refused('stale-turn'))
-    expect(await put(ana, makeEpoch(node, { epoch: 1, seq: 4, at: AT }))).toMatchObject(TAKEN)
+    expect(await putEpoch(ana, 1, 4)).toMatchObject(TAKEN)
     expect(await put(ana, answer(first, 5, 0))).toMatchObject(refused('stale-turn'))
     expect(await put(ana, answer(first, 5, 1))).toMatchObject(TAKEN)
     await put(ana, audience(2, 6, people))
@@ -263,7 +267,7 @@ describe('a full room', () => {
     expect(last).toMatchObject(refused('room-full'))
     expect(await put(await device(danLaptop), join(danLaptop))).toMatchObject(refused('room-full'))
     expect(await put(ana, audience(2, 2, people))).toMatchObject(TAKEN)
-    expect(await put(ana, makeEpoch(node, { epoch: 1, seq: 3, at: AT }))).toMatchObject(TAKEN)
+    expect(await putEpoch(ana, 1, 3)).toMatchObject(TAKEN)
   })
 })
 

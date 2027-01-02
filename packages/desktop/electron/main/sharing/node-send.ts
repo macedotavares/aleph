@@ -43,8 +43,9 @@ import { makeMemberGrant, makeOwnerWrap, nextSeq } from '@aleph/identity'
 import type { MemberGrant, PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { sayAccepted } from './accepted.js'
 import { checkpointFrame, sealRecord } from './envelope.js'
+import { keepJoined } from './audience.js'
 import { countSpans, endMend, lowerOwn, putLogBack, roomLacks } from './mend.js'
-import { epochRefused } from './removal.js'
+import { epochRefused, wrapsWith } from './removal.js'
 import type { LiveNode } from './node.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
 
@@ -72,6 +73,16 @@ function grantAgain(node: LiveNode, { subject, role }: MemberGrant): void {
   node.state.pending.push(makeMemberGrant(node.keys.node, { person: subject, role, changes: came.seq, seq, at: node.host.clock() }))
 }
 
+/** What follows a control document of this computer's that the relay refused, where something does. `joins` is how many joins an audience was sent with. */
+async function controlRefused(node: LiveNode, control: RoomControl, code: string, joins: number): Promise<void> {
+  node.host.note('control', code)
+  if (!('purpose' in control)) return
+  // An epoch the relay refused was started first by another of the owner's computers (`removal.ts`).
+  if (control.purpose === 'epoch') await epochRefused(node, control.epoch)
+  if (control.purpose === 'node-audience' && code === 'more-joined') keepJoined(node, control, joins)
+  if (control.purpose === 'member-grant' && code === 'already-member') grantAgain(node, control)
+}
+
 /** Sends the control documents that wait, in order. False when one must be asked again later. */
 async function sendControls(node: LiveNode, client: RelayClient): Promise<boolean> {
   const { state } = node
@@ -80,15 +91,19 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
     if (control === undefined) return true
     if (node.closed) return false
     const opening = isOpen(control)
-    const answer = await client.request(opening ? { type: 'open', room: state.room, control } : { type: 'put-control', room: state.room, control })
+    const heard = state.joins_heard?.[control.sig]
+    const wraps = wrapsWith(control, state.pending)
+    const beside = { ...(heard === undefined ? {} : { joins: heard }), ...(wraps.length === 0 ? {} : { wraps }) }
+    const answer = await client.request(opening ? { type: 'open', room: state.room, control } : { type: 'put-control', room: state.room, control, ...beside })
     if (later(answer)) return false
     await node.enqueue(async () => {
       if (state.pending[0] === control) state.pending.shift()
-      if (answer.ok) node.addControl(answer, node.seen, control)
-      else if (!(opening && answer.code === 'room-exists')) node.host.note('control', answer.code)
-      // An epoch the relay refused was started first by another of the owner's computers (`removal.ts`).
-      if (!answer.ok && 'purpose' in control && control.purpose === 'epoch') await epochRefused(node, control.epoch)
-      if (!answer.ok && answer.code === 'already-member' && 'purpose' in control && control.purpose === 'member-grant') grantAgain(node, control)
+      delete state.joins_heard?.[control.sig]
+      if (answer.ok) {
+        node.addControl(answer, node.seen, control)
+        // The relay stored an epoch's wraps with it, and hands each back with its place in the log.
+        state.pending = state.pending.filter((waiting) => !wraps.some(({ sig }) => sig === waiting.sig))
+      } else if (!(opening && answer.code === 'room-exists')) await controlRefused(node, control, answer.code, heard ?? 0)
       if (opening) {
         // An open the relay holds already was this computer's own, sent before a line dropped: the follow brings it back with its number.
         state.opened = true

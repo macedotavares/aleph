@@ -24,6 +24,10 @@ import {
   inboxWaitAnswer,
   invitationAnswer,
   instanceInfo,
+  keptLinkAnswer,
+  keptLinkRelease,
+  linkKeep,
+  linkKeepAnswer,
   nodeReleaseListAnswer,
   publicKey,
   releaseAnswer,
@@ -83,6 +87,9 @@ const removal = z.looseObject({ person: publicKey, device: publicKey })
 /** One invitation's address: whose inbox, who sent it and for which room. */
 const invitation = z.looseObject({ person: publicKey, from: publicKey, room: publicKey })
 
+/** A shared node's address, which its private link names: whose node it is, and its id. */
+const nodeOf = z.looseObject({ person: publicKey, node: blockId })
+
 /** The refusal of a body that names another address than the path it was sent to. */
 const MISPLACED = 'address-mismatch' satisfies InstanceErrorCode
 /** The refusal of a document whose time is more than five minutes ahead of the instance's clock. */
@@ -90,26 +97,23 @@ const EARLY = 'ahead-of-clock' satisfies InstanceErrorCode
 /** The refusal of a request past a limit the instance sets for one key. */
 const OVER_QUOTA = 'over-quota' satisfies InstanceErrorCode
 
+/** The refusal of a person or an author with no name on the instance. */
+const UNREGISTERED = 'not-registered' satisfies InstanceErrorCode
+/** The refusal of an address the operator took down. */
+const DOWN = 'taken-down' satisfies InstanceErrorCode
+
 /** N1's four refusals of a device's signature, in its order. */
 const SIGNED = ['bad-statement', 'wrong-device', 'bad-signature', 'removed'] as const satisfies readonly InstanceErrorCode[]
-/** What a request about an inbox refuses with, beyond its check's own: what it names, its time, and a second sending. */
-const INBOX_REQUEST = [
-  'unknown-version',
-  ...SIGNED,
-  'wrong-person',
-  MISPLACED,
-  'wrong-domain',
-  EARLY,
-  'expired',
-  'not-registered',
-  'replayed',
-] as const satisfies readonly InstanceErrorCode[]
+/** What a document that one person's computer signs for one instance refuses with: its check, what it names, and its time. */
+const FOR_INSTANCE = ['unknown-version', ...SIGNED, 'wrong-person', MISPLACED, 'wrong-domain', EARLY] as const satisfies readonly InstanceErrorCode[]
+/** What a request about an inbox refuses with: a request that is late or sent a second time beside those. */
+const INBOX_REQUEST = [...FOR_INSTANCE, 'expired', UNREGISTERED, 'replayed'] as const satisfies readonly InstanceErrorCode[]
 
 /** The mark a wait names as `after`: a whole number of at most 16 digits, as text. */
 const mark = z.string().regex(/^(0|[1-9][0-9]{0,15})$/)
 
 /** What a read of one block or its tree refuses with. */
-const BLOCK_ERRORS = ['unpublished', 'withheld', 'taken-down', 'released'] as const
+const BLOCK_ERRORS = ['unpublished', 'withheld', DOWN, 'released'] as const
 
 export const INSTANCE_ROUTES = {
   health: { method: 'GET', path: '/health', summary: 'Answers that the instance is running.', ok: { status: 200, answer: healthAnswer }, errors: [] },
@@ -217,7 +221,7 @@ export const INSTANCE_ROUTES = {
     body: writeBlocksBody,
     signed: true,
     ok: { status: 200, answer: writeBlocksAnswer },
-    errors: ['unknown-version', ...ACTS_FOR, EARLY, 'not-registered', OVER_QUOTA, 'taken-down', 'stale', 'conflict'],
+    errors: ['unknown-version', ...ACTS_FOR, EARLY, UNREGISTERED, OVER_QUOTA, DOWN, 'stale', 'conflict'],
   },
   readBlock: {
     method: 'GET',
@@ -268,7 +272,7 @@ export const INSTANCE_ROUTES = {
     body: deviceRemoval,
     signed: true,
     ok: { status: 200, answer: removalAnswer },
-    errors: ['bad-statement', MISPLACED, EARLY, 'not-registered', OVER_QUOTA],
+    errors: ['bad-statement', MISPLACED, EARLY, UNREGISTERED, OVER_QUOTA],
   },
   leaveInvitation: {
     method: 'PUT',
@@ -278,7 +282,7 @@ export const INSTANCE_ROUTES = {
     body: inboxInvitation,
     signed: true,
     ok: { status: 200, answer: invitationAnswer },
-    errors: [MISPLACED, ...SIGNED, 'wrong-person', EARLY, 'barred', 'not-registered', 'stale', 'conflict', 'inbox-full', OVER_QUOTA],
+    errors: [MISPLACED, ...SIGNED, 'wrong-person', EARLY, 'barred', UNREGISTERED, 'stale', 'conflict', 'inbox-full', OVER_QUOTA],
   },
   readInbox: {
     method: 'POST',
@@ -300,6 +304,32 @@ export const INSTANCE_ROUTES = {
     signed: true,
     ok: { status: 200, answer: inboxWaitAnswer },
     errors: [...INBOX_REQUEST, OVER_QUOTA],
+  },
+  readLink: {
+    method: 'GET',
+    path: '/v1/people/{person}/links/{node}',
+    summary: "Serves what a node's private link opens, sealed for whoever has the link.",
+    params: nodeOf,
+    ok: { status: 200, answer: keptLinkAnswer },
+    errors: [DOWN],
+  },
+  readLinkRelease: {
+    method: 'GET',
+    path: '/v1/people/{person}/links/{node}/release',
+    summary: "Serves the sealed bytes of the release a node's private link opens.",
+    params: nodeOf,
+    ok: { status: 200, answer: keptLinkRelease },
+    errors: [DOWN],
+  },
+  keepLink: {
+    method: 'PUT',
+    path: '/v1/people/{person}/links/{node}',
+    summary: "Keeps what a node's private link opens, or closes it.",
+    params: nodeOf,
+    body: linkKeep,
+    signed: true,
+    ok: { status: 200, answer: linkKeepAnswer },
+    errors: [...FOR_INSTANCE, UNREGISTERED, DOWN, 'stale', OVER_QUOTA],
   },
   deleteInvitation: {
     method: 'POST',

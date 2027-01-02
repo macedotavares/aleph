@@ -12,7 +12,7 @@ const tablesOf = (db: DatabaseSync) =>
     .map((row) => row['name'])
 
 describe('the instance’s migrations', () => {
-  it('give a new database the thirteen tables, at the version of this build', () => {
+  it('give a new database the fourteen tables, at the version of this build', () => {
     const db = new DatabaseSync(':memory:')
     runMigrations(db)
     expect(DATABASE_VERSION).toBe(BASELINE_VERSION + MIGRATIONS.length)
@@ -25,6 +25,7 @@ describe('the instance’s migrations', () => {
       'inbox',
       'inbox_marks',
       'inbox_waits',
+      'node_links',
       'node_releases',
       'profiles',
       'removals',

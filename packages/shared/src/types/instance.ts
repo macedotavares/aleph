@@ -1,3 +1,4 @@
+import type { LinkStanding } from './link-keep.js'
 import type { DeviceRemoval, DeviceStatement, PublicKeyHex, SignatureHex, SignerProof } from './identity.js'
 import type { ActsForRefusal, DigestHex, PublishGrant, SignedBlock, SignedProfile } from './published.js'
 
@@ -145,6 +146,8 @@ export interface InstanceError {
   tombstone?: SignedTombstone
   /** With `released`: the request by which the author left. */
   release?: SignedHandleRelease
+  /** With `stale`, for a write of a link: where the instance stands in its room's answers. */
+  link?: LinkStanding
 }
 /**
  * A node the instance's operator took down, and every node under it with it: nobody is served

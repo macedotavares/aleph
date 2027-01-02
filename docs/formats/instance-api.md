@@ -4,7 +4,7 @@ An instance is a server that keeps signed documents and gives each published
 node an address. It stores the blocks a person publishes, the request that
 unpublishes one, the record of a node's latest release, the claim of a name, the request to leave, a person's profile
 card, the removals of their computers and the invitations left in a person's
-inbox. It serves each block as JSON and as a page, and it resolves a name to a
+inbox, and what the private link of a person's node opens. It serves each block as JSON and as a page, and it resolves a name to a
 key. This document describes what it accepts,
 what it answers and in what order it judges a request, so that a second
 implementation can be built from this text together with
@@ -33,8 +33,8 @@ domain is `aleph.example`, with its clock at `2026-12-24T12:00:00Z`.
 
 ## The routes
 
-There are twenty-two JSON routes and two that answer a browser. The public
-description of the twenty-two is [instance-api.json](instance-api.json), an OpenAPI
+There are twenty-five JSON routes and two that answer a browser. The public
+description of the twenty-five is [instance-api.json](instance-api.json), an OpenAPI
 3.1 document that the instance also serves at `/v1/openapi.json`. It is made
 from the schemas in the code, and a test fails when the committed copy differs.
 Some rules can't be said in JSON Schema (a name's rules, that a number is an
@@ -71,6 +71,9 @@ query member the route doesn't know is ignored. A route that takes a body needs
 | `readInbox`        | `POST /v1/people/{person}/inbox/read`                   | Serves a person's inbox to that person.                                                  |
 | `waitInbox`        | `POST /v1/people/{person}/inbox/wait?after=`            | Answers that person the moment their inbox changes, or after a while.                    |
 | `deleteInvitation` | `POST /v1/people/{person}/inbox/{from}/{room}/delete`   | Deletes one invitation from an inbox.                                                    |
+| `readLink`         | `GET /v1/people/{person}/links/{node}`                  | Serves what the private link of a person's node opens.                                   |
+| `readLinkRelease`  | `GET /v1/people/{person}/links/{node}/release`          | Serves the sealed release that link opens.                                               |
+| `keepLink`         | `PUT /v1/people/{person}/links/{node}`                  | Keeps what the link opens, or closes it.                                                 |
 
 In the examples below, `<row>` stands for the id of Ana's row "Book the ferry",
 `019b4f2a-7c00-7000-8000-000000000001`, and `<ana>` stands for her own
@@ -350,6 +353,41 @@ invitation the inbox doesn't hold.
 POST /v1/people/<ana>/inbox/<bea>/<shop>/delete
 {"delete":{ … },"sig":"…","signer":{ … }}
 200 {"result":"deleted"}
+```
+
+### `readLink`
+
+The path names the node's owner and the node's id. The answer holds the open of the
+node's room and the link's answer, each as it was signed
+([shared-node.md](shared-node.md), The link). Anyone may ask, because everything in it
+that opens the node is sealed for the link.
+
+```
+GET /v1/people/<ana>/links/<row>
+200 {"open":{ … },"answer":{ … }}
+```
+
+### `readLinkRelease`
+
+The sealed bytes of the release the link opens, as base64. Their SHA-256 is the
+answer's `digest`. A link that opens the live node has no release, and answers
+`not-found` here.
+
+```
+GET /v1/people/<ana>/links/<row>/release
+200 {"sealed":"…"}
+```
+
+### `keepLink`
+
+The body is a write signed by one of the owner's computers (The links, below). The
+same write sent again answers `unchanged`.
+
+```
+PUT /v1/people/<ana>/links/<row>
+{"keep":{"v":1,"domain":"aleph.example","person":"<ana>","node":"<row>","room":"<shop>","answer":"…"},
+ "sig":"…","signer":{ … },"open":{ … },"answer":{ … }}
+200 {"result":"stored"}
 ```
 
 ### `leave`
@@ -708,7 +746,8 @@ equals the path's (`address-mismatch`); the domain (`wrong-domain`); the clock
   and the stored copy stays. Otherwise the answer is `not-found`.
 - `released_at` must be later than the current claim's `claimed_at` (`stale`).
 - Every block, tombstone and release record of the author is deleted, and so are their card and
-  the invitations in their inbox. Their names become released, the release is
+  the invitations in their inbox. What the links of their nodes open is deleted too (The
+  links, below). Their names become released, the release is
   stored, and its `released_at` becomes the floor. Removals are kept.
 
 The author's addresses then answer `released` with the release, and nothing
@@ -754,6 +793,9 @@ takedown covers the node and every node its published blocks list under it at th
 moment, level by level. Each of those addresses answers `taken-down` with the
 takedown, on every read of a block, a tree or a release record and on the page. A
 covered node that another published node holds too is left out of that node's tree.
+
+A node that has a private link and no published block can be taken down too. Its link
+answers `taken-down`, and its owner can still close it.
 
 The instance keeps the documents, and refuses a later version of any of them until
 the operator lets the node back. It then serves each again as it was signed, less
@@ -1199,6 +1241,103 @@ a new key for every invitation, which is the work of the rate limit at the proxy
 and of the person's Aleph, which shows a request from someone new apart and lets
 the person block its sender.
 
+## The links
+
+A node that people share can have a private link, which opens it to view or to edit
+([shared-node.md](shared-node.md), The link). The node's own log is on a relay and says
+who can open the node. The instance keeps a copy of the one document a reader needs, the
+link's answer, so that the link opens while every computer of the owner's is off. It is
+never sent the part of the link after the `#`, so it can't open what it serves.
+
+### The write
+
+`keepLink` takes a body, `keep`, beside two documents the node's key signed and, for a
+release, its sealed bytes:
+
+| Member   | What it is                                                                                                                                                      |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keep`   | `v` 1, the instance's `domain`, the owner `person`, the `node`'s id, the `room`, and in `answer` the SHA-256 of the answer's canonical JSON, its `sig` included |
+| `sig`    | A signature over `keep` by a device of `person`, for the purpose `link-keep`                                                                                    |
+| `signer` | That device's proof                                                                                                                                             |
+| `open`   | The room's open                                                                                                                                                 |
+| `answer` | The link's answer                                                                                                                                               |
+| `sealed` | The release's sealed bytes as base64, only with an answer that opens a release                                                                                  |
+
+The owner's computer signs because the node's key can't say whose a node is. Anyone can
+make a room whose open names Ana as its owner and one of her nodes, and such a room must
+take neither her link's address nor her quota.
+
+A write is judged in this order, and the first step that fails gives the answer:
+
+1. Its shape is a write's (`malformed`, `unknown-version`).
+2. The signature and its proof, with the removals the instance holds for the person
+   (`bad-statement`, `wrong-device`, `bad-signature`, `removed`), and `person` is who
+   vouches for the device (`wrong-person`).
+3. `open` and `answer` are documents of `room`, signed by its key (`malformed`,
+   `bad-signature`), and the ones `keep` names (`address-mismatch`).
+4. `sealed`, where it is there, is base64 without a spare character, and its SHA-256 is
+   the answer's `digest` (`malformed`).
+5. `open` and `answer` are each at most `block_bytes` (`too-large`).
+6. `person` and `node` are the path's (`address-mismatch`), and `domain` is this
+   instance's (`wrong-domain`).
+7. The answer's `issued_at` is at most five minutes ahead of the clock
+   (`ahead-of-clock`).
+8. In one transaction: the person holds a name here (`not-registered`), the device wasn't
+   removed meanwhile (`removed`), the node isn't taken down (`taken-down`, unless the
+   answer opens nothing), the answer stands over the room's last one (`stale`), a release
+   has its sealed bytes here or in the write (`malformed`), and the owner's quota has
+   room (`over-quota`).
+
+### Which answer stands
+
+The instance keeps where each room stands: the `turn`, the `seq` and the `audience` of the
+last answer it took. An answer for a higher turn stands over one for a lower turn. Within
+a turn only an answer for the same audience can follow, and there the higher `seq` holds,
+then the one that opens nothing, then the lower `sig`. These are the rules a reader of the
+room's log follows, so the log and the instance end at the same answer in whatever order
+the two hear them.
+
+`stale` carries `link`, which holds the `turn`, the `seq` and the `audience` the room
+stands at. The owner's computer reads from it what to sign next.
+
+An address opens one room. When the owner keeps an answer of another room of theirs for
+the same node, the earlier room's answer is dropped, and that room keeps where it stood.
+
+### What a closed link leaves
+
+An answer that opens nothing closes the link. The instance deletes the open, the earlier
+answer and the release, and keeps where the room stands for good. So whoever copied an old
+answer can't put it back. A closed link, a node that never had one and a person the
+instance doesn't know all answer `not-found`.
+
+A link can be closed here though it never opened here. An answer that was still on its way
+then arrives too late.
+
+Leaving the instance drops what every link of the person's opens, and keeps where each
+room stood. The same answer is taken again if the person comes back.
+
+### What Aleph does with a link
+
+The computers of the owner's that hold the node's key compare the room's log, their keys
+and the instance each time they have read the log to its end, and after each document of
+theirs the relay took. Each adds the first thing that is missing and compares again, so a
+start on either finishes what a stop left:
+
+1. **The instance opens the node by an answer for another audience than the one that
+   holds.** It is sent an answer that opens nothing, for the audience that holds.
+2. **The room's key was given to someone who may no longer read**, or was sealed for a link
+   that no longer opens the live node. A new epoch starts. It doesn't wait for the
+   instance, which may be out of reach.
+3. **The link edits, and no answer holds the key of the room's epoch.** One is signed for
+   the log, once the relay took the epoch.
+4. **The instance's answer isn't the one that holds.** It is sent.
+
+No answer reaches the instance before the relay took its audience. When the instance
+answers `stale` at the same turn and audience, the answer is signed again above its `seq`.
+When it stands at a turn or an audience the log doesn't hold, because the relay was put
+back to an older copy, the owner's audience is said again in a turn above it. An instance
+out of reach is asked again after a minute.
+
 ## Errors
 
 Every answer that isn't a success is `{ "error": { "code", "message" } }`. The
@@ -1207,7 +1346,8 @@ chosen by the code. `item` is present when a write of several documents fails on
 one of them, and names the list and the place in it
 (`{ "list": "publish", "index": 0 }`), or `{ "list": "profile" }` for the card.
 `taken-down` comes with `takedown`, `withheld` with `removal`, `unpublished` with `tombstone` and `released`
-with `release`, so a reader can verify why.
+with `release`, so a reader can verify why. `stale` comes with `link` when a write of a
+link is refused (The links, above).
 
 | Status | Code                     | Message                                                                                                     |
 | ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -1262,11 +1402,11 @@ the proxy in front of the instance.
 
 | Limit                    | Default     | What it counts                                                                                                                                                                                                                                                             | Past it          |
 | ------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `block_bytes`            | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a release record, a card, a claim, a request to leave or a removal.                                                                                                                                             | `too-large`      |
+| `block_bytes`            | 1,048,576   | The canonical bytes of one document: a block, a tombstone, a release record, a card, a claim, a request to leave, a removal, or the open and the answer of a link.                                                                                                         | `too-large`      |
 | `request_bytes`          | 8,388,608   | The bytes of a request's body.                                                                                                                                                                                                                                             | `too-large`      |
 | `items_per_write`        | 1,000       | The documents in one write. It can't be set above 1,000.                                                                                                                                                                                                                   | `malformed`      |
 | `blocks_per_author`      | 100,000     | The addresses one author uses, unpublished ones included.                                                                                                                                                                                                                  | `over-quota`     |
-| `bytes_per_author`       | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, release records, the card, the claims, the request to leave and the device statements noted for it.                                                                                                        | `over-quota`     |
+| `bytes_per_author`       | 536,870,912 | The bytes of everything stored for one key: blocks, tombstones, release records, the card, the claims, the request to leave, what the links of its nodes open and the device statements noted for it.                                                                      | `over-quota`     |
 | `names_per_author`       | 5           | The names one author holds, former and released ones included.                                                                                                                                                                                                             | `too-many-names` |
 | `removals_per_person`    | 100         | The removals one person holds. Removals don't count toward `bytes_per_author`, so a full quota never stops someone from reporting a stolen computer.                                                                                                                       | `over-quota`     |
 | `invitation_bytes`       | 12,288      | The canonical bytes of one invitation left in an inbox. Its sealed box is held to 4,096 bytes and its wraps to 17 whatever this is set to. The fullest invitation those allow is 10,177 bytes, so a lower number refuses some invitations to a person with many computers. | `too-large`      |

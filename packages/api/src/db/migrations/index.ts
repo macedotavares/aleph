@@ -68,7 +68,7 @@ CREATE INDEX inbox_waits_until ON inbox_waits(until);
 `)
 }
 
-export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases, addTakedowns]
+export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases, addTakedowns, addNodeLinks]
 
 /** The version a database has once every migration has run. */
 export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length
@@ -121,6 +121,35 @@ CREATE TABLE taken_down (
   FOREIGN KEY (author, node) REFERENCES takedowns(author, node) ON DELETE CASCADE
 ) STRICT;
 CREATE INDEX taken_down_node ON taken_down(author, node);
+`)
+}
+
+/**
+ * Version 6, the private links (docs/formats/instance-api.md, The links): for each room, the last answer of its link
+ * the instance took, and for one that opens something the room's open, the answer and a release's sealed bytes. A link
+ * that closed keeps its row with none of the three, so that no older answer of the room's is taken again.
+ */
+function addNodeLinks(db: DatabaseSync): void {
+  db.exec(`
+CREATE TABLE node_links (
+  room        TEXT PRIMARY KEY,
+  person      TEXT NOT NULL REFERENCES authors(author),
+  node        TEXT NOT NULL,
+  turn        INTEGER NOT NULL,
+  seq         INTEGER NOT NULL,
+  audience    TEXT NOT NULL,
+  opens       TEXT NOT NULL,
+  sig         TEXT NOT NULL,
+  open        BLOB,
+  answer      BLOB,
+  digest      TEXT,
+  sealed      BLOB,
+  received_at TEXT NOT NULL,
+  CHECK ((open IS NULL) = (answer IS NULL)),
+  CHECK ((digest IS NULL) = (sealed IS NULL))
+) STRICT;
+CREATE INDEX node_links_person ON node_links(person, node);
+CREATE UNIQUE INDEX node_links_open ON node_links(person, node) WHERE answer IS NOT NULL;
 `)
 }
 

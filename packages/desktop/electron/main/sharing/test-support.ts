@@ -23,6 +23,7 @@ import {
   openOwnerWrap,
   sealChange,
   signInboxDelete,
+  signLinkKeep,
   signInboxRead,
   signProfile,
 } from '@aleph/identity'
@@ -152,6 +153,7 @@ export function testActor(
       return Promise.resolve(openInboxInvitation(invitation, person.seed, known))
     },
     inboxRead: ({ domain, at }) => Promise.resolve(signInboxRead({ domain, person: person.key, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
+    keepLink: (input) => Promise.resolve(signLinkKeep(input, device.seed, device.proof)),
     inboxDelete: ({ at, ...named }) => Promise.resolve(signInboxDelete({ ...named, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
   }
 }

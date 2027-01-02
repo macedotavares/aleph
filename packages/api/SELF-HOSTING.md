@@ -87,6 +87,8 @@ The node goes at once, with every node under it. Its page then says that the peo
 
 `let-back` puts the node on its address again as it was last published. A node that also sat under another public node goes from there too, and comes back with this one.
 
+A node that people open by a private link is taken down the same way, by the part of its link before the `#`. Your instance holds such a node sealed and can't read it, so you learn what it says only from whoever reports it.
+
 The author can still publish something else, or the same text as a new node. To stop an author altogether, there is no command yet.
 
 ## The inbox

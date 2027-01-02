@@ -33,6 +33,7 @@ import { makeStore } from '../db/store.js'
 import { makeBlockTree } from '../services/block-tree.js'
 import { makeHandles } from '../services/handles.js'
 import { makeInbox } from '../services/inbox.js'
+import { makeNodeLinks } from '../services/node-links.js'
 import { makePublishedBlocks } from '../services/published-blocks.js'
 import type { InstanceSettings } from '../services/settings.js'
 import { makeSigners } from '../services/signers.js'
@@ -52,6 +53,7 @@ export function newInstance(limits: Partial<InstanceLimits> = {}, store = makeSt
     tree: makeBlockTree(store, signers),
     takedowns: makeTakedowns(store),
     inbox: makeInbox(store, signers, config),
+    links: makeNodeLinks(store, signers, config),
   }
 }
 

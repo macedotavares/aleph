@@ -25,6 +25,7 @@ import { makeRequestHandler } from './http/adapter.js'
 import type { Handlers } from './routers/index.js'
 import { addressOf, blockOf, cardOf, claimOf, deleteOf, forcedBlockOf, invitationOf, nodeReleaseOf, readOf, tombstoneOf } from './test-support/documents.js'
 import { AT, day, DOMAIN, MINUTE, startTestInstance } from './test-support/instance.js'
+import { answerOf, freshKey, keepOf, linkPath, NODE_ID, sealedRows } from './test-support/links.js'
 import {
   ana,
   anaDesktop,
@@ -264,6 +265,18 @@ const releaseReads: ContractCase[] = [
   ...blockReads.filter((one) => one.code !== undefined),
 ]
 
+// The private link of Ana's node.
+const linked = keepOf(answerOf({ live: freshKey() }, { turn: 2 }))
+const releaseKey = freshKey()
+const sealedRelease = sealedRows(releaseKey, 3, 'Row')
+const linkedRelease = keepOf(answerOf({ release: sealedRelease, key: releaseKey }), { sealed: sealedRelease })
+const keepLink =
+  (body = linked): Step =>
+  (client) =>
+    done(client.keepLink({ params: linkPath, body }))
+const keeping = (body: unknown, rest: Omit<ContractCase, 'body'> = {}): ContractCase => ({ params: linkPath, body, prepare: claimAs(), ...rest })
+const downLinked = ['takedown', `https://${DOMAIN}/@ana/${NODE_ID}`, '--reason', 'It lists where people live.']
+
 /** Every route has a case for its success and for each code it lists. */
 const CASES: Record<RouteName, readonly ContractCase[]> = {
   health: [{}],
@@ -390,6 +403,34 @@ const CASES: Record<RouteName, readonly ContractCase[]> = {
       (body) => (client) => done(client.waitInbox({ params: anasInbox, body })),
     ),
     waiting(readOf(), { code: 'over-quota', query: { after: '0' }, env: { ALEPH_INBOX_WAITS_PER_PERSON: '1' }, prepare: after(claimAs(), holdOne) }),
+  ],
+  readLink: [
+    { params: linkPath, prepare: after(claimAs(), keepLink()) },
+    { params: linkPath, prepare: after(claimAs(), keepLink(linkedRelease)) },
+    { code: 'not-found', params: linkPath, prepare: claimAs() },
+    { code: 'taken-down', params: linkPath, prepare: after(claimAs(), keepLink()), order: downLinked },
+  ],
+  readLinkRelease: [
+    { params: linkPath, prepare: after(claimAs(), keepLink(linkedRelease)) },
+    { code: 'not-found', params: linkPath, prepare: after(claimAs(), keepLink()) },
+    { code: 'taken-down', params: linkPath, prepare: after(claimAs(), keepLink(linkedRelease)), order: downLinked },
+  ],
+  keepLink: [
+    keeping(linked),
+    keeping(linkedRelease),
+    keeping(keepOf(answerOf('nothing'))),
+    keeping({ ...linked, keep: { ...linked.keep, v: 2 } }, { code: 'unknown-version' }),
+    ...badlySigned(linked).map(([code, body]) => keeping(body, { code })),
+    keeping({ ...linked, answer: tampered(linked.answer) }, { code: 'bad-signature' }),
+    keeping(linked, { code: 'removed', prepare: after(claimAs(), remove(anaDesktop)) }),
+    keeping(keepOf(linked.answer, { by: beaLaptop, over: {} }), { code: 'wrong-person' }),
+    keeping(linked, { code: 'address-mismatch', params: { ...linkPath, node: 'node' } }),
+    keeping(keepOf(linked.answer, { domain: 'other.example' }), { code: 'wrong-domain' }),
+    keeping(keepOf(answerOf({ live: freshKey() }, { at: AT + 10 * MINUTE })), { code: 'ahead-of-clock' }),
+    keeping(linked, { code: 'not-registered', prepare: after() }),
+    keeping(keepOf(answerOf({ live: freshKey() }, { turn: 3 })), { code: 'taken-down', prepare: after(claimAs(), keepLink()), order: downLinked }),
+    keeping(keepOf(answerOf({ live: freshKey() }, { turn: 1 })), { code: 'stale', prepare: after(claimAs(), keepLink()) }),
+    keeping(linkedRelease, { code: 'over-quota', env: { ALEPH_MAX_BYTES_PER_AUTHOR: '2000' } }),
   ],
   deleteInvitation: requestCases(
     deleting,
@@ -603,6 +644,13 @@ const TAMPERED: Record<string, Tampering[]> = {
       prepare: after(claimAs(), invite()),
       send: (client) => client.waitInbox({ params: anasInbox, body: tampered(readOf()) }),
       read: readAnasInbox,
+    },
+  ],
+  keepLink: [
+    {
+      prepare: claimAs(),
+      send: (client) => client.keepLink({ params: linkPath, body: tampered(keepOf(answerOf({ live: freshKey() }))) }),
+      read: (client) => client.readLink({ params: linkPath }),
     },
   ],
   deleteInvitation: [

@@ -27,6 +27,7 @@ import {
   sealChange,
   signInboxDelete,
   signInboxRead,
+  signLinkKeep,
   signProfile,
   type Invitation,
   type InvitationInput,
@@ -41,12 +42,15 @@ import type {
   JoinAnswer,
   JoinRequest,
   KeyWrap,
+  LinkAnswer,
+  LinkKeep,
   MemberLeave,
   MemberAccept,
   OpenedInvitation,
   OwnerWrap,
   PublicKeyHex,
   RelayHello,
+  RoomOpen,
   SignedChange,
   SignedProfile,
   SignerProof,
@@ -112,6 +116,8 @@ export interface Actor {
    * signed at `sentAt`. This person is the inbox's, or the invitation's sender.
    */
   inboxDelete(input: { domain: string; person: PublicKeyHex; from: PublicKeyHex; room: PublicKeyHex; sentAt: string; at: number }): Promise<InboxDeleteRequest>
+  /** This device's write of what the link of its person's node opens, for the instance at `domain` (docs/formats/instance-api.md, The links). */
+  keepLink(input: { domain: string; open: RoomOpen; answer: LinkAnswer }): Promise<LinkKeep>
   /** The person's profile card, null before they gave a name. */
   card(): SignedProfile | null
   /** Signs a card with `name` and keeps it as the person's. Throws for a name the card's rules refuse. */
@@ -198,6 +204,7 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     },
     inboxRead: ({ domain, at }) => withDevice((seed) => signInboxRead({ domain, person, askedAt: at, nonce: nonce() }, seed, proof)),
     inboxDelete: ({ at, ...named }) => withDevice((seed) => signInboxDelete({ ...named, askedAt: at, nonce: nonce() }, seed, proof)),
+    keepLink: (input) => withDevice((seed) => signLinkKeep(input, seed, proof)),
     card: () => cardOf(ctx, person),
     async setName(name) {
       const profile = makeProfile({ author: person, name: name.trim(), issuedAt: ctx.clock() })

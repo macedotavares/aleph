@@ -132,15 +132,19 @@ export function linkAnswerOf(roster: Roster, controls: readonly unknown[]): Link
   for (const doc of controls) {
     const check = checkControl(doc, roster.room, { removals: [] })
     if (!check.ok || check.purpose !== LINK_ANSWER_PURPOSE || !answerFits(doc as LinkAnswer, roster)) continue
-    held = held === null ? (doc as LinkAnswer) : laterAnswer(held, doc as LinkAnswer)
+    if (held === null || answerHoldsOver(doc as LinkAnswer, held)) held = doc as LinkAnswer
   }
   return held
 }
 
-function laterAnswer(held: LinkAnswer, doc: LinkAnswer): LinkAnswer {
-  if (doc.seq !== held.seq) return doc.seq > held.seq ? doc : held
-  if ((doc.opens === 'nothing') !== (held.opens === 'nothing')) return doc.opens === 'nothing' ? doc : held
-  return doc.sig < held.sig ? doc : held
+/** What orders two answers of one audience. */
+type AnswerRank = Pick<LinkAnswer, 'seq' | 'opens' | 'sig'>
+
+/** Whether `doc` holds over `held`, for the same audience: by its number, then as the one that opens nothing, then by the lower signature. */
+export function answerHoldsOver(doc: AnswerRank, held: AnswerRank): boolean {
+  if (doc.seq !== held.seq) return doc.seq > held.seq
+  if ((doc.opens === 'nothing') !== (held.opens === 'nothing')) return doc.opens === 'nothing'
+  return doc.sig < held.sig
 }
 
 // A join by the link.

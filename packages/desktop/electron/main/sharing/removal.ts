@@ -34,6 +34,12 @@ const endedBy = (control: RoomControl): PublicKeyHex | null => {
 /** Every control document the node holds: the room's log as heard, then what this computer still has to send. */
 const everyControl = (node: LiveNode): RoomControl[] => [...node.log.map(({ control }) => control), ...node.state.pending]
 
+/** The wraps of `control`'s key among `pending`, where it starts an epoch: they go to the relay with it, in one write. */
+export function wrapsWith(control: RoomControl, pending: readonly RoomControl[]): KeyWrap[] {
+  const epoch = epochOf(control)
+  return epoch === null ? [] : pending.filter((waiting): waiting is KeyWrap => wrapOf(waiting)?.epoch === epoch)
+}
+
 /** The epoch after the last one any document started, heard or waiting. */
 const nextEpoch = (node: LiveNode): number => Math.max(0, ...everyControl(node).map((control) => epochOf(control) ?? 0)) + 1
 
@@ -107,6 +113,26 @@ export async function epochRefused(node: LiveNode, epoch: number): Promise<void>
 }
 
 /**
+ * Whether the key of the epoch the room is in was given to who may no longer read: sealed for a link that doesn't
+ * open the live node now, or wrapped for someone who came by a link and whose place ended with an audience, which no
+ * removal says. What this computer said and still has to send counts, so an epoch it started is not started twice.
+ */
+function givenToAnother(node: LiveNode): boolean {
+  const said = node.said()
+  if (said?.audience === undefined || said.audience.last_link === 0) return false
+  const controls = everyControl(node)
+  const open = said.audience.audience === 'link-edit' ? said.audience.link?.public : undefined
+  const members = new Set(said.members.map(({ person }) => person))
+  const joined = new Set(controls.flatMap((control) => ('join' in control ? [control.join.person] : [])))
+  return controls.some((control) => {
+    if ('purpose' in control && control.purpose === 'link-answer')
+      return control.opens === 'live' && control.epoch === said.epoch && control.link.public !== open
+    const wrap = wrapOf(control)
+    return wrap?.kind === 'person' && wrap.epoch === said.epoch && joined.has(wrap.to) && !members.has(wrap.to)
+  })
+}
+
+/**
  * Whether the room's log ends someone's membership with no epoch after it: someone left, or a removal landed after
  * the epoch that was meant to follow it. A document sent twice counts where it first stands, and one about someone
  * the owner let back in counts for nothing, so a relay that repeats an old removal starts no epoch. Who is a member
@@ -115,6 +141,7 @@ export async function epochRefused(node: LiveNode, epoch: number): Promise<void>
  * higher may have been signed before it heard of the removal.
  */
 function rekeyOwed(node: LiveNode): boolean {
+  if (givenToAnother(node)) return true
   const roster = node.roster()
   if (roster === null || roster.members.length < 2) return false
   const members = new Set(roster.members.map(({ person }) => person))

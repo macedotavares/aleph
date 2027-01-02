@@ -1,7 +1,7 @@
 import type { DeviceStatement, PublicKeyHex, SignatureHex, SignerProof } from './identity.js'
 import type { RelayProtocols } from '../relay-protocol.js'
 import type { ChangeRefusal, SignedChange } from './published.js'
-import type { JoinAnswer, JoinRequest, OwnerWrap, RoomControl, RoomOpen } from './shared-node.js'
+import type { JoinAnswer, JoinRequest, KeyWrap, OwnerWrap, RoomControl, RoomOpen } from './shared-node.js'
 
 // What a member's Aleph and a relay say to each other (docs/plans/shared-node.md,
 // D35 to D40): JSON messages over one WebSocket, which carries every room the
@@ -140,8 +140,12 @@ export type RelayClientMessage =
   | { type: 'open'; id: number; room: PublicKeyHex; control: RoomOpen }
   /** Follows a room from the last control document and the last record this device holds, 0 for none, with their marks. */
   | { type: 'follow'; room: PublicKeyHex; control: number; record: number; marks: RelayMarks }
-  /** `joins`, with an audience, is how many joins of the room's log the computer that signed it had heard. */
-  | { type: 'put-control'; id: number; room: PublicKeyHex; control: RoomControl; joins?: number }
+  /**
+   * `joins`, with an audience, is how many joins of the room's log the computer that signed it had heard. `wraps` is there
+   * exactly with an epoch: the wraps of its content key, stored in the same write, so that no epoch ever stands in a room
+   * with a key nobody was given.
+   */
+  | { type: 'put-control'; id: number; room: PublicKeyHex; control: RoomControl; joins?: number; wraps?: KeyWrap[] }
   /**
    * Control documents this device heard that the relay lost, at most 200, whoever signed them: the signature says who
    * decided, so any member may bring one back. The relay takes each that counts and passes over the rest.

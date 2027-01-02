@@ -117,6 +117,8 @@ export interface NodeState {
   stage: 'sharing' | 'joining' | 'open'
   /** The invitations this computer owes, or left, for the people its person named in the node. Absent before any was named here. */
   inbox?: KeptInvite[]
+  /** How many joins by the link this computer had heard as it signed each audience that waits for the relay, by the audience's signature. */
+  joins_heard?: Record<string, number>
   /** The epoch this computer started that still waits for its checkpoint under the new key (D27, `removal.ts`). */
   rekeyed?: number
 }

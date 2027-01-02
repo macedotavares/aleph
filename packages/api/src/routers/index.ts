@@ -7,6 +7,7 @@ import type { ServiceResult } from '../services/result.js'
 import { blockHandlers } from './blocks.js'
 import { handleHandlers } from './handles.js'
 import { inboxHandlers } from './inbox.js'
+import { linkHandlers } from './links.js'
 import { metaHandlers } from './meta.js'
 import { peopleHandlers } from './people.js'
 import type { RouteRequest, Services } from './types.js'
@@ -23,5 +24,6 @@ export function makeHandlers(services: Services, config: InstanceConfig): Handle
     ...blockHandlers(services),
     ...peopleHandlers(services),
     ...inboxHandlers(services),
+    ...linkHandlers(services),
   }
 }

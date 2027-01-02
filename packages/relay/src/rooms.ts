@@ -24,6 +24,7 @@ import {
   type LinkAnswer,
   type LinkJoin,
   type NodeAudienceDoc,
+  type KeyWrap,
   type RoomControl,
   type Roster,
   type SignedChange,
@@ -238,15 +239,33 @@ interface PutControl extends Stored {
   records: number
   purpose: ControlPurpose
   again: boolean
+  /** The wraps an epoch came with, each as the log holds it now. */
+  wraps: TakenBack[]
+}
+
+/** What a put says beside its document: how many joins an audience's signer had heard, and the wraps of an epoch's key. */
+interface PutBeside {
+  joins?: number
+  wraps?: readonly KeyWrap[]
+}
+
+/** Why an epoch's wraps can't be stored with it: each is one the caller's own person signed. Null where they all are. */
+function wrapsRefusal(ctx: RoomContext, caller: Caller, room: PublicKeyHex, wraps: readonly KeyWrap[]): Refusal | null {
+  const removals = removalsFor(ctx, [caller.person])
+  const passes = wraps.every((wrap) => {
+    const check = checkControl(wrap, room, { removals })
+    return check.ok && check.purpose === 'wrap' && check.person === caller.person
+  })
+  return passes ? null : refuse(BAD_DOCUMENT, 'A device puts an epoch with the wraps its own person signed.')
 }
 
 /**
  * Adds a control document to `room`'s log that passes its check (D24 to D27), put by whom `mayPutControl`
- * allows, in the place `outOfPlace` holds it to and in the room's bytes. `joins`, with an audience, is how many joins its
- * signer had heard. A grant or a join answers the person's knock in the same write. A document the log holds already,
+ * allows, in the place `outOfPlace` holds it to and in the room's bytes. An epoch goes in with the wraps of its key, in one
+ * write, so a computer that stops in between leaves no room under a key nobody has. A grant or a join answers the person's knock in the same write. A document the log holds already,
  * sent again by a device whose line dropped before the answer, is answered with its own number and stored once (`again`).
  */
-export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown, joins?: number): Ruled<PutControl> {
+export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown, { joins, wraps = [] }: PutBeside = {}): Ruled<PutControl> {
   const found = roomOf(ctx, room)
   if (!found.ok) return found
   const { row } = found
@@ -256,22 +275,27 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
       ? refuse('malformed', 'The document is no control document of this room.')
       : refuse(BAD_DOCUMENT, `The document's check refused it (${check.reason}).`)
   const roster = rosterNow(ctx, row)
-  const refused = mayPutControl(caller, row, roster, check)
+  const refused = mayPutControl(caller, row, roster, check) ?? wrapsRefusal(ctx, caller, room, wraps)
   if (refused !== null) return refused
   const bytes = bytesOf(doc)
   const held = ctx.store.controlHeld(room, bytes)
-  if (held !== undefined) return { ok: true, ...held, purpose: check.purpose, again: true }
+  if (held !== undefined) return { ok: true, ...held, purpose: check.purpose, again: true, wraps: [] }
   const misplaced = outOfPlace(linkRoomOf(ctx, row, roster), check.purpose, doc, joins)
   if (misplaced !== null) return misplaced
   const most = roomFor(caller, row.owner, ctx.config.limits)
-  if (row.bytes + bytes.length > most) return refuse('room-full', `A room holds at most ${most} bytes here.`)
+  const added = wraps.reduce((sum, wrap) => sum + bytesOf(wrap).length, bytes.length)
+  if (row.bytes + added > most) return refuse('room-full', `A room holds at most ${most} bytes here.`)
   const { store } = ctx
+  const at = stampOf(ctx.clock())
+  const { records } = row
   const stored = store.transaction(() => {
     const comesIn = check.purpose === 'member-grant' ? (doc as MemberGrant).subject : check.purpose === 'link-join' ? check.person : null
     if (comesIn !== null) store.dropKnock(room, comesIn)
-    return store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(doc))
+    const first = store.putControl(room, bytes, at, wrapNoteOf(doc))
+    const beside = wraps.map((wrap) => ({ ...store.putControl(room, bytesOf(wrap), at, wrapNoteOf(wrap)), records, purpose: 'wrap' as const, control: wrap }))
+    return { ...first, wraps: beside }
   })
-  return { ok: true, ...stored, records: row.records, purpose: check.purpose, again: false }
+  return { ok: true, ...stored, records, purpose: check.purpose, again: false }
 }
 
 /** A document `putBack` stored, as the room's followers are sent it. */

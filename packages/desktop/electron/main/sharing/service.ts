@@ -40,6 +40,7 @@ import { Endings, readNotices } from './endings.js'
 import { heldStay, sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
+import { forgetLink, settleLink } from './link.js'
 import { LineWatch } from './line-watch.js'
 import { adoptOwnNodes, awaitedNodes, foundNodes, isEnded, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { Network, membersNow, shownAudience, shownMembers, titleOf } from './network.js'
@@ -109,7 +110,11 @@ export class SharingService {
       this.route(relay, event)
     },
     up: (relay) => {
-      for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) greet(node)
+      for (const node of this.attached?.nodes.values() ?? [])
+        if (node.state.relay === relay) {
+          forgetLink(node)
+          greet(node)
+        }
       this.attached?.joins.lineUp(relay)
       // A line that came up says the network is back: what waits for an instance is tried now.
       this.attached?.inbox.wake()
@@ -540,6 +545,7 @@ export class SharingService {
         // An invitation for the node is answered once this computer holds its stay on a line that is up (`inbox.ts`).
         attached.inbox.moved(node.room)
         void settleAudience(node, this.deps.publicNodes)
+        if (node.caughtUp) void settleLink(node, this.deps.people)
       },
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,

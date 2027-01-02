@@ -31,6 +31,7 @@ export {
 } from './sealed-change.js'
 export {
   answerFits,
+  answerHoldsOver,
   isRoomOf,
   joinHasLink,
   linkAnswerOf,
@@ -45,6 +46,7 @@ export {
   type LinkKeys,
   type LinkOpensInput,
 } from './node-link.js'
+export { checkLinkKeep, signLinkKeep } from './link-keep.js'
 export { joinIsValid, nextSeq, nextTurn, roleOf, rosterOf } from './roster.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'

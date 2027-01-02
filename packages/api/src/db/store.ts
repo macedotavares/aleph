@@ -4,7 +4,7 @@
 // to judge, inside `transaction`.
 
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite'
-import type { BlockSummary, DigestHex, PublicKeyHex } from '@aleph/shared'
+import type { BlockSummary, DigestHex, LinkAnswer, PublicKeyHex } from '@aleph/shared'
 import { inTransaction } from './transaction.js'
 
 type NameState = 'current' | 'former' | 'released'
@@ -58,6 +58,9 @@ interface ListedBlock extends Pick<BlockSummary, 'id' | 'fingerprint' | 'signer'
  */
 const rowsOf = (statement: StatementSync, ...values: SQLInputValue[]): unknown => statement.all(...values)
 
+/** What the row of a room's link counts for by itself, which stays after the link closed. */
+const LINK_ROW_BYTES = 512
+
 function authorStatements(db: DatabaseSync) {
   const read = db.prepare('SELECT author, blocks, bytes, not_before AS notBefore, release, registered_at AS registeredAt FROM authors WHERE author = ?')
   const add = db.prepare('INSERT INTO authors (author, registered_at) VALUES (?, ?)')
@@ -69,7 +72,9 @@ function authorStatements(db: DatabaseSync) {
        + (SELECT coalesce(sum(length(document)), 0) FROM profiles WHERE author = ?1)
        + (SELECT coalesce(sum(length(document)), 0) FROM handles WHERE author = ?1)
        + coalesce((SELECT length(release) FROM authors WHERE author = ?1), 0)
-       + (SELECT coalesce(sum(length(statement)), 0) FROM devices WHERE person = ?1) AS bytes`,
+       + (SELECT coalesce(sum(length(statement)), 0) FROM devices WHERE person = ?1)
+       + (SELECT coalesce(sum(${LINK_ROW_BYTES} + coalesce(length(open) + length(answer), 0) + coalesce(length(sealed), 0)), 0)
+          FROM node_links WHERE person = ?1) AS bytes`,
   )
   const setCounts = db.prepare('UPDATE authors SET blocks = ?, bytes = ? WHERE author = ?')
   const leave = db.prepare('UPDATE authors SET release = ?, not_before = ? WHERE author = ?')
@@ -80,7 +85,7 @@ function authorStatements(db: DatabaseSync) {
     },
     /**
      * Works out again what is stored for a key: the addresses it uses, and the bytes of its
-     * blocks, release records, card, claims, request to leave and device statements. Writes both on the
+     * blocks, release records, card, claims, request to leave, device statements and links. Writes both on the
      * author's row, when the key has one, and answers them.
      */
     countHeld(key: string): { blocks: number; bytes: number } {
@@ -401,6 +406,63 @@ function inboxStatements(db: DatabaseSync) {
   }
 }
 
+/** What a room's link opens, as the instance last took it. */
+interface NodeLinkRow {
+  room: PublicKeyHex
+  person: PublicKeyHex
+  node: string
+  turn: number
+  seq: number
+  /** The audience the answer is for, by its SHA-256. */
+  audience: DigestHex
+  opens: LinkAnswer['opens']
+  sig: string
+  /** The open and the answer as their bytes, and a release's sealed bytes with their SHA-256: null where the link opens nothing. */
+  open: Uint8Array | null
+  answer: Uint8Array | null
+  digest: DigestHex | null
+  sealed: Uint8Array | null
+  receivedAt: string
+}
+
+function linkStatements(db: DatabaseSync) {
+  const standing = 'room, person, node, turn, seq, audience, opens, sig, digest, answer IS NOT NULL AS live'
+  const read = db.prepare(`SELECT ${standing} FROM node_links WHERE room = ?`)
+  const at = db.prepare('SELECT open, answer FROM node_links WHERE person = ? AND node = ? AND answer IS NOT NULL')
+  const sealedAt = db.prepare('SELECT sealed FROM node_links WHERE person = ? AND node = ? AND sealed IS NOT NULL')
+  const sealedOf = db.prepare('SELECT sealed FROM node_links WHERE room = ?')
+  const empty = 'UPDATE node_links SET open = NULL, answer = NULL, digest = NULL, sealed = NULL WHERE person = ?'
+  const emptyNode = db.prepare(`${empty} AND node = ? AND room <> ?`)
+  const emptyAll = db.prepare(empty)
+  const put = db.prepare(
+    `INSERT INTO node_links (room, person, node, turn, seq, audience, opens, sig, open, answer, digest, sealed, received_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (room) DO UPDATE SET turn = excluded.turn, seq = excluded.seq, audience = excluded.audience, opens = excluded.opens,
+       sig = excluded.sig, open = excluded.open, answer = excluded.answer, digest = excluded.digest, sealed = excluded.sealed,
+       received_at = excluded.received_at`,
+  )
+  return {
+    /** Where a room's link stands, without its documents. `live` is 1 while it opens something here. */
+    linkOfRoom: (room: string) => read.get(room) as (Omit<NodeLinkRow, 'open' | 'answer' | 'sealed' | 'receivedAt'> & { live: 0 | 1 }) | undefined,
+    /** The open and the answer of the link that opens a person's node, which one room at most has. */
+    linkAt: (person: string, node: string) => at.get(person, node) as { open: Uint8Array; answer: Uint8Array } | undefined,
+    /** The sealed bytes of the release that link opens. */
+    linkReleaseAt: (person: string, node: string) => (sealedAt.get(person, node) as { sealed: Uint8Array } | undefined)?.sealed,
+    /** The sealed bytes a room's link holds. */
+    linkReleaseOf: (room: string) => (sealedOf.get(room) as { sealed: Uint8Array | null } | undefined)?.sealed ?? null,
+    /** Stores what a room's link opens over what it opened, in place of any other room's at the node's address. */
+    putLink(row: NodeLinkRow): void {
+      const { room, person, node, turn, seq, audience, opens, sig, open, answer, digest, sealed, receivedAt } = row
+      if (answer !== null) emptyNode.run(person, node, room)
+      put.run(room, person, node, turn, seq, audience, opens, sig, open, answer, digest, sealed, receivedAt)
+    },
+    /** Drops what every link of a person opens, and keeps where each room stands. */
+    emptyLinksOf(person: string): void {
+      emptyAll.run(person)
+    },
+  }
+}
+
 /** The store over an open database (`open.ts`). */
 export function makeStore(db: DatabaseSync) {
   return {
@@ -412,6 +474,7 @@ export function makeStore(db: DatabaseSync) {
     ...deviceStatements(db),
     ...profileStatements(db),
     ...inboxStatements(db),
+    ...linkStatements(db),
     /** Runs `run` as one write: kept when its answer's `ok` is true, undone when it is false or `run` throws. */
     transaction<T>(run: () => { ok: boolean } & T): T {
       return inTransaction(db, run, (result) => result.ok)

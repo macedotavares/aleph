@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1366, most imported first.
+Showing 50 of 1381, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 141 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 109 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 108 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 107 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
@@ -24,18 +24,18 @@ Showing 50 of 1366, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 42 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 41 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 37 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 35 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 36 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 34 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 32 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 32 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 31 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 31 files
 - `nowDate` (function) packages/shared/src/clock.ts, 31 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 30 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 29 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 28 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
@@ -50,13 +50,13 @@ Showing 50 of 1366, most imported first.
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 22 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
+- `stampOf` (function) packages/shared/src/stamp.ts, 20 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 20 files
-- `stampOf` (function) packages/shared/src/stamp.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
+- `RoomControl` (type) packages/shared/src/types/shared-node.ts, 18 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
-- `RoomControl` (type) packages/shared/src/types/shared-node.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
@@ -124,19 +124,19 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 227, most imported first.
+Showing 25 of 233, most imported first.
 
-- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 19 files
+- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 20 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 14 files
-- `signAs` (function) packages/identity/src/statements.ts, 13 files
+- `signAs` (function) packages/identity/src/statements.ts, 14 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 12 files
+- `digestOf` (function) packages/identity/src/shapes.ts, 10 files
 - `signingBytes` (function) packages/identity/src/shapes.ts, 10 files
 - `checkSignedProfile` (function) packages/identity/src/profile.ts, 9 files
-- `digestOf` (function) packages/identity/src/shapes.ts, 9 files
 - `isRecord` (function) packages/identity/src/shapes.ts, 9 files
+- `checkSigned` (function) packages/identity/src/statements.ts, 7 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
 - `signBytes` (function) packages/identity/src/keys.ts, 7 files
-- `checkSigned` (function) packages/identity/src/statements.ts, 6 files
 - `keys` (const) packages/identity/src/vector-parties.ts, 6 files
 - `makeMemberGrant` (function) packages/identity/src/shared-node.ts, 6 files
 - `roleOf` (function) packages/identity/src/roster.ts, 6 files
@@ -147,30 +147,30 @@ Showing 25 of 227, most imported first.
 - `PartyName` (type) packages/identity/src/vector-parties.ts, 5 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `at` (const) packages/identity/src/vector-parties.ts, 5 files
+- `checkControl` (function) packages/identity/src/shared-node.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
 - `removalOf` (const) packages/identity/src/vector-parties.ts, 5 files
 - `signProfile` (function) packages/identity/src/profile.ts, 5 files
-- `PURPOSES` (const) packages/identity/src/shapes.ts, 4 files
 
 ## packages/api
 
-Showing 15 of 107, most imported first.
+Showing 15 of 110, most imported first.
 
-- `accept` (const) packages/api/src/services/result.ts, 11 files
-- `ServiceResult` (type) packages/api/src/services/result.ts, 10 files
-- `Store` (type) packages/api/src/db/store.ts, 9 files
-- `refuse` (const) packages/api/src/services/result.ts, 7 files
+- `accept` (const) packages/api/src/services/result.ts, 12 files
+- `ServiceResult` (type) packages/api/src/services/result.ts, 11 files
+- `Store` (type) packages/api/src/db/store.ts, 10 files
+- `refuse` (const) packages/api/src/services/result.ts, 8 files
+- `RouteRequest` (interface) packages/api/src/routers/types.ts, 7 files
+- `Services` (interface) packages/api/src/routers/types.ts, 7 files
 - `Html` (class) packages/api/src/pages/html.ts, 6 files
-- `RouteRequest` (interface) packages/api/src/routers/types.ts, 6 files
-- `Services` (interface) packages/api/src/routers/types.ts, 6 files
+- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 6 files
+- `Signers` (type) packages/api/src/services/signers.ts, 6 files
 - `html` (function) packages/api/src/pages/html.ts, 6 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 5 files
-- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 5 files
-- `Signers` (type) packages/api/src/services/signers.ts, 5 files
+- `aheadOfClock` (const) packages/api/src/services/documents.ts, 5 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 5 files
+- `storable` (function) packages/api/src/services/documents.ts, 5 files
 - `PageAnswer` (interface) packages/api/src/http/respond.ts, 4 files
-- `aheadOfClock` (const) packages/api/src/services/documents.ts, 4 files
-- `storable` (function) packages/api/src/services/documents.ts, 4 files
 
 ## packages/relay
 
@@ -219,7 +219,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2732, most imported first.
+Showing 60 of 2737, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 208 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 199 files
@@ -234,10 +234,10 @@ Showing 60 of 2732, most imported first.
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 17 files
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
+- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
-- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 14 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files

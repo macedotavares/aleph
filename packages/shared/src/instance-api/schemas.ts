@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { inboxInvitationProblems } from '../inbox-format.js'
 import { inboxDeleteProblems, inboxReadProblems } from '../inbox-request-format.js'
+import { linkKeepProblems } from '../link-keep-format.js'
 import {
   DOMAIN,
   HANDLE_NAME,
@@ -25,6 +26,8 @@ import { STAMP } from '../stamp.js'
 import type { PrimitiveType } from '../types/block.js'
 import type { DeviceRemoval, DeviceStatement, SignerProof, Statement } from '../types/identity.js'
 import type { InboxInvitation, InboxInvitationBody } from '../types/inbox.js'
+import type { KeptLinkAnswer, KeptLinkRelease, LinkKeep, LinkKeepAnswer, LinkKeepBody, LinkStanding } from '../types/link-keep.js'
+import type { LinkAnswer, RoomOpen } from '../types/shared-node.js'
 import {
   MOST_INVITATIONS_PER_INBOX,
   type InboxAnswer,
@@ -264,6 +267,28 @@ export const inboxDeleteRequest = describes<InboxDeleteRequest>()(
   asArrived(inboxDeleteProblems, z.looseObject({ delete: inboxDeleteBody, sig: signature, signer: signerProof })),
 )
 
+// A node's private link: the two documents of its room the instance keeps, and the write that leaves them.
+
+const nodeLink = z.looseObject({ number: z.int().min(1), public: publicKey })
+const nodeSigned = { v: version, issuer: publicKey, seq: count, issued_at: time, sig: signature }
+export const roomOpen = describes<RoomOpen>()(z.looseObject({ ...nodeSigned, purpose: z.literal('room-open'), subject: publicKey, node: z.string() }))
+const answers = { ...nodeSigned, purpose: z.literal('link-answer'), turn: z.int().min(1), audience: digest }
+export const linkAnswer = describes<LinkAnswer>()(
+  z.union([
+    z.looseObject({ ...answers, opens: z.literal('nothing') }),
+    z.looseObject({ ...answers, opens: z.literal('live'), link: nodeLink, relay: z.string(), epoch: count, box: z.string() }),
+    z.looseObject({ ...answers, opens: z.literal('release'), link: nodeLink, release: z.int().min(1), digest, box: z.string() }),
+  ]),
+)
+export const linkKeepBody = describes<LinkKeepBody>()(z.looseObject({ v: version, domain, person: publicKey, node: blockId, room: publicKey, answer: digest }))
+export const linkKeep = describes<LinkKeep>()(
+  asArrived(
+    linkKeepProblems,
+    z.looseObject({ keep: linkKeepBody, sig: signature, signer: signerProof, open: roomOpen, answer: linkAnswer, sealed: z.string().exactOptional() }),
+  ),
+)
+export const linkStanding = describes<LinkStanding>()(z.looseObject({ turn: count, seq: count, audience: digest }))
+
 // What the instance answers, and what it is sent.
 
 /** `ERROR_STATUS` holds every code, which the compiler holds, so its names are the codes. */
@@ -281,6 +306,7 @@ export const instanceError = describes<InstanceError>()(
     takedown: takedown.exactOptional(),
     tombstone: signedTombstone.exactOptional(),
     release: signedHandleRelease.exactOptional(),
+    link: linkStanding.exactOptional(),
   }),
 )
 export const errorAnswer = describes<ErrorAnswer>()(z.looseObject({ error: instanceError }))
@@ -402,6 +428,9 @@ export const invitationAnswer = describes<InvitationAnswer>()(z.looseObject({ re
 export const inboxAnswer = describes<InboxAnswer>()(z.looseObject({ invitations: z.array(inboxInvitation).max(MOST_INVITATIONS_PER_INBOX) }))
 export const inboxDeleteAnswer = describes<InboxDeleteAnswer>()(z.looseObject({ result: z.enum(['deleted', 'unchanged']) }))
 export const inboxWaitAnswer = describes<InboxWaitAnswer>()(z.looseObject({ result: z.enum(['changed', 'quiet']), mark: count }))
+export const linkKeepAnswer = describes<LinkKeepAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
+export const keptLinkAnswer = describes<KeptLinkAnswer>()(z.looseObject({ open: roomOpen, answer: linkAnswer }))
+export const keptLinkRelease = describes<KeptLinkRelease>()(z.looseObject({ sealed: z.string() }))
 
 /** The schemas the public document names, each with its component's id and description. */
 export const apiSchemas = z.registry<{ id?: string; description: string }>()
@@ -517,5 +546,21 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
     'InboxWaitAnswer',
     "The answer of a wait: the inbox changed, or nothing changed in the wait's time. mark is the number the instance raises with each change to the inbox, which the next wait names as after.",
   ],
+  [roomOpen, 'RoomOpen', "The first document of a shared node's room: the node's key says which node it is and who owns it. See docs/formats/shared-node.md."],
+  [linkAnswer, 'LinkAnswer', "What a node's private link opens, signed by the node's key. See docs/formats/shared-node.md, The link's answer."],
+  [
+    linkKeepBody,
+    'LinkKeepBody',
+    "What a computer of the owner's signs to keep a link's answer at an instance. answer is the SHA-256 of the answer's canonical JSON.",
+  ],
+  [
+    linkKeep,
+    'LinkKeep',
+    `A write of a link as it travels: what the owner's computer signed, the room's open, the answer and, for an answer that opens a release the instance doesn't hold, its sealed bytes as base64. ${BEYOND}`,
+  ],
+  [linkStanding, 'LinkStanding', "Where the instance stands in a room's answers: the turn, the number and the audience of the last one it took."],
+  [linkKeepAnswer, 'LinkKeepAnswer', 'The answer of a write of a link.'],
+  [keptLinkAnswer, 'KeptLinkAnswer', "What a link opens: the room's open and the answer that holds."],
+  [keptLinkRelease, 'KeptLinkRelease', "The sealed bytes of the release a link opens, as base64. Their SHA-256 is the answer's digest."],
 ]
 for (const [schema, id, description] of COMPONENTS) apiSchemas.add(schema, { id, description })

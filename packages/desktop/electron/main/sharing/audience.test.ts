@@ -5,9 +5,6 @@
 // of the test's, and each of Ana's computers keeps notes of its own, which
 // are old until it reads the instance again. Every name is invented.
 
-import { cpSync, mkdirSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import {
   linkKeysOf,
   linkSecretOf,
@@ -25,12 +22,8 @@ import type { NodeAudienceDoc } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
-import { openDatabase } from '../db/index.js'
 import type { Actor } from '../identity/actor.js'
-import { loadWorkspace } from '../org-sync/load.js'
-import { readFolderText } from '../org-sync/test-support.js'
 import type { PublicNodes } from './audience.js'
-import { settleSharedNodes } from './manifest.js'
 import { say, signedNext } from './network.js'
 import { testInstance } from './test-instance.js'
 import {
@@ -39,7 +32,7 @@ import {
   TEST_INSTANCE,
   TRIP,
   TRIP_WORKSPACE,
-  ZONE,
+  copiedWorkspace,
   member,
   removeRoots,
   testActor,
@@ -100,18 +93,7 @@ function computer(actor: Actor, options: Partial<MemberOptions>): Member {
 
 /** Ana's other computer, over a copy of the folder her first one wrote. */
 function laptop(first: Member, publicNodes: PublicNodes): Member {
-  first.saveFiles()
-  const root = mkdtempSync(join(tmpdir(), 'aleph-sharing-'))
-  roots.push(root)
-  const folder = join(root, 'workspace')
-  const indexDir = join(root, 'app', 'workspaces', 'test')
-  cpSync(first.folder, folder, { recursive: true })
-  mkdirSync(indexDir, { recursive: true })
-  const db = openDatabase(indexDir)
-  loadWorkspace(db, readFolderText(folder), { zone: ZONE })
-  settleSharedNodes(db, folder)
-  const workspace = { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
-  return computer(testActor(ana, anaLaptop, 'Ana Lima'), { workspace, writes: () => false, publicNodes })
+  return computer(testActor(ana, anaLaptop, 'Ana Lima'), { workspace: copiedWorkspace(first, roots), writes: () => false, publicNodes })
 }
 
 /** Ana's trip plan on her desktop, with Bea in it. */

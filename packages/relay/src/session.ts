@@ -237,10 +237,12 @@ function makeHandlers(hub: Hub) {
       askForWraps(hub, m.room)
     },
     'put-control'(session, caller, m) {
-      const put = putControl(ctx, caller, m.room, m.control, m.joins)
+      const put = putControl(ctx, caller, m.room, m.control, m)
       // One the log held already went to the room's followers as it was stored.
       if (!answer(session, m, put) || put.again) return
       passOn(hub, m.room, { ...put, control: m.control }, followers(hub, m.room, session))
+      // The one who started an epoch hears its wraps too, after the answer: each has a place in the log it must know.
+      for (const wrap of put.wraps) passOn(hub, m.room, wrap, [session, ...followers(hub, m.room, session)])
       settle(hub, m.room, [put])
     },
     'put-back'(session, caller, m) {

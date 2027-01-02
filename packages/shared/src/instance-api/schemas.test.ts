@@ -6,6 +6,7 @@ import type { DeviceRemoval, DeviceStatement, SignerProof, Statement } from '../
 import type { InboxInvitation, InboxInvitationBody } from '../types/inbox.js'
 import type * as inbox from '../types/inbox-requests.js'
 import type * as instance from '../types/instance.js'
+import type * as links from '../types/link-keep.js'
 import type {
   ProfileBody,
   PublishedBlock,
@@ -16,6 +17,7 @@ import type {
   SignedBlock,
   SignedProfile,
 } from '../types/published.js'
+import type { LinkAnswer, RoomOpen } from '../types/shared-node.js'
 import { openApiDocument } from './openapi.js'
 import * as schemas from './schemas.js'
 import {
@@ -219,6 +221,18 @@ function inboxTypes(): void {
   expectTypeOf<Read<S['inboxWaitAnswer']>>().toEqualTypeOf<Known<inbox.InboxWaitAnswer>>()
 }
 
+/** The type lines of a node's private link: its room's two documents, the write, and what it answers. */
+function linkTypes(): void {
+  expectTypeOf<Read<S['roomOpen']>>().toEqualTypeOf<Known<RoomOpen>>()
+  expectTypeOf<Read<S['linkAnswer']>>().toEqualTypeOf<Known<LinkAnswer>>()
+  expectTypeOf<Read<S['linkKeepBody']>>().toEqualTypeOf<Known<links.LinkKeepBody>>()
+  expectTypeOf<Read<S['linkKeep']>>().toEqualTypeOf<Known<links.LinkKeep>>()
+  expectTypeOf<Read<S['linkStanding']>>().toEqualTypeOf<Known<links.LinkStanding>>()
+  expectTypeOf<Read<S['linkKeepAnswer']>>().toEqualTypeOf<Known<links.LinkKeepAnswer>>()
+  expectTypeOf<Read<S['keptLinkAnswer']>>().toEqualTypeOf<Known<links.KeptLinkAnswer>>()
+  expectTypeOf<Read<S['keptLinkRelease']>>().toEqualTypeOf<Known<links.KeptLinkRelease>>()
+}
+
 describe('the types of the schemas', () => {
   it('are held for every component, optional members included', () => {
     wireTypes()
@@ -226,8 +240,9 @@ describe('the types of the schemas', () => {
     nodeReleaseTypes()
     answers()
     inboxTypes()
-    // 50 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    linkTypes()
+    // 58 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
     const { components } = openApiDocument() as { components: { schemas: object } }
-    expect(Object.keys(components.schemas)).toHaveLength(52)
+    expect(Object.keys(components.schemas)).toHaveLength(60)
   })
 })
