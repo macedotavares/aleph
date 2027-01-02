@@ -206,6 +206,22 @@ async function discSitsWithWords(page: Page, line: Locator): Promise<void> {
   await setTheme(page, 'light')
 }
 
+/** An offer's "First time…" stands level with the person's words, from pixels, in both themes. */
+async function firstTimeSitsWithWords(page: Page, offer: Locator): Promise<void> {
+  const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const words = present(await inkIn(page, present(await offer.locator('.person-words').boundingBox())))
+    const meta = present(await inkIn(page, present(await offer.locator('.picker-item-meta').boundingBox())))
+    const off = centre(meta) - centre(words)
+    console.log(`[ink] ${theme}: “First time…” ${off.toFixed(2)} px off the person’s words`)
+    expect(Math.abs(off), `“First time…” level with the words, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
 /** In Ana's open Share window, names Bea by her handle and presses Share, which closes it. */
 async function shareWithBea(a: Page): Promise<void> {
   const field = dialogOf(a).getByLabel('Share with', { exact: true })
@@ -360,6 +376,7 @@ test.describe('sharing with a person', () => {
       const offer = dialogOf(a).locator('.share-offer')
       await expect(offer).toContainText(BEA)
       await expect(offer).toContainText('First time sharing with them')
+      await firstTimeSitsWithWords(a, offer)
       await expect(buttonOf(a, 'Share')).toBeDisabled()
       await field.press('Enter')
       await expect(offer).toHaveCount(0)
