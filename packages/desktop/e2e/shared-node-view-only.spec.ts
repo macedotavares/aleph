@@ -118,6 +118,14 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
     await typeAt(a, FERRY, 'Book the ferry on Friday'.length, ', early')
     await expect.poll(() => rowText(b, FERRY)).toBe('Book the ferry on Friday, early')
 
+    // With me says what she may do once, on the line over the node, and its row carries no chip that says it again (#2199).
+    await gotoSection(b, 'Network')
+    const listed = group(b, 'With me')
+    await expect(listed).toContainText(`${ANA} · can view`)
+    expect((await listed.innerText()).match(/can view/gi)).toHaveLength(1)
+    await listed.locator('.outline-item-bullet').first().dblclick()
+    await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
+
     // Given back, her rows take her words again, with no window opened anew.
     await give(a, 'Can edit')
     await bound(b)
