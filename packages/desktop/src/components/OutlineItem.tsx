@@ -20,6 +20,7 @@ import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
 import { WebLinkOverlays, webLinkOverlaysOpen } from './WebLinkPillSlots.js'
 import { untitledLabel } from '../lib/render-links.js'
+import { CanViewChip } from './outline-item/RowTagChips.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { TagChip } from './TagChip.js'
@@ -414,19 +415,13 @@ function OutlineItemRow(props: OutlineItemProps) {
     // can click to drill in, one level at a time.
     const isCycle = child.block.id === item.block.id || ancestorIds.includes(child.block.id)
     const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
-    // Children of a search node share placement.ids with the same
-    // blocks rendered elsewhere in the tree. Disable the morph for
-    // the result rows so motion doesn't bridge them with their
-    // canonical-position renderings (which would visually teleport
-    // those rows into the search node when it expands).
-    //
-    // The same holds under any row that is itself off motion: a
-    // value cell or a listing entry is a copy, so its subtree is too.
-    // A date value is the day, and expanding it rendered the day's
-    // rows a second time inside the properties table. Those copies
-    // mounted last, motion made them the lead of each `row:` id, and
-    // the real rows flew into the value cell and faded out, leaving
-    // their space empty on every visit to the day.
+    // Children of a search node share placement.ids with the same blocks rendered elsewhere in the tree. Disable the morph
+    // for the result rows so motion doesn't bridge them with their canonical-position renderings (which would visually
+    // teleport those rows into the search node when it expands).  The same holds under any row that is itself off motion: a
+    // value cell or a listing entry is a copy, so its subtree is too. A date value is the day, and expanding it rendered the
+    // day's rows a second time inside the properties table. Those copies mounted last, motion made them the lead of each
+    // `row:` id, and the real rows flew into the value cell and faded out, leaving their space empty on every visit to the
+    // day.
     const childDisableMorph = !decoration.motion || isSearchKind
     const childRow = (
       <OutlineItem
@@ -778,6 +773,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             {decoration.referenceCount && badgeCount > 1 && item.placement && (
               <BlockReferenceBadge placementId={item.placement.id} blockId={item.block.id} referenceCount={badgeCount} />
             )}
+            {isCodeKind && decoration.shared?.root && decoration.shared.viewed && <CanViewChip />}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
             {publishedMark}
             {nameTakenChip}

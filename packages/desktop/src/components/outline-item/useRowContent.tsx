@@ -838,8 +838,9 @@ export function useRowContent(
 
   // The tags, and Release changes… after them, follow the text's last word and wrap with it (your answers of 2026-10-29
   // and 2026-11-13): one run of lines, which the browser places in the frame the text changes. A typed cell and a code
-  // block, whose text isn't a line of words, keep their tags at the row's right edge.
-  const inlineTags = (shownTags.length > 0 || released !== null) && decoration.contentCell === null && !isCodeKind
+  // block, whose text isn't a line of words, keep their tags at the row's right edge. A node one can only view says so there too (#2199).
+  const viewed = decoration.shared?.root === true && decoration.shared.viewed === true
+  const inlineTags = (shownTags.length > 0 || viewed || released !== null) && decoration.contentCell === null && !isCodeKind
   // A pill row's widget stands in the text cell where the editor would, its tags after it.
   const pillInCell = isPill && !isEditingPill
   // A surface's own cell (the sidebar's name) stands in place of the text, so nothing that draws the text joins it (#2360).
@@ -877,6 +878,7 @@ export function useRowContent(
   const inlineTagChips = inlineTags ? (
     <RowTagChips
       tags={shownTags}
+      viewed={viewed}
       built={liveBuilt}
       released={released}
       pillCaret={pillInCell || isVirtualPill}
@@ -884,14 +886,11 @@ export function useRowContent(
       onRemove={removeShownTag}
     />
   ) : null
-  // A press on the cell outside the text and its chips (the blank after the
-  // tags, or beside a line the tags pushed down) puts the caret in the text,
-  // at the nearest place on that line, else at its end, or a pill row's
-  // right of its pill; the caret never stands after a tag. A formula row's
-  // cell is one run of lines too: a press right of its name and value, or of
-  // the formula being edited, puts the caret at the formula's end, as a press
-  // right of a text row's words does (backlog #1574). The marquee takes a
-  // press there as one on the text (`canvasHooks.ts`).
+  // A press on the cell outside the text and its chips (the blank after the tags, or beside a line the tags pushed down)
+  // puts the caret in the text, at the nearest place on that line, else at its end, or a pill row's right of its pill; the
+  // caret never stands after a tag. A formula row's cell is one run of lines too: a press right of its name and value, or of
+  // the formula being edited, puts the caret at the formula's end, as a press right of a text row's words does (backlog
+  // #1574). The marquee takes a press there as one on the text (`canvasHooks.ts`).
   const cellTakesPress = inlineTags || drawsFormula
   const onTextCellMouseDown = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {

@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present, type GraphMembership, type SharedNodeDetails } from '@aleph/shared'
-import { NOT_IN_OUTLINE, takenOutWords, withMeLine } from '../src/lib/network-words.js'
+import { NOT_IN_OUTLINE, takenOutWords, titleLine as titleWords, withMeLine } from '../src/lib/network-words.js'
 import { invokeIn } from '../test-support/in-app.js'
 import { heading } from '../test-support/org-headings.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
@@ -62,8 +62,8 @@ const ANA_WITH_A_PLACE_INSIDE = `${ANA_TREE.replace(CAMPING_HEADING, '').replace
   `${CAMPING_HEADING}${heading(3, 'Trip plan', TRIP)}`,
 )}**** [[id:${CAMPING}][Camping list]]\n`
 
-/** The line over the node's row in With me and under its title, in the window's own words: Ana shares it with Bea. */
-function line(notPlaced: boolean, role: 'edit' | 'view' = 'edit'): string {
+/** The line over the node's row in With me, and the one under its title, in the window's own words: Ana shares it with Bea. */
+function line(notPlaced: boolean, words = withMeLine): string {
   const node: SharedNodeDetails = {
     node: TRIP,
     title: 'Trip plan',
@@ -72,14 +72,14 @@ function line(notPlaced: boolean, role: 'edit' | 'view' = 'edit'): string {
     apart: null,
     opened: true,
     owner: 'ana',
-    role,
+    role: 'edit',
     members: [{ person: 'ana', name: ANA, role: 'edit' }],
     you: 'bea',
     keyed: false,
     invitations: [],
     unsent: 0,
   }
-  return withMeLine(node, notPlaced)
+  return words(node, notPlaced)
 }
 
 // The toasts of a placing, as `src/hooks/tab-drop.ts` words them. That file can't be imported here: it reaches the
@@ -343,11 +343,11 @@ placing('the line in With me and under the title says the node isn’t in her ou
   await startUnplaced(pair)
   await listed(b).locator('.outline-item-bullet').first().dblclick()
   await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
-  await expect(titleLine(b)).toHaveText(line(true))
+  await expect(titleLine(b)).toHaveText(line(true, titleWords))
 
   // Placed from the title, and both lines follow.
   await moveToRecipes(b, b.locator(`${MAIN} .hoist-title`))
-  await expect(titleLine(b)).toHaveText(line(false))
+  await expect(titleLine(b)).toHaveText(line(false, titleWords))
   await gotoSection(b, 'Network')
   await expect(about(b)).toHaveText(line(false))
 })
@@ -381,13 +381,13 @@ placing('Move to… in the node’s title places it, and the path then leads to 
   const { b } = pair
   await startUnplaced(pair)
   await listed(b).locator('.outline-item-bullet').first().dblclick()
-  await expect(titleLine(b)).toHaveText(line(true))
+  await expect(titleLine(b)).toHaveText(line(true, titleWords))
   const crumbs = b.locator(`${MAIN} .breadcrumb-bar .crumb`)
   await expect(crumbs.filter({ hasText: 'Recipes to try' })).toHaveCount(0)
 
   await moveToRecipes(b, b.locator(`${MAIN} .hoist-title`))
   await expect(toast(b, PLACED_IN_RECIPES)).toBeVisible()
-  await expect(titleLine(b)).toHaveText(line(false))
+  await expect(titleLine(b)).toHaveText(line(false, titleWords))
   await expect(crumbs.filter({ hasText: 'Recipes to try' })).toHaveCount(1)
   await expect.poll(() => files(pair)).toMatch(recipes(`\\*\\*\\*\\* ${LINK}`))
   // A place was made: the home is where it was, so Network still lists the node.
@@ -548,7 +548,8 @@ placing('a press on a With me row puts the caret in its title, and leaves it rea
   await b.keyboard.press('Escape')
 
   await give(a, 'Can view')
-  await expect(about(b)).toHaveText(line(true, 'view'), { timeout: 15_000 })
+  await expect(listed(b).locator('.shared-view-chip')).toHaveText('Can view', { timeout: 15_000 })
+  await expect(about(b)).toHaveText(line(true))
   await expect(title).toHaveAttribute('contenteditable', 'false')
   await title.click()
   expect(await b.evaluate(() => document.activeElement?.closest('[contenteditable="true"]') ?? null)).toBeNull()

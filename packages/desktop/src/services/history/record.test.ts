@@ -273,6 +273,7 @@ describe('a tag replaced', () => {
       lineage: [{ tagId: 'live', before: ['old'], after: ['new'], seeded: [] }],
       links: [{ blockId: 'l', before: 'a', after: 'b', kind: null }],
       values: [{ valueId: 'v' }],
+      valuesNamed: [{ valueId: 'sv' }],
       clippingsTag: { before: 'old', after: 'new' },
       ownRole: { role: 'places', before: 'old', after: 'new' },
       childTags: [{ tagId: 't', before: null, after: 'new' }],
@@ -290,6 +291,7 @@ describe('a tag replaced', () => {
       'setTagExtends',
       'updateBlock',
       'rebindPropertyValueRef',
+      'rebindValuesBare',
       'setClippingsTag',
       'setOwnTagRole',
       'setTagChildTag',
@@ -299,6 +301,8 @@ describe('a tag replaced', () => {
     expect(rebase.mock.calls).toEqual([['l', 'b']])
     // The rows of shared nodes that took the new tag's name alone are one command, which moves the name alone (#2428).
     expect(ran[1]?.[0]).toEqual({ kind: 'putTagName', blockIds: ['shared'], tag: 'next' })
+    // The values on those rows it moved bare are one command too, which moves them bare (#2441).
+    expect(ran[8]?.[0]).toEqual({ kind: 'rebindValuesBare', values: [{ valueId: 'sv' }] })
   })
 })
 

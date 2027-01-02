@@ -236,3 +236,15 @@
 .inline-link[data-year]::after {
   content: ' ' attr(data-year);
 }
+
+/* "Can view" on the row of a node one can only view (#2199). It is the row's
+   to say, never part of its text, so a selection of the text leaves it out.
+   Beside a code block, which has no last word to follow, it stands on the
+   block's first line, as its tags do. */
+.shared-view-chip {
+  flex: none;
+  user-select: none;
+}
+.outline-item-row > .shared-view-chip {
+  margin-top: var(--space-2);
+}

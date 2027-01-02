@@ -222,6 +222,10 @@ const UNCHECKED: Record<string, Handler> = {
   },
   // Replace a tag with another: the merge, one write (docs/plans/tag-deletion.md).
   replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
+  // Its undo and redo of the values it moved bare on rows of shared nodes (backlog #2441).
+  rebind_values_bare: (c, x) => {
+    tagReplace.rebindValuesBare(c, a(x, 'items'))
+  },
   clear_template_marks: (c, x) => tagReplace.clearTemplateMarks(c, a<string[]>(x, 'blockIds')),
   restore_template_marks: (c, x) => {
     tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks'))

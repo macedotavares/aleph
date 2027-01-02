@@ -162,7 +162,7 @@ describe('Network', () => {
       within(group(name) ?? document.body)
         .getAllByTestId('row')
         .map((row) => row.textContent)
-    expect(rows('With me')).toEqual(['Garden Bea Sousa · can edit', 'Trip plan Bea Sousa · can edit'])
+    expect(rows('With me')).toEqual(['Garden Bea Sousa', 'Trip plan Bea Sousa'])
     // Who has a node of yours is in its Share window, not in the list.
     expect(rows('By me')).toEqual(['Reading list Share…'])
   })
@@ -170,7 +170,7 @@ describe('Network', () => {
   it('says on a With me row that everyone can view the node', () => {
     render(<NetworkView />)
     tell({ nodes: [{ ...fromBea(1, 'Trip plan'), everyone: { address: null } }] })
-    expect(within(group('With me') ?? document.body).getByTestId('row').textContent).toBe('Trip plan Bea Sousa · can edit · Everyone can view')
+    expect(within(group('With me') ?? document.body).getByTestId('row').textContent).toBe('Trip plan Bea Sousa · Everyone can view')
   })
 
   it('says on a With me row that the node isn’t in the outline', () => {
@@ -181,7 +181,7 @@ describe('Network', () => {
       within(group('With me') ?? document.body)
         .getAllByTestId('row')
         .map((row) => row.textContent),
-    ).toEqual(['Garden Bea Sousa · can edit · Not in your outline', 'Trip plan Bea Sousa · can edit'])
+    ).toEqual(['Garden Bea Sousa · Not in your outline', 'Trip plan Bea Sousa'])
   })
 
   it('lists a hundred nodes', () => {

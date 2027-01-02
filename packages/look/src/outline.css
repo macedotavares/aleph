@@ -233,7 +233,7 @@
    height (D1, at the end). The line's centre stands within half a pixel
    of a run of digits' in each face and size (SF, New York, Plex Mono; 15
    and 17px), measured in the packaged app (e2e/row-layout.spec.ts). */
-.block-tags-inline > .block-tag {
+.block-tags-inline > :is(.block-tag, .shared-view-chip) {
   vertical-align: top;
   margin-block: calc((var(--type-body-size) * var(--type-body-leading) - 19px) / 2);
   word-spacing: normal;

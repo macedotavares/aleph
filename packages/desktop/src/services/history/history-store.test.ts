@@ -686,7 +686,7 @@ describe('historyStore', () => {
     it('shows a tag replace in the editors of the rows whose links it rewrote', async () => {
       const receipt: ReplacedTag = {
         old: 'album', next: 'disco', added: [], named: [], copiesTrashed: [], marksCleared: [], queries: [],
-        lineage: [], values: [], clippingsTag: null, ownRole: null, childTags: [],
+        lineage: [], values: [], valuesNamed: [], clippingsTag: null, ownRole: null, childTags: [],
         links: [{ blockId: 'm1', before: 'see [[id:t1][album]] here', after: 'see [[id:t2][disco]] here', kind: null }],
         deleted: { carriers: [], bindings: [], tagBlockId: 't1', tasks: { before: null, after: null, boxes: [], fields: [] } },
       }
