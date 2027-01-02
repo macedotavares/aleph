@@ -1308,15 +1308,23 @@
   min-width: var(--ref-count-width);
 }
 
-/* The published mark in the row's flow, after its tags and its details: the
-   text's cell takes the free room, so the mark stands at the row's right
-   edge, beside the reference count's column. Its 20px box is centred on the
-   row's first text line from the value the count and the tag pills use, and
-   the globe is centred in the box, so their middles meet the line's. */
+/* The published mark at the row's right edge: in the reference count's
+   column, its middle on the counts' (backlog #2222), or beside the column
+   where the row has a count. Its 20px box is centred on the row's first text
+   line from the value the count and the tag pills use, and the globe is
+   centred in the box, so their middles meet the line's. */
 .outline-item-row > .published-mark {
+  --mark-top: calc(var(--row-first-line-center) - 10px);
+  position: absolute;
+  top: var(--mark-top);
+  right: calc(var(--space-2) + (var(--ref-count-width) - 20px) / 2);
+}
+
+.outline-item-row > .block-reference-count ~ .published-mark {
+  position: static;
   flex: none;
   align-self: flex-start;
-  margin: calc(var(--row-first-line-center) - 10px) 0 0 var(--space-1);
+  margin: var(--mark-top) 0 0 var(--space-1);
 }
 
 /* On a page, the mark follows the title's text on its first line, centred
@@ -1349,7 +1357,7 @@
    heading's own metrics, then lowered to its figures' middle, as today's
    marker beside the name is. */
 .outline-item-row.is-day-heading > .published-mark {
-  margin-top: calc(var(--type-day-heading-size) * (var(--type-heading-leading) / 2 + var(--font-title-figures-drop)) - 10px);
+  --mark-top: calc(var(--type-day-heading-size) * (var(--type-heading-leading) / 2 + var(--font-title-figures-drop)) - 10px);
 }
 
 /* A year's, a month's or a day's own page: the mark follows the title's
