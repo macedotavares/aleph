@@ -12,7 +12,7 @@ const tablesOf = (db: DatabaseSync) =>
     .map((row) => row['name'])
 
 describe('the instance’s migrations', () => {
-  it('give a new database the thirteen tables, at the version of this build', () => {
+  it('give a new database the seventeen tables, at the version of this build', () => {
     const db = new DatabaseSync(':memory:')
     runMigrations(db)
     expect(DATABASE_VERSION).toBe(BASELINE_VERSION + MIGRATIONS.length)
@@ -25,10 +25,14 @@ describe('the instance’s migrations', () => {
       'inbox',
       'inbox_marks',
       'inbox_waits',
+      'listed_keys',
       'node_releases',
+      'operator',
+      'operator_code',
       'profiles',
       'removals',
       'requests_seen',
+      'rules',
       'takedowns',
       'taken_down',
     ])
@@ -56,6 +60,20 @@ describe('the instance’s migrations', () => {
       DELETE FROM takedowns WHERE node = 'trip';
     `)
     expect(db.prepare('SELECT id, node FROM taken_down').all()).toEqual([{ id: 'ferry', node: 'ferry' }])
+  })
+
+  it('hold one operator, one code and each key once in a list', () => {
+    const db = new DatabaseSync(':memory:')
+    runMigrations(db)
+    const at = '2027-01-02T10:00:00Z'
+    db.prepare('INSERT INTO operator VALUES (1, ?, ?)').run('ana', at)
+    expect(() => db.prepare('INSERT INTO operator VALUES (2, ?, ?)').run('bea', at)).toThrow('CHECK')
+    db.prepare('INSERT INTO operator_code VALUES (1, ?, ?)').run('digest', at)
+    expect(() => db.prepare('INSERT INTO operator_code VALUES (2, ?, ?)').run('digest', at)).toThrow('CHECK')
+    const list = db.prepare('INSERT INTO listed_keys VALUES (?, ?, ?)')
+    for (const name of ['handles', 'rooms', 'barred']) list.run(name, 'bea', at)
+    expect(() => list.run('handles', 'bea', at)).toThrow('UNIQUE')
+    expect(() => list.run('friends', 'bea', at)).toThrow('CHECK')
   })
 
   it('change nothing when they run again', () => {

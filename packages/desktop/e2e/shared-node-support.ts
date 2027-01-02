@@ -339,6 +339,8 @@ export interface Pair {
 export interface PairOptions {
   delayMs?: number
   checkChanges?: boolean
+  /** False leaves off the check of each reload by heading against a bare load of the files, for a case where the two are known to part. */
+  checkReloads?: boolean
   /** What each copy's workspace holds as it starts: Ana's needs "Trip plan", which she shares. */
   anaTree?: string
   beaTree?: string
@@ -356,6 +358,7 @@ export interface PairOptions {
 export async function sharedPair({
   delayMs = 0,
   checkChanges = true,
+  checkReloads = true,
   anaTree = ANA_TREE,
   beaTree = BEA_TREE,
   beaHandle,
@@ -370,7 +373,7 @@ export async function sharedPair({
     if (failures.length > 0) throw failures[0]
   }
   const launch = async (org: string) => {
-    const ws = await launchWith(org, { env: sharingEnv(relay), checkChanges })
+    const ws = await launchWith(org, { env: { ...sharingEnv(relay), ...(checkReloads ? {} : { ALEPH_VERIFY_RELOAD: '0' }) }, checkChanges })
     opened.push(ws)
     await makeIdentity(ws.page)
     return ws

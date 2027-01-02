@@ -38,8 +38,6 @@
   border-radius: var(--radius-full);
   corner-shape: round;
   background: var(--shared-ground);
-  /* Each disc is parted from the one it overlaps by the page's own ground. */
-  outline: var(--space-1) solid var(--ground);
   color: var(--surface);
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
@@ -48,6 +46,40 @@
 }
 .shared-disc[data-here] {
   --shared-ground: var(--shared-colour);
+}
+/* A node in two places or more of the outline is a clone, whose bullet is a
+   diamond: the disc on the bullet takes that shape, and keeps the initial
+   (Miguel, 2026-12-30). A square turned on its corner, its side the one that
+   gives it the disc's area (√π / 2 of its width), so both weigh the same. */
+.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child {
+  --diamond-side: calc(var(--bullet-box) * 0.886);
+  position: relative;
+  isolation: isolate;
+  background: none;
+}
+.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--bullet-box) - var(--diamond-side)) / 2);
+  z-index: -1;
+  rotate: 45deg;
+  border-radius: var(--radius-xs);
+  background: var(--shared-ground);
+}
+/* The disc covers the bullet whole. The diamond leaves its slants open, where
+   a folded row's own round disc would show, so the bullet under it goes. */
+.outline-item-bullet[data-glyph='diamond']:has(.shared-disc) > :is(svg, .outline-item-bullet-halo) {
+  visibility: hidden;
+}
+/* Discs that overlap are parted by the page's own colour; one alone has nothing to be parted from, and draws no ring. */
+.shared-disc:not(:only-child) {
+  outline: var(--space-1) solid var(--surface);
+}
+.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child:not(:only-child)::before {
+  outline: var(--space-1) solid var(--surface);
+}
+.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child {
+  outline: none;
 }
 /* The second disc tucks a third of its width under the first. */
 .shared-disc + .shared-disc {
