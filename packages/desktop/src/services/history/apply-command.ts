@@ -1,6 +1,6 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, textOpLabels, type TextOp, now } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, contentKind, displayTagName, present, textOpLabels, type ContentKind, type TextOp, now } from '@aleph/shared'
 import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
 import { applyEndSharing } from './end-sharing-step.js'
@@ -21,9 +21,10 @@ function fileNameOf(path: string): string {
 }
 
 type UpdateCmd = Extract<Command, { kind: 'updateBlock' }>
+/** A step's text written back: the text, the content kind it holds (what `updateBlock`'s `blockType` means, #2440), and its origin. */
 interface UpdateWrite {
   target: string
-  targetKind: UpdateCmd['beforeKind']
+  type: ContentKind | null
   origin: UpdateCmd['origin']
 }
 
@@ -33,17 +34,17 @@ function updateOrigin(cmd: UpdateCmd, dir: Dir): UpdateCmd['origin'] {
 }
 
 async function undoUpdateWithLabels(svc: LocalDataService, cmd: UpdateCmd, labels: NonNullable<UpdateCmd['labels']>, write: UpdateWrite): Promise<void> {
-  const { target, targetKind, origin } = write
+  const { target, type, origin } = write
   // The labels the rename changed go back as they were, and only
   // those (docs/plans/clones-pills-links.md).
-  await svc.updateBlock(cmd.blockId, target, targetKind, { keepLabels: true, ...(origin !== undefined ? { origin } : {}) })
+  await svc.updateBlock(cmd.blockId, target, type, { keepLabels: true, ...(origin !== undefined ? { origin } : {}) })
   await restoreStepLabels(svc, labels)
 }
 
 async function updateAgain(svc: LocalDataService, cmd: UpdateCmd, dir: Dir, write: UpdateWrite): Promise<void> {
-  const { target, targetKind, origin } = write
-  if (origin !== undefined) await svc.updateBlock(cmd.blockId, target, targetKind, { origin })
-  else await svc.updateBlock(cmd.blockId, target, targetKind)
+  const { target, type, origin } = write
+  if (origin !== undefined) await svc.updateBlock(cmd.blockId, target, type, { origin })
+  else await svc.updateBlock(cmd.blockId, target, type)
   if (dir === 'redo') await relearnLabels(svc, cmd)
 }
 
@@ -101,11 +102,13 @@ const HANDLERS: Handlers = {
   },
   updateBlock: async (svc, cmd, dir) => {
     const target = dir === 'undo' ? cmd.before : cmd.after
-    const targetKind = dir === 'undo' ? cmd.beforeKind : cmd.afterKind
+    // The write sends the content kind of the text it writes back, as a text edit does: the row's kind is not
+    // what the main process reads there, and a shared row refuses a write whose kind differs from its text's (#2440).
+    const type = contentKind(target, dir === 'undo' ? cmd.beforeKind : cmd.afterKind)
     const origin = updateOrigin(cmd, dir)
     if (cmd.beforeKind !== cmd.afterKind) await kindAndTextAgain(svc, cmd, dir)
-    else if (dir === 'undo' && cmd.labels !== undefined) await undoUpdateWithLabels(svc, cmd, cmd.labels, { target, targetKind, origin })
-    else await updateAgain(svc, cmd, dir, { target, targetKind, origin })
+    else if (dir === 'undo' && cmd.labels !== undefined) await undoUpdateWithLabels(svc, cmd, cmd.labels, { target, type, origin })
+    else await updateAgain(svc, cmd, dir, { target, type, origin })
     // Mirror the change to any rendered editor for the same block so
     // contenteditable doesn't repaint the stale text on the next React tick.
     setBlockDomContent(cmd.blockId, target)

@@ -741,7 +741,7 @@ describe('historyStore', () => {
       await expect(historyStore.undo()).resolves.toBeUndefined()
       expect(recorder.calls).toContainEqual({
         method: 'updateBlock',
-        args: ['b1', 'see [[id:x][X]]', null],
+        args: ['b1', 'see [[id:x][X]]', 'link'],
       })
     })
   })
