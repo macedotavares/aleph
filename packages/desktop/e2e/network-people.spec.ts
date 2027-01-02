@@ -63,7 +63,7 @@ import {
   tripRow,
   typeAt,
 } from './shared-node-support.js'
-import { textInk } from './ink.js'
+import { inkIn, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection, launchPeer, workspaceText, type Peer, type Workspace } from './workspace.js'
 
@@ -143,6 +143,86 @@ async function levelWithShare(page: Page, entry: Locator, line: Locator, capital
       `[ink] ${theme}: By me's “${await line.innerText()}” ${off.toFixed(2)} px off Share…, heights ${(words.bottom - words.top).toFixed(2)} and ${(button.bottom - button.top).toFixed(2)}`,
     )
     expect(Math.abs(off), `the words level with Share…, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
+/** The request count stands level with the sidebar's "Network", from pixels, and leaves its row as tall as the others, in both themes. */
+async function countLevelWithName(page: Page): Promise<void> {
+  const count = countOf(page)
+  const item = page.locator('.sidebar-item', { has: count })
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const box = present(await count.boundingBox())
+    // Inside the chip, where its own fill is the ground the digit is read against.
+    const digit = present(await inkIn(page, { x: box.x + 2, y: box.y + 2, width: box.width - 4, height: box.height - 4 }))
+    const name = await textInk(page, item, 'N')
+    const off = (digit.top + digit.bottom) / 2 - (name.top + name.bottom) / 2
+    console.log(`[ink] ${theme}: the count ${off.toFixed(2)} px off "Network"`)
+    expect(Math.abs(off), `the count level with Network, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+    const own = present(await item.boundingBox()).height
+    const rows = await page.locator('.sidebar-item').evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height))
+    console.log(`[row] ${theme}: Network’s row ${String(own)} px, the sidebar’s ${String(rows.length)} rows ${[...new Set(rows)].join(', ')} px`)
+    expect(rows.length, 'the other rows are there to compare with').toBeGreaterThan(1)
+    expect([...new Set(rows)], `every sidebar row as tall as Network’s, ${theme}`).toEqual([own])
+  }
+  await setTheme(page, 'light')
+}
+
+/** People… stands level with the line's words: its P against the A the line starts with, from pixels, in both themes. */
+async function peopleStandsWithWords(page: Page): Promise<void> {
+  const line = page.locator(`${MAIN} .shared-page-line`)
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const words = await textInk(page, line.locator('.network-about'), 'A')
+    const people = await textInk(page, line.getByRole('button', { name: 'People…', exact: true }), 'P')
+    const off = (words.top + words.bottom) / 2 - (people.top + people.bottom) / 2
+    console.log(`[ink] ${theme}: People… ${off.toFixed(2)} px off its words`)
+    expect(Math.abs(off), `People… level with its words, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
+/**
+ * A person's disc on `line`: centred on their words, name top to handle bottom, and its initial centred on it,
+ * from pixels, in both themes.
+ */
+async function discSitsWithWords(page: Page, line: Locator): Promise<void> {
+  const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const box = present(await line.locator('.person-disc').boundingBox())
+    // A disc's fill is faint on the window's, so its edge is read at a low threshold.
+    const disc = present(await inkIn(page, { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4 }, 6))
+    const initial = present(await inkIn(page, { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 }))
+    const words = present(await inkIn(page, present(await line.locator('.person-words').boundingBox())))
+    const off = centre(disc) - centre(words)
+    const inside = centre(initial) - centre(disc)
+    console.log(`[ink] ${theme}: a person’s disc ${off.toFixed(2)} px off their words, the initial ${inside.toFixed(2)} px off the disc`)
+    expect(Math.abs(off), `the disc level with the words, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+    expect(Math.abs(inside), `the initial centred on the disc, ${theme}: ${inside.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
+/** An offer's "First time…" stands level with the person's words, from pixels, in both themes. */
+async function firstTimeSitsWithWords(page: Page, offer: Locator): Promise<void> {
+  const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const words = present(await inkIn(page, present(await offer.locator('.person-words').boundingBox())))
+    const meta = present(await inkIn(page, present(await offer.locator('.share-standing').boundingBox())))
+    const off = centre(meta) - centre(words)
+    console.log(`[ink] ${theme}: “First time…” ${off.toFixed(2)} px off the person’s words`)
+    expect(Math.abs(off), `“First time…” level with the words, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
   }
   await setTheme(page, 'light')
 }
@@ -301,10 +381,12 @@ test.describe('sharing with a person', () => {
       const offer = dialogOf(a).locator('.share-offer')
       await expect(offer).toContainText(BEA)
       await expect(offer).toContainText('First time sharing with them')
+      await firstTimeSitsWithWords(a, offer)
       await expect(buttonOf(a, 'Share')).toBeDisabled()
       await field.press('Enter')
       await expect(offer).toHaveCount(0)
       await expect(member(a, BEA)).toContainText('Not shared yet')
+      await discSitsWithWords(a, member(a, BEA))
       // The field is empty again, with the caret drawn at its start.
       const caretAt = async () => present(await dialogOf(a).locator('.drawn-caret').boundingBox()).x - present(await field.boundingBox()).x
       await expect.poll(caretAt).toBeLessThan(12)
@@ -315,10 +397,11 @@ test.describe('sharing with a person', () => {
 
       // Bea shares nothing yet, so no relay tells her Aleph: it reads her inbox as she opens Network, and every 30 seconds while it shows.
       await b.keyboard.press('ControlOrMeta+5')
-      await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 60_000 })
+      await expect(b.locator('.main-titlebar .button-dot')).toHaveCount(1, { timeout: 60_000 })
       await b.getByRole('button', { name: /Show sidebar/ }).click()
       await expect(countOf(b)).toHaveText('1')
-      await expect(b.locator('.titlebar-dot')).toHaveCount(0)
+      await expect(b.locator('.main-titlebar .button-dot')).toHaveCount(0)
+      await countLevelWithName(b)
       await gotoSection(b, 'Network')
       await expect(group(b, 'Requests')).toContainText('Trip plan')
       await expect(group(b, 'Requests')).toContainText(`${ANA} shared it with you. You can edit it.`)
@@ -328,6 +411,7 @@ test.describe('sharing with a person', () => {
       await bound(b)
       await expect(countOf(b)).toHaveCount(0)
       await expect(b.locator('.shared-page-line')).toContainText(`${ANA} · can edit`)
+      await peopleStandsWithWords(b)
 
       await bound(a)
       await typeAt(b, FERRY, 'Book the ferry'.length, ' on Friday')
@@ -439,7 +523,7 @@ test.describe('sharing with a person', () => {
 
       await gotoSection(a, 'Network')
       const entry = group(a, 'By me').locator('.references-entry')
-      const line = entry.locator('.references-entry-about-text')
+      const line = entry.locator('.references-entry-note')
       await expect(line).toHaveText('Nobody else is in this node yet')
       await levelWithShare(a, entry, line, 'N')
 
@@ -502,7 +586,7 @@ test.describe('sharing with a person', () => {
       await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
       // Bea never opens Network, and no relay has a line to her: her Aleph's wait at her instance answers as the invitation lands.
       const shared = Date.now()
-      await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 10_000 })
+      await expect(b.locator('.main-titlebar .button-dot')).toHaveCount(1, { timeout: 10_000 })
       expect(Date.now() - shared, 'the dot shows within seconds').toBeLessThan(10_000)
       await b.getByRole('button', { name: /Show sidebar/ }).click()
       await expect(countOf(b)).toHaveText('1')

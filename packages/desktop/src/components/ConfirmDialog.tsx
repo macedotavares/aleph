@@ -37,9 +37,12 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   cancelDisabled = false,
   focusConfirm = true,
+  oneLineTitle = false,
 }: {
   /** A sentence, a tag's name in it drawn as `TagName` draws it. */
   title: ReactNode
+  /** The title is a node's name: one line, the whole of it in its tooltip (#2185). Needs a string title. */
+  oneLineTitle?: boolean
   /** Sentences, not a string, so a caller can emphasise the counts. */
   body: ReactNode
   confirmLabel: ReactNode
@@ -91,7 +94,15 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         onMouseDown={(e) => { e.stopPropagation() }}
       >
-        <div id={titleId} className="confirm-title">{title}</div>
+        <div id={titleId} className="confirm-title">
+          {oneLineTitle && typeof title === 'string' ? (
+            <span className="confirm-title-line" title={title}>
+              {title}
+            </span>
+          ) : (
+            title
+          )}
+        </div>
         <div className="confirm-body">{body}</div>
         <div className="confirm-actions">
           {/* The existing button primitive, both of them — this dialog has no

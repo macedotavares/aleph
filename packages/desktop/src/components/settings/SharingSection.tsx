@@ -10,6 +10,7 @@ import { SETTINGS } from '../../lib/settings-catalog.js'
 import { CLAIM } from '../../lib/operator-words.js'
 import { Button } from '../buttons/Button.js'
 import { TextInput } from '../buttons/TextInput.js'
+import { RefusalLine } from '../InstanceSetup.js'
 import { ClaimInstanceDialog } from './ClaimInstanceDialog.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
@@ -37,11 +38,7 @@ export function SharingSection() {
           description={
             <>
               Changes to your shared nodes go through this server, which can’t read them. A node already shared keeps the relay it started with.
-              {error !== null && (
-                <span className="share-line share-line--refused" role="alert">
-                  {error}
-                </span>
-              )}
+              <RefusalLine text={error} />
             </>
           }
         >

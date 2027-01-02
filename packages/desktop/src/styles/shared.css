@@ -25,24 +25,37 @@
   align-items: center;
 }
 
-/* A member's disc: their initial at the caption size, on their colour while
-   one of their computers has the node open, on the muted ink while none has. */
-.shared-disc {
-  --shared-ground: var(--ink-muted);
-  width: var(--bullet-box);
-  height: var(--bullet-box);
-  flex-shrink: 0;
+/* A person's disc: their initial at the caption size. A line's is grey
+   (`PersonLine.tsx`); a member's on a bullet takes the sizes and colours
+   below. */
+.person-disc {
+  --disc-size: 24px;
+  --disc-ground: var(--surface-selected);
+  --disc-ink: var(--ink-muted);
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
+  width: var(--disc-size);
+  height: var(--disc-size);
   border-radius: var(--radius-full);
   corner-shape: round;
-  background: var(--shared-ground);
-  color: var(--surface);
+  background: var(--disc-ground);
+  color: var(--disc-ink);
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-none);
   user-select: none;
+}
+
+/* A member's disc: on their colour while one of their computers has the node
+   open, on the muted ink while none has. */
+.shared-disc {
+  --shared-ground: var(--ink-muted);
+  --disc-size: var(--bullet-box);
+  --disc-ground: var(--shared-ground);
+  --disc-ink: var(--surface);
+  flex-shrink: 0;
 }
 .shared-disc[data-here] {
   --shared-ground: var(--shared-colour);

@@ -2,11 +2,14 @@
 // full handle after it, as the Share window and Network draw everyone
 // (docs/plans/network.md, rule 25: the full handle always shows).
 
+import { initialOf } from '../lib/name-words.js'
+import '../styles/shared.css'
+
 export function PersonLine({ name, handle, note }: { name: string; handle?: string | null | undefined; note?: string | undefined }) {
   return (
     <span className="person-line">
       <span className="person-disc" aria-hidden="true">
-        {(Array.from(name.replace(/^@/, ''))[0] ?? '?').toLocaleUpperCase()}
+        {initialOf(name)}
       </span>
       <span className="person-words">
         <span className="person-name">

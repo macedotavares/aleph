@@ -20,3 +20,9 @@ export function namesInWords(names: readonly string[]): string {
   if (shown.length > 3) return `${shown.slice(0, 2).join(', ')} and ${String(shown.length - 2)} more`
   return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1] ?? ''}`
 }
+
+/** What a disc holds of a name: its first letter as a capital, a handle's `@` left out; "?" where there is none. */
+export function initialOf(name: string): string {
+  const [first] = Array.from(name.trim().replace(/^@/, ''))
+  return first === undefined ? '?' : first.toLocaleUpperCase()
+}

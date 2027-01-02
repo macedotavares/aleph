@@ -2577,8 +2577,9 @@ code.inline-code {
 }
 
 .references-entry-note {
+  display: block;
   padding-left: 24px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: var(--type-caption-size);
   color: var(--ink-muted);
 }
@@ -6599,6 +6600,11 @@ span.file-chip-thumb {
   margin-bottom: calc(-1 * var(--space-1));
 }
 
+/* A word for a button sits on the line of the words before it. */
+.references-entry-about:has(> .btn--text) {
+  align-items: baseline;
+}
+
 .references-entry-about-words {
   flex: 1;
   min-width: 0;
@@ -6611,16 +6617,6 @@ span.file-chip-thumb {
 
 .references-entry-link-button {
   flex: none;
-}
-
-/* What Network says of a node, in its path's place: in the path's ink and
-   size, starting where the row's text does, and wrapping in its own room. */
-.references-entry-about-text {
-  display: block;
-  padding-left: 24px;
-  overflow-wrap: anywhere;
-  font-size: var(--type-caption-size);
-  color: var(--ink-muted);
 }
 
 .btn.references-load-more {
@@ -7676,17 +7672,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
    way (TASKS.md, 2026-10-11). */
 .section-title-wrapper {
   position: relative;
-}
-
-.page-view-button-dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  corner-shape: round;
-  background: var(--accent);
 }
 
 /* The continuous calendar (VZ2, docs/plans/virtualization.md; design-system

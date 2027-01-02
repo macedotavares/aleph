@@ -119,28 +119,22 @@
   min-width: 0;
 }
 
-.network-view .references-entry-about {
-  align-items: baseline;
-}
-
-/* Whose node a page is, under its title. */
-.shared-page-line {
+/* A line of words with text buttons after them: whose node a page is, and what waits while the key is locked. */
+.network-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-4);
-  margin: var(--space-1) 0 var(--space-3);
 }
 
 /* Its buttons' words stand on the line's edge when they wrap, their hover's room around them. */
-.shared-page-line .btn--text {
+.network-line .btn--text {
   margin-inline: calc(-1 * var(--space-2));
 }
 
-.network-key-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+/* Whose node a page is, under its title. */
+.shared-page-line {
+  margin: var(--space-1) 0 var(--space-3);
 }
 
 .person-line {
@@ -148,19 +142,6 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-}
-
-.person-disc {
-  display: grid;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-full);
-  corner-shape: round;
-  background: var(--surface-selected);
-  color: var(--ink-muted);
-  font-size: var(--type-caption-size);
-  place-items: center;
 }
 
 .person-words {
@@ -177,30 +158,12 @@
   font-size: var(--type-caption-size);
 }
 
-/* How many requests wait, beside Network in the sidebar (rule 22). */
+/* How many requests wait, beside Network in the sidebar (rule 22). The row's
+   height is its label's line, and the chip is 19px tall (primitives.css), so it
+   gives back what it stands over that line, half above and half below. */
 .network-count {
   margin-left: auto;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--surface);
-  font-size: var(--type-caption-size);
-}
-
-/* A request came while the sidebar was hidden (rule 22). */
-.titlebar-btn:has(> .titlebar-dot) {
-  position: relative;
-}
-
-.titlebar-dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-full);
-  corner-shape: round;
-  background: var(--accent);
+  margin-block: calc((var(--type-body-size) * var(--leading-label) - 19px) / 2);
 }
 
 /* The Share window's field for someone's handle, and what it offers and finds (rule 25). */
