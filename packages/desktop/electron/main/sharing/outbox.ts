@@ -14,15 +14,21 @@
 // removals and taken out once the index and the node's files changed. A computer that stopped in between finds it at
 // its next start and finishes (`endings.ts`).
 //
+// A stop of a node whose link opened it also leaves the write that closes the link at the owner's instance (`link`),
+// signed already. It is sent beside the rest, and again a minute after the instance couldn't be reached.
+//
 // A stop the window shows its Undo notice for is held (`held`): its documents stay in the file, unsent, and the
 // node's files in app data stay with them, until the notice closes, its time is long past, Aleph quits or the next
 // start comes (`held-stop.ts`). An Undo meanwhile takes the entry out whole, and nothing of it was ever sent.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { PublicKeyHex, RoomControl } from '@aleph/shared'
+import type { LinkKeep, PublicKeyHex, RoomControl } from '@aleph/shared'
 import { writeStaged } from '../identity/store.js'
-import type { RelayClient } from './relay-client.js'
+import type { RelayClient, Wait } from './relay-client.js'
+
+/** How long after an instance couldn't be reached it is asked again. */
+const AGAIN_MS = 60_000
 
 /** An ending the relay was told of. */
 interface Said {
@@ -42,12 +48,16 @@ export interface Owed {
   said?: Said[]
   /** The node whose sharing this computer is stopping, and whether it goes to the Trash; absent once that is done, and for a leave. */
   stop?: { node: string; trash: boolean }
+  /** The write that closes the node's link at the owner's instance, until the instance answered it. */
+  link?: LinkKeep
   /** For a held stop: the time, in ms since the epoch, by which it goes at the latest. Nothing of the entry is sent until then. */
   held?: number
 }
 
-/** Whether something of `owed` is still to be done: a document to send, or a stop to finish. */
-const open = (owed: Owed): boolean => owed.controls.length > 0 || owed.stop !== undefined
+/** Whether the relay is still owed a document, or a stop is to be finished. */
+const atRelay = (owed: Owed): boolean => owed.controls.length > 0 || owed.stop !== undefined
+/** Whether something of `owed` is still to be done: that, or a link to close. */
+const open = (owed: Owed): boolean => atRelay(owed) || owed.link !== undefined
 
 /** What the file keeps of `kept`: the rooms still owed a document or a stop to finish, and those with an ending said. */
 function write(dir: string, kept: readonly Owed[]): void {
@@ -80,12 +90,17 @@ export interface OutboxHost {
   /** The open workspace's folder in app data, null with none open. */
   indexDir: () => string | null
   client: (relay: string) => RelayClient
+  /** Sends the owner's instance the write that closes a link. False while it can't be reached. */
+  closeLink: (link: LinkKeep) => Promise<boolean>
+  wait: Wait
   note: (what: string, code: string) => void
 }
 
 export class Outbox {
   /** The rooms a pass is sending for now: one at a time for each. */
   private readonly sending = new Set<string>()
+  /** The rooms whose link is being closed at the instance now. */
+  private readonly closing = new Set<string>()
 
   constructor(private readonly host: OutboxHost) {}
 
@@ -100,6 +115,7 @@ export class Outbox {
       had.controls.push(...owed.controls)
       if (owed.said !== undefined) had.said = [...(had.said ?? []), ...owed.said]
       if (owed.stop !== undefined) had.stop = owed.stop
+      if (owed.link !== undefined) had.link = owed.link
     }
     write(dir, kept)
     this.start()
@@ -121,8 +137,8 @@ export class Outbox {
       dir,
       kept.map((entry) => {
         if (entry.stop?.node !== node) return entry
-        const { relay, room, controls, said } = entry
-        return { relay, room, controls, ...(said === undefined ? {} : { said }) }
+        const { relay, room, controls, said, link } = entry
+        return { relay, room, controls, ...(said === undefined ? {} : { said }), ...(link === undefined ? {} : { link }) }
       }),
     )
   }
@@ -146,22 +162,24 @@ export class Outbox {
     return true
   }
 
-  /** How many documents wait for a relay, and stops to be finished. */
+  /** How many documents wait for a relay or an instance, and stops to be finished. */
   count(): number {
     const dir = this.host.indexDir()
-    return dir === null ? 0 : readOwed(dir).reduce((sum, entry) => sum + entry.controls.length + (entry.stop === undefined ? 0 : 1), 0)
+    return dir === null
+      ? 0
+      : readOwed(dir).reduce((sum, entry) => sum + entry.controls.length + (entry.stop === undefined ? 0 : 1) + (entry.link === undefined ? 0 : 1), 0)
   }
 
   /** Whether something waits for `relay`, so its line stays up. */
   uses(relay: string): boolean {
     const dir = this.host.indexDir()
-    return dir !== null && readOwed(dir).some((entry) => open(entry) && entry.relay === relay)
+    return dir !== null && readOwed(dir).some((entry) => atRelay(entry) && entry.relay === relay)
   }
 
   /** Whether something waits to be sent to `room`. */
   owes(room: string): boolean {
     const dir = this.host.indexDir()
-    return dir !== null && readOwed(dir).some((entry) => open(entry) && entry.room === room)
+    return dir !== null && readOwed(dir).some((entry) => atRelay(entry) && entry.room === room)
   }
 
   /** The line to each relay that was told of an ending, brought up once as the workspace opens: one put back to an older copy names this person on it. */
@@ -201,7 +219,8 @@ export class Outbox {
   start(): void {
     const dir = this.host.indexDir()
     if (dir === null) return
-    for (const { relay, room, controls } of readOwed(dir).filter(free)) {
+    for (const { relay, room, controls, link } of readOwed(dir).filter(free)) {
+      if (link !== undefined) this.close(dir, room, link)
       if (controls.length === 0 || this.sending.has(room)) continue
       this.sending.add(room)
       void this.send(dir, relay, room)
@@ -210,6 +229,35 @@ export class Outbox {
         })
         .finally(() => this.sending.delete(room))
     }
+  }
+
+  /** Closes `room`'s link at the owner's instance, and takes the write out of the file once it answered. */
+  private close(dir: string, room: PublicKeyHex, link: LinkKeep): void {
+    if (this.closing.has(room)) return
+    this.closing.add(room)
+    void this.host
+      .closeLink(link)
+      .catch((error: unknown) => {
+        this.host.note('outbox', error instanceof Error ? error.name : 'failed')
+        return false
+      })
+      .then((answered) => {
+        this.closing.delete(room)
+        if (!answered) {
+          this.host.wait(AGAIN_MS, () => {
+            this.start()
+          })
+          return
+        }
+        write(
+          dir,
+          readOwed(dir).map((entry) => {
+            if (entry.link?.sig !== link.sig) return entry
+            const { link: _closed, ...rest } = entry
+            return rest
+          }),
+        )
+      })
   }
 
   /** Sends `room`'s documents in order, each after the relay answered the one before, and takes each answered one out of the file. */

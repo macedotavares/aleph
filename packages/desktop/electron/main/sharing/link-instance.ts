@@ -2,7 +2,7 @@
 // The links): what it holds for the link, and a write of what it should hold.
 
 import { answerFits, type ReleaseAnswer, type SealedLinkRelease } from '@aleph/identity'
-import type { LinkAnswer, LinkStanding, PublicKeyHex, Roster, RoomControl, RoomOpen } from '@aleph/shared'
+import type { LinkAnswer, LinkKeep, LinkStanding, PublicKeyHex, Roster, RoomControl, RoomOpen } from '@aleph/shared'
 import { clientFor } from '../published/client.js'
 import type { PublicNodes } from './audience.js'
 import type { LiveNode } from './node.js'
@@ -33,7 +33,13 @@ const pathOf = (node: LiveNode): { person: PublicKeyHex; node: string } => ({ pe
 const askedFor = ({ people }: LinkDeps, timeoutMs?: number) => clientFor(people.home(), people.fetch, timeoutMs === undefined ? {} : { timeoutMs })
 
 /** What came of a write: it is held there, the instance stands past it, it hasn't the release's bytes, it refused, or it is away. */
-export type Kept = { is: 'held' | 'lacks' | 'refused' | 'away' } | { is: 'past'; at: LinkStanding }
+export type Kept = { is: 'held' | 'lacks' | 'away' } | { is: 'refused'; why: 'too-long' | 'refused' } | { is: 'past'; at: LinkStanding }
+
+/** Why the owner's instance can't serve a link now, null where it can: they hold no handle there, or it doesn't answer. */
+export async function cantServe(deps: LinkDeps): Promise<'no-handle' | 'own-instance-away' | null> {
+  if (!deps.people.held()) return 'no-handle'
+  return (await askedFor(deps).instance({})).ok ? null : 'own-instance-away'
+}
 
 /** Whether the instance at the other end takes a request as long as one with `sealed` is. False too where it can't be asked. */
 async function takes(deps: LinkDeps, sealed: Uint8Array): Promise<boolean | 'away'> {
@@ -48,8 +54,9 @@ export async function keepThere(node: LiveNode, deps: LinkDeps, answer: LinkAnsw
   if (open === undefined || !deps.people.held()) return { is: 'away' }
   const fits = release === undefined ? true : await takes(deps, release.sealed)
   if (fits !== true) {
-    if (fits === false) node.host.note('link', 'too-large')
-    return { is: fits === false ? 'refused' : 'away' }
+    if (fits === 'away') return { is: 'away' }
+    node.host.note('link', 'too-large')
+    return { is: 'refused', why: 'too-long' }
   }
   const sealed = release === undefined ? {} : { sealed: release.sealed }
   const body = await node.host.actor.keepLink({ domain: deps.people.home(), open, answer, ...sealed })
@@ -65,7 +72,14 @@ export async function keepThere(node: LiveNode, deps: LinkDeps, answer: LinkAnsw
   if (said.code === 'malformed' && answer.opens === 'release' && release === undefined) return { is: 'lacks' }
   // A refusal that asking again won't change: it is asked once on each line.
   node.host.note('link', said.code)
-  return { is: 'refused' }
+  return { is: 'refused', why: 'refused' }
+}
+
+/** Sends the write `link`, signed earlier, which closes a link whose node is no longer shared. False while the instance can't be reached. */
+export async function closeThere(people: Pick<LinkInstance, 'fetch'>, link: LinkKeep): Promise<boolean> {
+  const { domain, person, node } = link.keep
+  const said = await clientFor(domain, people.fetch).keepLink({ params: { person, node }, body: link })
+  return said.ok || !TRY_AGAIN.has(said.code)
 }
 
 /** The answer of the node's own room the instance opens it by, null for none, `away` where it can't be asked. */

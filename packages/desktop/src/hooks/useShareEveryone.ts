@@ -1,7 +1,12 @@
 // Who can open a node beside the people named in it, for the Share window
-// (docs/plans/network.md, rule 1; docs/plans/network-2-links.md, 2a step 4).
-// Today that is no one, or everyone, who can view what was last released; the
-// two choices by link come with 2b.
+// (docs/plans/network.md, rule 1; docs/plans/network-2-links.md, 2a step 4 and
+// 2b step 5): no one, anyone with its link, who can view what was last
+// released or edit the node, or everyone, who can view what was last
+// released. The link's own part is `useShareLink`'s.
+//
+// A node is public or has an open link, never both, and a press that goes from
+// one to the other closes the first before it opens the second, so a stop
+// between them leaves the node open to fewer people than was asked for.
 //
 // A choice is only a choice until the window's one button is pressed (backlog
 // #2172): `commit` makes it hold, and a window cancelled leaves the node as it
@@ -11,21 +16,35 @@
 // public or is about to be, since reading it walks the whole node.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PublishedView, PublishingResult, PublishPlan, UnpublishPlan } from '@aleph/shared'
+import type { LinkWait, NetworkFailure, NodeAudience, PublishedView, PublishingResult, PublishPlan, SharedNodeDetails, UnpublishPlan } from '@aleph/shared'
+import { networkFailure } from '../lib/network-words.js'
 import { PARTIAL_LINE, failureLine } from '../lib/published-words.js'
 import { localDataService } from '../services/local-data-service.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { publishedCalls, usePublishedView } from './usePublished.js'
+import { isByLink, readLink, useShareLink, type ShareLink } from './useShareLink.js'
 
 type Refusal = Extract<PublishingResult<unknown>, { ok: false }>
 
 export interface ShareEveryone {
+  /** Who can open it, as the window shows it now. */
+  to: NodeAudience
   /** Everyone can view it, as the window shows it now. */
   open: boolean
-  choose: (open: boolean) => void
+  choose: (to: NodeAudience) => void
+  /** The press lets in someone who can't open the node now. */
+  gives: boolean
+  link: ShareLink
+  /** The link, for a press that copies or opens it; null where it couldn't be read, which `failure` tells. */
+  readLink: () => Promise<string | null>
+  /** What the link waits for now, whatever it was as the window last drew. */
+  stillWaits: () => LinkWait | null
   /** The choice differs from what holds, so it waits for the window's button. */
   pending: boolean
   /** What a release would send, and where; null while it is read, and for a node that isn't public or about to be. */
   plan: PublishPlan | null
+  /** The press stops the node being public. */
+  shuts: boolean
   /** What stops being public, while that waits; null otherwise. */
   closing: UnpublishPlan | null
   /** How far the release that is going out has got; null before its first report. */
@@ -73,41 +92,21 @@ function useHeld(nodeId: string) {
   return [held, setHeld] as const
 }
 
-/** `onNeedsHandle` runs when the instance holds no handle of this person's, whom the set-up asks for one. */
-export function useShareEveryone(nodeId: string, onNeedsHandle: (domain: string | undefined) => void): ShareEveryone & { ready: boolean } {
-  const view = usePublishedView()
-  const [held, setHeld] = useHeld(nodeId)
-  const [chosen, setChosen] = useState<boolean | null>(null)
+/** What a release of the node would send, while it is public or about to be, and what would stop being public, while that waits. */
+function usePublicPlans(
+  nodeId: string,
+  { open, shuts }: { open: boolean; shuts: boolean },
+  refuse: (refused: Refusal) => Promise<void>,
+  alive: { readonly current: boolean },
+) {
   const [plan, setPlan] = useState<PublishPlan | null>(null)
   const [closing, setClosing] = useState<UnpublishPlan | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-  const alive = useRef(true)
-  const needsHandle = useRef(onNeedsHandle)
-  needsHandle.current = onNeedsHandle
-  const open = chosen ?? held ?? false
-  const pending = held !== undefined && open !== held
-  const shuts = pending && !open
-
-  const refuse = useCallback(async (refused: Refusal) => {
-    const line = await publishingRefusal(refused)
-    if (!alive.current) return
-    if (line === null) needsHandle.current(refused.domain)
-    else setFailure(line)
-  }, [])
   const readPlan = useCallback(async () => {
     const read = await publishedCalls.plan(nodeId)
     if (!alive.current) return
     if (read.ok) setPlan(read.value)
     else await refuse(read)
-  }, [nodeId, refuse])
-
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
+  }, [nodeId, refuse, alive])
   useEffect(() => {
     if (open) void readPlan()
   }, [open, readPlan])
@@ -118,7 +117,71 @@ export function useShareEveryone(nodeId: string, onNeedsHandle: (domain: string 
       if (read.ok) setClosing(read.value)
       else await refuse(read)
     })
-  }, [shuts, nodeId, refuse])
+  }, [shuts, nodeId, refuse, alive])
+  return { plan, closing, readPlan }
+}
+
+/** How many each choice lets do how much, for whether a press gives something. */
+const REACH: Record<NodeAudience, number> = { people: 0, 'link-view': 1, everyone: 2, 'link-edit': 3 }
+
+/** Why the last call didn't go through, and whether the window is still there to say it. One that needs a handle first goes to the set-up. */
+function useRefusals(onNeedsHandle: (domain: string | undefined) => void) {
+  const [failure, setFailure] = useState<string | null>(null)
+  const alive = useRef(true)
+  const needsHandle = useRef(onNeedsHandle)
+  needsHandle.current = onNeedsHandle
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  const refuse = useCallback(async (refused: Refusal) => {
+    const line = await publishingRefusal(refused)
+    if (!alive.current) return
+    if (line === null) needsHandle.current(refused.domain)
+    else setFailure(line)
+  }, [])
+  const refuseLink = (reason: NetworkFailure) => {
+    if (reason === 'no-handle') needsHandle.current(undefined)
+    else setFailure(networkFailure(reason))
+  }
+  return { alive, failure, setFailure, refuse, refuseLink }
+}
+
+/** The calls a press makes, each answering whether it went through. */
+interface Calls {
+  unpublish: () => Promise<boolean>
+  link: (to: Exclude<NodeAudience, 'everyone'>) => Promise<boolean>
+  send: () => Promise<boolean>
+}
+
+/** Closes what holds now, then opens what was chosen; answers whether all of it went through. */
+async function move({ to, shuts, link }: Pick<ShareEveryone, 'to' | 'shuts' | 'link'>, calls: Calls): Promise<boolean> {
+  if (shuts && !(await calls.unpublish())) return false
+  if (to !== 'everyone') return (link.held === to && !link.reset) || calls.link(to)
+  return (link.held === 'people' || (await calls.link('people'))) && calls.send()
+}
+
+/** `onNeedsHandle` runs when the instance holds no handle of this person's, whom the set-up asks for one. */
+export function useShareEveryone(
+  nodeId: string,
+  node: SharedNodeDetails | null,
+  onNeedsHandle: (domain: string | undefined) => void,
+): ShareEveryone & { ready: boolean } {
+  const view = usePublishedView()
+  const [isPublic, setPublic] = useHeld(nodeId)
+  const { commit: commitLink, ...link } = useShareLink(nodeId, node)
+  const [chosen, setChosen] = useState<NodeAudience | null>(null)
+  const [busy, setBusy] = useState(false)
+  const { alive, failure, setFailure, refuse, refuseLink } = useRefusals(onNeedsHandle)
+  const held: NodeAudience = isPublic === true ? 'everyone' : link.held
+  const to = chosen ?? held
+  const open = to === 'everyone'
+  const pending = isPublic !== undefined && (to !== held || link.reset)
+  const shuts = isPublic === true && !open
+
+  const { plan, closing, readPlan } = usePublicPlans(nodeId, { open, shuts }, refuse, alive)
 
   /** Runs one call of publishing's, with the window held meanwhile; answers whether it went through. */
   const run = async (call: () => Promise<PublishingResult<unknown>>): Promise<boolean> => {
@@ -130,29 +193,62 @@ export function useShareEveryone(nodeId: string, onNeedsHandle: (domain: string 
     return done.ok
   }
 
+  /** Makes `setting` hold for the link, which shares a node that isn't shared yet; answers whether it does. */
+  const runLink = async (setting: Exclude<NodeAudience, 'everyone'>): Promise<boolean> => {
+    setBusy(true)
+    setFailure(null)
+    const answer = await commitLink(setting)
+    if (!alive.current) return answer.ok
+    setBusy(false)
+    if (!answer.ok) refuseLink(answer.reason)
+    return answer.ok
+  }
+
+  const calls: Calls = {
+    unpublish: async () => {
+      const went = await run(() => publishedCalls.unpublish(nodeId))
+      if (went && alive.current) setPublic(false)
+      return went
+    },
+    link: runLink,
+    send: () => run(() => publishedCalls.send(nodeId)),
+  }
+
   const commit = async (): Promise<boolean> => {
     if (!pending) return true
-    const went = await run(() => (open ? publishedCalls.send(nodeId) : publishedCalls.unpublish(nodeId)))
+    const went = await move({ to, shuts, link }, calls)
     if (went && alive.current) {
-      setHeld(open)
+      setPublic(open)
       setChosen(null)
     }
     return went
   }
 
   return {
-    ready: held !== undefined,
+    ready: isPublic !== undefined,
+    to,
     open,
+    gives: pending && REACH[to] > REACH[held],
+    link,
+    readLink: async () => {
+      const read = await readLink(nodeId)
+      if ('link' in read) return read.link
+      if (alive.current) setFailure(read.failure)
+      return null
+    },
     choose: (next) => {
       setFailure(null)
+      if (!isByLink(next)) link.setReset(false)
       setChosen(next)
     },
     pending,
     plan: open ? plan : null,
+    stillWaits: () => windowSharedNodes().detailsOf(nodeId)?.linkWaits ?? null,
+    shuts,
     closing: shuts ? closing : null,
     progress: view.progress?.root === nodeId ? view.progress : null,
     busy,
-    canCommit: !busy && (open ? plan !== null && plan.takenDown === null : closing !== null),
+    canCommit: !busy && (open ? plan !== null && plan.takenDown === null : !shuts || closing !== null),
     commit,
     release: (quiet) => {
       void run(() => publishedCalls.send(nodeId, quiet)).then(() => readPlan())

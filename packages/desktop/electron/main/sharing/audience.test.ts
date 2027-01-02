@@ -24,7 +24,7 @@ import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop } from '../.
 import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import type { Actor } from '../identity/actor.js'
 import type { PublicNodes } from './audience.js'
-import { say, signedNext } from './network.js'
+import { say, signedNext } from './owner-word.js'
 import { testInstance } from './test-instance.js'
 import {
   EMPTY_WORKSPACE,

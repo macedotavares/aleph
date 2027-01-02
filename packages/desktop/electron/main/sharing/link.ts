@@ -16,7 +16,7 @@
 // A link that views opens a release, which `link-release.ts` makes and keeps in step.
 
 import { linkKeysOf, linkSecretOf, openLinkBox, sealForLink, type LinkOpensInput } from '@aleph/identity'
-import type { LinkAnswer } from '@aleph/shared'
+import type { LinkAnswer, LinkWait } from '@aleph/shared'
 import { keepThere, opensByAnother, type LinkDeps } from './link-instance.js'
 import { answerIn, answerWaits, linked, passedBy, sayAnswer, type Comparing, type Linked, type Step } from './link-log.js'
 import { viewStep } from './link-release.js'
@@ -65,7 +65,10 @@ function sayMissing(node: LiveNode, roster: Linked): boolean {
 async function keep(node: LiveNode, deps: LinkDeps, of: Comparing, answer: LinkAnswer): Promise<Step> {
   const kept = await keepThere(node, deps, answer)
   if (kept.is === 'away') return 'away'
-  if (kept.is !== 'past') return 'settled'
+  if (kept.is !== 'past') {
+    of.why = kept.is === 'refused' ? kept.why : null
+    return 'settled'
+  }
   const step = await passedBy(node, of, answer, kept.at)
   // The same audience, by a higher number: the log lost an answer, or has yet to send one of another computer's.
   if (step === 'changed')
@@ -126,7 +129,7 @@ async function compare(node: LiveNode, deps: LinkDeps, of: Comparing): Promise<v
 }
 
 function comparingOf(node: LiveNode): Comparing {
-  const of = comparing.get(node) ?? { running: false, again: false, settled: null, cancel: null, wanted: false, refused: null, over: 0 }
+  const of = comparing.get(node) ?? { running: false, again: false, settled: null, cancel: null, wanted: false, refused: null, why: null, over: 0 }
   comparing.set(node, of)
   return of
 }
@@ -146,6 +149,8 @@ export async function settleLink(node: LiveNode, deps: LinkDeps): Promise<void> 
     node.host.note('link', error instanceof Error ? error.name : 'failed')
   } finally {
     of.running = false
+    // The Share window says what the link waits for.
+    if (!node.closed) node.host.emit({ kind: 'changed' })
   }
 }
 
@@ -161,4 +166,22 @@ export function forgetLink(node: LiveNode): void {
   if (of === undefined) return
   of.settled = null
   of.refused = null
+}
+
+/**
+ * What keeps the node's link from standing as the owner last said: the relay, which has yet to take their word, or the
+ * instance, which has yet to open or close the link, holds no release because it is too long, or refused. Null where
+ * both stand, and for a node whose link was never opened.
+ */
+export function linkStands(node: LiveNode): LinkWait | null {
+  const said = node.said()
+  if ((said?.audience?.last_link ?? 0) === 0) return null
+  const roster = linked(node)
+  if (roster === null || answerWaits(node)) return 'relay'
+  const of = comparing.get(node)
+  if (of?.running !== false) return 'instance'
+  const refused = of.refused === roster.audience.digest
+  const held = answerIn(node, roster)
+  if (!refused && held?.sig !== of.settled) return 'instance'
+  return of.why
 }

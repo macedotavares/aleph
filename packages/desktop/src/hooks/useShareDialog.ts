@@ -36,6 +36,7 @@ import {
   type RelayApart,
   type RelayReach,
   type NetworkPerson,
+  type NodeAudience,
   type PublishAccount,
   type PublicKeyHex,
   type SharedInvitation,
@@ -62,6 +63,7 @@ import {
   shareFailure,
   unreachableLine,
 } from '../lib/sharing-words.js'
+import { CAME_NOTE, LINK_TOASTS, waitsLine } from '../lib/link-words.js'
 import { BUTTONS, TOASTS } from '../lib/published-words.js'
 import { openPublish } from '../lib/publish-open.js'
 import { closeSharingDialog } from '../lib/sharing-dialogs.js'
@@ -71,7 +73,8 @@ import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
 import { useLasting } from './useLasting.js'
 import { useNodesInside, type NodesInside, type PersonHere } from './useNodesInside.js'
-import { usePublishedView } from './usePublished.js'
+import { publishedCalls, usePublishedView } from './usePublished.js'
+import { isByLink, type OpenTo } from './useShareLink.js'
 import { useShareEveryone, type ShareEveryone } from './useShareEveryone.js'
 import { useSharePerson, type SharePerson } from './useSharePerson.js'
 import { useShareRoles, type PersonRole, type ShareRoles } from './useShareRoles.js'
@@ -122,6 +125,15 @@ const toastFailure = (reason: SharingFailure, step: 'name' | 'share' | 'invite' 
   if (words !== null) showToast(words, [], { failed: true })
 }
 
+interface PersonLineOf {
+  key: PublicKeyHex
+  name: string
+  handle: string | null
+  note: string | undefined
+  /** The owner can take them out from here. */
+  removable: boolean
+}
+
 export interface ShareWindow {
   /** Everything the window draws has been read. */
   ready: boolean
@@ -132,7 +144,7 @@ export interface ShareWindow {
   draft: string
   setDraft: (value: string) => void
   /** The members, you first. The owner chooses what each may do (`role`); a line with `standing` alone says it. */
-  people: Array<{ key: PublicKeyHex; name: string; handle: string | null; note: string | undefined } & ({ role: MemberRole } | { standing: string })>
+  people: Array<PersonLineOf & ({ role: MemberRole } | { standing: string })>
   /** The people named in the window, whom Share shares with, and what each may do. */
   picked: Array<{ person: NetworkPerson; role: MemberRole }>
   /** Chooses what someone may do, which holds from the press of Share. */
@@ -140,8 +152,11 @@ export interface ShareWindow {
   unpick: (person: string) => void
   /** Who can open it beside the people; null for someone who can't choose, on a node that isn't theirs or is still on its way. */
   everyone: ShareEveryone | null
-  /** Everyone can view the node, for someone in it who isn't its owner: where its public page is. Null for anyone else. */
-  openToAll: NonNullable<SharedNodeDetails['everyone']> | null
+  /** Who besides its people can open the node, for someone in it who isn't its owner. Null for anyone else, and where nobody can. */
+  openTo: OpenTo | null
+  /** Makes the choice by link hold and copies the link, or opens its page. The window stays open. */
+  copyLink: () => void
+  openLink: () => void
   /** Nobody can be named in the node, so the window has Everyone else alone. */
   alone: boolean
   /** Something waits for the window's button, with Cancel beside it: someone to share with, rights to change, a handle still in the field, or a choice under Everyone else. */
@@ -268,14 +283,22 @@ const yourLine = (name: string | null, handle: string | null): Pick<ShareWindow[
 
 /** The members, you first; before the node is shared, you alone, since it is yours already (backlog #2187). */
 function peopleOf(node: SharedNodeDetails | null, you: { name: string | null; handle: string | null }, roles: ShareRoles | null): ShareWindow['people'] {
-  if (node === null) return [{ key: 'you', ...yourLine(you.name, you.handle), standing: memberStanding(true, 'edit') }]
+  if (node === null) return [{ key: 'you', ...yourLine(you.name, you.handle), removable: false, standing: memberStanding(true, 'edit') }]
   return node.members.map((member) => {
     const { person } = member
     const handle = fullHandle(member)
     if (person === node.you)
-      return { key: person, ...yourLine(member.name ?? you.name, handle ?? you.handle), standing: memberStanding(person === node.owner, member.role) }
-    const line = { key: person, name: member.name ?? NO_NAME, handle, note: member.waiting === true ? NOT_ACCEPTED_YET : undefined }
-    return roles === null ? { ...line, standing: memberStanding(person === node.owner, member.role) } : { ...line, role: roles.roleOf(person) }
+      return {
+        key: person,
+        ...yourLine(member.name ?? you.name, handle ?? you.handle),
+        removable: false,
+        standing: memberStanding(person === node.owner, member.role),
+      }
+    const note = member.byLink === true ? CAME_NOTE : member.waiting === true ? NOT_ACCEPTED_YET : undefined
+    const line = { key: person, name: member.name ?? NO_NAME, handle, note, removable: roles !== null }
+    // What someone who came by the link may do is the link's to give, so nobody chooses it here.
+    if (roles === null || member.byLink === true) return { ...line, standing: memberStanding(person === node.owner, member.role) }
+    return { ...line, role: roles.roleOf(person) }
   })
 }
 
@@ -497,7 +520,7 @@ function useNaming(
     yourHandle: ownHandle(node, account),
     chooseRole: roles.choose,
     waits: some || typing || opens,
-    gives: some || typing || everyone?.open === true,
+    gives: some || typing || everyone?.gives === true,
     canShare,
     sharing,
     shareAll,
@@ -506,18 +529,48 @@ function useNaming(
   }
 }
 
-/** The toast once everyone can view the node, or no longer can. */
-function toldEveryone(everyone: ShareEveryone, name: string): void {
-  const title = everyone.plan?.title ?? everyone.closing?.title ?? name
-  if (!everyone.open) {
-    showToast(TOASTS.closed(title))
+/** The toast once who can open the node beside its people is what was chosen. `before` is what the window showed as the press was made. */
+function toldOthers(before: ShareEveryone, name: string): void {
+  const title = before.plan?.title ?? before.closing?.title ?? name
+  const { to, link } = before
+  if (isByLink(to)) {
+    const words = link.reset ? LINK_TOASTS.reset(title) : LINK_TOASTS.opened(to, title)
+    showToast(words, [{ label: BUTTONS.copyLink, run: () => void before.readLink().then(copied(to)) }])
     return
   }
-  const address = everyone.plan?.address ?? null
+  if (to === 'people') {
+    // A closing one of the servers hasn't heard of yet is told as it stands: the link still opens the node there.
+    const waits = before.stillWaits()
+    showToast(before.shuts ? TOASTS.closed(title) : waits === null ? LINK_TOASTS.closed(title) : waitsLine(waits, false))
+    return
+  }
+  const address = before.plan?.address ?? null
   const copy = () => {
     if (address !== null) void navigator.clipboard.writeText(address)
   }
   showToast(TOASTS.opened(title), address === null ? [] : [{ label: BUTTONS.copyLink, run: copy }])
+}
+
+/** Puts the link on the clipboard and says who it opens for (backlog #2186). */
+const copied = (to: NodeAudience) => async (link: string | null) => {
+  if (link === null || !isByLink(to)) return
+  await navigator.clipboard.writeText(link)
+  showToast(LINK_TOASTS.copied[to])
+}
+
+/** The presses that read the node's link. One of them makes the choice hold first, since a link copied before that would open nothing. */
+function useLinkPresses(everyone: ShareEveryone, newName: string | null): Pick<ShareWindow, 'copyLink' | 'openLink'> {
+  const held = async (): Promise<string | null> => {
+    if (everyone.pending && ((await keepTyped(newName)) !== null || !(await everyone.commit()))) return null
+    return everyone.readLink()
+  }
+  return {
+    copyLink: () => void held().then(copied(everyone.to)),
+    openLink: () =>
+      void held().then((link) => {
+        if (link !== null) void publishedCalls.openInBrowser(link)
+      }),
+  }
 }
 
 /** The invitation links: making one, which copies it, and cancelling one that waits. */
@@ -580,7 +633,7 @@ const ASKS_NO_RELAY: RelayReach = { online: true, apart: null }
 export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow {
   const { identity, profile, details, name, reachable, awaited, alone, refresh, alive } = useShareFacts(nodeId)
   const relay = useRelayDown(details, profile, alone === true ? ASKS_NO_RELAY : reachable)
-  const { ready: everyoneRead, ...audience } = useShareEveryone(nodeId, (domain) => {
+  const { ready: everyoneRead, ...audience } = useShareEveryone(nodeId, details ?? null, (domain) => {
     // The instance holds no handle of this person's: the set-up asks for one, and ends in this window.
     closeSharingDialog()
     openPublish(nodeId, 'share', { askHandle: true, ...(domain === undefined ? {} : { domain }) })
@@ -597,7 +650,7 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
   const newName = needsName ? draft.trim() : null
   const everyone = owner && identityLine(identity, 'share') === null ? audience : null
   const { roles, yourHandle, ...naming } = useNaming(nodeId, node, { owner, stopped, unnamed, down: relay.down, newName, everyone }, (opened) => {
-    if (opened) toldEveryone(audience, name ?? '')
+    if (opened) toldOthers(audience, name ?? '')
     onClose()
   })
 
@@ -614,7 +667,8 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
     people,
     ...naming,
     everyone,
-    openToAll: openToAll(node),
+    openTo: openTo(node),
+    ...useLinkPresses(audience, newName),
     alone: false,
     invitations: node?.invitations ?? [],
     owner,
@@ -627,7 +681,11 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
 }
 
 /** What someone in the node who isn't its owner is told of everyone else: the owner has the choice itself there. */
-const openToAll = (node: SharedNodeDetails | null): ShareWindow['openToAll'] => (node === null || node.owner === node.you ? null : (node.everyone ?? null))
+function openTo(node: SharedNodeDetails | null): OpenTo | null {
+  if (node === null || node.owner === node.you) return null
+  if (node.everyone !== undefined) return { everyone: node.everyone }
+  return node.link === undefined ? null : { link: node.link }
+}
 
 function endsBy(node: SharedNodeDetails | null, waiting: boolean): 'stop' | 'leave' | null {
   if (node === null || waiting) return null

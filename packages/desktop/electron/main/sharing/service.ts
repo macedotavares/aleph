@@ -14,7 +14,6 @@
 // console is a step's name and a reason's name, never a text, a key or a
 // link.
 
-import { roleOf } from '@aleph/identity'
 import {
   isRelayUrl,
   parseInviteLink,
@@ -40,11 +39,14 @@ import { Endings, readNotices } from './endings.js'
 import { heldStay, sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
+import { cantServe } from './link-instance.js'
+import { chooseLink, linkSettled } from './link-open.js'
 import { forgetLink, settleLink } from './link.js'
 import { LineWatch } from './line-watch.js'
 import { adoptOwnNodes, awaitedNodes, foundNodes, isEnded, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
-import { Network, membersNow, shownAudience, shownMembers, titleOf } from './network.js'
-import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
+import { Network } from './network.js'
+import { shownNode, titleOf } from './shown.js'
+import { cancelInvitation, duty, makeInvitation, sendPresence } from './node-duties.js'
 import { greet, pump, recordBytes } from './node-send.js'
 import {
   BIG_NODE_ROWS,
@@ -428,6 +430,13 @@ export class SharingService {
         inbox.sender.settle(node)
       },
       end: (action) => this.endings.act(action),
+      link: (node, choice) => chooseLink(node, this.deps, choice),
+      cantLink: async (node) => {
+        const why = await cantServe(this.deps)
+        if (why !== null || node === undefined || (await this.relays.reached(node.state.relay))) return why
+        return this.relays.whyAway(node.state.relay)
+      },
+      linkSettled: (node) => linkSettled(node, this.deps),
       changed: () => {
         this.deps.emit({ kind: 'changed' })
       },
@@ -848,26 +857,9 @@ export class SharingService {
   }
 
   private details(node: LiveNode, { people, actor }: Attached, ctx: Ctx): SharedNodeDetails {
-    const { state } = node
-    const you = actor.person
-    const roster = node.roster()
-    const role: MemberRole = roster === null || !node.caughtUp ? state.role : (roleOf(roster, you) ?? 'view')
-    return {
-      node: state.node,
-      title: titleOf(ctx.db, node),
-      relay: state.relay,
-      online: this.relays.online(state.relay),
-      apart: this.relays.apart(state.relay),
-      opened: state.opened,
-      owner: state.owner,
-      role,
-      members: shownMembers(node, membersNow(node), people),
-      ...shownAudience(node, people),
-      you,
-      keyed: node.keys.node !== null,
-      invitations: node.keys.node === null ? [] : openInvitations(node, this.clock()).map(shownInvitation),
-      unsent: node.unsent.count(),
-    }
+    const { relay } = node.state
+    const line = { online: this.relays.online(relay), apart: this.relays.apart(relay) }
+    return shownNode(node, { db: ctx.db, people, you: actor.person, now: this.clock(), line })
   }
 
   /** The shared nodes this computer holds a document of, for the Share window and the rows' bullets. */

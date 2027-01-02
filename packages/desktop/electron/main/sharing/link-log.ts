@@ -2,9 +2,9 @@
 // the link in step: `link.ts`, and `link-release.ts` for a link that views.
 
 import { linkAnswerOf, makeLinkAnswer, type LinkOpensInput } from '@aleph/identity'
-import type { LinkAnswer, LinkStanding, NodeAudienceDoc, Roster, RoomControl } from '@aleph/shared'
+import type { LinkAnswer, LinkStanding, LinkWait, NodeAudienceDoc, Roster, RoomControl } from '@aleph/shared'
 import { sayAgain } from './audience.js'
-import { say, signedNext } from './network.js'
+import { say, signedNext } from './owner-word.js'
 import type { LiveNode } from './node.js'
 
 const isAudience = (control: RoomControl): control is NodeAudienceDoc => 'purpose' in control && control.purpose === 'node-audience'
@@ -24,6 +24,8 @@ export interface Comparing {
   wanted: boolean
   /** The audience no release could be made for, which is tried again on the next line: another try now would end the same. */
   refused: string | null
+  /** Why the instance holds no release, or refused what it was last sent, under the audience `refused` or `settled` names. */
+  why: Extract<LinkWait, 'too-long' | 'refused'> | null
   /** The highest number the instance was found to hold, which a release is numbered above. */
   over: number
 }

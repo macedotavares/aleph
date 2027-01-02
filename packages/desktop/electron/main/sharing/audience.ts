@@ -11,8 +11,8 @@
 // nothing is said while it can't be read.
 
 import { makeNodeAudience, nextTurn, type AudienceInput } from '@aleph/identity'
-import type { NodeAudienceDoc, PublishedBlock, PublishingResult, Roster } from '@aleph/shared'
-import { say, signedNext } from './network.js'
+import type { NodeAudienceDoc, PublicKeyHex, PublishedBlock, PublishingResult, Roster } from '@aleph/shared'
+import { say, signedNext } from './owner-word.js'
 import type { LiveNode } from './node.js'
 
 /** What the publishing service knows of this person's public nodes (`../published/service.ts`). */
@@ -49,7 +49,12 @@ const following = (roster: Roster | null) => ({
  */
 function sayAudience(node: LiveNode, seed: Uint8Array, opens: AudienceInput, over = 0): void {
   const next = following(node.said())
-  const doc = makeNodeAudience(seed, { opens, ...next, turn: Math.max(next.turn, over + 1), ...signedNext(node) })
+  sayOpens(node, seed, opens, { ...next, turn: Math.max(next.turn, over + 1) })
+}
+
+/** The same with its place among the audiences and the people it keeps given: what the owner chose in the Share window (`link-open.ts`). */
+export function sayOpens(node: LiveNode, seed: Uint8Array, opens: AudienceInput, next: { turn: number; after: number; keeps: PublicKeyHex[] }): void {
+  const doc = makeNodeAudience(seed, { opens, ...next, ...signedNext(node) })
   node.state.joins_heard = { ...node.state.joins_heard, [doc.sig]: joinsHeard(node) }
   say(node, doc)
 }

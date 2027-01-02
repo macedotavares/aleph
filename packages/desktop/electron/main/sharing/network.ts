@@ -27,26 +27,13 @@
 // Aleph refuse what someone who can view writes. Taking a person out of a
 // node, leaving one and stopping its sharing are `endings.ts`'s (SN4 step 3).
 
-import { makeMemberGrant, nextSeq } from '@aleph/identity'
-import {
-  addressOf,
-  plainInline,
-  type MemberRole,
-  type NetworkAction,
-  type NetworkAnswer,
-  type NetworkFailure,
-  type NetworkRequest,
-  type PublicKeyHex,
-  type RoomControl,
-  type NodeMember,
-  type SharedNodeDetails,
-} from '@aleph/shared'
-import type { Database } from 'better-sqlite3'
-import { waitsFor } from './accepted.js'
+import { makeMemberGrant } from '@aleph/identity'
+import { type MemberRole, type NetworkAction, type NetworkAnswer, type NetworkFailure, type NetworkRequest, type PublicKeyHex } from '@aleph/shared'
 import type { InboxReader, Invited } from './inbox-reader.js'
+import { linkOf, resetLink, type LinkChoice } from './link-open.js'
 import type { LiveNode } from './node.js'
+import { membersNow, namedRole, say, signedNext } from './owner-word.js'
 import type { People } from './people.js'
-import { labelsOf } from './projection.js'
 
 /** This person's word on a node someone shared with them. */
 type Word = Extract<NetworkAction, { from: PublicKeyHex }>
@@ -75,68 +62,17 @@ export interface NetworkHost {
   invited: (node: LiveNode) => void
   /** Takes someone out of a node, leaves one, or stops sharing one (`endings.ts`). */
   end: (action: EndingAction) => Promise<NetworkAnswer>
+  /** Why a link can't open now: this person's instance can't serve it, or `node`'s relay is away. Null where it can. Asked before a node is shared for its link. */
+  cantLink: (node: LiveNode | undefined) => Promise<NetworkFailure | null>
+  /** Opens, closes or resets a node's link (`link-open.ts`). */
+  link: (node: LiveNode, choice: LinkChoice) => Promise<NetworkAnswer>
+  /** Resolves once both servers have what the owner last said of the link. */
+  linkSettled: (node: LiveNode) => Promise<void>
   changed: () => void
 }
 
 const DONE: NetworkAnswer = { ok: true }
 const refused = (reason: NetworkFailure): NetworkAnswer => ({ ok: false, reason })
-
-/** The node's name as plain text, from its own document: its first line, with what a mention names read as this index names it. */
-export function titleOf(db: Database, node: LiveNode): string {
-  const [line = ''] = (node.document.rowContent(node.id, labelsOf(db)) ?? '').split('\n')
-  return plainInline(line).trim()
-}
-
-/** The members of `node` as the windows show them, each asked about once a run (`People.learn`): what they are called on their instance, and whether the owner waits for them. */
-export function shownMembers(node: LiveNode, members: ReadonlyArray<{ person: PublicKeyHex; role: MemberRole }>, people: People): NodeMember[] {
-  return members.map(({ person, role }) => {
-    people.learn(person)
-    const { handle, domain } = people.of(person)
-    return {
-      person,
-      role,
-      ...(handle === null || domain === null ? {} : { handle, domain }),
-      ...(waitsFor(node, person) ? { waiting: true as const } : {}),
-    }
-  })
-}
-
-/**
- * That everyone can view `node`, as its owner said it, with the public page's address: the handle is read from the
- * owner's own claim on that instance, since the log holds none, and the address is null until one is known.
- */
-export function shownAudience(node: LiveNode, people: People): Pick<SharedNodeDetails, 'everyone'> {
-  const domain = node.roster()?.everyone?.domain
-  if (domain === undefined) return {}
-  const owner = people.of(node.state.owner)
-  return { everyone: { address: owner.handle === null || owner.domain !== domain ? null : addressOf(domain, owner.handle, node.id) } }
-}
-
-/**
- * What each person in the node may do, as the owner last said it: the roster of the room's log and of the statements
- * still on their way to the relay, placed by their numbers. Someone whose removal waits is no member here.
- */
-export function membersNow(node: LiveNode): Array<{ person: PublicKeyHex; role: MemberRole }> {
-  const { state } = node
-  const said = node.said()
-  return (said?.members ?? [{ person: state.owner, role: 'edit' as const }]).map(({ person, role }) => ({ person, role }))
-}
-
-/**
- * The number and the time the node's key signs its next statement with. The number is above every one this computer
- * knows for the room, in the log it heard and among the statements it signed that still wait: of two statements about
- * one person the higher number holds, so two changes of one second have an order, and a clock that runs ahead on
- * another of the owner's computers changes nothing (docs/formats/shared-node.md, The numbers of the node's key).
- */
-export const signedNext = (node: LiveNode): { seq: number; at: number } => ({ seq: nextSeq(node.roster(), node.state.pending), at: node.host.clock() })
-
-/** Queues what the owner says about the node, in one write, and sends it. */
-export function say(node: LiveNode, ...controls: RoomControl[]): void {
-  node.state.pending.push(...controls)
-  node.save()
-  node.host.emit({ kind: 'changed' })
-  node.host.pump(node)
-}
 
 /** `person` named in the node with `role`, and its content key wrapped for them. False when this computer can't act for the owner now. */
 async function grant(node: LiveNode, person: PublicKeyHex, role: MemberRole, people: People): Promise<boolean> {
@@ -197,6 +133,9 @@ export class Network {
   private change(action: Exclude<NetworkAction, { do: 'find' | 'look' }>): NetworkAnswer | Promise<NetworkAnswer> {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
+    if (action.do === 'link') return this.setLink(action)
+    if (action.do === 'copy-link') return this.copyLink(action.node)
+    if (action.do === 'remove' && action.reset === true) return this.removeAndReset(action)
     if (isEnding(action)) return this.end(action)
     if (action.do === 'unblock') return this.unblock(action.person)
     return action.do === 'accept' ? this.accept(action) : this.refuse(action, action.do)
@@ -208,6 +147,42 @@ export class Network {
     const node = this.host.nodes().get(action.node)
     if (action.do === 'remove' && node !== undefined) this.host.invited(node)
     return answer
+  }
+
+  /**
+   * The link is reset first, in the same turn as the removal, so that no key of the node's is sealed for the link
+   * that the person may have kept. Someone who came by that link is out with it.
+   */
+  private async removeAndReset(action: Extract<NetworkAction, { do: 'remove' }>): Promise<NetworkAnswer> {
+    const node = this.host.nodes().get(action.node)
+    if (node === undefined) return refused('not-found')
+    if (node.keys.node === null || action.person === node.state.owner) return refused('not-owner')
+    if ((await resetLink(node, action.person)) === null) return refused('failed')
+    const answer = roleNow(node, action.person) === null ? { ok: true as const, node: node.id } : await this.end(action)
+    await this.host.linkSettled(node)
+    return answer
+  }
+
+  /** The owner's choice of who the node's link lets in. A node that isn't shared yet is shared first, since the link is a shared node's. */
+  private async setLink({ node: id, to, keep, reset }: Extract<NetworkAction, { do: 'link' }>): Promise<NetworkAnswer> {
+    const why = to === 'people' ? null : await this.host.cantLink(this.host.nodes().get(id))
+    if (why !== null) return refused(why)
+    if (this.host.nodes().get(id)?.state.stage !== 'open') {
+      if (to === 'people') return refused('not-shared')
+      const shared = await this.host.share(id)
+      if (!shared.ok) return shared
+    }
+    const node = this.host.nodes().get(id)
+    return node === undefined ? refused('failed') : this.host.link(node, { to, keep, reset: reset === true })
+  }
+
+  private async copyLink(id: string): Promise<NetworkAnswer> {
+    const node = this.host.nodes().get(id)
+    if (node === undefined) return refused('not-found')
+    if (node.keys.node === null) return refused('not-owner')
+    const self = await this.host.people.self()
+    const link = self === null ? null : linkOf(node, self)
+    return link === null ? refused(self === null ? 'own-instance-away' : 'not-owner') : { ok: true, node: id, link }
   }
 
   private async share({ node: id, person, role }: Extract<NetworkAction, { do: 'share' }>): Promise<NetworkAnswer> {
@@ -241,7 +216,7 @@ export class Network {
       const stands = node.said()?.members.find((member) => member.person === person)
       if (seed === null || stands === undefined) return Promise.resolve(false)
       // The grant names the one it changes, so a leave of that one gives this one up too (`rosterOf`).
-      if (stands.role !== role) say(node, makeMemberGrant(seed, { person, role, changes: stands.seq, ...signedNext(node) }))
+      if (namedRole(stands) !== role) say(node, makeMemberGrant(seed, { person, role, changes: stands.seq, ...signedNext(node) }))
       return Promise.resolve(true)
     })
     return done === true ? { ok: true, node: id } : refused('not-found')

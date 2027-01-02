@@ -8,6 +8,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type {
   IdentityView,
+  LinkWait,
   NetworkAction,
   NetworkAnswer,
   NetworkFailure,
@@ -33,6 +34,7 @@ export const NODE = 'ab000000-0000-4000-a000-000000000001'
 export const ROOM = 'c'.repeat(64)
 export const BEA_PERSON = 'be'.repeat(32)
 export const LINK = `aleph://join?r=wss%3A%2F%2Frelay.example&n=${ROOM}&i=${'d'.repeat(32)}&s=${'e'.repeat(64)}`
+export const PRIVATE_LINK = `https://aleph.example/@ana/${NODE}#secret`
 export const OK: SharingResult = { ok: true }
 export const BEA: NetworkPerson = { person: BEA_PERSON, name: 'Bea Sousa', handle: 'bea', domain: 'aleph.example', known: false, blocked: false }
 
@@ -79,6 +81,8 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
     people: [] as NetworkPerson[],
     handles: {} as Record<string, NetworkPerson>,
     refuse: null as NetworkFailure | null,
+    /** What the node's link waits for once a choice was made. */
+    linkWaits: null as LinkWait | null,
     /** Who another window shared the node with meanwhile. */
     already: [] as string[],
     answers: {} as { share?: SharingResult; join?: SharingResult },
@@ -204,6 +208,15 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
       if (action.do === 'leave') return Promise.resolve({ ok: true, node: held.node, copy: fake.copy })
       if (action.do === 'role') {
         fake.nodes = [{ ...held, members: held.members.map((member) => (member.person === action.person ? { ...member, role: action.role } : member)) }]
+        fake.emit()
+      }
+      if (action.do === 'copy-link') return Promise.resolve({ ok: true, node: held.node, link: PRIVATE_LINK })
+      if (action.do === 'link') {
+        const { link: _before, ...rest } = held
+        const members = held.members.filter((member) => member.byLink !== true || action.keep.includes(member.person))
+        fake.nodes = [
+          { ...rest, members, ...(action.to === 'people' ? {} : { link: action.to }), ...(fake.linkWaits === null ? {} : { linkWaits: fake.linkWaits }) },
+        ]
         fake.emit()
       }
       if (action.do !== 'share') return Promise.resolve({ ok: true })

@@ -19,7 +19,7 @@
 import { makeEpoch, makeMemberRemoval, newEpochKey, roleOf } from '@aleph/identity'
 import type { KeyWrap, PublicKeyHex, RoomControl } from '@aleph/shared'
 import { controlOf } from './envelope.js'
-import { membersNow, signedNext } from './network.js'
+import { membersNow, signedNext } from './owner-word.js'
 import { writeNodeKeys } from './node-store.js'
 import type { LiveNode } from './node.js'
 

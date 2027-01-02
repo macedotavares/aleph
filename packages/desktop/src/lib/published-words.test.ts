@@ -81,8 +81,8 @@ describe('the sentences with counts', () => {
     expect(words.EVERYONE.opens(1)).toBe('Press Share to make this node public.')
     expect(words.EVERYONE.opens(2)).toBe('Press Share to make this node and the node under it public.')
     expect(words.EVERYONE.opens(1201)).toBe('Press Share to make this node and the 1,200 nodes under it public.')
-    expect(words.TAKE_DOWN.press(1)).toMatch(/^Press Done and this node stops being public\./)
-    expect(words.TAKE_DOWN.press(40)).toMatch(/^Press Done and this node and the 39 nodes under it stop being public\./)
+    expect(words.TAKE_DOWN.press(1, 'Done')).toMatch(/^Press Done and this node stops being public\./)
+    expect(words.TAKE_DOWN.press(40, 'Done')).toMatch(/^Press Done and this node and the 39 nodes under it stop being public\./)
     expect(words.TAKE_DOWN.body(1)).toMatch(/^It stops being public\./)
     expect(words.TAKE_DOWN.body(40)).toMatch(/^It and the 39 nodes under it stop being public\./)
   })
@@ -227,7 +227,7 @@ function everyString(): string[] {
     words.EVERYONE.sending(1, 2),
     words.TAKE_DOWN.title('Reading list'),
     words.TAKE_DOWN.body(3),
-    words.TAKE_DOWN.press(3),
+    words.TAKE_DOWN.press(3, 'Done'),
     words.TAKE_DOWN.kept({ nodes: 3, kept: 3, keptBy: 'Books' }) ?? '',
     words.REMOVE.reading('Old laptop'),
     words.REMOVE.published('Old laptop', 3, 2),

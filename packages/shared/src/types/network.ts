@@ -4,7 +4,7 @@
 
 import type { BlockKind } from './block.js'
 import type { PublicKeyHex } from './identity.js'
-import type { MemberRole, SharedEnding, SharedJoin, SharedNodeDetails, SharingFailure } from './shared-node.js'
+import type { LinkSetting, MemberRole, SharedEnding, SharedJoin, SharedNodeDetails, SharingFailure } from './shared-node.js'
 
 /** Someone this person shares with: their key, and what they are called on their instance. */
 export interface NetworkPerson {
@@ -57,8 +57,16 @@ export type NetworkAction =
   | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
   /** Changes what someone in `node` may do, for its owner. */
   | { do: 'role'; node: string; person: PublicKeyHex; role: MemberRole }
-  /** Takes someone out of `node`, for its owner. They keep a copy of their own, and later changes stop reaching them. */
-  | { do: 'remove'; node: string; person: PublicKeyHex }
+  /** Takes someone out of `node`, for its owner. They keep a copy of their own, and later changes stop reaching them. With `reset`, the node's link is reset too, so the one they may have kept opens nothing. */
+  | { do: 'remove'; node: string; person: PublicKeyHex; reset?: true }
+  /**
+   * Who can open `node` by its link, for its owner, who first shares it where it isn't yet. `keep` names those who came
+   * by the link and stay in the node; everyone else who came by it leaves. With `reset` the node gets a new link, and
+   * the one before opens nothing.
+   */
+  | { do: 'link'; node: string; to: LinkSetting; keep: PublicKeyHex[]; reset?: true }
+  /** The link of `node`, for its owner: it is in the answer and nowhere else. */
+  | { do: 'copy-link'; node: string }
   /** Leaves `node`, for a member who isn't its owner. They keep a copy of their own where they placed it or wrote in it. */
   | { do: 'leave'; node: string }
   /** The notice that `node` is no longer shared with this person was answered: it is told no more. */
@@ -91,6 +99,10 @@ export type NetworkFailure =
   | 'yourself'
   /** The handle's instance didn't answer. */
   | 'instance-away'
+  /** This person's own instance, which serves their links, didn't answer. */
+  | 'own-instance-away'
+  /** This person holds no handle on their instance, which the address of a link names. */
+  | 'no-handle'
   /** The person goes by no handle on any instance, so they have no inbox to be told in. */
   | SharingFailure
 
@@ -106,7 +118,7 @@ export interface InboxAway {
  * this person's inbox can't be read.
  */
 export type NetworkAnswer =
-  | { ok: true; person?: NetworkPerson; node?: string; copy?: string | null; inboxAway?: InboxAway }
+  | { ok: true; person?: NetworkPerson; node?: string; copy?: string | null; inboxAway?: InboxAway; link?: string }
   | { ok: false; reason: NetworkFailure }
 
 /**

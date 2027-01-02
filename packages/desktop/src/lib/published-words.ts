@@ -201,11 +201,11 @@ export const TAKE_DOWN = {
   /** `all` counts the node and every node under it. */
   body: (all: number): string => (all <= 1 ? `It ${takesDown(all)}` : `It and ${under(all - 1)} ${takesDown(all)}`),
   /** The same in the Share window, where the choice waits for its button. */
-  press: (all: number): string =>
-    all <= 1 ? `Press Done and this node ${takesDown(all)}` : `Press Done and this node and ${under(all - 1)} ${takesDown(all)}`,
+  press: (all: number, button: string): string =>
+    all <= 1 ? `Press ${button} and this node ${takesDown(all)}` : `Press ${button} and this node and ${under(all - 1)} ${takesDown(all)}`,
   /** For a node that can't be opened already: what is left to take away. */
-  pressDown: (domain: string): string =>
-    `Press Done and ${domain} no longer keeps this node. It stays taken down there, so you can’t make it public again until its operator lets it back. Your notes stay as they are.`,
+  pressDown: (domain: string, button: string): string =>
+    `Press ${button} and ${domain} no longer keeps this node. It stays taken down there, so you can’t make it public again until its operator lets it back. Your notes stay as they are.`,
   bodyDown: (domain: string): string =>
     `${domain} took it down, so nobody can open it now. Stop sharing and ${domain} no longer keeps it either. Your notes stay as they are.`,
   /** What another public node keeps public, or null when it keeps nothing. */

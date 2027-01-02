@@ -53,7 +53,7 @@ const PUBLIC = plan({ state: 'in-step' })
 const BEHIND = plan({ state: 'changed', changed: 2, fresh: 1 })
 
 const who = (name = 'Everyone else') => screen.getByRole<HTMLSelectElement>('combobox', { name })
-const choose = async (to: 'everyone' | 'no-one') => {
+const choose = async (to: 'everyone' | 'people') => {
   fireEvent.change(who(), { target: { value: to } })
   await settle()
 }
@@ -121,7 +121,7 @@ describe('Everyone else', () => {
     fake.plan = plan()
     await show(shareTrip)
     await choose('everyone')
-    await choose('no-one')
+    await choose('people')
     expect(button('Done')).toBeTruthy()
     await choose('everyone')
     await press('Cancel')
@@ -174,7 +174,7 @@ describe('Everyone else', () => {
     const fake = fakeSharing()
     fake.plan = PUBLIC
     await show(shareTrip)
-    await choose('no-one')
+    await choose('people')
     expect(text()).toContain('Press Done and this node and the 3 nodes under it stop being public.')
     await press('Done')
     expect(fake.calls).toEqual([['unpublish', NODE]])
@@ -228,7 +228,7 @@ describe('Everyone else', () => {
     notes.calendar = true
     const fake = fakeSharing()
     await show(shareTrip)
-    expect(who('Who can open it').value).toBe('no-one')
+    expect(who('Who can open it').value).toBe('people')
     expect(screen.queryByRole('list', { name: 'People' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Copy invitation link' })).toBeNull()
     expect(text()).not.toContain('relay')

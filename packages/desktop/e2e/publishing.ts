@@ -207,7 +207,7 @@ export async function publishList(ws: Workspace, instance: ScratchInstance): Pro
 /** The list made No one's again in the Share window, and its toast. */
 export async function takeListDown(page: Page): Promise<void> {
   await openShare(page)
-  await everyoneOf(page).selectOption('no-one')
+  await everyoneOf(page).selectOption('people')
   await expect(bodyOf(page)).toContainText(
     'Press Done and this node and the 39 nodes under it stop being public. Anyone who opens their links is told they’re no longer public. Your notes stay as they are.',
     { timeout: WITHIN },

@@ -202,7 +202,7 @@ test.describe('a node everyone can view', () => {
       await claimHandle(page)
 
       await expect(titleOf(page)).toHaveText('Share Reading list', { timeout: WITHIN })
-      await expect(everyoneOf(page)).toHaveValue('no-one')
+      await expect(everyoneOf(page)).toHaveValue('people')
       await chooseEveryone(page)
       const body = bodyOf(page)
       await expect(body).toContainText('Press Share to make this node and the 39 nodes under it public.')
@@ -376,7 +376,7 @@ test.describe('a node everyone can view', () => {
       await expect(dialogOf(page)).toHaveCount(0)
       await untouched()
       await openShare(page)
-      await expect(everyoneOf(page)).toHaveValue('no-one')
+      await expect(everyoneOf(page)).toHaveValue('people')
       await chooseEveryone(page)
       await page.mouse.click(4, 4)
       await expect(dialogOf(page)).toHaveCount(0)
@@ -517,7 +517,7 @@ test.describe('a node everyone can view', () => {
       // The page's title leaves this year's year out; publishing's name keeps it, as Settings keeps the name.
       const named = `${await title.innerText()} ${new Date(CALENDAR_NOW).getFullYear()}`
       const who = dialogOf(page).getByRole('combobox', { name: 'Who can open it', exact: true })
-      await expect(who).toHaveValue('no-one', { timeout: WITHIN })
+      await expect(who).toHaveValue('people', { timeout: WITHIN })
       await expect(dialogOf(page).getByRole('list', { name: 'People' })).toHaveCount(0)
       await who.selectOption('everyone')
       await expect(titleOf(page)).toHaveText(`Share ${named}`, { timeout: WITHIN })

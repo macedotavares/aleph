@@ -58,7 +58,7 @@ test('a node shared with people can be everyone’s too, and one shared separate
     await buttonOf(page, 'Copy invitation link').click()
     await expect(page.getByText('Invitation link copied')).toBeVisible({ timeout: 15_000 })
     expect(await copied(page)).toMatch(/^aleph:\/\/join\?/)
-    await expect(everyone(page)).toHaveValue('no-one')
+    await expect(everyone(page)).toHaveValue('people')
     await buttonOf(page, 'Done').click()
 
     // "Summer" holds it, and goes public without it.

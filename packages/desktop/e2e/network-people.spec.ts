@@ -688,7 +688,7 @@ test('someone in a node sees that everyone can view it once its owner says so, w
 
     // The page taken down, she is told that too.
     await openShareWindow(a)
-    await choice.selectOption('no-one')
+    await choice.selectOption('people')
     await dialogOf(a)
       .getByRole('button', { name: /^(Done|Share)$/ })
       .click()

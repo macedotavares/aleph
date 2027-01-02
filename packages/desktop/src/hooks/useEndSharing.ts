@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import type { NetworkAction, NetworkAnswer, NodeMember, SharedNodeDetails } from '@aleph/shared'
 import { holdStop } from '../lib/held-stop.js'
+import { RESET } from '../lib/link-words.js'
 import { endingFailure, endingWords, fullHandle } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { showShare, type EndingAsked } from '../lib/sharing-dialogs.js'
@@ -18,15 +19,21 @@ import { leavingByChoice } from './useViewOnlyNotice.js'
 const nameOf = (member: NodeMember | undefined): string => member?.name ?? (member === undefined ? null : fullHandle(member)) ?? 'Someone without a name'
 
 /** What the main process is asked, and the people the step Undo reverses shares with again, for `asked` in a node that holds `others` beside its owner. */
-function workOf(asked: EndingAsked, others: readonly NodeMember[]): { action: NetworkAction; people: readonly NodeMember[] } {
+function workOf(asked: EndingAsked, others: readonly NodeMember[], reset: boolean): { action: NetworkAction; people: readonly NodeMember[] } {
   const { node } = asked
-  if (asked.how === 'remove') return { action: { do: 'remove', node, person: asked.person }, people: others.filter(({ person }) => person === asked.person) }
+  if (asked.how === 'remove')
+    return {
+      action: { do: 'remove', node, person: asked.person, ...(reset ? { reset: true as const } : {}) },
+      people: others.filter(({ person }) => person === asked.person),
+    }
   if (asked.how === 'leave') return { action: { do: 'leave', node }, people: [] }
   return { action: { do: 'stop', node, hold: true, ...(asked.how === 'delete' ? { trash: true as const } : {}) }, people: others }
 }
 
 export interface EndSharing {
   words: ReturnType<typeof endingWords>
+  /** Someone is removed while the node's link is open, which would let them back in: what the question says of it, and whether the link goes too. Null otherwise. */
+  link: { line: string; reset: boolean; setReset: (reset: boolean) => void } | null
   /** The press was made, and its answer hasn't come. */
   busy: boolean
   confirm: () => void
@@ -39,13 +46,15 @@ export function useEndSharing(asked: EndingAsked, onClose: () => void, onLeft: (
   // Read once, as the question opens: the node goes from the store as the answer lands.
   const [details] = useState<SharedNodeDetails | undefined>(() => windowSharedNodes().detailsOf(asked.node))
   const [busy, setBusy] = useState(false)
+  const [reset, setReset] = useState(true)
   // A node that stopped being shared as the question was asked: there is nothing to ask.
   useEffect(() => {
     if (details === undefined) onClose()
   }, [details, onClose])
   if (details === undefined) return null
   const others = details.members.filter(({ person }) => person !== details.owner)
-  const { action, people } = workOf(asked, others)
+  const link = asked.how === 'remove' && details.link !== undefined ? { line: RESET.remove(asked.name), reset, setReset } : null
+  const { action, people } = workOf(asked, others, link !== null && reset)
   const named = asked.how === 'remove' ? [asked.name] : others.map(nameOf)
   const words = endingWords(asked.how, details.title, named, nameOf(details.members.find(({ person }) => person === details.owner)))
   const back = () => {
@@ -87,5 +96,5 @@ export function useEndSharing(asked: EndingAsked, onClose: () => void, onLeft: (
       })
       .then(landed)
   }
-  return { words, busy, confirm, back }
+  return { words, link, busy, confirm, back }
 }

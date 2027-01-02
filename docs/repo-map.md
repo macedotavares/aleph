@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1432, most imported first.
+Showing 50 of 1434, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 132 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 135 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
@@ -35,19 +35,19 @@ Showing 50 of 1432, most imported first.
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 31 files
 - `nowDate` (function) packages/shared/src/clock.ts, 31 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 30 files
+- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 28 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
-- `MemberRole` (type) packages/shared/src/types/shared-node.ts, 27 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 25 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 25 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 25 files
+- `RoomControl` (type) packages/shared/src/types/shared-node.ts, 24 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 24 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 23 files
-- `RoomControl` (type) packages/shared/src/types/shared-node.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
@@ -59,8 +59,8 @@ Showing 50 of 1432, most imported first.
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
-- `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
-- `PublishingResult` (type) packages/shared/src/types/publishing.ts, 17 files
+- `RoomOpen` (interface) packages/shared/src/types/shared-node.ts, 18 files
+- `Roster` (interface) packages/shared/src/types/shared-node.ts, 18 files
 
 ## packages/look
 
@@ -219,14 +219,14 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2802, most imported first.
+Showing 60 of 2814, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 212 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 201 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 70 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files
+- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 22 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
-- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 19 files
@@ -237,9 +237,9 @@ Showing 60 of 2802, most imported first.
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 17 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
+- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
-- `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 14 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 14 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
@@ -284,10 +284,10 @@ Showing 60 of 2802, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2786, most imported first.
+Showing 60 of 2803, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 78 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 79 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 63 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 56 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 56 files
@@ -304,7 +304,7 @@ Showing 60 of 2786, most imported first.
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 21 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 20 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 19 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 20 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
@@ -314,6 +314,7 @@ Showing 60 of 2786, most imported first.
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 15 files
+- `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
@@ -327,7 +328,6 @@ Showing 60 of 2786, most imported first.
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
-- `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 13 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 12 files
@@ -335,14 +335,14 @@ Showing 60 of 2786, most imported first.
 - `createRowAt` (function) packages/desktop/src/lib/new-row.ts, 12 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
+- `shareIpc` (const) packages/desktop/src/lib/shared-ipc.ts, 12 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 12 files
 - `useWritingMode` (function) packages/desktop/src/contexts/WritingModeContext.tsx, 12 files
+- `BUTTONS` (const) packages/desktop/src/lib/published-words.ts, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 11 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 11 files
-- `shareIpc` (const) packages/desktop/src/lib/shared-ipc.ts, 11 files
+- `publishedCalls` (const) packages/desktop/src/hooks/usePublished.ts, 11 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
-- `BUTTONS` (const) packages/desktop/src/lib/published-words.ts, 10 files
-- `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files

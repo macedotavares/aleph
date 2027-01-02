@@ -635,7 +635,20 @@ export interface NodeMember {
   domain?: string
   /** The owner named them and hasn't heard that they accepted, which is all the owner is told of a no as well. On the owner's computers alone. */
   waiting?: true
+  /** They came by the node's link, and the owner hasn't named them. `role` is then what the link gives. */
+  byLink?: true
+  /** The owner named them to view, and may edit while anyone with the link may. `role` is what they were named with. */
+  raised?: true
 }
+
+/** Whom a node's private link lets in, as its owner chooses it: no one beside the people in the node, or anyone with the link. */
+export type LinkSetting = Exclude<NodeAudience, 'everyone'>
+
+/**
+ * What keeps a private link from standing as the owner last said: the relay or their instance, which are told as soon as
+ * they answer, a release too long for the instance (`too-long`), or a refusal the instance would repeat.
+ */
+export type LinkWait = 'relay' | 'instance' | 'too-long' | 'refused'
 
 /** Whether the relay new nodes go through answers, and the side that is behind where the two share no version of their messages. */
 export interface RelayReach {
@@ -672,6 +685,12 @@ export interface SharedNodeDetails {
    * page's, null while the owner's handle on that instance isn't known here. Absent where only its people can open it.
    */
   everyone?: { address: string | null }
+  /** What anyone with the node's private link may do, absent where the link lets nobody in. */
+  link?: Exclude<LinkSetting, 'people'>
+  /** What the link waits for to stand as the owner last said, open or closed. On the owner's computers alone. */
+  linkWaits?: LinkWait
+  /** Who was in the node since its link was made and isn't now, with what they are called: they may have kept the link. On the owner's computers alone. */
+  linkLeft?: Array<Omit<NodeMember, 'role'>>
   /** The person using this Aleph. */
   you: PublicKeyHex
   /**

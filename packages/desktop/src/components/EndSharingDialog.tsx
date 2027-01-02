@@ -7,13 +7,15 @@
 // since the owner may go on there, and Cancel goes back from a stop and a leave, which were asked from it.
 
 import { useEndSharing } from '../hooks/useEndSharing.js'
+import { RESET } from '../lib/link-words.js'
 import type { EndingAsked } from '../lib/sharing-dialogs.js'
+import { Switch } from './buttons/Switch.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 
 export function EndSharingDialog({ asked, onClose, onLeft }: { asked: EndingAsked; onClose: () => void; onLeft: (copy: string | null) => void }) {
   const ending = useEndSharing(asked, onClose, onLeft)
   if (ending === null) return null
-  const { words, busy } = ending
+  const { words, link, busy } = ending
   return (
     <ConfirmDialog
       title={
@@ -26,6 +28,15 @@ export function EndSharingDialog({ asked, onClose, onLeft }: { asked: EndingAske
           {words.body.map((line) => (
             <p key={line}>{line}</p>
           ))}
+          {link !== null && (
+            <div className="share-inside">
+              <p>{link.line}</p>
+              <label className="share-inside-offer">
+                <span>{RESET.removeSwitch}</span>
+                <Switch checked={link.reset} onChange={link.setReset} label={RESET.removeSwitch} disabled={busy} />
+              </label>
+            </div>
+          )}
         </>
       }
       confirmLabel={words.confirm}

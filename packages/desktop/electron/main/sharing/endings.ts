@@ -43,7 +43,8 @@ import { HELD_STOP_MS, HeldStops } from './held-stop.js'
 import type { InboxSender } from './inbox-sender.js'
 import { choseToLeave, copyIdOf, stayOf } from './kept-copy-id.js'
 import { endedIds, isEnded, markEnded, removeManifest, roomsTaken } from './manifest.js'
-import { membersNow, signedNext, type EndingAction } from './network.js'
+import type { EndingAction } from './network.js'
+import { membersNow, signedNext } from './owner-word.js'
 import { knownControls } from './mend.js'
 import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeState, removeNodeFiles, type HeardControl } from './node-store.js'
 import type { LiveNode } from './node.js'
@@ -52,6 +53,8 @@ import type { People } from './people.js'
 import { timer, type RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
 import { putTrashBack, trashBackOwed } from './trash-waiting.js'
+import { closeThere } from './link-instance.js'
+import { closing } from './link-open.js'
 import { removeMembers } from './removal.js'
 import { holdsBlock } from './rows.js'
 import { openSharedDocument, type SharedDocument } from './shared-document.js'
@@ -98,7 +101,7 @@ export interface EndingsHost {
   changed: () => void
   note: (what: string, code: string) => void
   /** What the service was given of the app: the write as no window, the folder, whether this computer writes its files, who it acts for, from how many rows a write is a long one, and each change of the index. */
-  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles' | 'actor' | 'bigFrom' | 'onChange' | 'clock' | 'wait'>
+  deps: () => Pick<SharingDeps, 'asNoWindow' | 'folder' | 'writesFiles' | 'actor' | 'bigFrom' | 'onChange' | 'clock' | 'wait' | 'people'>
   /** The open workspace's folder in app data, and the line to a relay, for what the relay is still owed (`outbox.ts`). */
   indexDir: () => string | null
   client: (relay: string) => RelayClient
@@ -146,7 +149,11 @@ export class Endings {
   private unheard: (() => void) | null = null
 
   constructor(private readonly host: EndingsHost) {
-    this.outbox = new Outbox(host)
+    this.outbox = new Outbox({
+      ...host,
+      closeLink: (link) => closeThere(host.deps().people, link),
+      wait: (ms, then) => (host.deps().wait ?? timer)(ms, then),
+    })
     this.held = new HeldStops({
       outbox: this.outbox,
       ctx: host.ctx,
@@ -567,14 +574,17 @@ export class Endings {
     const ctx = host.ctx()
     if (seed === null || node.state.owner !== node.host.actor.person) return refused('not-owner')
     if (ctx === null || node.state.stage !== 'open') return refused('failed')
-    const owed = await node.run(() => {
+    const owed = await node.run(async () => {
+      const next = signedNext(node)
+      // The link first: the relay takes it while the owner's word still has somebody to hear it.
+      const link = await closing(node, host.deps(), next)
       // Each removal takes a number above every statement this computer knows, so it holds over each grant of its person.
-      const { seq, at } = signedNext(node)
+      const [seq, at] = [next.seq + link.controls.length, next.at]
       const removals = membersNow(node)
         .filter(({ person }) => person !== node.state.owner)
         .map(({ person }, nth) => makeMemberRemoval(seed, { person, seq: seq + nth, at }))
       // A room the relay never took has nobody in it: there is nothing to tell.
-      return Promise.resolve(node.state.opened ? [...node.state.pending, ...removals] : [])
+      return { ...link, controls: node.state.opened ? [...node.state.pending, ...link.controls, ...removals] : [] }
     })
     // Nothing is kept for the relay of a node that went from this computer meanwhile.
     if (owed === null || !host.release(node, hold ? 'held' : undefined)) return refused('failed')
@@ -583,7 +593,7 @@ export class Endings {
     const held = hold ? { held: (host.deps().clock ?? Date.now)() + HELD_STOP_MS } : {}
     // The endings the room's log holds are kept with them: no computer of the owner's holds that log any more.
     const said = node.log.flatMap(({ control }) => (endsTime(control) ? [{ control, mark: null }] : []))
-    this.outbox.add({ relay: node.state.relay, room: node.room, controls: owed, said, stop: { node: id, trash }, ...held })
+    this.outbox.add({ relay: node.state.relay, room: node.room, ...owed, said, stop: { node: id, trash }, ...held })
     // What the windows typed last reaches the index before the rows are the owner's own.
     await node.stop(true)
     await this.makeOwn(ctx, id, trash, node.dir, hold)

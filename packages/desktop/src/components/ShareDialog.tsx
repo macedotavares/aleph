@@ -33,7 +33,7 @@ import { Select } from './buttons/Select.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareAddPerson } from './ShareAddPerson.js'
-import { OpenToEveryone, ShareEveryone } from './ShareEveryone.js'
+import { OpenToOthers, ShareEveryone } from './ShareEveryone.js'
 import { ShareInside } from './ShareInside.js'
 import { SharingField } from './SharingField.js'
 
@@ -65,7 +65,7 @@ function SharePeople({ share, nodeId }: { share: ShareWindow; nodeId: string }) 
           <PersonLine name={person.name} handle={person.handle} note={person.note} />
           <span className="share-standing">
             {'role' in person ? <RoleChoice share={share} person={person.key} name={person.name} role={person.role} /> : person.standing}
-            {'role' in person && (
+            {person.removable && (
               <RemoveButton
                 title={removePerson(person.name)}
                 onClick={() => {
@@ -137,8 +137,17 @@ function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
           {share.failure}
         </p>
       )}
-      {share.everyone !== null && <ShareEveryone everyone={share.everyone} alone={share.alone} disabled={share.sharing} />}
-      {share.openToAll !== null && <OpenToEveryone address={share.openToAll.address} />}
+      {share.everyone !== null && (
+        <ShareEveryone
+          everyone={share.everyone}
+          alone={share.alone}
+          button={confirmLabel(share)}
+          disabled={share.sharing}
+          copyLink={share.copyLink}
+          openLink={share.openLink}
+        />
+      )}
+      {share.openTo !== null && <OpenToOthers open={share.openTo} />}
     </>
   )
 }

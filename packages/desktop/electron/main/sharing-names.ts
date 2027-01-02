@@ -28,12 +28,11 @@ export function withNames(service: Cards, details: SharedNodeDetails[]): SharedN
     const cards = service.peek(node.node)?.document.members()
     if (cards === undefined) return node
     const names = namesOf(cards)
-    return {
-      ...node,
-      members: node.members.map((member) => {
-        const name = names.get(member.person)
-        return name === undefined ? member : { ...member, name }
-      }),
-    }
+    const named = <T extends { person: PublicKeyHex }>(people: readonly T[]) =>
+      people.map((one) => {
+        const name = names.get(one.person)
+        return name === undefined ? one : { ...one, name }
+      })
+    return { ...node, members: named(node.members), ...(node.linkLeft === undefined ? {} : { linkLeft: named(node.linkLeft) }) }
   })
 }

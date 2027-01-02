@@ -22,7 +22,7 @@ import { AT, connect, nextId, startTestRelay, type TestRelay } from '../../../..
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { clientFor } from '../published/client.js'
 import type { LiveNode } from './node.js'
-import { say, signedNext } from './network.js'
+import { say, signedNext } from './owner-word.js'
 import { live } from './test-endings.js'
 import {
   EMPTY_WORKSPACE,

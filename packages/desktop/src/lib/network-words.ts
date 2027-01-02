@@ -118,7 +118,7 @@ export function endingWords(how: 'remove' | 'stop' | 'delete' | 'leave', title: 
       confirm: 'Leave',
       done: `Left ${node}`,
     }
-  const nobody = 'Nobody else is in this node yet. Its invitation links stop working.'
+  const nobody = 'Nobody else is in this node yet. Its links stop working.'
   if (how === 'stop')
     return {
       title: `Stop sharing ${node}?`,
@@ -231,6 +231,10 @@ export function networkFailure(reason: NetworkFailure): string {
       return 'That isn’t a handle. One looks like @name.'
     case 'nobody':
       return 'Nobody has that handle. Check how it’s spelled.'
+    case 'own-instance-away':
+      return 'Aleph can’t reach your instance, so nothing changed. Try again in a moment.'
+    case 'no-handle':
+      return 'A link’s address holds your handle. Claim one in Settings › Sharing first.'
     case 'yourself':
       return 'That’s your own handle.'
     case 'instance-away':

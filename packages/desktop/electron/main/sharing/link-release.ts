@@ -29,7 +29,7 @@ import {
   type Linked,
   type Step,
 } from './link-log.js'
-import { say } from './network.js'
+import { say } from './owner-word.js'
 import type { LiveNode } from './node.js'
 
 /** A release ready to seal: compressed, with its number. */
@@ -96,8 +96,10 @@ async function offer(node: LiveNode, deps: LinkDeps, { roster, held }: Look, of:
   if (kept.is === 'away') return 'away'
   if (kept.is !== 'held') {
     of.refused = roster.audience.digest
+    of.why = kept.is === 'refused' ? kept.why : 'refused'
     return 'settled'
   }
+  of.why = null
   of.wanted = false
   return hear(node, roster, of, answer)
 }
@@ -148,6 +150,7 @@ async function release(node: LiveNode, deps: LinkDeps, look: Look, of: Comparing
   if (next === 'away') return 'away'
   if (next !== null) return offer(node, deps, look, of, next)
   of.refused = roster.audience.digest
+  of.why = 'refused'
   return 'settled'
 }
 
