@@ -4,7 +4,7 @@
 import { CHECK, CHEVRON, GLOBE, GLYPHS, TAG_BOX, type GlyphName, type Shape } from '@aleph/look/glyphs'
 import type { PublishedBlock } from '@aleph/shared'
 import { html, type Html } from './html.js'
-import { colorsByTag, type Tints } from './tints.js'
+import { colorsByTag, type Tints } from './tint-sets.js'
 import * as words from './words.js'
 
 function shapeHtml(shape: Shape): Html {

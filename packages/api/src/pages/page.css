@@ -331,6 +331,27 @@ dd .task-checkbox {
   }
 }
 
+/* A private link being unlocked: the sentence for an address with no link waits, and the words come only when it takes long enough to notice. */
+main:focus {
+  outline: none;
+}
+.is-unlocking main > * {
+  display: none;
+}
+.is-unlocking main::before {
+  content: attr(data-opening);
+  color: var(--ink-muted);
+  animation: unlocking 1ms 400ms both;
+}
+@keyframes unlocking {
+  from {
+    visibility: hidden;
+  }
+}
+main > .get-aleph {
+  color: var(--ink-muted);
+}
+
 /* A state's sentence. */
 main > p {
   margin: 0 0 var(--space-4);

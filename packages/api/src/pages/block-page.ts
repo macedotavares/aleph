@@ -2,29 +2,25 @@
 // `readTree` answers them, or the state its address is in. Every text a stranger wrote goes
 // into the page through `html`, which escapes it.
 
-import { CODE_KIND, HANDLE_NAME, QUOTE_KIND, type HandleAnswer, type InstanceError, type PublishedBlock, type SignedBlock } from '@aleph/shared'
+import { HANDLE_NAME, type HandleAnswer, type InstanceError, type SignedBlock } from '@aleph/shared'
 import { decoded, type Pages } from '../http/adapter.js'
 import type { PageAnswer } from '../http/respond.js'
 import type { makeBlockTree } from '../services/block-tree.js'
 import { documentIn } from '../services/documents.js'
 import type { makeHandles } from '../services/handles.js'
 import type { InstanceSettings } from '../services/settings.js'
-import { assetAt, preload, stylesheet } from './assets.js'
-import { boxHtml, chipsHtml } from './glyph.js'
+import { articleHtml, authorHtml, linkTint, MOST_NODES, titleOf } from './article.js'
+import { assetAt, preload, script, stylesheet } from './assets.js'
 import { html, type Html } from './html.js'
-import { inlineHtml, outwardLink, type Link } from './inline.js'
+import { outwardLink, type Link } from './inline.js'
 import { nameOf, yearUnder } from './name.js'
-import { propertiesHtml } from './properties.js'
-import { marksOf, placeRows, rowHtml, type PlacedRow } from './row.js'
-import { makeTints, rowColors, tintsAt, type Tints } from './tints.js'
+import { placeRows, type PlacedRow } from './row.js'
+import { makeTints, type Tints } from './tint-sets.js'
+import { tintsAddress, tintsAt } from './tints.js'
 import * as words from './words.js'
 
-/** How many nodes a page shows, the most a tree gives. The rest are on the pages its links lead to. */
-const MOST_NODES = 1000
 /** The furthest row an address can ask to start from. */
 const FURTHEST = 1_000_000
-/** A page with more rows than this lets the browser skip the ones out of view. */
-const LONG = 200
 
 /** The links to other nodes that take their node's colour, and the largest node read for it: reading one costs a parse. */
 const MOST_TINTED_LINKS = 1000
@@ -48,8 +44,11 @@ const LINKED_ID = /\[\[id:([0-9A-Za-z._:-]{1,128})\]/g
 
 const pathOf = (name: string, id: string): string => `/@${name}/${encodeURIComponent(id)}`
 
+/** The same for the page a private link may be for: its one script runs, and asks this instance alone. */
+const UNLOCK_POLICY = `${POLICY}; script-src 'self'; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'`
+
 /** A whole document. Every page but a found node's asks search engines to leave it out. */
-function documentOf(title: string, head: Html | '', body: Html): string {
+function documentOf(title: string, head: Html | '', body: Html, about: Html | '' = ''): string {
   return String(
     html`<!doctype html>
       <html lang="en">
@@ -61,7 +60,7 @@ function documentOf(title: string, head: Html | '', body: Html): string {
           ${preload.map((face) => html`<link rel="preload" as="font" type="font/woff2" crossorigin href="${face}" />`)} ${head}
         </head>
         <body>
-          <main>${body}</main>
+          <main${about}>${body}</main>
         </body>
       </html> `,
   )
@@ -77,6 +76,22 @@ function state(status: number, sentence: string, after: Html | '' = '', headers:
       ${after}`,
   )
   return { status, headers: { 'content-security-policy': POLICY, ...headers }, body }
+}
+
+/**
+ * A state of an address that somebody's private link may have, since the instance never learns whether it came with
+ * one: what stands after an address's `#` stays in the browser. The script reads it there (`unlock/`), and with no
+ * link's part in it the sentence stands. `about` says whose the address is, and is the same whether the node exists or not.
+ */
+function unlockable({ status, sentence }: { status: number; sentence: string }, author: HandleAnswer, id: string, domain: string): PageAnswer {
+  const name = author.profile?.profile.name
+  const about = html` data-person="${author.author}" data-node="${id}" data-handle="${words.handleOf(author.current, domain)}" data-domain="${domain}"
+  data-opening="${words.OPENING}"${name === undefined ? '' : html` data-name="${name}"`}`
+  const head = html`<meta name="robots" content="noindex" />
+    <script src="${script}"></script>`
+  const body = html`<p>${sentence}</p>
+    <noscript><p>${words.NEEDS_SCRIPT}</p></noscript>`
+  return { status, headers: { 'content-security-policy': UNLOCK_POLICY }, body: documentOf(sentence, head, body, about) }
 }
 
 const noNode = (): PageAnswer => state(404, words.NO_NODE)
@@ -108,34 +123,7 @@ function linkedIds(blocks: readonly SignedBlock[]): string[] {
   return [...ids]
 }
 
-/** The node itself, over its rows: the title in the element of its kind, its note, its tags and its Properties. */
-function headHtml(block: PublishedBlock, link: Link, tints: Tints): Html {
-  const { icon, task, note, tags = [], properties = [] } = block
-  const header = block.code_header === undefined ? '' : html` data-header="${block.code_header}"`
-  const title =
-    block.kind === CODE_KIND
-      ? html`<pre class="hoist-title" data-code${header}>${block.content}</pre>`
-      : block.kind === QUOTE_KIND
-        ? html`<blockquote class="hoist-title">${inlineHtml(block.content, link)}</blockquote>`
-        : html`<h1 class="hoist-title">${nameOf(block) ?? inlineHtml(block.content, link)}</h1>`
-  const box = task === undefined ? '' : boxHtml(task === 'done')
-  const sign = icon === undefined ? '' : html`<span class="title-icon-static"><span class="node-icon node-icon--title">${icon}</span></span>`
-  return html`<div class="hoist-title-morph${marksOf(block)}">${box}${sign}${title}</div>
-    ${note === undefined ? '' : html`<p class="block-note block-note--title">${note}</p>`}
-    ${tags.length === 0 ? '' : html`<div class="hoist-title-tags">${chipsHtml(block, tints)}</div>`} ${propertiesHtml(properties, link)}`
-}
-
-const titleOf = (content: string, fallback: string): string => {
-  const text = words.cutText(content)
-  return text.trim() === '' ? fallback : text
-}
-
-/** The author's name, kept apart from the handle it stands beside whatever its script, and the handle. */
-function authorOf({ current, profile }: HandleAnswer, domain: string): Html | string {
-  const handle = words.handleOf(current, domain)
-  const name = profile?.profile.name
-  return name === undefined ? handle : html`<bdi>${name}</bdi> (${handle})`
-}
+const authorOf = ({ current, profile }: HandleAnswer, domain: string): Html | string => authorHtml(profile?.profile.name, words.handleOf(current, domain))
 
 interface Found {
   node: SignedBlock
@@ -156,13 +144,6 @@ const firstLeft = (...places: Array<number | null>): number | null => {
   return left.length === 0 ? null : Math.min(...left)
 }
 
-/** The links between the pages of a node with more rows than one holds. */
-function pagesHtml(path: string, from: number, next: number | null): Html | '' {
-  if (from === 0 && next === null) return ''
-  const link = (to: string, says: string) => html`<a class="inline-link" href="${to}">${says}</a>`
-  return html`<p class="rows-pages">${next === null ? '' : link(`${path}?from=${next}`, words.NEXT_ROWS)} ${from === 0 ? '' : link(path, words.FIRST_ROWS)}</p>`
-}
-
 /** What a chat app or a search engine shows of a link to the page. It names no picture, since a page has none. */
 function previewHtml(title: string, domain: string, description: string): Html {
   const described = html`<meta name="description" content="${description}" /><meta property="og:description" content="${description}" />`
@@ -179,10 +160,8 @@ function linksOf(published: ReadonlyMap<string, Uint8Array>, name: string, tints
     const document = published.get(id)
     if (document === undefined) return null
     const read = met.size < MOST_TINTED_LINKS && document.byteLength <= MOST_LINKED_BYTES
-    // The neutral colour lends a link none, as in the app (D52 of docs/design-system.md).
-    const colors = read ? rowColors((documentIn(document) as SignedBlock).block).filter((color) => color !== 'neutral') : []
-    const tint = tints.of(colors)
-    return { path: pathOf(name, id), tint: tint === '' ? '' : ` tag-tinted${tint}` }
+    const tint = read ? linkTint((documentIn(document) as SignedBlock).block, tints) : ''
+    return { path: pathOf(name, id), tint }
   }
   return (id) => {
     const known = met.get(id)
@@ -202,37 +181,31 @@ function foundPage({ services, domain }: Context, found: Found): PageAnswer {
   const json = `/v1/blocks/${author.author}/${encodeURIComponent(node.block.id)}`
   const path = pathOf(author.current, node.block.id)
   const more = ({ block, left }: PlacedRow) => (left.some((id) => published.has(id)) ? pathOf(author.current, block.id) : null)
-  const year = yearUnder(node.block)
-  const first = placed.rows[0]?.block
-  const rows = placed.rows.map((row) => rowHtml(row, { repeated: placed.repeated, link, tints, more }, year))
-  const body = html`<article>
-      ${headHtml(node.block, link, tints)}
-      ${rows.length === 0
-        ? ''
-        : html`<ul class="outline${placed.drawn > LONG ? ' is-long' : ''}">
-            ${rows}
-          </ul>`}
-      ${pagesHtml(path, from, firstLeft(found.next, placed.next))}
-    </article>
+  const next = firstLeft(found.next, placed.next)
+  const around = { next: next === null ? null : `${path}?from=${next}`, first: from === 0 ? null : path }
+  const body = html`${articleHtml(node.block, placed, { repeated: placed.repeated, link, tints, more }, around)}
     <footer>
       <p>${words.publishedBy(authorOf(author, domain), node.block.published_at)}</p>
       <p><a rel="alternate" type="application/json" href="${json}">${words.AS_JSON}</a></p>
     </footer>`
-  const title = titleOf(nameOf(node.block) ?? node.block.content, words.handleOf(author.current, domain))
+  const first = placed.rows[0]?.block
+  const title = titleOf(node.block, words.handleOf(author.current, domain))
   // Every colour is known by now, since the rows are drawn.
-  const sheet = tints.address()
+  const sheet = tintsAddress(tints)
   const head = html`${sheet === null ? '' : html`<link rel="stylesheet" href="${sheet}" />`}<link rel="alternate" type="application/json" href="${json}" />
     ${from === 0 ? '' : html`<link rel="canonical" href="${path}" />`}
-    ${previewHtml(title, domain, words.preview(node.block.note, first === undefined ? undefined : (nameOf(first, year) ?? first.content)))}`
+    ${previewHtml(title, domain, words.preview(node.block.note, first === undefined ? undefined : (nameOf(first, yearUnder(node.block)) ?? first.content)))}`
   const headers = { 'content-security-policy': POLICY, link: `<${json}>; rel="alternate"; type="application/json"` }
   return { status: 200, headers, body: documentOf(title, head, body) }
 }
 
-/** The tree's refusal as the state of the node's address. */
-function refused(error: Omit<InstanceError, 'message'>, domain: string): PageAnswer {
+/** The tree's refusal as the state of the node's address. One that holds no published node may be a private link's. */
+function refused(error: Omit<InstanceError, 'message'>, author: HandleAnswer, id: string, domain: string): PageAnswer {
   if (error.code === 'taken-down' && error.takedown !== undefined) return state(403, words.takenDown(domain, error.takedown.taken_down_at))
-  if (error.code === 'unpublished' && error.tombstone !== undefined) return state(410, words.unpublished(error.tombstone.tombstone.unpublished_at))
-  return error.code === 'withheld' ? state(409, words.WITHHELD) : noNode()
+  if (error.code === 'withheld') return state(409, words.WITHHELD)
+  const gone = error.code === 'unpublished' ? error.tombstone : undefined
+  const says = gone === undefined ? { status: 404, sentence: words.NO_NODE } : { status: 410, sentence: words.unpublished(gone.tombstone.unpublished_at) }
+  return unlockable(says, author, id, domain)
 }
 
 /** Where an address asks its page to start: a whole number of rows to pass over, and 0 for anything else. */
@@ -250,7 +223,7 @@ function page(context: Context, name: string, id: string, from: number): PageAns
   if (!author.ok) return author.error.code === 'released' ? left(name, domain, author.error) : state(404, words.noName(name, domain))
   if (author.value.current !== name) return moved(name, author.value.current, id, domain)
   const found = services.tree.tree(author.value.author, id, MOST_NODES, from)
-  if (!found.ok) return refused(found.error, domain)
+  if (!found.ok) return refused(found.error, author.value, id, domain)
   const blocks = found.value.documents.map((document) => documentIn(document) as SignedBlock)
   const [node] = blocks
   return node === undefined ? noNode() : foundPage(context, { node, blocks, next: found.value.next, from, author: author.value })

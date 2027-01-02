@@ -12,7 +12,7 @@ import { html, type Html } from './html.js'
 import { inlineHtml, type Link } from './inline.js'
 import { nameOf, yearUnder, type Year } from './name.js'
 import { propertiesHtml } from './properties.js'
-import { rowColors, type Tints } from './tints.js'
+import { rowColors, type Tints } from './tint-sets.js'
 import * as words from './words.js'
 
 /** A row at one of its places, with the rows drawn under it there. */
@@ -52,7 +52,7 @@ function countOf(block: PublishedBlock, byId: ReadonlyMap<string, PublishedBlock
 }
 
 /** The rows under the first of `blocks` after its first `from`, each at every place that lists it and never inside itself, `most` in all. */
-export function placeRows(blocks: readonly SignedBlock[], { most, from }: { most: number; from: number }): Placed {
+export function placeRows(blocks: ReadonlyArray<Pick<SignedBlock, 'block'>>, { most, from }: { most: number; from: number }): Placed {
   const byId = new Map(blocks.map(({ block }) => [block.id, block]))
   /** The rows each node is drawn under: a node stands at two places when two rows list it, and what is under it is where it was. */
   const holders = new Map<string, Set<string>>()

@@ -1,11 +1,11 @@
-// The files a page loads, by their addresses: the stylesheet and the faces.
+// The files a page loads, by their addresses: the stylesheet, the faces and the script.
 
 import type { PageAnswer } from '../http/respond.js'
 import { buildAssets } from './assets-build.js'
 
 const built = await buildAssets()
 
-export const { stylesheet, preload } = built
+export const { stylesheet, script, preload } = built
 
 /** A name with a fingerprint in it never means other bytes, so a browser may keep the file. */
 export const KEPT = 'public, max-age=31536000, immutable'

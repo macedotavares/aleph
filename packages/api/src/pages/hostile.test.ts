@@ -27,11 +27,11 @@ const HOSTILE = [
 const PLAIN = 'x'
 
 const ELEMENTS =
-  'html head meta title link body main h1 dl dt dd ul li p a bdi strong em u s mark code pre blockquote footer span article details summary div svg path circle rect'.split(
+  'html head meta title link body main h1 dl dt dd ul li p a bdi strong em u s mark code pre blockquote footer span article details summary div svg path circle rect script noscript'.split(
     ' ',
   )
 const ATTRIBUTES =
-  'lang charset name content rel href type class data-header aria-label role aria-hidden open data-code viewBox width height d fill stroke stroke-linecap transform cx cy r x y rx as crossorigin property'.split(
+  'lang charset name content rel href type class data-header aria-label role aria-hidden open data-code viewBox width height d fill stroke stroke-linecap transform cx cy r x y rx as crossorigin property src data-person data-node data-handle data-domain data-opening data-name'.split(
     ' ',
   )
 

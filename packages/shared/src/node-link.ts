@@ -2,6 +2,9 @@
 //
 //   https://<instance>/@<handle>/<the node's id>#<part>
 //
+// The page that opens it writes where in the node its reader is after the part: `/<a node's id>`, and `/<a row's place>`
+// after that. Whoever opens the link takes the part alone.
+//
 // The part never leaves the browser or the Aleph that opens it. It is 49 bytes as base64url: the version, the link's
 // secret, and the first 16 bytes of the SHA-256 of the node's public key, by which whoever opens it knows the node's
 // own room from one that an instance made up. Kept free of Node, because the page that unlocks a link reads it too.
@@ -36,3 +39,33 @@ export function parseLinkPart(text: string): LinkPart | null {
   if (bytes.length !== PART_BYTES || bytes[0] !== VERSION) return null
   return { secret: bytes.slice(1, 1 + LINK_SECRET_BYTES), fingerprint: bytes.slice(1 + LINK_SECRET_BYTES) }
 }
+
+/** What stands after a link's `#`. */
+export interface LinkFragment {
+  part: LinkPart
+  /** The part as it is written. */
+  text: string
+  /** The node under the shared one that the page shows, or null for the shared one. */
+  node: string | null
+  /** The first of its rows that the page shows. */
+  from: number
+}
+
+const PLACE = /^([^/]{1,384})(?:\/(\d{1,7}))?$/
+
+/** What `fragment`, the text after an address's `#`, says; null when it starts with no link's part. A place that doesn't read is the start. */
+export function parseLinkFragment(fragment: string): LinkFragment | null {
+  const [text = ''] = fragment.split('/', 1)
+  const part = parseLinkPart(text)
+  if (part === null) return null
+  const [, id, from] = PLACE.exec(fragment.slice(text.length + 1)) ?? []
+  try {
+    return { part, text, node: id === undefined ? null : decodeURIComponent(id), from: Number(from ?? 0) }
+  } catch {
+    // why: an escape cut in half, by someone's copy and paste, is no place, and the link still opens.
+    return { part, text, node: null, from: 0 }
+  }
+}
+
+/** The text after the `#` for a place in the node whose part is written `text`. */
+export const formatLinkFragment = (text: string, node: string, from = 0): string => `${text}/${encodeURIComponent(node)}${from === 0 ? '' : `/${from}`}`

@@ -1,0 +1,82 @@
+// The page of a private link, place by place. Every name and every row is invented.
+
+import { publishedBlock } from '@aleph/identity'
+import { parseLinkFragment } from '@aleph/shared'
+import { describe, expect, it } from 'vitest'
+import { day } from '../../test-support/instance.js'
+import { ana } from '../../test-support/parties.js'
+import { inAleph, releaseView, shelve, stateView, type About } from './view.js'
+
+const ABOUT: About = { name: 'Ana Lima', handle: '@ana@aleph.example', domain: 'aleph.example' }
+const PART = `${'A'.repeat(65)}A`.replace(/^A/, 'AQ').slice(0, 66)
+const LINK = `https://aleph.example/@ana/node#${PART}`
+
+const block = (id: string, content: string, children: string[] = [], tags: string[] = []) =>
+  publishedBlock({
+    ...{ id, author: ana.key, content, createdAt: day(1), updatedAt: day(1), publishedAt: day(12), children },
+    ...(tags.length === 0 ? {} : { tags, tagColors: tags.map((name) => ({ name, color: 'green' as const })) }),
+  })
+
+/** A node of 1,200 rows, the first of which has 5 under it and links to the last. */
+const MANY = Array.from({ length: 1200 }, (_, at) => `row-${at}`)
+const UNDER = Array.from({ length: 5 }, (_, at) => `under-${at}`)
+const shelf = shelve({
+  v: 1,
+  number: 3,
+  released_at: '2026-12-12T10:00:00Z',
+  blocks: [
+    block('node', 'Trip plan', MANY),
+    ...MANY.map((id, at) =>
+      at === 0 ? block(id, 'See [[id:row-1199][the last]] and [[id:elsewhere][a secret]]', UNDER) : block(id, `Row ${at}`, [], at === 1199 ? ['stay'] : []),
+    ),
+    ...UNDER.map((id) => block(id, id)),
+  ],
+})
+const at = (place: string) => {
+  const fragment = parseLinkFragment(`${PART}${place}`)
+  if (fragment === null) throw new Error('the link has no part')
+  const { title, body, rules } = releaseView(shelf, fragment, ABOUT, LINK)
+  const written = String(body)
+  return { title, rules, written, links: [...written.matchAll(/<a class="inline-link[^"]*" href="([^"]+)">([^<]+)/g)].map(([, to, says]) => [to, says]) }
+}
+
+describe('the page of a private link', () => {
+  it('shows the node’s first rows, and links to the rest, to its own nodes and to nothing else', () => {
+    const { title, links, written, rules } = at('')
+    expect(title).toBe('Trip plan')
+    expect(links).toEqual([
+      [`#${PART}/row-1199`, 'the last'],
+      [`#${PART}/node/995`, 'Show the next rows'],
+    ])
+    expect(written).toContain('a secret')
+    expect(written).toContain('Shared by <bdi>Ana Lima</bdi> (@ana@aleph.example) with a private link. Released on 12 December 2026.')
+    // The link takes the colour of the node it leads to, as a published page's does.
+    expect(rules).toHaveLength(1)
+    expect(written).toContain('class="inline-link tag-tinted tint-green"')
+  })
+
+  it('goes on from a row, and back to the start, whose address is the link itself', () => {
+    const { links, written } = at('/node/995')
+    expect(links).toEqual([[`#${PART}`, 'Show the first rows']])
+    expect(written).toContain('Row 995<')
+    expect(written).not.toContain('Row 994<')
+  })
+
+  it('opens a node under it, and starts again at a place that isn’t there', () => {
+    expect(at('/row-1199').title).toBe('Row 1199')
+    for (const lost of ['/elsewhere', '/elsewhere/12', '/%E0%A4%A', '/', '/node/9/9', '/row-1/x']) expect(at(lost).title, lost).toBe('Trip plan')
+  })
+
+  it('opens in Aleph with the whole link, and no place in it', () => {
+    expect(at('/row-1199').written).toContain(`href="${inAleph(LINK)}"`)
+    expect(new URL(inAleph(LINK)).searchParams.get('to')).toBe(LINK)
+  })
+
+  it('offers Aleph where Aleph can help', () => {
+    const offers = (is: 'named' | 'edit' | 'unsupported' | 'reset' | 'older' | 'refused' | 'unreachable') =>
+      String(stateView({ is }, ABOUT, LINK).body).includes('Open in Aleph')
+    expect((['named', 'edit', 'unsupported'] as const).every(offers)).toBe(true)
+    expect((['reset', 'older', 'refused', 'unreachable'] as const).some(offers)).toBe(false)
+    expect(String(stateView({ is: 'taken-down', at: '2026-12-20T10:00:00Z' }, ABOUT, LINK).body)).toContain('took it down on 20 December 2026')
+  })
+})

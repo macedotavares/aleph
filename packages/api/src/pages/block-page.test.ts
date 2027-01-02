@@ -9,6 +9,8 @@ import { day, stamp, startTestInstance } from '../test-support/instance.js'
 import { ana, anaDesktop, anaLaptop, beaLaptop, beasGrant, bookshops, removalOf } from '../test-support/parties.js'
 
 const POLICY = "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+/** The policy of a page that a private link may be for, which runs the one script. */
+const UNLOCKS = `${POLICY}; script-src 'self'; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'`
 /** The markup of a glyph, left out where a test reads what stands around it. */
 const GLYPH = /<svg .*?<\/svg>/g
 const bullet = '<span class="outline-item-toggle"><span class="outline-item-bullet"></span></span>'
@@ -365,18 +367,19 @@ describe('a published node', () => {
 
 describe('an address with no node to show', () => {
   /** A state: its status, its sentence, and the tag that keeps it out of search engines. */
-  async function expectState(path: string, status: number, sentence: string) {
+  async function expectState(path: string, status: number, sentence: string, policy = POLICY) {
     const page = await get(path)
     expect(page.status).toBe(status)
     expect(page.body).toContain(sentence)
     expect(page.body).toContain(NOINDEX)
-    expect(page.headers.get('content-security-policy')).toBe(POLICY)
+    expect(page.headers.get('content-security-policy')).toBe(policy)
+    expect(page.body.match(/<script[^>]*>/g)?.length ?? 0).toBe(policy === POLICY ? 0 : 1)
     expect(page.headers.get('cache-control')).toBe('no-store')
     return page
   }
 
   it('says there is no node, or no name', async () => {
-    await expectState('/@ana/nothing', 404, 'There’s no published node at this address.')
+    await expectState('/@ana/nothing', 404, 'There’s no published node at this address.', UNLOCKS)
     await expectState('/@cai/shelf', 404, 'Nobody on aleph.example goes by @cai.')
     // What isn't the form of a name is never said back.
     const forged = await expectState('/@Your%20account%20is%20closed/shelf', 404, 'There’s no published node at this address.')
@@ -384,10 +387,24 @@ describe('an address with no node to show', () => {
     expect((await get('/@ana')).headers.get('content-type')).toContain('application/json')
   })
 
+  it('runs its one script where a private link may be, and says only whose the address is', async () => {
+    const { body } = await get('/@ana/nothing')
+    const main = /<main[^>]*>/.exec(body)?.[0]
+    expect(main).toMatch(
+      new RegExp(
+        `^<main data-person="${ana.key}" data-node="nothing" data-handle="@ana@aleph.example" data-domain="aleph.example"\\s+data-opening="[^"]+"( data-name="[^"]+")?>$`,
+      ),
+    )
+    const script = /<script src="([^"]+)"><\/script>/.exec(body)?.[1] ?? ''
+    const answer = await fetch(`${instance.origin}${script}`)
+    expect([answer.status, answer.headers.get('content-type')]).toEqual([200, 'text/javascript; charset=utf-8'])
+    expect(answer.headers.get('cache-control')).toContain('immutable')
+  })
+
   it('says a node was unpublished, or is withheld', async () => {
     await publish(blockOf('gone', { content: 'Gone' }), blockOf('held', { content: 'Held', by: anaLaptop }))
     await instance.client.writeBlocks({ body: { unpublish: [tombstoneOf('gone', { at: day(23) })] } })
-    await expectState('/@ana/gone', 410, 'This node is no longer published. Its author unpublished it on 23 December 2026.')
+    await expectState('/@ana/gone', 410, 'This node is no longer published. Its author unpublished it on 23 December 2026.', UNLOCKS)
     await instance.client.removeDevice({ params: { person: ana.key, device: anaLaptop.key }, body: removalOf(anaLaptop, day(20)) })
     await expectState(
       '/@ana/held',

@@ -1447,8 +1447,8 @@ a limit that the operator lowered can always unpublish and leave.
 
 ## The page
 
-`GET /@{name}/{id}` answers HTML, and `GET /assets/{file}` answers the stylesheet
-and the faces the page names. Such a file's name holds a fingerprint of what is in
+`GET /@{name}/{id}` answers HTML, and `GET /assets/{file}` answers the stylesheet,
+the faces and the script the pages name. Such a file's name holds a fingerprint of what is in
 it, so its `cache-control` lets a browser keep it for a year. `HEAD` answers the same
 headers, and a `POST` or a `PUT` to either answers 404.
 
@@ -1466,8 +1466,8 @@ The page shows the block and up to 1,000 nodes of its tree, with its properties,
 each node's icon, task box, tags, one-line note and code header where the block
 has them, and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
 2026." The name comes from the card when the instance holds one it can serve, and
-the handle is always shown, because a page is where a stranger arrives. The page
-runs no script and loads nothing but its stylesheets and its faces. Its `link`
+the handle is always shown, because a page is where a stranger arrives. A page that
+shows a published block runs no script and loads nothing but its stylesheets and its faces. Its `link`
 header and a `<link rel="alternate">` name the block's JSON.
 
 | State                                     | Status | What the page says                                                                    |
@@ -1485,6 +1485,18 @@ Every state but the first asks search engines to leave the page out. A successfu
 page may be cached and has to be checked again each time, and no other answer is
 kept. Every answer carries `access-control-allow-origin: *`, so a page on another
 site can read it, and an `OPTIONS` request answers 204.
+
+**An address that may be a private link's.** The instance can't know that someone came by a
+private link, because what follows the `#` stays in the browser. So where a name holds no
+published node at the id, and where it holds an unpublished one, the page names one script
+and says whose the address is: the person's key, their handle, their name when the instance
+shows one, and the id. All of it is in the address or public, and it is the same whether a link
+exists or not. With no link after the `#` the script does nothing. With one it asks for
+[what the link opens](#the-links), opens it in the browser and draws the node as a published
+one is drawn. What it asks for depends on nothing it finds there, so it names no address of
+colours and asks for every face by name. Its policy lets it ask its own instance alone and
+write no markup from a text (`script-src 'self'; connect-src 'self';
+require-trusted-types-for 'script'; trusted-types 'none'`, over the policy of every page).
 
 A block with more rows than one page holds is read through several. `?from={n}`
 passes over the block's first `n` own rows, counted in the order of `children`, and

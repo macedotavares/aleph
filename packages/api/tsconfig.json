@@ -8,5 +8,6 @@
     "declaration": false,
     "declarationMap": false
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/pages/unlock/dom.ts", "src/pages/unlock/index.ts"]
 }

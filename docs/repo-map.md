@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1386, most imported first.
+Showing 50 of 1389, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 113 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 110 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
@@ -52,15 +52,15 @@ Showing 50 of 1386, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 21 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 20 files
+- `PublishedBlock` (interface) packages/shared/src/types/published.ts, 19 files
 - `RoomControl` (type) packages/shared/src/types/shared-node.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
+- `LinkAnswer` (type) packages/shared/src/types/shared-node.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
-- `PublishedBlock` (interface) packages/shared/src/types/published.ts, 18 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
 - `TakenOut` (interface) packages/shared/src/types/outline-edit.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
-- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 17 files
 
 ## packages/look
 
@@ -124,16 +124,16 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 240, most imported first.
+Showing 25 of 250, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 22 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 14 files
 - `signAs` (function) packages/identity/src/statements.ts, 14 files
+- `isPublicKey` (function) packages/identity/src/signing-bytes.ts, 13 files
 - `digestOf` (function) packages/identity/src/shapes.ts, 12 files
-- `isPublicKey` (function) packages/identity/src/shapes.ts, 12 files
-- `signingBytes` (function) packages/identity/src/shapes.ts, 10 files
+- `signingBytes` (function) packages/identity/src/signing-bytes.ts, 12 files
+- `isRecord` (function) packages/identity/src/signing-bytes.ts, 11 files
 - `checkSignedProfile` (function) packages/identity/src/profile.ts, 9 files
-- `isRecord` (function) packages/identity/src/shapes.ts, 9 files
 - `sealWith` (function) packages/identity/src/box.ts, 8 files
 - `checkSigned` (function) packages/identity/src/statements.ts, 7 files
 - `keys` (const) packages/identity/src/vector-parties.ts, 7 files
@@ -154,23 +154,23 @@ Showing 25 of 240, most imported first.
 
 ## packages/api
 
-Showing 15 of 110, most imported first.
+Showing 15 of 147, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 12 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 11 files
 - `Store` (type) packages/api/src/db/store.ts, 10 files
+- `Html` (class) packages/api/src/pages/html.ts, 9 files
+- `html` (function) packages/api/src/pages/html.ts, 8 files
 - `refuse` (const) packages/api/src/services/result.ts, 8 files
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 7 files
 - `Services` (interface) packages/api/src/routers/types.ts, 7 files
-- `Html` (class) packages/api/src/pages/html.ts, 6 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 6 files
 - `Signers` (type) packages/api/src/services/signers.ts, 6 files
-- `html` (function) packages/api/src/pages/html.ts, 6 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 5 files
+- `Link` (type) packages/api/src/pages/inline.ts, 5 files
+- `Tints` (interface) packages/api/src/pages/tint-sets.ts, 5 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 5 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 5 files
-- `storable` (function) packages/api/src/services/documents.ts, 5 files
-- `PageAnswer` (interface) packages/api/src/http/respond.ts, 4 files
 
 ## packages/relay
 

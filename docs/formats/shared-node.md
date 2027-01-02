@@ -342,6 +342,11 @@ Whoever opens a link refuses every document of a room whose key doesn't match th
 bytes, before reading anything else in it. Each part reads in one way alone: a text that
 decodes to these bytes and isn't what they encode to is refused.
 
+The page that opens a link writes where in the node its reader is after the part: a slash and
+the id of a node under the shared one, percent-encoded, and after another slash the place of the
+first of its rows that the page shows, from 0. Whoever opens a link from such an address takes
+the 66 characters alone, and a place that doesn't read is the start.
+
 **The secret** is HKDF-SHA256 of the node's 32-byte seed, with the room's 32 bytes as salt, the
 UTF-8 of `aleph-link-v1` followed by the link's number in four bytes, big-endian, as info, and a
 length of 32 bytes. Links are numbered from 1, and a reset takes the next number. So every

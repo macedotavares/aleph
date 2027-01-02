@@ -1,7 +1,8 @@
 // The sheet of a page's tag colours, and what it makes of a block whose colours nobody judged.
 
 import { describe, expect, it } from 'vitest'
-import { colorsByTag, makeTints, rowColors, tintsAt } from './tints.js'
+import { colorsByTag, makeTints, rowColors } from './tint-sets.js'
+import { tintsAddress, tintsAt } from './tints.js'
 
 const START = /^\/assets\/tints-[0-9a-f]{8}\//
 /** A block whose `tag_colors` hold anything, as an instance from before the format named them stored it. */
@@ -9,13 +10,13 @@ const blockWith = (colors: unknown, tags = ['ferry', 'script']) => ({ tags, tag_
 const sheetOf = (...sets: string[][]): string => {
   const tints = makeTints()
   for (const set of sets) tints.of(set)
-  return String(tintsAt(tints.address() ?? '')?.body)
+  return String(tintsAt(tintsAddress(tints) ?? '')?.body)
 }
 /** The address of a sheet whose colours are `keys`, as they stand. */
 const addressOf = (keys: string): string => {
   const tints = makeTints()
   tints.of(['green'])
-  return (tints.address() ?? '').replace('green', keys)
+  return (tintsAddress(tints) ?? '').replace('green', keys)
 }
 
 describe('the colours of a row', () => {
@@ -53,7 +54,7 @@ describe('a page’s sheet of colours', () => {
   it('has no address when nothing on the page has a colour', () => {
     const tints = makeTints()
     expect(tints.of([])).toBe('')
-    expect(tints.address()).toBeNull()
+    expect(tintsAddress(tints)).toBeNull()
   })
 
   it('names its colours in its address, sorted and each set once', () => {
@@ -64,9 +65,9 @@ describe('a page’s sheet of colours', () => {
       ' tint-green-3a7bd5',
       ' tint-green',
     ])
-    expect(tints.address()).toMatch(START)
-    expect(tints.address()?.replace(START, '')).toBe('3a7bd5,green,green-3a7bd5.css')
-    expect(tintsAt(tints.address() ?? '')).toMatchObject({
+    expect(tintsAddress(tints)).toMatch(START)
+    expect(tintsAddress(tints)?.replace(START, '')).toBe('3a7bd5,green,green-3a7bd5.css')
+    expect(tintsAt(tintsAddress(tints) ?? '')).toMatchObject({
       status: 200,
       headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' },
     })
@@ -93,7 +94,7 @@ describe('a page’s sheet of colours', () => {
     expect(names.every((name) => name.split('-').length === 9)).toBe(true)
     expect(tints.of(['green'])).toBe('')
     expect(tints.of(sets[0] ?? [])).toBe(names[0])
-    const answer = tintsAt(tints.address() ?? '')
+    const answer = tintsAt(tintsAddress(tints) ?? '')
     expect(String(answer?.body).match(/\.tint-/g)).toHaveLength(64)
   })
 

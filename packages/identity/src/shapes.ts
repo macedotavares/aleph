@@ -11,12 +11,11 @@ import {
   NODE_AUDIENCE_PURPOSE,
   OWNER_WRAP_PURPOSE,
   ROOM_OPEN_PURPOSE,
-  SIGNING_PREFIX,
   type DigestHex,
   type PublicKeyHex,
 } from '@aleph/shared'
-import { canonicalJson } from './canonical-json.js'
 import { verifyBytes } from './keys.js'
+import { isRecord, signingBytes } from './signing-bytes.js'
 
 // What every document of the format shares: the bytes a signature covers, the digest, the
 // time stamps, and the shape checks a reader runs on a document that arrived from a file
@@ -62,22 +61,6 @@ export const PURPOSES = {
  */
 export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
 
-const PUBLIC_HEX = /^[0-9a-f]{64}$/
-
-/**
- * The bytes a signature or an HMAC of this format covers: the UTF-8 of `aleph-sig-v1`, a
- * newline, the purpose, a newline and the RFC 8785 canonical JSON of the body. The purpose
- * line keeps a signature made for one kind of document from passing as another. Throws when
- * the purpose is not a string of one line (a list or an object would print as one, and a
- * newline would move the body), and when the body has no canonical form (a lone surrogate,
- * a number that is not finite).
- */
-export function signingBytes(purpose: string, body: unknown): Uint8Array {
-  const line: unknown = purpose
-  if (typeof line !== 'string' || line.includes('\n')) throw new Error('A purpose is a string of one line.')
-  return new TextEncoder().encode(`${SIGNING_PREFIX}\n${line}\n${canonicalJson(body)}`)
-}
-
 /** Whether a signature of `body` for `purpose` verifies under `key`. Never throws. */
 export function verifiesUnder(key: PublicKeyHex, purpose: string, body: unknown, sig: unknown): boolean {
   if (typeof sig !== 'string') return false
@@ -97,27 +80,13 @@ export function digestOf(data: string | Uint8Array): DigestHex {
 // The time stamp's rule has its one home in `@aleph/shared`, which the published format's
 // shape check reads too; the package's own documents take it from here.
 export { stampOf, timeOf } from '@aleph/shared'
-
-/** Whether a value is an ed25519 public key as the format writes one: 64 lowercase hex characters. */
-export function isPublicKey(value: unknown): value is PublicKeyHex {
-  return typeof value === 'string' && PUBLIC_HEX.test(value)
-}
-
-/** Whether a value is a JSON object (not null, not an array). */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+export { bodyOf, isPublicKey, isRecord, signingBytes } from './signing-bytes.js'
 
 /** Whether a value is a plain object, as JSON makes one: a record whose prototype is `Object`'s or none. */
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (!isRecord(value)) return false
   const proto = Object.getPrototypeOf(value) as unknown
   return proto === Object.prototype || proto === null
-}
-
-/** A copy of a document without the fields named, which is the body a signature or HMAC covers. */
-export function bodyOf(document: object, ...left: string[]): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(document).filter(([name]) => !left.includes(name)))
 }
 
 /** A Loro peer id: a 64-bit number, in decimal. */

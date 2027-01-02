@@ -37,6 +37,15 @@
     ]
   },
   {
+    "folder": "packages/api/src/pages/unlock",
+    "forbids": [
+      "packages/api/src/db",
+      "packages/api/src/routers",
+      "packages/api/src/services",
+      "packages/desktop"
+    ]
+  },
+  {
     "folder": "packages/api/src/routers",
     "forbids": [
       "packages/api/src/db"
@@ -282,6 +291,14 @@
   },
   {
     "folder": "packages/identity/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/org"
+    ]
+  },
+  {
+    "folder": "packages/identity/src/browser",
     "forbids": [
       "packages/api",
       "packages/desktop",

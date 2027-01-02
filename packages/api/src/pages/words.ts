@@ -43,6 +43,37 @@ export const gone = (name: string, domain: string): string => `@${name} is no lo
 
 export const movedTo = (place: string | Html): Html => html`They’ve moved to ${place}.`
 
+// The page of a private link. `who` is the handle of whoever shares the node.
+
+export const OPENING = 'Opening the node…'
+
+/** The page with scripts turned off, which can't know whether its address is a private link's. */
+export const NEEDS_SCRIPT = 'If you came here by a private link, turn on JavaScript to read the node, or open the link in Aleph.'
+
+/** Also said where the node is gone: the instance doesn't tell the two apart. */
+export const forNamed = (who: string): string =>
+  `This link leads to a node from ${who} that only the people they chose can open. If you’re one of them, open it in Aleph.`
+
+export const toEdit = (who: string): string => `${who} shares this node with anyone who has the link, to read and to edit. Open it in Aleph.`
+
+export const wasReset = (who: string): string => `This link no longer opens the node. ${who} made a new one, so ask them for it.`
+
+export const CANT_UNLOCK = 'This browser can’t unlock a private link. Update it, or open the link in Aleph.'
+
+export const olderCopy = (domain: string): string =>
+  `${domain} sent an older copy of this node than the one this browser has opened before, so it isn’t shown. Try again later.`
+
+export const failedChecks = (domain: string, who: string): string =>
+  `What ${domain} sent for this link isn’t what ${who} signed, so it isn’t shown. Let them know, and try again later.`
+
+export const noAnswer = (domain: string): string => `${domain} didn’t answer. Check your connection, then reload the page.`
+
+export const sharedBy = (who: string | Html, releasedAt: string): Html => html`Shared by ${who} with a private link. Released on ${dayOf(releasedAt)}.`
+
+export const OPEN_IN_ALEPH = 'Open in Aleph'
+
+export const getAleph = (place: string | Html): Html => html`Don’t have Aleph? Get it at ${place}.`
+
 export const PROPERTIES = 'Properties'
 export const DONE = 'Done'
 export const NOT_DONE = 'Not done'

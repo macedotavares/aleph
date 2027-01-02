@@ -7,17 +7,9 @@
 import { randomBytes } from 'node:crypto'
 import { promisify } from 'node:util'
 import { gunzip, gzip } from 'node:zlib'
-import {
-  LINK_RELEASE_TEXT_BYTES,
-  linkReleaseProblems,
-  type DigestHex,
-  type LinkAnswer,
-  type LinkRelease,
-  type LinkReleaseCheck,
-  type PublishedBlock,
-  type RoomOpen,
-} from '@aleph/shared'
+import { LINK_RELEASE_TEXT_BYTES, type DigestHex, type LinkAnswer, type LinkRelease, type LinkReleaseCheck, type RoomOpen } from '@aleph/shared'
 import { BOX_KEY_BYTES, NONCE_BYTES, openWith, sealWith } from './box.js'
+import { releaseIn } from './link-release-value.js'
 import { openLinkBox } from './node-link.js'
 import { digestOf } from './shapes.js'
 
@@ -67,20 +59,6 @@ async function valueIn(packed: Uint8Array): Promise<unknown> {
   }
 }
 
-/** Whether `blocks` are the node `open` names and what is under it: the node first, each block its owner's, none twice, and each reached from the node by the rows the blocks name, none of which is missing. */
-function areOf(open: RoomOpen, blocks: readonly PublishedBlock[]): boolean {
-  const byId = new Map(blocks.map((block) => [block.id, block]))
-  if (blocks[0]?.id !== open.node || byId.size !== blocks.length || blocks.some(({ author }) => author !== open.subject)) return false
-  const reached = new Set([open.node])
-  // A set walked while it grows gives each id added to it its turn.
-  for (const id of reached) {
-    const block = byId.get(id)
-    if (block === undefined) return false
-    for (const child of block.children ?? []) reached.add(child)
-  }
-  return reached.size === blocks.length
-}
-
 /**
  * The release `answer` opens for whoever has the link, read from `sealed`. `open` is the room's open, and both it and
  * the answer have passed `checkControl` for the link's own room. The checks run in this order, and the first that fails
@@ -92,9 +70,5 @@ export async function openLinkRelease(input: { open: RoomOpen; answer: ReleaseAn
   const { open, answer, sealed, under } = input
   const packed = unsealLinkRelease(answer, sealed, under)
   if (typeof packed === 'string') return { ok: false, reason: packed }
-  const value = await valueIn(packed)
-  if (linkReleaseProblems(value).length > 0) return { ok: false, reason: 'malformed' }
-  const release = value as LinkRelease
-  if (release.number !== answer.release) return { ok: false, reason: 'wrong-number' }
-  return areOf(open, release.blocks) ? { ok: true, release } : { ok: false, reason: 'wrong-node' }
+  return releaseIn(await valueIn(packed), open, answer)
 }

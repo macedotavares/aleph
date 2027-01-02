@@ -9,9 +9,9 @@
   },
   "scripts": {
     "dev": "tsx src/index.ts",
-    "build": "tsc --noEmit",
+    "build": "tsc --noEmit && tsc --noEmit -p src/pages/unlock",
     "bundle": "node scripts/bundle.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/pages/unlock",
     "start": "node dist/instance.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
