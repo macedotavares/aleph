@@ -2,26 +2,29 @@
 // (docs/plans/network-2-links.md, section 8, What it costs): made for a node of
 // 41 rows and for one of 5,000, the most Aleph keeps, for a node that names as
 // many tags, values and places as the limits take, and what the calls about the
-// reader's own rows pay to be told from the calls about it. The headings are
-// read in pieces, so their number is the longest piece; the load runs whole.
+// reader's own rows pay to be told from the calls about it. The index is made on
+// a thread of its own, so the number held is how long the app was: handing the
+// blocks over, and opening the index that comes back.
 //
 // On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf index-read-perf), on
 // the Mac, never while EA15's measuring lock is held. Each number is logged.
 // Every name and text is invented.
 
 import { loadavg } from 'node:os'
+import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { NODE_BLOCKS_MOST, namesRemoteId, type SignedBlock } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { at, copyOf, signed } from '../../../test-support/remote-node.js'
 import { getChildren } from '../services/child-rows.js'
-import { nodeHeadings, nodeIndex } from './node-index.js'
+import { startIndexThread, type IndexBuilds } from './index-builds.js'
+import { openIndex } from './node-index.js'
 
 const round = (ms: number): number => Math.round(ms * 100) / 100
 const log = (line: string): void => {
   console.log(`MEASURED ${line}, load ${round(loadavg()[0] ?? 0)}`)
 }
-/** A piece is stopped at 20 ms, and its last step and a collection of memory come on top. */
+/** Handing over 5,000 blocks and opening their index, in two turns. */
 const UNIT_LINE_MS = 60
 const TEXT = 'a lantern by the orchard wall, with a second clause to give it an ordinary length'
 
@@ -60,6 +63,8 @@ function hostile(): SignedBlock[] {
   )
 }
 
+let thread: IndexBuilds
+
 async function measure(what: string, blocks: SignedBlock[]): Promise<number> {
   const watch = { on: true, last: performance.now(), longest: 0 }
   const turn = (): void => {
@@ -70,32 +75,33 @@ async function measure(what: string, blocks: SignedBlock[]): Promise<number> {
   }
   setImmediate(turn)
   const start = performance.now()
-  const read = await nodeHeadings(copyOf(blocks))
-  const headings = performance.now() - start
-  watch.on = false
-  const before = process.memoryUsage()
-  const loading = performance.now()
-  const ctx = nodeIndex(read.headings)
-  const load = performance.now() - loading
-  const after = process.memoryUsage()
-  const bytes = (ctx.db.pragma('page_count', { simple: true }) as number) * (ctx.db.pragma('page_size', { simple: true }) as number)
+  const built = await thread.build(copyOf(blocks))
+  const all = performance.now() - start
   const opening = performance.now()
+  const ctx = openIndex(built)
+  const open = performance.now() - opening
+  await new Promise((resolve) => setImmediate(resolve))
+  watch.on = false
+  const reading = performance.now()
   const first = getChildren(ctx, at('walks')).length
   log(
-    `${what} (${read.headings.length} headings): read in ${round(headings)} ms, its longest piece ${round(watch.longest)} ms; loaded whole in ${round(load)} ms; ` +
-      `${round(bytes / 1e6)} MB of index, ${round((after.rss - before.rss) / 1e6)} MB more in the process; its ${first} first rows in ${round(performance.now() - opening)} ms`,
+    `${what} (${built.reads.size} headings): ready in ${round(all)} ms, opened in ${round(open)} ms, the app held for ${round(watch.longest)} ms at most; ` +
+      `${round(built.image.length / 1e6)} MB of index; its ${first} first rows in ${round(performance.now() - reading)} ms`,
   )
   ctx.db.close()
   return watch.longest
 }
 
 describe.skipIf(!process.env['ALEPH_PERF'])('the index of another person’s node (pnpm test:perf index-read-perf)', () => {
-  it('is made in pieces but for its load', async () => {
+  it('holds the app only to hand over its blocks and to open', async () => {
+    process.env['ALEPH_TSX_WORKER_ENTRY'] = resolve(import.meta.dirname, 'index-worker.ts')
+    thread = startIndexThread(resolve(import.meta.dirname, '../../../test-support/tsx-worker.mjs'))
     await measure('the first index of a run, 41 rows', ordinary(41))
     await measure('41 rows', ordinary(41))
     await measure('1,000 rows', ordinary(1_000))
     expect(await measure('5,000 rows', ordinary(NODE_BLOCKS_MOST))).toBeLessThan(UNIT_LINE_MS)
     await measure('the most the limits take', hostile())
+    thread.stop()
   }, 120_000)
 
   it('costs a call about the reader’s own rows a look at its arguments', () => {

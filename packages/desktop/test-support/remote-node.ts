@@ -3,7 +3,7 @@
 // (electron/main/remote/node-index.ts). Every name and text is invented.
 
 import { remoteRowId, type PublishedBlock, type RemoteReference, type SignedBlock } from '@aleph/shared'
-import { nodeHeadings, nodeIndex, type NodeCopy } from '../electron/main/remote/node-index.js'
+import { buildIndex, openIndex, type NodeCopy } from '../electron/main/remote/node-index.js'
 import type { Ctx } from '../electron/main/services/context.js'
 
 export const ANA = 'a'.repeat(64)
@@ -25,7 +25,7 @@ export function copyOf(blocks: readonly SignedBlock[], rest: Partial<NodeCopy> =
 
 /** The index of a node of `blocks`. */
 export async function indexOf(blocks: readonly SignedBlock[], rest: Partial<NodeCopy> = {}): Promise<Ctx> {
-  return nodeIndex((await nodeHeadings(copyOf(blocks, rest))).headings)
+  return openIndex(await buildIndex(copyOf(blocks, rest)))
 }
 
 /** Ana's node: two rows, a row under one of them, a tag, and a property of each of three types. */

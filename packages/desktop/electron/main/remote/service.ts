@@ -37,6 +37,7 @@ import { lineEnded } from '../published/units.js'
 import type { Ctx } from '../services/context.js'
 import type { ClientOf } from './client.js'
 import type { Own } from './own.js'
+import { indexesHere, type IndexBuilds } from './index-builds.js'
 import { NodeIndexes, type Ask, type NodeChange } from './indexes.js'
 import { showsCopy, type ListEnd } from './kept-node.js'
 import { contentOf, headOf, readHead, readUnder, underOf, type Reader, type UnderRead } from './read.js'
@@ -65,6 +66,8 @@ export interface RemoteOptions {
   changed: (reference: RemoteReference) => void
   /** Hears the ids that read differently in the index of a newer copy. */
   rowsChanged: (change: NodeChange) => void
+  /** Makes the indexes of nodes; on this process with none given, as in the tests. */
+  builds?: IndexBuilds
 }
 
 export interface RemoteService {
@@ -194,6 +197,7 @@ class RemoteReading implements RemoteService {
   /** The reader's answers for instances that the settings may still be waiting to write. */
   private readonly said = new Map<string, boolean>()
   private readonly reader: Reader
+  private readonly builds: IndexBuilds
   private readonly indexes = new NodeIndexes({
     db: () => this.opened(),
     allowed: (domain) => this.mayRead(domain),
@@ -203,6 +207,7 @@ class RemoteReading implements RemoteService {
       const last = this.listEnds.get(`${keyOf(reference)}/${blockId}`)
       return last?.fingerprint === fingerprint ? last.end : undefined
     },
+    build: (copy) => this.builds.build(copy),
     changed: (change) => {
       this.o.rowsChanged(change)
     },
@@ -211,6 +216,7 @@ class RemoteReading implements RemoteService {
 
   constructor(private readonly o: RemoteOptions) {
     this.reader = { clientOf: o.clientOf, now: o.now }
+    this.builds = o.builds ?? indexesHere
   }
 
   private opened(): Db {
@@ -445,6 +451,7 @@ class RemoteReading implements RemoteService {
   async close(): Promise<void> {
     this.closed = true
     this.indexes.close()
+    this.builds.stop()
     this.turns.pump()
     await this.idle()
     const { db } = this

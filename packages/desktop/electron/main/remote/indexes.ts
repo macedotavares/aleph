@@ -17,7 +17,7 @@ import type { Database as Db } from 'better-sqlite3'
 import { remoteAuthorOf, remotePropertiesId, remoteRowId, remoteRowOf, type RemoteAuthorId, type RemoteReference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { keptNode, nodesKeeping, showsCopy, stateFor, type KeptCopy, type ListEnd } from './kept-node.js'
-import { nodeHeadings, nodeIndex, type NodeHeadings } from './node-index.js'
+import { openIndex, type IndexBuilt, type NodeCopy, type NodeHeadings } from './node-index.js'
 
 /** How many indexes stay open. */
 const INDEXES_OPEN = 12
@@ -34,6 +34,8 @@ export interface IndexesOptions {
   read: (reference: RemoteReference, blockId: string) => Promise<void>
   /** How the last read of a block's rows left its list. */
   endOf: (reference: RemoteReference, blockId: string, fingerprint: string | null) => ListEnd | undefined
+  /** Makes a node's index from its copy (`index-builds.ts`). */
+  build: (copy: NodeCopy) => Promise<IndexBuilt>
   /** Hears the ids that read differently in an index made again. */
   changed: (change: NodeChange) => void
   failed: (error: unknown) => void
@@ -61,7 +63,7 @@ class Open {
   constructor(
     readonly reference: RemoteReference,
     readonly ctx: Ctx,
-    readonly copy: Pick<KeptCopy, 'shown' | 'waiting' | 'mark'> & Pick<NodeHeadings, 'reads' | 'lists'>,
+    readonly copy: Pick<KeptCopy, 'shown' | 'waiting' | 'mark'> & Rows,
     /** Whether its instance had the reader's yes as it was made. */
     readonly allowed: boolean,
   ) {}
@@ -88,8 +90,10 @@ class Open {
 
 const keyOf = ({ domain, author, id }: RemoteReference): string => `${domain}/${author}/${id}`
 
+type Rows = Pick<NodeHeadings, 'reads' | 'lists'>
+
 /** The ids that read differently in `after`, and the lists that hold other rows. */
-function changeOf(before: NodeHeadings | Open['copy'], after: NodeHeadings): NodeChange {
+function changeOf(before: Rows, after: Rows): NodeChange {
   const differing = (was: ReadonlyMap<string, string>, is: ReadonlyMap<string, string>): string[] =>
     [...new Set([...was.keys(), ...is.keys()])].filter((id) => was.get(id) !== is.get(id))
   const blocks = differing(before.reads, after.reads)
@@ -259,18 +263,18 @@ export class NodeIndexes {
     // A node the cache let go of to make room leaves the index as it is.
     if (this.hasClosed()) return null
     if (copy === null || copy.mark === current?.copy.mark) return current
-    const read = await nodeHeadings(copy)
+    const built = await this.o.build(copy)
     if (this.hasClosed()) return null
     const open = new Open(
       reference,
-      nodeIndex(read.headings),
-      { shown: copy.shown, waiting: copy.waiting, mark: copy.mark, reads: read.reads, lists: read.lists },
+      openIndex(built),
+      { shown: copy.shown, waiting: copy.waiting, mark: copy.mark, reads: built.reads, lists: built.lists },
       allowed,
     )
     current?.letGo()
     this.keep(open)
     if (before !== null) {
-      const change = changeOf(before.copy, read)
+      const change = changeOf(before.copy, built)
       if (change.blocks.length + change.lists.length > 0) this.o.changed(change)
     }
     return open

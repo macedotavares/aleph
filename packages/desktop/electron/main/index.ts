@@ -599,7 +599,7 @@ function bootstrap(): void {
   // A handle claimed: others can share with it from now on, which the relay tells this computer of.
   startPublished({ ...run, ...online, changed: settleSharing, identity: identityService() })
   // Other people's published nodes (docs/plans/n5-remote-nodes.md): read where publishing is (Q1).
-  startRemote({ ...run, ...online, workspaceFolder })
+  startRemote({ ...run, ...online, workspaceFolder, indexWorker: path.join(__dirname, 'remote-index-worker.js') })
   startWritingMode()
 
   registerIpc({

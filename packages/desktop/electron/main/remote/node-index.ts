@@ -11,6 +11,9 @@
 // copy, which then keeps every row where it is. The node stands under Network,
 // as the nodes shared with the reader do. The index is in memory, and a write
 // to it fails.
+//
+// Its load runs whole, 340 ms at 5,000 rows, so it runs on a thread of its own
+// (`index-builds.ts`), which hands over the index as its bytes.
 
 import Database from 'better-sqlite3'
 import { createHash } from 'node:crypto'
@@ -275,7 +278,11 @@ function emptyIndex(): Db {
     empty = db.serialize()
     db.close()
   }
-  const db = new Database(empty)
+  return opened(empty)
+}
+
+function opened(image: Buffer): Db {
+  const db = new Database(image)
   db.pragma('foreign_keys = ON')
   db.pragma('recursive_triggers = ON')
   // At its version already, so this gives the connection the functions the index's triggers and reads call.
@@ -298,8 +305,18 @@ function nameWhatTheLoadMade(db: Db): void {
   `)
 }
 
-/** The index of the node `headings` were read from. The load runs whole. */
-export function nodeIndex(headings: readonly OrgBlock[]): Ctx {
+/** A node's index as its bytes, and what tells it from a newer copy's. */
+export interface IndexBuilt extends Pick<NodeHeadings, 'reads' | 'lists'> {
+  image: Uint8Array
+}
+
+/** The index of a node, made from its copy. The load runs whole. */
+export async function buildIndex(copy: NodeCopy): Promise<IndexBuilt> {
+  const { headings, reads, lists } = await nodeHeadings(copy)
+  return { image: loaded(headings), reads, lists }
+}
+
+function loaded(headings: readonly OrgBlock[]): Uint8Array {
   const db = emptyIndex()
   loadWorkspace(db, headings, { graph: false, days: false, zone: 'UTC', now: 0 })
   db.transaction(() => {
@@ -314,6 +331,14 @@ export function nodeIndex(headings: readonly OrgBlock[]): Ctx {
   settleOwedFields(db)
   settlePins(db)
   settleDayRows(db)
+  const image = db.serialize()
+  db.close()
+  return image
+}
+
+/** An index made, open for the app's reads. */
+export function openIndex({ image }: Pick<IndexBuilt, 'image'>): Ctx {
+  const db = opened(Buffer.from(image.buffer, image.byteOffset, image.byteLength))
   // Nothing of the reader's is written here, and nothing of the author's changes but by a newer copy.
   db.pragma('query_only = ON')
   return { db, requestOrgSync: () => {}, pastVersion: true }

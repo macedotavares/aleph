@@ -19,6 +19,7 @@ import { allow, allowed, instancesOf } from './remote/allowed.js'
 import { remoteClientOf } from './remote/client.js'
 import { readingOn } from './remote/gate.js'
 import { ownOf } from './remote/own.js'
+import { startIndexThread } from './remote/index-builds.js'
 import { makeRemote, type RemoteService, type YesList } from './remote/service.js'
 import type { Ctx } from './services/context.js'
 
@@ -38,6 +39,8 @@ export interface RemoteStart {
   getCtx: () => Ctx | null
   /** The open workspace's folder, which holds its settings, or null with none open. */
   workspaceFolder: () => string | null
+  /** The built file of the thread that makes the nodes' indexes; without it they are made on this process, as in the tests. */
+  indexWorker?: string
   windows: () => ReadonlyArray<{ webContents: { send: (channel: string, ...args: unknown[]) => void } }>
 }
 
@@ -102,6 +105,7 @@ function serviceNow(on: RemoteStart): RemoteService | null {
       tellWindows(on, REMOTE_CHANGED_CHANNEL, reference)
     },
     rowsChanged: sendNodeChange,
+    ...(on.indexWorker === undefined ? {} : { builds: startIndexThread(on.indexWorker) }),
   })
   open = { dir, service }
   return service
