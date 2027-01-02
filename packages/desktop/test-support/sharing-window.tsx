@@ -143,7 +143,8 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
       call('share', id)
       const answer = fake.answers.share ?? OK
       if (answer.ok) {
-        fake.nodes = [node({ online: fake.reachable, opened: fake.reachable, members: [{ person: ANA_PERSON, role: 'edit' }] })]
+        const made = node({ node: id, online: fake.reachable, opened: fake.reachable, members: [{ person: ANA_PERSON, role: 'edit' }] })
+        fake.nodes = [...fake.nodes.filter((held) => held.node !== id), made]
         fake.emit()
       }
       return Promise.resolve(answer)

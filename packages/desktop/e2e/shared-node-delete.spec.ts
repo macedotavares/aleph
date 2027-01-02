@@ -475,6 +475,12 @@ test('the owner takes the member out by the button on their line, and the member
       await a.keyboard.type(' early')
       await expect.poll(() => rowText(a, FERRY)).toBe('Book the ferry early')
       await expect(reading(b, 'Book the ferry')).toBeVisible()
+
+      // The notice is the one place that says it ended: no page of hers repeats it, and With me lists the node no more (#2199).
+      expect(await b.locator(MAIN).innerText()).not.toMatch(/no longer shared/i)
+      await gotoSection(b, 'Network')
+      await expect(group(b, 'With me')).toBeVisible()
+      expect(await b.locator(MAIN).innerText()).not.toMatch(/no longer shared|Trip plan/i)
       expect((await heard(a)).failures).toEqual([])
     },
     { placed: true },

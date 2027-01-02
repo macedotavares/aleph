@@ -21,8 +21,9 @@
 // Placing added a question to a save and to a delete: whose a node is
 // (docs/plans/network-1-people.md, 1b.1, Cost). Their cases are below the
 // guard's. A save runs in no transaction, and walks the index several times,
-// so it keeps the answer for its own length (`oneSave`). `delete_rendering`
-// runs in a transaction of its own, which keeps it.
+// so it keeps the answer for its own length (`oneSave`), as each step of a
+// rename's catch-up does for its own. `delete_rendering` runs in a
+// transaction of its own, which keeps it.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -44,6 +45,7 @@ import { renderFolder } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { manifestChanges } from '../sharing/manifest.js'
 import { createBlock, updateBlock } from './block-edits.js'
+import { addPropertyValue } from './block-properties.js'
 import { getPlaceCount, getReferenceCount } from './block-reads.js'
 import { batchPlaceCounts, shownPlaceCounts } from './clone-rule.js'
 import { isClonePlacement, linkRowCloneOf, referenceParts } from './complete-rows.js'
@@ -57,9 +59,11 @@ import { getBlockReferences, getInverseRelations } from './references.js'
 import { pasteRows, pasteRowsSteps } from './paste-rows.js'
 import { createPlacement, removePlacement } from './placement-edits.js'
 import { positionAfterLast } from './positions.js'
+import { createPropertyDefinition } from './property-definitions.js'
 import { asSharing } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
 import { addTagToBlocks, addTagToBlocksSteps, removeTagFromBlocks } from './tag-edits.js'
+import { fieldRowId } from './tag-fields.js'
 import { restoreBlocks, trashBlocks } from './trash.js'
 import { getUnlinkedMentions } from './unlinked-mentions.js'
 import { WriteLine, type WriteLineHooks } from './write-line.js'
@@ -331,6 +335,36 @@ const libraryFiles = (files: ReadonlyMap<string, unknown>): number => [...files.
 /** Rows whose Library pages are their homes, as a tag files them (`../services/library-filing.ts`). */
 const tagged = (ctx: Ctx, n: number) => addTagToBlocks(ctx, 'ferry', ids(n))
 
+/**
+ * The steps of the catch-up a rename of the ferry's row leaves to `ctx`, whose first `n` rows have Library pages and
+ * hold it in a field: what each asks of the shared nodes' tables, and the number of files it renders.
+ */
+async function catchingUp(ctx: Ctx, n: number): Promise<Array<Asked & { rendered: number }>> {
+  tagged(ctx, n)
+  const field = createPropertyDefinition(ctx, 'booking', 'free', false).id
+  for (const id of ids(n)) addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, 'Book the ferry', FERRY)
+  const writer = new OrgWriter(ctx.db)
+  writer.install()
+  try {
+    writer.render()
+    updateBlock(ctx, FERRY, 'Book the night ferry', null)
+    writer.render()
+    const steps: Array<Asked & { rendered: number }> = []
+    let rendered = 0
+    for (;;) {
+      const took: Array<ReturnType<OrgWriter['stepLabels']>> = []
+      const cost = await asked(() => took.push(writer.stepLabels()))
+      if (took[0] === null) return steps
+      expect(took).toEqual(['rendered'])
+      const now = writer.stepsBy.pages + writer.stepsBy.whole
+      steps.push({ ...cost, rendered: now - rendered })
+      rendered = now
+    }
+  } finally {
+    writer.uninstall()
+  }
+}
+
 describe('what placing costs a save', () => {
   it('a save that meets no block under the Library, Favorites or the Shared node asks nothing of the shared nodes', async () => {
     const ctx = workspace(100, false)
@@ -406,6 +440,36 @@ describe('what placing costs a save', () => {
     expect(one.theirs).toBe(1)
     expect(seven.theirs).toBe(1)
     expect(seven.named).toBe(one.named)
+  }, 120_000)
+
+  // A rename's catch-up renders its holders' files a step at a time, outside any save (`stepLabels`). The index can
+  // change between two steps, so each step asks for itself, once for all the files it walks.
+  it("each step of a rename's catch-up, in a workspace that shares nothing, asks the one combined question once", async () => {
+    const steps = await catchingUp(workspace(70, false, 7), 70)
+    expect(steps).toEqual([
+      { named: 1, whole: 1, theirs: 0, rendered: 4 },
+      { named: 1, whole: 1, theirs: 0, rendered: 3 },
+    ])
+  }, 120_000)
+
+  it("with someone else's node, each step of a rename's catch-up reads its blocks once, whatever its number of files", async () => {
+    const cost = async (months: number) => {
+      const ctx = workspace(70, true, months)
+      setSharedRoom(ctx.db, TRIP, {
+        room: 'cd'.repeat(32),
+        relay: 'wss://relay.example',
+        openedAt: '2026-10-01T09:00:00.000Z',
+        owner: null,
+        theirs: true,
+        stay: 1,
+      })
+      return catchingUp(ctx, 70)
+    }
+    const seven = await cost(7)
+    expect(seven.map((step) => step.rendered)).toEqual([4, 3])
+    const [one] = await cost(1)
+    expect(one).toMatchObject({ theirs: 1, rendered: 1 })
+    for (const { rendered: _rendered, ...of } of seven) expect(of).toEqual({ named: present(one).named, whole: present(one).whole, theirs: 1 })
   }, 120_000)
 
   it('a save reads whose the nodes are again: a walk the writer keeps takes no answer from the save before', async () => {

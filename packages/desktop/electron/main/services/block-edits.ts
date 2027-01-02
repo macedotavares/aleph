@@ -220,7 +220,7 @@ export function updateBlock(
    */
   { labels = 'now', at, origin, kindBefore }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null; kindBefore?: string | null } = {},
 ): Block {
-  assertSharedTextMayChange(ctx, id, blockType)
+  assertSharedTextMayChange(ctx, id)
   const { db } = ctx
   const now = at ?? clockNow()
 

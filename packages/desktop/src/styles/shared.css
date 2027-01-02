@@ -66,24 +66,28 @@
   border-radius: var(--radius-xs);
   background: var(--shared-ground);
 }
-/* The disc covers the bullet whole. The diamond leaves its slants open, where
-   a folded row's own round disc would show, so the bullet under it goes. */
-.outline-item-bullet[data-glyph='diamond']:has(.shared-disc) > :is(svg, .outline-item-bullet-halo) {
+/* The badge stands where the glyph would, so the bullet under it goes. A
+   folded row's own disc (`.outline-item-bullet-halo`) stays behind it and
+   shows all round, as it does round a dot or a diamond (#2460). */
+.outline-item-bullet:has(.shared-disc) > svg {
   visibility: hidden;
 }
-/* Discs that overlap are parted by the page's own colour; one alone has nothing to be parted from, and draws no ring. */
-.shared-disc:not(:only-child) {
-  outline: var(--space-1) solid var(--surface);
+.outline-item-bullet:has(.shared-disc) > .outline-item-bullet-halo {
+  width: calc(var(--bullet-box) * 1.375);
+  height: calc(var(--bullet-box) * 1.375);
 }
-.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child:not(:only-child)::before {
-  outline: var(--space-1) solid var(--surface);
-}
-.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child {
-  outline: none;
-}
-/* The second disc tucks a third of its width under the first. */
+/* The second disc tucks a third of its width under the first. A cut in it
+   parts the two, so a folded row's disc shows all round the first, and one
+   disc alone has nothing round it. The cut is round and centred on the
+   first, whose middle stands at 7/6 of the second's width. */
 .shared-disc + .shared-disc {
+  --cut: calc(var(--bullet-box) / 2 + var(--space-1));
   margin-right: calc(var(--bullet-box) / -3);
+  mask-image: radial-gradient(circle at calc(var(--bullet-box) * 7 / 6) 50%, transparent calc(var(--cut) - 0.25px), black calc(var(--cut) + 0.25px));
+}
+/* The diamond's corner reaches further out. */
+.outline-item-bullet[data-glyph='diamond'] .shared-disc + .shared-disc {
+  --cut: calc(var(--bullet-box) * 0.6875);
 }
 
 .shared-more {

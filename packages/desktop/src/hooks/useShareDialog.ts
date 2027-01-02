@@ -150,6 +150,8 @@ export interface ShareWindow {
   /** The button that copies a link can be pressed. */
   canCopy: boolean
   copy: () => void
+  /** Copies a link to a node inside, for someone the window's Share can't reach (#2261). */
+  copyInside: (node: string) => void
   cancel: (invitation: string) => void
   /** How this person ends the node's sharing from here: its owner, on a computer that holds its key, stops it, and anyone else in it leaves. Null for a node not shared, or still on its way. */
   ends: 'stop' | 'leave' | null
@@ -444,10 +446,10 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
   const newName = needsName ? draft.trim() : null
   const { roles, yourHandle, ...naming } = useNaming(nodeId, node, { owner, stopped, unnamed, down: relay.down }, newName, onClose)
 
-  const copy = () => {
+  const copyTo = (node: string) => {
     if (!canCopy) return
     setBusy(true)
-    void copyLink(nodeId, newName, refresh, () => alive.current)
+    void copyLink(node, newName, refresh, () => alive.current)
       .catch(() => {
         showToast('Aleph couldn’t make an invitation link. Try again.', [], { failed: true })
       })
@@ -456,6 +458,10 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
         setBusy(false)
         void refresh()
       })
+  }
+
+  const copy = () => {
+    copyTo(nodeId)
   }
 
   const cancel = (invitation: string) => {
@@ -480,6 +486,7 @@ export function useShareDialog(nodeId: string, onClose: () => void): ShareWindow
     line,
     canCopy,
     copy,
+    copyInside: copyTo,
     cancel,
     ends: endsBy(node, waiting !== null),
   }

@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2742, most imported first.
+Showing 60 of 2753, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 210 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 200 files
@@ -226,8 +226,8 @@ Showing 60 of 2742, most imported first.
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 17 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 17 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 17 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 17 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 16 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
@@ -277,10 +277,10 @@ Showing 60 of 2742, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2761, most imported first.
+Showing 60 of 2764, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 162 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 74 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 62 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 56 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 54 files
