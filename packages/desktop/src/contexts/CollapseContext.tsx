@@ -59,13 +59,17 @@ function tracksExpandedKeys(key: string, defaultCollapsed: boolean): boolean {
   //
   // linkcard: — a web link's card amid a row's text
   // (`linkcard:<row>:<address>`), as a figure is (docs/plans/web-link-pill.md).
+  //
+  // remoteshown: — not a fold: that a row's node has been shown open once
+  // (`useOpensFirstNode`), absent until then.
   if (
     key.startsWith('propvalue:') ||
     key.startsWith('searchvalue:') ||
     key.startsWith('cycle:') ||
     key.startsWith('propdef:') ||
     key.startsWith('figure:') ||
-    key.startsWith('linkcard:')
+    key.startsWith('linkcard:') ||
+    key.startsWith('remoteshown:')
   ) {
     return true
   }

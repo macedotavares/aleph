@@ -126,7 +126,7 @@ export function useTitleRowMenu({
   const task = useTitleTask({ blockId, block, takesTask, textOnly, row, parentId, taskCmdEnterRef, taskPrefixRef })
 
   // The link's own group, as in a row (#1795), less what a title has no place for: a card, a page in place.
-  const { readLink, linkItems } = useWebLinkMenu({ divRef: ref, soleLink, keepLink: webPill.keepLink, editLink: webPill.setWebLabelAnchor })
+  const { readLink, linkItems } = useWebLinkMenu({ divRef: ref, blockId, soleLink, keepLink: webPill.keepLink, editLink: webPill.setWebLabelAnchor })
   const handleContextMenu = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!hasMenu) return

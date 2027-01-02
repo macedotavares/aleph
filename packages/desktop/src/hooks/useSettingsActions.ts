@@ -7,6 +7,7 @@ import { setRecordActivity, useRecordActivity } from '../lib/record-activity.js'
 import {
   SETTINGS,
   choiceActions,
+  instanceSetting,
   previewSiteSetting,
   sidebarListSetting,
   switchActions,
@@ -16,6 +17,7 @@ import {
 import { setSpellcheck, useSpellcheck } from '../lib/spellcheck.js'
 import { identityAvailable } from '../services/identity-service.js'
 import { useCalendarContinuous } from './useCalendarView.js'
+import { allowInstance, useRemoteView } from './useRemoteNode.js'
 import { useSidebarSettings } from './useSidebarSettings.js'
 import { useTextSettings } from './useTextSettings.js'
 import { useTheme } from './useTheme.js'
@@ -37,6 +39,7 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
   const spellcheck = useSpellcheck()
   const { continuous, setContinuous } = useCalendarContinuous()
   const previews = usePreviews()
+  const reading = useRemoteView()
   const recording = useRecordActivity()
   const sidebar = useSidebarSettings()
   const features = useFeatures()
@@ -63,6 +66,9 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     // Each site's switch, while previews are added automatically (your answer, 2026-11-17).
     ...(previews.on ? Object.keys(previews.sites).sort() : []).flatMap((site) =>
       switchActions(previewSiteSetting(site), previews.sites[site] === true, (show) => void answerPreviewSite(site, show))),
+    // Each instance's switch, while reading other people's published nodes is on.
+    ...(reading.on ? Object.keys(reading.instances).sort() : []).flatMap((domain) =>
+      switchActions(instanceSetting(domain), reading.instances[domain] === true, (yes) => { allowInstance(domain, yes) })),
     ...(RECENT_COUNTS.length > 0 ? [valueAction(SETTINGS.recentCount, openAt)] : []),
     ...sidebar.settings.sections.flatMap((s) =>
       switchActions(sidebarListSetting(s.id, LIST_NAMES[s.id] ?? s.id), s.shown, (shown) =>

@@ -7,6 +7,8 @@
 // Which cards are open is kept per view, as an image's figure is; the
 // settings are the workspace's.
 
+import { DOMAIN } from '../instance-format.js'
+
 /** What shows under a link's row. */
 export interface LinkPreview {
   url: string
@@ -25,14 +27,27 @@ export interface LinkPreview {
 /** Each site a preview has shown from: true while its switch is on, false once switched off. */
 export type PreviewSites = Record<string, boolean>
 
-/** Settings › Previews: whether a link gets its preview automatically, and each site's switch. */
+/**
+ * Settings › Previews: whether a link gets its preview automatically, each
+ * site's switch, and each instance other people's published nodes are read
+ * from (docs/plans/n5-remote-nodes.md, D18).
+ */
 export interface PreviewSettings {
   /** A link gets its preview as it lands, from every site not switched off. Off until turned on. */
   on: boolean
   sites: PreviewSites
+  /**
+   * Each instance by its domain: true once the reader said yes to reading
+   * from it, by a paste, the typed form or "Read as a node", and false once
+   * its switch is turned off. Aleph asks nothing of an instance not set to true.
+   */
+  instances: Record<string, boolean>
 }
 
-export const DEFAULT_PREVIEW_SETTINGS: PreviewSettings = { on: false, sites: {} }
+/** The part of the previews' settings a link's preview and its site's icon follow. */
+export type SiteSettings = Pick<PreviewSettings, 'on' | 'sites'>
+
+export const DEFAULT_PREVIEW_SETTINGS: PreviewSettings = { on: false, sites: {}, instances: {} }
 
 /**
  * Whether a link to `site` gets its preview automatically, as it lands:
@@ -40,7 +55,7 @@ export const DEFAULT_PREVIEW_SETTINGS: PreviewSettings = { on: false, sites: {} 
  * gets one, and joins the list with its first preview. A preview that is
  * there stays whatever this says, and a link's toolbar shows or removes one.
  */
-export function previewsAuto(previews: PreviewSettings | null | undefined, site: string | null): boolean {
+export function previewsAuto(previews: SiteSettings | null | undefined, site: string | null): boolean {
   return previews?.on === true && site !== null && previews.sites[site] !== false
 }
 
@@ -50,7 +65,7 @@ export function previewsAuto(previews: PreviewSettings | null | undefined, site:
  * what is there stays; and, while previews are added automatically, every
  * site not switched off.
  */
-export function siteIconShows(previews: PreviewSettings | null | undefined, site: string | null): boolean {
+export function siteIconShows(previews: SiteSettings | null | undefined, site: string | null): boolean {
   return site !== null && (previews?.sites[site] === true || previewsAuto(previews, site))
 }
 
@@ -62,6 +77,11 @@ export function readPreviewSites(raw: unknown): PreviewSites {
   return out
 }
 
+/** The instances' answers as stored: entries that aren't yes or no, and keys that are no instance's domain, dropped. */
+export function readPreviewInstances(raw: unknown): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(readPreviewSites(raw)).filter(([domain]) => DOMAIN.test(domain)))
+}
+
 /**
  * The previews' settings as stored, read safely: what isn't understood falls
  * back to the defaults. Settings from before the switch (2026-11-17) have
@@ -69,10 +89,10 @@ export function readPreviewSites(raw: unknown): PreviewSites {
  * goes dark, and start off elsewhere. Their `readAhead` is dropped.
  */
 export function readPreviewSettings(raw: unknown): PreviewSettings {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ...DEFAULT_PREVIEW_SETTINGS, sites: {} }
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ...DEFAULT_PREVIEW_SETTINGS, sites: {}, instances: {} }
   const r = raw as Record<string, unknown>
   const sites = readPreviewSites(r['sites'])
-  return { on: typeof r['on'] === 'boolean' ? r['on'] : Object.values(sites).includes(true), sites }
+  return { on: typeof r['on'] === 'boolean' ? r['on'] : Object.values(sites).includes(true), sites, instances: readPreviewInstances(r['instances']) }
 }
 
 /** The site a URL is asked about: its host, without `www.`. Null for a URL that isn't http(s). */

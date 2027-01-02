@@ -435,7 +435,7 @@ export const devicesAnswer = describes<DevicesAnswer>()(
   }),
 )
 export const removalAnswer = describes<RemovalAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
-export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ names: z.record(handleName, publicKey) }))
+export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ names: z.record(handleName, publicKey), instance: domain.exactOptional() }))
 export const invitationAnswer = describes<InvitationAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
 export const inboxAnswer = describes<InboxAnswer>()(z.looseObject({ invitations: z.array(inboxInvitation).max(MOST_INVITATIONS_PER_INBOX) }))
 export const inboxDeleteAnswer = describes<InboxDeleteAnswer>()(z.looseObject({ result: z.enum(['deleted', 'unchanged']) }))

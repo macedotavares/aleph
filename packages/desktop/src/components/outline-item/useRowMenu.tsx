@@ -8,6 +8,7 @@ import { chipPageId } from '../../lib/file-nodes.js'
 import { soleWebLink } from '../WebEmbed.js'
 import { forgetLinkPreview } from '../../lib/ipc.js'
 import { menuPropertyTargets, menuTagTargets } from '../../lib/selection-rows.js'
+import { hasLinkCard } from '../../lib/link-card-rule.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
 import { atSharedHome, moveToCount } from '../../hooks/place-shared.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
@@ -112,7 +113,8 @@ export function useRowMenu(
   // The page the menu's chip opens, when a file node holds its file.
   const [menuChipPage, setMenuChipPage] = useState<string | null>(null)
   // A link's card switch, for any web link the row holds.
-  const previewSwitchOf = (href: string): 'show' | 'remove' | null => (rowLinks.includes(href) ? (linkCardOpen(href) ? 'remove' : 'show') : null)
+  const previewSwitchOf = (href: string): 'show' | 'remove' | null =>
+    rowLinks.includes(href) && hasLinkCard(href) ? (linkCardOpen(href) ? 'remove' : 'show') : null
   const switchPreviewOf = (href: string) => {
     if (linkCardOpen(href)) toggleLinkCard(href)
     else
@@ -124,6 +126,7 @@ export function useRowMenu(
   // the link pressed, or the row's one link, with its card's switch.
   const { readLink, linkItems } = useWebLinkMenu({
     divRef,
+    blockId: item.block.id,
     soleLink: decoration.contentCell === null ? soleWebLink(committedContent) : null,
     keepLink,
     editLink: setWebLabelAnchor,

@@ -149,6 +149,12 @@ GET /.well-known/aleph.json?name=ana
 200 {"names":{"ana":"<ana>"}}
 ```
 
+The answer may also hold `instance`, a domain. It is for a domain of a person's
+own that serves this answer as a static file and runs no instance, such as
+`ana.example`, whose file is
+`{"names":{"ana":"<ana>"},"instance":"aleph.example"}`. A reader that finds it
+asks that instance, once, and reads from there. An instance never writes it.
+
 ### `resolveHandle`
 
 `current` is the author's name today, which differs from `name` when `name` is a
@@ -1406,12 +1412,20 @@ header and a `<link rel="alternate">` name the block's JSON.
 | ----------------------------------------- | ------ | ------------------------------------------------------------------------------------- |
 | Found                                     | 200    | The node, its rows, who published it and "This node as JSON".                         |
 | A former name                             | 301    | It redirects to the same id under the current name.                                   |
+| An author's key in the name's place       | 302    | It redirects to the same id under the author's current name.                          |
 | Unpublished                               | 410    | When it was unpublished.                                                              |
 | Withheld                                  | 409    | That the node can't be shown until its author publishes it again.                     |
 | Taken down                                | 403    | That the people who run the instance took it down, and when. It doesn't say why.      |
 | No such node, or a name in the wrong form | 404    | That there is no published node at the address.                                       |
 | No such name                              | 404    | That nobody on the domain goes by that name.                                          |
 | The author left                           | 410    | That the name is no longer on the domain, and where they moved when the release says. |
+
+`GET /@{key}/{id}`, with the author's key as 64 lowercase hex characters where
+the name goes, is the address a reference to another person's node holds, because
+a key stays when a name changes. A key that holds a name here is redirected
+whatever the id, and the page it leads to says what is at that address. A key
+with no name here, and the key of an author who left, answer as no such node
+does. No page holds the key in its text.
 
 Every state but the first asks search engines to leave the page out. A successful
 page may be cached and has to be checked again each time, and no other answer is
@@ -1475,11 +1489,6 @@ older than 17.0, or on a Node older than 24.
   The routes above accept all three, and the app offers none of them yet.
 - **A node left out of its author's public list**, which only people with its
   link would find. It may follow if people ask for it.
-- **Reading other people's blocks (N5).** A name resolves through
-  `/.well-known/aleph.json`, and a reader verifies what it reads with the block's
-  check and the signer's removal. N5 decides whether to follow a release's
-  `moved_to`, how a domain that serves a static well-known file names its
-  instance, and what is cached.
 - **The inbox in the app.** The instance takes invitations and serves them, and the
   desktop app leaves none and reads none yet. Until it does, a share reaches a person
   through the relay of their own instance

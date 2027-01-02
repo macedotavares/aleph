@@ -4,9 +4,12 @@
 import { normalizeAutoLinkUrl } from '../lib/render-links.js'
 import type { WebLinkPill } from '../hooks/useWebLinkPill.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
+import { useReadAsNode } from '../hooks/useReadAsNode.js'
+import { useRemoteLink } from '../hooks/useRemoteLink.js'
 import { KeepPage } from './WebEmbed.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { LinkToolbar } from './LinkToolbar.js'
+import { RemoteLinkToolbar } from './RemoteLinkToolbar.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 
 /**
@@ -32,9 +35,13 @@ export function WebLinkOverlays({
 }) {
   const { toolbarPill, webLabelAnchor } = pill
   const editLinkLabel = useEditLinkLabel(pill.divRef, pill.blockId)
+  const readAsNode = useReadAsNode(pill.divRef, pill.blockId)
+  // A reference to another person's node, while reading is on, has a toolbar of its own (docs/plans/n5-remote-nodes.md, 4.6).
+  const remote = useRemoteLink(pill.divRef, pill.blockId, toolbarPill?.dataset['href'] ?? null, toolbarPill)
   return (
     <>
-      {toolbarPill && (
+      {toolbarPill && remote !== null && <RemoteLinkToolbar pill={toolbarPill} link={remote} inPlace={pill.inPlace} onDone={pill.clearChipSelection} />}
+      {toolbarPill && remote === null && (
         <LinkToolbar
           pill={toolbarPill}
           preview={preview?.of(toolbarPill.dataset['href'] ?? '') ?? null}
@@ -48,6 +55,7 @@ export function WebLinkOverlays({
           onEdit={() => {
             pill.setWebLabelAnchor(toolbarPill)
           }}
+          onRead={() => void readAsNode(toolbarPill.dataset['href'] ?? '')}
           onDone={pill.clearChipSelection}
         />
       )}

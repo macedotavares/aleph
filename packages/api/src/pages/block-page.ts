@@ -2,7 +2,7 @@
 // `readTree` answers them, or the state its address is in. Every text a stranger wrote goes
 // into the page through `html`, which escapes it.
 
-import { CODE_KIND, HANDLE_NAME, QUOTE_KIND, type HandleAnswer, type InstanceError, type PublishedBlock, type SignedBlock } from '@aleph/shared'
+import { CODE_KIND, HANDLE_NAME, HEX_64, QUOTE_KIND, type HandleAnswer, type InstanceError, type PublishedBlock, type SignedBlock } from '@aleph/shared'
 import { decoded, type Pages } from '../http/adapter.js'
 import type { PageAnswer } from '../http/respond.js'
 import type { makeBlockTree } from '../services/block-tree.js'
@@ -34,7 +34,7 @@ const MOST_LINKED_BYTES = 65_536
 const POLICY = "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 interface Services {
-  names: Pick<ReturnType<typeof makeHandles>, 'resolve'>
+  names: Pick<ReturnType<typeof makeHandles>, 'author' | 'resolve'>
   tree: ReturnType<typeof makeBlockTree>
 }
 
@@ -93,6 +93,19 @@ function moved(name: string, current: string, id: string, domain: string): PageA
   const location = pathOf(current, id)
   const after = html`<p><a href="${location}">${words.OPEN_NODE}</a></p>`
   return state(301, words.renamed(name, current, domain), after, { location })
+}
+
+/**
+ * The address of a node by its author's key, which a reference to it keeps through a change of
+ * name, and which leads to the same node under the name of today. The key is in no page's text.
+ */
+function byKey({ services, domain }: Context, key: string, id: string): PageAnswer {
+  const author = services.names.author(key)
+  const current = author.ok ? author.value.name : undefined
+  if (current === undefined) return noNode()
+  const location = pathOf(current, id)
+  const after = html`<p><a href="${location}">${words.OPEN_NODE}</a></p>`
+  return state(302, words.leadsTo(current, domain), after, { location })
 }
 
 /** The ids the tree's texts and values may link to, so that the store is asked once. */
@@ -243,6 +256,8 @@ function startOf(query: URLSearchParams): number {
 }
 
 function page(context: Context, name: string, id: string, from: number): PageAnswer {
+  // A key is 64 characters and a name 32 at most, so neither is read as the other.
+  if (HEX_64.test(name)) return byKey(context, name, id)
   // What isn't the form of a name is never said back, so an address can't put words on a page.
   if (!HANDLE_NAME.test(name)) return noNode()
   const { services, domain } = context

@@ -51,11 +51,18 @@ const BUILT: { words: string; tests: string[] }[] = [
       'packages/api/src/services/signed-block-vectors.test.ts',
       'packages/api/src/vectors-routes.test.ts',
       `${main}/published/vectors-in-electron.test.ts`,
+      `${main}/remote/check.test.ts`,
+      `${main}/remote/check-vectors.test.ts`,
     ],
   },
   {
     words: 'handle resolution',
-    tests: ['packages/api/src/services/handles.test.ts', 'packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'],
+    tests: [
+      'packages/api/src/services/handles.test.ts',
+      'packages/api/src/contract.test.ts',
+      'packages/api/src/vectors-routes.test.ts',
+      `${main}/remote/resolve.test.ts`,
+    ],
   },
   {
     words: 'publishing and unpublishing',

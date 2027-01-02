@@ -319,6 +319,8 @@ const DECORATION: Record<string, string[]> = {
     '.btn:disabled, .workspace-setup-btn:disabled',
     '.input-box-icon',
     '.input:disabled, .input-box:has(:disabled)',
+    // Another person's node in a state other than shown (N5): an icon, its words in the line under the row and the tooltip.
+    '.btn.remote-mark.is-faint',
     '.property-decoration-multi',
     '.property-decoration-suggest',
     '.app-menu-icon',

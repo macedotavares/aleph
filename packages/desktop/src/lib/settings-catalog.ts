@@ -7,6 +7,7 @@
 // Settings at its row ("Chrome hue…").
 
 import type { PaletteAction } from './actions.js'
+import { INSTANCES } from './remote-words.js'
 
 /** Settings' sections, as its rail lists them. */
 export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'connections' | 'features' | 'identity' | 'instance' | 'pdfs' | 'places' | 'previews' | 'sharing' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
@@ -106,6 +107,15 @@ export const previewSiteSetting = (site: string): SwitchSetting => ({
   label: site,
   on: `Add previews from ${site} automatically`,
   off: `Stop adding previews from ${site} automatically`,
+})
+
+/** The switch of an instance Aleph reads published nodes from, Settings › Previews: one row an instance. */
+export const instanceSetting = (domain: string): SwitchSetting => ({
+  id: `instance:${domain}`,
+  section: 'previews',
+  label: domain,
+  on: INSTANCES.on(domain),
+  off: INSTANCES.off(domain),
 })
 
 /** A sidebar list's switch, Settings › Sidebar. */

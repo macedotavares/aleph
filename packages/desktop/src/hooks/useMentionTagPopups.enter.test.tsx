@@ -27,6 +27,7 @@ async function settle(ms = 0) {
 function open() {
   const acts = {
     insertMention: vi.fn(),
+    insertReference: vi.fn(),
     applyTagAndAdd: vi.fn(),
     createTagFromQuery: vi.fn(),
     createAndMentionBlock: vi.fn(),

@@ -1,7 +1,8 @@
-import { MONTH_NAMES, formatDayLabel, labelOf, type BlockWithPlacement, present, nowDate } from '@aleph/shared'
+import { MONTH_NAMES, formatDayLabel, labelOf, parseTypedReference, type BlockWithPlacement, present, nowDate } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
 import { parseNaturalDate } from './natural-dates.js'
 import { firstActive } from './near-rows.js'
+import { typedRow } from './remote-words.js'
 
 /**
  * A row of the @ menu: a result, and the label its link takes. A date typed
@@ -20,6 +21,11 @@ export interface MentionRow {
    * another year, as the link shows it on screen.
    */
   shown?: string
+  /**
+   * The typed form of another person's node, `@ana@pub.alephweb.org/<id>`:
+   * picking the row reads it as a pasted one (docs/plans/n5-remote-nodes.md, 4.1).
+   */
+  remote?: { domain: string; handle: string; id: string }
 }
 
 /**
@@ -41,14 +47,18 @@ export function firstMentionRow(rows: readonly MentionRow[]): number {
  * (docs/plans/datetree-names.md): the date row links its day, made when it
  * has none yet.
  */
-export function mentionRows(results: readonly BlockWithPlacement[], query: string | null = null, now = nowDate()): MentionRow[] {
+export function mentionRows(results: readonly BlockWithPlacement[], query: string | null = null, now = nowDate(), reading = false): MentionRow[] {
   const rows: MentionRow[] = []
+  // With reading on, a query that is the typed form puts its row first, its
+  // label made from what was typed, so it holds no text of another person's.
+  const remote = reading && query !== null ? parseTypedReference(`@${query}`) : null
+  if (remote !== null) rows.push({ result: null, label: typedRow(remote.handle, remote.domain), remote })
   for (const result of results) {
     const label = labelOf(result.block.content, result.block.kind, (text) => formatBlockLabel(text, result.ancestors)) || result.block.id.slice(0, 8)
     rows.push({ result, label })
     for (const name of result.matchedNames ?? []) rows.push({ result, label: name, mainName: label })
   }
-  const date = query === null ? null : parseNaturalDate(query, now)
+  const date = query === null || remote !== null ? null : parseNaturalDate(query, now)
   if (date === null) return rows
   const { y, m, d } = date.start
   // The link's label names no year: the link draws it on screen for a day

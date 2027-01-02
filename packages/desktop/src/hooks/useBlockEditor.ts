@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
-import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
+import { rawLocalDataService } from '../services/local-data-service.js'
 import { makeDrawn } from '../services/drawn-edits.js'
 import { drawnEntry } from '../lib/drawn-rows.js'
 import { editorTextOf } from '../lib/built-row.js'
-import { beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, storedTextOf, updateTextEdit } from '../services/history/index.js'
+import { beginTextEdit, flushTextEdit, historyStore, settleTextEdit, storedTextOf, updateTextEdit } from '../services/history/index.js'
 import {
   caretInInlineCode,
   charInInlineCode,
@@ -36,7 +36,7 @@ import {
   unlinkSelection,
 } from '../lib/editor-dom.js'
 import { applyCodeEdit, codeSelection, normalizeCode } from '../lib/code-editor-dom.js'
-import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
+import { asWebAddress, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { typedFieldPrefix, type TypedField } from '../lib/field-prefix.js'
 import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'
@@ -44,7 +44,7 @@ import { ignoreTrigger, offeredTrigger } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { isRowHeld } from '../lib/row-hold.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
-import { ROWS_CLIPBOARD_MIME, TEXT_CLIPBOARD_MIME, emptyRowText, formatOrgLink, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
+import { ROWS_CLIPBOARD_MIME, TEXT_CLIPBOARD_MIME, emptyRowText, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
@@ -57,15 +57,14 @@ import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { indent, indentUnit, insertText, newline, outdent } from '../lib/code-edit.js'
 import { deleteLinkBeforeCaret } from '../lib/link-backspace.js'
-import { pasteScheme, placesOnPaste } from './place-shared.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 import { useOutsideText } from './useOutsideText.js'
 import { savesThroughCopy, useSharedText } from './useSharedText.js'
-import { selectionTakesLink } from '../lib/selection-takes-link.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
 import { useSaveOnUnmount } from './useSaveOnUnmount.js'
 import { useCompositionRepair } from './useCompositionRepair.js'
+import { usePasteAddress } from './usePasteAddress.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -1356,54 +1355,20 @@ export function useBlockEditor({
   const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, false) }, [takeSelection])
   const handleCut = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, true) }, [takeSelection])
 
-  // An `aleph://` address pasted alone names a node (TASKS.md, Outliner,
-  // your answers of 2026-10-16 and 18). It lands first as the address, as
-  // a plain paste leaves it, a step of its own; then it becomes the link
-  // to the node, the node's name its label (over selected text, the text),
-  // or, pasted as clones, a clone of the node where Paste as Clones puts
-  // rows: the row itself when it's empty, a row before or after it
-  // otherwise. A node someone else shared, pasted alone on an empty row, is
-  // placed there too (network-1-people.md, 1b.2). Cmd+Z right after takes the
-  // second step back and leaves the address. A node the address no longer names
-  // (gone, or in the Trash) leaves it an address, as a selection no link holds does.
-  const pasteNodeAddress = useCallback(
-    async (el: HTMLElement, address: string, nodeId: string, asClones: boolean) => {
-      closeTypingRun()
-      const before = serializeEditorDOM(el)
-      const visible = el.textContent.replace(/[\u200b\ufeff]/gu, '')
-      const at = visible.trim() === '' ? 'replace' : getCursorOffset(el) === 0 ? 'before' : 'after'
-      const range = getSelectionRange(el)
-      const selected = range !== null && range.start !== range.end ? range : null
-      const label = selected === null ? null : selected.label.trim() !== '' && selectionTakesLink(el) ? selected.label : undefined
-      const start = selected?.start ?? getCursorOffset(el)
-      document.execCommand('insertText', false, address)
-      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      const typed = serializeEditorDOM(el)
-      updateTextEdit(blockId, typed, null)
-      settleTextEdit(blockId, typed)
-      void saveContent(typed)
-      if (label === undefined) return
-      const name = await nodeName(nodeId)
-      // Typing that landed meanwhile keeps the address as it is.
-      if (name === null || serializeEditorDOM(el) !== typed) return
-      const rowsPaste = handlersRef.current.onRowsPaste
-      const place = async () => {
-        const placed = await rowsPaste?.({ payload: null, text: formatOrgLink(nodeId, name, pasteScheme(nodeId, asClones)), asClones: true, at })
-        if (placed === true) setEditorContent(el, before)
-        return placed === true
-      }
-      // One step, the clone and the row's text as it was (`recordAddressAsClone`).
-      // A clone refused leaves the address; a place nobody asked for, the link.
-      const places = placesOnPaste(nodeId, at, asClones) && rowsPaste !== undefined && !singleRowRef.current
-      if (places && ((await recordAddressAsClone({ blockId, typed, before }, at, place)) || asClones)) return
-      setCursorAt(el, start + address.length)
-      insertPillAtCursor(el, nodeId, label ?? name, start)
-      const linked = serializeEditorDOM(el)
-      updateTextEdit(blockId, linked, null)
-      settleTextEdit(blockId, linked)
-      void saveContent(linked)
+  const { pasteNodeAddress, resolvePasted } = usePasteAddress({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef })
+
+  // The `@` list's row for a typed reference (docs/plans/n5-remote-nodes.md,
+  // 4.1): the text typed after the `@` is already the typed form, so it stays,
+  // the menu closes, and the main process reads it as a pasted one.
+  const pickTypedReference = useCallback(
+    (text: string) => {
+      const el = divRef.current
+      const anchor = mentionAnchorRef.current
+      if (!el || anchor === -1 || el.textContent.slice(anchor, getCursorOffset(el)) !== text) return
+      closeMention()
+      void resolvePasted(el, text)
     },
-    [blockId, closeTypingRun, saveContent],
+    [divRef, closeMention, resolvePasted],
   )
 
   const handlePaste = useCallback(
@@ -1480,6 +1445,7 @@ export function useBlockEditor({
             updateTextEdit(blockId, content, null)
             settleTextEdit(blockId, content)
             void saveContent(content)
+            void resolvePasted(el, text.trim())
             return
           }
         }
@@ -1496,6 +1462,7 @@ export function useBlockEditor({
           // A link to one of your nodes is yours, wherever its text was copied.
           if (fills && !pasted.includes('[[id:')) savePasted(held, content)
           else void saveContent(content)
+          void resolvePasted(el, text.trim())
           return
         }
         document.execCommand('insertText', false, text)
@@ -1506,6 +1473,7 @@ export function useBlockEditor({
           updateTextEdit(blockId, content, null)
           savePasted(held, content)
         }
+        if (!inCode) void resolvePasted(el, text.trim())
         return
       }
 
@@ -1534,7 +1502,7 @@ export function useBlockEditor({
       setEditorContent(el, joinContent(head, textToContent(firstLine, workspaceFormulaOptions())))
       void handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
-    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, flushPendingSave],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, resolvePasted, flushPendingSave],
   )
 
   // A block holds one line, so contentEditable's own paragraph and line
@@ -1587,6 +1555,7 @@ export function useBlockEditor({
     mentionQuery,
     mentionAnchor,
     insertMention,
+    pickTypedReference,
     closeMention,
     ignoreMention,
     tagQuery,
@@ -1603,16 +1572,5 @@ export function useBlockEditor({
     linkSelectionToAddress,
     unlinkSelectionMention,
     closeSelectionMention,
-  }
-}
-
-/** The name a link to `id` takes, as a mention's: its text as plain text; null when no live node has it. */
-async function nodeName(id: string): Promise<string | null> {
-  try {
-    if (await localDataService.isBlockTrashed(id)) return null
-    const name = contentToPlainText((await localDataService.getBlock(id)).content).trim()
-    return name === '' ? null : name
-  } catch { // why: a node that is gone or unreadable has no name to show.
-    return null
   }
 }

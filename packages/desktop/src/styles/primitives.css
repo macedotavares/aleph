@@ -1069,6 +1069,30 @@
   pointer-events: none;
 }
 
+/* The mark of a row that is another person's node (docs/plans/n5-remote-nodes.md,
+   4.6): the published mark's button and ink at rest, Fluent's person_circle in
+   place of the globe. A state that isn't "shown" or "reading" stands back in
+   the faint ink, a mark only, since the line under the row carries the words
+   (D176). The ink tweens over `quick` (motion rule 6). */
+.btn.remote-mark {
+  opacity: 0.55;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    background var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+
+.outline-item-row:hover > .btn.remote-mark,
+.btn.remote-mark:hover,
+.btn.remote-mark:focus-visible {
+  opacity: 1;
+}
+
+.btn.remote-mark.is-faint {
+  color: var(--ink-faint);
+}
+
 /* The tooltip (design-system D26): every `title` in the app, through
    `TooltipLayer`, and the graph's node tooltip. Inverted, small, above every
    overlay, and never in the pointer's way. It fades in; it closes at once,
@@ -1312,15 +1336,20 @@
    column, its middle on the counts' (backlog #2222), or beside the column
    where the row has a count. Its 20px box is centred on the row's first text
    line from the value the count and the tag pills use, and the globe is
-   centred in the box, so their middles meet the line's. */
-.outline-item-row > .published-mark {
+   centred in the box, so their middles meet the line's. The mark of a row
+   that is another person's node takes the same place, or the flow beside the
+   published mark on a row that has both. */
+.outline-item-row > .published-mark,
+.outline-item-row > .remote-mark {
   --mark-top: calc(var(--row-first-line-center) - 10px);
   position: absolute;
   top: var(--mark-top);
   right: calc(var(--space-2) + (var(--ref-count-width) - 20px) / 2);
 }
 
-.outline-item-row > .block-reference-count ~ .published-mark {
+.outline-item-row > .block-reference-count ~ .published-mark,
+.outline-item-row > .block-reference-count ~ .remote-mark,
+.outline-item-row > .published-mark ~ .remote-mark {
   position: static;
   flex: none;
   align-self: flex-start;
