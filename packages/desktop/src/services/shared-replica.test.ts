@@ -383,6 +383,18 @@ describe('the window copy of a shared node', () => {
       expect(hub.mainText(NEW)).toBe('')
     })
 
+    // Backlog #2447: a row made under a block of a shared node takes nothing from tags, which the window answers from this.
+    it('knows, asking nothing, that the node and a row its open copy holds are in a shared node, and that a row it never placed is not', async () => {
+      const hub = sharedHub(ROWS)
+      const w = hub.window()
+      await opened(w)
+      const asked = { ...w.asked }
+      expect(w.replica.inNodeNow('node-trip')).toBe(true)
+      expect(w.replica.inNodeNow(PACK)).toBe(true)
+      expect(w.replica.inNodeNow('row-private')).toBe(false)
+      expect(w.asked).toEqual(asked)
+    })
+
     it('sets a row’s text, which no undo of this window’s typing takes back, and leaves the typing before it its own step', async () => {
       const hub = sharedHub(ROWS)
       const w = hub.window()

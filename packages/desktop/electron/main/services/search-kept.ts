@@ -37,6 +37,7 @@ import { VIEW_READS_EDITED } from '../change-sets.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx, SearchesPort } from './context.js'
 import { liveAmong } from './library-filing.js'
+import { ReachWatch } from './unplaced-blocks.js'
 import { unseenMoved } from './unseen-places.js'
 import { WriteHold } from './write-hold.js'
 import {
@@ -208,6 +209,8 @@ export class SearchKeeper implements SearchesPort {
   private readonly margin: number
   private readonly movedRows: number
   private readonly runs: WholeRuns | null
+  /** The rows of shared nodes the runs left out (#2444). */
+  private readonly reach = new ReachWatch()
   /** Holds the thread's runs back while a large write of your own runs. */
   private readonly gate = new WriteHold()
 
@@ -413,12 +416,15 @@ export class SearchKeeper implements SearchesPort {
   /** The kept queries a write changed what they read past their blocks, or that no re-test keeps. */
   private retestPastReads(t: TakeState): void {
     const { ctx, changes, now, later, definitions, tagSettings, fieldsChanged, movedTooMany } = t
+    const reached = this.reach.moved(ctx.db, changes.places)
+    if (reached) for (const running of this.running.values()) running.again = true
     for (const kept of this.kept.values()) {
       if (kept.stale) continue
       if (!kept.retest) {
         this.unindex(kept, true)
         this.name(kept, later)
       } else if (
+        reached ||
         (definitions && kept.readsFields) ||
         (tagSettings && kept.readsTags) ||
         unseenMoved(ctx.db, kept.compiled.unseen, t.touched) ||
@@ -566,6 +572,7 @@ export class SearchKeeper implements SearchesPort {
     this.loose.clear()
     this.byMatch.clear()
     this.running.clear()
+    this.reach.forget()
   }
 
   /** The node asks for the query `key`, or for none it keeps. */
@@ -642,6 +649,7 @@ export class SearchKeeper implements SearchesPort {
           // A clause by meaning asks the worker for its pool, which it keeps.
           const compiled = await compileQuery(ctx, structuredClone(filter))
           if (compiled === null) return 'nothing'
+          this.reach.start(ctx.db)
           // A query by meaning ranks by score: every match of its pool is
           // read, put in that order, and its window kept.
           const { meaning } = compiled

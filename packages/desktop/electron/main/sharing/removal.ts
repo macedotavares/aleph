@@ -34,6 +34,12 @@ const endedBy = (control: RoomControl): PublicKeyHex | null => {
 /** Every control document the node holds: the room's log as heard, then what this computer still has to send. */
 const everyControl = (node: LiveNode): RoomControl[] => [...node.log.map(({ control }) => control), ...node.state.pending]
 
+/** The wraps of `control`'s key among `pending`, where it starts an epoch: they go to the relay with it, in one write. */
+export function wrapsWith(control: RoomControl, pending: readonly RoomControl[]): KeyWrap[] {
+  const epoch = epochOf(control)
+  return epoch === null ? [] : pending.filter((waiting): waiting is KeyWrap => wrapOf(waiting)?.epoch === epoch)
+}
+
 /** The epoch after the last one any document started, heard or waiting. */
 const nextEpoch = (node: LiveNode): number => Math.max(0, ...everyControl(node).map((control) => epochOf(control) ?? 0)) + 1
 
