@@ -67,6 +67,8 @@ export interface NodeHost {
   note: (what: string, code: string) => void
   /** The node sends what it holds (`node-send.ts`). */
   pump: (node: LiveNode) => void
+  /** Another computer's record number `n` was taken, so it typed last (`reading.ts`). */
+  overtaken: (node: LiveNode, n: number) => void
   /** What a device does for the room's other members (`node-duties.ts`). */
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
   /** Where this person stands in the room after what was heard, and what the owner's computer owes it (`standing.ts`). `refused`: the relay turned this computer's follow away. */
@@ -608,7 +610,7 @@ export class LiveNode {
   }
 
   /** A checked record taken into the document, written toward the index and shown to the windows. Whether it is a checkpoint that lacks what it covers, which the relay lost. */
-  private apply(record: Extract<TakenRecord, { ok: true }>, { sealed, covers }: HeldRecord): boolean {
+  private apply(record: Extract<TakenRecord, { ok: true }>, { n, sealed, covers }: HeldRecord): boolean {
     const { state, document } = this
     const before = document.version()
     const lost = record.kind === 'checkpoint' && checkpointLacks(this, record.bytes, covers)
@@ -626,6 +628,7 @@ export class LiveNode {
     persons[record.device] = record.author
     if (record.kind === 'update') {
       state.peers[record.peer] ??= record.device
+      if (record.device !== this.host.actor.device) this.host.overtaken(this, n)
       state.since.records += 1
       state.since.bytes += sealed.length
     } else {

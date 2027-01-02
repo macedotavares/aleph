@@ -9,7 +9,7 @@ import { day } from '../test-support/instance.js'
 import { ana } from '../test-support/parties.js'
 import { buildMarkup, type Maker } from './build.js'
 import { html, type Html } from './html.js'
-import { releaseView, shelve, stateView, type About } from './unlock/view.js'
+import { nodeView, shelve, stateView, type About } from './unlock/view.js'
 
 interface Built {
   name: string
@@ -87,8 +87,8 @@ function nodeOf(text: string): PublishedBlock[] {
 
 describe('markup built as elements', () => {
   it.each(HOSTILE)('is what a browser’s parser makes of it, with every text a text: %s', (text) => {
-    const shelf = shelve({ v: 1, number: 1, released_at: '2026-12-12T10:00:00Z', blocks: nodeOf(text) })
-    const { body } = releaseView(shelf, { text: 'part', node: null, from: 0 }, ABOUT, LINK)
+    const shelf = shelve({ is: 'release', release: { v: 1, number: 1, released_at: '2026-12-12T10:00:00Z', blocks: nodeOf(text) } })
+    const { body } = nodeView(shelf, { text: 'part', node: null, from: 0 }, ABOUT, LINK)
     expect(built(body)).toEqual(parsed(body))
   })
 

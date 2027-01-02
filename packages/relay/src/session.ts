@@ -49,6 +49,7 @@ import {
   type Ruled,
   type TakenBack,
 } from './rooms.js'
+import { putReading } from './readings.js'
 import type { RoomRow, StoredRecord } from './store.js'
 
 /** Where a session's messages go: its socket, as the server wraps it. */
@@ -257,6 +258,10 @@ function makeHandlers(hub: Hub) {
       const covers = m.covers === undefined ? {} : { covers: m.covers }
       const out: RelayServerMessage = { type: 'record', room: m.room, n: put.n, mark: put.mark, envelope: m.envelope, bytes: m.bytes, ...covers }
       for (const other of followers(hub, m.room, session)) hub.deliver(other.line, out)
+    },
+    'put-reading'(session, caller, m) {
+      // The room's followers hold the node itself, so none is sent a copy of it.
+      answer(session, m, putReading(ctx, caller, m))
     },
     presence(session, caller, m) {
       if (!session.follows.has(m.room)) {

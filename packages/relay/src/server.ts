@@ -2,10 +2,11 @@
 // upgrade at `/v1/relay` and runs a session for each connection. The instance attaches it when
 // `ALEPH_RELAY` is `on`, and `index.ts` runs it alone. This file is the package's entry.
 
-import type { Server } from 'node:http'
-import { RELAY_FRAME_BYTES, relayFrames, type RelayServerMessage } from '@aleph/shared'
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import { LINK_READ_PATH, RELAY_FRAME_BYTES, relayFrames, type RelayServerMessage } from '@aleph/shared'
 import { WebSocketServer, type RawData, type WebSocket } from './ws.js'
 import type { RelayConfig } from './config.js'
+import { answerLinkRead } from './link-read.js'
 import type { RelayInstance, RoomContext } from './rooms.js'
 import { startSession, type Hub, type Line, type Session } from './session.js'
 import type { RelayStore } from './store.js'
@@ -33,6 +34,11 @@ interface Options {
   wait?: Hub['wait']
 }
 
+export interface Relay {
+  answers: (request: IncomingMessage, response: ServerResponse) => boolean
+  close: () => Promise<void>
+}
+
 const timer: Hub['wait'] = (ms, then) => {
   const handle = setTimeout(then, ms)
   return () => {
@@ -49,9 +55,11 @@ function textOf(data: RawData, isBinary: boolean): string | null {
 
 /**
  * Takes the WebSocket upgrade at `/v1/relay` on `server`, and answers any other upgrade with
- * a 404. `close` ends every connection; the server and the store stay the caller's to close.
+ * a 404. `answers` takes the one plain request a relay has, a page's to read a node its link lets
+ * people edit, and says false for any other, which is the caller's. `close` ends every connection;
+ * the server and the store stay the caller's to close.
  */
-export function attachRelay(server: Server, { store, clock, log, config, address, instance, wait = timer }: Options): { close: () => Promise<void> } {
+export function attachRelay(server: Server, { store, clock, log, config, address, instance, wait = timer }: Options): Relay {
   const ctx: RoomContext = { store, config, clock, rosters: new Map(), wentBack: new Set(), ...(instance === undefined ? {} : { instance }) }
   const sessions = new Set<Session>()
   const send = (socket: WebSocket, message: RelayServerMessage): void => {
@@ -114,6 +122,11 @@ export function attachRelay(server: Server, { store, clock, log, config, address
   }
   server.on('upgrade', upgrade)
   return {
+    answers(request, response) {
+      if (request.url !== `${RELAY_PATH}${LINK_READ_PATH}`) return false
+      answerLinkRead({ ctx, address, log }, request, response)
+      return true
+    },
     close: () =>
       new Promise<void>((done) => {
         server.off('upgrade', upgrade)

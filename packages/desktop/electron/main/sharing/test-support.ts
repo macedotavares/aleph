@@ -22,6 +22,7 @@ import {
   openKeyWrap,
   openOwnerWrap,
   sealChange,
+  sealReading,
   signInboxDelete,
   signLinkKeep,
   signInboxRead,
@@ -115,6 +116,7 @@ export function testActor(
       return options.devices?.() ?? []
     },
     sealChange: (input, epochKey) => Promise.resolve(sealChange(input, epochKey, device.seed, device.proof)),
+    sealReading: (input, epochKey) => Promise.resolve(sealReading(input, epochKey, device.seed, device.proof)),
     openWrap: (wrap) =>
       Promise.resolve(wrap.wrap.kind === 'device' ? openKeyWrap(wrap, device.seed) : options.holdsPersonKey === false ? null : openKeyWrap(wrap, person.seed)),
     openOwnerWrap(wrap, room) {

@@ -15,7 +15,7 @@ import {
   type PublicKeyHex,
 } from '@aleph/shared'
 import { verifyBytes } from './keys.js'
-import { isRecord, signingBytes } from './signing-bytes.js'
+import { DEVICE_PURPOSE, isRecord, REMOVAL_PURPOSE, signingBytes } from './signing-bytes.js'
 
 // What every document of the format shares: the bytes a signature covers, the digest, the
 // time stamps, and the shape checks a reader runs on a document that arrived from a file
@@ -28,8 +28,8 @@ import { isRecord, signingBytes } from './signing-bytes.js'
  * take, and the wrap of the key itself for its owner), the two a link's own key signs (a join, a request to read the log) and the HMAC of a request to join.
  */
 export const PURPOSES = {
-  device: 'device',
-  removal: 'device-removal',
+  device: DEVICE_PURPOSE,
+  removal: REMOVAL_PURPOSE,
   holder: 'device-holder',
   grant: GRANT_PURPOSE,
   request: 'device-request',
@@ -100,7 +100,7 @@ export function isPeer(value: unknown): value is string {
 
 /**
  * What is wrong with the three fields a shared node's record adds to a change's body (D20), each
- * checked only when it is there: `epoch` an integer from 0, `kind` `update` or `checkpoint`, and
+ * checked only when it is there: `epoch` an integer from 0, `kind` `update`, `checkpoint` or `reading`, and
  * `peer` a 64-bit number in decimal. N2's shape check lets them through as fields it doesn't
  * know; a reader that knows them holds them to their form.
  */
@@ -108,7 +108,7 @@ export function recordFieldProblems(change: Record<string, unknown>): string[] {
   const out: string[] = []
   const { epoch, kind, peer } = change
   if (epoch !== undefined && (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 0)) out.push('change.epoch is not an integer from 0')
-  if (kind !== undefined && kind !== 'update' && kind !== 'checkpoint') out.push('change.kind is not update or checkpoint')
+  if (kind !== undefined && kind !== 'update' && kind !== 'checkpoint' && kind !== 'reading') out.push('change.kind is not update, checkpoint or reading')
   if (peer !== undefined && !isPeer(peer)) out.push('change.peer is not a 64-bit number in decimal')
   return out
 }

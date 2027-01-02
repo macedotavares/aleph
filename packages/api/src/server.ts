@@ -65,6 +65,7 @@ async function relayOn(server: Server, { config, databasePath, clock, log }: Opt
   const relay = attachRelay(server, { store: relayStore, clock, log, config: config.relay, address: () => address, instance })
   const backUps = file === null ? null : await answerBackUps(file, relayStore.copyTo, log)
   return {
+    answers: relay.answers,
     async close(): Promise<void> {
       await backUps?.close()
       await relay.close()
@@ -90,9 +91,13 @@ export async function startInstance(options: Options): Promise<{ origin: string;
     clock,
   }
   const pages = makePages(services, settings)
-  const server = createServer(makeRequestHandler(makeHandlers(services, config), pages.answer, { requestBytes: settings.limits.request_bytes, log }))
-  server.requestTimeout = REQUEST_TIMEOUT_MS
   let relay: Awaited<ReturnType<typeof relayOn>> = null
+  const answer = makeRequestHandler(makeHandlers(services, config), pages.answer, { requestBytes: settings.limits.request_bytes, log })
+  const server = createServer((request, response) => {
+    // A page that reads a node by its link asks the relay, at the instance's own address.
+    if (relay?.answers(request, response) !== true) answer(request, response)
+  })
+  server.requestTimeout = REQUEST_TIMEOUT_MS
   try {
     relay = await relayOn(server, options, store)
     await listen(server, config.port, config.host)

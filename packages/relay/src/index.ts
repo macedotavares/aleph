@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { now } from '@aleph/shared'
 import { readStandalone, type StandaloneConfig } from './config.js'
-import { answerBackUps, askForBackUp, attachRelay, openRelayStore, relayAddressOf } from './server.js'
+import { answerBackUps, askForBackUp, attachRelay, openRelayStore, relayAddressOf, type Relay } from './server.js'
 
 const log = (line: string): void => {
   process.stdout.write(`${line}\n`)
@@ -24,8 +24,10 @@ function giveUp(reason: string): never {
 async function serve(config: StandaloneConfig): Promise<void> {
   const file = path.join(config.dataDir, 'relay.db')
   const store = openRelayStore(file)
-  // The relay answers nothing over plain HTTP but its health.
+  // The relay answers two things over plain HTTP: its health, and a page that reads a node by its link.
+  let relay: Relay | null = null
   const server = createServer((request, response) => {
+    if (relay?.answers(request, response) === true) return
     response.writeHead(request.url === '/health' ? 200 : 404, { 'content-type': 'text/plain; charset=utf-8' }).end()
   })
   await new Promise<void>((done, failed) => {
@@ -34,12 +36,12 @@ async function serve(config: StandaloneConfig): Promise<void> {
   })
   const { port } = server.address() as AddressInfo
   const address = relayAddressOf(config.publicOrigin ?? `http://localhost:${port}`)
-  const relay = attachRelay(server, { store, clock: now, log, config: config.relay, address: () => address })
+  const attached = (relay = attachRelay(server, { store, clock: now, log, config: config.relay, address: () => address }))
   log(`The relay is listening on port ${port} of ${config.host}, and devices reach it at ${address}`)
   const backUps = await answerBackUps(file, store.copyTo, log)
   const stop = async (): Promise<void> => {
     await backUps.close()
-    await relay.close()
+    await attached.close()
     server.close()
     store.close()
   }

@@ -70,6 +70,18 @@ export const noAnswer = (domain: string): string => `${domain} didn’t answer. 
 
 export const sharedBy = (who: string | Html, releasedAt: string): Html => html`Shared by ${who} with a private link. Released on ${dayOf(releasedAt)}.`
 
+const CLOCK: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+
+/** Under a node a link lets people edit. `whose` is the name of the person whose Aleph sent the copy, null for one who gave none. The time is the reader's own, with its day on any day but this one. */
+export function asItWas(who: string | Html, madeAt: string, whose: string | null, now = new Date()): Html {
+  const made = new Date(madeAt)
+  const clock = new Intl.DateTimeFormat('en-GB', CLOCK).format(made)
+  const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  const when = day.format(made) === day.format(now) ? clock : `${clock} on ${day.format(made)}`
+  const from = whose === null ? '' : html`, from <bdi>${whose}</bdi>’s Aleph`
+  return html`Shared by ${who} with a private link, to read and to edit. This is the node as it was at ${when}${from}. To edit it, open it in Aleph.`
+}
+
 export const OPEN_IN_ALEPH = 'Open in Aleph'
 
 export const getAleph = (place: string | Html): Html => html`Don’t have Aleph? Get it at ${place}.`

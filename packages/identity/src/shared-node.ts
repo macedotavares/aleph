@@ -5,7 +5,6 @@ import {
   JOIN_REQUEST_PURPOSE,
   MEMBER_ACCEPT_PURPOSE,
   MEMBER_GRANT_PURPOSE,
-  LINK_JOIN_PURPOSE,
   MEMBER_LEAVE_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
   NODE_AUDIENCE_PURPOSE,
@@ -48,6 +47,7 @@ import {
 } from '@aleph/shared'
 import { NONCE_BYTES, openWith, openWrap, OWNER_WRAP_INFO, sealWith, wrapFor, wrapWith } from './box.js'
 import { canonicalJson } from './canonical-json.js'
+import { deviceSigned, roomNamed } from './control-parts.js'
 import { publicKeyOf, SEED_BYTES, signBytes } from './keys.js'
 import { checkSignedProfile } from './profile.js'
 import { bodyOf, isPublicKey, isRecord, PURPOSES, signingBytes, stampOf, verifiesUnder } from './shapes.js'
@@ -209,26 +209,6 @@ export function openKeyWrap(wrap: unknown, seed: Uint8Array): Uint8Array | null 
 }
 
 // The check of a control document.
-
-/** The control documents a member's device signs, by the member that holds each one's body: its purpose, and whether the body names the person it speaks for. */
-const DEVICE_SIGNED = [
-  { member: 'leave', purpose: MEMBER_LEAVE_PURPOSE, forPerson: true },
-  { member: 'accept', purpose: MEMBER_ACCEPT_PURPOSE, forPerson: true },
-  { member: 'join', purpose: LINK_JOIN_PURPOSE, forPerson: true },
-  { member: 'wrap', purpose: WRAP_PURPOSE, forPerson: false },
-] as const
-
-/** The body a device signed in `doc`, with what kind of document it makes it, or null for what the node's key signs. */
-function deviceSigned(doc: Record<string, unknown>): { body: Record<string, unknown>; purpose: ControlPurpose; forPerson: boolean } | null {
-  for (const { member, purpose, forPerson } of DEVICE_SIGNED) {
-    const body = doc[member]
-    if (isRecord(body)) return { body, purpose, forPerson }
-  }
-  return null
-}
-
-/** The room a control document names: its `issuer` for what the node's key signs, its body's `room` for what a device signs. */
-const roomNamed = (doc: Record<string, unknown>): unknown => deviceSigned(doc)?.body.room ?? doc.issuer
 
 /** The device-signed check of a leave, an accept, a join by a link or a wrap, with the person of all but a wrap held to the signer's. */
 function deviceControl(doc: Record<string, unknown>, { body, purpose, forPerson }: NonNullable<ReturnType<typeof deviceSigned>>, known: Known): ControlCheck {

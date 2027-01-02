@@ -14,20 +14,25 @@ import {
   makeDeviceStatement,
   makeLinkAnswer,
   makeNodeAudience,
+  makeProfile,
   makeRoomOpen,
   newSeed,
   nodeLinkOf,
+  packLinkReading,
   packLinkRelease,
   publicKeyOf,
   publishedBlock,
   sealForLink,
   sealLinkRelease,
+  sealReading,
   signBlock,
   signHandleClaim,
   signLinkKeep,
+  signProfile,
 } from '@aleph/identity'
 import { present, type PublishedBlock } from '@aleph/shared'
 import { instanceClient } from '@aleph/shared/instance-api'
+import { connect, nextId } from '../../relay/src/test-support/relay.js'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
 
 /** Chrome's engine and Safari's, where this machine has them, or those that `E2E_ENGINES` names: `E2E_ENGINES=firefox` for Firefox's, which needs a folder of its own outside the test's. */
@@ -129,18 +134,43 @@ async function keep(shared: Shared, node: string, what: PublishedBlock[] | 'live
   if (!kept.ok) throw new Error(`the instance refused the link: ${kept.code}`)
 }
 
+/** Ana's node in the relay that runs at the instance, where whoever has its link may edit, with the copy of `blocks` that Ana's Aleph left there. */
+async function leaveReading({ seed }: Shared, node: string, blocks: PublishedBlock[]): Promise<void> {
+  const [room, link, key] = [publicKeyOf(seed), nodeLinkOf(seed, 1), newSeed()]
+  const address = `${instance.origin.replace('http', 'ws')}/v1/relay`
+  const open = makeRoomOpen(seed, { owner: ANA, node, at: NOW })
+  const audience = makeNodeAudience(seed, { opens: { audience: 'link-edit', link }, turn: 1, after: 0, keeps: [], seq: 1, at: NOW })
+  const to = { turn: 1, digest: createHash('sha256').update(canonicalJson(audience)).digest('hex') }
+  const box = sealForLink(linkKeysOf(linkSecretOf(seed, 1), room).live, key)
+  const answer = makeLinkAnswer(seed, { to, opens: { opens: 'live', link, relay: address, epoch: 0, box }, seq: 2, at: NOW })
+  const body = signLinkKeep({ domain: instance.domain, open, answer }, ana.laptop, proof)
+  expect(await client().keepLink({ params: { person: ANA, node }, body })).toMatchObject({ ok: true })
+  const card = signProfile(makeProfile({ author: ANA, name: 'Ana Lima', issuedAt: NOW }), ana.laptop, proof)
+  const texts = blocks.map((one) => canonicalJson(one))
+  const bytes = await packLinkReading({ made_at: new Date(NOW).toISOString().replace(/\.\d+Z$/, 'Z'), card }, texts)
+  const { signed, sealed } = sealReading({ room, author: ANA, epoch: 0, bytes }, key, ana.laptop, proof)
+  const line = await connect({ address }, { seed: ana.laptop, key: proof.device, person: ANA, proof })
+  expect(await line.ask({ type: 'open', id: nextId(), room, control: open })).toMatchObject({ type: 'ack' })
+  expect(await line.ask({ type: 'put-control', id: nextId(), room, control: audience })).toMatchObject({ type: 'ack' })
+  const copy = { type: 'put-reading' as const, id: nextId(), room, envelope: signed, bytes: Buffer.from(sealed).toString('base64') }
+  expect(await line.ask(copy)).toMatchObject({ type: 'ack' })
+  line.close()
+}
+
+const live = share()
 const walk = share()
 const plain = share()
 const long = share()
 const hostile = share()
 
 test.beforeAll(async () => {
-  instance = await startScratchInstance({ registration: 'open' })
+  instance = await startScratchInstance({ registration: 'open', relay: true })
   const claim = signHandleClaim({ name: 'ana', domain: instance.domain, author: ANA, claimedAt: NOW }, ana.laptop, proof)
   expect(await client().claimHandle({ params: { name: 'ana' }, body: claim })).toMatchObject({ ok: true })
   const published = await client().writeBlocks({ body: { publish: trip(100).map((one) => signBlock(one, ana.laptop, proof)) } })
   expect(published).toMatchObject({ ok: true })
   await keep(walk, id(200), trip(200))
+  await leaveReading(live, id(400), trip(400))
   await keep(plain, id(300), [block(id(300), 'Plain')])
   const rows = Array.from({ length: 1300 }, (_, at) => id(5001 + at))
   await keep(long, LONG, [block(LONG, 'A long list', { children: rows }), ...rows.map((row, at) => block(row, `Row ${at}`))])
@@ -213,6 +243,26 @@ for (const [name, engine] of ENGINES) {
       expect(list).toEqual(addresses(other.asked, id(300)))
       expect(list.every((address) => address.startsWith(instance.origin))).toBe(true)
       expect(list.filter((address) => address.endsWith('.woff2')).length).toBeGreaterThan(1)
+    })
+
+    test('shows a node the link lets people edit as it was, by whose Aleph, and says nothing of the link', async () => {
+      const { page, asked, errors } = await visit(linkOf(live, id(400)))
+      await expect(page.locator('h1')).toHaveText('Walking the harbour towns')
+      const published = await visit(`${instance.origin}/@ana/${id(100)}`)
+      for (const one of [page, published.page]) await one.evaluate(() => document.fonts.ready)
+      expect(await articleOf(page)).toBe(await articleOf(published.page))
+      const { hour, minute } = { hour: String(new Date(NOW).getHours()), minute: String(new Date(NOW).getMinutes()) }
+      await expect(page.locator('footer')).toContainText(
+        `This is the node as it was at ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}, from Ana Lima’s Aleph. To edit it, open it in Aleph.`,
+      )
+      expect(await page.getByRole('link', { name: 'Open in Aleph' }).getAttribute('href')).toBe(`aleph://link?to=${encodeURIComponent(linkOf(live, id(400)))}`)
+      const secret = linkPartOf(live.seed, 1)
+      for (const line of asked) for (const at of [0, 20, 40]) expect(line).not.toContain(secret.slice(at, at + 12))
+      expect(asked.filter((line) => line.startsWith('POST')).map((line) => line.split(' ')[1])).toEqual([`${instance.origin}/v1/relay/reading`])
+      expect(errors()).toEqual([])
+      await page.screenshot({ path: test.info().outputPath(`reading-${name}.png`), fullPage: true })
+      await page.getByRole('link', { name: 'the first day' }).click()
+      await expect(page.locator('h1')).toHaveText('Day one')
     })
 
     test('opens a node under it, the next rows, and returns where it was read with Back and a reload', async () => {

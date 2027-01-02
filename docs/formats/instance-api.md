@@ -1498,6 +1498,11 @@ colours and asks for every face by name. Its policy lets it ask its own instance
 write no markup from a text (`script-src 'self'; connect-src 'self';
 require-trusted-types-for 'script'; trusted-types 'none'`, over the policy of every page).
 
+For a link that lets people edit, the script asks the relay for
+[the copy someone's Aleph left there](shared-node.md#the-reading-copy), and says under the node when
+it was made and by whose Aleph. Its policy lets it do so only where the relay is at the page's own
+address. Elsewhere, and where the relay has no copy that passes, the page offers to open Aleph.
+
 A block with more rows than one page holds is read through several. `?from={n}`
 passes over the block's first `n` own rows, counted in the order of `children`, and
 a value that isn't a whole number from 0 to 1,000,000 counts as 0. A page that left

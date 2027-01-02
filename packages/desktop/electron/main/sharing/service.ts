@@ -61,6 +61,7 @@ import {
 import { LiveNode, type NodeHost } from './node.js'
 import { People } from './people.js'
 import { timer, webSocket, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { overtaken, resumeReading } from './reading.js'
 import { RelayLines } from './relay-lines.js'
 import { holdsBlock, isSharedNode } from './rows.js'
 import type { SharingDeps } from './service-deps.js'
@@ -539,6 +540,7 @@ export class SharingService {
         this.note(what, code)
       },
       pump,
+      overtaken,
       duty,
       stand: async (node, refused) => {
         await stand(node, refused)
@@ -547,7 +549,9 @@ export class SharingService {
         // An invitation for the node is answered once this computer holds its stay on a line that is up (`inbox.ts`).
         attached.inbox.moved(node.room)
         void settleAudience(node, this.deps.publicNodes)
-        if (node.caughtUp) void settleLink(node, this.deps)
+        if (!node.caughtUp) return
+        void settleLink(node, this.deps)
+        resumeReading(node)
       },
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,

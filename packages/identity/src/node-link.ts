@@ -18,6 +18,7 @@ import {
 } from '@aleph/shared'
 import { NONCE_BYTES, openWith, sealWith } from './box.js'
 import { publicKeyOf, SEED_BYTES, signBytes } from './keys.js'
+import { answerFits } from './roster-value.js'
 import { isPublicKey, signingBytes, stampOf, verifiesUnder } from './shapes.js'
 import { checkControl, checked, personOf, signedByNode } from './shared-node.js'
 import { signAs } from './statements.js'
@@ -111,14 +112,6 @@ export function makeLinkAnswer(
   const fields = { purpose: LINK_ANSWER_PURPOSE as typeof LINK_ANSWER_PURPOSE, seq, turn: to.turn, audience: to.digest, ...opens }
   const doc: LinkAnswer = signedByNode(nodeSeed, fields, at)
   return checked('makeLinkAnswer', doc, doc.issuer)
-}
-
-/** Whether `answer` opens what the audience that holds lets a link open, by that audience's own link. */
-export function answerFits(answer: LinkAnswer, { epoch, audience }: Roster): boolean {
-  if (answer.turn !== audience?.turn || answer.audience !== audience.digest) return false
-  if (answer.opens === 'nothing') return true
-  if (answer.link.number !== audience.link?.number || answer.link.public !== audience.link.public) return false
-  return answer.opens === 'live' ? audience.audience === 'link-edit' && answer.epoch === epoch : audience.audience === 'link-view'
 }
 
 /**

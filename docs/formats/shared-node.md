@@ -434,6 +434,70 @@ Whoever has the link reads it in this order, and the first check that fails refu
 A reset seals the same release again, with its number and its time, under a new key. Someone
 who kept a key from before the reset, or from before the next release, opens nothing with it.
 
+### The reading copy
+
+A link that lets people edit opens the live node, whose records only Aleph reads. For a page in
+a browser, the Aleph of someone who may edit leaves a copy of the node at the relay:
+
+```json
+{ "blocks": [ … ], "card": { … }, "made_at": "2027-01-02T14:05:00Z", "v": 1 }
+```
+
+`blocks` are as in a release, with the key of whoever made the copy as the `author` of each.
+They hold what the room holds of a row: its text, its kind and the rows under it. A link to a
+node outside the shared one is the words "private node", or the day's name for a day. `card` is
+the maker's signed profile card, left out for someone who gave no name.
+
+The copy is the canonical JSON of that, compressed with gzip and sealed under the device's key
+for the epoch, as a record's bytes are. Its envelope is a record's, with the `kind` `reading` and
+no `peer`. A reader of records refuses it, and a reader of copies refuses a record.
+
+**When it is made.** The computer whose record the relay took last makes one when it has typed
+nothing for a minute and no other computer's record came after. The one that starts an epoch, or
+says who can open the node, makes one at once. None is made while the audience isn't `link-edit`.
+
+**What the relay keeps.** One copy for each room, apart from the records, in place of the one
+before it, its bytes counted in the room's. It drops the copy when it stores an audience or an epoch.
+
+**How a page asks for it.** `POST /v1/relay/reading`, the relay's address with `/reading` after
+it and `http` in place of `ws`. The body is at most 4,096 bytes:
+
+```json
+{ "read": { "asked_at": "2027-01-02T14:06:10Z", "relay": "wss://aleph.example/v1/relay", "room": "…", "v": 1 }, "sig": "…" }
+```
+
+`sig` is the link's key's, under `link-read`. The relay answers when the request names it, was
+signed within five minutes of its own clock and passes under the link of the audience that holds,
+which has to be `link-edit`:
+
+```json
+{ "controls": [ … ], "reading": { "bytes": "…", "envelope": { … } }, "removals": [ … ] }
+```
+
+`controls` is the room's log in its order, without the wraps. `removals` are the removals of
+devices it knows for the people in it. `reading` is null where it holds no copy. A refusal is
+`{ "error": { "code", "message" } }`: `malformed` (400), `wrong-relay` or `wrong-time` (403), and
+`no-link` (404), which is the same for a room it doesn't have, a link that only views, a link from
+before a reset and a wrong signature. The answer names no other site that may read it.
+
+**The check.** The relay isn't trusted. Whoever has the link reads the answer in this order, after
+checking the open and the answer that the instance serves, and the first check that fails refuses it:
+
+1. The first of `controls` is an open of the room, for the same `subject` and `node` (`wrong-room`).
+   Each document is checked as a member checks it, and the roster is worked out from those that pass.
+2. The instance's answer counts for the audience and the epoch of that roster (`wrong-answer`).
+3. There is a copy (`none`), and its envelope has the shape above (`malformed`).
+4. Its signature passes for its `author`, by a device nobody removed (`bad-signature`).
+5. The SHA-256 of the bytes is its `digest` (`bad-digest`).
+6. It is for this room, by someone who may edit now, under the room's epoch (`wrong-room`,
+   `not-member`, `not-editor`, `stale-epoch`, `unknown-epoch`).
+7. The key in the answer's `box` opens the bytes (`wrong-key`), which hold a copy (`malformed`).
+8. The blocks are the node's and by the maker's key (`wrong-node`).
+9. The card is the maker's own, signed by a device of theirs (`bad-card`).
+
+The relay can withhold a copy or hand over an older one of the same epoch. So the page says when the
+copy was made and by whose Aleph.
+
 ### Joining by the link
 
 A `link-join` has two signatures of its body. `link_sig` is the link's key's, under
@@ -955,6 +1019,7 @@ welcome, and a record sent twice is taken twice and reads the same.
 | `put-back` with `id`, `room` and `controls`, at most 200 control documents                                                                                         | Takes back what the relay lost (A relay put back to an older copy, below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers` and `covers_mark`                                                              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers` and that record's mark (null for none). The number lies between the room's checkpoint and the room's last record, so a checkpoint is always written by a device that took the one before it, and the mark is the room's own for that number (`bad-covers` otherwise). The relay drops the records it covers and the checkpoint before it in the same write.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `presence` with `room`, `epoch` and `bytes`                                                                                                                        | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `put-reading` with `id`, `room`, `envelope` and `bytes`                                                                                                            | Keeps the copy a page reads (The reading copy, above), signed by the sending device for someone who may edit now, at the room's epoch. `not-allowed` while the audience isn't `link-edit`, `record-too-large` past a checkpoint's limit and `room-full` past the room's. Nobody in the room is sent it, and its `ack` carries `n` 0.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `knock` with `id`, `room` and `request`                                                                                                                            | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `turn-away` with `id`, `room` and `answer`                                                                                                                         | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `put-owner-wrap` with `id`, `room` and `wrap`                                                                                                                      | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -1256,6 +1321,7 @@ them: the seed of the party that opens a case is all a reader needs.
 | `links`         | Works out link `number` of the node `bookshops` from its seed: the text after the `#` is `part`, and the link's public key is `public`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `link_answers`  | Works out the roster of `controls` and finds the answer that holds: `expect` is its `seq`, null for none. Its box opens, with the key of its kind, to the SHA-256 of `box_text`, and with the other key to nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `link_releases` | Checks the release in `sealed`, which is base64, against `open` and `answer` with link number 1 of `bookshops`, and compares the verdict and, for a case that passes, the `content` of each block with `blocks`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `link_readings` | Checks `given`, which a relay answered, against the open and the answer in `kept` with link number 1 of `bookshops`, and compares the verdict and, for a case that passes, the `content` of each block with `blocks` and the card's name with `card_name`, null for none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `wraps`         | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `joins`         | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `answers`       | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -1273,9 +1339,9 @@ after it is a roster, which `rosters` holds.
 ## Not yet
 
 - **Opening a node by its link.** The documents, the roster's rules and the relay's are here.
-  An instance serves a link's answer and release, and Aleph keeps both in step for a node that
-  has a link. Nothing in the app makes a link yet, and no page opens one
-  (`docs/plans/network-2-links.md`, 2b, steps 4 to 6).
+  An instance serves a link's answer and release, Aleph keeps both and the reading copy in step for
+  a node that has a link, and the instance's page opens it. Nothing in the app makes a link or opens
+  one yet (`docs/plans/network-2-links.md`, 2b, steps 5 and 6).
 - **The phone's use of the inbox.** The desktop leaves invitations and reads its
   person's inbox ([instance-api.md](instance-api.md), What Aleph does with an inbox).
   The phone app does neither yet.

@@ -18,6 +18,7 @@ export { newSeed, publicKeyOf, SEED_BYTES, signBytes, verifyBytes } from './keys
 export { checkSignedProfile, laterProfile, makeProfile, signProfile } from './profile.js'
 export { isListWord, randomWords, requestWordOf, seedOf, wordsOf, type SeedFailure } from './recovery.js'
 export {
+  checkReading,
   checkRecord,
   EPOCH_KEY_BYTES,
   newEpochKey,
@@ -25,12 +26,13 @@ export {
   openFrom,
   sealChange,
   sealFor,
+  sealReading,
+  type ReadingInput,
   type RecordInput,
   type RecordKnown,
   type SealPlace,
 } from './sealed-change.js'
 export {
-  answerFits,
   answerHoldsOver,
   isRoomOf,
   joinHasLink,
@@ -48,7 +50,9 @@ export {
 } from './node-link.js'
 export { checkLinkKeep, signLinkKeep } from './link-keep.js'
 export { openLinkRelease, packLinkRelease, sealLinkRelease, unsealLinkRelease, type ReleaseAnswer, type SealedLinkRelease } from './link-release.js'
-export { joinIsValid, nextSeq, nextTurn, roleOf, rosterOf } from './roster.js'
+export { checkLinkRead, packLinkReading, signLinkRead } from './link-reading.js'
+export { joinIsValid, nextSeq, nextTurn, rosterOf } from './roster.js'
+export { answerFits, roleOf } from './roster-value.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'
 export {

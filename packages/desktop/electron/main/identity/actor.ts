@@ -25,12 +25,14 @@ import {
   openOwnerWrap,
   publicKeyOf,
   sealChange,
+  sealReading,
   signInboxDelete,
   signInboxRead,
   signLinkKeep,
   signProfile,
   type Invitation,
   type InvitationInput,
+  type ReadingInput,
   type RecordInput,
   type WrapInput,
 } from '@aleph/identity'
@@ -79,6 +81,8 @@ export interface Actor {
   readonly devices: readonly PublicKeyHex[]
   /** One record: `input.bytes` sealed under this device's key for the room and `epochKey`, in a signed envelope (D20, D21). */
   sealChange(input: RecordInput, epochKey: Uint8Array): Promise<{ signed: SignedChange; sealed: Uint8Array }>
+  /** The copy a page reads through a link that lets people edit, sealed as a record is (docs/formats/shared-node.md, The reading copy). */
+  sealReading(input: ReadingInput, epochKey: Uint8Array): Promise<{ signed: SignedChange; sealed: Uint8Array }>
   /** The content key a wrap holds, opened with this device's key or, on a computer that holds it, the person's; null when it opens with neither. */
   openWrap(wrap: KeyWrap): Promise<Uint8Array | null>
   /**
@@ -163,6 +167,7 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     sheetConfirmed,
     devices,
     sealChange: (input, epochKey) => withDevice((seed) => sealChange(input, epochKey, seed, proof)),
+    sealReading: (input, epochKey) => withDevice((seed) => sealReading(input, epochKey, seed, proof)),
     async openWrap(wrap) {
       if (wrap.wrap.kind === 'device') return wrap.wrap.to === device ? withDevice((seed) => openKeyWrap(wrap, seed)) : null
       if (wrap.wrap.to !== person) return null

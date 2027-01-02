@@ -20,7 +20,7 @@ export interface RelayLimits {
   record: number
   /** The sealed bytes of one checkpoint (16 MiB). */
   checkpoint: number
-  /** All one room holds: its checkpoint, the records after it, its control documents, its wraps and its owner wraps (64 MiB). */
+  /** All one room holds: its checkpoint, the records after it, its control documents, its wraps, its owner wraps and its reading copy (64 MiB). */
   room: number
   /** The people its owner named in one room, the owner among them (64). */
   members: number
@@ -159,6 +159,8 @@ export type RelayClientMessage =
    * copy, it may hold what no record of the room does.
    */
   | { type: 'put-record'; id: number; room: PublicKeyHex; envelope: SignedChange; bytes: string; covers?: number; covers_mark?: string | null }
+  /** The copy a page reads through a link that lets people edit, which the relay keeps in place of the one before and passes on to nobody in the room. */
+  | { type: 'put-reading'; id: number; room: PublicKeyHex; envelope: SignedChange; bytes: string }
   /** Presence, sealed under the room's content key for `epoch`, which the relay passes on and never keeps (D18). */
   | { type: 'presence'; room: PublicKeyHex; epoch: number; bytes: string }
   /** A request to join, which a device that isn't a member's may send once. */

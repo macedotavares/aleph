@@ -52,13 +52,14 @@ describe('the committed shared-node vectors', () => {
     expect(committed).toEqual(buildSharedNodeVectors())
   })
 
-  it('hold 8 conversion, 40 document, 41 roster, 2 link, 6 link answer, 5 wrap, 9 join, 6 answer, 12 record, 5 hello, 10 owner wrap and 25 invitation cases, each with a name of its own', () => {
+  it('hold 8 conversion, 40 document, 41 roster, 2 link, 6 link answer, 12 link release, 21 link reading, 5 wrap, 9 join, 6 answer, 12 record, 5 hello, 10 owner wrap and 25 invitation cases, each with a name of its own', () => {
     const groups = [
       committed.documents,
       committed.rosters,
       committed.links,
       committed.link_answers,
       committed.link_releases,
+      committed.link_readings,
       committed.wraps,
       committed.joins,
       committed.answers,
@@ -67,7 +68,7 @@ describe('the committed shared-node vectors', () => {
       committed.owner_wraps,
       committed.invitations,
     ]
-    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 40, 41, 2, 6, 12, 5, 9, 6, 12, 5, 10, 25])
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 40, 41, 2, 6, 12, 21, 5, 9, 6, 12, 5, 10, 25])
     const names = groups.flat().map((vector) => vector.name)
     expect(new Set(names).size).toBe(names.length)
   })

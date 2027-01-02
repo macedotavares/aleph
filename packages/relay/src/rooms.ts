@@ -73,12 +73,12 @@ const NOT_ALLOWED = 'not-allowed'
 /** The code of a document whose signature or grant fails. */
 const BAD_DOCUMENT = 'bad-document'
 
-const refuse = (code: RelayErrorCode, message: string): Refusal => ({ ok: false, code, message })
-const bytesOf = (value: unknown): Uint8Array => new TextEncoder().encode(canonicalJson(value))
+export const refuse = (code: RelayErrorCode, message: string): Refusal => ({ ok: false, code, message })
+export const bytesOf = (value: unknown): Uint8Array => new TextEncoder().encode(canonicalJson(value))
 const parse = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes))
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 /** The person who vouches for a device-signed document's signer, when it has one. */
-const signerPerson = (doc: unknown): unknown =>
+export const signerPerson = (doc: unknown): unknown =>
   isRecord(doc) && isRecord(doc['signer']) && isRecord(doc['signer']['statement']) ? doc['signer']['statement']['issuer'] : undefined
 
 /** The removals the relay knows for `persons`: an instance's, none when it runs alone. */
@@ -89,7 +89,7 @@ export function removalsFor(ctx: RoomContext, persons: Iterable<unknown>): Devic
   return [...keys].flatMap((person) => [...instance.removalsOf(person)])
 }
 
-function roomOf(ctx: RoomContext, room: PublicKeyHex): Ruled<{ row: RoomRow }> {
+export function roomOf(ctx: RoomContext, room: PublicKeyHex): Ruled<{ row: RoomRow }> {
   const row = ctx.store.room(room)
   return row === undefined ? refuse('unknown-room', 'No room of that name is open on this relay.') : { ok: true, row }
 }
@@ -185,7 +185,7 @@ const MIB = 1_048_576
  * The bytes `caller` may fill the room to. The last part, room for one checkpoint and 1 MiB and never more than half, is
  * for the owner's devices, so whoever else fills a room never stops its owner from closing a link and changing the key.
  */
-const roomFor = (caller: Caller, owner: PublicKeyHex, { room, checkpoint }: RelayConfig['limits']): number =>
+export const roomFor = (caller: Caller, owner: PublicKeyHex, { room, checkpoint }: RelayConfig['limits']): number =>
   caller.person === owner ? room : room - Math.min(checkpoint + MIB, Math.floor(room / 2))
 
 /** What the rules of a link read of `row`'s room. */
@@ -233,6 +233,9 @@ function wrapNoteOf(doc: unknown): { epoch: number; recipient: PublicKeyHex; kin
   const wrap = isRecord(doc) && isRecord(doc['wrap']) ? doc['wrap'] : undefined
   return wrap === undefined ? undefined : { epoch: wrap['epoch'] as number, recipient: wrap['to'] as PublicKeyHex, kind: wrap['kind'] as 'person' | 'device' }
 }
+
+/** The documents after which the copy a page reads is none of the room's: who can open the node changed, or its key did, which the copy is sealed under. */
+const ENDS_READING: ReadonlySet<ControlPurpose> = new Set(['node-audience', 'epoch'])
 
 /** Where a control document stands in its room's log, and whether it stood there before this put. */
 interface PutControl extends Stored {
@@ -291,6 +294,7 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   const stored = store.transaction(() => {
     const comesIn = check.purpose === 'member-grant' ? (doc as MemberGrant).subject : check.purpose === 'link-join' ? check.person : null
     if (comesIn !== null) store.dropKnock(room, comesIn)
+    if (ENDS_READING.has(check.purpose)) store.dropReading(room)
     const first = store.putControl(room, bytes, at, wrapNoteOf(doc))
     const beside = wraps.map((wrap) => ({ ...store.putControl(room, bytesOf(wrap), at, wrapNoteOf(wrap)), records, purpose: 'wrap' as const, control: wrap }))
     return { ...first, wraps: beside }
@@ -354,6 +358,7 @@ export function putBack(
     const row = rowNow()
     if (store.controlHeld(room, bytes) !== undefined || !takesBack(linkRoomOf(ctx, row, roster), control, check)) return []
     if (row.bytes + bytes.length > most) throw new PutBackRefused(refuse('room-full', `A room holds at most ${most} bytes here.`))
+    if (ENDS_READING.has(check.purpose)) store.dropReading(room)
     const stored = store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(control))
     if (check.purpose !== 'wrap' && check.purpose !== 'member-accept') roster = rosterNow(ctx, rowNow())
     return [{ ...stored, records: row.records, purpose: check.purpose, control }]
@@ -376,7 +381,7 @@ export function putBack(
 }
 
 /** The relay's code for a record's refusal: a member's own reasons under the relay's names (`types/relay.ts`). */
-function recordCode(reason: RecordRefusal): RelayErrorCode {
+export function recordCode(reason: RecordRefusal): RelayErrorCode {
   if (reason === 'not-member') return NOT_ALLOWED
   // A record for another room than the message names fails the message's shape first; `bad-seal` is a member's, who opens the bytes.
   if (reason === 'wrong-room' || reason === 'bad-seal') return 'malformed'

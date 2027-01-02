@@ -24,7 +24,7 @@ export interface ChangeInput {
   author: PublicKeyHex
   bytes: Uint8Array
   epoch?: number
-  kind?: 'update' | 'checkpoint'
+  kind?: 'update' | 'checkpoint' | 'reading'
   peer?: string
 }
 

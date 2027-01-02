@@ -47,6 +47,7 @@ import { keepJoined } from './audience.js'
 import { countSpans, endMend, lowerOwn, putLogBack, roomLacks } from './mend.js'
 import { epochRefused, wrapsWith } from './removal.js'
 import type { LiveNode } from './node.js'
+import { dropped, typed } from './reading.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
 
 /** The records since the last checkpoint that make the next one due (D28). */
@@ -101,6 +102,7 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
       delete state.joins_heard?.[control.sig]
       if (answer.ok) {
         node.addControl(answer, node.seen, control)
+        if ('purpose' in control && (control.purpose === 'epoch' || control.purpose === 'node-audience')) dropped(node)
         // The relay stored an epoch's wraps with it, and hands each back with its place in the log.
         state.pending = state.pending.filter((waiting) => !wraps.some(({ sig }) => sig === waiting.sig))
       } else if (!(opening && answer.code === 'room-exists')) await controlRefused(node, control, answer.code, heard ?? 0)
@@ -176,6 +178,7 @@ async function sendPeer(node: LiveNode, client: RelayClient, peer: string, end: 
     await node.enqueue(() => {
       state.own[peer] = Math.max(state.own[peer] ?? 0, span.end)
       node.acked(answer, sealed.size)
+      typed(node, answer.n)
       if (cut !== null) node.seed.acked(span.end, answer, state.since)
       node.unsent.settle(state.own)
     })

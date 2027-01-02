@@ -1,8 +1,8 @@
 // What the page says for each thing a link opened, as markup. The node is drawn as the public page
-// draws one (`../article.ts`). A link to another node of the release, and to the rows a page left out,
+// draws one (`../article.ts`). A link to another node of those the link opened, and to the rows a page left out,
 // changes what stands after the address's `#` alone, so the instance hears of none of it.
 
-import { formatLinkFragment, type LinkFragment, type LinkRelease, type PublishedBlock } from '@aleph/shared'
+import { formatLinkFragment, type LinkFragment, type PublishedBlock } from '@aleph/shared'
 import { articleHtml, authorHtml, linkTint, MOST_NODES, titleOf } from '../article.js'
 import { html, type Html } from '../html.js'
 import { outwardLink, type Link } from '../inline.js'
@@ -39,8 +39,8 @@ const said = (sentence: string, after: Html | '' = ''): View => ({
   rules: [],
 })
 
-/** The page for a link that opened no release. `address` is the whole link. */
-export function stateView(opened: Exclude<Opened, { is: 'release' }>, { handle, domain }: About, address: string): View {
+/** The page for a link that opened no node to show. `address` is the whole link. */
+export function stateView(opened: Exclude<Opened, Shown>, { handle, domain }: About, address: string): View {
   switch (opened.is) {
     case 'named':
       return said(words.forNamed(handle), offer(address))
@@ -61,21 +61,37 @@ export function stateView(opened: Exclude<Opened, { is: 'release' }>, { handle, 
   }
 }
 
-/** A release's blocks by their ids, kept from one place of the page to the next. */
-export interface Shelf {
-  release: LinkRelease
-  byId: ReadonlyMap<string, PublishedBlock>
-}
-export const shelve = (release: LinkRelease): Shelf => ({ release, byId: new Map(release.blocks.map((block) => [block.id, block])) })
+/** What a link opened of its node: a release, or the copy of the live node. */
+type Shown = Extract<Opened, { is: 'release' | 'reading' }>
 
-/** The release at the place the address names, or at its start where it names none of its nodes. */
-export function releaseView({ release, byId }: Shelf, { text, node, from }: Pick<LinkFragment, 'text' | 'node' | 'from'>, about: About, address: string): View {
-  const [root] = release.blocks
+/** The blocks a link opened by their ids, kept from one place of the page to the next, and what stands under them. */
+export interface Shelf {
+  blocks: readonly PublishedBlock[]
+  byId: ReadonlyMap<string, PublishedBlock>
+  under: (who: string | Html) => Html
+}
+export function shelve(opened: Shown): Shelf {
+  const { blocks } = opened.is === 'release' ? opened.release : opened.reading
+  const under = (who: string | Html): Html =>
+    opened.is === 'release'
+      ? words.sharedBy(who, opened.release.released_at)
+      : words.asItWas(who, opened.reading.made_at, opened.reading.card?.profile.name ?? null)
+  return { blocks, byId: new Map(blocks.map((block) => [block.id, block])), under }
+}
+
+/** The node at the place the address names, or at its start where it names none of its nodes. */
+export function nodeView(
+  { blocks, byId, under }: Shelf,
+  { text, node, from }: Pick<LinkFragment, 'text' | 'node' | 'from'>,
+  about: About,
+  address: string,
+): View {
+  const [root] = blocks
   const shown = (node === null ? undefined : byId.get(node)) ?? root
-  if (shown === undefined) throw new Error('a release holds no block')
+  if (shown === undefined) throw new Error('a link opened no block')
   const start = shown.id === node ? from : 0
   const at = (id: string, row = 0): string => (id === root?.id && row === 0 ? `#${text}` : `#${formatLinkFragment(text, id, row)}`)
-  const placed = placeRows([{ block: shown }, ...release.blocks.filter((block) => block !== shown).map((block) => ({ block }))], {
+  const placed = placeRows([{ block: shown }, ...blocks.filter((block) => block !== shown).map((block) => ({ block }))], {
     most: MOST_NODES,
     from: start,
   })
@@ -88,7 +104,7 @@ export function releaseView({ release, byId }: Shelf, { text, node, from }: Pick
   const around = { next: placed.next === null ? null : at(shown.id, placed.next), first: start === 0 ? null : at(shown.id) }
   const body = html`${articleHtml(shown, placed, { repeated: placed.repeated, link, tints, more }, around)}
     <footer>
-      <p>${words.sharedBy(authorHtml(about.name, about.handle), release.released_at)}</p>
+      <p>${under(authorHtml(about.name, about.handle))}</p>
       <p><a href="${inAleph(address)}">${words.OPEN_IN_ALEPH}</a></p>
     </footer>`
   // Every colour is known by now, since the rows are drawn.

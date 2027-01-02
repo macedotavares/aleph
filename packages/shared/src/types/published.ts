@@ -86,8 +86,8 @@ export interface ChangeBody {
   digest: DigestHex
   /** The epoch of the content key the bytes are sealed under. */
   epoch?: number
-  /** `update`, the author's own operations, or `checkpoint`, a snapshot of the whole document. */
-  kind?: 'update' | 'checkpoint'
+  /** `update`, the author's own operations, `checkpoint`, a snapshot of the whole document, or `reading`, the copy a page reads (`link-reading.ts`), which is no record. */
+  kind?: 'update' | 'checkpoint' | 'reading'
   /** The Loro peer whose operations an update holds, as a decimal string: a peer id is 64 bits. */
   peer?: string
 }

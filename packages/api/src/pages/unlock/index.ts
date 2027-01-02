@@ -5,7 +5,7 @@
 import { parseLinkFragment, type LinkFragment } from '@aleph/shared'
 import { openLink, type Opened, type Seen } from './ask.js'
 import { show } from './dom.js'
-import { releaseView, shelve, stateView, type About, type Shelf } from './view.js'
+import { nodeView, shelve, stateView, type About, type Shelf } from './view.js'
 
 const fragment = (): LinkFragment | null => parseLinkFragment(location.hash.slice(1))
 
@@ -107,19 +107,19 @@ async function unlock(main: HTMLElement, first: LinkFragment): Promise<void> {
   const { person = '', node = '', name, handle = '', domain = '' } = main.dataset
   const about: About = { name, handle, domain }
   const address = `${location.origin}${location.pathname}#${first.text}`
-  const opened: Opened = await openLink({ part: first.part, person, node, seen }).catch((error: unknown) => {
+  const opened: Opened = await openLink({ part: first.part, person, node, origin: location.origin, seen }).catch((error: unknown) => {
     // why: a fault in the page's own code must not read as an address with no node, which is what the page came with.
     console.error(error)
     return { is: 'refused' }
   })
   document.documentElement.classList.remove('is-unlocking')
-  if (opened.is !== 'release') {
+  if (opened.is !== 'release' && opened.is !== 'reading') {
     show(main, stateView(opened, about, address))
     return
   }
-  const shelf: Shelf = shelve(opened.release)
+  const shelf: Shelf = shelve(opened)
   const draw = (): void => {
-    show(main, releaseView(shelf, fragment() ?? first, about, address))
+    show(main, nodeView(shelf, fragment() ?? first, about, address))
     returnToPlace(main)
   }
   draw()

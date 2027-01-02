@@ -1,10 +1,10 @@
 import { hkdfSync, randomBytes } from 'node:crypto'
-import type { DeviceRemoval, OpenedRecord, PublicKeyHex, RecordCheck, Roster, SignedChange, SignerProof } from '@aleph/shared'
+import type { ChangeCheck, DeviceRemoval, OpenedRecord, PublicKeyHex, RecordCheck, Roster, SignedChange, SignerProof } from '@aleph/shared'
 import { BOX_KEY_BYTES, NONCE_BYTES, openWith, sealWith } from './box.js'
 import { checkSignedChange, signChange } from './change.js'
 import { publicKeyOf } from './keys.js'
 import { isPeer, isPublicKey, isRecord } from './shapes.js'
-import { roleOf } from './roster.js'
+import { placeRefusal, type PlaceRefusal } from './roster-value.js'
 
 // A shared node's record (docs/formats/shared-node.md, D20 and D21): Loro's bytes sealed under
 // the room's content key for one epoch, in N2's change envelope, whose digest is of the sealed
@@ -132,13 +132,38 @@ export function checkRecord(signed: unknown, sealed: Uint8Array, known: RecordKn
   const change = isRecord(signed) && isRecord(signed.change) ? signed.change : {}
   const { room, epoch, kind, peer } = change
   if (typeof epoch !== 'number' || (kind !== 'update' && kind !== 'checkpoint') || typeof peer !== 'string') return { ok: false, reason: 'malformed' }
-  if (room !== known.roster.room) return { ok: false, reason: 'wrong-room' }
-  const role = roleOf(known.roster, check.author)
-  if (role === null) return { ok: false, reason: 'not-member' }
-  if (role !== 'edit') return { ok: false, reason: 'not-editor' }
-  if (epoch < known.roster.epoch) return { ok: false, reason: 'stale-epoch' }
-  if (epoch > known.roster.epoch) return { ok: false, reason: 'unknown-epoch' }
-  return { ok: true, author: check.author, device: check.device, epoch, kind, peer }
+  const reason = placeRefusal({ room, epoch, author: check.author }, known.roster)
+  return reason === null ? { ok: true, author: check.author, device: check.device, epoch, kind, peer } : { ok: false, reason }
+}
+
+/** What a device seals as a reading copy: whose it is, for which room and epoch, and its bytes. */
+export type ReadingInput = Pick<RecordInput, 'room' | 'author' | 'epoch' | 'bytes'>
+
+/** The bytes of a reading copy sealed by the device of `deviceSeed`, and their envelope: a record's, with the kind `reading` and no peer. `nonce` is given for the vectors alone. */
+export function sealReading(
+  input: ReadingInput,
+  epochKey: Uint8Array,
+  deviceSeed: Uint8Array,
+  signer: SignerProof,
+  nonce: Uint8Array = new Uint8Array(randomBytes(NONCE_BYTES)),
+): { signed: SignedChange; sealed: Uint8Array } {
+  const { room, author, epoch, bytes } = input
+  const sealed = sealForWith({ epochKey, room, device: publicKeyOf(deviceSeed) }, bytes, nonce)
+  return { signed: signChange({ room, author, bytes: sealed, epoch, kind: 'reading' }, deviceSeed, signer), sealed }
+}
+
+/**
+ * Whether `signed` is the envelope of a reading copy, `sealed`, that the room takes now (docs/formats/shared-node.md,
+ * The reading copy). The checks are a record's, in its order, with the kind `reading` and no peer: so a copy is never
+ * taken for a record, nor a record for a copy. Never throws for any `signed`.
+ */
+export function checkReading(signed: unknown, sealed: Uint8Array, known: RecordKnown): ChangeCheck | { ok: false; reason: PlaceRefusal } {
+  const check = checkSignedChange(signed, sealed, known)
+  if (!check.ok) return check
+  const change = isRecord(signed) && isRecord(signed.change) ? signed.change : {}
+  if (change.kind !== 'reading' || change.peer !== undefined || typeof change.epoch !== 'number') return { ok: false, reason: 'malformed' }
+  const reason = placeRefusal({ room: change.room, epoch: change.epoch, author: check.author }, known.roster)
+  return reason === null ? check : { ok: false, reason }
 }
 
 /**

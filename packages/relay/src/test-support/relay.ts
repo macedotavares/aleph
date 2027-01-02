@@ -30,7 +30,7 @@ import {
 } from '@aleph/shared'
 import { relayConfigOf } from '../config.js'
 import type { RelayInstance } from '../rooms.js'
-import { attachRelay, openRelayStore, type RelayStore } from '../server.js'
+import { attachRelay, openRelayStore, type Relay, type RelayStore } from '../server.js'
 import { ana, anaDesktop, tripPlan, type Device, type Key } from './parties.js'
 
 /** The time the relay's clock shows until a test moves it. */
@@ -67,8 +67,9 @@ export async function startTestRelay(
     wait?: (ms: number, then: () => void) => () => void
   } = {},
 ): Promise<TestRelay> {
-  const server: Server = createServer((_request, response) => {
-    response.writeHead(404).end()
+  let attached: Relay | null = null
+  const server: Server = createServer((request, response) => {
+    if (attached?.answers(request, response) !== true) response.writeHead(404).end()
   })
   await new Promise<void>((done) => {
     server.listen(options.port ?? 0, '127.0.0.1', done)
@@ -89,6 +90,7 @@ export async function startTestRelay(
     ...(options.instance === undefined ? {} : { instance: options.instance }),
     ...(options.wait === undefined ? {} : { wait: options.wait }),
   })
+  attached = relay
   return {
     port,
     address,
@@ -127,7 +129,7 @@ export interface Client {
 }
 
 /** Connects to `relay` and, unless `hello` is false, says hello as `device`. */
-export async function connect(relay: TestRelay, device: Device = anaDesktop, hello = true): Promise<Client> {
+export async function connect(relay: Pick<TestRelay, 'address'>, device: Device = anaDesktop, hello = true): Promise<Client> {
   const socket = new WebSocket(relay.address)
   const inbox: RelayServerMessage[] = []
   let wake: (() => void) | undefined

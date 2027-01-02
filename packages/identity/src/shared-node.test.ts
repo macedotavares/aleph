@@ -29,7 +29,8 @@ import {
   openOwnerWrap,
   type Invitation,
 } from './shared-node.js'
-import { nextSeq, roleOf, rosterOf } from './roster.js'
+import { nextSeq, rosterOf } from './roster.js'
+import { roleOf } from './roster-value.js'
 import { signAs } from './statements.js'
 import { at, keys, proofOf, removalOf, seeds, type PartyName } from './vector-parties.js'
 

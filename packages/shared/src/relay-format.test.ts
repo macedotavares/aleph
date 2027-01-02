@@ -73,6 +73,7 @@ const UPDATE: SignedChange = {
   signer: SIGNER,
 }
 const CHECKPOINT: SignedChange = { ...UPDATE, change: { ...UPDATE.change, kind: 'checkpoint' } }
+const READING: SignedChange = { ...UPDATE, change: { v: 1, room: ROOM, author: BEA, digest: 'd1'.repeat(32), epoch: 0, kind: 'reading' } }
 
 /** `value` with the member at `path` set to `to`, or taken out when `to` is undefined. */
 function changed(value: object, path: string, to: unknown): unknown {
@@ -107,6 +108,7 @@ const C = {
   wrap: { type: 'put-control', id: 6, room: ROOM, control: WRAP },
   update: { type: 'put-record', id: 7, room: ROOM, envelope: UPDATE, bytes: BYTES },
   checkpoint: { type: 'put-record', id: 8, room: ROOM, envelope: CHECKPOINT, bytes: BYTES, covers: 41, covers_mark: MARK },
+  reading: { type: 'put-reading', id: 8, room: ROOM, envelope: READING, bytes: BYTES },
   presence: { type: 'presence', room: ROOM, epoch: 0, bytes: BYTES },
   knock: { type: 'knock', id: 9, room: ROOM, request: REQUEST },
   turnAway: { type: 'turn-away', id: 10, room: ROOM, answer: ANSWER },
@@ -129,6 +131,7 @@ const CLIENT: Array<[string, RelayClientMessage]> = [
   ['put-control with a wrap', C.wrap],
   ['put-record with an update', C.update],
   ['put-record with a checkpoint', C.checkpoint],
+  ['put-reading', C.reading],
   ['presence', C.presence],
   ['knock', C.knock],
   ['turn-away', C.turnAway],
@@ -210,6 +213,18 @@ describe('the shape of a relay message', () => {
     expect(relayClientMessageProblems({ ...C.epoch, wraps: [] })).toEqual([none])
     expect(relayClientMessageProblems({ ...C.epoch, wraps: [WRAP] })).toEqual(['wraps[0] is no wrap of the epoch’s key'])
     expect(relayClientMessageProblems({ ...C.grant, wraps: [WRAP] })).toEqual(['wraps is given for a document that is no epoch'])
+  })
+
+  it('never takes a reading copy for a record, nor a record for a copy', () => {
+    expect(relayClientMessageProblems({ ...C.update, envelope: READING })).toEqual([
+      'envelope.change.kind is not one of update, checkpoint',
+      'envelope.change.peer is not a 64-bit number in decimal',
+    ])
+    expect(relayClientMessageProblems({ ...C.reading, envelope: UPDATE })).toEqual([
+      'envelope.change.kind is not one of reading',
+      'envelope.change.peer is given for a reading copy',
+    ])
+    expect(relayClientMessageProblems({ ...C.reading, bytes: 'not base64!' })).toHaveLength(1)
   })
 
   it('never takes a join answer for a control document, nor a control document for an answer', () => {

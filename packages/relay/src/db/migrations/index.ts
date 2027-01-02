@@ -49,6 +49,17 @@ UPDATE records SET mark = lower(hex(randomblob(16)));
 UPDATE checkpoints SET mark = lower(hex(randomblob(16)));
 `)
   },
+  // 6: the copy of a room's node that a page reads through a link that lets people edit (backlog #2463), one for each room.
+  (db) => {
+    db.exec(`
+CREATE TABLE readings (
+  room        TEXT PRIMARY KEY REFERENCES rooms(room),
+  envelope    BLOB NOT NULL,
+  sealed      BLOB NOT NULL,
+  received_at TEXT NOT NULL
+) STRICT;
+`)
+  },
 ]
 
 /** The version `relay.db` has once every change has run. */

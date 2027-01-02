@@ -1,13 +1,10 @@
-import { gzipSync } from 'node:zlib'
 import type { LinkReleaseRefusal, RoomOpen } from '@aleph/shared'
 import { sealWith } from './box.js'
-import { canonicalJson } from './canonical-json.js'
 import type { ReleaseAnswer } from './link-release.js'
 import { nodeLinkOf } from './node-link.js'
-import { answerTo, boxFor, linkDocuments, roomDocuments, TEXTS } from './room-vector-parts.js'
+import { answerTo, blockBy, boxFor, linkDocuments, MAPS, packedAs, roomDocuments, SHELF, TEXTS } from './room-vector-parts.js'
 import { digestOf } from './shapes.js'
-import { publishedBlock } from './signed-block.js'
-import { at, bytesOfText, keys, nonceOf, seeds } from './vector-parties.js'
+import { bytesOfText, keys, nonceOf, seeds } from './vector-parties.js'
 
 // Makes the cases of the release a link opens (docs/formats/shared-node.md, The release a link opens), for
 // shared-node-vector-build.ts, which makes the whole file. It is exported from no index.
@@ -23,25 +20,13 @@ export interface LinkReleaseVector {
   blocks?: string[]
 }
 
-const RELEASED = at('2026-12-27T10:00:00Z')
 /** What a reader says of a release whose blocks aren't the node's. */
 const STRANGE = 'wrong-node'
-const SHELF = '019b4f2a-7c00-7000-8000-0000000000a1'
-const MAPS = '019b4f2a-7c00-7000-8000-0000000000a2'
 
 /** A block of Ana's as a public release would sign it, without its signature. */
-const block = (id: string, content: string, children: string[] = [], author = keys.ana) =>
-  publishedBlock({ id, author, content, children, createdAt: RELEASED, updatedAt: RELEASED, publishedAt: RELEASED })
+const block = (id: string, content: string, children: string[] = [], author = keys.ana) => blockBy(author, id, content, children)
 
-/**
- * `release` compressed and sealed, the same bytes at every run: nothing is squeezed (level 0), and the tenth byte, which
- * names the system that compressed it, is 255 for none.
- */
-function sealedAs(release: unknown): Uint8Array {
-  const packed = gzipSync(typeof release === 'string' ? release : canonicalJson(release), { level: 0 })
-  packed[9] = 255
-  return sealWith(bytesOfText(TEXTS.epoch1), nonceOf('link release bytes'), packed)
-}
+const sealedAs = (release: unknown): Uint8Array => sealWith(bytesOfText(TEXTS.epoch1), nonceOf('link release bytes'), packedAs(release))
 
 export function linkReleaseVectors(): LinkReleaseVector[] {
   const { open } = roomDocuments()

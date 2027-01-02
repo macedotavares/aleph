@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { gzipSync } from 'node:zlib'
 import {
   MEMBER_GRANT_PURPOSE,
   NODE_AUDIENCE_PURPOSE,
@@ -27,6 +28,7 @@ import {
   type AudienceInput,
   type Invitation,
 } from './shared-node.js'
+import { publishedBlock } from './signed-block.js'
 import { signAs } from './statements.js'
 import { at, broken, bytesOfText, keys, nonceOf, oneTimeOf, proofOf, seeds, type PartyName } from './vector-parties.js'
 
@@ -200,3 +202,22 @@ export const rosterCase = (name: string, says: string, controls: object[], expec
 export const AGAIN_AT = '2026-12-25T09:00:00Z'
 /** Bea named again with view, as the node's key's statement number 5. */
 export const beaNamedAgain = () => makeMemberGrant(seeds.bookshops, { person: keys.bea, role: 'view', seq: 5, at: at(AGAIN_AT) })
+
+// What a link opens: the node with two rows.
+
+export const SHELF = '019b4f2a-7c00-7000-8000-0000000000a1'
+export const MAPS = '019b4f2a-7c00-7000-8000-0000000000a2'
+const RELEASED = at('2026-12-27T10:00:00Z')
+/** A block as a public release by `author` would sign it, without its signature. */
+export const blockBy = (author: PublicKeyHex, id: string, content: string, children: string[] = []) =>
+  publishedBlock({ id, author, content, children, createdAt: RELEASED, updatedAt: RELEASED, publishedAt: RELEASED })
+
+/**
+ * `value`'s canonical JSON compressed, the same bytes at every run: nothing is squeezed (level 0), and the tenth byte,
+ * which names the system that compressed it, is 255 for none.
+ */
+export function packedAs(value: unknown): Uint8Array {
+  const packed = gzipSync(typeof value === 'string' ? value : canonicalJson(value), { level: 0 })
+  packed[9] = 255
+  return packed
+}

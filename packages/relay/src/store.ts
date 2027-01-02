@@ -281,6 +281,36 @@ function ownerWrapStatements(db: DatabaseSync) {
   }
 }
 
+/** The copy a page reads, as stored: its envelope's bytes and its sealed bytes. */
+type StoredReading = Pick<NewRecord, 'envelope' | 'sealed'>
+
+function readingStatements(db: DatabaseSync) {
+  const read = db.prepare('SELECT envelope, sealed FROM readings WHERE room = ?')
+  const size = db.prepare('SELECT length(envelope) + length(sealed) AS bytes FROM readings WHERE room = ?')
+  const put = db.prepare('INSERT OR REPLACE INTO readings (room, envelope, sealed, received_at) VALUES (?, ?, ?, ?)')
+  const drop = db.prepare('DELETE FROM readings WHERE room = ?')
+  const count = db.prepare('UPDATE rooms SET bytes = bytes + ?2 WHERE room = ?1')
+  /** The bytes of the copy the room holds, 0 for none. */
+  const readingBytes = (room: string): number => Number(size.get(room)?.['bytes'] ?? 0)
+  return {
+    readingBytes,
+    reading: (room: string) => read.get(room) as StoredReading | undefined,
+    /** Keeps the room's copy in place of the one before it. */
+    putReading(room: string, { envelope, sealed }: StoredReading, at: string): void {
+      const before = readingBytes(room)
+      put.run(room, envelope, sealed, at)
+      count.run(room, envelope.length + sealed.length - before)
+    },
+    /** Drops the room's copy, where it holds one. */
+    dropReading(room: string): void {
+      const before = readingBytes(room)
+      if (before === 0) return
+      drop.run(room)
+      count.run(room, -before)
+    },
+  }
+}
+
 /** Opens the relay's store at `file`, or `:memory:` for a test, refusing a folder inside a workspace and a file another relay holds. */
 export function openRelayStore(file: string) {
   if (file !== ':memory:') {
@@ -297,6 +327,7 @@ export function openRelayStore(file: string) {
     ...knockStatements(db),
     ...answerStatements(db),
     ...ownerWrapStatements(db),
+    ...readingStatements(db),
     /** Runs `run` as one write, whole or not at all: committed when it returns, rolled back when it throws. */
     transaction<T>(run: () => T): T {
       db.exec('BEGIN IMMEDIATE')

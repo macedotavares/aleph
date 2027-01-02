@@ -114,7 +114,17 @@ describe('the relay on disk', () => {
 
     const db = new DatabaseSync(file, { readOnly: true })
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>
-    expect(tables.map((table) => table.name).sort()).toEqual(['answers', 'checkpoints', 'control', 'knocks', 'owner_wraps', 'records', 'rooms', 'wraps'])
+    expect(tables.map((table) => table.name).sort()).toEqual([
+      'answers',
+      'checkpoints',
+      'control',
+      'knocks',
+      'owner_wraps',
+      'readings',
+      'records',
+      'rooms',
+      'wraps',
+    ])
     const needle = Buffer.from(marker, 'base64')
     for (const { name } of tables) {
       // why: the test reads every row of a table it names from sqlite_master, a name no one typed.

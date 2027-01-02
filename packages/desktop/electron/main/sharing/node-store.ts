@@ -121,6 +121,8 @@ export interface NodeState {
   joins_heard?: Record<string, number>
   /** The epoch this computer started that still waits for its checkpoint under the new key (D27, `removal.ts`). */
   rekeyed?: number
+  /** The room's last record as this computer came to owe the copy that the node's link shows in a browser (`reading.ts`). Absent while it owes none. */
+  reading_owed?: number
 }
 
 /** A request to join that waits for its owner's answer (D32). The request is what the relay was sent, and holds no secret. */

@@ -4,6 +4,10 @@ import { canonicalJson } from './canonical-json.js'
 // The bytes a signature covers, and the shape checks a document meets before its signature is read.
 // Kept free of Node, because a browser checks a signature too (`browser/`).
 
+/** The purposes of the two statements a reader of any signature needs: a person's word that a device is theirs, and their removal of one. */
+export const DEVICE_PURPOSE = 'device'
+export const REMOVAL_PURPOSE = 'device-removal'
+
 const PUBLIC_HEX = /^[0-9a-f]{64}$/
 
 /**

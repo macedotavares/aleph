@@ -1,8 +1,9 @@
 // What the page of a private link makes of what an instance answers, asked of a running one.
 // Every name and every row is invented.
 
+import { readFileSync } from 'node:fs'
 import { linkPartOf, packLinkRelease, sealLinkRelease, canonicalJson, publishedBlock } from '@aleph/identity'
-import { parseLinkPart, type LinkPart } from '@aleph/shared'
+import { parseLinkPart, type KeptLinkAnswer, type LinkPart, type LinkReadAnswer } from '@aleph/shared'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { claimOf } from '../../test-support/documents.js'
 import { day, startTestInstance } from '../../test-support/instance.js'
@@ -28,7 +29,7 @@ function memory(): Seen & { held: Map<string, readonly [number, number]> } {
 }
 
 /** Opens the node's link as the page does, from the address it is served at. */
-const open = (over: Partial<Parameters<typeof openLink>[0]> = {}) => openLink({ part: partOf(), ...linkPath, seen: memory(), ...over })
+const open = (over: Partial<Parameters<typeof openLink>[0]> = {}) => openLink({ part: partOf(), ...linkPath, origin: instance.origin, seen: memory(), ...over })
 
 /** Ana's computer keeps what the link opens, in a turn of its own. */
 async function keep(what: Parameters<typeof answerOf>[0], sealed?: Uint8Array, number = 1): Promise<void> {
@@ -157,5 +158,52 @@ describe('a private link opened by its page', () => {
     }
     vi.stubGlobal('DecompressionStream', undefined)
     expect(await open()).toEqual({ is: 'unsupported' })
+  })
+})
+
+describe('a link to edit opened by its page', () => {
+  const { links, link_readings: readings } = JSON.parse(
+    readFileSync(new URL('../../../../shared/fixtures/shared-node-vectors.json', import.meta.url), 'utf8'),
+  ) as {
+    links: Array<{ part: string }>
+    link_readings: Array<{ name: string; kept: KeptLinkAnswer; given: LinkReadAnswer; expect: string; blocks?: string[] }>
+  }
+  const [first] = readings
+  const part = parseLinkPart(links[0]?.part ?? '')
+  if (first === undefined || part === null || first.kept.answer.opens !== 'live') throw new Error('the vectors hold no reading copy')
+  const { open: opening, answer } = first.kept
+  const relay = new URL(first.kept.answer.relay.replace('wss', 'https'))
+  /** What the page shows where the relay answers `given`, and each thing it asked. */
+  const held = part
+  async function reads(given: unknown, { status = 200, origin = relay.origin } = {}) {
+    const asks: Array<[string, string]> = []
+    vi.unstubAllGlobals()
+    vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+      asks.push([init?.method ?? 'GET', path])
+      return Promise.resolve(path.startsWith('https:') ? Response.json(given, { status }) : Response.json({ open: opening, answer }))
+    })
+    const opened = await openLink({ part: held, person: opening.subject, node: opening.node, origin, seen: memory() })
+    return { asks, opened }
+  }
+
+  it('reads the copy at the page’s own address, and sends nothing of the secret', async () => {
+    const { asks, opened } = await reads(first.given)
+    expect(opened.is === 'reading' ? opened.reading.blocks.map(({ content }) => content) : opened).toEqual(first.blocks)
+    expect(asks).toEqual([
+      ['GET', `/v1/people/${opening.subject}/links/${opening.node}`],
+      ['POST', 'https://relay.example/reading'],
+    ])
+  })
+
+  it('leaves the node to Aleph where the relay is elsewhere, and is not asked', async () => {
+    const { asks, opened } = await reads(first.given, { origin: 'https://another.example' })
+    expect(opened).toEqual({ is: 'edit' })
+    expect(asks).toHaveLength(1)
+  })
+
+  it('leaves it to Aleph where the relay refuses, and where what it holds fails a check', async () => {
+    expect((await reads({ error: { code: 'no-link' } }, { status: 404 })).opened).toEqual({ is: 'edit' })
+    for (const { name, given, expect: verdict } of readings.filter((one) => one.kept.answer.sig === answer.sig && one.expect !== 'ok'))
+      expect((await reads(given)).opened, `${name}, ${verdict}`).toEqual({ is: 'edit' })
   })
 })

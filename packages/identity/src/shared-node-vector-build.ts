@@ -68,6 +68,7 @@ import {
   rosterWith,
 } from './room-vector-parts.js'
 import { linkReleaseVectors, type LinkReleaseVector } from './link-release-vector-build.js'
+import { linkReadingVectors, type LinkReadingVector } from './link-reading-vector-build.js'
 import { type LinkVector, type LinkAnswerVector, linkVectors, linkAnswerVectors, rosterVectors } from './roster-vector-build.js'
 
 // Makes the vectors of a shared node (docs/formats/shared-node.md), for the test that writes and
@@ -179,6 +180,7 @@ export interface SharedNodeVectors {
   links: LinkVector[]
   link_answers: LinkAnswerVector[]
   link_releases: LinkReleaseVector[]
+  link_readings: LinkReadingVector[]
   wraps: WrapVector[]
   joins: JoinVector[]
   answers: AnswerVector[]
@@ -602,6 +604,7 @@ export function buildSharedNodeVectors(): SharedNodeVectors {
     links: linkVectors(),
     link_answers: linkAnswerVectors(),
     link_releases: linkReleaseVectors(),
+    link_readings: linkReadingVectors(),
     wraps: wrapVectors(),
     joins: joinVectors(),
     answers: answerVectors(),

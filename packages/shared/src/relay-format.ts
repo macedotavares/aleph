@@ -320,29 +320,32 @@ function ownerWrapProblems(doc: unknown, room: unknown, out: Out): void {
   else out.push('wrap is not an object')
 }
 
-/** A record's envelope: N2's change envelope, with the three fields a record needs, for the message's room. */
-function envelopeProblems(message: Obj, out: Out): void {
+/** N2's change envelope of one of `kinds` for the message's room and an epoch of it: its body, or null where it holds none. */
+function envelopeProblems(message: Obj, kinds: readonly string[], out: Out): Obj | null {
   const envelope = message['envelope']
   if (!isObj(envelope)) {
     out.push('envelope is not an object')
-    return
+    return null
   }
   // The envelope's own sentences name its fields from itself; a whole-document one is said by the message's walk.
   for (const problem of signedChangeProblems(envelope)) if (!problem.startsWith('the ')) out.push(`envelope.${problem}`)
   const change = envelope['change']
-  if (!isObj(change)) return
+  if (!isObj(change)) return null
   sameRoom(change['room'], message['room'], 'envelope.change.room', out)
   count(change['epoch'], 'envelope.change.epoch', out)
-  oneOf(change['kind'], 'envelope.change.kind', ['update', 'checkpoint'], out)
+  oneOf(change['kind'], 'envelope.change.kind', kinds, out)
+  return change
+}
+
+/** A record: its envelope, with the peer whose operations it holds and what a checkpoint covers, and its sealed bytes. */
+function recordProblems(message: Obj, out: Out): void {
+  const change = envelopeProblems(message, ['update', 'checkpoint'], out)
+  bytes(message['bytes'], 'bytes', out)
+  if (change === null) return
   if (!matches(change['peer'], PEER) || BigInt(change['peer']) > PEER_MAX) out.push('envelope.change.peer is not a 64-bit number in decimal')
   const checkpoint = change['kind'] === 'checkpoint'
   if (checkpoint) count(message['covers'], 'covers', out)
   else if (message['covers'] !== undefined) out.push('covers is given for a record that is no checkpoint')
-}
-
-function recordProblems(message: Obj, out: Out): void {
-  envelopeProblems(message, out)
-  bytes(message['bytes'], 'bytes', out)
 }
 
 /** The mark a relay drew for what it stored. */
@@ -434,6 +437,12 @@ const CLIENT: Readonly<Record<string, Rules>> = {
     recordProblems(m, out)
     if (m['covers'] !== undefined) markOrNull(m['covers_mark'], 'covers_mark', out)
     else if (m['covers_mark'] !== undefined) out.push('covers_mark is given for a record that is no checkpoint')
+  },
+  'put-reading': (m, _at, out) => {
+    count(m['id'], 'id', out)
+    const change = envelopeProblems(m, ['reading'], out)
+    if (change?.['peer'] !== undefined) out.push('envelope.change.peer is given for a reading copy')
+    bytes(m['bytes'], 'bytes', out)
   },
   presence: (m, _at, out) => {
     count(m['epoch'], 'epoch', out)
