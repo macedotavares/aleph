@@ -28,6 +28,7 @@ import { handleFromApp, onFromApp } from './guard.js'
 import { takeOpenUrl } from '../url-scheme.js'
 import { DEFAULT_WORKSPACE_SETTINGS,
   isThemePreference,
+  namesRemoteId,
   readFeatures,
   readKeymap,
   settingsEqual,
@@ -59,6 +60,7 @@ import type { Ctx, WriteSteps } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
+import { copyOfNode, nodeCall, type NodeReads } from './node-calls.js'
 import { auditCall } from '../audit.js'
 import { assetArrived } from '../services/asset-arrival.js'
 import { assetStorageStats, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets, type AssetJudge } from '../services/assets.js'
@@ -95,6 +97,8 @@ export interface IpcDeps {
   /** Whether this run's sidebar shows Network, which moves the keys the first workspace's tips name. */
   network: boolean
   getWorkspaceStatus: () => WorkspaceStatus
+  /** The reading of other people's published nodes in the open workspace; null with reading off or no workspace open. */
+  remoteNodes: () => NodeReads | null
   /** Every window sends what is typed in it and not yet saved, before the workspace closes under it (../hand-over.ts). */
   handOver: () => Promise<void>
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
@@ -281,16 +285,37 @@ export function registerIpc(deps: IpcDeps): void {
     return deps.getCtx()?.line?.cancel(id) ?? false
   })
 
-  handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown> | undefined) =>
-    inTurn(() => {
+  /** A call from the window `windowId`, in the workspace's turn. Its writes name its window (W1): the others land them once they pause. */
+  const fromWindow = (windowId: number, channel: string, given: Record<string, unknown> | undefined): unknown =>
+    inTurn(() => asWindow(windowId, () => invokeChannel(channel, given), isGesture(channel, given ?? {})))
+
+  /** A call that names another person's node, outside the workspace's turn (`node-calls.ts`); null for any other call. */
+  const aboutNode = (windowId: number, channel: string, given: Record<string, unknown> | undefined, wait: boolean): Promise<unknown> | null =>
+    nodeCall(channel, given, deps.remoteNodes, {
+      own: (args) => fromWindow(windowId, channel, args),
+      from: async (ctx, args) => {
+        try {
+          return await HANDLERS[channel]?.(ctx, args)
+        } catch (err) {
+          console.error(`[ipc] ${channel} about another person's node failed (${err instanceof Error ? err.name : 'unknown'})`)
+          throw ipcFailure(channel, args, err)
+        }
+      },
+    }, wait)
+
+  handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown> | undefined) => {
+    const node = aboutNode(event.sender.id, channel, given, true)
+    // A change sent while it waited is no part of its answer.
+    if (node !== null) return node.then((value) => ({ value, upTo: null }))
+    return inTurn(() => {
       const before = changeSeq()
       // Its writes name its window (W1): the others land them once they pause.
       const out = asWindow(event.sender.id, () => invokeChannel(channel, given), isGesture(channel, given ?? {}))
       return out instanceof Promise
         ? out.then((value: unknown) => ({ value, upTo: upTo(before) }))
         : { value: out, upTo: upTo(before) }
-    }),
-  )
+    })
+  })
 
   // Several calls in one round trip (2026-10-16): what a page asks in one
   // tick, each row's reads as it mounts, crosses once. Each call runs as
@@ -298,9 +323,11 @@ export function registerIpc(deps: IpcDeps): void {
   // back together, each failure its call's own.
   handleFromApp('aleph:invoke_many', async (event, calls: Array<[string, Record<string, unknown> | undefined]>) => {
     const before = changeSeq()
+    // A read of an instance holds up none of the calls beside it that are about the reader's own rows.
+    const wait = calls.every(([, given]) => namesRemoteId(given))
     const started = calls.map(([channel, given]) => {
       try {
-        return Promise.resolve(inTurn(() => asWindow(event.sender.id, () => invokeChannel(channel, given), isGesture(channel, given ?? {}))))
+        return Promise.resolve(aboutNode(event.sender.id, channel, given, wait) ?? fromWindow(event.sender.id, channel, given))
       } catch (err) {
         // why: the throw is kept as a rejection, settled with the other calls below.
         return Promise.reject(err)
@@ -404,6 +431,11 @@ export function registerIpc(deps: IpcDeps): void {
     const live = deps.getCtx()
     try {
       if (live === null) throw new Error('No workspace is open; cannot copy rows')
+      const theirs = copyOfNode(request, deps.remoteNodes())
+      if (theirs !== null) {
+        event.returnValue = { ok: true, value: theirs }
+        return
+      }
       // Rows copied from a past version are its rows (H2).
       const { ctx, args } = scoped(live, 'copy_rows', request as unknown as Record<string, unknown>, true)
       event.returnValue = { ok: true, value: copyRows(ctx, args as unknown as CopyRowsRequest) }

@@ -32,7 +32,7 @@ import { identityActor, identityService, startIdentity, stopIdentity } from './i
 import { addDomain, readDomains } from './published/account.js'
 import { defaultInstance } from './published/config.js'
 import { learnInstance, publicNodes, startPublished, stopPublished } from './published-ipc.js'
-import { startRemote, stopRemote } from './remote-ipc.js'
+import { remoteNodes, startRemote, stopRemote } from './remote-ipc.js'
 import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
 import { identityWindowArgs } from './identity/gate.js'
 import { systemSignals } from './system-signals.js'
@@ -609,6 +609,7 @@ function bootstrap(): void {
     network: sharingOn(app.getName(), process.env),
     preferences,
     getWorkspaceStatus: () => current.getStatus(),
+    remoteNodes,
     handOver: windowsHandOver,
     skipBaseWait: () => {
       current.skipBaseWait()

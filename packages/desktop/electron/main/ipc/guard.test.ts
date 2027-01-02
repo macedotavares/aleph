@@ -83,6 +83,36 @@ describe('onFromApp', () => {
   })
 })
 
+describe('a call that names another person’s node (docs/plans/network-2-links.md, section 8)', () => {
+  const theirs = `remote:pub.example/${'a'.repeat(64)}/walks`
+
+  it('is refused by every channel but the four that decide for themselves, one added later included', () => {
+    const ran: string[] = []
+    for (const channel of ['aleph:export_document', 'aleph:added_later', 'aleph:invoke', 'aleph:invoke_many', 'aleph:change_miss'])
+      handleFromApp(channel, () => ran.push(channel))
+    const call = (channel: string, ...args: unknown[]) => present(registered.invoke.get(channel))(own, ...args)
+    expect(() => call('aleph:export_document', theirs, 'pdf')).toThrow(/read-only/)
+    expect(() => call('aleph:added_later', { deep: [{ under: [theirs] }] })).toThrow(/read-only/)
+    expect(ran).toEqual([])
+    call('aleph:invoke', 'get_block', { id: theirs })
+    call('aleph:invoke_many', [['get_block', { id: theirs }]])
+    call('aleph:change_miss', theirs)
+    call('aleph:export_document', 'mine', 'pdf')
+    expect(ran).toEqual(['aleph:invoke', 'aleph:invoke_many', 'aleph:change_miss', 'aleph:export_document'])
+  })
+
+  it('is answered with null when it is synchronous', () => {
+    const ran: unknown[] = []
+    onFromApp('aleph:added_later', () => ran.push(1))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const event = { ...own, returnValue: undefined as unknown }
+    present(registered.message.get('aleph:added_later'))(event, { id: theirs })
+    expect(event.returnValue).toBeNull()
+    expect(ran).toEqual([])
+    error.mockRestore()
+  })
+})
+
 describe('the registrations', () => {
   it('go through the guard alone: no file in the main process calls ipcMain.handle or ipcMain.on past it', () => {
     const root = fileURLToPath(new URL('..', import.meta.url))

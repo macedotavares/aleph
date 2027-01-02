@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1452, most imported first.
+Showing 50 of 1455, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 146 files
@@ -19,7 +19,7 @@ Showing 50 of 1452, most imported first.
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 93 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 50 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 44 files
 - `Block` (interface) packages/shared/src/types/block.ts, 42 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 41 files
@@ -81,7 +81,7 @@ Showing 10 of 13, most imported first.
 
 Showing 40 of 148, most imported first.
 
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 37 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 38 files
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 24 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 13 files
 - `joinFolder` (function) packages/org/src/folder.ts, 12 files
@@ -103,6 +103,7 @@ Showing 40 of 148, most imported first.
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 4 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
+- `SHARED_LABEL` (const) packages/org/src/types.ts, 4 files
 - `VALUE_HEADING_KIND` (const) packages/org/src/types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
@@ -113,7 +114,6 @@ Showing 40 of 148, most imported first.
 - `HeadingCut` (class) packages/org/src/cut.ts, 3 files
 - `HeldRows` (type) packages/org/src/serialize-types.ts, 3 files
 - `HeldRun` (interface) packages/org/src/serialize-types.ts, 3 files
-- `SHARED_LABEL` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -219,11 +219,11 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2852, most imported first.
+Showing 60 of 2858, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 214 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 205 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 70 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 206 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 71 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
@@ -235,8 +235,8 @@ Showing 60 of 2852, most imported first.
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 17 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 17 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 16 files
+- `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
-- `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 14 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files

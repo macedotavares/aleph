@@ -52,7 +52,7 @@ interface PlacementFacts {
 }
 
 /** The rows as Aleph's flavour, the plain flavour and HTML. */
-export function copyRows(ctx: Ctx, request: CopyRowsRequest): CopiedRows {
+export function copyRows(ctx: Ctx, request: CopyRowsRequest): CopiedRows & { payload: RowsClipboardPayload } {
   const copied = request.rows.map(row => copiedRoot(ctx, row, false)).filter((r): r is CopiedRoot => r !== null)
   return flavours(ctx, copied, request.mode)
 }
@@ -101,7 +101,7 @@ function copiedRoot(ctx: Ctx, row: ClipboardSourceRow, whole: boolean): CopiedRo
   return { kind: 'subtree', root: { blockId: row.blockId, parentId: p.parent_id, asLink }, placementId: row.placementId }
 }
 
-function flavours(ctx: Ctx, copied: CopiedRoot[], mode: 'copy' | 'cut'): CopiedRows {
+function flavours(ctx: Ctx, copied: CopiedRoot[], mode: 'copy' | 'cut'): CopiedRows & { payload: RowsClipboardPayload } {
   const { db } = ctx
   const elsewhere = livesElsewhere(db)
   const childAsLink = (blockId: string, parentId: string) => elsewhere(blockId, parentId)

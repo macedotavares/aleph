@@ -34,4 +34,11 @@ describe('the reads a row makes as it mounts', () => {
     expect(alone).toEqual([])
     expect(many).toEqual([['is_calendar_block', 'get_search_query', 'is_calendar_block', 'get_search_query']])
   })
+  it('leave a read about another person’s node out, which may wait for its instance', async () => {
+    const { many, alone } = bridge()
+    const theirs = `remote:pub.example/${'a'.repeat(64)}/walks`
+    await Promise.all([isCalendarBlock('a'), isCalendarBlock(theirs), getSearchQuery('b')])
+    expect(alone).toEqual(['is_calendar_block'])
+    expect(many).toEqual([['is_calendar_block', 'get_search_query']])
+  })
 })

@@ -1016,11 +1016,13 @@ export function useSelectionActions(
         bellAtSelection()
         return
       }
+      e.clipboardData?.setData('text/plain', copied.plain)
+      if (copied.html !== '') e.clipboardData?.setData('text/html', copied.html)
+      // Another person's rows are copied as their words alone, and stay where they are.
+      if (copied.payload === null) return
       // Its rows are this workspace's: a paste of them can paint at the key.
       rememberCopied(copied.payload)
       const payload = { ...copied.payload, collapsed: rowsClipboardRef.current.collapsedOf(copied.payload.placements) }
-      e.clipboardData?.setData('text/plain', copied.plain)
-      if (copied.html !== '') e.clipboardData?.setData('text/html', copied.html)
       e.clipboardData?.setData(ROWS_CLIPBOARD_MIME, JSON.stringify(payload))
       // A cut is the selection's delete: one step, which a paste of it undoes into a move.
       if (cut) void actionsRef.current?.deleteSelected()

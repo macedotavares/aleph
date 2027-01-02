@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceRenameResult, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, namesRemoteId, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceRenameResult, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
 import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 import { answered, noteAnswer } from './calls-in-flight.js'
@@ -115,7 +115,8 @@ export function invoke<T>(channel: string, args?: Record<string, unknown>): Prom
   const atVersion = historyScope()
   // A past version's reads come from git, slower than the index's.
   if (atVersion !== null) return answered(window.aleph.invoke<T>(channel, { ...(args ?? {}), atVersion }))
-  if (BATCHED.has(channel)) return send<T>(channel, args)
+  // A read about another person's node may wait for its instance, so none of the reader's own waits beside it.
+  if (BATCHED.has(channel)) return namesRemoteId(args) ? one<T>(channel, args) : send<T>(channel, args)
   // The reads made before it in this tick go first: calls reach the main
   // process in the order made, so a read made before an edit never holds it
   // (P4, `DataVersion`'s edits).
