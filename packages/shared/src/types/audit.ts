@@ -15,9 +15,11 @@ export type AuditScope = string
  * the clock. The identity's tick looks at the workspace's folder every 5
  * seconds once identity is on (step 18 of N4 found every probe waiting for a
  * quiet it never had). The look at what a person's other computers say of their
- * inbox (`sharing/inbox-notes.ts`) comes every 15 seconds while a request waits.
+ * inbox (`sharing/inbox-notes.ts`) comes every 15 seconds while a request waits, and the
+ * wait held open at their instance (`sharing/inbox-wait.ts`) is made again about
+ * every 25.
  */
-export const AUDIT_TICKS: ReadonlySet<AuditScope> = new Set(['watch-poll', 'captures-poll', 'activity-sample', 'identity-tick', 'inbox-notes'])
+export const AUDIT_TICKS: ReadonlySet<AuditScope> = new Set(['watch-poll', 'captures-poll', 'activity-sample', 'identity-tick', 'inbox-notes', 'inbox-wait'])
 
 /** One kind of call or statement, summed. */
 export interface AuditTally {

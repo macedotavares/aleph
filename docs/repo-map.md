@@ -226,9 +226,9 @@ Showing 60 of 2741, most imported first.
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 17 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 17 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 17 files
+- `auditScope` (function) packages/desktop/electron/main/audit.ts, 16 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
-- `auditScope` (function) packages/desktop/electron/main/audit.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files
