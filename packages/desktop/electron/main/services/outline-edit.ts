@@ -219,6 +219,7 @@ function applyOp(ctx: Ctx, op: OutlineOp, kept: KeptWrappers): OutlineEditAnswer
     return null
   }
   if (op.kind === 'move') return applyMove(ctx, op, kept)
+  if (op.kind === 'restore') return applyRestore(ctx, op)
   applyWrite(ctx, op)
   return null
 }
@@ -241,7 +242,7 @@ function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
   return change
 }
 
-function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp | DrawnOp | TextOp | FieldOp | MoveOp>): void {
+function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp | DrawnOp | TextOp | FieldOp | MoveOp | RestoreOp>): void {
   switch (op.kind) {
     case 'reify':
       applyReify(ctx, op); return
@@ -251,8 +252,6 @@ function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp 
       applyTrash(ctx, op); return
     case 'note':
       applyNote(ctx, op); return
-    case 'restore':
-      applyRestore(ctx, op); return
   }
 }
 
@@ -268,20 +267,29 @@ function applyUnwrap(ctx: Ctx, op: UnwrapOp): RemovedRow | null {
   return made.removed
 }
 
-function applyRestore(ctx: Ctx, op: RestoreOp): void {
+/**
+ * The row back from the Trash where the edit put it; what the restore changed where it brought the row back outside
+ * its shared node under ids of its own, its place in the node gone meanwhile (docs/plans/moved-out-row.md), or null.
+ */
+function applyRestore(ctx: Ctx, op: RestoreOp): TakenOut | null {
   // The undo of a `trash` that took a member's place of a node someone else
   // shared: the node never left Network, so its place is made again with the
   // same id (docs/plans/network-1-people.md, 1b.2, decision 13).
   const gone = statement(ctx.db, 'SELECT 1 FROM placements WHERE id = ? UNION ALL SELECT 1 FROM trash WHERE block_id = ?').get(op.placementId, op.blockId) === undefined
   if (gone && isTheirs(ctx.db, op.blockId)) createPlacement(ctx, op.blockId, op.parentId, op.position, { placementId: op.placementId })
-  // From the trash, or made again from what an undo took away for good.
-  else bringBack(ctx, op.blockId)
+  else {
+    // From the trash, or made again from what an undo took away for good. A take-out stands where the restore filed
+    // it, and the answer names it, so the window shows the row there.
+    const { takenOut } = bringBack(ctx, op.blockId)
+    if (takenOut !== undefined) return takenOut
+  }
   const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
   if (at?.block_id !== op.blockId || at.parent_id !== op.parentId || at.position !== op.position) {
     throw AppError.invalidInput(`The row came back somewhere else than the edit put it: ${op.blockId}`)
   }
+  return null
 }
 
 function applyNote(ctx: Ctx, op: NoteOp): void {

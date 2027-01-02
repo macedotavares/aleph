@@ -22,7 +22,7 @@ import { ringRowBell } from '../../lib/row-bell.js'
 import { laterLeft } from '../../lib/network-words.js'
 import { showToast } from '../../lib/toast.js'
 import { laterNames, pointNow, sharedPointOf } from './shared-later.js'
-import { movesAnswered, rowNow, rowShown, undoMoveOp } from './taken-out-step.js'
+import { replayDeleteRun, takeOutsAnswered, rowNow, rowShown, undoMoveOp } from './taken-out-step.js'
 
 /** A block id as a step's commands name it. */
 const BLOCK_ID = /[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}/g
@@ -88,7 +88,7 @@ class HistoryStore {
       this.revertText(ops)
     }, {
       // What the main process answered: a redo's labels (#1837), and the ids a move's take-out gave (`taken-out-step.ts`).
-      answered: (answer) => { if (dir === 'redo') learnLabels(batch.commands, ops, answer); movesAnswered(batch.commands, ops, dir, answer) },
+      answered: (answer) => { if (dir === 'redo') learnLabels(batch.commands, ops, answer); takeOutsAnswered(batch.commands, ops, dir, answer) },
       under: dir === 'undo' ? batch.under : undefined,
     })
     if (!landed) return false
@@ -108,7 +108,7 @@ class HistoryStore {
       this.coalescerResume?.()
     }
     this.focusBatch(batch, dir)
-    const touched = touchedBy(batch.commands)
+    const touched = touchedBy(batch.commands, dir)
     requestAnimationFrame(() => { markTouched(touched) })
     return true
   }
@@ -618,7 +618,7 @@ class HistoryStore {
           this.focusBatch(batch, dir)
           this.repoint(batch)
           // The rows a step brings back mount in the commit after this.
-          const touched = touchedBy(batch.commands)
+          const touched = touchedBy(batch.commands, dir)
           requestAnimationFrame(() => { markTouched(touched) })
         } finally {
           resolve()
@@ -690,12 +690,8 @@ class HistoryStore {
     const cmd = present(unit[0])
     // A run of rows trashed together (a selection's Delete) goes back,
     // or again, in one call: 1,200 calls took ten seconds.
-    if (unit.length > 1 && cmd.kind === 'trashBlock') {
-      const ids = unit.map((c) => (c as Extract<Command, { kind: 'trashBlock' }>).blockId)
-      if (dir === 'undo') await svc.restoreBlocks(ids)
-      else await svc.trashBlocks(ids)
-      return
-    }
+    // Its rows' take-outs kept as a delete's are (`taken-out-step.ts`).
+    if (unit.length > 1 && cmd.kind === 'trashBlock') return replayDeleteRun(svc, unit as Array<typeof cmd>, dir)
     // A tag taken off a run of rows (a tag's delete) goes back, or off
     // again, in one call: 5,112 calls took 39.6 s at 100,000 nodes
     // (EA15b part 3, docs/plans/ea15-the-budgets.md).
@@ -909,6 +905,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
   switch (cmd.kind) {
     case 'renameAsset':
       return cmd.blocks[0] ?? null
+    case 'putTagName':
+      return cmd.blockIds[0] ?? null
     case 'updateBlock':
     case 'sharedText':
     case 'createBlock':

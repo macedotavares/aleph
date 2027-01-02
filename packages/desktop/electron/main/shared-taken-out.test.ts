@@ -20,6 +20,7 @@ import { ana, anaDesktop, anaLaptop, bea, beaLaptop } from '../../../relay/src/t
 import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
 import type { FolderSync } from '../../test-support/folder-sync.js'
 import { ctxOf, startComputer, twoSynced, until, type Computer, type Computers } from '../../test-support/shared-computers.js'
+import { markTakenOut, unmarkTakenOut } from './db/shared-rows.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { fillSharedBlocks } from './org-sync/shared-blocks.js'
 import { updateBlock } from './services/block-edits.js'
@@ -27,7 +28,7 @@ import { settleDayRows } from './services/day-rows.js'
 import { settleGraph } from './services/graph-kept.js'
 import { settleCounts } from './services/kept-counts.js'
 import { settlePins } from './services/place-pins.js'
-import { movePlacement } from './services/placement-edits.js'
+import { createPlacement, movePlacement } from './services/placement-edits.js'
 import { positionAfterLast } from './services/positions.js'
 import { settleOwedFields } from './services/tag-fields.js'
 import { restoreBlock, trashBlock } from './services/trash.js'
@@ -337,16 +338,32 @@ describe('a row moved out of a shared node on one of the person’s computers', 
     for (const one of [desktop, laptop]) expect(one.notes).toEqual([])
   }, 120_000)
 
-  it('restored into the node by its owner after the move, and moved out again, takes other ids and leaves both computers clean', async () => {
+  // Each computer deletes the mark as the node brings the row back, and a move out on the desktop before the laptop's
+  // delete reaches it writes a mark of its own beside that delete. The folder holds both logs back until then, and the
+  // laptop first writes and deletes marks of the trip plan's, which raises its time in the plan's part of the
+  // workspace's document above the desktop's: where a mark meets a delete there, the later time wins. The invented
+  // marks carry a point already, so the desktop never stamps one it takes before their delete: a stamp is a write of
+  // its own, which would outlast that delete and keep the invented marks.
+  it('restored into the node by its owner after the move, and moved out again at once, leaves both computers clean', async () => {
     const { desktop, laptop, b } = await joinedOnBoth()
     const t = moveMapsOut(desktop)
     for (const one of [laptop, desktop]) await holdsTheMoveOnly(one, t)
+    present(sync).up = false
+    const { db } = ctxOf(laptop)
+    const invented = Array.from({ length: 50 }, (_, i) => `invented-${i + 1}`)
+    db.transaction(() => {
+      for (const id of invented) markTakenOut(db, TRIP, id, Date.now())
+      db.prepare("UPDATE shared_taken_out SET point = '[]' WHERE node_id = ? AND block_id LIKE 'invented-%'").run(TRIP)
+    })()
+    laptop.session.flush()
+    db.transaction(() => {
+      for (const id of invented) unmarkTakenOut(db, TRIP, id)
+    })()
+    laptop.session.flush()
     await restoredByBea(desktop, laptop, b, t)
-    // Each computer deleted the mark as the node brought the row back, and each delete crosses to the other past the
-    // folder's next polls. A move out before it crosses writes the mark again beside a delete from the other computer,
-    // and the delete can win there: both computers then keep the old row in their Trash.
-    await new Promise((done) => setTimeout(done, 12_000))
     const again = moveMapsOut(desktop)
+    await until('the laptop holds the maps in its Trash', () => inTrash(laptop, PACK), 30_000)
+    present(sync).up = true
     // The counter: the first copy's ids are in the index, so the second take-out derives others.
     const firsts = new Set(t.blocks.flatMap((pair) => pair))
     for (const [old, now] of again.blocks) {
@@ -372,11 +389,43 @@ describe('a row moved out of a shared node on one of the person’s computers', 
     await until('Bea holds the maps in her Trash again', () => inBeasTrash(b, PACK), 30_000)
   }, 120_000)
 
+  // The laptop takes the restored row back before the mark reaches it, and the desktop that made the mark never writes
+  // again. The mark that comes afterwards is stale, so Bea's later delete reaches the laptop's Trash as any row's does.
+  it('taken back on the other computer before the mark came, with the mover’s computer gone for good, lets the owner’s later delete reach that computer’s Trash', async () => {
+    const { desktop, laptop, b } = await joinedOnBoth()
+    present(sync).up = false
+    const t = moveMapsOut(desktop)
+    await until('the laptop sent the maps to its Trash, as the node’s document dropped them', () => inTrash(laptop, PACK), 30_000)
+    // Bea holding the maps in her Trash means the relay carried the drop the desktop's translator wrote.
+    await until('Bea holds the maps in her Trash', () => inBeasTrash(b, PACK), 30_000)
+    desktop.session.flush()
+    computers.splice(computers.indexOf(desktop), 1)
+    await desktop.service.stop()
+    desktop.session.close()
+    restoreBlock(b.ctx, PACK)
+    await until(
+      'the laptop holds the maps back in the plan, out of its Trash',
+      () => under(laptop, TRIP).join('|') === 'Book the ferry|Pack the maps' && !inTrash(laptop, PACK),
+      30_000,
+    )
+    present(sync).up = true
+    await until('the desktop’s log reached the laptop', () => text(laptop, t.root[1]) === 'Pack the maps', 30_000)
+    await laptop.service.settle()
+    await until('the laptop holds no mark', () => marked(laptop).length === 0, 30_000)
+    trashBlock(b.ctx, PACK)
+    await until('the laptop holds the maps in its Trash', () => inTrash(laptop, PACK), 30_000)
+    expect(under(laptop, TRIP)).toEqual(['Book the ferry'])
+    expect(under(laptop, NOTES)).toEqual(['Pack the maps'])
+  }, 120_000)
+
   // The kept copy gives a row sent to the Trash from the node a copy id (docs/plans/moved-out-row.md, step 6), the same
   // on each computer, so a restore on one reaches the other under it.
   it('sent to the Trash before the node ends, restores into the copy under the same copy id on both computers', async () => {
     const { desktop, laptop, b, room } = await joinedOnBoth()
     const id = (old: string): string => copyIdOf(room, 1, old)
+    // She places the node, so she keeps a copy of it: a row in her Trash alone keeps none (#2287).
+    asWindow(1, () => createPlacement(ctxOf(desktop), TRIP, NOTES, positionAfterLast(ctxOf(desktop).db, NOTES)))
+    await until('the laptop holds the place', () => under(laptop, NOTES).includes('Trip plan'), 30_000)
     asWindow(1, () => {
       trashBlock(ctxOf(desktop), FERRY)
     })

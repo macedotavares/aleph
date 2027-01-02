@@ -30,6 +30,7 @@ import { thisNodesOf, type DrawnAt } from './search-here.js'
 import { assertKindChangeAllowed, followKindChange, followKindLabels } from './block-kind-change.js'
 import type { NamedText } from './labels.js'
 import { assertNotShared } from './shared-guard.js'
+import { multiPlacedSql, unseenPlaces, type UnseenPlaces } from './unseen-places.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -176,7 +177,7 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
     case 'task':
       return taskSql(node.state)
     case 'shape':
-      return shapeSql(node.shape)
+      return shapeSql(node.shape, params, resolved.unseen)
     case 'origin':
       return originSql(node)
     case 'block-kind':
@@ -289,6 +290,8 @@ type TagLineage = ReadonlyMap<string, readonly string[]>
 export interface Resolved {
   lineage: TagLineage
   meaning?: MeaningResolution
+  /** The places a clause on places leaves out. */
+  unseen?: UnseenPlaces | null
   /**
    * A re-test of a write's few rows (`retestBlocks`): a relation that reads
    * below a block walks up from each row, where a whole run lists the rows
@@ -467,22 +470,12 @@ async function meaningHits(ctx: Ctx, text: string): Promise<SemanticHit[]> {
   }
 }
 
-/**
- * Shape: a block with rows under it, or one in more than one place. Binds
- * nothing.
- */
-function shapeSql(shape: ShapeFilter): string {
+/** Shape: a block with rows under it, or one in more than one place. */
+function shapeSql(shape: ShapeFilter, params: string[], unseen: UnseenPlaces | null | undefined): string {
   if (shape === 'children') {
     return 'EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id AND cp.block_id NOT IN (SELECT block_id FROM trash))'
   }
-  // The places the clone rule counts (`batchPlaceCounts`, clone-rule.ts), so
-  // the criterion and the diamond bullet agree, kept as they change (EA8,
-  // `kept-counts.ts`): a placement under a live parent other than the
-  // Library (filing's, D3) and Favorites (a pin is a bookmark), and each such
-  // placement of a stand-in with no live children, a row whose whole text is
-  // one link to the block, drawn as a pill. A wrapper with children is no
-  // place.
-  return 'EXISTS (SELECT 1 FROM block_places bpl WHERE bpl.block_id = b.id AND bpl.places > 1)'
+  return multiPlacedSql(unseen, params)
 }
 
 /**
@@ -1249,6 +1242,8 @@ export interface CompiledQuery {
   params: string[]
   meaning: MeaningResolution | null
   lineage: TagLineage
+  /** The places it left out, null for a query on none: kept results ask `unseenMoved`. */
+  unseen: UnseenPlaces | null
   /** The same test in a re-test's form (`Resolved.rows`), for `retestBlocks`. */
   rows: { where: string; params: string[] }
 }
@@ -1290,12 +1285,13 @@ export async function compileQuery(
   resolvePropertyKeys(ctx.db, filter)
   const lineage = resolveTagLineage(ctx.db, filter)
 
-  const resolved: Resolved = meaning === null ? { lineage } : { lineage, meaning }
+  const unseen = unseenPlaces(ctx.db, filter)
+  const resolved: Resolved = meaning === null ? { lineage, unseen } : { lineage, meaning, unseen }
   const params: string[] = []
   const where = translate(filter, params, resolved)
   const rowParams: string[] = []
   const rowWhere = translate(filter, rowParams, { ...resolved, rows: true })
-  return { filter, where, params, meaning, lineage, rows: { where: rowWhere, params: rowParams } }
+  return { filter, where, params, meaning, lineage, unseen, rows: { where: rowWhere, params: rowParams } }
 }
 
 /** A block a query matches, with what orders it: last edited first. */

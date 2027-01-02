@@ -293,6 +293,30 @@ const part: Rules = (m, _at, out) => {
   if (typeof m['data'] !== 'string') out.push('data is not a string')
 }
 
+/** What is wrong with the shape of `doc` as a control document of `room`, by itself: nothing for one that fits. */
+export function roomControlProblems(doc: unknown, room: unknown): string[] {
+  const out: string[] = []
+  controlProblems(doc, 'control', room, out)
+  return out
+}
+
+/** An epoch travels with the wraps of its key, one at least, and nothing else does. */
+function epochWrapsProblems({ control, wraps, room }: Obj, out: Out): void {
+  const epoch = isObj(control) && control['purpose'] === 'epoch' ? control['epoch'] : undefined
+  if (epoch === undefined) {
+    if (wraps !== undefined) out.push('wraps is given for a document that is no epoch')
+    return
+  }
+  if (!Array.isArray(wraps) || wraps.length === 0) {
+    out.push('wraps is not a list of the wraps of the epoch’s key')
+    return
+  }
+  for (const [i, wrap] of (wraps as unknown[]).entries()) {
+    if (!isObj(wrap) || !isObj(wrap['wrap']) || wrap['wrap']['epoch'] !== epoch) out.push(`wraps[${i}] is no wrap of the epoch’s key`)
+    else controlProblems(wrap, `wraps[${i}]`, room, out)
+  }
+}
+
 /** The rules of each message a member's Aleph sends, by its type. */
 const CLIENT: Readonly<Record<string, Rules>> = {
   hello: (m, _at, out) => {
@@ -320,6 +344,7 @@ const CLIENT: Readonly<Record<string, Rules>> = {
   'put-control': (m, _at, out) => {
     count(m['id'], 'id', out)
     controlProblems(m['control'], 'control', m['room'], out)
+    epochWrapsProblems(m, out)
   },
   'put-record': (m, _at, out) => {
     count(m['id'], 'id', out)

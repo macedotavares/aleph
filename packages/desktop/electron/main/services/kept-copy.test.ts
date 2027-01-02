@@ -172,9 +172,23 @@ describe('keptByIndex', () => {
     expect(asked(() => addPropertyValue(ctx, { id: fieldRowId(NOTES, price), blockId: NOTES, propertyId: price }, 'Book the ferry', FERRY))).toBe(true)
     expect(asked(() => searchNaming(FERRY))).toBe(true)
     expect(asked(() => trailTo(FERRY))).toBe(true)
-    // A row she sent to the Trash from the node keeps its place under the node's row: dropped, it would have no parent.
+    // A row in the Trash keeps nothing: the ending takes it with the node (#2287).
     expect(
       asked(() => {
+        trashBlock(ctx, MAP)
+      }),
+    ).toBe(false)
+    // Nor does what such a row says of the node's other rows: it is the node's, and no note of hers.
+    expect(
+      asked(() => {
+        asSharing(db, () => updateBlock(ctx, MAP, `For [[id:${BAGS}][Pack the bags]]`, null))
+        trashBlock(ctx, MAP)
+      }),
+    ).toBe(false)
+    // A note of hers that links to it does.
+    expect(
+      asked(() => {
+        updateBlock(ctx, NOTES, `Notes on [[id:${MAP}][The harbour map]]`, null)
         trashBlock(ctx, MAP)
       }),
     ).toBe(true)
@@ -497,6 +511,33 @@ describe('a row of another shared node that names the node', () => {
     restoreBlock(ctx, under)
     expect(contentOf(under)).toBe(text)
     expect(sharedOf(HOLIDAYS)).toContain(under)
+  })
+
+  it.each([
+    [
+      'a copy is kept',
+      (): void => {
+        keep()
+      },
+    ],
+    [
+      'nothing is kept',
+      (): void => {
+        db.transaction(() => {
+          asSharing(db, () => {
+            dropSharedNode(ctx, TRIP)
+          })
+        })()
+      },
+    ],
+  ])('keeps the node’s place in its list as a private place, in the write that ends the node, and %s', (_, end) => {
+    shareHolidays()
+    // A node Bea can't open, listed in Trip plan: her private place there goes with Trip plan's rows.
+    db.prepare("INSERT INTO private_places (parent_id, block_id, position) VALUES (?, '019b5a10-0000-7000-8000-00000000b0ff', 'a5')").run(FERRY)
+    const position = db.prepare('SELECT position FROM placements WHERE parent_id = ? AND block_id = ?').pluck().get(HOLIDAYS, TRIP)
+    expect(position).toEqual(expect.any(String))
+    end()
+    expect(db.prepare('SELECT parent_id, block_id, position FROM private_places').all()).toEqual([{ parent_id: HOLIDAYS, block_id: TRIP, position }])
   })
 
   it('is the person’s own in the Trash when it went from their outline', () => {

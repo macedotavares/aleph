@@ -685,7 +685,7 @@ describe('historyStore', () => {
     // is measured from it.
     it('shows a tag replace in the editors of the rows whose links it rewrote', async () => {
       const receipt: ReplacedTag = {
-        old: 'album', next: 'disco', added: [], copiesTrashed: [], marksCleared: [], queries: [],
+        old: 'album', next: 'disco', added: [], named: [], copiesTrashed: [], marksCleared: [], queries: [],
         lineage: [], values: [], clippingsTag: null, ownRole: null, childTags: [],
         links: [{ blockId: 'm1', before: 'see [[id:t1][album]] here', after: 'see [[id:t2][disco]] here', kind: null }],
         deleted: { carriers: [], bindings: [], tagBlockId: 't1', tasks: { before: null, after: null, boxes: [], fields: [] } },
@@ -833,12 +833,13 @@ describe('historyStore', () => {
       ])
     })
 
-    it('one row untagged alone still goes by its own call', async () => {
-      historyStore.run({ kind: 'removeTag', blockId: 'b9', tag: 'album' })
+    // Never through addTag, which a row of a shared node refuses: the put-back takes the name alone there (#2428).
+    it('one row untagged alone goes back by the same call, with its box', async () => {
+      historyStore.run({ kind: 'removeTag', blockId: 'b9', tag: 'album', boxes: [{ blockId: 'b9', before: 'done' }] })
       recorder.calls.length = 0
       await historyStore.undo()
-      expect(called('putTagBackOnBlocks')).toEqual([])
-      expect(called('addTag').map((c) => c.args)).toEqual([['b9', 'album']])
+      expect(called('addTag')).toEqual([])
+      expect(called('putTagBackOnBlocks').map((c) => c.args)).toEqual([['album', [{ blockId: 'b9', boxes: [{ blockId: 'b9', before: 'done' }] }]]])
     })
   })
 

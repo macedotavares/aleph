@@ -97,7 +97,7 @@ const C = {
   putBack: { type: 'put-back', id: 9, room: ROOM, controls: [OPEN] },
   grant: { type: 'put-control', id: 2, room: ROOM, control: GRANT },
   removal: { type: 'put-control', id: 3, room: ROOM, control: REMOVAL },
-  epoch: { type: 'put-control', id: 4, room: ROOM, control: EPOCH },
+  epoch: { type: 'put-control', id: 4, room: ROOM, control: EPOCH, wraps: [{ ...WRAP, wrap: { ...WRAP.wrap, epoch: EPOCH.epoch } }] },
   audience: { type: 'put-control', id: 4, room: ROOM, control: AUDIENCE },
   leave: { type: 'put-control', id: 5, room: ROOM, control: LEAVE },
   accept: { type: 'put-control', id: 5, room: ROOM, control: ACCEPT },
@@ -199,6 +199,14 @@ describe('the shape of a relay message', () => {
 
   it.each(SERVER)('passes a relay’s %s', (_name, message) => {
     expect(relayServerMessageProblems(message)).toEqual([])
+  })
+
+  it('take an epoch with the wraps of its key, and wraps with nothing else', () => {
+    const none = 'wraps is not a list of the wraps of the epoch’s key'
+    expect(relayClientMessageProblems({ ...C.epoch, wraps: undefined })).toEqual([none])
+    expect(relayClientMessageProblems({ ...C.epoch, wraps: [] })).toEqual([none])
+    expect(relayClientMessageProblems({ ...C.epoch, wraps: [WRAP] })).toEqual(['wraps[0] is no wrap of the epoch’s key'])
+    expect(relayClientMessageProblems({ ...C.grant, wraps: [WRAP] })).toEqual(['wraps is given for a document that is no epoch'])
   })
 
   it('never takes a join answer for a control document, nor a control document for an answer', () => {

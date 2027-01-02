@@ -33,6 +33,7 @@ import { Translator } from '../document/translator.js'
 import type { Ctx } from '../services/context.js'
 import { anyPrivate, settleArrived } from '../services/private-places.js'
 import { asSharing } from '../services/shared-guard.js'
+import { settleMarks } from '../services/taken-out.js'
 import { nextTask, recordWritten, type ProjectionHost } from './projection.js'
 import type { RowRecord, SharedDocument } from './shared-document.js'
 import { fileLines, keepRefused, refusedOf, refuses, type Refused } from './refused.js'
@@ -283,6 +284,33 @@ export class Rows {
     const texts = engine.reading.texts.splice(0)
     if (texts.length > 0) recordWritten(document, texts, false)
     if (document.gainedSince(before)) this.host.merged([document.peer], document.updatesSince(before))
+    // The first write after a take-out holds the drop: a mark with no point takes the point saved now.
+    document.save()
+    this.marks([])
+  }
+
+  /**
+   * The node's marks (`shared_taken_out`) brought in line with its document (`settleMarks`): a mark with no point
+   * takes the point where the document holds no record of its row, and a stamped mark of one of `rows` (every one
+   * when null) goes where the document holds the row again at a point that includes its own. A document that holds
+   * nothing yet says nothing of any mark. Whether the index was written; the save hears of it.
+   */
+  private marks(rows: readonly string[] | null): boolean {
+    const { document, node } = this.host
+    if (document.point().length === 0) return false
+    const ctx = this.host.ctx()
+    const reading = { has: (id: string) => document.has(id), point: () => document.markPoint(), includes: (point: string) => document.includesPoint(point) }
+    const wrote = settleMarks(ctx.db, node, reading, rows)
+    if (wrote) ctx.requestOrgSync()
+    return wrote
+  }
+
+  /** The node's marks judged against its document whole, in a turn of the write line: the sharing service's settle runs it. */
+  async marksTaken(): Promise<void> {
+    await this.inTurn(() => {
+      this.marks(null)
+      return false
+    })
   }
 
   /**
@@ -293,6 +321,8 @@ export class Rows {
    */
   private land(names: DocumentNames): boolean {
     const { document } = this.host
+    // A mark whose row came back goes before the applier reads the marks (`letGo`).
+    this.marks([...names.records, ...names.inserted])
     for (const parent of this.waits) names.lists.add(parent)
     if (names.lists.size === 0) {
       document.save()

@@ -2,7 +2,8 @@
 // typing taken out of its step, the labels a rename moved kept with the step
 // that wrote its text, a run of rows deleted together put back in one call, a
 // note's typing as a step, a note shown again on a replay, and the values a tag
-// or a field filled taken back before the tag (#1857). The main process
+// or a field filled taken back before the tag (#1857), and a tag's name on
+// rows of shared nodes moved by its name alone (#2428). The main process
 // is a stand-in that keeps the calls it was given.
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -277,6 +278,18 @@ describe('the values a tag or a field filled', () => {
       ['takeValuesBack', ['v3']],
       ['takeValuesBack', ['v1', 'v2']],
       ['removeTag', 'b'],
+    ])
+  })
+})
+
+describe("a tag's name on rows of shared nodes, as a replace moved it", () => {
+  it('the undo takes it off them in one call and the redo puts it back in one, never through addTag', async () => {
+    historyStore.run({ kind: 'putTagName', blockIds: ['s1', 's2'], tag: 'disco' })
+    await historyStore.undo()
+    await historyStore.redo()
+    expect(calls.map((c) => [c.method, ...c.args])).toEqual([
+      ['removeTagFromBlocks', 'disco', ['s1', 's2']],
+      ['putTagBackOnBlocks', 'disco', [{ blockId: 's1' }, { blockId: 's2' }]],
     ])
   })
 })

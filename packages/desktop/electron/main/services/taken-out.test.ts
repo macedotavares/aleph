@@ -4,7 +4,7 @@
 // Every name and every row is invented: Ana shares "Trip plan", which holds "Book the ferry" with "The harbour map"
 // under it, and "Pack the maps", with Bea, whose index this is. Bea's Notes are her own.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,7 +12,7 @@ import type { Database } from 'better-sqlite3'
 import { joinFolder, splitText } from '@aleph/org'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present, type MovedPlacement } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
-import { type SharedRoom } from '../db/shared-rows.js'
+import { markTakenOut, type SharedRoom } from '../db/shared-rows.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { takenOutIdOf } from '../sharing/kept-copy-id.js'
@@ -31,8 +31,9 @@ import { asSharing } from './shared-guard.js'
 import { moveHomeToShared } from './shared-home.js'
 import { fieldRowId, settleOwedFields } from './tag-fields.js'
 import { OWNED } from './taken-rows.js'
-import { withTakeBack } from './taken-out.js'
-import { restoreBlock, trashBlock } from './trash.js'
+import { settleMarks, withTakeBack, type MarkReading } from './taken-out.js'
+import { applyOutlineEdit } from './outline-edit.js'
+import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { restoreFromTrash } from './trash-relink.js'
 
 const ZONE = hostTimeZone()
@@ -109,13 +110,17 @@ function tablesNaming(ids: readonly string[]): string[] {
 
 /**
  * The tables a person's rows live in, with the Trash, the links, the sharing rows and the marks: each one's rows,
- * sorted, without the times a write stamps (a Trash entry's, a mark's).
+ * sorted, without the times a write stamps (a Trash entry's, a mark's) and a mark's own id, which each take-out draws
+ * anew.
  */
 function baseRows(): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const table of [...OWNED.map(([t]) => t), 'trash', 'block_links', 'shared_nodes', 'shared_rooms', 'shared_blocks', 'shared_taken_out']) {
     const rows = db.prepare(`SELECT * FROM "${table}"`).all() as Array<Record<string, unknown>>
-    out[table] = rows.map(({ trashed_at: _at, taken_at: _taken, ...row }) => JSON.stringify(row)).sort()
+    const drawn = table === 'shared_taken_out' ? 'id' : null
+    out[table] = rows
+      .map(({ trashed_at: _at, taken_at: _taken, ...row }) => JSON.stringify(row, (key, value: unknown) => (key === drawn ? undefined : value)))
+      .sort()
   }
   return out
 }
@@ -355,6 +360,28 @@ describe('a row restored from the Trash', () => {
     expect(filed(baseRows())).toEqual(filed(plain))
   })
 
+  it('answers the take-out from a run’s restore, and the run’s trash with it takes the row back to the Trash under its old id', () => {
+    pinnedInTrash()
+    trashBlock(ctx, PACK)
+    const taken = restoreBlocks(ctx, [MAP, PACK])
+    expect(taken.map((t) => t.root)).toEqual([[MAP, idOf(MAP)]])
+    expect(placesOf(idOf(MAP))).toContain(LIBRARY_BLOCK_ID)
+    expect(childrenOf(TRIP)).toEqual([PACK])
+    trashBlocks(ctx, [MAP, PACK], taken)
+    expect(has(idOf(MAP))).toBe(false)
+    expect(trashed()).toEqual([FERRY, MAP, PACK].sort())
+  })
+
+  it('answers the take-out from a delete’s undo made at the key, which accepts the row under its new id', () => {
+    const place = placeOf(MAP, FERRY)
+    const position = db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(place) as string
+    pinnedInTrash()
+    const answer = applyOutlineEdit(ctx, { ops: [{ kind: 'restore', blockId: MAP, placementId: place, parentId: FERRY, position }], asRecorded: true })
+    expect(answer.receipts.map((r) => (r !== null && 'root' in r ? r.root : r))).toEqual([[MAP, idOf(MAP)]])
+    expect(placesOf(idOf(MAP))).toContain(LIBRARY_BLOCK_ID)
+    expect(has(MAP)).toBe(false)
+  })
+
   it('keeps its id with the guard lifted', () => {
     pinnedInTrash()
     db.transaction(() => {
@@ -515,6 +542,81 @@ describe('a row of many rows moved out', () => {
       console.log(line)
       if (MEASURE !== undefined) appendFileSync(MEASURE, `${line}\n`)
       expect(measured.made).toBe(count)
+    }
+  })
+})
+
+// A mark records where in the node's document its row left (docs/plans/taken-out-marks.md, decisions 3 to 5 and 9): a
+// mark with no point takes the document's point once the document holds no record of its row, and a stamped mark
+// goes once the document includes its point and holds the row again. The reading here is a fake: the rows it holds,
+// the point it reads, and the points it includes.
+describe('a mark’s point', () => {
+  const POINT = '[{"peer":"7","counter":3}]'
+  const EARLIER = '[{"peer":"7","counter":1}]'
+  const LATER = '[{"peer":"7","counter":9}]'
+  const reading = (held: readonly string[], included: readonly string[] = [POINT, EARLIER]): MarkReading => ({
+    has: (id) => held.includes(id),
+    point: () => POINT,
+    includes: (point) => included.includes(point),
+  })
+  const points = (): unknown[] => db.prepare('SELECT node_id, block_id, point FROM shared_taken_out ORDER BY node_id, block_id, point').raw().all()
+  const stamped = (node: string, block: string, point: string): void => {
+    markTakenOut(db, node, block, 1)
+    db.prepare('UPDATE shared_taken_out SET point = ? WHERE node_id = ? AND block_id = ? AND point IS NULL').run(point, node, block)
+  }
+
+  it('stamps a mark with no point whose row the document holds no record of, and leaves one whose row it holds', () => {
+    markTakenOut(db, TRIP, FERRY, 1)
+    markTakenOut(db, TRIP, PACK, 1)
+    expect(settleMarks(db, TRIP, reading([PACK]), [])).toBe(true)
+    expect(points()).toEqual([
+      [TRIP, FERRY, POINT],
+      [TRIP, PACK, null],
+    ])
+  })
+
+  it('leaves a mark of another node as it is', () => {
+    markTakenOut(db, WEEKEND, TIMES, 1)
+    expect(settleMarks(db, TRIP, reading([]), null)).toBe(false)
+    expect(points()).toEqual([[WEEKEND, TIMES, null]])
+  })
+
+  it('drops a stamped mark whose point the document includes and whose row it holds again, and keeps the others', () => {
+    stamped(TRIP, FERRY, EARLIER)
+    stamped(TRIP, PACK, LATER)
+    stamped(TRIP, MAP, EARLIER)
+    expect(settleMarks(db, TRIP, reading([FERRY, PACK]), null)).toBe(true)
+    // PACK's point isn't included (that copy hasn't seen the drop), and MAP's row isn't held: both stay.
+    expect(points()).toEqual([
+      [TRIP, MAP, EARLIER],
+      [TRIP, PACK, LATER],
+    ])
+  })
+
+  it('leaves a stamped mark of a row outside the rows it is given', () => {
+    stamped(TRIP, FERRY, EARLIER)
+    stamped(TRIP, PACK, EARLIER)
+    expect(settleMarks(db, TRIP, reading([FERRY, PACK]), [PACK])).toBe(true)
+    expect(points()).toEqual([[TRIP, FERRY, EARLIER]])
+  })
+
+  it('answers false when nothing changed', () => {
+    stamped(TRIP, FERRY, EARLIER)
+    markTakenOut(db, TRIP, PACK, 1)
+    expect(settleMarks(db, TRIP, reading([PACK]), null)).toBe(false)
+    expect(settleMarks(db, TRIP, reading([]), [])).toBe(true)
+    expect(settleMarks(db, TRIP, reading([]), null)).toBe(false)
+  })
+
+  it('opens no transaction, and answers false, when the node has no marks', () => {
+    markTakenOut(db, WEEKEND, TIMES, 1)
+    const transaction = vi.spyOn(db, 'transaction')
+    try {
+      expect(settleMarks(db, TRIP, reading([]), null)).toBe(false)
+      expect(settleMarks(db, TRIP, reading([]), [FERRY])).toBe(false)
+      expect(transaction).not.toHaveBeenCalled()
+    } finally {
+      transaction.mockRestore()
     }
   })
 })

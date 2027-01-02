@@ -442,7 +442,8 @@ export interface FieldOp {
 export interface OutlineEditAnswer {
   /**
    * A move's is the wrapper it left empty and turned back into its node's clone (`Unwrapped`), when no unwrap op of
-   * the edit names that wrapper, or what it changed where it took the row out of a shared node (`TakenOut`).
+   * the edit names that wrapper, or what it changed where it took the row out of a shared node (`TakenOut`). A
+   * restore's is what it changed where it brought its row back outside its shared node (`TakenOut`).
    */
   receipts: Array<TaskStateChange | RemovedRow | RelabelReceipt | SetFieldReceipt | Unwrapped | TakenOut | null>
 }

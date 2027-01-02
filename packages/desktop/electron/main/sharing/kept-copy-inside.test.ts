@@ -3,6 +3,7 @@
 // relay runs in this process, over a real socket. Every name and text is invented.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
@@ -162,5 +163,55 @@ describe('a node that stands in another shared node ends for Bea', () => {
     await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP))
     expect(documentOf(b, TRIP)).not.toContain(OWN)
     expect(documentOf(b, TRIP)).not.toContain(value)
+  })
+})
+
+/** What Bea holds once both nodes ended for her, each row by its text. */
+function kept(b: Member): { list: string[]; link: boolean; library: number; privates: number } {
+  const idOf = (text: string): string => b.db.prepare('SELECT id FROM blocks WHERE content LIKE ?').pluck().get(text) as string
+  const [notes, ferry] = [idOf('Notes'), idOf('Book the ferry%')]
+  return {
+    list: under(b, idOf('Pack the maps')).map((id) => b.text(id) ?? ''),
+    link: b.text(ferry) === `Book the ferry, see [[id:${notes}][Notes]]`,
+    library: under(b, LIBRARY_BLOCK_ID).filter((id) => id === notes).length,
+    privates: b.db.prepare('SELECT count(*) FROM private_places').pluck().get() as number,
+  }
+}
+
+const JOINED = { list: ['The harbour map', 'Notes', 'Check the tide'], link: true, library: 0, privates: 0 }
+
+describe('both nodes end for Bea, one inside the other (#2398)', () => {
+  const takeOut = async (a: Member, b: Member, node: string): Promise<void> => {
+    expect(await a.service.network({ do: 'remove', node, person: bea.key })).toMatchObject({ ok: true })
+    await until('Bea lost it', () => b.text(node) === undefined && b.service.peek(node) === null)
+  }
+
+  it.each([
+    ['the outer one first', [TRIP, NOTES]],
+    ['the inner one first', [NOTES, TRIP]],
+  ])('and her copies are joined as the nodes were: %s', async (_, order) => {
+    const { a, b } = await pair()
+    // A row of hers in the trip plan, which is why she keeps a copy of it.
+    await tide(a, b)
+    for (const node of order) await takeOut(a, b, node)
+    await b.service.settle()
+    expect(kept(b)).toEqual(JOINED)
+  })
+
+  it('and days apart: Aleph closes right after the inner one ends, and the outer one ends while it is closed', async () => {
+    const { a, b } = await pair()
+    await tide(a, b)
+    await takeOut(a, b, NOTES)
+    // The write that ended Notes left its place in the trip plan, whose next projection may never run.
+    expect(b.db.prepare('SELECT parent_id, block_id FROM private_places').all()).toEqual([{ parent_id: PACK, block_id: NOTES }])
+    await b.service.stop()
+    vi.setSystemTime(Date.now() + 3 * 24 * 60 * 60 * 1000)
+    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
+    b.service = member({ actor: b.actor, relay: relay.address, text: '', clock: Date.now, roots, workspace: b }).service
+    await b.service.settle()
+    await until('Bea lost the trip plan', () => b.text(TRIP) === undefined && b.service.peek(TRIP) === null)
+    await b.service.settle()
+    expect(kept(b)).toEqual(JOINED)
+    await b.service.stop()
   })
 })

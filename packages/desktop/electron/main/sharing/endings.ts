@@ -51,6 +51,7 @@ import { endsTime, Outbox } from './outbox.js'
 import type { People } from './people.js'
 import { timer, type RelayClient } from './relay-client.js'
 import type { SharingDeps } from './service-deps.js'
+import { putTrashBack, trashBackOwed } from './trash-waiting.js'
 import { removeMembers } from './removal.js'
 import { holdsBlock } from './rows.js'
 import { openSharedDocument, type SharedDocument } from './shared-document.js'
@@ -244,11 +245,17 @@ export class Endings {
   }
 
   /**
-   * What a settle does of the endings: the rows the person moved out of a node on another computer taken out of the
+   * What a settle does of the endings: the Trash's entries a rebuild carried put back where their node's rows are in
+   * the index (`trash-waiting.ts`), the rows the person moved out of a node on another computer taken out of the
    * Trash (`dropTakenOut`), the copies a mark waits on finished (`finishEnded`), then the nodes another computer made
    * its owner's own let go (`letGo`).
    */
   async settle(ctx: Ctx): Promise<void> {
+    for (const node of trashBackOwed(ctx.db)) {
+      await this.write(ctx, () => {
+        putTrashBack(ctx, node)
+      })
+    }
     await this.dropTakenOut(ctx)
     await this.finishEnded(ctx)
     await this.letGo(ctx)

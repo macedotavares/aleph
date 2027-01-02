@@ -121,6 +121,12 @@ export function copyIdOf(room: PublicKeyHex, stay: number, id: string): string {
   return derivedId(`aleph-kept-copy\n${room}\n${String(stay)}\n${id}`, id)
 }
 
+/** The range of ids, its end left out, that holds every id `laterIdOf` can give the block `id`: a UUIDv7's keep its time. Null for any other id, whose copies can be anywhere. */
+export function copyIdRange(id: string): [from: string, to: string] | null {
+  const time = id.slice(0, 13).toLowerCase()
+  return V7.test(id) ? [time, `${time}~`] : null
+}
+
 /**
  * The id the block `id` takes when its row leaves the shared node of `room`, moved by a person in the stay `stay`
  * (docs/plans/moved-out-row.md, section 6.2). `n` counts the take-outs of that row before this one, so a row that
@@ -128,6 +134,22 @@ export function copyIdOf(room: PublicKeyHex, stay: number, id: string): string {
  */
 export function takenOutIdOf(room: string, stay: number, id: string, n: number): string {
   return derivedId(`aleph-taken-out\n${room}\n${String(stay)}\n${String(n)}\n${id}`, id)
+}
+
+/**
+ * The id the block `id` has now for a person who held it in the stay `stay` of `room`, among those `held` finds: its
+ * copy, made as the stay ended, or else its row moved out of the node, the last move where it left more than once.
+ * Undefined where the person holds neither.
+ */
+export function laterIdOf(room: PublicKeyHex, stay: number, id: string, held: (id: string) => boolean): string | undefined {
+  const copy = copyIdOf(room, stay, id)
+  if (held(copy)) return copy
+  let last: string | undefined
+  for (let n = 0; ; n++) {
+    const out = takenOutIdOf(room, stay, id, n)
+    if (!held(out)) return last
+    last = out
+  }
 }
 
 /** `seed`'s hash shaped as an id in place of `id`: a UUIDv7 keeps its time (`timeOfId`), and any other id gives a v4-shaped one. */

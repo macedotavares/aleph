@@ -32,6 +32,7 @@ import {
 import { SerializeModel } from './serialize-data.js'
 import { renderReads } from './home-place.js'
 import { CANONICAL_ORDER, fieldAboveArm, rowsAboveArm } from '../services/node-places.js'
+import { keptApart } from '../services/theirs-trash.js'
 import { readIndexZone } from '../org-file-state.js'
 import { statement } from '../db/statements.js'
 
@@ -137,6 +138,13 @@ export interface RenderedTrash {
    * (`graftTrash`): the next open keeps them.
    */
   held: Set<string>
+  /**
+   * The blocks of the entries it leaves out: rows of a node someone else shared that the person's outline holds nowhere
+   * (`keptApart`, backlog #2287). No file of the folder holds them, and the next open keeps them all the same.
+   */
+  apart: Set<string>
+  /** Each node someone else shared that has an entry in the Trash, with whether it was unplaced: one placed since, or taken out of the outline, renders the file again. */
+  nodes: Map<string, boolean>
   /** The trash's entries it writes, each with its `:TRASHED:`. */
   trashed: Set<string>
   /** Every block the text reads: a write to one renders it again. */
@@ -168,8 +176,15 @@ export interface Carried {
 
 /** The trash file for the index, beside an org file that carries `mainWritten`. */
 export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
-  const shown = trashShown(db)
-  if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), dates: new Map(), places: [], entries: [] }
+  const theirs = renderReads(db).theirs
+  const all = trashShown(db)
+  // An empty Trash asks nothing of the shared nodes; one of empty rows alone, which it never shows, still does.
+  const holds = all.length > 0 || statement(db, 'SELECT 1 FROM trash LIMIT 1').get() !== undefined
+  const { apart, nodes: theirNodes } = keptApart(db, holds ? theirs.nodes() : [])
+  const shown = all.filter(({ id }) => !apart.has(id))
+  if (shown.length === 0) {
+    return { text: '', held: new Set(), apart, nodes: theirNodes, trashed: new Set(), reads: new Set(apart), dates: new Map(), places: [], entries: [] }
+  }
   const zone = readIndexZone(db)
   const dates = new Map<string, boolean>()
   /** Whether the org file carries `id`, a date's answer kept (`RenderedTrash.dates`). */
@@ -208,10 +223,10 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   // a link line there, and its heading goes to its own place, as the org file
   // writes it (#1815). One held only by reference is written in full there.
   const hasOwnPlace = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND COALESCE(is_reference, 0) = 0 LIMIT 1', { pluck: true })
-  // A node someone else shared, and each row of it, is written in full in its own file alone, while the person places
-  // it (docs/plans/network-1-people.md, 1b.1, point 7): under a row in the Trash it is a link line, whatever its places. Whose
-  // a block is is read at the first child that asks, once a save (`oneSave`).
-  const theirs = renderReads(db).theirs
+  // A node someone else shared, and each live row of it, is written in full in its own file alone, while the person
+  // places it (docs/plans/network-1-people.md, 1b.1, point 7): under a row in the Trash it is a link line, whatever its
+  // places (`theirs.holds`). A row of it that went to the Trash is an entry of its own: it is in this file while the
+  // person places the node, and kept apart while they don't (`keptApart`).
   const full = new Set<string>()
   const links = new Set<string>()
   /** Each block written in full, with what it sits under in the file. */
@@ -263,7 +278,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   const trashedAt = new Map(trashRows.map(r => [r.block_id, r.trashed_at]))
   // What its going changed (docs/plans/restore-puts-links-back.md): lines after its places.
   const records = new Map(trashRows.map(r => [r.block_id, recordLines(r.unlinked, r.value_from)]))
-  const reads = new Set<string>([...full, ...links])
+  const reads = new Set<string>([...full, ...links, ...apart])
   const placesRead: TrashPlaceRead[] = []
   // The years, months and days the places name: one the org file leaves out, a load makes again. Named
   // whatever the org file holds, so a save that leaves the trash file as it was still finds them held.
@@ -359,6 +374,8 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   return {
     text: entries.map(e => e.text).join(''),
     held: new Set([...full, ...dated]),
+    apart,
+    nodes: theirNodes,
     trashed: new Set(trashedAt.keys()),
     reads,
     dates,
