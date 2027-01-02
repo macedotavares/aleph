@@ -230,7 +230,7 @@ test.describe('settings identity', () => {
     try {
       await openIdentity(page)
       await expect(page.locator('.settings-page-lead')).toHaveText(
-        'Your identity is a key that signs what you publish and share, so others can tell it came from you. Aleph makes it on this computer, and no server holds a copy.',
+        'Your identity is a key that signs what you share, so others can tell it came from you. Aleph makes it on this computer, and no server holds a copy.',
       )
       await page.getByRole('button', { name: 'Set up identity', exact: true }).click()
       await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Your recovery sheet')
@@ -368,14 +368,14 @@ test.describe('settings identity', () => {
       await ws.page.getByRole('button', { name: /^Remove / }).click()
       await expect(dialogOf(ws.page).locator('.confirm-title')).toHaveText(/^Remove .+\?$/)
       await expect(dialogOf(ws.page).locator('.confirm-body')).toHaveText(
-        'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.',
+        'It can no longer share as you, and what it signs is refused. To bring it back later, approve it again.',
       )
       await dialogOf(ws.page).getByRole('button', { name: 'Remove', exact: true }).click()
       await expect(devicesOf(ws.page)).toHaveCount(1)
 
       await expect(
         asking.getByText(
-          'This computer was removed from your devices. It can no longer publish or share as you. To bring it back, ask again and approve it from a computer that holds your key.',
+          'This computer was removed from your devices. It can no longer share as you. To bring it back, ask again and approve it from a computer that holds your key.',
         ),
       ).toBeVisible({ timeout: WITHIN_A_TICK })
       await expect(asking.getByRole('button', { name: 'Ask again', exact: true })).toBeVisible()
@@ -589,7 +589,7 @@ test.describe('settings identity', () => {
       await expect(devicesOf(page).filter({ hasText: 'This computer’s key before its recovery, or the computer its data was copied from · ' })).toHaveCount(1)
       await page.getByRole('button', { name: /^Remove / }).click()
       await expect(dialogOf(page).locator('.confirm-body')).toHaveText(
-        'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.',
+        'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.',
       )
       await dialogOf(page).getByRole('button', { name: 'Remove', exact: true }).click()
       await expect(devicesOf(page)).toHaveCount(1)

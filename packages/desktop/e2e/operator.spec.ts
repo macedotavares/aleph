@@ -45,7 +45,7 @@ test('claims an instance and opens it to anyone, with no restart', async () => {
   const { page } = ws
   try {
     await toNotebook(page)
-    await choose(page, 'Publish…')
+    await choose(page, 'Share…')
     await setUpIdentity(page)
     await confirmInstance(page, instance.domain)
     await page.keyboard.press('Escape')
