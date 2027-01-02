@@ -452,6 +452,12 @@ export class OrgWriter {
    * render.
    */
   stepLabels(): LabelStep | null {
+    // A step runs outside any save: every file it walks takes one answer of whose the shared nodes are (`oneSave`),
+    // which goes with the step, since the index can change before the next one.
+    return oneSave(this.db, () => this.stepOnce())
+  }
+
+  private stepOnce(): LabelStep | null {
     const db = this.db
     const due = labelsDue(db)
     if (due.length === 0) return null

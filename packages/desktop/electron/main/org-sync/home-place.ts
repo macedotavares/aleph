@@ -64,15 +64,16 @@ function freshReads(db: Database): RenderReads {
   return { theirs, written: writtenPlace(db, theirs), privates: () => (privates ??= privateNodes(db)) }
 }
 
-/** The reads every walk of the save under way takes, by index (`oneSave`). */
+/** The reads every walk of the save or catch-up step under way takes, by index (`oneSave`). */
 const saves = new WeakMap<Database, RenderReads>()
 
 /**
- * Runs `fn`, a save's render, with one `RenderReads` for every walk and file it makes of the index `db`: whose the
- * nodes are is read once a save, at the first block that asks, and none at all by a save that meets no such block
- * (docs/plans/network-1-people.md, 1b.1, Cost). A save inside another takes the outer one's. The answer goes when `fn`
- * returns, so the next save reads again: a room or a shared block may change between saves, and a walk the writer
- * keeps between them takes the save's reads afresh at each start (`IndexWalk.startWalk`).
+ * Runs `fn`, a save's render or a step of a rename's catch-up (`OrgWriter.stepLabels`), with one `RenderReads` for
+ * every walk and file it makes of the index `db`: whose the nodes are is read once a run, at the first block that
+ * asks, and none at all by a run that meets no such block (docs/plans/network-1-people.md, 1b.1, Cost). A run inside
+ * another takes the outer one's. The answer goes when `fn` returns, so the next save or step reads again: a room or a
+ * shared block may change between them, and a walk the writer keeps takes the reads afresh at each start
+ * (`IndexWalk.startWalk`).
  */
 export function oneSave<T>(db: Database, fn: () => T): T {
   if (saves.has(db)) return fn()
