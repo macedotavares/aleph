@@ -933,6 +933,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'removePropertyValue':
     case 'reorderPropertyValues':
     case 'rebindPropertyValueRef':
+    case 'rebindValuesBare':
     case 'addTagProperty':
     case 'removeTagProperty':
     case 'setTagPropertyRequired':

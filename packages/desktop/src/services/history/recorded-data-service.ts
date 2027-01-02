@@ -9,6 +9,7 @@ import type {
   TagTextBy,
   TaskBoxChange,
   TagBackItem,
+  BareValueRef,
   SetFieldReceipt,
   SetFieldRequest,
   TaskFieldSnapshot,
@@ -636,6 +637,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   // The undo's own call, unrecorded.
   putTagBackOnBlocks(tag: string, items: TagBackItem[]) { return this.raw.putTagBackOnBlocks(tag, items) }
+  rebindValuesBare(items: BareValueRef[]) { return this.raw.rebindValuesBare(items) }
   // A tag on a selection, one call, recorded as the run of `addTag`s it made:
   // each undone as one `addTag` is, the step whole.
   async addTagToBlocks(tag: string, blockIds: string[]) {

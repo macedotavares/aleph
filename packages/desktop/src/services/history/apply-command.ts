@@ -264,6 +264,15 @@ const HANDLERS: Handlers = {
         cmd.blockIds.map((blockId) => ({ blockId })),
       )
   },
+  rebindValuesBare: async (svc, cmd, dir) => {
+    await svc.rebindValuesBare(
+      cmd.values.map((v) =>
+        dir === 'undo'
+          ? { valueId: v.valueId, refBlockId: v.oldRefBlockId, label: v.oldLabel }
+          : { valueId: v.valueId, refBlockId: v.newRefBlockId, label: v.newLabel },
+      ),
+    )
+  },
   addTagProperty: async (svc, cmd, dir) => {
     if (dir === 'undo') await svc.removeTagProperty(cmd.tag, cmd.propertyId)
     else await svc.addTagProperty(cmd.tag, cmd.propertyId)
