@@ -32,8 +32,8 @@ import type { RenderedTrash } from './org-sync/trash-render.js'
 /** The file, in the index's folder in app data: never in the workspace folder, which syncs. */
 const KEPT = 'trash-render.json'
 
-/** The kept file's shape: one of another shape is dropped. 3 since it holds both the dates it read (#1944) and the places it names (#1983). */
-const VERSION = 3
+/** The kept file's shape: one of another shape is dropped. 4 since it holds what it left out (#2287). */
+const VERSION = 4
 
 /** Where the session whose index lives in `indexDir` keeps the trash file's last render. */
 export function keptTrashPath(indexDir: string): string {
@@ -56,6 +56,9 @@ interface KeptTrash {
   stamp: Stamp
   entries: RenderedTrash['entries']
   held: string[]
+  apart: string[]
+  /** `RenderedTrash.nodes` as pairs (#2287). */
+  nodes: Array<[string, boolean]>
   trashed: string[]
   reads: string[]
   /** `RenderedTrash.dates` as pairs (#1944): each year, month and day the render read, and whether the file carried it. */
@@ -112,6 +115,8 @@ export function keepTrash(db: Database, path: string, trash: RenderedTrash | nul
     stamp,
     entries: trash.entries,
     held: [...trash.held],
+    apart: [...trash.apart],
+    nodes: [...trash.nodes],
     trashed: [...trash.trashed],
     reads: [...trash.reads],
     dates: [...trash.dates],
@@ -157,6 +162,8 @@ export function takeKeptTrash(db: Database, path: string, record: FileRecord | n
   return {
     text,
     held: new Set(kept.held),
+    apart: new Set(kept.apart),
+    nodes: new Map(kept.nodes),
     trashed: new Set(kept.trashed),
     reads: new Set(kept.reads),
     dates: new Map(kept.dates),

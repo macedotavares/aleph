@@ -18,7 +18,9 @@
 // gives such nodes. A place the shared node has in the outline stays an entry
 // of its parent's list, and the node's stays are settings rows (`shared_stays`
 // and `shared_stays_ended`), which is how the person's other computers hear
-// that the node is shared, joined or ended.
+// that the node is shared, joined or ended. A row that went to the Trash from a
+// node someone else shared is that node's to keep too (backlog #2287): each of
+// the person's computers sends it there itself, as the node's document drops it.
 
 import type { Database } from 'better-sqlite3'
 import { ROOT_BLOCK_ID, SHARED_BLOCK_ID, parsePropertyValues } from '@aleph/org'
@@ -35,11 +37,12 @@ import { CODE_KIND,
   type DocumentField,
   type DocumentValue, present } from '@aleph/shared'
 import { textLinks } from '../db/links.js'
-import { sharedNodeOf, sharesAny } from '../db/shared-rows.js'
+import { sharedKinds, sharedNodeOf, theirsNodes, type Shares } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { builtLineOfColumn, builtLineSql } from '../services/built-rows.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { deferredLabelsFrom } from '../services/labels.js'
+import { theirsTrash } from '../services/theirs-trash.js'
 import { labelIsName, nodeValueLabel } from '../services/value-labels.js'
 import { EmptyDates } from '../org-sync/empty-dates.js'
 
@@ -203,8 +206,10 @@ export class DocumentReader {
   private readonly columns = new Map<string, string[]>()
   /** The calendar the files leave out, kept for a read. */
   private dates: EmptyDates
-  /** Whether the workspace shares a node, asked once a read: one that shares none asks nothing more. */
-  private sharing: boolean | null = null
+  /** Whether the workspace shares a node, and holds one someone else shared, asked once a read: one that shares none asks nothing more. */
+  private sharing: Shares | null = null
+  /** The rows in the Trash from a node someone else shared, read at the first ask of a read. */
+  private theirs: ReadonlyMap<string, string> | null = null
 
   constructor(private readonly db: Database) {
     this.dates = new EmptyDates(db)
@@ -212,14 +217,15 @@ export class DocumentReader {
 
   /**
    * A new read: the names a tag or a label reads, the calendar and the shared
-   * nodes may have changed since the last. A caller that knows already whether
-   * the workspace shares a node passes it, and the read doesn't ask (the
+   * nodes may have changed since the last. A caller that knows already what
+   * the workspace shares passes it, and the read doesn't ask (the
    * seed's plan, `seedPlan` in `./translator.ts`).
    */
-  begin(sharing: boolean | null = null): void {
+  begin(sharing: Shares | null = null): void {
     this.tagIds.clear()
     this.dates = new EmptyDates(this.db)
     this.sharing = sharing
+    this.theirs = null
   }
 
   // --- the shared nodes ---------------------------------------------------------------
@@ -231,16 +237,22 @@ export class DocumentReader {
    */
   inSharedNode(id: string): boolean {
     if (id === SHARED_BLOCK_ID) return true
-    return this.sharesANode() && sharedNodeOf(this.db, id) !== null
+    return this.shares().any && sharedNodeOf(this.db, id) !== null
+  }
+
+  /** Whether `id` is a row in the Trash that went there from a node someone else shared (`theirsTrash`): this document keeps nothing of it, whether the person places the node or not. */
+  private trashedFromTheirs(id: string): boolean {
+    if (!this.shares().theirs) return false
+    return (this.theirs ??= theirsTrash(this.db, theirsNodes(this.db))).has(id)
   }
 
   /**
-   * Whether the workspace shares a node: asked once a read, and inside a
+   * What the workspace shares: asked once a read, and inside a
    * transaction once with the services' guard, which keeps the answer for it
    * (`../db/shared-rows.ts`).
    */
-  sharesANode(): boolean {
-    this.sharing ??= sharesAny(this.db)
+  shares(): Shares {
+    this.sharing ??= sharedKinds(this.db)
     return this.sharing
   }
 
@@ -249,11 +261,12 @@ export class DocumentReader {
   /**
    * The block as its bucket keeps it; null for a block gone for good, one
    * its value's line holds whole, a year, month or day the files leave
-   * out for holding nothing, or a block of a shared node.
+   * out for holding nothing, a block of a shared node, or a row in the Trash
+   * from one someone else shared.
    */
   block(id: string): BlockRecord | null {
     const db = this.db
-    if (this.inSharedNode(id) || this.ownLine(id) !== null || this.leftOutOfCalendar(id)) return null
+    if (this.inSharedNode(id) || this.trashedFromTheirs(id) || this.ownLine(id) !== null || this.leftOutOfCalendar(id)) return null
     const row = statement(
       db,
       'SELECT content, kind, note, task_state, closed_at, planning, code_header, aliases, template_tag, template_source_id, ' +
@@ -502,7 +515,7 @@ export class DocumentReader {
    * leave out, and a block of a shared node none. Root's leaves the Shared node out.
    */
   list(parent: string): DocumentEntry[] {
-    if (this.inSharedNode(parent)) return []
+    if (this.inSharedNode(parent) || this.trashedFromTheirs(parent)) return []
     let rows = (
       parent === DOCUMENT_ROOTS
         ? statement(this.db, 'SELECT block_id, is_reference FROM placements WHERE parent_id IS NULL ORDER BY position, rowid').all()
@@ -584,6 +597,7 @@ export class DocumentReader {
 
   /** The rows of `table` that belong to `owner` (a block's id, or '' for the workspace's), by their key. */
   settings(table: SettingsTable, owner: string, whole = false): SettingsRow[] {
+    if (this.trashedFromTheirs(owner)) return []
     const where = table.where === undefined || (whole && table.undoKept === true) ? '' : ` AND ${table.where}`
     let rows: Array<Record<string, unknown>>
     if (table.owner === null) {

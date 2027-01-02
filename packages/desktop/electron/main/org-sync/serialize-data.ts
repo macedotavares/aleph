@@ -246,7 +246,7 @@ export class SerializeModel {
   private globals: Globals | null = null
   private defIds = new Set<string>()
   /** The blocks of the nodes someone else shared, read once a save at its first ask (`renderReads`), from the read of its lists on. */
-  private theirs: Theirs = { home: () => null, holds: () => false }
+  private theirs: Theirs = { home: () => null, holds: () => false, nodes: () => [] }
 
   private privates: ReadonlySet<string> = new Set() // The nodes the lists read hold a private place for.
   /** Reads trashed blocks' rows and child lists too: the trash file's model (`loadScope`). `lines` reads the private places, which only the files hold. */

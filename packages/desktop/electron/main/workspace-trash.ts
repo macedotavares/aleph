@@ -26,6 +26,7 @@ import { forgetFile, keepRecord, lookAt, readRecords, readText, recordFile, writ
 import { present, now as clockNow } from '@aleph/shared'
 import { statement } from './db/statements.js'
 import { ownFieldsBelowArm, rowsBelowArm } from './services/node-places.js'
+import { unplacedAmong } from './services/shared-placed.js'
 import { keepTrash, takeKeptTrash } from './trash-kept.js'
 
 export const TRASH_FILE = 'trash.org'
@@ -111,13 +112,15 @@ export function writeTrashFile(db: Database, folder: string, trash: RenderedTras
 /**
  * The blocks the next open drops (`org_unwritten`): those the org file
  * leaves out that hold rows or that nothing names (`leftOut`) and the trash file doesn't hold, and
- * every block in the trash the trash file leaves out, with its trash row.
+ * every block in the trash the trash file leaves out, with its trash row; but
+ * those it leaves out as rows of a node the person never placed (`apart`).
  */
 export function unwrittenBeside(db: Database, leftOut: readonly string[], trash: RenderedTrash): string[] {
   const out = new Set(leftOut.filter(id => !trash.held.has(id)))
   for (const id of statement(db, 'SELECT block_id FROM trash', { pluck: true }).all() as string[]) {
     if (!trash.held.has(id)) out.add(id)
   }
+  for (const id of trash.apart) out.delete(id)
   return [...out]
 }
 
@@ -134,7 +137,7 @@ function unwrittenAmong(db: Database, asked: readonly string[], carries: Carried
   const trashed = new Set(statement(db, 'SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))', { pluck: true }).all(json) as string[])
   const drops = dropsAtOpen(db)
   return asked.filter(id => {
-    if (trash.held.has(id)) return false
+    if (trash.held.has(id) || trash.apart.has(id)) return false
     // A trash row the trash file leaves out, a block of its own or not.
     if (trashed.has(id)) return true
     return live.has(id) && !isAnchor(id) && !carries.has(id) && drops(id)
@@ -168,8 +171,7 @@ export function unwrittenAfter(
   }
   if (trash !== before) {
     for (const id of statement(db, 'SELECT block_id FROM trash', { pluck: true }).all() as string[]) asked.add(id)
-    for (const id of trash.held) asked.add(id)
-    for (const id of before?.held ?? []) asked.add(id)
+    for (const ids of [trash.held, trash.apart, before?.held ?? [], before?.apart ?? []]) for (const id of ids) asked.add(id)
   }
   const ids = [...asked]
   return { asked: ids, left: unwrittenAmong(db, ids, out.carries, trash) }
@@ -184,6 +186,13 @@ export function unwrittenAfter(
 function datesMoved(last: RenderedTrash, written: Carried): boolean {
   for (const [id, was] of last.dates) if (written.has(id) !== was) return true
   return false
+}
+
+/** Whether a node someone else shared, with rows in the Trash, is placed or unplaced since the render (`RenderedTrash.nodes`): no write need touch those rows. */
+function nodesMoved(db: Database, last: RenderedTrash): boolean {
+  if (last.nodes.size === 0) return false
+  const unplaced = unplacedAmong(db, [...last.nodes.keys()])
+  return [...last.nodes].some(([node, was]) => unplaced.has(node) !== was)
 }
 
 /**
@@ -219,7 +228,7 @@ export class TrashFile {
 
   /** The trash beside an org file carrying `written`, after writes that touched `touched`. */
   render(written: Carried, touched: Touched): RenderedTrash {
-    if (this.last === null || this.reaches(this.last, touched) || datesMoved(this.last, written)) this.last = renderTrash(this.db, written)
+    if (this.last === null || this.reaches(this.last, touched) || datesMoved(this.last, written) || nodesMoved(this.db, this.last)) this.last = renderTrash(this.db, written)
     return this.last
   }
 

@@ -108,6 +108,7 @@ export const KEPT_FROM = new Set([
   'search_dictionary',
   'notes_fts',
   'labels_behind',
+  'labels_waiting',
   'labels_behind_names',
   'list_rows',
   'org_unwritten',
@@ -144,6 +145,7 @@ export const ELSEWHERE = new Set([
   'shared_stays',
   'shared_stays_ended',
   'shared_taken_out',
+  'shared_trash_waiting',
   'workspace_settings',
 ])
 

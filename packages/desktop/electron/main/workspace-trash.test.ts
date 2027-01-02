@@ -467,6 +467,19 @@ describe('in a session', () => {
       expect(readFileSync(trashIn(), 'utf8')).toBe(whole(next.db))
     })
 
+    it('drops a kept render of the shape before it held the entries left out (#2287)', async () => {
+      const kept = keptTrashPath(trashedAndClosed())
+      const json = JSON.parse(readFileSync(kept, 'utf8')) as Record<string, unknown>
+      writeFileSync(kept, JSON.stringify({ ...json, v: 3, apart: undefined, nodes: undefined }))
+      const ctx = present(start().getCtx())
+      const { sources } = await countedAsync(ctx.db, async () => {
+        updateBlock(ctx, A, 'A, written again', null)
+        await until(() => readFolderText(ws()).includes('A, written again'))
+      })
+      expect(walks(sources)).toBeGreaterThanOrEqual(ROWS)
+      expect(readFileSync(trashIn(), 'utf8')).toBe(whole(ctx.db))
+    })
+
     it('drops a kept render whose index moved since the close, as a crash leaves it', async () => {
       const dir = trashedAndClosed()
       // An edit to a trashed row the files lack, as a session that stopped

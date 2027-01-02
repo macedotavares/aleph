@@ -997,9 +997,15 @@ The copy of a node that ends takes its ids from the stay the room's row holds. A
 holds the row of a marked node and no document of it therefore makes the copy by itself, with no
 word from the relay.
 
+The index also keeps `shared_trash_waiting` (migration v86; `docs/plans/trashed-shared-row.md`), this
+computer's own and never in the document. While the person hasn't placed a node someone else shared, no
+file holds its rows in their Trash, so a Rebuild Index carries them here until the node's rows are in the
+index again. It is keyed by `node_id` and `root_id`, the row at the Trash's root, and `entry` holds the
+rows as JSON.
+
 The document also carries `shared_taken_out` (migration v85; `docs/plans/moved-out-row.md` and
-`docs/plans/taken-out-marks.md`), which holds the rows the person moved out of a shared node. It is
-synced between the person's own computers and is never part of a node's document, so the other
+`docs/plans/taken-out-marks.md`), which holds the rows the person moved out of a shared node, and the
+rows of someone else's node they deleted for good from their Trash. It is synced between the person's own computers and is never part of a node's document, so the other
 members don't see it. A Rebuild Index keeps it too. It is keyed by `node_id`, `block_id` and `id`:
 
 | Column     | What it holds                                                                                                                |

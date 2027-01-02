@@ -456,8 +456,9 @@ export interface TimedEnter {
 /**
  * Presses Enter in the row `from`, where the caret is, and times it (SN2 step 4): from the key's event to the first
  * frame whose focused editor is a new row, and to the first where it is bound to the window's copy of the node.
+ * `before` runs just ahead of the key, after the timing is set up: a click that places the caret, for an Enter straight after it.
  */
-export async function pressEnter(page: Page, from: string, shared = true): Promise<TimedEnter> {
+export async function pressEnter(page: Page, from: string, shared = true, before?: () => Promise<void>): Promise<TimedEnter> {
   await page.evaluate(
     ([row, bound]) => {
       const timed = window as Window & { __enter?: Promise<TimedEnter | null> }
@@ -484,6 +485,7 @@ export async function pressEnter(page: Page, from: string, shared = true): Promi
     },
     [from, shared] as const,
   )
+  await before?.()
   await page.keyboard.press('Enter')
   const timed = await page.evaluate(() => (window as Window & { __enter?: Promise<TimedEnter | null> }).__enter ?? null)
   if (timed === null) throw new Error('no new row took the caret after Enter')

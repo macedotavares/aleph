@@ -85,6 +85,7 @@ import type { LiveNode } from './node.js'
 import { nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, NOTHING_HEARD, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode, isStub, makeRows, makeRowsSteps, settleRows } from './rows.js'
+import { putTrashBack } from './trash-waiting.js'
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
 
@@ -536,6 +537,7 @@ export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () 
     if (made === null) return false
     await recordMade(node, made)
     landed = 'made'
+    await trashBack(state.node, ctx, wrap)
     // Its places in the outline wait in the workspace's document for the block just made.
     if (awaited) host.placed()
   } else if (!isSharedNode(ctx.db, state.node)) {
@@ -547,6 +549,17 @@ export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () 
   state.stage = 'open'
   node.save()
   return landed
+}
+
+/** What a rebuild carried of the node's rows in the Trash put back, now that the rows they stood under are there (`trash-waiting.ts`). */
+async function trashBack(node: string, ctx: Ctx, wrap: <T>(fn: () => T) => T): Promise<void> {
+  const back = (): void => {
+    wrap(() => {
+      ctx.db.transaction(putTrashBack)(ctx, node)
+    })
+  }
+  if (ctx.line === undefined) back()
+  else await ctx.line.turn(back)
 }
 
 /** The lists of a node this index holds already brought in line with its document's (`settleRows`); false when they could not be. */
