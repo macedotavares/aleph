@@ -12,7 +12,7 @@ import { SHARED_BLOCK_ID } from '@aleph/org'
 import type { ReferenceEntry } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
 import { useNodeEntries } from '../hooks/useNodeEntries.js'
-import { ListedBlockEntry } from './ListedBlockEntry.js'
+import { ListedBlockEntry, type EntryAction } from './ListedBlockEntry.js'
 
 interface NetworkRowsProps<T extends { node: string }> {
   nodes: readonly T[]
@@ -20,14 +20,14 @@ interface NetworkRowsProps<T extends { node: string }> {
   elsewhere?: readonly string[]
   onOpen: (node: string) => void
   /** What the list says of the node; `notPlaced` when the person's outline holds it nowhere. */
-  about?: (node: T, notPlaced: boolean) => string | undefined
-  /** The node's buttons, at the end of the same line. */
-  end?: (node: T) => ReactNode
+  note?: (node: T, notPlaced: boolean) => ReactNode
+  /** The button each node's line ends with, which is given its node. */
+  action?: EntryAction
 }
 
 const NONE: readonly string[] = []
 
-export function NetworkRows<T extends { node: string }>({ nodes, elsewhere = NONE, onOpen, about, end }: NetworkRowsProps<T>) {
+export function NetworkRows<T extends { node: string }>({ nodes, elsewhere = NONE, onOpen, note, action }: NetworkRowsProps<T>) {
   const { items } = useChildren(SHARED_BLOCK_ID, nodes.length > elsewhere.length, { whole: true })
   const named = useNodeEntries(elsewhere)
   const listed = useMemo(() => {
@@ -48,8 +48,9 @@ export function NetworkRows<T extends { node: string }>({ nodes, elsewhere = NON
           selfIndex={index}
           onHoist={onOpen}
           onNavigateAbsolute={onOpen}
-          about={about?.(node, entry.notPlaced === true)}
-          end={end?.(node)}
+          note={note?.(node, entry.notPlaced === true)}
+          action={action}
+          showBreadcrumb={false}
           draggable
         />
       ))}

@@ -4,7 +4,7 @@
 // when it has none yet.
 
 import { expect, test } from '@playwright/test'
-import { MONTH_NAMES, dateValueLabel, dayHeading, formatDayLabel, monthHeading, present } from '@aleph/shared'
+import { MONTH_NAMES, dayHeading, formatDayLabel, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchOn, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
 import { drawer } from '../test-support/org-headings.js'
@@ -27,6 +27,9 @@ ${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
 
 const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 const pad = (n: number) => String(n).padStart(2, '0')
+// A day of the pinned year reads without it. The year is left out by name:
+// `formatDayLabel` would judge it against this process's clock, not the app's.
+const dayName = (t: Date) => formatDayLabel(t.getDate(), present(MONTH_NAMES[t.getMonth()]), t.getFullYear(), 'never')
 
 test('a Date cell takes a date in words', async () => {
   const ws = await launch(SOURCE.replace(drawer(MEETING), drawer(MEETING, ':when: <2026-10-01 Thu>\n')))
@@ -42,7 +45,7 @@ test('a Date cell takes a date in words', async () => {
     await field.fill('amanhã 15h')
     const t = new Date(NOW)
     t.setDate(t.getDate() + 1)
-    const label = dateValueLabel({ start: { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate(), time: { h: 15, min: 0 } }, end: null })
+    const label = `${dayName(t)}, 15:00`
     await expect(page.locator('.date-value-picker-guess')).toHaveText(label)
     await field.press('Enter')
     await expect(page.locator('.calendar-date-picker')).toHaveCount(0)
@@ -65,7 +68,7 @@ test('@ offers a date in words first, and links its day', async () => {
     // The coming Friday, a week on when today is one.
     const t = new Date(NOW)
     t.setDate(t.getDate() + (((5 - t.getDay() + 7) % 7) || 7))
-    const label = formatDayLabel(t.getDate(), present(MONTH_NAMES[t.getMonth()]), t.getFullYear())
+    const label = dayName(t)
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText(label)
     await page.keyboard.press('Enter')
     await expect(page.locator('.pill-widget, .inline-link', { hasText: label }).first()).toBeVisible()

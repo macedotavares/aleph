@@ -30,6 +30,7 @@ import {
   type SharedSendState,
   type TagColorName,
 } from '@aleph/shared'
+import { initialOf } from '../lib/name-words.js'
 import { sharedWith } from '../lib/network-words.js'
 import { windowReplica, type SharedPeople, type SharedReplica } from '../services/shared-replica.js'
 import type { SharedCaret } from '../services/shared-row.js'
@@ -58,12 +59,6 @@ const MEMBER_COLOURS = TAG_COLOR_NAMES.filter((name) => name !== 'neutral')
 /** The colour of the member at `index` in the roster: the tag palette's hues, in its order. */
 function memberColour(index: number): TagColorName {
   return MEMBER_COLOURS[index % MEMBER_COLOURS.length] ?? 'purple'
-}
-
-/** What a disc the bullet's size holds of a name: its first letter, as a capital; "?" for a member whose card hasn't come. */
-function initialOf(name: string): string {
-  const first = Array.from(name.trim())[0]
-  return first === undefined ? '?' : first.toLocaleUpperCase()
 }
 
 /** A member's name while their card hasn't reached this window. */

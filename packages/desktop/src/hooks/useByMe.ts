@@ -12,6 +12,8 @@ import { usePublishedList } from './usePublishedList.js'
 export interface MyNode {
   node: string
   title: string
+  /** Who it is shared with, for one the relay holds. */
+  shared: SharedNodeDetails | null
   /** How its public copy stands, for one everyone can view. */
   open: PublishedEntry | null
 }
@@ -33,8 +35,8 @@ export function useByMe(shared: readonly SharedNodeDetails[]): ByMe {
     const mine = new Set(shared.map(({ node }) => node))
     const elsewhere = [...open.values()].filter((entry) => inNotes(entry) && !mine.has(entry.root))
     const nodes = [
-      ...shared.map(({ node, title }): MyNode => ({ node, title, open: open.get(node) ?? null })),
-      ...elsewhere.map((entry): MyNode => ({ node: entry.root, title: entry.title, open: entry })),
+      ...shared.map((details): MyNode => ({ node: details.node, title: details.title, shared: details, open: open.get(details.node) ?? null })),
+      ...elsewhere.map((entry): MyNode => ({ node: entry.root, title: entry.title, shared: null, open: entry })),
     ].sort((a, b) => a.title.localeCompare(b.title))
     return {
       nodes,

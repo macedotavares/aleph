@@ -19,9 +19,9 @@ export type PassphraseMode = 'unlock' | 'choose'
 const MIN_PASSPHRASE = 10
 
 /** A labelled field of an identity dialog. */
-function IdentityField({ label, children }: { label: string; children: ReactNode }) {
+function IdentityField({ label, takesInvitation = false, children }: { label: string; takesInvitation?: boolean | undefined; children: ReactNode }) {
   return (
-    <label className="identity-field">
+    <label className="identity-field" data-takes-invitation={takesInvitation ? '' : undefined}>
       <span className="identity-field-label">{label}</span>
       {children}
     </label>
@@ -29,9 +29,12 @@ function IdentityField({ label, children }: { label: string; children: ReactNode
 }
 
 /**
- * A labelled field for typed words (the sheet's, or a request's four): no
- * spelling check, no autofill. Enter sends, and inserts nothing: the words
- * are split on white space. With `lines`, it is the field's multi-line form.
+ * A labelled field for typed words, in the identity, Share, Join and claim
+ * dialogs: no spelling check, no autofill. Enter sends, and inserts nothing:
+ * the sheet's words and a request's are split on white space. With `lines`, it
+ * is the field's multi-line form. `takesInvitation` is the Join window's link
+ * field, where a pasted or dropped invitation link lands as text
+ * (`lib/invitation-paste.ts`).
  */
 export function WordsField({
   label,
@@ -40,6 +43,9 @@ export function WordsField({
   onEnter,
   autoFocus = true,
   lines,
+  placeholder,
+  disabled = false,
+  takesInvitation = false,
 }: {
   label: string
   value: string
@@ -47,9 +53,14 @@ export function WordsField({
   onEnter: () => void
   autoFocus?: boolean
   lines?: number
+  placeholder?: string | undefined
+  disabled?: boolean
+  takesInvitation?: boolean
 }) {
   const common = {
     autoFocus,
+    placeholder,
+    disabled,
     autoComplete: 'off',
     spellCheck: false,
     value,
@@ -60,7 +71,7 @@ export function WordsField({
     },
   }
   return (
-    <IdentityField label={label}>
+    <IdentityField label={label} takesInvitation={takesInvitation}>
       {lines === undefined ? (
         <TextInput
           {...common}
