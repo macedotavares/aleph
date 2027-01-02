@@ -1,4 +1,4 @@
-import { addressOf, DEFAULT_INSTANCE, type PublishedView, type ResignChoice } from '@aleph/shared'
+import { addressOf, DEFAULT_INSTANCE, type OperatorOrder, type PublishedView, type ResignChoice } from '@aleph/shared'
 import { openUrl } from '../lib/ipc.js'
 import * as ipc from '../lib/published-ipc.js'
 import { setDisplayName } from './identity-service.js'
@@ -12,7 +12,7 @@ import { setDisplayName } from './identity-service.js'
 // first answer publishing is off, so no publishing entry shows for a frame it
 // may not keep.
 
-let view: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], left: 0, progress: null }
+let view: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], left: 0, progress: null, operates: [] }
 const listeners = new Set<() => void>()
 
 function take(next: PublishedView): void {
@@ -97,6 +97,10 @@ export const publishedDataService = {
   state: refreshPublished,
   look: (address: string) => ipc.publishedLook(address),
   claim: (domain: string, handle: string) => thenRefresh(ipc.publishedClaim(domain, handle)),
+  /** Claims the instance at a typed address, which this person looks after from then on. */
+  claimInstance: (address: string, code: string) => thenRefresh(ipc.publishedOperatorClaim(address, code)),
+  /** One order to an instance this person looks after. */
+  order: (domain: string, order: OperatorOrder) => ipc.publishedOperatorOrder(domain, order),
   plan: (id: string) => ipc.publishedPlan(id),
   send: (id: string) => thenRefresh(ipc.publishedSend(id)),
   unpublishPlan: (id: string) => ipc.publishedUnpublishPlan(id),
