@@ -200,6 +200,22 @@ export function writeNodeState(dir: string, state: NodeState): void {
 }
 
 /** A node's files removed: a share that didn't complete leaves nothing behind. */
+/** What the release a node's link opens holds: the digest of its sealed bytes, and each block's own (`link-behind.ts`). */
+interface Released {
+  of: string
+  blocks: Record<string, string>
+}
+
+/** The release this computer last made or read of the node, or null when its folder holds none that reads. */
+export function readReleased(dir: string): Released | null {
+  const json = readJson(join(dir, 'released.json'))
+  return isObject(json) && typeof json.of === 'string' && isObject(json.blocks) ? { of: json.of, blocks: json.blocks as Record<string, string> } : null
+}
+
+export function writeReleased(dir: string, released: Released): void {
+  writeStaged(dir, 'released.json', `${JSON.stringify(released)}\n`)
+}
+
 export function removeNodeFiles(dir: string): void {
   rmSync(dir, { recursive: true, force: true })
 }

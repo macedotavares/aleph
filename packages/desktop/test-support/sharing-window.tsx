@@ -210,6 +210,10 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
         fake.nodes = [{ ...held, members: held.members.map((member) => (member.person === action.person ? { ...member, role: action.role } : member)) }]
         fake.emit()
       }
+      if (action.do === 'release') {
+        fake.nodes = [{ ...held, linkBehind: { fresh: 0, changed: 0, gone: 0 } }]
+        fake.emit()
+      }
       if (action.do === 'copy-link') return Promise.resolve({ ok: true, node: held.node, link: PRIVATE_LINK })
       if (action.do === 'link') {
         const { link: _before, ...rest } = held

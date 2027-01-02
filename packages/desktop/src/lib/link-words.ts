@@ -2,8 +2,9 @@
 // through the UX copy guide (docs/voice-and-words.md): who it lets in, what a press does, who came by it, a new link in
 // its place, and what it waits for.
 
-import type { LinkSetting, LinkWait } from '@aleph/shared'
+import type { LinkBehind, LinkSetting, LinkWait } from '@aleph/shared'
 import { cutName, namesInWords } from './name-words.js'
+import { changesInWords } from './published-words.js'
 
 type Opened = Exclude<LinkSetting, 'people'>
 
@@ -12,6 +13,9 @@ export const LINK_CHOICE: Record<Opened, string> = {
   'link-view': 'Anyone with the link can view',
   'link-edit': 'Anyone with the link can edit',
 }
+
+/** The mark on a node its link opens, while its readers don't have the latest. */
+export const LINK_MARK = { changed: `${LINK_CHOICE['link-view']}. Readers don’t have your latest changes yet. Press to see and release them.` }
 
 /** What the link gives, while it is open. */
 export const LINK_GIVES: Record<Opened, string> = {
@@ -34,6 +38,15 @@ export const linkCloses = (button: string): string => `Press ${button} and the l
 
 /** People named to view, who can edit for as long as anyone with the link can. */
 export const raisedLine = (names: readonly string[]): string => `While anyone with the link can edit, ${namesInWords(names)} can edit too.`
+
+/** What a release would change for whoever reads by the link. */
+export const LINK_RELEASE = {
+  behind: ({ fresh, changed, gone }: LinkBehind): string =>
+    `Since your last release, ${changesInWords({ fresh, changed, gone }, ['readers stop seeing it', 'readers stop seeing them'])}.`,
+  /** While this computer hasn't read what the last release held. */
+  unknown: 'Aleph can’t tell yet whether readers have your latest version.',
+  sending: 'Releasing changes…',
+}
 
 /** Who came by the link, once it stops letting them edit: each has a switch that keeps them. */
 export const CAME = {

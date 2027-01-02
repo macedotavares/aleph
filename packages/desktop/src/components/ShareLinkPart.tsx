@@ -5,6 +5,7 @@
 //   opening    what the link will let people do, Copy link, and who may still have a link from before
 //   closing    that it stops opening the node, and a switch for each person who came by it
 //   open       what it gives, Copy link, Open in browser and Reset link
+//   behind     what the link's readers don't have yet, or that they have the latest, with Release changes
 //   new link   that the one sent stops working, with a way back
 //   waiting    the relay or the instance that hasn't heard yet, or why the instance holds no version to read
 //
@@ -12,8 +13,8 @@
 
 import type { ShareEveryone } from '../hooks/useShareEveryone.js'
 import { isByLink, type ShareLink } from '../hooks/useShareLink.js'
-import { CAME, LINK_GIVES, RESET, linkCloses, linkOpens, raisedLine, waitsLine } from '../lib/link-words.js'
-import { BUTTONS } from '../lib/published-words.js'
+import { CAME, LINK_GIVES, LINK_RELEASE, RESET, linkCloses, linkOpens, raisedLine, waitsLine } from '../lib/link-words.js'
+import { BUTTONS, EVERYONE } from '../lib/published-words.js'
 import { Button } from './buttons/Button.js'
 import { Switch } from './buttons/Switch.js'
 
@@ -47,6 +48,62 @@ const Line = ({ children }: { children: string | null }) =>
     </p>
   )
 
+/** What those who read by the link have, and the press that gives them the rest. */
+function Readers({ everyone, disabled }: { everyone: ShareEveryone; disabled: boolean }) {
+  const { behind, waits } = everyone.link
+  if (everyone.busy)
+    return (
+      <p className="share-line" role="status">
+        {LINK_RELEASE.sending}
+      </p>
+    )
+  const latest = behind !== null && behind.fresh + behind.changed + behind.gone === 0
+  const offered = waits === 'too-long' || (waits === null && behind !== null && !latest)
+  return (
+    <>
+      {waits === null && behind === null && <Line>{LINK_RELEASE.unknown}</Line>}
+      {behind !== null && <Line>{latest ? EVERYONE.inStep : LINK_RELEASE.behind(behind)}</Line>}
+      {offered && (
+        <div className="share-release">
+          <Button disabled={disabled} onClick={everyone.releaseToLink}>
+            {BUTTONS.release}
+          </Button>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** The ways to copy the link, open it and put a new one in its place. */
+function LinkPresses({ everyone, disabled, copy, open }: { everyone: ShareEveryone; disabled: boolean; copy: () => void; open: () => void }) {
+  const { link, pending } = everyone
+  return (
+    <div className="publish-links">
+      {!link.reset && (
+        <Button variant="text" disabled={disabled} onClick={copy}>
+          {BUTTONS.copyLink}
+        </Button>
+      )}
+      {!pending && (
+        <Button variant="text" disabled={disabled} onClick={open}>
+          {BUTTONS.openInBrowser}
+        </Button>
+      )}
+      {(link.held !== 'people' || link.left.length > 0) && (
+        <Button
+          variant="text"
+          disabled={disabled}
+          onClick={() => {
+            link.setReset(!link.reset)
+          }}
+        >
+          {link.reset ? RESET.undo : RESET.button}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** `button` is the word on the window's button, and `copy` and `open` are the presses that read the link. */
 export function ShareLinkPart({
   everyone,
@@ -63,7 +120,7 @@ export function ShareLinkPart({
 }) {
   const { to, link, pending } = everyone
   const held = disabled || everyone.busy
-  const waits = link.waits === null || pending ? null : waitsLine(link.waits, link.held !== 'people')
+  const waits = link.waits === null || pending || everyone.busy ? null : waitsLine(link.waits, link.held !== 'people')
   if (!isByLink(to))
     return (
       <>
@@ -80,29 +137,8 @@ export function ShareLinkPart({
       {to === 'link-view' && link.held === 'link-edit' && <Came link={link} disabled={held} />}
       <Line>{waits}</Line>
       <Line>{link.reset ? RESET.press(button) : link.left.length > 0 ? RESET.left(link.left) : null}</Line>
-      <div className="publish-links">
-        {!link.reset && (
-          <Button variant="text" disabled={held} onClick={copy}>
-            {BUTTONS.copyLink}
-          </Button>
-        )}
-        {!pending && (
-          <Button variant="text" disabled={held} onClick={open}>
-            {BUTTONS.openInBrowser}
-          </Button>
-        )}
-        {(link.held !== 'people' || link.left.length > 0) && (
-          <Button
-            variant="text"
-            disabled={held}
-            onClick={() => {
-              link.setReset(!link.reset)
-            }}
-          >
-            {link.reset ? RESET.undo : RESET.button}
-          </Button>
-        )}
-      </div>
+      <LinkPresses everyone={everyone} disabled={held} copy={copy} open={open} />
+      {to === 'link-view' && !pending && <Readers everyone={everyone} disabled={held} />}
     </>
   )
 }

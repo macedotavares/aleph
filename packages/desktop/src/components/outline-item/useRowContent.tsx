@@ -627,7 +627,7 @@ export function useRowContent(
   // The fields its list shows (`:SHOW:`), at the row's end: in its tags' group, so the two wrap together and stay pushed
   // right. A card's stand one a line under its text (docs/plans/page-layouts.md).
   const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} stacked={fromShape.listDress === 'card'} /> : null
-  const { publishedFact, publishedMark, publicNode } = useRowPublished(item, liveBlock, decoration.published)
+  const { publishedFact, publishedMark, publicNode } = useRowPublished(item, liveBlock, decoration)
   // The name is kept in the editor, unsaved, so the user can change it; this says why it did not stick.
   const nameTakenChip =
     nameTaken !== null ? (

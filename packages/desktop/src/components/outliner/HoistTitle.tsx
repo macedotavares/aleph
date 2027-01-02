@@ -56,6 +56,7 @@ import { useTitleRowMenu } from '../../hooks/useTitleRowMenu.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { TitleSettingsRows, TitleTagSettingsRows } from './TitleSettingsRows.js'
 import { useRowBuilt } from '../outline-item/useRowBuilt.js'
+import { LinkMark } from '../outline-item/LinkMark.js'
 import { PublishedMark, usePublishedPresence } from '../outline-item/PublishedMark.js'
 import { useRowFormula } from '../outline-item/useRowFormula.js'
 import type { OnHoist } from './types.js'
@@ -478,6 +479,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           />
         )}
         {mark !== null && <PublishedMark blockId={blockId} {...mark} />}
+        {mark === null && decoration.published && decoration.shared?.root === true && <LinkMark blockId={blockId} />}
       </BlockTitleText>
       {chips.image !== null && (
         <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} from={chips.image.from} onClose={chips.closeImage} />

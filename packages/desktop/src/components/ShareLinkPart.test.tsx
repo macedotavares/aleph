@@ -240,3 +240,60 @@ describe('an open link', () => {
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
   })
 })
+
+describe('releasing changes to those who read by the link', () => {
+  const viewed = (over: Parameters<typeof node>[0] = {}) => node({ link: 'link-view', members: [ANA], ...over })
+
+  it('says what changed since the last release, and that they have it once it is released', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [viewed({ linkBehind: { changed: 2, fresh: 1, gone: 1 } })]
+    await show(shareTrip)
+    expect(text()).toContain('Since your last release, 2 nodes changed, 1 is new and 1 is no longer under it, so readers stop seeing it.')
+    await press('Release changes')
+    expect(asked(fake)).toEqual([{ do: 'release', node: NODE }])
+    expect(text()).toContain('Readers have your latest version.')
+    expect(screen.queryByRole('button', { name: 'Release changes' })).toBeNull()
+  })
+
+  it('holds the window while the release goes out', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [viewed({ linkBehind: { changed: 1, fresh: 0, gone: 0 } })]
+    await show(shareTrip)
+    fireEvent.click(button('Release changes'))
+    expect(screen.getByRole('status').textContent).toBe('Releasing changes…')
+    expect(who().disabled).toBe(true)
+    await settle()
+    expect(who().disabled).toBe(false)
+  })
+
+  it('offers no release while this computer can’t tell what they have', async () => {
+    fakeSharing().nodes = [viewed()]
+    await show(shareTrip)
+    expect(text()).toContain('Aleph can’t tell yet whether readers have your latest version.')
+    expect(screen.queryByRole('button', { name: 'Release changes' })).toBeNull()
+  })
+
+  it('says that a version is too long, and offers the release again for a shorter one', async () => {
+    fakeSharing().nodes = [viewed({ linkWaits: 'too-long' })]
+    await show(shareTrip)
+    expect(text()).toContain('This version is too long for your instance to keep, so readers don’t have it. Make the node shorter, then release it again.')
+    expect(button('Release changes')).toBeTruthy()
+  })
+
+  it('says why a release didn’t go out, with what they don’t have as it was', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [viewed({ linkBehind: { changed: 1, fresh: 0, gone: 0 } })]
+    fake.refuse = 'own-instance-away'
+    await show(shareTrip)
+    await press('Release changes')
+    expect(text()).toContain('Aleph can’t reach your instance, so nothing changed.')
+    expect(text()).toContain('Since your last release, 1 node changed.')
+  })
+
+  it('offers nothing to release for a link that lets people edit', async () => {
+    fakeSharing().nodes = [open()]
+    await show(shareTrip)
+    expect(text()).not.toContain('latest version')
+    expect(screen.queryByRole('button', { name: 'Release changes' })).toBeNull()
+  })
+})

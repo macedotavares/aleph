@@ -380,6 +380,12 @@ export function settleSharing(): void {
   })
 }
 
+/** Which of this person's nodes are public moved, or an instance was read again: what a release to a link holds may read otherwise. */
+export function publicNotesMoved(): void {
+  settleSharing()
+  running?.publicMoved()
+}
+
 /**
  * Stops the service: the rows that wait are written into the index, every
  * document is saved and every line closes. Call it before the workspace

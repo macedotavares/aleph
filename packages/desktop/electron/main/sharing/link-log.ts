@@ -20,6 +20,8 @@ export interface Comparing {
   /** The signature of the answer the instance was last found to stand at, on the line that stands. */
   settled: string | null
   cancel: (() => void) | null
+  /** The last look ended at an instance, or a workspace, that can't be reached now. */
+  away: boolean
   /** The owner asked for a new release, which the next look makes. */
   wanted: boolean
   /** The audience no release could be made for, which is tried again on the next line: another try now would end the same. */

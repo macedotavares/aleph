@@ -47,6 +47,7 @@ import { inLine } from '../services/write-line.js'
 import type { PublishClient } from './client.js'
 import type { DeviceKeyHolder } from './device-key.js'
 import { compare } from './diff.js'
+import { namedIn } from './named-in.js'
 import { nodeName } from './node-name.js'
 import { readNode, type NodeKnown } from './plan.js'
 import { refreshReceipts, type Sender } from './send.js'
@@ -146,16 +147,6 @@ function leftOf(mark: { domain: string | null; trashed: boolean } | null): LeftS
   if (mark === null) return 'gone'
   if (mark.trashed) return 'in-trash'
   return mark.domain === null ? 'unmarked' : null
-}
-
-/** The ids a change set names that the look-up reads (4.6): its blocks, lists, places, tags, fields and formulas. */
-function* namedIn(set: ChangeSet): Generator<string, void, void> {
-  yield* set.blocks
-  for (const list of set.lists) if (list !== null) yield list
-  yield* set.places
-  yield* set.tags
-  yield* set.fields
-  if (set.formulas !== undefined) yield* set.formulas
 }
 
 /** A failure of the instance's client, told as publishing's: a `not-found` once the person has an account means the account is gone. */

@@ -32,7 +32,7 @@ import { identityActor, identityService, startIdentity, stopIdentity } from './i
 import { addDomain, readDomains } from './published/account.js'
 import { defaultInstance } from './published/config.js'
 import { learnInstance, publicNodes, startPublished, stopPublished } from './published-ipc.js'
-import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
+import { publicNotesMoved, settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
 import { identityWindowArgs } from './identity/gate.js'
 import { systemSignals } from './system-signals.js'
 import { sharingOn } from './sharing/gate.js'
@@ -603,7 +603,7 @@ function bootstrap(): void {
     env: process.env,
     fetch: netFetch,
     // A handle claimed: others can share with it from now on, which the relay tells this computer of.
-    changed: settleSharing,
+    changed: publicNotesMoved,
     getCtx: () => current.getCtx(),
     identity: identityService(),
     windows: () => BrowserWindow.getAllWindows(),

@@ -6,7 +6,7 @@
 // The link is a secret: it is asked for at the press that copies or opens it, and held nowhere in a window.
 
 import { useState } from 'react'
-import type { LinkSetting, LinkWait, NetworkAction, NetworkAnswer, NodeAudience, NodeMember, SharedNodeDetails } from '@aleph/shared'
+import type { LinkBehind, LinkSetting, LinkWait, NetworkAction, NetworkAnswer, NodeAudience, NodeMember, SharedNodeDetails } from '@aleph/shared'
 import { fullHandle, networkFailure } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { NO_NAME } from '../lib/sharing-words.js'
@@ -39,10 +39,15 @@ export interface ShareLink {
   reset: boolean
   setReset: (reset: boolean) => void
   waits: LinkWait | null
+  /** What whoever reads by the link doesn't have yet, all zero where they have the latest; null while it isn't known. */
+  behind: LinkBehind | null
 }
 
 /** The link as the window shows it, and the call that makes `to` hold for it. */
-export function useShareLink(nodeId: string, node: SharedNodeDetails | null): ShareLink & { commit: (to: LinkSetting) => Promise<NetworkAnswer> } {
+export function useShareLink(
+  nodeId: string,
+  node: SharedNodeDetails | null,
+): ShareLink & { commit: (to: LinkSetting) => Promise<NetworkAnswer>; release: () => Promise<NetworkAnswer> } {
   /** Those who came by the link and go with it: everyone else of them stays, as the people above them in the window do. */
   const [going, setGoing] = useState<ReadonlySet<string>>(new Set())
   const [reset, setReset] = useState(false)
@@ -61,6 +66,8 @@ export function useShareLink(nodeId: string, node: SharedNodeDetails | null): Sh
     reset,
     setReset,
     waits: node?.linkWaits ?? null,
+    behind: node?.linkBehind ?? null,
+    release: () => asked({ do: 'release', node: nodeId }),
     commit: async (to) => {
       const keep = came.filter(({ stays }) => stays || to === 'link-edit').map(({ person }) => person)
       const answer = await asked({ do: 'link', node: nodeId, to, keep, ...(reset ? { reset: true as const } : {}) })

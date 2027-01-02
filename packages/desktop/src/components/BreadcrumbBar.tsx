@@ -17,7 +17,7 @@ import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { useShownText } from '../hooks/useShownText.js'
 import { calendarLevelAt } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
-import { useBehindAbove } from '../hooks/useBehindAbove.js'
+import { useOpenAbove } from '../hooks/useOpenAbove.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
 import { MarkOnPath } from './outline-item/PublishedMark.js'
 
@@ -176,8 +176,8 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
         : crumb(r.blockId, hoistStack.length + 1 + i, r.rowKey, () => { scrollToRow(wrapRef.current, r.rowKey) }, false),
     ),
   ]
-  const behind = useBehindAbove(hoistedBlockId)
-  const shown = crumbs.length > 0 || trailing != null || behind !== null
+  const open = useOpenAbove(hoistedBlockId)
+  const shown = crumbs.length > 0 || trailing != null || open !== null
 
   return (
     // With no path, the trail takes no room in the page until it holds
@@ -186,14 +186,14 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
       ref={wrapRef}
       className={
         trailing != null ? 'sticky-trail sticky-trail--controls'
-          : visible.length > 0 || behind !== null ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'
+          : visible.length > 0 || open !== null ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'
       }
       data-stuck={stuck && shown ? 'true' : undefined}
     >
       {crumbs.length > 0 && (
-        <CrumbPath end={behind === null ? null : <MarkOnPath {...behind} />}>{crumbs}</CrumbPath>
+        <CrumbPath end={open === null ? null : <MarkOnPath {...open} />}>{crumbs}</CrumbPath>
       )}
-      {crumbs.length === 0 && behind !== null && <MarkOnPath {...behind} />}
+      {crumbs.length === 0 && open !== null && <MarkOnPath {...open} />}
       {trailing != null && <div className="sticky-trail-trailing">{trailing}</div>}
     </div>
   )

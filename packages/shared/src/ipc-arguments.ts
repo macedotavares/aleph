@@ -168,6 +168,8 @@ function linkAction({ node, to, keep, reset }: Record<string, unknown>): string 
   return sharedNodeId(node) ?? (people ? null : 'Those who stay are named by their keys') ?? linkReset(reset)
 }
 
+/** What names a shared node and nothing else. */
+const OF_A_NODE: ReadonlySet<unknown> = new Set(['copy-link', 'release', 'told', 'release-stop', 'take-back-stop'])
 const ENDING: ReadonlySet<unknown> = new Set(['remove', 'leave', 'stop'])
 
 /** What ends a node's sharing: someone taken out, this person leaving, or the owner's stop, with or without the Trash. */
@@ -204,12 +206,8 @@ function networkAction(value: unknown): string | null {
       return null
     case 'link':
       return linkAction(action)
-    case 'copy-link':
-    case 'told':
-    case 'release-stop':
-    case 'take-back-stop':
-      return sharedNodeId(action['node'])
     default:
+      if (OF_A_NODE.has(action['do'])) return sharedNodeId(action['node'])
       return ENDING.has(action['do']) ? endingAction(action) : 'That is nothing the network does'
   }
 }

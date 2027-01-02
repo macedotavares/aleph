@@ -29,6 +29,7 @@ import {
   type Linked,
   type Step,
 } from './link-log.js'
+import { carryReleased, digestsOf, madeRelease, releasing } from './link-behind.js'
 import { say } from './owner-word.js'
 import type { LiveNode } from './node.js'
 
@@ -36,6 +37,8 @@ import type { LiveNode } from './node.js'
 interface Packed {
   packed: Uint8Array
   number: number
+  /** What it holds: each block by its digest, or the sealed release it is carried over from. */
+  holds: ReadonlyMap<string, string> | string
 }
 
 /** The reasons a node gives no release that a later try would meet again. */
@@ -46,6 +49,7 @@ const releaseKeyOf = (node: LiveNode, seed: Uint8Array, number: number): Uint8Ar
 
 /** A new release of the node as it stands, `away` where it can't be read now, or null where it can't be released. */
 async function newRelease(node: LiveNode, deps: LinkDeps, number: number): Promise<Packed | 'away' | null> {
+  releasing(node, deps)
   const read = (await deps.publicNodes?.release(node.id)) ?? { ok: false as const, reason: 'off' as const }
   if (!read.ok) {
     node.host.note('link', read.reason)
@@ -55,7 +59,7 @@ async function newRelease(node: LiveNode, deps: LinkDeps, number: number): Promi
   await eachInUnits(read.value, (block) => texts.push(canonicalJson(block)))
   const [first] = read.value
   if (first === undefined) return null
-  return { packed: await packLinkRelease({ number, released_at: first.published_at }, texts), number }
+  return { packed: await packLinkRelease({ number, released_at: first.published_at }, texts), number, holds: await digestsOf(read.value) }
 }
 
 /** The release `there` opens, as the instance serves it, to be sealed again. Null where it can't be read. */
@@ -64,7 +68,7 @@ async function lastRelease(node: LiveNode, deps: LinkDeps, there: LinkAnswer): P
   const sealed = await releaseThere(node, deps)
   if (sealed === null || sealed === 'away') return sealed
   const packed = unsealLinkRelease(there, sealed, releaseKeyOf(node, node.keys.node, there.link.number))
-  return typeof packed === 'string' ? null : { packed, number: there.release }
+  return typeof packed === 'string' ? null : { packed, number: there.release, holds: there.digest }
 }
 
 /** A look at a link that views: the audience and the answer the log held as it began, and the answer at the instance. */
@@ -97,10 +101,13 @@ async function offer(node: LiveNode, deps: LinkDeps, { roster, held }: Look, of:
   if (kept.is !== 'held') {
     of.refused = roster.audience.digest
     of.why = kept.is === 'refused' ? kept.why : 'refused'
+    of.wanted = false
     return 'settled'
   }
   of.why = null
   of.wanted = false
+  if (typeof release.holds === 'string') carryReleased(node, release.holds, sealed.digest)
+  else madeRelease(node, sealed.digest, release.holds)
   return hear(node, roster, of, answer)
 }
 
@@ -137,6 +144,7 @@ async function keepHeld(node: LiveNode, deps: LinkDeps, of: Comparing, held: Lin
     return step === 'changed' ? null : step
   }
   of.settled = held.sig
+  of.why = null
   return 'settled'
 }
 
@@ -151,6 +159,7 @@ async function release(node: LiveNode, deps: LinkDeps, look: Look, of: Comparing
   if (next !== null) return offer(node, deps, look, of, next)
   of.refused = roster.audience.digest
   of.why = 'refused'
+  of.wanted = false
   return 'settled'
 }
 

@@ -68,6 +68,8 @@ export interface NetworkHost {
   link: (node: LiveNode, choice: LinkChoice) => Promise<NetworkAnswer>
   /** Resolves once both servers have what the owner last said of the link. */
   linkSettled: (node: LiveNode) => Promise<void>
+  /** Releases a node's changes to whoever reads it by its link (`link-open.ts`). */
+  release: (node: LiveNode) => Promise<NetworkAnswer>
   changed: () => void
 }
 
@@ -134,6 +136,7 @@ export class Network {
     if (action.do === 'share') return this.share(action)
     if (action.do === 'role') return this.setRole(action)
     if (action.do === 'link') return this.setLink(action)
+    if (action.do === 'release') return this.release(action.node)
     if (action.do === 'copy-link') return this.copyLink(action.node)
     if (action.do === 'remove' && action.reset === true) return this.removeAndReset(action)
     if (isEnding(action)) return this.end(action)
@@ -174,6 +177,14 @@ export class Network {
     }
     const node = this.host.nodes().get(id)
     return node === undefined ? refused('failed') : this.host.link(node, { to, keep, reset: reset === true })
+  }
+
+  /** The owner gives whoever reads by the link the node as it is now, which both servers are needed for. */
+  private async release(id: string): Promise<NetworkAnswer> {
+    const node = this.host.nodes().get(id)
+    if (node === undefined) return refused('not-shared')
+    const why = await this.host.cantLink(node)
+    return why === null ? this.host.release(node) : refused(why)
   }
 
   private async copyLink(id: string): Promise<NetworkAnswer> {

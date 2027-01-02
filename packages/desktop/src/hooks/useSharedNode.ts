@@ -141,6 +141,20 @@ export function othersOf(view: SharedNodeView): SharedMember[] {
   return view.members.filter((member) => !member.you)
 }
 
+/** What anyone with the link of node `id` may do and whether its readers are behind, where the node is this person's own; undefined for any other node, and while its link opens it to nobody. */
+export function useOwnLink(id: string): { link: NonNullable<SharedNodeDetails['link']>; behind: boolean } | undefined {
+  const store = windowSharedNodes()
+  useSyncExternalStore(store.subscribe, store.changes)
+  const node = store.detailsOf(id)
+  return node?.link === undefined || node.owner !== node.you ? undefined : { link: node.link, behind: readersBehind(node) }
+}
+
+/** Whether whoever reads the node by its link doesn't have the latest: false too where that isn't known, or the link opens no release. */
+function readersBehind({ link, linkBehind }: SharedNodeDetails): boolean {
+  const { fresh, changed, gone } = linkBehind ?? { fresh: 0, changed: 0, gone: 0 }
+  return link === 'link-view' && fresh + changed + gone > 0
+}
+
 /** What a row's marks read of the window's copy of its node. */
 export interface SharedRowReads {
   /** The other members' carets in the row, as shared offsets; none while the copy isn't open. */

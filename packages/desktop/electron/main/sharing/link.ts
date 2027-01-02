@@ -19,6 +19,7 @@ import { linkKeysOf, linkSecretOf, openLinkBox, sealForLink, type LinkOpensInput
 import type { LinkAnswer, LinkWait } from '@aleph/shared'
 import { keepThere, opensByAnother, type LinkDeps } from './link-instance.js'
 import { answerIn, answerWaits, linked, passedBy, sayAnswer, type Comparing, type Linked, type Step } from './link-log.js'
+import { followBehind } from './link-behind.js'
 import { viewStep } from './link-release.js'
 import type { LiveNode } from './node.js'
 
@@ -121,7 +122,8 @@ async function compare(node: LiveNode, deps: LinkDeps, of: Comparing): Promise<v
   for (let steps = 0; steps < MOST_STEPS; steps++) {
     of.again = false
     const now = await step(node, deps, of)
-    if (now === 'away') break
+    of.away = now === 'away'
+    if (of.away) break
     // `again` is set by a call made while the step ran, which the compiler can't see from here.
     if (now !== 'changed' && !(of as { again: boolean }).again) return
   }
@@ -129,7 +131,7 @@ async function compare(node: LiveNode, deps: LinkDeps, of: Comparing): Promise<v
 }
 
 function comparingOf(node: LiveNode): Comparing {
-  const of = comparing.get(node) ?? { running: false, again: false, settled: null, cancel: null, wanted: false, refused: null, why: null, over: 0 }
+  const of = comparing.get(node) ?? { running: false, again: false, settled: null, cancel: null, away: false, wanted: false, refused: null, why: null, over: 0 }
   comparing.set(node, of)
   return of
 }
@@ -151,6 +153,7 @@ export async function settleLink(node: LiveNode, deps: LinkDeps): Promise<void> 
     of.running = false
     // The Share window says what the link waits for.
     if (!node.closed) node.host.emit({ kind: 'changed' })
+    followBehind(node, deps)
   }
 }
 
@@ -158,6 +161,19 @@ export async function settleLink(node: LiveNode, deps: LinkDeps): Promise<void> 
 export function releaseAgain(node: LiveNode, deps: LinkDeps): Promise<void> {
   comparingOf(node).wanted = true
   return settleLink(node, deps)
+}
+
+/** Where the release the owner asked for stands: still being made, made or refused (`linkStands` says which), or asked of an instance that is away. */
+export function releaseStands(node: LiveNode): 'making' | 'done' | 'away' {
+  const of = comparing.get(node)
+  if (of?.wanted !== true) return of?.running === true ? 'making' : 'done'
+  return of.away && !of.running ? 'away' : 'making'
+}
+
+/** The owner is told that their release didn't go out, so no later look makes it unasked. */
+export function forgetRelease(node: LiveNode): void {
+  const of = comparing.get(node)
+  if (of !== undefined) of.wanted = false
 }
 
 /** The line came up: what the instance was found to hold is asked again, since it may have been put back to an older copy. */

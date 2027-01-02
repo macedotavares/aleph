@@ -1,6 +1,7 @@
 // What the sharing service is handed by whoever starts it (`../sharing-ipc.ts`, and a test's harness): the open
 // workspace, this computer as it signs, the relay new nodes go through, and how the windows are told.
 
+import type { ChangeSet } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
@@ -32,8 +33,8 @@ export interface SharingDeps {
   asNoWindow: <T>(fn: () => T) => T
   /** Tells the windows the index changed. */
   announce: () => void
-  /** `onChangeSet`, handed in as `asNoWindow` is: hears each change of the index's rows, and answers the way to stop. Absent in a test that needs none. */
-  onChange?: (heard: () => void) => () => void
+  /** `onChangeSet`, handed in as `asNoWindow` is: hears each change of the index's rows, null for all of them, and answers the way to stop. Absent in a test that needs none. */
+  onChange?: (heard: (set: ChangeSet | null) => void) => () => void
   /** Sends an event to the windows. */
   emit: (event: SharingEvent) => void
   /** The jobs process's host, which builds the document of a node of many rows (`share.ts`); absent, every node is built here. */

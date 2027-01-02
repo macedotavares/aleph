@@ -650,6 +650,13 @@ export type LinkSetting = Exclude<NodeAudience, 'everyone'>
  */
 export type LinkWait = 'relay' | 'instance' | 'too-long' | 'refused'
 
+/** What whoever reads a node by its link doesn't have yet: the nodes new, changed and gone since its owner last released it. All zero where they have the latest. */
+export interface LinkBehind {
+  fresh: number
+  changed: number
+  gone: number
+}
+
 /** Whether the relay new nodes go through answers, and the side that is behind where the two share no version of their messages. */
 export interface RelayReach {
   online: boolean
@@ -691,6 +698,8 @@ export interface SharedNodeDetails {
   linkWaits?: LinkWait
   /** Who was in the node since its link was made and isn't now, with what they are called: they may have kept the link. On the owner's computers alone. */
   linkLeft?: Array<Omit<NodeMember, 'role'>>
+  /** What the link's readers don't have yet, where the link lets people view. On the owner's computers alone, and absent until one of them has read it. */
+  linkBehind?: LinkBehind
   /** The person using this Aleph. */
   you: PublicKeyHex
   /**

@@ -65,6 +65,8 @@ export type NetworkAction =
    * the one before opens nothing.
    */
   | { do: 'link'; node: string; to: LinkSetting; keep: PublicKeyHex[]; reset?: true }
+  /** Gives whoever reads `node` by its link the node as it is now, for its owner. */
+  | { do: 'release'; node: string }
   /** The link of `node`, for its owner: it is in the answer and nowhere else. */
   | { do: 'copy-link'; node: string }
   /** Leaves `node`, for a member who isn't its owner. They keep a copy of their own where they placed it or wrote in it. */

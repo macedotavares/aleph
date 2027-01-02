@@ -16,7 +16,17 @@
 // public or is about to be, since reading it walks the whole node.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { LinkWait, NetworkFailure, NodeAudience, PublishedView, PublishingResult, PublishPlan, SharedNodeDetails, UnpublishPlan } from '@aleph/shared'
+import type {
+  LinkWait,
+  NetworkAnswer,
+  NetworkFailure,
+  NodeAudience,
+  PublishedView,
+  PublishingResult,
+  PublishPlan,
+  SharedNodeDetails,
+  UnpublishPlan,
+} from '@aleph/shared'
 import { networkFailure } from '../lib/network-words.js'
 import { PARTIAL_LINE, failureLine } from '../lib/published-words.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -56,6 +66,8 @@ export interface ShareEveryone {
   /** Makes the choice hold; answers whether it does. */
   commit: () => Promise<boolean>
   release: (quiet: boolean) => void
+  /** Gives whoever reads by the link the node as it is now. */
+  releaseToLink: () => void
   stop: () => void
   /** Why the last call didn't go through. */
   failure: string | null
@@ -171,7 +183,7 @@ export function useShareEveryone(
 ): ShareEveryone & { ready: boolean } {
   const view = usePublishedView()
   const [isPublic, setPublic] = useHeld(nodeId)
-  const { commit: commitLink, ...link } = useShareLink(nodeId, node)
+  const { commit: commitLink, release: releaseLink, ...link } = useShareLink(nodeId, node)
   const [chosen, setChosen] = useState<NodeAudience | null>(null)
   const [busy, setBusy] = useState(false)
   const { alive, failure, setFailure, refuse, refuseLink } = useRefusals(onNeedsHandle)
@@ -193,11 +205,11 @@ export function useShareEveryone(
     return done.ok
   }
 
-  /** Makes `setting` hold for the link, which shares a node that isn't shared yet; answers whether it does. */
-  const runLink = async (setting: Exclude<NodeAudience, 'everyone'>): Promise<boolean> => {
+  /** Runs one call for the link, with the window held meanwhile; answers whether it went through. */
+  const runLink = async (call: () => Promise<NetworkAnswer>): Promise<boolean> => {
     setBusy(true)
     setFailure(null)
-    const answer = await commitLink(setting)
+    const answer = await call()
     if (!alive.current) return answer.ok
     setBusy(false)
     if (!answer.ok) refuseLink(answer.reason)
@@ -210,7 +222,7 @@ export function useShareEveryone(
       if (went && alive.current) setPublic(false)
       return went
     },
-    link: runLink,
+    link: (setting) => runLink(() => commitLink(setting)),
     send: () => run(() => publishedCalls.send(nodeId)),
   }
 
@@ -253,6 +265,7 @@ export function useShareEveryone(
     release: (quiet) => {
       void run(() => publishedCalls.send(nodeId, quiet)).then(() => readPlan())
     },
+    releaseToLink: () => void runLink(releaseLink),
     stop: () => void publishedCalls.cancel(),
     failure,
     view,

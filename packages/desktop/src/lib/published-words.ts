@@ -108,6 +108,17 @@ export const takenDownLines = ({ domain, at, reason }: TakenDown): string[] => [
   'You can’t release it again until they let it back. Your notes stay as they are.',
 ]
 
+/** "3 nodes changed, 1 is new and 2 are no longer under it, so they stop being public": a count of zero left out. `goes` says what becomes of one that is gone, and of several. */
+export function changesInWords({ changed, fresh, gone }: { changed: number; fresh: number; gone: number }, goes: readonly [string, string]): string {
+  const parts: string[] = []
+  // The first count named carries the noun.
+  const named = (n: number): string => (parts.length === 0 ? nodes(n) : digits(n))
+  if (changed > 0) parts.push(`${named(changed)} changed`)
+  if (fresh > 0) parts.push(`${named(fresh)} ${fresh === 1 ? 'is' : 'are'} new`)
+  if (gone > 0) parts.push(`${named(gone)} ${gone === 1 ? `is no longer under it, so ${goes[0]}` : `are no longer under it, so ${goes[1]}`}`)
+  return parts.length === 0 ? '' : inWords(parts)
+}
+
 export const EVERYONE = {
   heading: 'Everyone else',
   /** Where nobody can be named in the node, a day of the Calendar. */
@@ -162,15 +173,8 @@ export const EVERYONE = {
   quietly: 'Release quietly and the people who follow you won’t be told.',
   /** What releasing the changes would do, a count of zero left out. Null with all three at zero. `changed` leaves out the rows that `opened` and `closed` tell of. */
   changes: ({ changed, fresh, gone }: { changed: number; fresh: number; gone: number }): string | null => {
-    const parts: string[] = []
-    // The first count named carries the noun.
-    const named = (n: number): string => (parts.length === 0 ? nodes(n) : digits(n))
-    if (changed > 0) parts.push(`${named(changed)} changed`)
-    if (fresh > 0) parts.push(`${named(fresh)} ${fresh === 1 ? 'is' : 'are'} new`)
-    if (gone > 0) {
-      parts.push(`${named(gone)} ${gone === 1 ? 'is no longer under it, so it stops' : 'are no longer under it, so they stop'} being public`)
-    }
-    return parts.length === 0 ? null : `Since your last release, ${inWords(parts)}.`
+    const said = changesInWords({ changed, fresh, gone }, ['it stops being public', 'they stop being public'])
+    return said === '' ? null : `Since your last release, ${said}.`
   },
   /** Why a node is behind with no edit of the person's: a node it mentions is public now, or no longer is. Each null with none. */
   opened: ({ count, labels }: { count: number; labels: readonly string[] }): string | null => {

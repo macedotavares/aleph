@@ -22,7 +22,8 @@ import {
 } from '@aleph/shared'
 import { sayOpens } from './audience.js'
 import type { LinkDeps } from './link-instance.js'
-import { linkStands, settleLink } from './link.js'
+import { behindOf } from './link-behind.js'
+import { forgetRelease, linkStands, releaseAgain, releaseStands, settleLink } from './link.js'
 import type { LiveNode } from './node.js'
 
 /** How long a choice waits for both servers before the window is told what it still waits for. */
@@ -30,6 +31,8 @@ const SETTLE_MS = 15_000
 /** How long an opening waits for the room's log. */
 const LOG_MS = 5_000
 const LOOK_MS = 50
+/** How long a release may take to be read, sealed and sent: a long one on a slow line takes a minute or two. */
+const RELEASE_MS = 180_000
 
 /** What the owner chose: who the link lets in, who stays of those who came by it, and whether it is a new link. */
 export interface LinkChoice {
@@ -101,6 +104,23 @@ export async function chooseLink(node: LiveNode, deps: LinkDeps, choice: LinkCho
   return { ok: true, node: node.id }
 }
 
+/**
+ * Gives whoever reads by the link the node as it is now. Answers once they have it, or once the instance said it is too
+ * long, which `linkWaits` tells. A release that couldn't go out is asked for again by the owner alone.
+ */
+export async function releaseToLink(node: LiveNode, deps: LinkDeps): Promise<NetworkAnswer> {
+  if (node.keys.node === null) return refused('not-owner')
+  if (settingOf(node) !== 'link-view') return refused('failed')
+  void releaseAgain(node, deps)
+  await within(node, RELEASE_MS, () => releaseStands(node) !== 'making')
+  if (releaseStands(node) !== 'done') {
+    forgetRelease(node)
+    return refused('own-instance-away')
+  }
+  await linkSettled(node, deps)
+  return { ok: true, node: node.id }
+}
+
 /** The node's link, which opens it for whoever has it. `handle` is the owner's, on the instance that serves the link. */
 export function linkOf(node: LiveNode, { handle, domain }: { handle: string; domain: string }): string | null {
   return node.keys.node === null ? null : `${addressOf(domain, handle, node.id)}#${linkPartOf(node.keys.node, linkNumber(node.said()))}`
@@ -126,12 +146,18 @@ function leftSince(node: LiveNode): PublicKeyHex[] {
 export function shownLink(
   node: LiveNode,
   called: (person: PublicKeyHex) => Omit<NodeMember, 'role'>,
-): Pick<SharedNodeDetails, 'link' | 'linkWaits' | 'linkLeft'> {
+): Pick<SharedNodeDetails, 'link' | 'linkWaits' | 'linkLeft' | 'linkBehind'> {
   const setting = settingOf(node)
   const link = setting === 'people' ? {} : { link: setting }
   if (node.keys.node === null) return link
   const [waits, left]: [LinkWait | null, PublicKeyHex[]] = [linkStands(node), leftSince(node)]
-  return { ...link, ...(waits === null ? {} : { linkWaits: waits }), ...(left.length === 0 ? {} : { linkLeft: left.map(called) }) }
+  const behind = behindOf(node)
+  return {
+    ...link,
+    ...(waits === null ? {} : { linkWaits: waits }),
+    ...(left.length === 0 ? {} : { linkLeft: left.map(called) }),
+    ...(behind === null ? {} : { linkBehind: behind }),
+  }
 }
 
 /**

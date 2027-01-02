@@ -40,7 +40,8 @@ import { heldStay, sharedCopyOf } from '../db/shared-rows.js'
 import { Inbox } from './inbox.js'
 import { Joins, landJoin, lostRows } from './join.js'
 import { cantServe } from './link-instance.js'
-import { chooseLink, linkSettled } from './link-open.js'
+import { lookAgain, wroteNear } from './link-behind.js'
+import { chooseLink, linkSettled, releaseToLink } from './link-open.js'
 import { forgetLink, settleLink } from './link.js'
 import { LineWatch } from './line-watch.js'
 import { adoptOwnNodes, awaitedNodes, foundNodes, isEnded, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
@@ -137,6 +138,8 @@ export class SharingService {
   })
   /** The windows that asked whether the relay new nodes go through answers (`reach`). */
   private readonly probing = new Set<number>()
+  /** Stops hearing what the index was written. */
+  private readonly unhear: (() => void) | undefined
   private settling: Promise<void> = Promise.resolve()
   private removals: { at: number; known: ReturnType<Actor['removalsFor']> } | null = null
   private cancelTouched: (() => void) | null = null
@@ -180,7 +183,15 @@ export class SharingService {
     this.wait = deps.wait ?? timer
     const lines = (): RelayClient[] => this.relays.all()
     // An inbox is on an instance, and someone with no shared node has no line to hear the network's return on: a wake reads it.
+    this.unhear = deps.onChange?.((set) => {
+      wroteNear(set, this.deps)
+    })
     this.lines = deps.system === undefined ? null : new LineWatch(deps.system, lines, this.wait, () => this.attached?.inbox.wake())
+  }
+
+  /** Which of this person's nodes are public moved: what a release to a link holds may read otherwise now, since a mention of a private node does. */
+  publicMoved(): void {
+    lookAgain(this.deps)
   }
 
   private note(what: string, code: string): void {
@@ -437,6 +448,7 @@ export class SharingService {
         return this.relays.whyAway(node.state.relay)
       },
       linkSettled: (node) => linkSettled(node, this.deps),
+      release: (node) => releaseToLink(node, this.deps),
       changed: () => {
         this.deps.emit({ kind: 'changed' })
       },
@@ -979,6 +991,7 @@ export class SharingService {
     if (this.stopped) return
     await this.settling
     this.stopped = true
+    this.unhear?.()
     this.lines?.stop()
     const ctx = this.deps.getCtx()
     await this.detach(ctx !== null && this.attached !== null && ctx.db === this.attached.db)

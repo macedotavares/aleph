@@ -30,6 +30,7 @@ import {
 } from '@aleph/identity'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
 import {
+  type ChangeSet,
   HOME_BLOCK_ID,
   ROOT_BLOCK_ID,
   SHARED_BLOCKS,
@@ -216,7 +217,7 @@ export interface Member {
   /** How many sockets this computer opened. */
   dials(): number
   /** Says the index's rows changed, as the app's change sets do: a test writes them itself. */
-  indexChanged(): void
+  indexChanged(set?: ChangeSet): void
   /** Writes the index's files into the workspace's folder, as a save does. */
   saveFiles(): void
   /** The text of the shared node's file, as a save of this index writes it. */
@@ -361,7 +362,7 @@ export function member(options: MemberOptions): Member {
   const windows: TestWindow[] = []
   let cut = false
   let dialled = 0
-  const changes = new Set<() => void>()
+  const changes = new Set<(set: ChangeSet | null) => void>()
   const sockets = new Set<RelaySocket>()
   const dial: Dial = (url) => {
     if (cut) throw new Error('offline')
@@ -415,8 +416,8 @@ export function member(options: MemberOptions): Member {
       cut = false
     },
     dials: () => dialled,
-    indexChanged() {
-      for (const heard of [...changes]) heard()
+    indexChanged(set) {
+      for (const heard of [...changes]) heard(set ?? null)
     },
     saveFiles() {
       for (const [path, text] of renderFolder(db).files) {
@@ -428,7 +429,7 @@ export function member(options: MemberOptions): Member {
     text: (id) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined,
     place(nodeId, parent = HOME_BLOCK_ID) {
       const placed = createPlacement(ctx, nodeId, parent, positionAfterLast(db, parent)).id
-      for (const heard of [...changes]) heard()
+      for (const heard of [...changes]) heard(null)
       return placed
     },
     window(nodeId) {
