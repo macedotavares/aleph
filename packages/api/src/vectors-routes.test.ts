@@ -9,8 +9,8 @@ import { resolve } from 'node:path'
 import { checkSignedBlock, checkSignedProfile, type InstanceVectors, type SignedBlockVectors } from '@aleph/identity'
 import type { DeviceRemoval, SignedBlock } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
-import { addressOf, claimOf, invitationOf } from './test-support/documents.js'
-import { startTestInstance } from './test-support/instance.js'
+import { addressOf, claimOf, invitationOf, operatorClaimOf } from './test-support/documents.js'
+import { startTestInstance, type Orders } from './test-support/instance.js'
 import { ana, bea, beaLaptop, beasGrant, bookshops, cai, caiLaptop } from './test-support/parties.js'
 
 const read = (file: string): unknown => JSON.parse(readFileSync(resolve(import.meta.dirname, '../../shared/fixtures', file), 'utf8'))
@@ -46,8 +46,8 @@ afterEach(async () => {
 })
 
 /** A new instance that knows nobody. */
-async function fresh(env: Record<string, string> = {}): Promise<Instance> {
-  const instance = await startTestInstance(env)
+async function fresh(orders: Orders = []): Promise<Instance> {
+  const instance = await startTestInstance({}, orders)
   started.push(instance)
   return instance
 }
@@ -223,7 +223,7 @@ describe('the inbox’s cases, each sent to its route', () => {
 
   /** An instance that gives a name to anyone, on which Ana, Bea and Cai each took one. */
   async function everyoneNamed(): Promise<Instance> {
-    const instance = await fresh({ ALEPH_REGISTRATION: 'open' })
+    const instance = await fresh([{ do: 'set', rule: 'handles', value: 'open' }])
     for (const claim of [claimOf('ana'), claimOf('bea', { author: bea, by: beaLaptop }), claimOf('cai', { author: cai, by: caiLaptop })]) {
       expect((await send(instance, 'PUT', `/v1/handles/${claim.claim.name}`, JSON.stringify(claim))).verdict).toBe('ok')
     }
@@ -244,9 +244,39 @@ describe('the inbox’s cases, each sent to its route', () => {
   })
 })
 
+describe('the operator’s cases, each sent to its route', () => {
+  it.each(documents.operator_claims)('$name', async (vector) => {
+    ran++
+    const instance = await named()
+    await tell(instance, vector.removals)
+    const claimed = await send(instance, 'POST', '/v1/operator/claim', textOf(vector))
+    // The instance printed a code of its own, so a claim that passes its check holds the wrong one.
+    expect(claimed.verdict).toBe(vector.expect === 'ok' ? 'wrong-code' : vector.expect)
+  })
+
+  it.each(documents.operator_orders)('$name', async (vector) => {
+    ran++
+    const instance = await named()
+    expect((await send(instance, 'POST', '/v1/operator/claim', JSON.stringify(operatorClaimOf(instance.code())))).verdict).toBe('ok')
+    await tell(instance, vector.removals)
+    expect((await send(instance, 'POST', '/v1/operator/orders', textOf(vector))).verdict).toBe(vector.expect)
+  })
+})
+
 it('ran every case of the three files', () => {
   const { blocks, profiles } = published
-  const { tombstones, node_releases: nodeReleases, claims, releases, inbox_reads: reads, inbox_deletes: deletes } = documents
-  expect(ran).toBe([blocks, profiles, tombstones, nodeReleases, claims, releases, reads, deletes, invitations].reduce((sum, group) => sum + group.length, 0))
+  const {
+    tombstones,
+    node_releases: nodeReleases,
+    claims,
+    releases,
+    inbox_reads: reads,
+    inbox_deletes: deletes,
+    operator_claims: taken,
+    operator_orders: orders,
+  } = documents
+  expect(ran).toBe(
+    [blocks, profiles, tombstones, nodeReleases, claims, releases, reads, deletes, taken, orders, invitations].reduce((sum, group) => sum + group.length, 0),
+  )
   expect(ran).toBeGreaterThan(150)
 })

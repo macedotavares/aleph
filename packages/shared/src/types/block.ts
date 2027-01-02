@@ -851,6 +851,9 @@ export interface TagBackItem {
   boxes?: TaskBoxChange[]
 }
 
+/** A value on a row of a shared node pointed at a node under a label, bare (`rebind_values_bare`). */
+export type BareValueRef = Record<'valueId' | 'refBlockId' | 'label', string>
+
 /**
  * A section under a block's Properties: the blocks whose fields point at it,
  * under the name those fields' definitions give (`:INVERSE:`), every field
@@ -908,6 +911,8 @@ export interface ReplacedTag {
   links: Array<{ blockId: string; before: string; after: string; kind: BlockKind | null }>
   /** Field values that pointed at `old`'s block, pointing at `next`'s now. */
   values: Array<{ valueId: string; oldLabel: string; newRefBlockId: string; newLabel: string; oldRefBlockId: string }>
+  /** Those on rows of shared nodes, moved bare in this person's index and files (`rebind_values_bare`). */
+  valuesNamed: ReplacedTag['values']
   /** The workspace's clippings tag, moved from `old` to `next`, by tag id. */
   clippingsTag: { before: string | null; after: string | null } | null
   /** What Aleph used `old` for (CLAUDE.md, rule 12), moved to `next`, by tag id. */

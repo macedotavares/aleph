@@ -162,7 +162,7 @@ describe('Network', () => {
       within(group(name) ?? document.body)
         .getAllByTestId('row')
         .map((row) => row.textContent)
-    expect(rows('With me')).toEqual(['Garden Bea Sousa · can edit', 'Trip plan Bea Sousa · can edit'])
+    expect(rows('With me')).toEqual(['Garden Bea Sousa', 'Trip plan Bea Sousa'])
     // Who has a node of yours is in its Share window, not in the list.
     expect(rows('By me')).toEqual(['Reading list Share…'])
   })
@@ -170,7 +170,7 @@ describe('Network', () => {
   it('says on a With me row that everyone can view the node', () => {
     render(<NetworkView />)
     tell({ nodes: [{ ...fromBea(1, 'Trip plan'), everyone: { address: null } }] })
-    expect(within(group('With me') ?? document.body).getByTestId('row').textContent).toBe('Trip plan Bea Sousa · can edit · Everyone can view')
+    expect(within(group('With me') ?? document.body).getByTestId('row').textContent).toBe('Trip plan Bea Sousa · Everyone can view')
   })
 
   it('says on a With me row that the node isn’t in the outline', () => {
@@ -181,7 +181,7 @@ describe('Network', () => {
       within(group('With me') ?? document.body)
         .getAllByTestId('row')
         .map((row) => row.textContent),
-    ).toEqual(['Garden Bea Sousa · can edit · Not in your outline', 'Trip plan Bea Sousa · can edit'])
+    ).toEqual(['Garden Bea Sousa · Not in your outline', 'Trip plan Bea Sousa'])
   })
 
   it('lists a hundred nodes', () => {
@@ -457,14 +457,14 @@ describe('By me, with the nodes everyone can view', () => {
 })
 
 describe('the line under the title of a node everyone can view', () => {
-  it('says so all the time, with Release changes… only while readers are behind', async () => {
+  it('says so all the time, and no more while readers are behind, which the globe says (#2231)', async () => {
     marks.set(id(1), 'aleph.example')
     await act(() => refreshPublished())
     const { container } = render(<SharedPageLine blockId={id(1)} />)
     expect(container.textContent).toBe('Everyone can viewShare…')
     open.changed = [id(1)]
     await act(() => refreshPublished())
-    expect(container.textContent).toBe('Everyone can view Release changes…Share…')
+    expect(container.textContent).toBe('Everyone can viewShare…')
     open.changed = []
     await act(() => refreshPublished())
     expect(container.textContent).toBe('Everyone can viewShare…')

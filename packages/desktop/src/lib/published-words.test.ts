@@ -72,6 +72,8 @@ const REASONS: Record<PublishFailure, true> = {
   'inbox-full': true,
   replayed: true,
   expired: true,
+  'not-operator': true,
+  'wrong-code': true,
 }
 
 describe('the sentences with counts', () => {
@@ -93,6 +95,15 @@ describe('the sentences with counts', () => {
     expect(said(0, 2, 0)).toBe('Since your last release, 2 nodes are new.')
     expect(said(0, 0, 1200)).toBe('Since your last release, 1,200 nodes are no longer under it, so they stop being public.')
     expect(said(1200, 0, 0)).toBe('Since your last release, 1,200 nodes changed.')
+  })
+
+  it('says which mentions became links, and which lead nowhere', () => {
+    const { opened, closed } = words.EVERYONE
+    expect([opened({ count: 0, labels: [] }), closed({ count: 0, labels: [] })]).toEqual([null, null])
+    expect(opened({ count: 2, labels: ['Kimchi', 'Sourdough'] })).toBe('Kimchi and Sourdough are public now, so their mentions become links when you release.')
+    expect(closed({ count: 4, labels: ['Kimchi', 'Sourdough', 'Salt'] })).toBe(
+      'Kimchi, Sourdough and 2 more are no longer public, so their links lead nowhere until you release.',
+    )
   })
 
   it('names up to three, and past three names two and counts the rest', () => {
@@ -153,7 +164,7 @@ describe('the fixed words', () => {
   it('names the two choices, the mark’s two states and the name’s rule', () => {
     expect([words.EVERYONE.noOne, words.EVERYONE.canView]).toEqual(['No one', 'Everyone can view'])
     expect([words.BUTTONS.release, words.BUTTONS.releaseQuietly]).toEqual(['Release changes', 'Release quietly'])
-    expect(words.MARK.changed).toBe('Everyone can view this. Readers don’t have your latest changes yet.')
+    expect(words.MARK.changed).toBe('Everyone can view this. Readers don’t have your latest changes yet. Press to see and release them.')
     expect(words.handleLine('ana', 'instance.test')).toBe('@ana@instance.test')
     expect(words.NAME_RULE).toBe('A name is 1 to 64 characters, with no @ and no line breaks.')
     expect(words.PARTIAL_LINE).toContain('Release it again')
@@ -210,6 +221,8 @@ function everyString(): string[] {
     words.EVERYONE.apart({ count: 2, labels: ['Trip', 'Budget'] }) ?? '',
     words.EVERYONE.within('Books'),
     words.EVERYONE.changes({ changed: 2, fresh: 2, gone: 2 }) ?? '',
+    words.EVERYONE.opened({ count: 1, labels: ['Kimchi'] }) ?? '',
+    words.EVERYONE.closed({ count: 1, labels: ['Kimchi'] }) ?? '',
     words.EVERYONE.outOfDate('instance.test'),
     words.EVERYONE.sending(1, 2),
     words.TAKE_DOWN.title('Reading list'),

@@ -342,6 +342,8 @@ export interface Pair {
 export interface PairOptions {
   delayMs?: number
   checkChanges?: boolean
+  /** False leaves off the check of each reload by heading against a bare load of the files, for a case where the two are known to part. */
+  checkReloads?: boolean
   /** What each copy's workspace holds as it starts: Ana's needs "Trip plan", which she shares. */
   anaTree?: string
   beaTree?: string
@@ -359,6 +361,7 @@ export interface PairOptions {
 export async function sharedPair({
   delayMs = 0,
   checkChanges = true,
+  checkReloads = true,
   anaTree = ANA_TREE,
   beaTree = BEA_TREE,
   beaHandle,
@@ -373,7 +376,7 @@ export async function sharedPair({
     if (failures.length > 0) throw failures[0]
   }
   const launch = async (org: string) => {
-    const ws = await launchWith(org, { env: sharingEnv(relay), checkChanges })
+    const ws = await launchWith(org, { env: { ...sharingEnv(relay), ...(checkReloads ? {} : { ALEPH_VERIFY_RELOAD: '0' }) }, checkChanges })
     opened.push(ws)
     await makeIdentity(ws.page)
     return ws
@@ -462,39 +465,70 @@ export interface TimedEnter {
  * `before` runs just ahead of the key, after the timing is set up: a click that places the caret, for an Enter straight after it.
  */
 export async function pressEnter(page: Page, from: string, shared = true, before?: () => Promise<void>): Promise<TimedEnter> {
+  return timeGesture(page, from, {
+    what: `Enter in ${shared ? 'a shared row' : 'a private row'}`,
+    on: 'Enter',
+    shared,
+    act: async () => {
+      await before?.()
+      await page.keyboard.press('Enter')
+    },
+  })
+}
+
+/** What `timeGesture` times and how. */
+export interface Gesture {
+  /** Its name in the log line. */
+  what: string
+  /** The event it is timed from: a key, as its event names it (`Enter`, `Tab`, `d` for Cmd+D), or `mouse` for a press of the mouse. */
+  on: string
+  /** Does it: the click that places the caret, when it goes first, then the key or the click timed. */
+  act: () => Promise<void>
+  /** Whether the row that takes the caret must be bound to the window's copy of the node; false for a private row. */
+  shared?: boolean
+  /** The caret stays in the row `from`, drawn anew where the gesture put it (Tab, Shift+Tab): timed to its new editor. */
+  same?: boolean
+}
+
+/**
+ * Times a gesture that puts the caret in a row drawn anew (SN2 step 4, backlog #2447): from the event `on` to the first
+ * frame whose focused editor is a row made by it (another row than `from`; with `same`, the row `from` in a new editor),
+ * and to the first where that editor is bound to the window's copy of the node.
+ */
+export async function timeGesture(page: Page, from: string, { what, on, act, shared = true, same = false }: Gesture): Promise<TimedEnter> {
   await page.evaluate(
-    ([row, bound]) => {
+    ([row, key, bound, again]) => {
       const timed = window as Window & { __enter?: Promise<TimedEnter | null> }
+      const type = key === 'mouse' ? 'mousedown' : 'keydown'
       timed.__enter = new Promise((resolve) => {
-        const heard = (event: KeyboardEvent) => {
-          if (event.key !== 'Enter') return
-          window.removeEventListener('keydown', heard, true)
+        const heard = (event: Event) => {
+          if (event instanceof KeyboardEvent && event.key !== key) return
+          window.removeEventListener(type, heard, true)
+          const start = document.activeElement
           let frames = 0
           let focused = 0
           const look = (now: number) => {
             frames++
             const editor = document.activeElement
-            const made = editor instanceof HTMLElement && editor.classList.contains('block-editor-input') && editor.dataset['blockId'] !== row
+            const id = editor instanceof HTMLElement && editor.classList.contains('block-editor-input') ? editor.dataset['blockId'] : undefined
+            const made = editor instanceof HTMLElement && id !== undefined && (again ? id === row && editor !== start : id !== row)
             if (made && focused === 0) focused = frames
-            if (made && (!bound || editor.dataset['shared'] === 'bound'))
-              resolve({ id: editor.dataset['blockId'] ?? '', ms: now - event.timeStamp, focused, frames })
+            if (made && (!bound || editor.dataset['shared'] === 'bound')) resolve({ id, ms: now - event.timeStamp, focused, frames })
             else if (frames < 600) requestAnimationFrame(look)
             else resolve(null)
           }
           requestAnimationFrame(look)
         }
-        window.addEventListener('keydown', heard, true)
+        window.addEventListener(type, heard, true)
       })
     },
-    [from, shared] as const,
+    [from, on, shared, same] as const,
   )
-  await before?.()
-  await page.keyboard.press('Enter')
+  await act()
   const timed = await page.evaluate(() => (window as Window & { __enter?: Promise<TimedEnter | null> }).__enter ?? null)
-  if (timed === null) throw new Error('no new row took the caret after Enter')
-  const what = shared ? 'a shared row' : 'a private row'
+  if (timed === null) throw new Error(`no row drawn anew took the caret after ${what}`)
   console.log(
-    `[enter] Enter in ${what}: the new row focused in frame ${timed.focused}, ${shared ? 'bound' : 'shown'} in frame ${timed.frames}, ${timed.ms.toFixed(1)} ms after the key`,
+    `[gesture] ${what}: the row focused in frame ${timed.focused}, ${shared ? 'bound' : 'shown'} in frame ${timed.frames}, ${timed.ms.toFixed(1)} ms after the ${on === 'mouse' ? 'click' : 'key'}`,
   )
   return timed
 }

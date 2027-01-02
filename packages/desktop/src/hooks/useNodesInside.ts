@@ -1,7 +1,8 @@
 // The nodes inside a shared one that the people in it don't have (docs/plans/network.md, rule 9; backlog #2410), for
 // the Share window of its owner: which they are, who sees a grey "private node" row in their place, and the offer to
 // share them too. The offer is a choice like any other in the window: nothing is shared before the window's one Share
-// (#2182), and it covers the people named there, who aren't in the node yet.
+// (#2182), and it covers the people named there, who aren't in the node yet. Someone with no handle has no inbox, so
+// the offer passes them over: the window says so and has a button that copies a link to the node for them (#2261).
 //
 // What stands inside is read from the index, again once the writing pauses, since a node can be cloned in or taken out
 // on another computer meanwhile. Who has each comes from the window's store of shared nodes.
@@ -10,7 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { flattenOrgLabel } from '@aleph/org'
 import { labelOf, type MemberRole, type NodeInside, type PublicKeyHex } from '@aleph/shared'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
-import { insideLine, insideShared, networkFailure, shareInsideLabel } from '../lib/network-words.js'
+import { insideLine, insideShared, networkFailure, shareInsideLabel, shareInsideWithLabel, untoldLine, untoldLinkLabel } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -32,6 +33,8 @@ export interface NodesInside {
   label: string | null
   on: boolean
   setOn: (on: boolean) => void
+  /** Who can't be told about nodes that are this person's to share, and a link to copy for each; null where nobody. */
+  untold: { line: string; links: Array<{ id: string; label: string }> } | null
   /** Shares what the switch offered with the people here. Null once it is done, else why it isn't. */
   share: () => Promise<string | null>
   /** The toast for a press that shared these alone. */
@@ -59,6 +62,20 @@ const offeredTo = (inside: NodeInside, people: readonly PersonHere[]): PersonHer
   canShare(inside) ? without(inside, people).filter(({ reachable }) => reachable) : []
 
 const titleOf = (inside: NodeInside): string => labelOf(inside.content, inside.kind, flattenOrgLabel).trim()
+
+/** What the window says of those with no handle, for the nodes among `lacked` that a link from here can open to them. */
+function untoldOf(lacked: ReadonlyArray<{ node: NodeInside; by: readonly PersonHere[] }>): NodesInside['untold'] {
+  const theirs = lacked.filter(({ node, by }) => canShare(node) && by.some(({ reachable }) => !reachable))
+  if (theirs.length === 0) return null
+  const names = new Map(theirs.flatMap(({ by }) => by.filter(({ reachable }) => !reachable).map(({ person, name }) => [person, name] as const)))
+  return {
+    line: untoldLine(
+      [...names.values()],
+      theirs.map(({ node }) => titleOf(node)),
+    ),
+    links: theirs.map(({ node }) => ({ id: node.id, label: untoldLinkLabel(titleOf(node)) })),
+  }
+}
 
 /** What stands inside the node, read while someone else is in it; empty until the read answers. */
 function useInside(nodeId: string, wanted: boolean): readonly NodeInside[] {
@@ -106,6 +123,11 @@ export function useNodesInside(nodeId: string, people: readonly PersonHere[]): N
   const on = wanted && offers.length > 0
   const lacking = people.filter(({ person }) => lacked.some(({ by }) => by.some((one) => one.person === person)))
   const names = lacking.map(({ name }) => name)
+  // Whom the press shares with: never someone with no handle, whom the switch and the toast leave unnamed.
+  const got = new Set(offers.flatMap((node) => offeredTo(node, people).map(({ person }) => person)))
+  const gotNames = lacking.filter(({ person }) => got.has(person)).map(({ name }) => name)
+  const titles = offers.map(titleOf)
+  const passedOver = lacking.some(({ reachable }) => !reachable)
   return {
     line:
       lacked.length === 0
@@ -114,10 +136,11 @@ export function useNodesInside(nodeId: string, people: readonly PersonHere[]): N
             lacked.map(({ node }) => titleOf(node)),
             lacked.every(({ by }) => by.length === lacking.length) ? names : null,
           ),
-    label: offers.length === 0 ? null : shareInsideLabel(offers.length, lacked.length),
+    label: offers.length === 0 ? null : passedOver ? shareInsideWithLabel(titles, gotNames) : shareInsideLabel(offers.length, lacked.length),
     on,
     setOn,
+    untold: untoldOf(lacked),
     share: () => (on ? shareEach(nodeId, new Set(offers.map(({ id }) => id)), people) : Promise.resolve(null)),
-    done: insideShared(offers.map(titleOf), names),
+    done: insideShared(titles, gotNames),
   }
 }

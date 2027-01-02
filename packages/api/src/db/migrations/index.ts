@@ -68,7 +68,7 @@ CREATE INDEX inbox_waits_until ON inbox_waits(until);
 `)
 }
 
-export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases, addTakedowns, addNodeLinks]
+export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases, addTakedowns, addOperator, addNodeLinks]
 
 /** The version a database has once every migration has run. */
 export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length
@@ -125,7 +125,41 @@ CREATE INDEX taken_down_node ON taken_down(author, node);
 }
 
 /**
- * Version 6, the private links (docs/formats/instance-api.md, The links): for each room, the last answer of its link
+ * Version 6, the instance's operator (docs/plans/operator.md): the person whose signed orders the
+ * instance takes, the SHA-256 of the code that makes someone the operator while one waits to be used,
+ * each rule the operator set, by its name, and the keys the operator listed: those who may take a
+ * handle, those who may open rooms on the relay, and those barred. `operator` and `operator_code` hold one row at most.
+ */
+function addOperator(db: DatabaseSync): void {
+  db.exec(`
+CREATE TABLE operator (
+  one        INTEGER PRIMARY KEY CHECK (one = 1),
+  person     TEXT NOT NULL,
+  claimed_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE operator_code (
+  one     INTEGER PRIMARY KEY CHECK (one = 1),
+  digest  TEXT NOT NULL,
+  made_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE rules (
+  name  TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE listed_keys (
+  list     TEXT NOT NULL CHECK (list IN ('handles', 'rooms', 'barred')),
+  key      TEXT NOT NULL,
+  added_at TEXT NOT NULL,
+  PRIMARY KEY (list, key)
+) STRICT;
+`)
+}
+
+/**
+ * Version 7, the private links (docs/formats/instance-api.md, The links): for each room, the last answer of its link
  * the instance took, and for one that opens something the room's open, the answer and a release's sealed bytes. A link
  * that closed keeps its row with none of the three, so that no older answer of the room's is taken again.
  */

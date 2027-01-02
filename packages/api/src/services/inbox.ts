@@ -20,9 +20,8 @@
 // invitation was signed and its fingerprint, and the sender is answered from those as before.
 
 import { setTimeout as sleep } from 'node:timers/promises'
-import { canonicalJson, checkInboxDelete, checkInboxInvitation, checkInboxRead, fingerprintOfCanonical, stampOf, timeOf } from '@aleph/identity'
+import { canonicalJson, checkInboxDelete, checkInboxInvitation, checkInboxRead, fingerprintOfCanonical, stampOf } from '@aleph/identity'
 import {
-  CLOCK_SKEW_MS,
   inboxInvitationProblems,
   invitationFits,
   type InboxDeleteAnswer,
@@ -39,6 +38,7 @@ import {
 import type { Store } from '../db/store.js'
 import { aheadOfClock, storable } from './documents.js'
 import { currentOf } from './handles.js'
+import { once } from './requests.js'
 import { accept, refuse, type ServiceResult } from './result.js'
 import type { InstanceSettings } from './settings.js'
 import type { Signers } from './signers.js'
@@ -97,43 +97,22 @@ function leaveInvitation(services: Services, path: InvitationAddress, body: unkn
   const checked = checkInboxInvitation(signed, path.person, { removals: signers.removalsFor(signed) })
   if (!checked.ok) return refuse(codeOf(checked.reason))
   if (aheadOfClock(sentAt, at)) return refuse('ahead-of-clock')
-  if (settings.barredKeys.includes(from)) return refuse('barred')
+  if (settings.isBarred(from)) return refuse('barred')
   return store.transaction(() => keep(services, signed, kept.value, at))
 }
 
-/** What a request names beside its check's answer: the instance it was made for and when it was signed. */
-interface Asked {
-  domain: string
-  asked_at: string
-}
-
-/**
- * Holds a request that passed its check to this instance and to now, then runs `answer` in one
- * transaction, once: `wrong-domain`, then `ahead-of-clock` and `expired` for a time more than
- * five minutes off the clock either way, then, inside the transaction, `not-registered` for an
- * inbox nobody has here and `replayed` for a request already answered. The note of a request is
- * kept until its time passes, and the notes whose time has passed go with each new one. A request
- * that `answer` refuses is noted nowhere, since its transaction is undone.
- */
-function once<T>(
+/** Answers a request about the inbox of someone with a name here, once (`requests.ts`): `not-registered` for an inbox nobody has. */
+const onceFor = <T>(
   { store, settings }: Services,
   checked: Extract<InboxRequestCheck, { ok: true }>,
-  asked: Asked,
+  asked: { domain: string; asked_at: string },
   at: number,
   answer: () => ServiceResult<T>,
-): ServiceResult<T> {
-  if (asked.domain !== settings.domain) return refuse('wrong-domain')
-  if (aheadOfClock(asked.asked_at, at)) return refuse('ahead-of-clock')
-  // The shape check held the time to the wire's form.
-  const until = (timeOf(asked.asked_at) ?? 0) + CLOCK_SKEW_MS
-  if (until < at) return refuse('expired')
-  return store.transaction(() => {
-    if (currentOf(store, checked.person) === undefined) return refuse('not-registered')
-    store.forgetRequests(stampOf(at))
-    if (!store.noteRequest(checked.fingerprint, stampOf(until))) return refuse('replayed')
-    return answer()
-  })
-}
+): ServiceResult<T> =>
+  once(
+    { store, domain: settings.domain, checked, asked, at, refusal: () => (currentOf(store, checked.person) === undefined ? 'not-registered' : null) },
+    answer,
+  )
 
 /** The body of `InboxAnswer`, made by joining the stored invitations, so that each is served as the bytes it was verified as. */
 function inboxBytes(documents: readonly Uint8Array[]): Uint8Array {
@@ -143,7 +122,7 @@ function inboxBytes(documents: readonly Uint8Array[]): Uint8Array {
 
 /**
  * A request to read the inbox of the person in the path, which a read and a wait both take: its check, with the
- * removals held for the signer's person, the path's person (`address-mismatch`), then `once`, which runs `answer`.
+ * removals held for the signer's person, the path's person (`address-mismatch`), then `onceFor`, which runs `answer`.
  */
 function asReader<T>(
   services: Services,
@@ -156,7 +135,7 @@ function asReader<T>(
   if (!checked.ok) return refuse(checked.reason)
   const request = body as InboxReadRequest
   if (request.read.person !== person) return refuse('address-mismatch')
-  return once(services, checked, request.read, at, () => answer(checked, request))
+  return onceFor(services, checked, request.read, at, () => answer(checked, request))
 }
 
 /** The inbox of the person in the path, for a request to read that a device of theirs signed. */
@@ -181,7 +160,7 @@ function deleteInvitation(services: Services, path: InvitationAddress, body: unk
   if (!checked.ok) return refuse(checked.reason)
   const { delete: named } = body as InboxDeleteRequest
   if (named.person !== path.person || named.from !== path.from || named.room !== path.room) return refuse('address-mismatch')
-  return once(services, checked, named, at, () => {
+  return onceFor(services, checked, named, at, () => {
     const act = checked.signer === named.from ? store.deleteInvitation : store.dropInvitation
     const deleted = act(named.person, named.from, named.room, named.sent_at)
     return accept<InboxDeleteAnswer>({ result: deleted ? 'deleted' : 'unchanged' })
@@ -254,10 +233,9 @@ async function waitInbox(services: Services, { person, body, after, at, signal }
   return accept({ result: 'quiet', mark: waited })
 }
 
-/** `at` is the clock's time in milliseconds. Making it deletes the invitations left by the keys the operator barred since. */
+/** `at` is the clock's time in milliseconds. */
 export function makeInbox(store: Store, signers: Signers, settings: InstanceSettings) {
   const services: Services = { store, signers, settings }
-  for (const key of settings.barredKeys) store.deleteInvitationsFrom(key)
   return {
     leave: (path: InvitationAddress, body: unknown, at: number) => leaveInvitation(services, path, body, at),
     read: (person: PublicKeyHex, body: unknown, at: number) => readInbox(services, person, body, at),

@@ -6,15 +6,17 @@
 import { rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { ROOT_BLOCK_ID, generateKeyBetween, monthBlockId, yearBlockId, type ChangeSet } from '@aleph/shared'
+import { ROOT_BLOCK_ID, generateKeyBetween, monthBlockId, present, yearBlockId, type ChangeSet } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { BOOKS, DAY, HOME, LIST, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
+import { BEA, BOOKS, DAY, HOME, LIST, NOTES, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { setUp, sharedWorld, type TestComputer } from '../identity/test-support.js'
 import type { Ctx } from '../services/context.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import { setPublished } from '../services/published-mark.js'
 import { trashBlock } from '../services/trash.js'
+import { claim } from './account.js'
+import { clientFor } from './client.js'
 import { PublishedService, type PublishedOptions } from './service.js'
 
 const WINDOW = 7
@@ -163,6 +165,47 @@ describe('the publishing service', () => {
       expect(await w.service.unpublish(LIST, WINDOW)).toEqual({ ok: true, value: { removed: 40 } })
       expect(markOf(w.db)).toBeNull()
       expect(w.service.list(0, 20)).toEqual({ total: 0, entries: [] })
+    })
+  })
+
+  it('shows the handle the person holds on an instance another of their computers named, as it is told', async () => {
+    await inWorld(async (w) => {
+      // Claimed beside the service, as on the person's other computer.
+      expect(await claim(clientFor(instance.domain, fetch), w.computer.service, w.handle, Date.now())).toMatchObject({ ok: true })
+      const told = vi.fn()
+      w.service.onChanged(told)
+      expect(w.service.state().accounts).toEqual([])
+      await w.service.learnt(instance.domain)
+      expect(w.service.state().accounts).toMatchObject([{ domain: instance.domain, handle: w.handle }])
+      expect(told).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('says when a mention is all that changed: its node went public, or stopped being, and an edit beside it counts as an edit (#2223)', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      const planned = async () => {
+        const plan = await w.service.plan(LIST)
+        if (!plan.ok) throw new Error(plan.reason)
+        return plan.value
+      }
+      const none = { count: 0, labels: [] }
+      expect(await w.service.send(LIST, WINDOW)).toMatchObject({ ok: true })
+      expect((await planned()).byMention).toEqual({ rows: 0, opened: none, closed: none })
+
+      // The first note mentions Bea, who was private at the release.
+      expect(await w.service.send(BEA, WINDOW)).toMatchObject({ ok: true })
+      expect(await planned()).toMatchObject({ state: 'changed', changed: 1, byMention: { rows: 1, opened: { count: 1, labels: ['Bea'] }, closed: none } })
+      updateBlock(w.ctx, present(BOOKS[3]), 'The Lantern Clerk, again', null)
+      expect(await planned()).toMatchObject({ changed: 2, byMention: { rows: 1 } })
+
+      expect(await w.service.send(LIST, WINDOW)).toMatchObject({ ok: true })
+      expect(await w.service.unpublish(BEA, WINDOW)).toMatchObject({ ok: true })
+      expect(await planned()).toMatchObject({ state: 'changed', changed: 1, byMention: { rows: 1, opened: none, closed: { count: 1, labels: ['Bea'] } } })
+
+      // Edited as well, the row is the person's own change.
+      updateBlock(w.ctx, present(NOTES[0]), `Borrowed from [[id:${BEA}][Bea]]`, null)
+      expect(await planned()).toMatchObject({ changed: 1, byMention: { rows: 0, opened: none, closed: none } })
     })
   })
 

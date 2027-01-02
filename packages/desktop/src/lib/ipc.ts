@@ -60,6 +60,7 @@ import type {
   BoundFieldRow,
   DeletedTag,
   TagBackItem,
+  BareValueRef,
   TagUsage,
   GraphMembership,
   GraphFound,
@@ -1286,6 +1287,11 @@ export async function removeTagFromBlocks(tag: string, blockIds: string[]): Prom
 
 export async function putTagBackOnBlocks(tag: string, items: TagBackItem[]): Promise<void> {
   return invoke<undefined>('put_tag_back_on_blocks', { tag, items })
+}
+
+/** Values on rows of shared nodes pointed at other nodes, bare: a replace's undo and redo (backlog #2441). */
+export async function rebindValuesBare(items: BareValueRef[]): Promise<void> {
+  return invoke<undefined>('rebind_values_bare', { items })
 }
 
 /** The named sections under a block's Properties (inverse relations). */

@@ -2,19 +2,24 @@
 // shares a trip plan and Bea joins it. When either of them moves a row out, the mover keeps it under new ids and the
 // other finds the old ids in their Trash. Nothing refuses a row that arrives afterwards: a row moved into another node
 // they both share, a node Bea shares later that holds her copy, and the row Ana restores from her Trash. An undo puts
-// the old ids back in the node, with what Bea typed in her copy since.
+// the old ids back in the node, with what Bea typed in her copy since. A Restore that brought the row back outside
+// the node goes back to the Trash on its undo as the node's entry, as it was, and its redo takes the row out again
+// under the same new ids.
 //
 // The relay runs in this process, over a real socket. `Date` is pinned, so both files stamp alike.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { present } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, present, type TakenOut } from '@aleph/shared'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { updateBlock } from '../services/block-edits.js'
 import { movePlacement } from '../services/placement-edits.js'
 import { positionAfterLast } from '../services/positions.js'
-import { restoreBlock } from '../services/trash.js'
+import { withTakeBack } from '../services/taken-out.js'
+import { theirsTrash } from '../services/theirs-trash.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
+import { restoreFromTrash, unrestoreFromTrash } from '../services/trash-relink.js'
 import { refusedOf } from './refused.js'
 import {
   EMPTY_WORKSPACE,
@@ -200,6 +205,56 @@ describe('a row that leaves a shared node', () => {
     expect(inTrash(a, PACK)).toBe(true)
     expect(inTrash(a, MAPS)).toBe(true)
     await agree(a, b, [TRIP, NOTEBOOK])
+  }, 60_000)
+
+  // Bea deleted "The harbour map", and Ana deleted "Pack the maps", the row it stood under, since. The map keeps a place
+  // outside the Trash, a pin, which the guard keeps a row of a shared node from and is set here by hand: it is the state
+  // in which a Restore brings the row back outside the node (backlog #2446).
+  it('goes back to Bea’s Trash as the node’s entry on her Restore’s undo, as before it, and her redo takes it out under the same new ids', async () => {
+    const { a, b } = await pair()
+    trashBlock(b.ctx, MAPS)
+    await until('Ana’s index holds the harbour map in her Trash', () => inTrash(a, MAPS))
+    trashBlock(a.ctx, PACK)
+    await until('Bea’s index holds the maps in her Trash', () => inTrash(b, PACK))
+    b.db
+      .prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES ('pin-of-the-map', ?, ?, 'a0', 9e12, 0)")
+      .run(MAPS, FAVORITES_BLOCK_ID)
+    const entry = (): unknown => ({
+      trash: b.db.prepare('SELECT block_id, root_id, unlinked, value_from FROM trash ORDER BY block_id').all(),
+      places: b.db.prepare('SELECT id, parent_id, position, created_at, is_reference FROM placements WHERE block_id = ? ORDER BY id').all(MAPS),
+      shared: sharedRows(b),
+      node: theirsTrash(b.db, [TRIP]).get(MAPS),
+      text: b.text(MAPS),
+    })
+    const before = entry()
+    const document = documentOf(b, TRIP)
+    expect(before).toMatchObject({ node: TRIP, text: 'The harbour map' })
+    let first: TakenOut | null = null
+    for (let round = 0; round < 2; round++) {
+      const t = present(restoreFromTrash(b.ctx, MAPS).takenOut)
+      first ??= t
+      expect(t.blocks).toEqual(first.blocks)
+      expect(b.text(t.root[1])).toBe('The harbour map')
+      expect(b.text(MAPS)).toBeUndefined()
+      withTakeBack(b.ctx, t, t.root[1], (id) => {
+        unrestoreFromTrash(b.ctx, { blockId: id, relinked: null, from: null })
+      })
+      expect(entry()).toEqual(before)
+      expect(b.text(t.root[1])).toBeUndefined()
+      // Neither the Restore nor its undo writes to the node: its document is as it was.
+      b.indexChanged()
+      await new Promise((done) => setTimeout(done, 300))
+      expect(documentOf(b, TRIP)).toBe(document)
+    }
+    // Ana restores the maps, then the harbour map under them: the plan holds both again, and Bea's copy takes them.
+    restoreBlock(a.ctx, PACK)
+    restoreBlock(a.ctx, MAPS)
+    await until('Bea’s index holds the harbour map back in the plan', () => under(b, PACK).length === 1 && !inTrash(b, MAPS), 30_000)
+    expect(under(b, TRIP)).toEqual(['Book the ferry', 'Pack the maps'])
+    expect(under(b, PACK)).toEqual(['The harbour map'])
+    expect(refused(b, TRIP)).toBe(0)
+    expect(inTrash(b, PACK)).toBe(false)
+    await agree(a, b)
   }, 60_000)
 
   it('comes back to Bea in the plan when Ana restores it from her Trash, with nothing refused, and Bea keeps her copy', async () => {

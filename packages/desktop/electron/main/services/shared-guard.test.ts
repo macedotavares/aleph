@@ -363,6 +363,7 @@ const EXEMPT: Record<string, string> = {
   delete_tag: 'a tag, across the workspace',
   put_tag_back_on_blocks: 'the undo of delete_tag, which took the tag’s name off the row (./shared-tag-setup.test.ts)',
   replace_tag: 'a tag, across the workspace',
+  rebind_values_bare: 'the undo and redo of replace_tag, which moved a value on the row bare (../sharing/local-tag-effects.test.ts)',
   set_tag_color: 'a tag’s setting',
   set_clippings_tag: 'a tag’s setting',
   set_own_tag_role: 'a tag’s setting',
@@ -594,9 +595,13 @@ describe('the text of a shared row', () => {
     })
   })
 
-  it('is refused with a change of type, and for a member who can view', () => {
-    const typed = attempt(() => HANDLERS['update_block']?.(ctx, { id: FERRY, content: 'Book the early ferry', blockType: 'quote' }))
-    expect([toasted(typed.error), typed.changed]).toEqual([true, []])
+  it('takes a text whatever content kind it holds, and is refused for a member who can view', () => {
+    // A link in the text changes the content kind the index derives from it: a change to text all the same (#2457).
+    const linked = `Book the ferry before the [[id:${NOTES}][Notes]] go out`
+    expect(attempt(() => HANDLERS['update_block']?.(ctx, { id: FERRY, content: linked, blockType: null })).error).toBeNull()
+    HANDLERS['update_block']?.(ctx, { id: FERRY, content: linked, blockType: null })
+    expect(db.prepare('SELECT type, kind FROM blocks WHERE id = ?').get(FERRY)).toEqual({ type: 'link', kind: null })
+    expect(attempt(() => HANDLERS['update_block']?.(ctx, { id: FERRY, content: 'Book the early ferry', blockType: null })).error).toBeNull()
     db.prepare("UPDATE shared_nodes SET role = 'view' WHERE node_id = ?").run(TRIP)
     const viewed = attempt(() => HANDLERS['update_block']?.(ctx, { id: FERRY, content: 'Book the early ferry', blockType: null }))
     expect([viewed.error?.endsWith(SHARED_VIEW_ONLY), viewed.changed]).toEqual([true, []])

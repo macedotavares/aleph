@@ -64,6 +64,7 @@ import type {
   TagUsage,
   DeletedTag,
   TagBackItem,
+  BareValueRef,
   BoundFieldRow,
   MissingRequiredProp,
   UnlinkedMentions,
@@ -280,6 +281,8 @@ export interface LocalDataService {
   removeTagFromBlocks(tag: string, blockIds: string[]): Promise<TaskBoxChange[][]>
   /** A tag back on several blocks in one call, as the undo of `removeTag` puts it back on one: a tag's delete undone. */
   putTagBackOnBlocks(tag: string, items: TagBackItem[]): Promise<void>
+  /** Values on rows of shared nodes pointed at other nodes under other labels, bare: a replace's undo and redo. */
+  rebindValuesBare(items: BareValueRef[]): Promise<void>
   /** A tag on every one of several blocks that lacks it, in one call: each tagged block with its receipt. */
   addTagToBlocks(tag: string, blockIds: string[]): Promise<TaggedBlock[]>
   /** The tags and the fields several blocks hold, with the blocks that hold each (the rows' toolbar, #112). */
@@ -688,6 +691,7 @@ class ElectronLocalDataService implements LocalDataService {
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
   removeTagFromBlocks(tag: string, blockIds: string[]) { return ipc.removeTagFromBlocks(tag, blockIds) }
   putTagBackOnBlocks(tag: string, items: TagBackItem[]) { return ipc.putTagBackOnBlocks(tag, items) }
+  rebindValuesBare(items: BareValueRef[]) { return ipc.rebindValuesBare(items) }
   async addTagToBlocks(tag: string, blockIds: string[]) {
     const tagged = await selectionIpc.addTagToBlocks(tag, blockIds)
     for (const { blockId } of tagged) announceTagAdded(blockId, tag)

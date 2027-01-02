@@ -48,9 +48,8 @@ export const TOASTS = {
 
 export const MARK = {
   inStep: 'Everyone can view this',
-  changed: 'Everyone can view this. Readers don’t have your latest changes yet.',
-  release: 'Release changes…',
-  /** On a node the instance's operator took down, where Release changes… would be. */
+  changed: 'Everyone can view this. Readers don’t have your latest changes yet. Press to see and release them.',
+  /** On a node the instance's operator took down, after its text. */
   takenDown: 'Taken down…',
   takenDownBy: (domain: string): string => `Taken down by ${domain}. Nobody can open it there.`,
 }
@@ -161,7 +160,7 @@ export const EVERYONE = {
   inStep: 'Readers have your latest version.',
   /** What Release quietly leaves out, said while the button stands. */
   quietly: 'Release quietly and the people who follow you won’t be told.',
-  /** What releasing the changes would do, a count of zero left out. Null with all three at zero. */
+  /** What releasing the changes would do, a count of zero left out. Null with all three at zero. `changed` leaves out the rows that `opened` and `closed` tell of. */
   changes: ({ changed, fresh, gone }: { changed: number; fresh: number; gone: number }): string | null => {
     const parts: string[] = []
     // The first count named carries the noun.
@@ -172,6 +171,21 @@ export const EVERYONE = {
       parts.push(`${named(gone)} ${gone === 1 ? 'is no longer under it, so it stops' : 'are no longer under it, so they stop'} being public`)
     }
     return parts.length === 0 ? null : `Since your last release, ${inWords(parts)}.`
+  },
+  /** Why a node is behind with no edit of the person's: a node it mentions is public now, or no longer is. Each null with none. */
+  opened: ({ count, labels }: { count: number; labels: readonly string[] }): string | null => {
+    if (count === 0) return null
+    const names = inWords(labels, count)
+    return count === 1
+      ? `${names} is public now, so its mention becomes a link when you release.`
+      : `${names} are public now, so their mentions become links when you release.`
+  },
+  closed: ({ count, labels }: { count: number; labels: readonly string[] }): string | null => {
+    if (count === 0) return null
+    const names = inWords(labels, count)
+    return count === 1
+      ? `${names} is no longer public, so its link leads nowhere until you release.`
+      : `${names} are no longer public, so their links lead nowhere until you release.`
   },
   outOfDate: (domain: string): string => `Can’t reach ${domain}, so this may be out of date.`,
   sending: (done: number, total: number): string => `Releasing ${digits(Math.min(done, total))} of ${nodes(total)}…`,
@@ -236,7 +250,7 @@ const STATE: Record<PublishedEntry['state'], string> = {
 /** The line under a public node's title in Settings, and of one that left the notes in Network. */
 export const stateLine = (node: Standing): string => (node.takenDown ? downLine(node) : STATE[node.state])
 
-/** Over a node in Network's By me that everyone can view: how its readers stand. While they are behind, its row says Release changes…. */
+/** Over a node in Network's By me that everyone can view: how its readers stand. While they are behind, the globe on its row is filled. */
 export function byMeLine(node: Standing): string {
   if (node.takenDown) return downLine(node)
   if (node.state === 'in-step') return 'Everyone can view · Readers have your latest version'
@@ -380,6 +394,9 @@ const FAILURES: Record<PublishFailure, (told: Told) => string | null> = {
   'inbox-full': refused,
   replayed: refused,
   expired: refused,
+  // The refusals of the operator's routes, which no publishing call meets either.
+  'not-operator': refused,
+  'wrong-code': refused,
 }
 
 /**

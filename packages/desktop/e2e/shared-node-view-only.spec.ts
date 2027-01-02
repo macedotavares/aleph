@@ -6,7 +6,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { buttonOf, countOf, dialogOf, firstShare, give, group, member, withStand } from './network-support.js'
+import { NARROW, buttonOf, countOf, dialogOf, firstShare, give, group, member, squeezedRows, widen, withStand } from './network-support.js'
 import {
   ANA,
   ANA_TREE,
@@ -21,12 +21,16 @@ import {
   rowEditor,
   rowText,
   selected,
+  setTheme,
   showTrip,
   tripRow,
   typeAt,
 } from './shared-node-support.js'
+import { centreBelow, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection } from './workspace.js'
+
+const SHOTS = process.env['SHOTS']
 
 /** Counts the rows and titles of the page that ring their bell from now on (`data-bell`); the way to read it. */
 async function countBells(page: Page): Promise<() => Promise<number>> {
@@ -44,7 +48,8 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
   test.setTimeout(300_000)
   await withStand(async ({ open }) => {
     const { page: a } = await open(ANA_TREE)
-    const { page: b } = await open(BEA_TREE)
+    const beas = await open(BEA_TREE)
+    const { page: b } = beas
     await makeIdentity(a)
     await makeIdentity(b)
     await gotoSection(b, 'Notebook')
@@ -118,9 +123,38 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
     await typeAt(a, FERRY, 'Book the ferry on Friday'.length, ', early')
     await expect.poll(() => rowText(b, FERRY)).toBe('Book the ferry on Friday, early')
 
+    // With me says what she may do once, by the chip on the node's own row, and so does her outline; its rows carry none (#2199).
+    const chips = b.locator(`${MAIN} .shared-view-chip`)
+    await expect(chips).toHaveCount(0)
+    await gotoSection(b, 'Network')
+    const listed = group(b, 'With me')
+    await expect(listed).toContainText(ANA)
+    await expect(chips).toHaveText(['Can view'])
+    expect((await listed.innerText()).match(/can view/gi)).toHaveLength(1)
+    for (const theme of ['light', 'dark']) {
+      await setTheme(b, theme)
+      await b.mouse.move(2, 2)
+      // Against the title's capital, which has no descender: the chip's letters, and its box.
+      const capital = await textInk(b, listed.locator('.block-editor-input').first(), 'T')
+      const letter = await textInk(b, chips.first(), 'C')
+      const box = await chips.first().boundingBox()
+      if (box === null) throw new Error('the chip has no box')
+      expect(Math.abs(centreBelow(letter, capital)), `the chip's letters stand level with the title, ${theme}`).toBeLessThanOrEqual(0.75)
+      const level = Math.abs(box.y + box.height / 2 - (capital.top + capital.bottom) / 2)
+      expect(level, `and so does the chip, ${theme}`).toBeLessThanOrEqual(0.75)
+      if (SHOTS !== undefined) await b.screenshot({ path: `${SHOTS}/can-view-${theme}.png` })
+    }
+    for (const width of [NARROW, 1280]) {
+      await widen(beas, width)
+      await expect.poll(() => squeezedRows(b), { message: `${String(width)} px wide` }).toEqual([])
+    }
+    await listed.locator('.outline-item-bullet').first().dblclick()
+    await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
+
     // Given back, her rows take her words again, with no window opened anew.
     await give(a, 'Can edit')
     await bound(b)
+    await expect(chips).toHaveCount(0)
     await typeAt(b, FERRY, 0, 'Now: ')
     await expect.poll(() => rowText(a, FERRY)).toBe('Now: Book the ferry on Friday, early')
     // Enter at the row's end makes a row Ana sees, and nothing rang all along (SN2 step 4).

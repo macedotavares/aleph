@@ -29,8 +29,11 @@ import type { Section } from '../contexts/NavigationContext.js'
  *
  * When even the first, the `…` and the last don't fit, the last ends in its
  * own `…` (`data-tight`), taken off while the widths are read.
+ *
+ * `end` stands right after the last crumb, whole at every width: the globe of
+ * a node on the path whose readers are behind.
  */
-export function CrumbPath({ compact = false, children }: { compact?: boolean; children: ReactNode }) {
+export function CrumbPath({ compact = false, end = null, children }: { compact?: boolean; end?: ReactNode; children: ReactNode }) {
   const items = Children.toArray(children)
   const navRef = useRef<HTMLElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
@@ -46,8 +49,10 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
     delete nav.dataset['tight']
     const widths = slots.map(s => s.getBoundingClientRect().width)
     const moreWidth = more?.getBoundingClientRect().width ?? 0
-    const fold = crumbsToFold(widths, moreWidth, gap, nav.clientWidth)
-    if (foldedOverflows(widths, fold, moreWidth, gap, nav.clientWidth)) nav.dataset['tight'] = ''
+    const after = nav.querySelector<HTMLElement>(':scope > .crumb-end')
+    const room = nav.clientWidth - (after === null ? 0 : after.getBoundingClientRect().width + gap)
+    const fold = crumbsToFold(widths, moreWidth, gap, room)
+    if (foldedOverflows(widths, fold, moreWidth, gap, room)) nav.dataset['tight'] = ''
     setFolded(fold)
   }
   const fitRef = useRef(fit)
@@ -58,7 +63,8 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
   // the crumbs asks for none (the continuous calendar's trail renders as
   // each row passes under its line, 2026-10-16).
   const crumbKeys = items.map(i => (isValidElement(i) ? String(i.key) : '')).join('\u0000')
-  useLayoutEffect(() => { fitRef.current() }, [crumbKeys, compact])
+  const ends = end !== null
+  useLayoutEffect(() => { fitRef.current() }, [crumbKeys, compact, ends])
   const observer = useRef<ResizeObserver | null>(null)
   useLayoutEffect(() => {
     const nav = navRef.current
@@ -109,6 +115,7 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
   return (
     <nav ref={navRef} className={compact ? 'crumbs crumbs--compact' : 'crumbs breadcrumb-bar'}>
       {row}
+      {ends && <span className="crumb-end">{end}</span>}
       {menu && folded > 0 && (
         <ContextMenu onClose={() => { setMenu(false) }} anchorRef={moreRef} className="app-menu crumb-menu">
           {/* A pick closes the list once it has opened the place: on the way

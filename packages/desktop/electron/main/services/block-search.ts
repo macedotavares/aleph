@@ -38,6 +38,7 @@ import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, isCalendarBlock } from './cal
 import { countUpTo, planning } from './candidates.js'
 import { inFieldSql } from './node-places.js'
 import { formulaFitNamed, formulaFitSourcesSql, formulaSearchSql } from './formula-fit-sql.js'
+import { outOfReach } from './unplaced-blocks.js'
 
 /**
  * `alias` is no Date or Number field's value with no place in the outline:
@@ -152,7 +153,8 @@ function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacem
   const { db } = ctx
   const typo = nearQuery(db, typed, PICKER_SCOPE)
   const query = typo?.query ?? insideQuery(db, typed, PICKER_SCOPE)
-  if (query === null || denser(db, query, planning.lookupCap(db, PICKER_HITS))) return []
+  const left = outOfReach(db)
+  if (query === null || denser(db, query, planning.lookupCap(db, PICKER_HITS), left)) return []
   const ids = db
     .prepare(
       `SELECT b.id FROM search_words f CROSS JOIN blocks b ON b.rowid = f.rowid
@@ -160,7 +162,7 @@ function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacem
         ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${room * 2}`,
     )
     .pluck()
-    .all(query, JSON.stringify(listed.map((h) => h.block.id))) as string[]
+    .all(query, JSON.stringify([...listed.map((h) => h.block.id), ...left])) as string[]
   if (ids.length === 0) return []
   const rank = new Map(ids.map((id, i) => [id, i]))
   const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(ids)).sort(
@@ -217,11 +219,19 @@ function pickerHits(
   const { db } = ctx
   const cap = planning.lookupCap(db, PICKER_HITS)
   const startsDense = denser(db, starts, cap)
+  // The rows of a shared node the outline holds nowhere are the newest there are, and would take the 40 (#2450).
+  const left = outOfReach(db)
   let matchDense: boolean | undefined
   const isMatchDense = () => (matchDense ??= denser(db, match, cap))
   if (fit !== undefined && (startsDense || isMatchDense())) {
     const side = fittingRows(db, typed, fit, cap)
-    if (side !== null) return hitsAmong(db, typed, side, { tags, fit })
+    if (side !== null)
+      return hitsAmong(
+        db,
+        typed,
+        side.filter((r) => !left.has(r.id)),
+        { tags, fit, left },
+      )
   }
   const listed = (query: string, skip: readonly string[]) =>
     db
@@ -231,7 +241,7 @@ function pickerHits(
           ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
       )
       .pluck()
-      .all(query, JSON.stringify(skip)) as string[]
+      .all(query, JSON.stringify([...skip, ...left])) as string[]
   // Of the rows a walk's page takes, those a picker lists: no calendar year,
   // month or day, no Date or Number value, nothing `fit` leaves out, asked of
   // those rows alone.
@@ -244,7 +254,7 @@ function pickerHits(
       ).all(JSON.stringify(ids)) as string[],
     )
 
-  const first = startsDense ? walkNewest(db, (r) => startsWithWords(r.text, typed.words), PICKER_HITS, cap, { listable }) : null
+  const first = startsDense ? walkNewest(db, (r) => startsWithWords(r.text, typed.words), PICKER_HITS, cap, { skip: left, listable }) : null
   const startsFirst = first?.map((r) => r.id) ?? listed(starts, [])
   if (startsFirst.length >= PICKER_HITS) return startsFirst
   const held = new Set(startsFirst)
@@ -253,13 +263,13 @@ function pickerHits(
   if (isMatchDense()) {
     const carried = new Set(carriersOf(db, tags))
     const rest = walkNewest(db, (r) => carried.has(r.id) || matchesWords([...r.text, ...r.names], typed), want, cap, {
-      skip: held,
+      skip: new Set([...held, ...left]),
       listable,
     })
     if (rest !== null) return [...startsFirst, ...rest.map((r) => r.id)]
   }
   // The words' rows and the tags' carriers, newest first, as one list.
-  return [...startsFirst, ...newestOf(db, [...listed(match, [...held]), ...carriersListed(db, tags, held, fit)], want)]
+  return [...startsFirst, ...newestOf(db, [...listed(match, [...held]), ...carriersListed(db, tags, [...held, ...left], fit)], want)]
 }
 
 /**
@@ -282,7 +292,12 @@ function fittingRows(db: Database, typed: Typed, fit: FormulaSlotShape, cap: num
 }
 
 /** A picker's 40 among the rows that may fit (`fittingRows`), as the list reads them from the index: the same rule, the same order. */
-function hitsAmong(db: Database, typed: Typed, side: readonly WalkedRow[], { tags, fit }: { tags: readonly string[]; fit: FormulaSlotShape }): string[] {
+function hitsAmong(
+  db: Database,
+  typed: Typed,
+  side: readonly WalkedRow[],
+  { tags, fit, left }: { tags: readonly string[]; fit: FormulaSlotShape; left: ReadonlySet<string> },
+): string[] {
   const startsFirst = side
     .filter((r) => startsWithWords(r.text, typed.words))
     .slice(0, PICKER_HITS)
@@ -293,11 +308,11 @@ function hitsAmong(db: Database, typed: Typed, side: readonly WalkedRow[], { tag
     .filter((r) => !held.has(r.id) && matchesWords([...r.text, ...r.names], typed))
     .slice(0, PICKER_HITS)
     .map((r) => r.id)
-  return [...startsFirst, ...newestOf(db, [...byWords, ...carriersListed(db, tags, held, fit)], PICKER_HITS - held.size)]
+  return [...startsFirst, ...newestOf(db, [...byWords, ...carriersListed(db, tags, [...held, ...left], fit)], PICKER_HITS - held.size)]
 }
 
-/** The newest 40 carriers of `tags` a picker lists, but those in `held`. */
-function carriersListed(db: Database, tags: readonly string[], held: ReadonlySet<string>, fit?: FormulaSlotShape): string[] {
+/** The newest 40 carriers of `tags` a picker lists, but those in `skip`. */
+function carriersListed(db: Database, tags: readonly string[], skip: readonly string[], fit?: FormulaSlotShape): string[] {
   if (tags.length === 0) return []
   return db
     .prepare(
@@ -307,7 +322,7 @@ function carriersListed(db: Database, tags: readonly string[], held: ReadonlySet
             ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
     )
     .pluck()
-    .all(JSON.stringify(tags), JSON.stringify([...held])) as string[]
+    .all(JSON.stringify(tags), JSON.stringify(skip)) as string[]
 }
 
 /** The newest `want` of `ids`, once each, by when they changed. */
@@ -383,6 +398,7 @@ export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>)
     db,
     `${SEARCH_ROW_SELECT}
          WHERE b.id NOT IN (SELECT block_id FROM trash)
+         AND b.id NOT IN (SELECT value FROM json_each(?))
          AND TRIM(b.content) <> ''
          AND (p.parent_id IS NOT NULL OR ${VALUE_NODE_SQL('b', 'p')})
          ${within === undefined ? '' : 'AND b.id IN (SELECT value FROM json_each(?))'}
@@ -390,7 +406,10 @@ export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>)
          LIMIT ?`,
     // Over-fetched: the filters below drop some, and a wrapper collapses
     // into the block it links to.
-    ...(within === undefined ? [LIBRARY_BLOCK_ID, limit * 4] : [LIBRARY_BLOCK_ID, JSON.stringify([...within]), limit * 4]),
+    LIBRARY_BLOCK_ID,
+    JSON.stringify([...outOfReach(db)]),
+    ...(within === undefined ? [] : [JSON.stringify([...within])]),
+    limit * 4,
   )
   const items = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
     .filter((h) => !ANCHOR_BLOCK_IDS.has(h.block.id) && !isSchemaBlock(db, h.block.id) && !isCalendarBlock(db, h.block.id))

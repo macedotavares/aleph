@@ -17,12 +17,19 @@ import {
 import {
   INBOX_DELETE_PURPOSE,
   INBOX_READ_PURPOSE,
+  OPERATOR_CLAIM_PURPOSE,
+  OPERATOR_ORDER_PURPOSE,
   type InboxDeleteBody,
   type InboxDeleteRequest,
   type InboxInvitation,
   type InboxReadBody,
   type InboxReadRequest,
   type InstanceLimits,
+  type OperatorClaimBody,
+  type OperatorClaimRequest,
+  type OperatorOrder,
+  type OperatorOrderBody,
+  type OperatorOrderRequest,
   type PublicKeyHex,
   type PublishGrant,
   type SignedBlock,
@@ -35,14 +42,13 @@ import { makeHandles } from '../services/handles.js'
 import { makeInbox } from '../services/inbox.js'
 import { makeNodeLinks } from '../services/node-links.js'
 import { makePublishedBlocks } from '../services/published-blocks.js'
-import type { InstanceSettings } from '../services/settings.js'
 import { makeSigners } from '../services/signers.js'
 import { makeTakedowns } from '../services/takedowns.js'
-import { AT, day, DOMAIN, settings } from './instance.js'
+import { AT, day, DOMAIN, settings, type TestSettings } from './instance.js'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, beasGrant, bookshops, caiLaptop, type Device, type Party } from './parties.js'
 
 /** Every service over one store, with `limits` over the defaults and `over` over the other settings. */
-export function newInstance(limits: Partial<InstanceLimits> = {}, store = makeStore(openDatabase(':memory:')), over: Partial<InstanceSettings> = {}) {
+export function newInstance(limits: Partial<InstanceLimits> = {}, store = makeStore(openDatabase(':memory:')), over: TestSettings = {}) {
   const config = settings(over, limits)
   const signers = makeSigners(store, config.limits)
   return {
@@ -182,4 +188,16 @@ export function deleteOf(
   const { to: person, from, room, sent_at } = invitation
   const body: InboxDeleteBody = { v: 1, domain, person, from, room, sent_at, asked_at: stampOf(at), nonce: nonce(), ...over }
   return { delete: body, sig: signAs(INBOX_DELETE_PURPOSE, body, by.seed), signer: by.proof }
+}
+
+/** A claim of the instance with the code it printed, for Ana by her desktop unless said, signed as it stands. */
+export function operatorClaimOf(code: string, { person = ana, by = anaDesktop, at = AT, domain = DOMAIN, over = {} }: Asking = {}): OperatorClaimRequest {
+  const body: OperatorClaimBody = { v: 1, domain, person: person.key, code, asked_at: stampOf(at), nonce: nonce(), ...over }
+  return { operator_claim: body, sig: signAs(OPERATOR_CLAIM_PURPOSE, body, by.seed), signer: by.proof }
+}
+
+/** An order to the instance, Ana's by her desktop unless said, signed as it stands. */
+export function orderOf(order: OperatorOrder, { person = ana, by = anaDesktop, at = AT, domain = DOMAIN, over = {} }: Asking = {}): OperatorOrderRequest {
+  const body: OperatorOrderBody = { v: 1, domain, person: person.key, order, asked_at: stampOf(at), nonce: nonce(), ...over }
+  return { operator_order: body, sig: signAs(OPERATOR_ORDER_PURPOSE, body, by.seed), signer: by.proof }
 }

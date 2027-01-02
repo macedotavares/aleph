@@ -41,6 +41,7 @@ function stand({ identity = READY_VIEW, accounts = [], held = null, away = false
     takenDown: [],
     left: 0,
     progress: null,
+    operates: [],
   })
   const nothing = () => () => undefined
   vi.stubGlobal('aleph', {

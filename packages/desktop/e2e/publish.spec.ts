@@ -363,6 +363,72 @@ test.describe('a node everyone can view', () => {
     }
   })
 
+  test('12. the window’s one button is what opens a node to everyone: Escape and a press outside leave it alone, and with the instance away the choice waits for a second press (#2172)', async () => {
+    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+    const { page } = ws
+    const untouched = async () => {
+      expect(await standing(page)).toBe('none')
+      expect(workspaceText(ws.dir)).not.toContain(':PUBLISHED:')
+    }
+    try {
+      await flowToEveryone(ws, instance)
+      await page.keyboard.press('Escape')
+      await expect(dialogOf(page)).toHaveCount(0)
+      await untouched()
+      await openShare(page)
+      await expect(everyoneOf(page)).toHaveValue('no-one')
+      await chooseEveryone(page)
+      await page.mouse.click(4, 4)
+      await expect(dialogOf(page)).toHaveCount(0)
+      await untouched()
+      expect(await pageStatus(instance, LIST)).toBe(404)
+
+      await openShare(page)
+      await chooseEveryone(page)
+      await instance.halt()
+      await buttonOf(page, 'Share').click()
+      await expect(refusalOf(page)).toHaveText(`Can’t reach ${instance.domain}. Check your connection, then try again. Nothing was released.`, {
+        timeout: WITHIN,
+      })
+      await expect(everyoneOf(page)).toHaveValue('everyone')
+      await untouched()
+
+      await instance.restart({ registration: 'open' })
+      await buttonOf(page, 'Share').click()
+      await expect(dialogOf(page)).toHaveCount(0, { timeout: WITHIN })
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('in-step')
+      expect(await pageStatus(instance, LIST)).toBe(200)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('13. a node made public after the one that mentions it leaves that one behind, and its window says the mention is why (#2223)', async () => {
+    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+    const { page } = ws
+    try {
+      await publishList(ws, instance)
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('in-step')
+      await openShare(page, BEA, 'Bea')
+      await chooseEveryone(page)
+      await buttonOf(page, 'Share').click()
+      await expect(dialogOf(page)).toHaveCount(0, { timeout: WITHIN })
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('changed')
+      // Its own globe comes with the mark's write, a moment after the window closes.
+      await expect.poll(() => standing(page, BEA), { timeout: WITHIN }).toBe('in-step')
+
+      await openShare(page)
+      await expect(bodyOf(page)).toContainText('Bea is public now, so its mention becomes a link when you release.', { timeout: WITHIN })
+      await expect(bodyOf(page)).not.toContainText('Since your last release')
+      if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/mention.png` })
+      await buttonOf(page, 'Release changes').click()
+      await expect(bodyOf(page)).toContainText('Readers have your latest version.', { timeout: WITHIN })
+      expect(await (await fetch(addressOf(instance, LIST))).text()).toContain(BEA)
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('8. after a relaunch everyone can view the node, and it is changed as it was', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     try {

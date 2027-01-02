@@ -487,6 +487,8 @@ const api = {
   publishedState: (): Promise<unknown> => ipcRenderer.invoke('published:state'),
   publishedLook: (address: string): Promise<unknown> => ipcRenderer.invoke('published:look', address),
   publishedClaim: (domain: string, handle: string): Promise<unknown> => ipcRenderer.invoke('published:claim', domain, handle),
+  publishedOperatorClaim: (address: string, code: string): Promise<unknown> => ipcRenderer.invoke('published:operator-claim', address, code),
+  publishedOperatorOrder: (domain: string, order: unknown): Promise<unknown> => ipcRenderer.invoke('published:operator-order', domain, order),
   publishedPlan: (id: string): Promise<unknown> => ipcRenderer.invoke('published:plan', id),
   publishedSend: (id: string, quiet = false): Promise<unknown> => ipcRenderer.invoke('published:send', id, quiet),
   publishedUnpublishPlan: (id: string): Promise<unknown> => ipcRenderer.invoke('published:unpublish-plan', id),

@@ -4,26 +4,41 @@
 // there reads back (`made_under`), read ahead as the caret lands in a row,
 // and as the pointer or the caret comes to a page's + row. Enter, a
 // paste, a Duplicate and the + row make their rows there at the key, dressed
-// with it (`madeRow`); before its read, the main process's way.
+// with it (`madeRow`); before its read, the main process's way. Under a block
+// of a shared node the window knows the answer without the read: nothing.
 
 import type { MadeUnder } from '@aleph/shared'
 import type { Changes } from './land-changes.js'
 import { localDataService } from '../services/local-data-service.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
+import { windowReplica } from '../services/shared-replica.js'
 
 const known = new Map<string, MadeUnder | null>()
 
-/** What a row made under `blockId` takes, as read; null for nothing, undefined before its read. */
+/**
+ * Whether a row made under `blockId` is made in a shared node, as the window
+ * knows it without asking (`SharedReplica.inNodeNow`): a row made there takes
+ * nothing from tags (rule 35, backlog #2409), so Enter and every gesture that
+ * makes a row there make it at the key, with no read to wait for (backlog
+ * #2447). Where nothing is shared, the check is one look at an empty map.
+ */
+function inSharedNode(blockId: string): boolean {
+  return windowSharedNodes().roles().size > 0 && windowReplica().inNodeNow(blockId)
+}
+
+/** What a row made under `blockId` takes, as read; null for nothing, known without the read in a shared node; undefined before its read. */
 export function madeUnderKnown(blockId: string): MadeUnder | null | undefined {
-  return known.get(blockId)
+  return inSharedNode(blockId) ? null : known.get(blockId)
 }
 
 /**
- * Read what a row made under each of `ids` takes, those not read yet: as the
- * caret lands in a row (`caretLandedIn`), and as the pointer or the caret comes to
- * a page's + row, for the row it makes (`usePageAdd`, backlog #1885).
+ * Read what a row made under each of `ids` takes, those not read yet and not
+ * in a shared node: as the caret lands in a row (`caretLandedIn`), and as the
+ * pointer or the caret comes to a page's + row, for the row it makes
+ * (`usePageAdd`, backlog #1885).
  */
 export function readMadeUnder(ids: readonly string[]): void {
-  const asked = [...new Set(ids)].filter((id) => !known.has(id))
+  const asked = [...new Set(ids)].filter((id) => !known.has(id) && !inSharedNode(id))
   if (asked.length === 0) return
   localDataService.madeUnder(asked).then(
     (m) => { for (const id of asked) known.set(id, m[id] ?? null) },

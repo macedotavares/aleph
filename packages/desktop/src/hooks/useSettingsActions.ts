@@ -70,7 +70,7 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     ...switchActions(SETTINGS.recordActivity, recording, setRecordActivity),
     valueAction(SETTINGS.workspaceName, openAt),
     // Settings › Sharing is there where identity is on alone.
-    ...(identityAvailable() ? [valueAction(SETTINGS.relay, openAt)] : []),
+    ...(identityAvailable() ? [valueAction(SETTINGS.relay, openAt), valueAction(SETTINGS.claimInstance, openAt)] : []),
     // The Numbers group once an open has recorded it; the separator's with a point mark only, as its row (FX2).
     ...(numbers === null
       ? []

@@ -22,7 +22,7 @@ describe('the publishing wrappers', () => {
     )
     vi.stubGlobal('window', { aleph })
     const names = Object.keys(wrappers).sort()
-    expect(names).toHaveLength(14)
+    expect(names).toHaveLength(16)
     for (const name of names) {
       const wrapper = wrappers[name as keyof typeof wrappers] as (...args: unknown[]) => unknown
       const args = Array.from({ length: wrapper.length }, (_, i) => `argument ${i}`)

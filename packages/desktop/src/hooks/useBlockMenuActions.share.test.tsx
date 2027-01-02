@@ -52,7 +52,17 @@ afterEach(() => {
 async function identity(view: IdentityView = READY_VIEW, role: 'edit' | 'view' = 'edit', ended: object[] = []) {
   vi.stubGlobal('aleph', {
     publishedState: () =>
-      Promise.resolve({ on: view.available, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }),
+      Promise.resolve({
+        on: view.available,
+        defaultInstance: 'instance.test',
+        accounts: [],
+        name: null,
+        changed: [],
+        takenDown: [],
+        left: 0,
+        progress: null,
+        operates: [],
+      }),
     onPublishedChanged: () => () => {},
     ...(view.available ? { identity: true } : {}),
     identityState: () => Promise.resolve(view),

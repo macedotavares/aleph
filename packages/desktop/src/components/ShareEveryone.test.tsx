@@ -4,7 +4,7 @@
 // address here is invented.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import type { PublishPlan } from '@aleph/shared'
 import { ANA_PERSON } from '../../test-support/identity-bridge.js'
 import { BEA_PERSON, NODE, button, dialog, fakeSharing, node, resetSharingWindow, settle, shareTrip, show } from '../../test-support/sharing-window.js'
@@ -40,6 +40,7 @@ const plan = (over: Partial<PublishPlan> = {}): PublishPlan => ({
   fresh: 0,
   changed: 0,
   gone: 0,
+  byMention: { rows: 0, opened: none, closed: none },
   mentions: none,
   files: none,
   apart: none,
@@ -152,6 +153,20 @@ describe('Everyone else', () => {
     await press(name)
     expect(fake.calls).toEqual([['send', NODE, quiet]])
     expect(text()).toContain('Readers have your latest version.')
+  })
+
+  it('says which mention is why, where nothing was edited, and counts edits apart from it (#2223)', async () => {
+    notes.published = 'aleph.example'
+    fakeSharing().plan = plan({ state: 'changed', changed: 1, byMention: { rows: 1, opened: { count: 1, labels: ['Kimchi'] }, closed: none } })
+    await show(shareTrip)
+    expect(text()).toContain('Kimchi is public now, so its mention becomes a link when you release.')
+    expect(text()).not.toContain('Since your last release')
+    cleanup()
+    resetSharingWindow()
+    fakeSharing().plan = plan({ state: 'changed', changed: 3, byMention: { rows: 1, opened: none, closed: { count: 1, labels: ['Kimchi'] } } })
+    await show(shareTrip)
+    expect(text()).toContain('Since your last release, 2 nodes changed.')
+    expect(text()).toContain('Kimchi is no longer public, so its link leads nowhere until you release.')
   })
 
   it('takes the page down at Done, having said what that does', async () => {

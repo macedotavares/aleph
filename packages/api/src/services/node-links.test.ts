@@ -9,6 +9,7 @@ import { claimNames, claimOf, newInstance } from '../test-support/documents.js'
 import { AT, day, DOMAIN, MINUTE } from '../test-support/instance.js'
 import { answerOf, freshKey, keepOf, linkPath, NODE_ID, sealedRows } from '../test-support/links.js'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, cai, removalOf } from '../test-support/parties.js'
+import { applyHere } from './operator.js'
 
 let on = newInstance()
 const live = (saying: Parameters<typeof answerOf>[1] = {}) => answerOf({ live: freshKey() }, saying)
@@ -203,4 +204,12 @@ describe('the owner and the operator', () => {
     on.takedowns.letBack(at)
     expect(served()).toBe('not-found')
   })
+})
+
+it('keeps its person’s handle from being freed until it closes', () => {
+  const free = () => applyHere(on.store, { do: 'free-name', name: 'ana' }, AT).ok
+  keep(live())
+  expect(free()).toBe(false)
+  keep(closed({ turn: 2 }))
+  expect(free()).toBe(true)
 })

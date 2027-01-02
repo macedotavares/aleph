@@ -9,7 +9,7 @@
 // answers `on: false` and every other channel `off`, and nothing else is made.
 
 import { join } from 'node:path'
-import { DEFAULT_INSTANCE, now, type PublishedBlock, type PublishedView, type PublishingResult, type ResignChoice } from '@aleph/shared'
+import { DEFAULT_INSTANCE, now, type OperatorOrder, type PublishedBlock, type PublishedView, type PublishingResult, type ResignChoice } from '@aleph/shared'
 import { identityOn } from './identity/gate.js'
 import type { IdentityService } from './identity/service.js'
 import { asWindow, onChangeSet } from './ipc/graph-changed.js'
@@ -40,7 +40,17 @@ export interface PublishedStart {
 
 const OFF: PublishingResult<never> = { ok: false, reason: 'off' }
 const FAILED: PublishingResult<never> = { ok: false, reason: 'internal' }
-const OFF_VIEW: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }
+const OFF_VIEW: PublishedView = {
+  on: false,
+  defaultInstance: DEFAULT_INSTANCE,
+  accounts: [],
+  name: null,
+  changed: [],
+  takenDown: [],
+  left: 0,
+  progress: null,
+  operates: [],
+}
 
 interface Running {
   service: Promise<PublishedService | null>
@@ -88,6 +98,8 @@ function register(): void {
   route<PublishedView>('published:state', { off: OFF_VIEW, failed: OFF_VIEW }, (s) => s.state())
   call('published:look', (s, { args }) => s.look(String(args[0])))
   call('published:claim', (s, { args }) => s.claim(String(args[0]), String(args[1])))
+  call('published:operator-claim', (s, { args }) => s.claimInstance(String(args[0]), String(args[1])))
+  call('published:operator-order', (s, { args }) => s.order(String(args[0]), args[1] as OperatorOrder))
   call('published:plan', (s, { args }) => s.plan(String(args[0])))
   call('published:send', (s, { args, window }) => s.send(String(args[0]), window, args[1] === true))
   call('published:unpublish-plan', (s, { args }) => s.unpublishPlan(String(args[0])))
@@ -145,6 +157,16 @@ export function startPublished(options: PublishedStart): void {
       })
   }
   register()
+}
+
+/** Another computer of the person's named `domain` as their instance: the handle they hold there shows from now on, with no restart. */
+export function learnInstance(domain: string): void {
+  void running?.service
+    .then((service) => service?.learnt(domain))
+    .catch((error: unknown) => {
+      // why: the next open of the workspace asks again.
+      logFailure('the instance learnt', error)
+    })
 }
 
 /** Stops the service. Every later call answers as if publishing were off. */

@@ -21,9 +21,12 @@ export interface WalkedRow {
   readonly note: readonly string[]
 }
 
-/** Whether the index lists more rows for `match` than `cap`: past it, the walk reads fewer. */
-export function denser(db: Database, match: string, cap: number): boolean {
-  return countUpTo(db, 'SELECT rowid FROM search_words WHERE search_words MATCH ?', [match], cap) > cap
+/** Whether the index lists more rows for `match` than `cap`: past it, the walk reads fewer. The rows of `left` aren't counted. */
+export function denser(db: Database, match: string, cap: number, left: ReadonlySet<string> = new Set()): boolean {
+  if (left.size === 0) return countUpTo(db, 'SELECT rowid FROM search_words WHERE search_words MATCH ?', [match], cap) > cap
+  const others =
+    'SELECT rowid FROM search_words WHERE search_words MATCH ? AND rowid NOT IN (SELECT rowid FROM blocks WHERE id IN (SELECT value FROM json_each(?)))'
+  return countUpTo(db, others, [match, JSON.stringify([...left])], cap) > cap
 }
 
 /** How many rows a page of the walk reads. */

@@ -16,7 +16,9 @@ import { documentIn } from './services/documents.js'
 import { currentOf, makeHandles } from './services/handles.js'
 import { makeInbox } from './services/inbox.js'
 import { makeNodeLinks } from './services/node-links.js'
+import { makeOperator, newOperatorCode } from './services/operator.js'
 import { makePublishedBlocks } from './services/published-blocks.js'
+import { relayRulesOver, settingsOver } from './services/rules.js'
 import { makeSigners } from './services/signers.js'
 import { makeTakedowns } from './services/takedowns.js'
 
@@ -30,6 +32,8 @@ interface Options {
   /** The time now, in milliseconds. */
   clock: () => number
   log: (line: string) => void
+  /** Runs on the store before the instance answers anyone, for a test that sets its rules. */
+  prepare?: (store: Store) => void
 }
 
 /** Where a server listens, as the address a client on this machine reaches it at. */
@@ -62,7 +66,7 @@ async function relayOn(server: Server, { config, databasePath, clock, log }: Opt
     holdsName: (person: string) => currentOf(store, person) !== undefined,
     removalsOf: (person: string) => store.removalsOf(person).map((bytes) => documentIn(bytes) as DeviceRemoval),
   }
-  const relay = attachRelay(server, { store: relayStore, clock, log, config: config.relay, address: () => address, instance })
+  const relay = attachRelay(server, { store: relayStore, clock, log, config: relayRulesOver(store, config.relay), address: () => address, instance })
   const backUps = file === null ? null : await answerBackUps(file, relayStore.copyTo, log)
   return {
     answers: relay.answers,
@@ -77,8 +81,9 @@ async function relayOn(server: Server, { config, databasePath, clock, log }: Opt
 /** Starts an instance and answers where it listens. `close` ends its connections and closes its database. */
 export async function startInstance(options: Options): Promise<{ origin: string; close: () => Promise<void> }> {
   const { config, databasePath, clock, log } = options
-  const { settings } = config
   const store = makeStore(openDatabase(databasePath))
+  options.prepare?.(store)
+  const settings = settingsOver(store, config.settings)
   const signers = makeSigners(store, settings.limits)
   const services = {
     signers,
@@ -88,11 +93,15 @@ export async function startInstance(options: Options): Promise<{ origin: string;
     takedowns: makeTakedowns(store),
     inbox: makeInbox(store, signers, settings),
     links: makeNodeLinks(store, signers, settings),
+    operator: makeOperator(store, signers, settings.domain),
     clock,
   }
   const pages = makePages(services, settings)
   let relay: Awaited<ReturnType<typeof relayOn>> = null
-  const answer = makeRequestHandler(makeHandlers(services, config), pages.answer, { requestBytes: settings.limits.request_bytes, log })
+  const answer = makeRequestHandler(makeHandlers(services, { settings, sourceUrl: config.sourceUrl }), pages.answer, {
+    requestBytes: settings.limits.request_bytes,
+    log,
+  })
   const server = createServer((request, response) => {
     // A page that reads a node by its link asks the relay, at the instance's own address.
     if (relay?.answers(request, response) !== true) answer(request, response)
@@ -101,6 +110,9 @@ export async function startInstance(options: Options): Promise<{ origin: string;
   try {
     relay = await relayOn(server, options, store)
     await listen(server, config.port, config.host)
+    if (store.operator() === undefined) {
+      log(`Nobody runs this instance yet. Claim it in Aleph, Settings › Sharing, with the code ${newOperatorCode(store, clock())}. It works once.`)
+    }
   } catch (error) {
     await relay?.close()
     store.close()

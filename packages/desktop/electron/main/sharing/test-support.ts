@@ -6,9 +6,9 @@
 // as the relay's tests use them: each seed is the SHA-256 of a text the file
 // gives, so no seed is written here. Every name and every row is invented.
 
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import {
   joinAnswerCard,
   makeJoinRequest,
@@ -18,12 +18,12 @@ import {
   makeRelayHello,
   makeInboxInvitation,
   makeWrap,
-  openInboxInvitation,
   openKeyWrap,
   openOwnerWrap,
   sealChange,
   sealReading,
   signInboxDelete,
+  signInboxNote,
   signLinkKeep,
   signInboxRead,
   signProfile,
@@ -38,13 +38,14 @@ import {
   SHARED_TEXT,
   SHARED_TEXT_STYLES,
   hostTimeZone,
+  type DeviceRemoval,
   type SignedProfile,
 } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import type { Device, Key } from '../../../../relay/src/test-support/parties.js'
 import { openDatabase } from '../db/index.js'
 import { loro, type Loro } from '../document/loro.js'
-import type { Actor } from '../identity/actor.js'
+import { invitationCalls, type Actor } from '../identity/actor.js'
 import { systemStore } from '../identity/key-store.js'
 import { FakeSafeStorage } from '../identity/test-support.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -101,12 +102,15 @@ export function testActor(
     devices?: () => readonly string[]
     /** Whether this computer holds the person's key, as one does where it was made or typed from the sheet: it does unless told otherwise. */
     holdsPersonKey?: boolean
+    /** The removals this computer knows when asked: none unless given. */
+    removals?: () => DeviceRemoval[]
   } = {},
 ): Actor {
   const store = systemStore(new FakeSafeStorage(), { api: 'async', platform: 'darwin' })
   const sign = (as: string): SignedProfile =>
     signProfile(makeProfile({ author: person.key, name: as, issuedAt: Date.parse('2026-12-20T09:00:00Z') }), device.seed, device.proof)
   let card = name === null ? null : sign(name)
+  const removals = (): DeviceRemoval[] => options.removals?.() ?? []
   return {
     person: person.key,
     device: device.key,
@@ -145,15 +149,15 @@ export function testActor(
       card = sign(as)
       return Promise.resolve(card)
     },
-    removalsFor: () => [],
+    removalsFor: removals,
     invite: (input) => Promise.resolve(makeInboxInvitation(input, device.seed, device.proof)),
-    openInvitation(invitation) {
-      const known = { removals: [] }
-      // A computer approved with a code word holds its own key alone, and opens through the wrap made for it.
-      if (options.holdsPersonKey === false || invitation.invitation.wraps.some((wrap) => wrap.to === device.key))
-        return Promise.resolve(openInboxInvitation(invitation, device.seed, known))
-      return Promise.resolve(openInboxInvitation(invitation, person.seed, known))
-    },
+    ...invitationCalls({
+      device: device.key,
+      withDevice: (task) => Promise.resolve(task(device.seed)),
+      withPerson: (task) => Promise.resolve(options.holdsPersonKey === false ? null : task(person.seed)),
+      removalsFor: removals,
+    }),
+    inboxNote: (input) => Promise.resolve(signInboxNote(input, device.seed, device.proof)),
     inboxRead: ({ domain, at }) => Promise.resolve(signInboxRead({ domain, person: person.key, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
     keepLink: (input) => Promise.resolve(signLinkKeep(input, device.seed, device.proof)),
     inboxDelete: ({ at, ...named }) => Promise.resolve(signInboxDelete({ ...named, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
@@ -175,6 +179,7 @@ export const nobody = (root: string): SharingDeps['people'] => ({
   dir: join(root, 'app', 'identity'),
   home: () => TEST_INSTANCE,
   held: () => false,
+  hold: () => undefined,
   fetch: noInstance,
 })
 
@@ -299,10 +304,33 @@ export function copiedWorkspace(first: Member, roots: string[]): TestWorkspace {
   return { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
 }
 
-/** What the service is given of people: app data under `root`, and the test's instance when one was given, on which this person holds a handle unless told otherwise. */
+/**
+ * The folder's sync, from one computer of a person's to another: who is blocked, the files of what was held back, and
+ * the notes the computers leave each other, as `from` has them. `to` alone writes its own note, so a sync never brings
+ * it an older copy of that one.
+ */
+export function carryFolder(from: Member, to: Member): void {
+  mkdirSync(join(to.folder, '.aleph'), { recursive: true })
+  const own = `${to.actor.device}.json`
+  for (const name of ['people.json', 'inbox-held', 'inbox-notes']) {
+    const [there, here] = [join(from.folder, '.aleph', name), join(to.folder, '.aleph', name)]
+    if (name !== 'inbox-notes') rmSync(here, { recursive: true, force: true })
+    if (existsSync(there)) cpSync(there, here, { recursive: true, filter: (source) => basename(source) !== own })
+  }
+}
+
+/**
+ * What the service is given of people: app data under `root`, and the test's instance when one was given, on which this
+ * person holds a handle unless told otherwise. A computer told otherwise keeps the instance it is given to hold, as the
+ * app does in `instances.json`.
+ */
 function peopleOf(root: string, instance: MemberOptions['instance']): SharingDeps['people'] {
   if (instance === undefined) return nobody(root)
-  return { ...nobody(root), home: () => instance.home ?? TEST_INSTANCE, held: () => instance.held !== false, fetch: instance.fetch }
+  let [home, held] = [instance.home ?? TEST_INSTANCE, instance.held !== false]
+  const hold = (domain: string): void => {
+    ;[home, held] = [domain, true]
+  }
+  return { ...nobody(root), home: () => home, held: () => held, hold, fetch: instance.fetch }
 }
 
 /** `socket` as a computer that hears what `hears` makes of each of its relay's messages: the handler the line sets is wrapped as it is set. */

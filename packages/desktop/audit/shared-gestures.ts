@@ -8,7 +8,8 @@
 
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { HOME_BLOCK_ID, dayBlockId, generateNKeysBetween, nowDate, present, type ChildPlace, type SharingResult } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
+import { HOME_BLOCK_ID, generateNKeysBetween, present, type ChildPlace, type SharingResult } from '@aleph/shared'
 import { keyAfterLast } from '../test-support/in-app.js'
 import { launchWith, type Workspace } from '../e2e/workspace.js'
 import {
@@ -83,30 +84,24 @@ async function shareBigNode(ana: Session['page']): Promise<{ node: string; link:
 }
 
 /**
- * "place a shared node of 1,000 rows" and "take a shared node of 1,000 rows out": Ana's big node, joined and taken
- * off today's page, where a link's node lands, is placed under the run's day and taken out again, each by the channel
+ * "place a shared node of 1,000 rows" and "take a shared node of 1,000 rows out": Ana's big node, joined by
+ * its link, which gives it no place, is placed under the run's day and taken out again, each by the channel
  * the window's gesture calls.
  */
 async function measurePlacing(s: Session, ana: Session['page'], step: Step, dayId: string): Promise<void> {
   const { node, link } = await shareBigNode(ana)
   expect(await sharing<SharingResult>(s.page, 'sharingSetName', BEA)).toMatchObject({ ok: true })
   expect(await sharing<SharingResult>(s.page, 'sharingJoin', link)).toMatchObject({ ok: true })
-  const at = nowDate()
-  const today = dayBlockId(at.getFullYear(), at.getMonth() + 1, at.getDate())
-  let landed = ''
+  // A node joined by its link lands in Network alone: under the Shared node, in no place of the person's outline.
   await expect
     .poll(
       async () => {
-        const places = await invokeIn<ChildPlace[]>(s.page, 'child_places', { parentId: today })
-        landed = places.find((p) => p.blockId === node)?.placementId ?? ''
-        return landed
+        const places = await invokeIn<ChildPlace[]>(s.page, 'child_places', { parentId: SHARED_BLOCK_ID })
+        return places.some((p) => p.blockId === node)
       },
       { timeout: 180_000 },
     )
-    .not.toBe('')
-  // The join's own later work ends before the place a link's node lands in is taken away.
-  await s.quiet()
-  await invokeIn(s.page, 'delete_rendering', { placementId: landed })
+    .toBe(true)
   await s.quiet()
 
   const placementId = randomUUID()

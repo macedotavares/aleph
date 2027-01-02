@@ -13,11 +13,12 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { personOf, setUp, sharedWorld, type TestComputer } from '../identity/test-support.js'
-import { addDomain, claim, look, readDomains } from './account.js'
+import { addDomain, claim, look, readDomains, readOperated, setOperated } from './account.js'
 import { clientFor } from './client.js'
 
 let open: ScratchInstance
 let server: Server | undefined
+const ANA = 'a1'.repeat(32)
 const roots: string[] = []
 
 beforeAll(async () => {
@@ -144,6 +145,16 @@ describe('instances.json', () => {
     addDomain(dir, 'pub.alephweb.org')
     expect(readDomains(dir)).toEqual(['pub.alephweb.org', 'localhost:3001'])
 
+    setOperated(dir, 'localhost:3001', ANA)
+    addDomain(dir, 'example.org')
+    expect(readOperated(dir, ANA)).toEqual(['localhost:3001'])
+    expect(readOperated(dir, 'b2'.repeat(32))).toEqual([])
+    expect(readDomains(dir)).toEqual(['pub.alephweb.org', 'localhost:3001', 'example.org'])
+    setOperated(dir, 'localhost:3001', null)
+    expect(readOperated(dir, ANA)).toEqual([])
+
+    writeFileSync(join(dir, 'instances.json'), JSON.stringify({ v: 1, domains: ['example.org'], operated: [null, 7, { domain: 'ftp://x', person: ANA }] }))
+    expect(readOperated(dir, ANA)).toEqual([])
     writeFileSync(join(dir, 'instances.json'), JSON.stringify({ v: 2, domains: ['pub.alephweb.org'] }))
     expect(readDomains(dir)).toEqual([])
     writeFileSync(join(dir, 'instances.json'), JSON.stringify({ v: 1, domains: ['pub.alephweb.org', 'ftp://x', 7] }))

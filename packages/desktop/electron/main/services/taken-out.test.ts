@@ -34,7 +34,8 @@ import { OWNED } from './taken-rows.js'
 import { settleMarks, withTakeBack, type MarkReading } from './taken-out.js'
 import { applyOutlineEdit } from './outline-edit.js'
 import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
-import { restoreFromTrash } from './trash-relink.js'
+import { restoreFromTrash, unrestoreFromTrash } from './trash-relink.js'
+import { theirsTrash } from './theirs-trash.js'
 
 const ZONE = hostTimeZone()
 const STAMP = '[2026-12-30 Wed 09:00]'
@@ -327,7 +328,7 @@ describe('a row restored from the Trash', () => {
     expect(childrenOf(TRIP)).toEqual([FERRY, PACK])
   })
 
-  it('answers the take-out from the Trash’s Restore, and its undo leaves every table as a restore and its undo leave them', () => {
+  it('answers the take-out from the Trash’s Restore, and its undo leaves every table as a restore and its undo leave them, but the Library’s entry', () => {
     pinnedInTrash()
     // The same restore and its undo with the guard lifted, which take nothing out, rolled back.
     let plain: Record<string, string[]> = {}
@@ -346,30 +347,56 @@ describe('a row restored from the Trash', () => {
     const t = present(restoreFromTrash(ctx, MAP).takenOut)
     expect(t.root).toEqual([MAP, idOf(MAP)])
     expect(t.dropped?.map(({ parentId }) => parentId)).toEqual([FERRY])
+    expect(t.places.find(([old]) => old === t.filed)?.[1]).toBe(placeOf(idOf(MAP), LIBRARY_BLOCK_ID))
     withTakeBack(ctx, t, idOf(MAP), (id) => {
       trashBlock(ctx, id)
     })
-    // The Library's entry the restore filed takes a fresh id each time.
-    const filed = (rows: Record<string, string[]>): Record<string, string[]> => {
-      const placements = (rows['placements'] ?? []).map((row) => {
-        const { id: _id, created_at: _at, ...rest } = JSON.parse(row) as Record<string, unknown>
-        return JSON.stringify(rest['parent_id'] === LIBRARY_BLOCK_ID ? rest : { id: _id, created_at: _at, ...rest })
-      })
-      return { ...rows, placements: placements.sort() }
+    // The plain pair keeps the entry its restore filed in the Library, as an undo keeps the filing of a row of the
+    // person's own. A row of the node with that place would be the person's own in the Trash, and a redo would take
+    // nothing out, so the take-back takes it away (backlog #2446): the two differ by that one place.
+    const inLibrary = (row: string): boolean => {
+      const place = JSON.parse(row) as Record<string, unknown>
+      return place['block_id'] === MAP && place['parent_id'] === LIBRARY_BLOCK_ID
     }
-    expect(filed(baseRows())).toEqual(filed(plain))
+    expect((plain['placements'] ?? []).filter(inLibrary)).toHaveLength(1)
+    expect(baseRows()).toEqual({ ...plain, placements: (plain['placements'] ?? []).filter((row) => !inLibrary(row)) })
   })
 
-  it('answers the take-out from a run’s restore, and the run’s trash with it takes the row back to the Trash under its old id', () => {
+  // docs/plans/moved-out-row.md, section 6.6 and cases 7, 11 and 21: an undo brings back the state before the step,
+  // and a redo takes the row out again under the same new ids (backlog #2446).
+  it('goes back to the Trash as the node’s entry on the Restore’s undo, as before it, and the redo takes it out under the same new ids, twice', () => {
+    pinnedInTrash()
+    const before = baseRows()
+    expect(theirsTrash(db, [TRIP]).get(MAP)).toBe(TRIP)
+    for (let round = 0; round < 2; round++) {
+      const t = present(restoreFromTrash(ctx, MAP).takenOut)
+      expect(t.blocks).toEqual([[MAP, idOf(MAP)]])
+      expect(placesOf(idOf(MAP))).toEqual([FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID].sort())
+      expect(has(MAP)).toBe(false)
+      withTakeBack(ctx, t, idOf(MAP), (id) => {
+        unrestoreFromTrash(ctx, { blockId: id, relinked: null, from: null })
+      })
+      expect(baseRows()).toEqual(before)
+      expect(theirsTrash(db, [TRIP]).get(MAP)).toBe(TRIP)
+      expect(has(idOf(MAP))).toBe(false)
+    }
+  })
+
+  it('answers the take-out from a run’s restore, and the run’s trash with it takes the row back to the Trash as the node’s entry, so both repeat under the same ids', () => {
     pinnedInTrash()
     trashBlock(ctx, PACK)
-    const taken = restoreBlocks(ctx, [MAP, PACK])
-    expect(taken.map((t) => t.root)).toEqual([[MAP, idOf(MAP)]])
-    expect(placesOf(idOf(MAP))).toContain(LIBRARY_BLOCK_ID)
-    expect(childrenOf(TRIP)).toEqual([PACK])
-    trashBlocks(ctx, [MAP, PACK], taken)
-    expect(has(idOf(MAP))).toBe(false)
-    expect(trashed()).toEqual([FERRY, MAP, PACK].sort())
+    const before = baseRows()
+    for (let round = 0; round < 2; round++) {
+      const taken = restoreBlocks(ctx, [MAP, PACK])
+      expect(taken.map((t) => t.root)).toEqual([[MAP, idOf(MAP)]])
+      expect(placesOf(idOf(MAP))).toContain(LIBRARY_BLOCK_ID)
+      expect(childrenOf(TRIP)).toEqual([PACK])
+      trashBlocks(ctx, [MAP, PACK], taken)
+      expect(has(idOf(MAP))).toBe(false)
+      expect(trashed()).toEqual([FERRY, MAP, PACK].sort())
+      expect(baseRows()).toEqual(before)
+      expect(theirsTrash(db, [TRIP]).get(MAP)).toBe(TRIP)
+    }
   })
 
   it('answers the take-out from a delete’s undo made at the key, which accepts the row under its new id', () => {

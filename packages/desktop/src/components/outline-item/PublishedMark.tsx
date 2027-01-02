@@ -81,7 +81,7 @@ export function usePublishedPresence(fact: MarkFact): MarkPresence | null {
 
 /**
  * What a row draws of its node's public copy (docs/plans/n4-publish.md, D21): the globe after the row's details, held
- * through its leaving fade, and `released`, which its text's run turns into Release changes… while readers are behind.
+ * through its leaving fade, and `publicNode`, which its text's run turns into Taken down… where the operator took it down.
  */
 export function useRowPublished(item: Pick<BlockWithPlacement, 'block' | 'facts'>, liveBlock: Block | null, on: boolean) {
   const publishedFact: MarkFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
@@ -90,9 +90,14 @@ export function useRowPublished(item: Pick<BlockWithPlacement, 'block' | 'facts'
   return {
     publishedFact,
     publishedMark: mark === null ? null : <PublishedMark blockId={blockId} {...mark} />,
-    released: mark === null || mark.phase === 'leave' ? null : { blockId, domain: mark.domain },
+    publicNode: mark === null || mark.phase === 'leave' ? null : { blockId, domain: mark.domain },
   }
 }
+
+/** At the end of a page's path: the node above the page whose readers are behind (`useBehindAbove`). */
+export const MarkOnPath = ({ blockId, domain }: { blockId: string; domain: string }) => (
+  <PublishedMark blockId={blockId} domain={domain} phase="arrive" onLeft={() => {}} />
+)
 
 interface PublishedMarkProps extends MarkPresence {
   blockId: string

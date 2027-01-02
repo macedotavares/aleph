@@ -2,7 +2,8 @@
 // of the app: Ana names Bea by her handle, which leaves an invitation in Bea's inbox at the instance; Bea's Aleph reads
 // it when she opens Network, she accepts it, and both write in the same rows; with Network closed, her Aleph's wait at
 // her instance shows it within seconds (docs/formats/instance-api.md, Waiting for a change); and Cai, with nothing set up, joins by an
-// invitation link with a name alone, then takes his handle with his first Share…; and Network says when a person's own
+// invitation link with a name alone, then takes his handle with his first Share…; a computer Bea approves after the
+// share shows the request and opens the node (docs/plans/network-1-people.md, section 10, backlog #2262); and Network says when a person's own
 // instance can't be reached to read what was shared with them. Each test starts an instance that gives handles, keeps the inboxes and runs the
 // relay, and its copies (`network-support.ts`), and stops them after. Then what Bea keeps and is told once a node shared by
 // handle ends for her (docs/plans/kept-copy.md, backlog #2345): a copy of her own where she placed it or wrote in it, a notice
@@ -17,7 +18,23 @@ import type { Locator, Page } from 'playwright'
 import { present, type HandleAnswer } from '@aleph/shared'
 import { invokeIn } from '../test-support/in-app.js'
 import { NOT_ACCEPTED_YET } from '../src/lib/sharing-words.js'
-import { NARROW, buttonOf, countOf, dialogOf, firstShare, group, member, squeezedRows, widen, withStand, type Stand } from './network-support.js'
+import {
+  NARROW,
+  WITHIN_A_TICK,
+  approveByWords,
+  asks,
+  buttonOf,
+  countOf,
+  dialogOf,
+  firstShare,
+  group,
+  member,
+  openIdentity,
+  squeezedRows,
+  widen,
+  withStand,
+  type Stand,
+} from './network-support.js'
 import {
   ANA,
   ANA_TREE,
@@ -40,13 +57,14 @@ import {
   rowText,
   setTheme,
   shareTrip,
+  sharingEnv,
   showTrip,
   toastLayout,
   tripRow,
   typeAt,
 } from './shared-node-support.js'
 import { lineEndKey } from './line-keys.js'
-import { gotoSection, workspaceText, type Workspace } from './workspace.js'
+import { gotoSection, launchPeer, workspaceText, type Peer, type Workspace } from './workspace.js'
 
 /** Bea's own "Garden jobs", which her Notebook holds as it starts. */
 const GARDEN = '7b000000-0000-4000-8000-000000000001'
@@ -101,6 +119,22 @@ async function shareWithBea(a: Page): Promise<void> {
   await field.press('Enter')
   await buttonOf(a, 'Share').click()
   await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
+}
+
+/** Bea takes her handle with a Share… of her own, and Ana shares "Trip plan" with her by it. Bea accepts nothing. */
+async function sharedAndWaiting({ open }: Stand): Promise<{ anas: Workspace; beas: Workspace }> {
+  const anas = await open(ANA_TREE)
+  const beas = await open(BEA_TREE)
+  const [a, b] = [anas.page, beas.page]
+  await makeIdentity(a)
+  await makeIdentity(b)
+  await gotoSection(b, 'Notebook')
+  await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
+  await closeShare(b)
+  await showTrip(a)
+  await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+  await shareWithBea(a)
+  return { anas, beas }
 }
 
 /** Ana opens the node's Share window from its row. */
@@ -283,7 +317,7 @@ test.describe('sharing with a person', () => {
 
       // Bea's says whose it is, and opens it.
       await gotoSection(b, 'Network')
-      await expect(group(b, 'With me')).toContainText(`${ANA} · can edit`)
+      await expect(group(b, 'With me')).toContainText(ANA)
       // Nothing with words stands beside a node's text, in a narrow window or a wide one (backlog #2190).
       for (const width of [NARROW, 1280]) {
         for (const ws of [anas, beas]) await widen(ws, width)
@@ -299,6 +333,37 @@ test.describe('sharing with a person', () => {
       await group(b, 'With me').locator('.outline-item-bullet').first().dblclick()
       await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
       await bound(b)
+    })
+  })
+
+  test('a computer Bea approves after Ana shared with her shows the request, and Accept opens the node there', async () => {
+    await withStand(async (stand) => {
+      const { beas } = await sharedAndWaiting(stand)
+      let peer: Peer | undefined
+      try {
+        peer = await launchPeer(beas, { env: sharingEnv(stand.relay) })
+        const p = peer.page
+        await openIdentity(p)
+        await approveByWords(beas.page, await asks(beas, peer, PASSPHRASE))
+        await expect(p.getByRole('button', { name: 'Keep my key here too', exact: true })).toBeVisible({ timeout: WITHIN_A_TICK })
+        await p.keyboard.press('Escape')
+        await expect(p.locator('.settings-pane')).toHaveCount(0)
+
+        // Bea's first copy passes the key through the folder, which the new one looks at every 15 seconds.
+        await gotoSection(p, 'Network')
+        await expect(group(p, 'Requests')).toContainText('Trip plan', { timeout: 90_000 })
+        await group(p, 'Requests').getByRole('button', { name: 'Accept', exact: true }).click()
+        await expect(p.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 30_000 })
+        await bound(p)
+        await expect.poll(() => rowText(p, FERRY)).toBe('Book the ferry')
+
+        // The note named her instance too, so her handle shows here with no restart.
+        await openIdentity(p)
+        await p.locator('.settings-pane-nav .sidebar-item', { hasText: 'About' }).click()
+        await expect(p.locator('.settings-pane')).toContainText('@bea')
+      } finally {
+        await peer?.close()
+      }
     })
   })
 

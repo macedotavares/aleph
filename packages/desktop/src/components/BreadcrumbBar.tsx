@@ -19,7 +19,7 @@ import { calendarLevelAt } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
 import { useBehindAbove } from '../hooks/useBehindAbove.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
-import { ReleaseOnPath } from './outline-item/ReleaseWords.js'
+import { MarkOnPath } from './outline-item/PublishedMark.js'
 
 // The anchors' names, one map for the app (`ANCHOR_LABELS`, `lib/sections.ts`).
 const ROOT_LABELS = ANCHOR_LABELS
@@ -191,9 +191,9 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
       data-stuck={stuck && shown ? 'true' : undefined}
     >
       {crumbs.length > 0 && (
-        <CrumbPath>{crumbs}</CrumbPath>
+        <CrumbPath end={behind === null ? null : <MarkOnPath {...behind} />}>{crumbs}</CrumbPath>
       )}
-      {behind !== null && <ReleaseOnPath blockId={behind} />}
+      {crumbs.length === 0 && behind !== null && <MarkOnPath {...behind} />}
       {trailing != null && <div className="sticky-trail-trailing">{trailing}</div>}
     </div>
   )

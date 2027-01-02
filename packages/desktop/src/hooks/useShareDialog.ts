@@ -169,6 +169,8 @@ export interface ShareWindow {
   /** The button that copies a link can be pressed. */
   canCopy: boolean
   copy: () => void
+  /** Copies a link to a node inside, for someone the window's Share can't reach (#2261). */
+  copyInside: (node: string) => void
   cancel: (invitation: string) => void
   /** How this person ends the node's sharing from here: its owner, on a computer that holds its key, stops it, and anyone else in it leaves. Null for a node not shared, or still on its way. */
   ends: 'stop' | 'leave' | null
@@ -523,13 +525,13 @@ function useInvitations(
   nodeId: string,
   { canMake, newName }: { canMake: boolean; newName: string | null },
   { refresh, alive }: Pick<ReturnType<typeof useShareFacts>, 'refresh' | 'alive'>,
-): Pick<ShareWindow, 'canCopy' | 'copy' | 'cancel'> {
+): Pick<ShareWindow, 'canCopy' | 'copy' | 'copyInside' | 'cancel'> {
   const [busy, setBusy] = useState(false)
   const canCopy = canMake && !busy
-  const copy = () => {
+  const copyTo = (node: string) => {
     if (!canCopy) return
     setBusy(true)
-    void copyLink(nodeId, newName, refresh, () => alive.current)
+    void copyLink(node, newName, refresh, () => alive.current)
       .catch(() => {
         showToast('Aleph couldn’t make an invitation link. Try again.', [], { failed: true })
       })
@@ -539,13 +541,18 @@ function useInvitations(
         void refresh()
       })
   }
+
+  const copy = () => {
+    copyTo(nodeId)
+  }
+
   const cancel = (invitation: string) => {
     void shareIpc.cancelInvite(nodeId, invitation).then((done) => {
       if (!done.ok) toastFailure(done.reason, 'cancel')
       if (alive.current) void refresh()
     })
   }
-  return { canCopy, copy, cancel }
+  return { canCopy, copy, copyInside: copyTo, cancel }
 }
 
 /**

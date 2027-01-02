@@ -125,7 +125,7 @@ function Blocked({ page }: { page: NetworkPage }) {
   )
 }
 
-/** Over a node in By me that everyone can view. While readers are behind, its row says Release changes…. */
+/** Over a node in By me that everyone can view. While readers are behind, the globe on its row is filled. */
 function openLine({ open }: MyNode): string | undefined {
   return open === null || open.state === 'in-trash' || open.state === 'gone' ? undefined : byMeLine(open)
 }

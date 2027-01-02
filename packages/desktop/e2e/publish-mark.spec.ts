@@ -9,7 +9,8 @@
 // file while the instance doesn't answer. A published day carries it wherever
 // the day itself is drawn: its page's title, its heading in the continuous
 // Calendar and its row in its month, each centred on its line's digits, and
-// on none of its rows. The instance is the test's own
+// on none of its rows. In the list the globe takes the reference count's
+// column, and stands beside it where a row has a count. The instance is the test's own
 // (`test-support/scratch-instance.ts`), started once, emptied before each
 // test and stopped by its pid at the end. Every name and title is invented.
 
@@ -17,7 +18,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
-import { centreBelow, colourDistance, elementInk, pixelsIn, textInk, type Rgb } from './ink.js'
+import { centreBelow, colourDistance, elementInk, pixelsIn, textInk, type Ink, type Rgb } from './ink.js'
 import {
   BOOKS,
   LIST,
@@ -54,7 +55,7 @@ test.afterAll(async () => {
 })
 
 const THEMES = ['light', 'dark'] as const
-const MARK_MESSAGE = 'Everyone can view this. Readers don’t have your latest changes yet.'
+const MARK_MESSAGE = 'Everyone can view this. Readers don’t have your latest changes yet. Press to see and release them.'
 
 const ROOT = '00000000-0000-0000-0000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -265,6 +266,24 @@ test.describe('the published mark', () => {
       const clone = main(page).locator(`.outline-item-row[data-row-block-id="${SHELF}"][data-parent-block-id="${ELSEWHERE}"]`)
       if (!(await clone.isVisible())) await rowOf(page, ELSEWHERE).locator('.outline-item-bullet').first().click()
       await expect(clone.locator('> .published-mark')).toBeVisible()
+
+      // In the count's place on a row without one, its middle on the counts' (#2222), and beside the count on a row with one.
+      const count = main(page).locator(`.outline-item-row[data-row-block-id="${SHELF}"][data-parent-block-id="${HOME}"] > .block-reference-count`)
+      await expect(count).toHaveText('1')
+      await page.mouse.move(2, 2)
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        const counted = await elementInk(page, count)
+        const middle = (of: Ink): number => (of.left + of.right) / 2
+        for (const alone of [YEAR_LIST, TAGGED]) {
+          const dx = middle(await elementInk(page, markOn(page, alone))) - middle(counted)
+          console.log(`the globe in the count's column, ${theme}: ${dx.toFixed(2)}px`)
+          expect(Math.abs(dx), theme).toBeLessThanOrEqual(0.75)
+        }
+        expect((await elementInk(page, markOn(page, SHELF))).right, theme).toBeLessThan(counted.left)
+        if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/globes-${theme}.png` })
+      }
+      await setTheme(page, 'light')
 
       // On its own page: on the title, and on none of the rows under it.
       await rowOf(page, YEAR_LIST).locator('.outline-item-bullet').first().dblclick()

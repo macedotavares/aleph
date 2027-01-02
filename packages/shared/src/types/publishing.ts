@@ -86,6 +86,8 @@ export interface PublishedView {
   /** How many nodes are still public although their mark is gone (D14). */
   left: number
   progress: PublishProgress | null
+  /** The instances this person looks after, by their domains (docs/plans/operator.md). */
+  operates: string[]
 }
 
 /** What an instance answered when the set-up looked at it: `held` is the handle this person already has there. */
@@ -114,6 +116,11 @@ export interface PublishPlan {
   changed: number
   /** Those public and no longer under the node. */
   gone: number
+  /**
+   * How many of `changed` differ only because a node they mention went public since, or stopped being public, and
+   * those nodes: how many, and the first three names, each cut at 24 characters.
+   */
+  byMention: { rows: number; opened: { count: number; labels: string[] }; closed: { count: number; labels: string[] } }
   /** The links and values that travel as text: the first three labels, each cut at 24 characters. */
   mentions: { count: number; labels: string[] }
   /** The links to files that travel as their labels, the files staying on the computer: the first three labels, each cut at 24 characters. */

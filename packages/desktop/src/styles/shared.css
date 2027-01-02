@@ -38,8 +38,6 @@
   border-radius: var(--radius-full);
   corner-shape: round;
   background: var(--shared-ground);
-  /* Each disc is parted from the one it overlaps by the page's own ground. */
-  outline: var(--space-1) solid var(--ground);
   color: var(--surface);
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
@@ -49,9 +47,47 @@
 .shared-disc[data-here] {
   --shared-ground: var(--shared-colour);
 }
-/* The second disc tucks a third of its width under the first. */
+/* A node in two places or more of the outline is a clone, whose bullet is a
+   diamond: the disc on the bullet takes that shape, and keeps the initial
+   (Miguel, 2026-12-30). A square turned on its corner, its side the one that
+   gives it the disc's area (√π / 2 of its width), so both weigh the same. */
+.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child {
+  --diamond-side: calc(var(--bullet-box) * 0.886);
+  position: relative;
+  isolation: isolate;
+  background: none;
+}
+.outline-item-bullet[data-glyph='diamond'] .shared-disc:first-child::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--bullet-box) - var(--diamond-side)) / 2);
+  z-index: -1;
+  rotate: 45deg;
+  border-radius: var(--radius-xs);
+  background: var(--shared-ground);
+}
+/* The badge stands where the glyph would, so the bullet under it goes. A
+   folded row's own disc (`.outline-item-bullet-halo`) stays behind it and
+   shows all round, as it does round a dot or a diamond (#2460). */
+.outline-item-bullet:has(.shared-disc) > svg {
+  visibility: hidden;
+}
+.outline-item-bullet:has(.shared-disc) > .outline-item-bullet-halo {
+  width: calc(var(--bullet-box) * 1.375);
+  height: calc(var(--bullet-box) * 1.375);
+}
+/* The second disc tucks a third of its width under the first. A cut in it
+   parts the two, so a folded row's disc shows all round the first, and one
+   disc alone has nothing round it. The cut is round and centred on the
+   first, whose middle stands at 7/6 of the second's width. */
 .shared-disc + .shared-disc {
+  --cut: calc(var(--bullet-box) / 2 + var(--space-1));
   margin-right: calc(var(--bullet-box) / -3);
+  mask-image: radial-gradient(circle at calc(var(--bullet-box) * 7 / 6) 50%, transparent calc(var(--cut) - 0.25px), black calc(var(--cut) + 0.25px));
+}
+/* The diamond's corner reaches further out. */
+.outline-item-bullet[data-glyph='diamond'] .shared-disc + .shared-disc {
+  --cut: calc(var(--bullet-box) * 0.6875);
 }
 
 .shared-more {
@@ -199,4 +235,16 @@
    the year after the day, as `lib/day-years.ts` draws it for one it has. */
 .inline-link[data-year]::after {
   content: ' ' attr(data-year);
+}
+
+/* "Can view" on the row of a node one can only view (#2199). It is the row's
+   to say, never part of its text, so a selection of the text leaves it out.
+   Beside a code block, which has no last word to follow, it stands on the
+   block's first line, as its tags do. */
+.shared-view-chip {
+  flex: none;
+  user-select: none;
+}
+.outline-item-row > .shared-view-chip {
+  margin-top: var(--space-2);
 }

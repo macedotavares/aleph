@@ -49,9 +49,19 @@ function ownerName(node: SharedNodeDetails): string {
 /** Said of a node someone shares with this person that their outline holds nowhere. */
 export const NOT_IN_OUTLINE = 'Not in your outline'
 
-/** Over a row in With me and under the node's title: who shares it, what this person may do in it, whether everyone can view it, and whether their outline holds it nowhere. */
+/**
+ * Over a row in With me: who shares the node, whether everyone can view it, and whether this person's outline holds it
+ * nowhere. What they may do in it is the row's to say, by its Can view chip, so the list doesn't say it twice (#2199).
+ */
 export const withMeLine = (node: SharedNodeDetails, notPlaced = false): string =>
+  `${ownerName(node)}${node.everyone === undefined ? '' : ` · ${EVERYONE.canView}`}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
+
+/** Under the node's title, which carries no chip: the same, with what this person may do in it. */
+export const titleLine = (node: SharedNodeDetails, notPlaced = false): string =>
   `${ownerName(node)} · ${ROLE_WORDS[node.role]}${node.everyone === undefined ? '' : ` · ${EVERYONE.canView}`}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
+
+/** On hover over the Can view chip of a node's row. */
+export const CAN_VIEW_TIP = 'You can read this node. Its owner can let you edit it.'
 
 /** The toast when the owner took away the right to edit while this person's caret was in the node. */
 export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(node)} changed what you can do here. You can view this node now, not edit it.`
@@ -196,6 +206,17 @@ export function insideLine(titles: readonly string[], names: readonly string[] |
 /** The switch that shares them too: `count` of the `all` the line names are this person's to share. */
 export const shareInsideLabel = (count: number, all: number): string =>
   count < all ? 'Share the ones that are yours too' : count === 1 ? 'Share it with them too' : 'Share them too'
+
+/** The switch's words where someone who lacks them has no handle, so "them" would take in a person the press passes over. */
+export const shareInsideWithLabel = (titles: readonly string[], names: readonly string[]): string =>
+  `Share ${insideNames(titles)} with ${namesInWords(names)} too`
+
+/** Said of the people in the node whom no invitation can reach, having no handle (backlog #2261). */
+export const untoldLine = (names: readonly string[], titles: readonly string[]): string =>
+  `Aleph can’t tell ${namesInWords(names)} about ${insideNames(titles)}, because they have no handle.`
+
+/** The button under that line, one for each of those nodes: the way such a person gets in. */
+export const untoldLinkLabel = (title: string): string => `Copy invitation link to ${insideNames([title])}`
 
 /** The toast once the window shared the nodes inside alone. */
 export const insideShared = (titles: readonly string[], names: readonly string[]): string => `Shared ${insideNames(titles)} with ${namesInWords(names)}`

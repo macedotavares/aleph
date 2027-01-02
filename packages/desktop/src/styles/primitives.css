@@ -1308,15 +1308,23 @@
   min-width: var(--ref-count-width);
 }
 
-/* The published mark in the row's flow, after its tags and its details: the
-   text's cell takes the free room, so the mark stands at the row's right
-   edge, beside the reference count's column. Its 20px box is centred on the
-   row's first text line from the value the count and the tag pills use, and
-   the globe is centred in the box, so their middles meet the line's. */
+/* The published mark at the row's right edge: in the reference count's
+   column, its middle on the counts' (backlog #2222), or beside the column
+   where the row has a count. Its 20px box is centred on the row's first text
+   line from the value the count and the tag pills use, and the globe is
+   centred in the box, so their middles meet the line's. */
 .outline-item-row > .published-mark {
+  --mark-top: calc(var(--row-first-line-center) - 10px);
+  position: absolute;
+  top: var(--mark-top);
+  right: calc(var(--space-2) + (var(--ref-count-width) - 20px) / 2);
+}
+
+.outline-item-row > .block-reference-count ~ .published-mark {
+  position: static;
   flex: none;
   align-self: flex-start;
-  margin: calc(var(--row-first-line-center) - 10px) 0 0 var(--space-1);
+  margin: var(--mark-top) 0 0 var(--space-1);
 }
 
 /* On a page, the mark follows the title's text on its first line, centred
@@ -1349,7 +1357,7 @@
    heading's own metrics, then lowered to its figures' middle, as today's
    marker beside the name is. */
 .outline-item-row.is-day-heading > .published-mark {
-  margin-top: calc(var(--type-day-heading-size) * (var(--type-heading-leading) / 2 + var(--font-title-figures-drop)) - 10px);
+  --mark-top: calc(var(--type-day-heading-size) * (var(--type-heading-leading) / 2 + var(--font-title-figures-drop)) - 10px);
 }
 
 /* A year's, a month's or a day's own page: the mark follows the title's
@@ -2458,6 +2466,24 @@
   text-wrap: balance;
 }
 
+/* Settings › Instance (docs/plans/operator.md): a key's field with its button
+   beside it, and a limit's field, wide enough for nine digits. */
+.instance-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.instance-add .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.instance-limit {
+  width: 12ch;
+  text-align: right;
+}
+
 /* Settings › Identity and its dialogs (docs/plans/n1-identity.md, 4.6): built
    from the layout's rows and ConfirmDialog, on the existing tokens. */
 
@@ -2597,10 +2623,10 @@
   margin: var(--space-2) 0 0 calc(-1 * var(--space-2));
 }
 
-/* Release changes… (`ReleaseWords`), the words a row says after its text and tags:
+/* Taken down… (`TakenDownWords`), the words a row says after its text and tags:
    as tall as a tag and centred on its line as a tag is, whole on one line. At a
    line's start they stand on the text's edge, so they have no room of their own. */
-.btn.release-words {
+.btn.taken-down-words {
   height: 19px;
   padding: 0;
   color: var(--accent);
@@ -2611,13 +2637,13 @@
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
 }
 
-.btn.release-words:hover:not(:disabled) {
+.btn.taken-down-words:hover:not(:disabled) {
   background: none;
   color: var(--accent-hover);
 }
 
-.block-tags-inline > .btn.release-words,
-.calendar-label > .btn.release-words {
+.block-tags-inline > .btn.taken-down-words,
+.calendar-label > .btn.taken-down-words {
   margin-block: calc((var(--type-body-size) * var(--type-body-leading) - 19px) / 2);
   vertical-align: top;
 }

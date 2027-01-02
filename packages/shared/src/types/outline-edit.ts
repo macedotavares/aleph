@@ -70,6 +70,11 @@ export interface TakenOut {
    * its parent in the Trash. The take-back puts them back as they were.
    */
   dropped?: Placement[]
+  /**
+   * A restore's: the place it filed the root in the Library, under its old id. The row had no place there before the
+   * restore, so the take-back takes it away, and the row goes back to the Trash as the node's entry, as it was.
+   */
+  filed?: string
 }
 
 /** A placement moved, from where the window found it to where it goes. */

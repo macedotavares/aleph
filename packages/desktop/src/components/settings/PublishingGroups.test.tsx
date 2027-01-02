@@ -30,6 +30,7 @@ async function groups(states: Array<PublishedEntry['state']>): Promise<void> {
     takenDown: [],
     left: 0,
     progress: null,
+    operates: [],
   }
   const entries = states.map((state) => ({ root: ROOT, title: 'Reading list', domain: 'instance.test', state }))
   vi.stubGlobal('aleph', {

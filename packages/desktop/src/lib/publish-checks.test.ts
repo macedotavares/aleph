@@ -8,7 +8,17 @@ import { nextStep, targetDomain } from './publish-checks.js'
 // invented.
 
 const PERSON = 'a'.repeat(64)
-const VIEW: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: null, changed: [], takenDown: [], left: 0, progress: null }
+const VIEW: PublishedView = {
+  on: true,
+  defaultInstance: 'instance.test',
+  accounts: [],
+  name: null,
+  changed: [],
+  takenDown: [],
+  left: 0,
+  progress: null,
+  operates: [],
+}
 const ACCOUNT = { domain: 'instance.test', handle: 'ana', author: PERSON, registration: 'open' as const }
 const NONE: IdentityView = {
   available: true,
