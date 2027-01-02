@@ -296,9 +296,9 @@ Showing 60 of 2758, most imported first.
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 19 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 19 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 18 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
