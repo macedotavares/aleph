@@ -17,11 +17,13 @@
 // shared with them waits there unseen; the approval's line takes its place),
 // and the key locked (`UnlockLine`, which also speaks for a computer whose
 // request for approval the lock keeps unread). Each list draws only while it
-// holds something, but With me and By me, which say what they are for.
+// holds something, but With me and By me, which say what they are for. With
+// me also holds a field for an invitation link, at its top.
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import type { NetworkRequest } from '@aleph/shared'
+import { invitationIn } from '@aleph/shared'
+import type { NetworkRequest, SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useNetwork, type NetworkPage } from '../hooks/useNetwork.js'
 import {
@@ -32,12 +34,15 @@ import {
   BY_ME,
   BY_ME_EMPTY,
   DECLINE,
+  LINK_LABEL,
+  NOBODY_ELSE,
   OPEN,
   REQUESTS,
   SHARE_BUTTON,
   UNBLOCK,
   WITH_ME,
   WITH_ME_EMPTY,
+  byMeWho,
   fullHandle,
   inboxAwayLine,
   personName,
@@ -47,9 +52,11 @@ import {
   requestTitle,
   withMeLine,
 } from '../lib/network-words.js'
-import { openShare } from '../lib/sharing-dialogs.js'
+import { openJoin, openShare } from '../lib/sharing-dialogs.js'
+import { LINK_PLACEHOLDER, joinFailure } from '../lib/sharing-words.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
+import { TextInput } from './buttons/TextInput.js'
 import { EmptyState } from './EmptyState.js'
 import { NetworkRows } from './NetworkRows.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
@@ -62,6 +69,64 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <div className="view-group-label">{title}</div>
       {children}
     </section>
+  )
+}
+
+/**
+ * With me's field for an invitation link (backlog #2233): Enter opens Join with the link, as a paste anywhere else in
+ * the window does. The link is a secret, so it stays in this field until then and in nothing that is kept.
+ */
+function LinkField() {
+  const [text, setText] = useState('')
+  const [refused, setRefused] = useState(false)
+  const open = (): void => {
+    const link = invitationIn(text)
+    if (link === null) {
+      setRefused(text.trim() !== '')
+      return
+    }
+    setText('')
+    openJoin(link)
+  }
+  return (
+    <div className="network-link">
+      <TextInput
+        aria-label={LINK_LABEL}
+        // A link pasted here lands as text (`lib/invitation-paste.ts`).
+        data-takes-invitation=""
+        placeholder={LINK_PLACEHOLDER}
+        value={text}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => {
+          setText(e.target.value)
+          setRefused(false)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          open()
+        }}
+      />
+      {refused && (
+        <p className="network-about" role="status">
+          {joinFailure('bad-link')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Who has a node of yours, on one line: a long name is cut, and the tooltip lists everyone. */
+function whoHas(node: SharedNodeDetails): ReactNode {
+  const who = byMeWho(node)
+  // A sentence, which wraps in the line's room as With me's words do.
+  if (who === null) return NOBODY_ELSE
+  return (
+    <span className="network-who" title={who.all}>
+      <span className="network-who-name">{who.name}</span>
+      <span className="network-who-rest">{who.rest}</span>
+    </span>
   )
 }
 
@@ -156,6 +221,7 @@ export function NetworkView() {
           </Group>
         )}
         <Group title={WITH_ME}>
+          <LinkField />
           {page.withMe.length + page.fresh.length === 0 && <EmptyState size="list">{WITH_ME_EMPTY}</EmptyState>}
           <WaitingList requests={page.fresh} page={page} onOpen={open} />
           <NetworkRows nodes={page.withMe} onOpen={open} about={withMeLine} />
@@ -165,6 +231,7 @@ export function NetworkView() {
           <NetworkRows
             nodes={page.byMe}
             onOpen={open}
+            about={whoHas}
             end={({ node }) => (
               <Button
                 variant="text"

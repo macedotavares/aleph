@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { formatInviteLink, present } from '@aleph/shared'
 import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
+import { guardInvitations } from '../lib/invitation-paste.js'
 import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
 import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
@@ -32,7 +34,7 @@ vi.mock('./NetworkRows.js', () => ({
     end,
   }: {
     nodes: SharedNodeDetails[]
-    about?: (node: SharedNodeDetails, notPlaced: boolean) => string
+    about?: (node: SharedNodeDetails, notPlaced: boolean) => ReactNode
     end?: (node: SharedNodeDetails) => ReactNode
   }) =>
     nodes.map((node) => (
@@ -130,7 +132,7 @@ const press = async (name: string) => {
 describe('Network', () => {
   it('says what shows there while nothing is shared, and nothing of requests or blocked people', () => {
     render(<NetworkView />)
-    expect(group('With me')?.textContent).toBe('With meNodes people share with you show here.')
+    expect(group('With me')?.textContent).toBe('With meNodes people share with you show here. If someone sent you a link, paste it in the field above.')
     expect(group('By me')?.textContent).toBe('By meNodes you share show here. Right-click a node and choose Share…')
     expect(group('Requests')).toBeNull()
     expect(group('Blocked')).toBeNull()
@@ -145,8 +147,106 @@ describe('Network', () => {
         .getAllByTestId('row')
         .map((row) => row.textContent)
     expect(rows('With me')).toEqual(['Garden Bea Sousa', 'Trip plan Bea Sousa'])
-    // Who has a node of yours is in its Share window, not in the list.
-    expect(rows('By me')).toEqual(['Reading list Share…'])
+    expect(rows('By me')).toEqual(['Reading list Nobody else is in this node yetShare…'])
+  })
+
+  /** A node of yours that `others` hold, by name and what each may do. */
+  const yours = (n: number, title: string, others: ReadonlyArray<[string, 'edit' | 'view']>): SharedNodeDetails =>
+    node(n, title, {
+      members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }, ...others.map(([name, role], i) => ({ person: String(i + 1).repeat(64), role, name }))],
+    })
+  /** What stands on a By me row's line: its words, and the tooltip over them. */
+  const byMeLine = (): { words: string; tooltip: string } => {
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    const line = present(row.querySelector('[title]'))
+    return { words: line.textContent, tooltip: line.getAttribute('title') ?? '' }
+  }
+
+  it.each<[string, ReadonlyArray<[string, 'edit' | 'view']>, string, string]>([
+    ['one person', [['Bob Tan', 'edit']], 'Bob Tan · can edit', 'Bob Tan · can edit'],
+    [
+      'three with one access',
+      [
+        ['Bob Tan', 'view'],
+        ['Cai Rocha', 'view'],
+        ['Dee Park', 'view'],
+      ],
+      'Bob Tan and 2 others · can view',
+      'Bob Tan · can view\nCai Rocha · can view\nDee Park · can view',
+    ],
+    [
+      'three with mixed access',
+      [
+        ['Bob Tan', 'edit'],
+        ['Cai Rocha', 'view'],
+        ['Dee Park', 'edit'],
+      ],
+      'Bob Tan and 2 others',
+      'Bob Tan · can edit\nCai Rocha · can view\nDee Park · can edit',
+    ],
+    [
+      'two people',
+      [
+        ['Bob Tan', 'edit'],
+        ['Cai Rocha', 'edit'],
+      ],
+      'Bob Tan and 1 other · can edit',
+      'Bob Tan · can edit\nCai Rocha · can edit',
+    ],
+  ])('says on a By me row who has the node: %s', (_, others, words, tooltip) => {
+    render(<NetworkView />)
+    tell({ nodes: [yours(2, 'Trip plan', others)] })
+    expect(byMeLine()).toEqual({ words, tooltip })
+    expect(within(group('By me') ?? document.body).getByRole('button', { name: 'Share…' })).toBeTruthy()
+  })
+
+  /** `yours` with those named in `waiting` not yet heard to have accepted. */
+  const unaccepted = (others: ReadonlyArray<[string, 'edit' | 'view']>, waiting: readonly string[]): SharedNodeDetails => {
+    const shared = yours(2, 'Trip plan', others)
+    return { ...shared, members: shared.members.map((member) => (waiting.includes(member.name ?? '') ? { ...member, waiting: true as const } : member)) }
+  }
+  const THREE: ReadonlyArray<[string, 'edit' | 'view']> = [
+    ['Bob Tan', 'edit'],
+    ['Cai Rocha', 'edit'],
+    ['Dee Park', 'edit'],
+  ]
+
+  it.each<[string, ReadonlyArray<[string, 'edit' | 'view']>, readonly string[], string, string]>([
+    ['one person who hasn’t', [['Bob Tan', 'edit']], ['Bob Tan'], 'Bob Tan · Hasn’t accepted yet', 'Bob Tan · can edit · Hasn’t accepted yet'],
+    [
+      'three, none of whom has',
+      THREE,
+      ['Bob Tan', 'Cai Rocha', 'Dee Park'],
+      'Bob Tan and 2 others · Haven’t accepted yet',
+      'Bob Tan · can edit · Hasn’t accepted yet\nCai Rocha · can edit · Hasn’t accepted yet\nDee Park · can edit · Hasn’t accepted yet',
+    ],
+    [
+      'three, the first of whom hasn’t',
+      THREE,
+      ['Bob Tan'],
+      'Cai Rocha and 2 others · can edit',
+      'Bob Tan · can edit · Hasn’t accepted yet\nCai Rocha · can edit\nDee Park · can edit',
+    ],
+  ])('says on a By me row who hasn’t accepted: %s', (_, others, waiting, words, tooltip) => {
+    render(<NetworkView />)
+    tell({ nodes: [unaccepted(others, waiting)] })
+    expect(byMeLine()).toEqual({ words, tooltip })
+  })
+
+  it('says on a By me row that nobody else is in the node, with Share…', () => {
+    render(<NetworkView />)
+    tell({ nodes: [node(2, 'Reading list')] })
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    expect(row.textContent).toBe('Reading list Nobody else is in this node yetShare…')
+  })
+
+  it('cuts a long name and keeps it whole in the tooltip', () => {
+    const name = 'Bartholomew Featherstonehaugh-Worthington of the Allotment Society'
+    render(<NetworkView />)
+    tell({ nodes: [yours(2, 'Trip plan', [[name, 'edit']])] })
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    expect(present(row.querySelector('.network-who-name')).textContent).toBe(name)
+    expect(byMeLine().tooltip).toBe(`${name} · can edit`)
   })
 
   it('says on a With me row that the node isn’t in the outline', () => {
@@ -158,6 +258,14 @@ describe('Network', () => {
         .getAllByTestId('row')
         .map((row) => row.textContent),
     ).toEqual(['Garden Bea Sousa · Not in your outline', 'Trip plan Bea Sousa'])
+  })
+
+  it('heads every group with the app’s group label, and folds none with a control of its own', () => {
+    const { container } = render(<NetworkView />)
+    tell({ nodes: [fromBea(1, 'Trip plan'), node(2, 'Reading list')], requests: [request(3, 'Garden')], people: [{ ...BEA, blocked: true }] })
+    const headings = screen.getAllByRole('region').map((region) => [region.firstElementChild?.className, region.firstElementChild?.textContent])
+    expect(headings).toEqual(['Requests', 'With me', 'By me', 'Blocked'].map((title) => ['view-group-label', title]))
+    expect(container.querySelector('[aria-expanded], .disclosure-toggle, details, summary')).toBeNull()
   })
 
   it('lists a hundred nodes', () => {
@@ -375,6 +483,84 @@ describe('Network', () => {
     expect(screen.getByText('Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.')).toBeTruthy()
     await press('Unlock…')
     expect(screen.getByRole('alertdialog').textContent).toContain('Passphrase')
+  })
+})
+
+describe('With me’s field for an invitation link', () => {
+  const LINK = formatInviteLink({ relay: 'wss://relay.example', node: 'e'.repeat(64), invite: 'f'.repeat(32), secret: 'd'.repeat(64) })
+  const REFUSED = 'That isn’t an invitation link.'
+  const Open = () => {
+    const dialog = useSharingDialog()
+    return <output>{dialog?.kind === 'join' ? dialog.link : 'none'}</output>
+  }
+  let unguard: () => void = () => undefined
+
+  function field(): HTMLInputElement {
+    render(
+      <>
+        <NetworkView />
+        <Open />
+      </>,
+    )
+    unguard = guardInvitations(window)
+    return within(group('With me') ?? document.body).getByRole('textbox', { name: 'Invitation link' })
+  }
+  afterEach(() => {
+    unguard()
+  })
+
+  const type = (input: HTMLInputElement, value: string) => fireEvent.change(input, { target: { value } })
+  const enter = (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Enter' })
+  const opened = () => screen.getAllByRole('status').find((el) => el.tagName === 'OUTPUT')?.textContent
+
+  it('is there empty, asking for a link, and Enter does nothing', () => {
+    const input = field()
+    expect(input.value).toBe('')
+    expect(input.placeholder).toBe('Paste a link…')
+    enter(input)
+    expect(opened()).toBe('none')
+    expect(screen.queryByText(REFUSED)).toBeNull()
+  })
+
+  it('takes a pasted link as text, and Enter opens Join with it and empties the field', () => {
+    const input = field()
+    const data = { getData: (kind: string) => (kind === 'text/plain' ? LINK : '') }
+    // The window's guard leaves this field's paste alone.
+    expect(fireEvent.paste(input, { clipboardData: data })).toBe(true)
+    expect(opened()).toBe('none')
+    type(input, LINK)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    enter(input)
+    expect(opened()).toBe(LINK)
+    expect(input.value).toBe('')
+  })
+
+  it('opens the link inside a sentence that was pasted with it', () => {
+    const input = field()
+    type(input, `Here it is: ${LINK}.`)
+    enter(input)
+    expect(opened()).toBe(LINK)
+  })
+
+  it.each([
+    ['text that is no link', 'the trip plan'],
+    ['a link cut short', LINK.slice(0, -10)],
+  ])('refuses %s at Enter, keeps it, and takes the line back at the next change', (_, text) => {
+    const input = field()
+    type(input, text)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    enter(input)
+    expect(screen.getByText(REFUSED).getAttribute('role')).toBe('status')
+    expect(input.value).toBe(text)
+    expect(opened()).toBe('none')
+    type(input, `${text} x`)
+    expect(screen.queryByText(REFUSED)).toBeNull()
+  })
+
+  it('leaves a paste anywhere else on the page to open Join at once', () => {
+    field()
+    expect(fireEvent.paste(document.body, { clipboardData: { getData: (kind: string) => (kind === 'text/plain' ? LINK : '') } })).toBe(false)
+    expect(opened()).toBe(LINK)
   })
 })
 

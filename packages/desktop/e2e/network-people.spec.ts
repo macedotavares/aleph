@@ -11,7 +11,7 @@
 // shared with her again arrives as a new share beside the copy (backlog #2346), which waits for her word where she was taken
 // out and shared with again while her Aleph was quit (docs/plans/accepted-stay.md, backlog #2399). Every name is invented.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
@@ -63,6 +63,7 @@ import {
   tripRow,
   typeAt,
 } from './shared-node-support.js'
+import { textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection, launchPeer, workspaceText, type Peer, type Workspace } from './workspace.js'
 
@@ -109,6 +110,41 @@ async function unlock(page: Page): Promise<void> {
     PASSPHRASE,
   )
   expect(unlocked).toMatchObject({ ok: true })
+}
+
+/** Dispatches a paste of `text` on `field`: true while nothing took it from the field. */
+const pasteLeft = (field: Locator, text: string): Promise<boolean> =>
+  field.evaluate((el, value) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', value)
+    return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+
+/** The files under `dir`, the index and the app's data among them, that hold any of `words`. */
+const filesHolding = (dir: string, words: readonly string[]): string[] =>
+  readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .map((name) => join(dir, name))
+    .filter((path) => {
+      if (statSync(path, { throwIfNoEntry: false })?.isFile() !== true) return false
+      const text = readFileSync(path, 'latin1')
+      return words.some((word) => text.includes(word))
+    })
+
+/** The words of a By me line stand level with its Share…, read from their capitals' pixels, in both themes. */
+async function levelWithShare(page: Page, entry: Locator, line: Locator, capital: string): Promise<void> {
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const words = await textInk(page, line, capital)
+    const button = await textInk(page, entry.getByRole('button', { name: 'Share…', exact: true }), 'S')
+    const off = (words.top + words.bottom) / 2 - (button.top + button.bottom) / 2
+    console.log(
+      `[ink] ${theme}: By me's “${await line.innerText()}” ${off.toFixed(2)} px off Share…, heights ${(words.bottom - words.top).toFixed(2)} and ${(button.bottom - button.top).toFixed(2)}`,
+    )
+    expect(Math.abs(off), `the words level with Share…, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
 }
 
 /** In Ana's open Share window, names Bea by her handle and presses Share, which closes it. */
@@ -299,14 +335,17 @@ test.describe('sharing with a person', () => {
       await typeAt(a, FERRY, 'Book the ferry on Friday'.length, ', early')
       await expect.poll(() => rowText(b, FERRY)).toBe('Book the ferry on Friday, early')
 
-      // Ana's list holds the node as a row a double click on its bullet opens, and Share… on the line over it says who has it.
+      // Ana's list holds the node as a row a double click on its bullet opens. The line over it says who has it (backlog #2234), with Share… at its end.
       await gotoSection(a, 'Network')
       const entry = group(a, 'By me')
         .locator('.references-entry')
         .filter({ has: a.locator(`[data-row-block-id="${TRIP}"]`) })
       const row = entry.locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
       await expect(row).toHaveCount(1)
-      await expect(group(a, 'By me')).not.toContainText(BEA)
+      const who = entry.locator('.network-who')
+      await expect(who).toHaveText(`${BEA} · can edit`, { timeout: 30_000 })
+      await expect(who).toHaveAttribute('title', `${BEA} · can edit`)
+      await levelWithShare(a, entry, who.locator('.network-who-name'), 'B')
       await entry.getByRole('button', { name: 'Share…', exact: true }).click()
       await expect(member(a, BEA)).toContainText('Can edit')
       await expect(member(a, BEA)).toContainText('@bea@')
@@ -333,6 +372,81 @@ test.describe('sharing with a person', () => {
       await group(b, 'With me').locator('.outline-item-bullet').first().dblclick()
       await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
       await bound(b)
+    })
+  })
+
+  test('Bea pastes Ana’s invitation link into With me’s field, presses Enter and joins, and the link reaches no file of hers', async () => {
+    await withStand(async ({ open }) => {
+      const { page: a } = await open(ANA_TREE)
+      const beas = await open(BEA_TREE)
+      const b = beas.page
+      await makeIdentity(a)
+      await makeIdentity(b)
+      await showTrip(a)
+      await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+      await closeShare(a)
+      const link = await shareTrip(a, null)
+      await closeShare(a)
+      const secret = present(new URL(link).searchParams.get('s'))
+
+      await gotoSection(b, 'Network')
+      await expect(group(b, 'With me')).toContainText('paste it in the field above')
+      const field = group(b, 'With me').getByRole('textbox', { name: 'Invitation link' })
+      // Text that is no link stays, with why under the field.
+      await field.fill('the trip plan')
+      await field.press('Enter')
+      await expect(group(b, 'With me').getByRole('status')).toHaveText('That isn’t an invitation link.')
+      await field.fill('')
+      await expect(group(b, 'With me').getByRole('status')).toHaveCount(0)
+
+      // The paste lands in the field, as text, and nothing opens before Enter.
+      await field.click()
+      expect(await pasteLeft(field, link), 'the window’s guard leaves the field’s paste alone').toBe(true)
+      await field.fill(link)
+      await expect(dialogOf(b)).toHaveCount(0)
+      await field.press('Enter')
+      await expect(dialogOf(b).locator('.confirm-title')).toHaveText('Join a shared node')
+      await expect(dialogOf(b).getByLabel('Invitation link')).toHaveValue(link)
+      await expect(field).toHaveValue('')
+      expect(filesHolding(beas.dir, ['aleph://join', secret]), 'before Join, nothing Bea keeps holds the link').toEqual([])
+      await dialogOf(b).getByLabel('Your name, as others see it').fill(BEA)
+      await buttonOf(b, 'Join').click()
+      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'], { timeout: 45_000 })
+      await bound(b)
+      // A save of Bea's own after the join has landed, so what the join wrote has too.
+      await gotoSection(b, 'Notebook')
+      await typeAt(b, GARDEN, 0, 'Weekly: ')
+      await expect.poll(() => workspaceText(beas.dir), { timeout: 15_000 }).toContain('Weekly: Garden jobs')
+      expect(filesHolding(beas.dir, ['aleph://join', secret])).toEqual([])
+    })
+  })
+
+  test('By me says that nobody else is in a node, and then that Bea hasn’t accepted it yet', async () => {
+    await withStand(async ({ open }) => {
+      const { page: a } = await open(ANA_TREE)
+      const { page: b } = await open(BEA_TREE)
+      await makeIdentity(a)
+      await makeIdentity(b)
+      await gotoSection(b, 'Notebook')
+      await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
+      await closeShare(b)
+      await showTrip(a)
+      await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+      await closeShare(a)
+      // A link shares the node with nobody in it yet.
+      await shareTrip(a, null)
+      await closeShare(a)
+
+      await gotoSection(a, 'Network')
+      const entry = group(a, 'By me').locator('.references-entry')
+      const line = entry.locator('.references-entry-about-text')
+      await expect(line).toHaveText('Nobody else is in this node yet')
+      await levelWithShare(a, entry, line, 'N')
+
+      await entry.getByRole('button', { name: 'Share…', exact: true }).click()
+      await shareWithBea(a)
+      await expect(entry.locator('.network-who')).toHaveText(`${BEA} · Hasn’t accepted yet`, { timeout: 30_000 })
+      await expect(entry.locator('.network-who')).toHaveAttribute('title', `${BEA} · can edit · Hasn’t accepted yet`)
     })
   })
 

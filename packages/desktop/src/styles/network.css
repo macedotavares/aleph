@@ -28,8 +28,21 @@
   padding-left: var(--space-3);
 }
 
-.network-group > .empty-state {
+.network-group > .empty-state,
+.network-group > .network-link {
   padding-left: var(--space-3);
+}
+
+/* With me's field for a pasted link, and why Enter refused what it holds. */
+.network-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.network-link > .network-about {
+  margin: 0;
+  animation: aleph-fade-in var(--motion-quick) var(--ease-out);
 }
 
 .network-list {
@@ -80,6 +93,34 @@
 .network-about {
   color: var(--ink-muted);
   font-size: var(--type-caption-size);
+}
+
+/*
+ * Who has a node of yours, over its row (backlog #2234). The name is cut first, down to its least; then the line wraps,
+ * and what follows the name goes whole to the next one. Share… keeps the first line's end.
+ */
+.network-who {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
+  min-width: 0;
+}
+
+.network-who-name {
+  flex: 1 1 2.5em;
+  min-width: 0;
+  max-width: max-content;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.network-who-rest {
+  min-width: 0;
+}
+
+.network-view .references-entry-about {
+  align-items: baseline;
 }
 
 /* Whose node a page is, under its title. */
