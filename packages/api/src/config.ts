@@ -16,10 +16,8 @@ import {
   MOST_INBOX_WAIT_SECONDS,
   MOST_INBOX_WAITS_PER_PERSON,
   MOST_INVITATIONS_PER_INBOX,
-  type InstanceLimits,
 } from '@aleph/shared'
-import { publicKey } from '@aleph/shared/instance-api'
-import type { InstanceSettings } from './services/settings.js'
+import type { FixedSettings, InstanceSettings } from './services/settings.js'
 
 export interface InstanceConfig {
   port: number
@@ -31,7 +29,7 @@ export interface InstanceConfig {
   dataDir: string
   /** Where the source of the running code is offered (AGPL-3.0, section 13). */
   sourceUrl: string
-  settings: InstanceSettings
+  settings: FixedSettings
   /** The relay of shared nodes the instance runs at `/v1/relay` when `ALEPH_RELAY` is `on`, with its rules; null when it is `off`. */
   relay: RelayConfig | null
 }
@@ -95,33 +93,29 @@ function originOf(of: Reader): { publicOrigin: string; domain: string } {
   return { publicOrigin: url.origin, domain: url.host }
 }
 
-/** The keys a variable lists, separated by commas, with a problem when one isn't a key. */
-function keysOf(of: Reader, name: string): string[] {
-  const keys = listOf(of.read(name) ?? '')
-  if (!keys.every((key) => publicKey.safeParse(key).success)) {
-    of.problems.push(`${name} must hold keys of 64 lowercase hex characters, separated by commas.`)
-  }
-  return keys
+/** The variables whose settings the operator now changes while the instance runs (`services/rules.ts`), each with the order that sets it. */
+const MOVED: Readonly<Record<string, string>> = {
+  ALEPH_REGISTRATION: 'set handles',
+  ALEPH_REGISTRATION_KEYS: 'list handles',
+  ALEPH_BARRED_KEYS: 'list barred',
+  ALEPH_RELAY_OPEN: 'set rooms',
+  ALEPH_RELAY_KEYS: 'list rooms',
+  ALEPH_RELAY_MAX_ROOMS: 'set rooms_per_person',
+  ALEPH_MAX_BLOCKS_PER_AUTHOR: 'set blocks_per_author',
+  ALEPH_MAX_BYTES_PER_AUTHOR: 'set bytes_per_author',
 }
 
-function registrationOf(of: Reader): Pick<InstanceSettings, 'registration' | 'registrationKeys' | 'reservedNames' | 'barredKeys'> {
-  const registration = of.read('ALEPH_REGISTRATION') ?? 'listed'
-  if (registration !== 'listed' && registration !== 'open') of.problems.push('ALEPH_REGISTRATION must be listed or open.')
-  return {
-    registration: registration === 'open' ? 'open' : 'listed',
-    registrationKeys: keysOf(of, 'ALEPH_REGISTRATION_KEYS'),
-    reservedNames: listOf(of.read('ALEPH_RESERVED_NAMES') ?? RESERVED_NAMES),
-    barredKeys: keysOf(of, 'ALEPH_BARRED_KEYS'),
-  }
-}
+/** A sentence for each variable of `env` that no longer does anything, which an instance that serves refuses to start with. */
+export const movedProblems = (env: Env): string[] =>
+  Object.entries(MOVED)
+    .filter(([name]) => env[name] !== undefined && env[name] !== '')
+    .map(([name, order]) => `${name} does nothing here any more. Give its value with the order ${order}, then take it out.`)
 
-function limitsOf(of: Reader): Required<InstanceLimits> {
+function limitsOf(of: Reader): FixedSettings['limits'] {
   const limit = (name: string, fallback: number, most = Number.MAX_SAFE_INTEGER): number => of.number(name, fallback, 1, most)
   return {
     block_bytes: limit('ALEPH_MAX_BLOCK_BYTES', 1_048_576),
     request_bytes: limit('ALEPH_MAX_REQUEST_BYTES', 8_388_608),
-    blocks_per_author: limit('ALEPH_MAX_BLOCKS_PER_AUTHOR', 100_000),
-    bytes_per_author: limit('ALEPH_MAX_BYTES_PER_AUTHOR', 536_870_912),
     names_per_author: limit('ALEPH_MAX_NAMES_PER_AUTHOR', MAX_NAMES_PER_AUTHOR),
     // The schema of a write holds each of its lists to this many, so a higher setting would promise more than a write can carry.
     items_per_write: limit('ALEPH_MAX_ITEMS_PER_WRITE', MAX_ITEMS_PER_WRITE, MAX_ITEMS_PER_WRITE),
@@ -142,7 +136,7 @@ function waitsOf(of: Reader): InstanceSettings['waits'] {
   }
 }
 
-/** The relay's rules when `ALEPH_RELAY` is `on` (`@aleph/relay`'s variables), null when it is `off`. */
+/** The relay's settings when `ALEPH_RELAY` is `on` (`@aleph/relay`'s variables, but for those the operator sets), null when it is `off`. */
 function relayOf(of: Reader, env: Env, publicOrigin: string): RelayConfig | null {
   const relay = of.read('ALEPH_RELAY') ?? 'off'
   if (relay !== 'on' && relay !== 'off') of.problems.push('ALEPH_RELAY must be on or off.')
@@ -164,7 +158,7 @@ export function readConfig(env: Env): InstanceConfig {
     publicOrigin,
     dataDir,
     sourceUrl,
-    settings: { domain, ...registrationOf(of), limits: limitsOf(of), waits: waitsOf(of) },
+    settings: { domain, reservedNames: listOf(of.read('ALEPH_RESERVED_NAMES') ?? RESERVED_NAMES), limits: limitsOf(of), waits: waitsOf(of) },
     relay: relayOf(of, env, publicOrigin),
   }
   if (of.problems.length > 0) throw new Error(`The instance can't start:\n${of.problems.join('\n')}`)

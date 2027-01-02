@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { inboxInvitationProblems } from '../inbox-format.js'
 import { inboxDeleteProblems, inboxReadProblems } from '../inbox-request-format.js'
+import { OPERATOR_CODE, operatorClaimRequestProblems, operatorOrderRequestProblems } from '../operator-format.js'
 import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, statementProblems, tombstoneProblems } from '../instance-format.js'
 import { BLOCK_PART_CHARS, profileNameProblems, signedBlockProblems, signedProfileProblems } from '../published-format.js'
 import { HEX_64, ID, SIGNATURE, WORD } from '../signed-shape.js'
@@ -28,6 +29,16 @@ import {
   type InboxWaitAnswer,
   type InvitationAnswer,
 } from '../types/inbox-requests.js'
+import type {
+  InstanceRules,
+  ListedKey,
+  OperatorAnswer,
+  OperatorClaimBody,
+  OperatorClaimRequest,
+  OperatorOrder,
+  OperatorOrderBody,
+  OperatorOrderRequest,
+} from '../types/operator.js'
 import {
   INSTANCE_PROTOCOL,
   MAX_ITEMS_PER_WRITE,
@@ -239,6 +250,33 @@ export const inboxDeleteRequest = describes<InboxDeleteRequest>()(
   asArrived(inboxDeleteProblems, z.looseObject({ delete: inboxDeleteBody, sig: signature, signer: signerProof })),
 )
 
+// The operator: the claim of an instance, and an order to it.
+
+const admission = z.enum(['listed', 'open'])
+const keyList = z.enum(['handles', 'rooms', 'barred'])
+/** A limit, which is at least 1. */
+const most = z.int().min(1)
+export const operatorClaimBody = describes<OperatorClaimBody>()(z.looseObject({ ...asked, code: z.string().regex(OPERATOR_CODE) }))
+export const operatorClaimRequest = describes<OperatorClaimRequest>()(
+  asArrived(operatorClaimRequestProblems, z.looseObject({ operator_claim: operatorClaimBody, sig: signature, signer: signerProof })),
+)
+export const operatorOrder = describes<OperatorOrder>()(
+  z.union([
+    z.looseObject({ do: z.literal('read') }),
+    z.looseObject({
+      do: z.literal('set'),
+      rule: z.enum(['handles', 'rooms', 'blocks_per_author', 'bytes_per_author', 'rooms_per_person']),
+      value: z.union([admission, most]),
+    }),
+    z.looseObject({ do: z.enum(['list', 'unlist']), list: keyList, subject: publicKey }),
+    z.looseObject({ do: z.literal('free-name'), name: handleName }),
+  ]),
+)
+export const operatorOrderBody = describes<OperatorOrderBody>()(z.looseObject({ ...asked, order: operatorOrder }))
+export const operatorOrderRequest = describes<OperatorOrderRequest>()(
+  asArrived(operatorOrderRequestProblems, z.looseObject({ operator_order: operatorOrderBody, sig: signature, signer: signerProof })),
+)
+
 // What the instance answers, and what it is sent.
 
 /** `ERROR_STATUS` holds every code, which the compiler holds, so its names are the codes. */
@@ -359,6 +397,17 @@ export const inboxAnswer = describes<InboxAnswer>()(z.looseObject({ invitations:
 export const inboxDeleteAnswer = describes<InboxDeleteAnswer>()(z.looseObject({ result: z.enum(['deleted', 'unchanged']) }))
 export const inboxWaitAnswer = describes<InboxWaitAnswer>()(z.looseObject({ result: z.enum(['changed', 'quiet']), mark: count }))
 
+export const instanceRules = describes<InstanceRules>()(
+  z.looseObject({ handles: admission, rooms: admission, blocks_per_author: most, bytes_per_author: most, rooms_per_person: most }),
+)
+export const listedKey = describes<ListedKey>()(z.looseObject({ subject: publicKey, added_at: time, name: handleName.exactOptional() }))
+export const operatorAnswer = describes<OperatorAnswer>()(
+  z.looseObject({
+    rules: instanceRules,
+    lists: z.looseObject({ handles: z.array(listedKey), rooms: z.array(listedKey), barred: z.array(listedKey) }),
+  }),
+)
+
 /** The schemas the public document names, each with its component's id and description. */
 export const apiSchemas = z.registry<{ id?: string; description: string }>()
 // A member with no id of its own takes its description and stays inside its component.
@@ -457,5 +506,17 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
     'InboxWaitAnswer',
     "The answer of a wait: the inbox changed, or nothing changed in the wait's time. mark is the number the instance raises with each change to the inbox, which the next wait names as after.",
   ],
+  [operatorClaimBody, 'OperatorClaimBody', 'The body of a claim of an instance: person runs the instance at domain, whose log printed code.'],
+  [operatorClaimRequest, 'OperatorClaimRequest', `A claim of an instance as it travels. Only a device of its person may sign it. ${BEYOND}`],
+  [
+    operatorOrder,
+    'OperatorOrder',
+    'One order: read answers the rules and lists, set changes a rule (handles and rooms take listed or open, the others a whole number from 1), list and unlist add a key to a list and take it off, and free-name lets go of a handle whose holder has nothing published.',
+  ],
+  [operatorOrderBody, 'OperatorOrderBody', 'The body of an order: person, who runs the instance at domain, orders order.'],
+  [operatorOrderRequest, 'OperatorOrderRequest', `An order as it travels. Only a device of the operator may sign it. ${BEYOND}`],
+  [instanceRules, 'InstanceRules', 'What the operator sets while the instance runs.'],
+  [listedKey, 'ListedKey', "A key on one of the operator's lists, with the handle it holds here, if any."],
+  [operatorAnswer, 'OperatorAnswer', "The instance's rules and lists of keys, as they stand after the claim or the order."],
 ]
 for (const [schema, id, description] of COMPONENTS) apiSchemas.add(schema, { id, description })

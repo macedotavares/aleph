@@ -2,6 +2,8 @@ import {
   HANDLE_PURPOSE,
   INBOX_DELETE_PURPOSE,
   INBOX_READ_PURPOSE,
+  OPERATOR_CLAIM_PURPOSE,
+  OPERATOR_ORDER_PURPOSE,
   RELEASE_PURPOSE,
   UNPUBLISH_PURPOSE,
   type DeviceRemoval,
@@ -11,6 +13,7 @@ import {
   type InboxRequestRefusal,
 } from '@aleph/shared'
 import { checkInboxDelete, checkInboxRead } from './inbox-requests.js'
+import { checkOperatorClaim, checkOperatorOrder } from './operator.js'
 import { checkSignedHandleClaim, checkSignedHandleRelease, checkSignedTombstone } from './instance-documents.js'
 import { isRecord, signingBytes } from './shapes.js'
 import { differs, groupProblems, headProblems, signedProblem, type SignedVector, type VectorParty } from './vector-check.js'
@@ -34,6 +37,8 @@ export interface InstanceVectors {
   releases: InstanceVector[]
   inbox_reads: InboxRequestVector[]
   inbox_deletes: InboxRequestVector[]
+  operator_claims: InboxRequestVector[]
+  operator_orders: InboxRequestVector[]
 }
 
 interface Known {
@@ -61,6 +66,9 @@ const RELEASES: Kind = { member: 'release', purpose: RELEASE_PURPOSE, check: che
 const INBOX_READS: Kind = { member: 'read', purpose: INBOX_READ_PURPOSE, check: asDocument(checkInboxRead) }
 const INBOX_DELETES: Kind = { member: 'delete', purpose: INBOX_DELETE_PURPOSE, check: asDocument(checkInboxDelete) }
 
+const OPERATOR_CLAIMS: Kind = { member: 'operator_claim', purpose: OPERATOR_CLAIM_PURPOSE, check: asDocument(checkOperatorClaim) }
+const OPERATOR_ORDERS: Kind = { member: 'operator_order', purpose: OPERATOR_ORDER_PURPOSE, check: asDocument(checkOperatorOrder) }
+
 /** One case: N2's check of a signed case, then, when it passes, the bytes its signature covers. */
 function caseProblem(vector: Record<string, unknown>, { member, purpose, check }: Kind): string | null {
   // The body the check passed, which a case held as text has only once it is parsed.
@@ -82,7 +90,7 @@ function caseProblem(vector: Record<string, unknown>, { member, purpose, check }
  */
 export function instanceVectorProblems(vectors: unknown): string[] {
   if (!isRecord(vectors)) return ['the vectors are not an object']
-  const { v, parties, tombstones, claims, releases, inbox_reads: reads, inbox_deletes: deletes } = vectors
+  const { v, parties, tombstones, claims, releases, inbox_reads: reads, inbox_deletes: deletes, operator_claims: taken, operator_orders: orders } = vectors
   return [
     ...headProblems(v, parties),
     ...groupProblems('tombstones', tombstones, (vector) => caseProblem(vector, TOMBSTONES)),
@@ -90,5 +98,7 @@ export function instanceVectorProblems(vectors: unknown): string[] {
     ...groupProblems('releases', releases, (vector) => caseProblem(vector, RELEASES)),
     ...groupProblems('inbox_reads', reads, (vector) => caseProblem(vector, INBOX_READS)),
     ...groupProblems('inbox_deletes', deletes, (vector) => caseProblem(vector, INBOX_DELETES)),
+    ...groupProblems('operator_claims', taken, (vector) => caseProblem(vector, OPERATOR_CLAIMS)),
+    ...groupProblems('operator_orders', orders, (vector) => caseProblem(vector, OPERATOR_ORDERS)),
   ]
 }

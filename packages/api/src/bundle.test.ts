@@ -92,10 +92,34 @@ it(
       expect(copy.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).toContainEqual({ name: table })
       copy.close()
     }
+    // An order typed while it runs holds from the next request.
+    const told = async () => ((await (await fetch(`${origin}/v1/instance`)).json()) as { registration: string }).registration
+    expect(await told()).toBe('listed')
+    const opened = spawnSync(process.execPath, [bundle, 'set', 'handles', 'open'], { cwd: folder, env, encoding: 'utf8', timeout: START_MS })
+    expect([opened.status, opened.stderr]).toEqual([0, ''])
+    expect(await told()).toBe('open')
+    expect(printed).toMatch(/with the code [0-9a-f]{32}\./)
     await stop()
   },
   2 * START_MS,
 )
+
+it('refuses to start while the environment holds a setting that moved, and still takes the order that carries it over', () => {
+  const env = {
+    ALEPH_PUBLIC_ORIGIN: 'http://localhost:3001',
+    ALEPH_DATA_DIR: path.join(folder, 'moved'),
+    ALEPH_SOURCE_URL: 'https://example.org/source',
+    ALEPH_REGISTRATION_KEYS: 'a'.repeat(64),
+  }
+  const run = (...words: string[]) => spawnSync(process.execPath, [bundle, ...words], { cwd: folder, env, encoding: 'utf8', timeout: START_MS })
+  const started = run()
+  expect(started.status).toBe(1)
+  expect(started.stderr).toContain('ALEPH_REGISTRATION_KEYS does nothing here any more.')
+  expect(started.stderr).not.toContain('a'.repeat(64))
+  const listed = run('list', 'handles', env.ALEPH_REGISTRATION_KEYS)
+  expect(listed.status).toBe(0)
+  expect(listed.stdout).toContain('keys listed for handles: 1')
+})
 
 it('refuses to start without its public address, and names the variable', () => {
   const run = spawnSync(process.execPath, [bundle], {
