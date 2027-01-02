@@ -42,7 +42,31 @@ export const requestNote = (request: NetworkRequest): string => `shared it with 
 /** Who shares the node, by their name, else by their handle. */
 function ownerName(node: SharedNodeDetails): string {
   const owner = node.members.find((member) => member.person === node.owner)
-  return owner?.name ?? (owner === undefined ? null : fullHandle(owner)) ?? 'Someone without a name'
+  return owner === undefined ? 'Someone without a name' : memberName(owner)
+}
+
+/** A member as a list names them: by their card, else by their handle. */
+const memberName = (member: SharedNodeDetails['members'][number]): string => member.name ?? fullHandle(member) ?? 'Someone without a name'
+
+/** Who has a node of this person's: `name` is cut to the room there is, `rest` follows it, and `all` names everyone. */
+export interface WhoHas {
+  name: string
+  rest: string
+  all: string
+}
+
+/** The line over a row in By me: who has the node and what they may do. Null while nobody but its owner is in it. */
+export function byMeWho(node: SharedNodeDetails): WhoHas | null {
+  const others = node.members.filter((member) => member.person !== node.owner)
+  const [first, ...more] = others
+  if (first === undefined) return null
+  const count = more.length === 0 ? '' : more.length === 1 ? ' and 1 other' : ` and ${more.length.toLocaleString('en')} others`
+  const access = others.every((member) => member.role === first.role) ? ` · ${ROLE_WORDS[first.role]}` : ''
+  return {
+    name: memberName(first),
+    rest: `${count}${access}`,
+    all: others.map((member) => `${memberName(member)} · ${ROLE_WORDS[member.role]}`).join('\n'),
+  }
 }
 
 /** Said of a node someone shares with this person that their outline holds nowhere. */

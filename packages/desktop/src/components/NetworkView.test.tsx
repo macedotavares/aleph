@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { present } from '@aleph/shared'
 import type { IdentityView, NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
@@ -32,7 +33,7 @@ vi.mock('./NetworkRows.js', () => ({
     end,
   }: {
     nodes: SharedNodeDetails[]
-    about?: (node: SharedNodeDetails, notPlaced: boolean) => string
+    about?: (node: SharedNodeDetails, notPlaced: boolean) => ReactNode
     end?: (node: SharedNodeDetails) => ReactNode
   }) =>
     nodes.map((node) => (
@@ -145,8 +146,67 @@ describe('Network', () => {
         .getAllByTestId('row')
         .map((row) => row.textContent)
     expect(rows('With me')).toEqual(['Garden Bea Sousa · can edit', 'Trip plan Bea Sousa · can edit'])
-    // Who has a node of yours is in its Share window, not in the list.
+    // Nobody else is in Reading list, so no line says who has it.
     expect(rows('By me')).toEqual(['Reading list Share…'])
+  })
+
+  /** A node of yours that `others` hold, by name and what each may do. */
+  const yours = (n: number, title: string, others: ReadonlyArray<[string, 'edit' | 'view']>): SharedNodeDetails =>
+    node(n, title, {
+      members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }, ...others.map(([name, role], i) => ({ person: String(i + 1).repeat(64), role, name }))],
+    })
+  /** What stands on a By me row's line: its words, and the tooltip over them. */
+  const byMeLine = (): { words: string; tooltip: string } => {
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    const line = present(row.querySelector('[title]'))
+    return { words: line.textContent, tooltip: line.getAttribute('title') ?? '' }
+  }
+
+  it.each<[string, ReadonlyArray<[string, 'edit' | 'view']>, string, string]>([
+    ['one person', [['Bob Tan', 'edit']], 'Bob Tan · can edit', 'Bob Tan · can edit'],
+    [
+      'three with one access',
+      [
+        ['Bob Tan', 'view'],
+        ['Cai Rocha', 'view'],
+        ['Dee Park', 'view'],
+      ],
+      'Bob Tan and 2 others · can view',
+      'Bob Tan · can view\nCai Rocha · can view\nDee Park · can view',
+    ],
+    [
+      'three with mixed access',
+      [
+        ['Bob Tan', 'edit'],
+        ['Cai Rocha', 'view'],
+        ['Dee Park', 'edit'],
+      ],
+      'Bob Tan and 2 others',
+      'Bob Tan · can edit\nCai Rocha · can view\nDee Park · can edit',
+    ],
+    [
+      'two people',
+      [
+        ['Bob Tan', 'edit'],
+        ['Cai Rocha', 'edit'],
+      ],
+      'Bob Tan and 1 other · can edit',
+      'Bob Tan · can edit\nCai Rocha · can edit',
+    ],
+  ])('says on a By me row who has the node: %s', (_, others, words, tooltip) => {
+    render(<NetworkView />)
+    tell({ nodes: [yours(2, 'Trip plan', others)] })
+    expect(byMeLine()).toEqual({ words, tooltip })
+    expect(within(group('By me') ?? document.body).getByRole('button', { name: 'Share…' })).toBeTruthy()
+  })
+
+  it('cuts a long name and keeps it whole in the tooltip', () => {
+    const name = 'Bartholomew Featherstonehaugh-Worthington of the Allotment Society'
+    render(<NetworkView />)
+    tell({ nodes: [yours(2, 'Trip plan', [[name, 'edit']])] })
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    expect(present(row.querySelector('.network-who-name')).textContent).toBe(name)
+    expect(byMeLine().tooltip).toBe(`${name} · can edit`)
   })
 
   it('says on a With me row that the node isn’t in the outline', () => {

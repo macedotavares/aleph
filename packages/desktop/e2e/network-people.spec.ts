@@ -63,6 +63,7 @@ import {
   tripRow,
   typeAt,
 } from './shared-node-support.js'
+import { textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection, launchPeer, workspaceText, type Peer, type Workspace } from './workspace.js'
 
@@ -109,6 +110,23 @@ async function unlock(page: Page): Promise<void> {
     PASSPHRASE,
   )
   expect(unlocked).toMatchObject({ ok: true })
+}
+
+/** The words of a By me line stand level with its Share…, read from their capitals' pixels, in both themes. */
+async function levelWithShare(page: Page, entry: Locator): Promise<void> {
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const words = await textInk(page, entry.locator('.network-who-name'), 'B')
+    const button = await textInk(page, entry.getByRole('button', { name: 'Share…', exact: true }), 'S')
+    const off = (words.top + words.bottom) / 2 - (button.top + button.bottom) / 2
+    console.log(
+      `[ink] ${theme}: By me's words ${off.toFixed(2)} px off Share…, heights ${(words.bottom - words.top).toFixed(2)} and ${(button.bottom - button.top).toFixed(2)}`,
+    )
+    expect(Math.abs(off), `the words level with Share…, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
 }
 
 /** In Ana's open Share window, names Bea by her handle and presses Share, which closes it. */
@@ -299,14 +317,17 @@ test.describe('sharing with a person', () => {
       await typeAt(a, FERRY, 'Book the ferry on Friday'.length, ', early')
       await expect.poll(() => rowText(b, FERRY)).toBe('Book the ferry on Friday, early')
 
-      // Ana's list holds the node as a row a double click on its bullet opens, and Share… on the line over it says who has it.
+      // Ana's list holds the node as a row a double click on its bullet opens. The line over it says who has it (backlog #2234), with Share… at its end.
       await gotoSection(a, 'Network')
       const entry = group(a, 'By me')
         .locator('.references-entry')
         .filter({ has: a.locator(`[data-row-block-id="${TRIP}"]`) })
       const row = entry.locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
       await expect(row).toHaveCount(1)
-      await expect(group(a, 'By me')).not.toContainText(BEA)
+      const who = entry.locator('.network-who')
+      await expect(who).toHaveText(`${BEA} · can edit`)
+      await expect(who).toHaveAttribute('title', `${BEA} · can edit`)
+      await levelWithShare(a, entry)
       await entry.getByRole('button', { name: 'Share…', exact: true }).click()
       await expect(member(a, BEA)).toContainText('Can edit')
       await expect(member(a, BEA)).toContainText('@bea@')

@@ -21,7 +21,7 @@
 
 import type { ReactNode } from 'react'
 import { SHARED_BLOCK_ID } from '@aleph/org'
-import type { NetworkRequest } from '@aleph/shared'
+import type { NetworkRequest, SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useNetwork, type NetworkPage } from '../hooks/useNetwork.js'
 import {
@@ -38,6 +38,7 @@ import {
   UNBLOCK,
   WITH_ME,
   WITH_ME_EMPTY,
+  byMeWho,
   fullHandle,
   inboxAwayLine,
   personName,
@@ -62,6 +63,18 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <div className="view-group-label">{title}</div>
       {children}
     </section>
+  )
+}
+
+/** Who has a node of yours, on one line: a long name is cut, and the tooltip lists everyone. */
+function whoHas(node: SharedNodeDetails): ReactNode {
+  const who = byMeWho(node)
+  if (who === null) return undefined
+  return (
+    <span className="network-who" title={who.all}>
+      <span className="network-who-name">{who.name}</span>
+      <span className="network-who-rest">{who.rest}</span>
+    </span>
   )
 }
 
@@ -165,6 +178,7 @@ export function NetworkView() {
           <NetworkRows
             nodes={page.byMe}
             onOpen={open}
+            about={whoHas}
             end={({ node }) => (
               <Button
                 variant="text"

@@ -82,6 +82,27 @@
   font-size: var(--type-caption-size);
 }
 
+/* Who has a node of yours, on one line over its row (backlog #2234): the name is cut first, what follows it last. */
+.network-who {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.network-who-name {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.network-who-rest {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Whose node a page is, under its title. */
 .shared-page-line {
   display: flex;

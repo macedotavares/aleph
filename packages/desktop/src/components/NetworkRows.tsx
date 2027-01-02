@@ -16,7 +16,7 @@ interface NetworkRowsProps {
   nodes: readonly SharedNodeDetails[]
   onOpen: (node: string) => void
   /** What the list says of the node; `notPlaced` when the person's outline holds it nowhere. */
-  about?: (node: SharedNodeDetails, notPlaced: boolean) => string
+  about?: (node: SharedNodeDetails, notPlaced: boolean) => ReactNode
   /** The node's buttons, at the end of the same line. */
   end?: (node: SharedNodeDetails) => ReactNode
 }
