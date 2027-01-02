@@ -2,11 +2,17 @@
 
 import { INSTANCE_PROTOCOL } from '@aleph/shared'
 import { openApiDocument } from '@aleph/shared/instance-api'
-import type { InstanceConfig } from '../config.js'
 import { accept } from '../services/result.js'
+import type { InstanceSettings } from '../services/settings.js'
 import type { RouteRequest, Services } from './types.js'
 
-export function metaHandlers({ names }: Services, { settings, sourceUrl }: InstanceConfig) {
+/** What the instance says of itself: its settings as they now are, and where its source is. */
+export interface InstanceFacts {
+  settings: InstanceSettings
+  sourceUrl: string
+}
+
+export function metaHandlers({ names }: Services, { settings, sourceUrl }: InstanceFacts) {
   // Worked out once: it is the same for every request.
   const document = openApiDocument()
   return {

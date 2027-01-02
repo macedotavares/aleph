@@ -98,14 +98,16 @@ async function run(folder: string, data: string, port: number, options: ScratchO
     ALEPH_DATA_DIR: data,
     ALEPH_SOURCE_URL: `${origin}/source`,
     // A variable set to nothing counts as not set, so an option left out takes the instance's own.
-    ALEPH_REGISTRATION: options.registration ?? '',
-    ALEPH_REGISTRATION_KEYS: options.keys?.join(',') ?? '',
     ALEPH_MAX_REQUEST_BYTES: String(options.maxRequestBytes ?? ''),
     ALEPH_MAX_ITEMS_PER_WRITE: String(options.maxItemsPerWrite ?? ''),
     ALEPH_RELAY: options.relay === true ? 'on' : 'off',
     ALEPH_RELAY_DELAY_MS: String(options.relayDelayMs ?? ''),
   }
-  const child = spawn(process.execPath, [path.join(folder, 'instance.mjs')], { cwd: folder, env })
+  const file = path.join(folder, 'instance.mjs')
+  // Who may take a handle is the operator's to say, by an order typed on the server.
+  const orders = [['set', 'handles', options.registration ?? 'listed'], ...(options.keys === undefined ? [] : [['list', 'handles', ...options.keys]])]
+  for (const words of orders) execFileSync(process.execPath, [file, ...words], { cwd: folder, env })
+  const child = spawn(process.execPath, [file], { cwd: folder, env })
   let printed = ''
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text: Buffer) => (printed += text.toString()))
 

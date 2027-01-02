@@ -42,12 +42,14 @@ function putCurrent(store: Store, signed: SignedHandleClaim, at: number): void {
 
 /**
  * Makes the author's row for a first claim, when this instance gives that key a name. A key
- * whose author left comes back only with a claim signed after the release.
+ * that has none today comes back only with a claim signed after its release, or after the
+ * operator let go of its name.
  */
 function admit({ store, settings }: Services, { author, claimed_at: claimedAt }: HandleClaimBody, at: number): InstanceErrorCode | null {
   const row = store.authorRow(author)
+  // Someone who left, or whose handle the operator let go of, asks as a newcomer does.
+  if (currentOf(store, author) === undefined && !settings.mayTakeHandle(author)) return 'registration-closed'
   if (row === undefined) {
-    if (settings.registration === 'listed' && !settings.registrationKeys.includes(author)) return 'registration-closed'
     store.addAuthor(author, stampOf(at))
     return null
   }

@@ -21,13 +21,12 @@ import {
   type Device,
   type Party,
 } from '../test-support/parties.js'
-import { AT, day, DOMAIN, MINUTE, settings, stamp } from '../test-support/instance.js'
+import { AT, day, DOMAIN, MINUTE, settings, type TestSettings, stamp } from '../test-support/instance.js'
 import { bytesOf } from './documents.js'
 import { makeHandles } from './handles.js'
-import type { InstanceSettings } from './settings.js'
 import { makeSigners } from './signers.js'
 
-function instance(over: Partial<InstanceSettings> = {}, store = makeStore(openDatabase(':memory:'))) {
+function instance(over: TestSettings = {}, store = makeStore(openDatabase(':memory:'))) {
   const signers = makeSigners(store, settings(over).limits)
   return { store, signers, names: makeHandles(store, signers, settings(over)) }
 }
@@ -187,6 +186,14 @@ describe('claiming a name', () => {
     claim()
     const later = instance({ registrationKeys: [] }, store).names
     expect(later.claim('ana-lima', claimOf({ name: 'ana-lima', at: day(11) }), AT)).toEqual(claimed('renamed', 'ana-lima'))
+  })
+
+  it('asks the list again of someone who left, and lets them back once they are on it', () => {
+    claim()
+    expect(leave()).toMatchObject({ ok: true })
+    const back = claimOf({ at: day(21) })
+    expect(instance({ registrationKeys: [] }, store).names.claim('ana', back, AT)).toEqual(refused('registration-closed'))
+    expect(instance({}, store).names.claim('ana', back, AT)).toEqual(claimed('claimed'))
   })
 
   it('lets a member with the grant claim a name for a shared node’s key, and that member’s removal is then taken', () => {

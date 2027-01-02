@@ -324,6 +324,9 @@ const FAILURES: Record<PublishFailure, (told: Told) => string | null> = {
   'inbox-full': refused,
   replayed: refused,
   expired: refused,
+  // The refusals of the operator's routes, which no publishing call meets either.
+  'not-operator': refused,
+  'wrong-code': refused,
 }
 
 /**

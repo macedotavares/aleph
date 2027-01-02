@@ -857,7 +857,7 @@ signature. A relay that sends it early, or that keeps a document back, delays wh
 learns and can't make a member of anyone, since every document is checked by its own
 signature.
 
-The person who may open a room is one in the operator's list (`ALEPH_RELAY_KEYS`), anyone
+The person who may open a room is one in the operator's list of keys, anyone
 when the operator says `open`, or a person who holds a name on the instance the relay is in.
 The limits, unless the operator sets others:
 
