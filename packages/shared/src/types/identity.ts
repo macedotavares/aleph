@@ -65,6 +65,11 @@ export interface DeviceRecord {
   /** HMAC-SHA256 over the statement under the code key; null for the first device, which no request made. */
   seal: string | null
 }
+/** What `approvals/<device>.json` holds: the record, and the person's key sealed for the device it approves. */
+export interface DeviceApproval extends DeviceRecord {
+  /** The person's 32-byte seed in the box of a wrap, for the info `aleph-person-key-v1`: 92 bytes in standard base64. */
+  key: string
+}
 /** What a signer attaches to what it signed: its key and the person's statement about that key. */
 export interface SignerProof {
   device: PublicKeyHex

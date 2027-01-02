@@ -14,6 +14,7 @@ export {
 export { instanceVectorProblems, type InstanceVectors } from './instance-vector-check.js'
 export { newSeed, publicKeyOf, SEED_BYTES, signBytes, verifyBytes } from './keys.js'
 export { checkSignedProfile, laterProfile, makeProfile, signProfile } from './profile.js'
+export { openPersonKey, sealPersonKey } from './person-key.js'
 export { isListWord, randomWords, requestWordOf, seedOf, wordsOf, type SeedFailure } from './recovery.js'
 export {
   checkRecord,

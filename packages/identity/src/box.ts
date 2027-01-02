@@ -21,7 +21,8 @@ import { isPublicKey } from './shapes.js'
 // The same box, under a key derived for it alone (`OWNER_WRAP_INFO`), carries the node's own key
 // to its owner's person key and computers (D23), so a box of one kind never opens as the other.
 // And under `INBOX_INFO` it carries, to a person's key and computers, the key that what an
-// invitation in their inbox says is sealed under (inbox.ts).
+// invitation in their inbox says is sealed under (inbox.ts). Under `PERSON_KEY_INFO` it carries
+// the person's own seed to a computer they approved, in the approval's file (person-key.ts).
 
 /** The prime of Curve25519's field, 2^255 − 19. */
 const P = 2n ** 255n - 19n
@@ -38,6 +39,8 @@ const WRAP_INFO = Buffer.from('aleph-wrap-v1', 'utf8')
 export const OWNER_WRAP_INFO = Buffer.from('aleph-owner-wrap-v1', 'utf8')
 /** The info of the box that holds, for one key of the person an invitation is for, the key the invitation's content is sealed under. */
 export const INBOX_INFO = Buffer.from('aleph-inbox-v1', 'utf8')
+/** The info of the box that holds the person's seed for a computer they approved (#2262). */
+export const PERSON_KEY_INFO = Buffer.from('aleph-person-key-v1', 'utf8')
 
 function mod(value: bigint): bigint {
   const rest = value % P

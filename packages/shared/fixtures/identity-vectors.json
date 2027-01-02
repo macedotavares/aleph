@@ -169,7 +169,7 @@
     ]
   },
   "documents": {
-    "source": "Made by packages/identity (N1, step 4) and held by its statements and approval tests. Each seed is the SHA-256 of the UTF-8 of its text. Every *_bytes field is the hex of the bytes a signature or an HMAC covers: aleph-sig-v1, a newline, the purpose, a newline, the RFC 8785 canonical JSON of the body. The request is the device's; the statement approves that device, the holder statement says that device holds the person's key, and the removal removes it; code is the PBKDF2 code of the request's words for that device; the seal is the HMAC of the whole statement under code.",
+    "source": "Made by packages/identity (N1, step 4) and held by its statements and approval tests. Each seed is the SHA-256 of the UTF-8 of its text. Every *_bytes field is the hex of the bytes a signature or an HMAC covers: aleph-sig-v1, a newline, the purpose, a newline, the RFC 8785 canonical JSON of the body. The request is the device's; the statement approves that device, the holder statement says that device holds the person's key, and the removal removes it; code is the PBKDF2 code of the request's words for that device; the seal is the HMAC of the whole statement under code; key is the person's seed sealed for the device's key under aleph-person-key-v1, with the wrap's one-time secret and nonce given (held by person-key.test.ts).",
     "person": {
       "text": "aleph test person 1",
       "seed": "30e22df823aa5408733099110551586dba73ff7544de7e5d989dc2d2f4de81c2",
@@ -237,6 +237,11 @@
     "seal": {
       "seal_bytes": "616c6570682d7369672d76310a6465766963652d617070726f76616c2d7365616c0a7b226973737565645f6174223a22323032362d31322d32335431303a31353a30305a222c22697373756572223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22707572706f7365223a22646576696365222c22736967223a223236633462343765313263666334363135666636323530663237666663616363653032656333636236653565643163396238303430613630616538363763653364343366323137386132303239336464613261613664343963303637343962646134373731383264316166313432343439383066626164306334643463333064222c227375626a656374223a2261313965323433623638633839343936393631386465303861373366306230656232366361623462356538643664653366336664653133666432363338303531222c2276223a317d",
       "seal": "838da09a84c57c0012abebe97a9ea1e5f8df6de7f9957e28c03db197773ded36"
+    },
+    "key": {
+      "one_time": "4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b",
+      "nonce": "4e4e4e4e4e4e4e4e4e4e4e4e",
+      "box": "lfTq/h/htpXkvSf8ODjFJ7GUWvxFXuKw4Pgb3/utziROTk5OTk5OTk5OTk6vOT2kgO27ujqMd0gM/Any4MMu7K6bU2PKHWWuUdf+SjvFTxUfJwM6X1qz2GsxA2g="
     }
   }
 }

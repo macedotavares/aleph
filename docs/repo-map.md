@@ -15,7 +15,7 @@ Showing 50 of 1368, most imported first.
 - `now` (function) packages/shared/src/clock.ts, 143 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 109 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 110 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
@@ -117,10 +117,10 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 169, most imported first.
+Showing 25 of 170, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
-- `publicKeyOf` (function) packages/identity/src/keys.ts, 13 files
+- `publicKeyOf` (function) packages/identity/src/keys.ts, 14 files
 - `signAs` (function) packages/identity/src/statements.ts, 13 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
 - `checkSignedProfile` (function) packages/identity/src/profile.ts, 9 files
@@ -135,15 +135,15 @@ Showing 25 of 169, most imported first.
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
 - `signProfile` (function) packages/identity/src/profile.ts, 5 files
+- `wrapWith` (function) packages/identity/src/box.ts, 5 files
 - `NONCE_BYTES` (const) packages/identity/src/box.ts, 4 files
 - `PURPOSES` (const) packages/identity/src/shapes.ts, 4 files
 - `PartyName` (type) packages/identity/src/vector-parties.ts, 4 files
+- `SEED_BYTES` (const) packages/identity/src/keys.ts, 4 files
 - `at` (const) packages/identity/src/vector-parties.ts, 4 files
 - `broken` (const) packages/identity/src/vector-parties.ts, 4 files
 - `keys` (const) packages/identity/src/vector-parties.ts, 4 files
 - `makeDeviceStatement` (function) packages/identity/src/statements.ts, 4 files
-- `proofOf` (const) packages/identity/src/vector-parties.ts, 4 files
-- `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
 
 ## packages/api
 
