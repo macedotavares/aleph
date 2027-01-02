@@ -147,7 +147,7 @@ async function levelWithShare(page: Page, entry: Locator, line: Locator, capital
   await setTheme(page, 'light')
 }
 
-/** The request count stands level with the sidebar's "Network": its digit against the N, from pixels, in both themes. */
+/** The request count stands level with the sidebar's "Network", from pixels, and leaves its row as tall as the others, in both themes. */
 async function countLevelWithName(page: Page): Promise<void> {
   const count = countOf(page)
   const item = page.locator('.sidebar-item', { has: count })
@@ -162,6 +162,11 @@ async function countLevelWithName(page: Page): Promise<void> {
     const off = (digit.top + digit.bottom) / 2 - (name.top + name.bottom) / 2
     console.log(`[ink] ${theme}: the count ${off.toFixed(2)} px off "Network"`)
     expect(Math.abs(off), `the count level with Network, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+    const own = present(await item.boundingBox()).height
+    const rows = await page.locator('.sidebar-item').evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height))
+    console.log(`[row] ${theme}: Network’s row ${String(own)} px, the sidebar’s ${String(rows.length)} rows ${[...new Set(rows)].join(', ')} px`)
+    expect(rows.length, 'the other rows are there to compare with').toBeGreaterThan(1)
+    expect([...new Set(rows)], `every sidebar row as tall as Network’s, ${theme}`).toEqual([own])
   }
   await setTheme(page, 'light')
 }

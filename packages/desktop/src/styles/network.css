@@ -158,9 +158,12 @@
   font-size: var(--type-caption-size);
 }
 
-/* How many requests wait, beside Network in the sidebar (rule 22). */
+/* How many requests wait, beside Network in the sidebar (rule 22). The row's
+   height is its label's line, and the chip is 19px tall (primitives.css), so it
+   gives back what it stands over that line, half above and half below. */
 .network-count {
   margin-left: auto;
+  margin-block: calc((var(--type-body-size) * var(--leading-label) - 19px) / 2);
 }
 
 /* The Share window's field for someone's handle, and what it offers and finds (rule 25). */
