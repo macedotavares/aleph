@@ -17,8 +17,10 @@ import { openDatabase } from '../db/index.js'
 import type { SharedRoom } from '../db/shared-rows.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock } from './block-edits.js'
+import { recentBlocks, searchBlocks } from './block-search.js'
 import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
+import { searchAll, searchMatches } from './global-search.js'
 import { liveAmong } from './library-filing.js'
 import { createPlacement, removePlacement } from './placement-edits.js'
 import { positionAfterLast } from './positions.js'
@@ -232,5 +234,30 @@ describe('results kept beside it', () => {
       if (body !== null) searches.take(ctx, body)
       await check(name)
     }
+  })
+})
+
+describe('a picker and Cmd+F beside it', () => {
+  const OWN = [LIST, MINE, TIDES]
+  // Aleph's own nodes start with an h too (Home), so only the harbour's are compared.
+  const ids = (rows: Array<{ block: { id: string; content: string } }>): string[] =>
+    rows.filter((r) => r.block.content.startsWith('Harbour')).map((r) => r.block.id)
+
+  // 60 rows pass what a picker reads; 900 pass what Cmd+F ranks and what a walk of the newest rows reads in one page.
+  it.each([60, 900])('list the person’s own nodes, and none of its %i rows', async (n) => {
+    beaAdds(n)
+    const opened = ids(recentBlocks(plain, 12))
+    expect(opened).toEqual(expect.arrayContaining(OWN))
+    expect(opened.filter((b) => outOfReach(db).has(b))).toEqual([])
+    for (const typed of ['harbour', 'h', 'arbour']) {
+      expect({ typed, ids: ids(searchBlocks(plain, typed)).sort() }).toEqual({ typed, ids: [...OWN].sort() })
+      expect({ typed, ids: ids(searchMatches(plain, typed)).sort() }).toEqual({ typed, ids: [...OWN].sort() })
+      expect({ typed, ids: ids(await searchAll(plain, typed)).sort() }).toEqual({ typed, ids: [...OWN].sort() })
+    }
+  })
+
+  it('list its rows once it is placed', () => {
+    add(plain, TRIP, LIST)
+    expect(ids(searchBlocks(plain, 'harbour')).sort()).toEqual([TRIP, PACK, MAPS, FERRY, ...OWN].sort())
   })
 })
