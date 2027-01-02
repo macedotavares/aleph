@@ -55,7 +55,7 @@ test.afterAll(async () => {
 })
 
 const THEMES = ['light', 'dark'] as const
-const MARK_MESSAGE = 'Everyone can view this. Readers don’t have your latest changes yet.'
+const MARK_MESSAGE = 'Everyone can view this. Readers don’t have your latest changes yet. Press to see and release them.'
 
 const ROOT = '00000000-0000-0000-0000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'

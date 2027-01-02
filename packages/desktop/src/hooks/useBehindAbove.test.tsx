@@ -50,7 +50,7 @@ describe('useBehindAbove', () => {
     await behind(['outer', 'inner'])
     const { result } = renderHook(() => useBehindAbove('page'))
     await act(() => Promise.resolve())
-    expect(result.current).toBe('inner')
+    expect(result.current).toEqual({ blockId: 'inner', domain: 'aleph.example' })
     await behind(['outer'])
     expect(result.current).toBeNull()
   })

@@ -16,7 +16,7 @@ import { useTagColorsContext } from '../../contexts/TagColorsContext.js'
 import { CAN_VIEW_TIP } from '../../lib/network-words.js'
 import { ROLE_LABELS } from '../../lib/sharing-words.js'
 import { TagChip } from '../TagChip.js'
-import { ReleaseWords } from './ReleaseWords.js'
+import { TakenDownWords } from './TakenDownWords.js'
 
 interface RowTagChipsProps {
   /** The tags the row shows, by name. */
@@ -30,11 +30,11 @@ interface RowTagChipsProps {
   onOpen: (tag: string) => void
   /** Takes a tag off the row; absent where the row is only read. */
   onRemove?: ((tag: string) => unknown) | undefined
-  /** The node, where everyone can view it: whether its readers are behind follows its tags. */
-  released: { blockId: string; domain: string } | null
+  /** The node, where everyone can view it: that its instance's operator took it down follows its tags. */
+  publicNode: { blockId: string; domain: string } | null
 }
 
-export function RowTagChips({ tags, viewed, built, pillCaret, onOpen, onRemove, released }: RowTagChipsProps) {
+export function RowTagChips({ tags, viewed, built, pillCaret, onOpen, onRemove, publicNode }: RowTagChipsProps) {
   const notBuilding = useNotBuildingWords(built)
   return (
     <span className="block-tags-inline">
@@ -57,7 +57,7 @@ export function RowTagChips({ tags, viewed, built, pillCaret, onOpen, onRemove, 
           <CanViewChip />
         </>
       )}
-      {released !== null && <ReleaseWords {...released} />}
+      {publicNode !== null && <TakenDownWords {...publicNode} />}
       {pillCaret && <span className="caret-slot caret-after-tags" data-caret-after-tags="" aria-hidden />}
     </span>
   )

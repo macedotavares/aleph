@@ -53,7 +53,7 @@ import { useRowContent } from './outline-item/useRowContent'
 import { useRowPointer } from './outline-item/useRowPointer'
 import { useRowMenu } from './outline-item/useRowMenu'
 import { useRowChildren } from './outline-item/useRowChildren'
-import { ReleaseWords } from './outline-item/ReleaseWords.js'
+import { TakenDownWords } from './outline-item/TakenDownWords.js'
 import { type OutlineItemProps, SEARCH_RESULT, runAddTagKeys } from './outline-item/row-shared'
 
 // The row's one rendering primitive. Its hooks are in outline-item/, one per concern, in the order they run.
@@ -237,7 +237,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     pathSlot,
     pillModeActive,
     publishedMark,
-    released,
+    publicNode,
     quoteTools,
     removeShownTag,
     renameChip,
@@ -332,7 +332,7 @@ function OutlineItemRow(props: OutlineItemProps) {
               {props.numbered === true && <RowNumber placementId={item.placement?.id} />}
               <div className="block-editor-input calendar-label" data-task-count={taskCountLabel}>
                 {displayLabel}
-                {released !== null && <ReleaseWords {...released} />}
+                {publicNode !== null && <TakenDownWords {...publicNode} />}
               </div>
             </>
           }

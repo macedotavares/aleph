@@ -3,9 +3,9 @@
 // relay too: a node shared with people by link can be everyone's as well, a
 // node inside a public one that is shared separately is left out of its page
 // and named before the press, and the window's words stand on one line with the
-// choice beside them, in both themes. While readers are behind, the node says
-// Release changes… on its row, on its page, on a page inside it and in
-// Network's By me (step 5). Every name and text is invented.
+// choice beside them, in both themes. While readers are behind, the node's
+// globe is filled on its row, on its page, on a page inside it and in
+// Network's By me (step 5), with no words beside it. Every name and text is invented.
 //
 //   env -u ELECTRON_RUN_AS_NODE E2E_APP=<a release build> \
 //     npx playwright test e2e/publish-people.spec.ts
@@ -13,7 +13,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
-import { centreBelow, inkIn, textInk } from './ink.js'
+import { centreBelow, elementInk, inkIn, textInk } from './ink.js'
 import { buttonOf, dialogOf, firstShare, withStand } from './network-support.js'
 import { MAIN, copied, keepClipboard, makeIdentity, setTheme } from './shared-node-support.js'
 import { lineEndKey } from './line-keys.js'
@@ -110,22 +110,21 @@ test('a node shared with people can be everyone’s too, and one shared separate
     await buttonOf(page, 'Done').click()
     await setTheme(page, 'light')
 
-    // A word typed inside: "Trip plan" says Release changes… after its text, centred on its line, and on its page and the page inside it.
-    const words = (within: Locator): Locator => within.getByRole('button', { name: 'Release changes…', exact: true })
-    await expect(words(rowIn(page, TRIP))).toHaveCount(0)
+    // A word typed inside: the globe of "Trip plan" fills, on its row, on its page and on the page inside it, with no words beside it (#2231).
+    const filled = (within: Locator): Locator => within.locator('.published-mark.is-changed')
+    await expect(filled(rowIn(page, TRIP))).toHaveCount(0)
     if ((await rowIn(page, FERRY).count()) === 0) await rowIn(page, TRIP).locator('.outline-item-toggle').first().click()
     await rowIn(page, FERRY).locator('.block-editor-input').click()
     await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' at noon')
-    await expect(words(rowIn(page, TRIP))).toBeVisible({ timeout: 15_000 })
-    for (const theme of ['light', 'dark']) {
-      await setTheme(page, theme)
-      // "R" beside "T": two capitals on one line.
-      const off = centreBelow(await textInk(page, words(rowIn(page, TRIP)), 'R'), await textInk(page, rowIn(page, TRIP).locator('.block-editor-input'), 'T'))
-      console.log(`Release changes… beside the text, ${theme}: ${off.toFixed(2)}px`)
-      expect(Math.abs(off), theme).toBeLessThanOrEqual(0.75)
-      if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/behind-row-${theme}.png` })
-    }
+    await expect(filled(rowIn(page, TRIP))).toBeVisible({ timeout: 15_000 })
+    await expect(filled(rowIn(page, TRIP))).toHaveAttribute('title', /Readers don’t have your latest changes yet/)
+    await expect(page.getByText('Release changes')).toHaveCount(0)
+    if (process.env['SHOTS'] !== undefined)
+      for (const theme of ['light', 'dark']) {
+        await setTheme(page, theme)
+        await page.screenshot({ path: `${process.env['SHOTS']}/behind-row-${theme}.png` })
+      }
     await setTheme(page, 'light')
 
     // By me lists both, once each, and says how readers stand.
@@ -133,25 +132,40 @@ test('a node shared with people can be everyone’s too, and one shared separate
     const byMe = page.getByRole('region', { name: 'By me', exact: true })
     await expect(byMe.locator('.references-entry')).toHaveCount(2)
     await expect(byMe.locator('.references-entry', { hasText: 'Trip plan' }).locator('.references-entry-about')).toContainText('Everyone can view')
-    await expect(words(byMe.locator('.references-entry', { hasText: 'Trip plan' }))).toBeVisible()
+    await expect(filled(byMe.locator('.references-entry', { hasText: 'Trip plan' }))).toBeVisible()
     if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/by-me.png` })
 
     // Its page says it under the title, and the page of a row inside it at the end of the path.
     await byMe.locator('.references-entry', { hasText: 'Trip plan' }).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
     await expect(page.locator(`${MAIN} .shared-page-line`)).toContainText('Everyone can view')
-    await expect(words(page.locator(`${MAIN} .shared-page-line`))).toBeVisible()
+    await expect(page.locator(`${MAIN} .shared-page-line`)).not.toContainText('Release changes')
+    await expect(filled(page.locator(`${MAIN} .hoist-title-morph`))).toBeVisible()
     // "Summer" above it is behind too, and this page speaks for itself alone.
-    await expect(words(page.locator(`${MAIN} .sticky-trail`))).toHaveCount(0)
+    await expect(filled(page.locator(`${MAIN} .sticky-trail`))).toHaveCount(0)
     if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/behind-page.png` })
     await rowIn(page, FERRY).waitFor()
     await rowIn(page, FERRY).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator(`${MAIN} .hoist-title`)).toHaveText(['Book the ferry at noon'])
-    const onPath = words(page.locator(`${MAIN} .sticky-trail`))
+    const onPath = filled(page.locator(`${MAIN} .sticky-trail`))
     await expect(onPath).toBeVisible()
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme)
+      await page.mouse.move(5, 5)
+      // "T" of Trip plan, a capital on the path's line.
+      const off = centreBelow(await textInk(page, page.locator(`${MAIN} .sticky-trail .crumbs`), 'T'), await elementInk(page, onPath))
+      console.log(`the filled globe beside the path, ${theme}: ${off.toFixed(2)}px`)
+      expect(Math.abs(off), theme).toBeLessThanOrEqual(0.75)
+    }
+    await setTheme(page, 'light')
+    // Right after the crumb of the node it is about.
+    const crumb = present(await page.locator(`${MAIN} .sticky-trail .crumb`, { hasText: 'Trip plan' }).boundingBox())
+    const globe = present(await onPath.boundingBox())
+    expect(globe.x - crumb.x - crumb.width).toBeGreaterThanOrEqual(0)
+    expect(globe.x - crumb.x - crumb.width).toBeLessThanOrEqual(8)
     if (process.env['SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['SHOTS']}/behind-path.png` })
 
-    // A press opens the node's Share window, and the words go with the release.
+    // A press opens the node's Share window, and the globe goes with the release.
     await onPath.click()
     await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Share Trip plan')
     await buttonOf(page, 'Release changes').click()

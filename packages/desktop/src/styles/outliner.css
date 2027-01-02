@@ -929,9 +929,11 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   gap: 2px;
 }
 
-/* Each crumb keeps its own width, so the fold reads it whatever is folded. */
+/* Each crumb keeps its own width, so the fold reads it whatever is folded, and
+   so does what stands after the last one. */
 .crumb-slot,
-.crumb-more-slot {
+.crumb-more-slot,
+.crumb-end {
   display: flex;
   flex: none;
 }
@@ -1087,10 +1089,10 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   align-items: center;
 }
 
-/* Release changes…, where the page is inside a node whose readers are behind. */
-.sticky-trail > .release-words {
-  flex: none;
-  margin-inline-start: auto;
+/* The filled globe, where the page is inside a node whose readers are behind:
+   after the path, or alone on a page with none, its ink on the title's edge. */
+.sticky-trail > .published-mark {
+  margin-inline-start: -3px;
 }
 
 .sticky-trail > .crumbs {
@@ -1170,13 +1172,8 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   --adds-room: calc(64px + 2 * var(--space-1));
 }
 
-.sticky-trail:not([data-stuck]) > :is(.crumbs, .release-words) {
+.sticky-trail:not([data-stuck]) > .crumbs {
   margin-right: calc(var(--view-room, 0px) + var(--adds-room, 0px));
-}
-
-/* Release changes… keeps that room for both, so the path folds short of it alone. */
-.sticky-trail:is([data-stuck], :not([data-stuck])) > .crumbs:has(+ .release-words) {
-  margin-right: var(--space-4);
 }
 
 /* A crumb that names a place it can't open. Matches the regular crumb's

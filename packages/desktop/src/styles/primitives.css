@@ -2623,10 +2623,10 @@
   margin: var(--space-2) 0 0 calc(-1 * var(--space-2));
 }
 
-/* Release changes… (`ReleaseWords`), the words a row says after its text and tags:
+/* Taken down… (`TakenDownWords`), the words a row says after its text and tags:
    as tall as a tag and centred on its line as a tag is, whole on one line. At a
    line's start they stand on the text's edge, so they have no room of their own. */
-.btn.release-words {
+.btn.taken-down-words {
   height: 19px;
   padding: 0;
   color: var(--accent);
@@ -2637,13 +2637,13 @@
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
 }
 
-.btn.release-words:hover:not(:disabled) {
+.btn.taken-down-words:hover:not(:disabled) {
   background: none;
   color: var(--accent-hover);
 }
 
-.block-tags-inline > .btn.release-words,
-.calendar-label > .btn.release-words {
+.block-tags-inline > .btn.taken-down-words,
+.calendar-label > .btn.taken-down-words {
   margin-block: calc((var(--type-body-size) * var(--type-body-leading) - 19px) / 2);
   vertical-align: top;
 }

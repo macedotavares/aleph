@@ -48,9 +48,8 @@ export const TOASTS = {
 
 export const MARK = {
   inStep: 'Everyone can view this',
-  changed: 'Everyone can view this. Readers don’t have your latest changes yet.',
-  release: 'Release changes…',
-  /** On a node the instance's operator took down, where Release changes… would be. */
+  changed: 'Everyone can view this. Readers don’t have your latest changes yet. Press to see and release them.',
+  /** On a node the instance's operator took down, after its text. */
   takenDown: 'Taken down…',
   takenDownBy: (domain: string): string => `Taken down by ${domain}. Nobody can open it there.`,
 }
@@ -236,7 +235,7 @@ const STATE: Record<PublishedEntry['state'], string> = {
 /** The line under a public node's title in Settings, and of one that left the notes in Network. */
 export const stateLine = (node: Standing): string => (node.takenDown ? downLine(node) : STATE[node.state])
 
-/** Over a node in Network's By me that everyone can view: how its readers stand. While they are behind, its row says Release changes…. */
+/** Over a node in Network's By me that everyone can view: how its readers stand. While they are behind, the globe on its row is filled. */
 export function byMeLine(node: Standing): string {
   if (node.takenDown) return downLine(node)
   if (node.state === 'in-step') return 'Everyone can view · Readers have your latest version'

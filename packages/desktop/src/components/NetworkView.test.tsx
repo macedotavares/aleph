@@ -457,14 +457,14 @@ describe('By me, with the nodes everyone can view', () => {
 })
 
 describe('the line under the title of a node everyone can view', () => {
-  it('says so all the time, with Release changes… only while readers are behind', async () => {
+  it('says so all the time, and no more while readers are behind, which the globe says (#2231)', async () => {
     marks.set(id(1), 'aleph.example')
     await act(() => refreshPublished())
     const { container } = render(<SharedPageLine blockId={id(1)} />)
     expect(container.textContent).toBe('Everyone can viewShare…')
     open.changed = [id(1)]
     await act(() => refreshPublished())
-    expect(container.textContent).toBe('Everyone can view Release changes…Share…')
+    expect(container.textContent).toBe('Everyone can viewShare…')
     open.changed = []
     await act(() => refreshPublished())
     expect(container.textContent).toBe('Everyone can viewShare…')

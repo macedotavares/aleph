@@ -627,7 +627,7 @@ export function useRowContent(
   // The fields its list shows (`:SHOW:`), at the row's end: in its tags' group, so the two wrap together and stay pushed
   // right. A card's stand one a line under its text (docs/plans/page-layouts.md).
   const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} stacked={fromShape.listDress === 'card'} /> : null
-  const { publishedFact, publishedMark, released } = useRowPublished(item, liveBlock, decoration.published)
+  const { publishedFact, publishedMark, publicNode } = useRowPublished(item, liveBlock, decoration.published)
   // The name is kept in the editor, unsaved, so the user can change it; this says why it did not stick.
   const nameTakenChip =
     nameTaken !== null ? (
@@ -836,11 +836,11 @@ export function useRowContent(
     delegateKeyDown: handleKeyDownWithMention,
   })
 
-  // The tags, and Release changes… after them, follow the text's last word and wrap with it (your answers of 2026-10-29
+  // The tags, and Taken down… after them, follow the text's last word and wrap with it (your answers of 2026-10-29
   // and 2026-11-13): one run of lines, which the browser places in the frame the text changes. A typed cell and a code
   // block, whose text isn't a line of words, keep their tags at the row's right edge. A node one can only view says so there too (#2199).
   const viewed = decoration.shared?.root === true && decoration.shared.viewed === true
-  const inlineTags = (shownTags.length > 0 || viewed || released !== null) && decoration.contentCell === null && !isCodeKind
+  const inlineTags = (shownTags.length > 0 || viewed || publicNode !== null) && decoration.contentCell === null && !isCodeKind
   // A pill row's widget stands in the text cell where the editor would, its tags after it.
   const pillInCell = isPill && !isEditingPill
   // A surface's own cell (the sidebar's name) stands in place of the text, so nothing that draws the text joins it (#2360).
@@ -880,7 +880,7 @@ export function useRowContent(
       tags={shownTags}
       viewed={viewed}
       built={liveBuilt}
-      released={released}
+      publicNode={publicNode}
       pillCaret={pillInCell || isVirtualPill}
       onOpen={navigateToTag}
       onRemove={removeShownTag}
@@ -959,7 +959,7 @@ export function useRowContent(
     nameTakenChip,
     publishedFact,
     publishedMark,
-    released,
+    publicNode,
     lightbox,
     linkCardKey,
     linkCardOpen,

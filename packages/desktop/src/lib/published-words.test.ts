@@ -155,7 +155,7 @@ describe('the fixed words', () => {
   it('names the two choices, the mark’s two states and the name’s rule', () => {
     expect([words.EVERYONE.noOne, words.EVERYONE.canView]).toEqual(['No one', 'Everyone can view'])
     expect([words.BUTTONS.release, words.BUTTONS.releaseQuietly]).toEqual(['Release changes', 'Release quietly'])
-    expect(words.MARK.changed).toBe('Everyone can view this. Readers don’t have your latest changes yet.')
+    expect(words.MARK.changed).toBe('Everyone can view this. Readers don’t have your latest changes yet. Press to see and release them.')
     expect(words.handleLine('ana', 'instance.test')).toBe('@ana@instance.test')
     expect(words.NAME_RULE).toBe('A name is 1 to 64 characters, with no @ and no line breaks.')
     expect(words.PARTIAL_LINE).toContain('Release it again')
