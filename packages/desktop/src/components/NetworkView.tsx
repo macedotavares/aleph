@@ -35,6 +35,7 @@ import {
   BY_ME_EMPTY,
   DECLINE,
   LINK_LABEL,
+  NOBODY_ELSE,
   OPEN,
   REQUESTS,
   SHARE_BUTTON,
@@ -119,7 +120,8 @@ function LinkField() {
 /** Who has a node of yours, on one line: a long name is cut, and the tooltip lists everyone. */
 function whoHas(node: SharedNodeDetails): ReactNode {
   const who = byMeWho(node)
-  if (who === null) return undefined
+  // A sentence, which wraps in the line's room as With me's words do.
+  if (who === null) return NOBODY_ELSE
   return (
     <span className="network-who" title={who.all}>
       <span className="network-who-name">{who.name}</span>

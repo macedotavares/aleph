@@ -61,6 +61,8 @@ export const NO_NAME = 'Someone without a name'
 export const YOU = 'You'
 /** After the name of someone the owner named, while nothing says they took the node. */
 export const NOT_ACCEPTED_YET = '· Hasn’t accepted yet'
+/** The same of several people, none of whom has (Network's By me). */
+export const NONE_ACCEPTED_YET = '· Haven’t accepted yet'
 
 /** What someone may do in the node, in the owner's choice of it and at a member's line. */
 export const ROLE_LABELS = { edit: 'Can edit', view: 'Can view' } as const

@@ -147,8 +147,7 @@ describe('Network', () => {
         .getAllByTestId('row')
         .map((row) => row.textContent)
     expect(rows('With me')).toEqual(['Garden Bea Sousa', 'Trip plan Bea Sousa'])
-    // Nobody else is in Reading list, so no line says who has it.
-    expect(rows('By me')).toEqual(['Reading list Share…'])
+    expect(rows('By me')).toEqual(['Reading list Nobody else is in this node yetShare…'])
   })
 
   /** A node of yours that `others` hold, by name and what each may do. */
@@ -199,6 +198,46 @@ describe('Network', () => {
     tell({ nodes: [yours(2, 'Trip plan', others)] })
     expect(byMeLine()).toEqual({ words, tooltip })
     expect(within(group('By me') ?? document.body).getByRole('button', { name: 'Share…' })).toBeTruthy()
+  })
+
+  /** `yours` with those named in `waiting` not yet heard to have accepted. */
+  const unaccepted = (others: ReadonlyArray<[string, 'edit' | 'view']>, waiting: readonly string[]): SharedNodeDetails => {
+    const shared = yours(2, 'Trip plan', others)
+    return { ...shared, members: shared.members.map((member) => (waiting.includes(member.name ?? '') ? { ...member, waiting: true as const } : member)) }
+  }
+  const THREE: ReadonlyArray<[string, 'edit' | 'view']> = [
+    ['Bob Tan', 'edit'],
+    ['Cai Rocha', 'edit'],
+    ['Dee Park', 'edit'],
+  ]
+
+  it.each<[string, ReadonlyArray<[string, 'edit' | 'view']>, readonly string[], string, string]>([
+    ['one person who hasn’t', [['Bob Tan', 'edit']], ['Bob Tan'], 'Bob Tan · Hasn’t accepted yet', 'Bob Tan · can edit · Hasn’t accepted yet'],
+    [
+      'three, none of whom has',
+      THREE,
+      ['Bob Tan', 'Cai Rocha', 'Dee Park'],
+      'Bob Tan and 2 others · Haven’t accepted yet',
+      'Bob Tan · can edit · Hasn’t accepted yet\nCai Rocha · can edit · Hasn’t accepted yet\nDee Park · can edit · Hasn’t accepted yet',
+    ],
+    [
+      'three, the first of whom hasn’t',
+      THREE,
+      ['Bob Tan'],
+      'Cai Rocha and 2 others · can edit',
+      'Bob Tan · can edit · Hasn’t accepted yet\nCai Rocha · can edit\nDee Park · can edit',
+    ],
+  ])('says on a By me row who hasn’t accepted: %s', (_, others, waiting, words, tooltip) => {
+    render(<NetworkView />)
+    tell({ nodes: [unaccepted(others, waiting)] })
+    expect(byMeLine()).toEqual({ words, tooltip })
+  })
+
+  it('says on a By me row that nobody else is in the node, with Share…', () => {
+    render(<NetworkView />)
+    tell({ nodes: [node(2, 'Reading list')] })
+    const row = within(group('By me') ?? document.body).getByTestId('row')
+    expect(row.textContent).toBe('Reading list Nobody else is in this node yetShare…')
   })
 
   it('cuts a long name and keeps it whole in the tooltip', () => {

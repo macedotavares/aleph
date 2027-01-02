@@ -131,16 +131,16 @@ const filesHolding = (dir: string, words: readonly string[]): string[] =>
     })
 
 /** The words of a By me line stand level with its Share…, read from their capitals' pixels, in both themes. */
-async function levelWithShare(page: Page, entry: Locator): Promise<void> {
+async function levelWithShare(page: Page, entry: Locator, line: Locator, capital: string): Promise<void> {
   for (const theme of ['light', 'dark']) {
     await setTheme(page, theme)
     await page.mouse.move(0, 0)
     await page.waitForTimeout(300)
-    const words = await textInk(page, entry.locator('.network-who-name'), 'B')
+    const words = await textInk(page, line, capital)
     const button = await textInk(page, entry.getByRole('button', { name: 'Share…', exact: true }), 'S')
     const off = (words.top + words.bottom) / 2 - (button.top + button.bottom) / 2
     console.log(
-      `[ink] ${theme}: By me's words ${off.toFixed(2)} px off Share…, heights ${(words.bottom - words.top).toFixed(2)} and ${(button.bottom - button.top).toFixed(2)}`,
+      `[ink] ${theme}: By me's “${await line.innerText()}” ${off.toFixed(2)} px off Share…, heights ${(words.bottom - words.top).toFixed(2)} and ${(button.bottom - button.top).toFixed(2)}`,
     )
     expect(Math.abs(off), `the words level with Share…, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
   }
@@ -343,9 +343,9 @@ test.describe('sharing with a person', () => {
       const row = entry.locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
       await expect(row).toHaveCount(1)
       const who = entry.locator('.network-who')
-      await expect(who).toHaveText(`${BEA} · can edit`)
+      await expect(who).toHaveText(`${BEA} · can edit`, { timeout: 30_000 })
       await expect(who).toHaveAttribute('title', `${BEA} · can edit`)
-      await levelWithShare(a, entry)
+      await levelWithShare(a, entry, who.locator('.network-who-name'), 'B')
       await entry.getByRole('button', { name: 'Share…', exact: true }).click()
       await expect(member(a, BEA)).toContainText('Can edit')
       await expect(member(a, BEA)).toContainText('@bea@')
@@ -418,6 +418,35 @@ test.describe('sharing with a person', () => {
       await typeAt(b, GARDEN, 0, 'Weekly: ')
       await expect.poll(() => workspaceText(beas.dir), { timeout: 15_000 }).toContain('Weekly: Garden jobs')
       expect(filesHolding(beas.dir, ['aleph://join', secret])).toEqual([])
+    })
+  })
+
+  test('By me says that nobody else is in a node, and then that Bea hasn’t accepted it yet', async () => {
+    await withStand(async ({ open }) => {
+      const { page: a } = await open(ANA_TREE)
+      const { page: b } = await open(BEA_TREE)
+      await makeIdentity(a)
+      await makeIdentity(b)
+      await gotoSection(b, 'Notebook')
+      await firstShare(b, b.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', BEA, 'bea')
+      await closeShare(b)
+      await showTrip(a)
+      await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
+      await closeShare(a)
+      // A link shares the node with nobody in it yet.
+      await shareTrip(a, null)
+      await closeShare(a)
+
+      await gotoSection(a, 'Network')
+      const entry = group(a, 'By me').locator('.references-entry')
+      const line = entry.locator('.references-entry-about-text')
+      await expect(line).toHaveText('Nobody else is in this node yet')
+      await levelWithShare(a, entry, line, 'N')
+
+      await entry.getByRole('button', { name: 'Share…', exact: true }).click()
+      await shareWithBea(a)
+      await expect(entry.locator('.network-who')).toHaveText(`${BEA} · Hasn’t accepted yet`, { timeout: 30_000 })
+      await expect(entry.locator('.network-who')).toHaveAttribute('title', `${BEA} · can edit · Hasn’t accepted yet`)
     })
   })
 

@@ -92,7 +92,8 @@ test('With me and By me keep each row’s width, with a long title and long name
     await gotoSection(b, 'Network')
     await expect(group(a, 'By me').locator(`[data-row-block-id="${TRIP}"]`)).toHaveCount(1)
     await expect(group(b, 'With me').locator('.references-entry-about-text')).toContainText(ANA_LONG, { timeout: 30_000 })
-    await expect(group(a, 'By me').locator('.network-who')).toContainText('Beatrix', { timeout: 30_000 })
+    // Once Ana has heard that Bea accepted, the line says what Bea may do.
+    await expect(group(a, 'By me').locator('.network-who')).toHaveAttribute('title', `${BEA_LONG} · can edit`, { timeout: 30_000 })
     for (const width of WINDOWS) {
       for (const ws of [anas, beas]) await widthOf(ws, width)
       await keepsItsWidth(a, 'By me', `By me, ${String(width)} px`)

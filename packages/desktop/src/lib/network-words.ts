@@ -4,7 +4,7 @@
 
 import type { InboxAway, MemberRole, NetworkFailure, NetworkPerson, NetworkRequest, RelayApart, SharedEnding, SharedNodeDetails } from '@aleph/shared'
 import { cutName, namesInWords } from './name-words.js'
-import { apartLine, relayHost, shareFailure } from './sharing-words.js'
+import { NONE_ACCEPTED_YET, NOT_ACCEPTED_YET, apartLine, relayHost, shareFailure } from './sharing-words.js'
 
 const ROLE_WORDS = { edit: 'can edit', view: 'can view' } as const
 
@@ -57,17 +57,27 @@ export interface WhoHas {
   all: string
 }
 
-/** The line over a row in By me: who has the node and what they may do. Null while nobody but its owner is in it. */
+/** Said of a node of this person's that holds nobody but them: on its By me line, and in the question before its sharing stops. */
+export const NOBODY_ELSE = 'Nobody else is in this node yet'
+
+/**
+ * The line over a row in By me: who has the node and what they may do. It names the first who accepted, and says that
+ * nobody has yet where that is so, since what someone may do has no effect until then. Null while nobody but its owner is
+ * in it.
+ */
 export function byMeWho(node: SharedNodeDetails): WhoHas | null {
   const others = node.members.filter((member) => member.person !== node.owner)
-  const [first, ...more] = others
+  const [first] = others
   if (first === undefined) return null
-  const count = more.length === 0 ? '' : more.length === 1 ? ' and 1 other' : ` and ${more.length.toLocaleString('en')} others`
+  const accepted = others.find((member) => member.waiting !== true)
+  const more = others.length - 1
+  const count = more === 0 ? '' : more === 1 ? ' and 1 other' : ` and ${more.toLocaleString('en')} others`
   const access = others.every((member) => member.role === first.role) ? ` · ${ROLE_WORDS[first.role]}` : ''
+  const unaccepted = ` ${more === 0 ? NOT_ACCEPTED_YET : NONE_ACCEPTED_YET}`
   return {
-    name: memberName(first),
-    rest: `${count}${access}`,
-    all: others.map((member) => `${memberName(member)} · ${ROLE_WORDS[member.role]}`).join('\n'),
+    name: memberName(accepted ?? first),
+    rest: `${count}${accepted === undefined ? unaccepted : access}`,
+    all: others.map((member) => `${memberName(member)} · ${ROLE_WORDS[member.role]}${member.waiting === true ? ` ${NOT_ACCEPTED_YET}` : ''}`).join('\n'),
   }
 }
 
@@ -142,7 +152,7 @@ export function endingWords(how: 'remove' | 'stop' | 'delete' | 'leave', title: 
       confirm: 'Leave',
       done: `Left ${node}`,
     }
-  const nobody = 'Nobody else is in this node yet. Its invitation links stop working.'
+  const nobody = `${NOBODY_ELSE}. Its invitation links stop working.`
   if (how === 'stop')
     return {
       title: `Stop sharing ${node}?`,
